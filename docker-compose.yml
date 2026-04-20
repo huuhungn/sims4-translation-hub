@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  # ── Web Application (Next.js) ──────────────────────────────
+  web:
+    build: .
+    container_name: sims4-web
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/sims4_translation_hub
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── Background Worker (BullMQ) ─────────────────────────────
+  worker:
+    build: .
+    container_name: sims4-worker
+    restart: unless-stopped
+    command: npm run worker
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/sims4_translation_hub
+      - REDIS_URL=redis://redis:6379
+      - WORKER_CONCURRENCY=5
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── PostgreSQL with pgvector extension ─────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: sims4-postgres
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sims4_translation_hub
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis for BullMQ job queue ─────────────────────────────
+  redis:
+    image: redis:alpine
+    container_name: sims4-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Cloudflare Tunnel ──────────────────────────────────────
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: sims4-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    env_file: .env
+    depends_on:
+      - web
+
+volumes:
+  postgres_data:
+  redis_data:

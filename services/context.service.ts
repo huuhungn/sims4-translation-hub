@@ -1,9 +1,10 @@
 import { db } from '@/db';
 import { translationContexts } from '@/db/schema';
 import { env } from '@/lib/env';
+import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { verifyModelExists } from './ollama.service';
 import { OllamaEmbeddings } from '@langchain/ollama';
-import { sql, desc, eq } from 'drizzle-orm';
+import { sql, eq } from 'drizzle-orm';
 import { DatabaseError } from '@/lib/errors';
 
 /**
@@ -84,7 +85,7 @@ export async function getTranslationContext(
       .orderBy(sql`${translationContexts.embedding} <=> ${vectorString}::vector(1024)`)
       .limit(limit);
 
-    return results;
+    return results.filter((result) => isRelevantVectorDistance(result.distance));
   } catch (error) {
     throw new DatabaseError(
       `Failed to retrieve translation context for text: "${englishText}"`,

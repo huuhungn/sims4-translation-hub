@@ -5,31 +5,8 @@ import {
   timestamp,
   jsonb,
   index,
-  customType,
 } from 'drizzle-orm/pg-core';
-
-/**
- * Custom Drizzle type for PostgreSQL pgvector `vector` columns.
- * Handles serialization between JS number[] and pgvector wire format.
- *
- * Dimension is set to 1024 to match the bge-m3 embedding model
- * used by the Ollama instance.
- */
-const vector1024 = customType<{ data: number[]; driverParam: string }>({
-  dataType() {
-    return 'vector(1024)';
-  },
-  toDriver(value: number[]): string {
-    return `[${value.join(',')}]`;
-  },
-  fromDriver(value: unknown): number[] {
-    const str = String(value);
-    return str
-      .replace(/[\[\]]/g, '')
-      .split(',')
-      .map(Number);
-  },
-});
+import { vector1024 } from './vectorType';
 
 /**
  * Translation context table with pgvector embeddings.

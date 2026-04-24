@@ -5,23 +5,15 @@ import {
   integer,
   timestamp,
   jsonb,
-  pgEnum,
   index,
 } from 'drizzle-orm/pg-core';
-import type { EvaluationResult } from '@/types';
+import type { EvaluationResult, JobStatus } from '@/types';
 
 /**
  * Evaluation job lifecycle status.
  * Jobs flow: queued → processing → completed | failed
  * Failed jobs are retried up to 3 times before staying in 'failed'.
  */
-export const evaluationJobStatusEnum = pgEnum('evaluation_job_status', [
-  'queued',
-  'processing',
-  'completed',
-  'failed',
-]);
-
 /**
  * Evaluation job tracking table. Each row represents a single
  * AI evaluation task managed by the BullMQ queue.
@@ -43,7 +35,7 @@ export const evaluationJobs = pgTable(
     batchId: text('batch_id'),
 
     /** Current processing state */
-    status: evaluationJobStatusEnum('status').default('queued').notNull(),
+    status: text('status').$type<JobStatus>().default('queued').notNull(),
 
     /** Structured evaluation result (populated on completion) */
     result: jsonb('result').$type<EvaluationResult>(),

@@ -1,57 +1,68 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/db';
-import { translations } from '@/db/schema';
-import { saveTranslationContext } from '@/services/context.service';
-import { evaluationQueue } from '@/lib/queue';
+import { z } from 'zod';
+import {
+  normalizeIngestPayload,
+  resolveDefaultWorkspaceAssignment,
+  upsertIngestedTranslation,
+} from '@/services/translation.service';
+import { formatErrorResponse, ValidationError } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
+
+const ingestItemSchema = z.object({
+  instanceId: z.string().trim().min(1),
+  dlcTag: z.string().trim().optional(),
+  englishText: z.string().trim().min(1),
+  options: z.array(z.union([z.string(), z.number(), z.boolean()])).min(1),
+});
+
+const ingestPayloadSchema = z.array(ingestItemSchema);
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    if (!Array.isArray(body)) {
-      return NextResponse.json({ success: false, error: 'Payload must be a JSON array.' }, { status: 400 });
+    const parsed = ingestPayloadSchema.safeParse(body);
+
+    if (!parsed.success) {
+      throw new ValidationError('Payload must be a JSON array of translation items with instanceId, optional dlcTag, englishText, and options.');
     }
 
-    let ingestedCount = 0;
-    const queuedInstanceIds = new Set<string>();
+    const normalized = normalizeIngestPayload(parsed.data);
+    if (normalized.length === 0) {
+      throw new ValidationError('No valid translation items were found after normalization.');
+    }
 
-    for (const item of body) {
-      if (!item.instanceId || !item.englishText || !item.options || !Array.isArray(item.options)) {
-        continue; // Skip invalid items
+    const assignment = await resolveDefaultWorkspaceAssignment();
+
+    let insertedCount = 0;
+    let updatedCount = 0;
+
+    for (const item of normalized) {
+      const result = await upsertIngestedTranslation({
+        ...item,
+        projectId: assignment.projectId,
+        fileId: assignment.fileId,
+      });
+
+      if (result.created) {
+        insertedCount += 1;
+      } else {
+        updatedCount += 1;
       }
-
-      // 1. Generate Context Embeddings
-      await saveTranslationContext(item.instanceId, item.englishText);
-
-      // 2. Insert rows into translations table
-      const rowsToInsert = item.options.map((opt: any, index: number) => ({
-        instanceId: item.instanceId,
-        englishText: item.englishText,
-        vietnameseText: String(opt),
-        originalRow: index,
-        status: 'pending' as const,
-      }));
-
-      if (rowsToInsert.length > 0) {
-        await db.insert(translations).values(rowsToInsert);
-        ingestedCount += rowsToInsert.length;
-        queuedInstanceIds.add(item.instanceId);
-      }
     }
 
-    // 3. Add to evaluationQueue
-    for (const instanceId of queuedInstanceIds) {
-      await evaluationQueue.add('evaluate', { instanceId }, { jobId: `eval-${instanceId}-${Date.now()}` });
-    }
-
-    return NextResponse.json({ 
-      success: true, 
-      message: `Ingested ${ingestedCount} translations across ${queuedInstanceIds.size} instances.` 
+    return NextResponse.json({
+      success: true,
+      message: `Processed ${normalized.length} canonical strings.`,
+      data: {
+        canonicalCount: normalized.length,
+        insertedCount,
+        updatedCount,
+      },
     });
-
   } catch (error) {
     console.error('Ingestion Error:', error);
-    return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 });
+    const formatted = formatErrorResponse(error);
+    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
   }
 }

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Save, AlertCircle, Cpu, FileJson, Server } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Save, AlertCircle, Cpu, FileJson, Info, Server } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DEFAULT_EVALUATION_PROMPT, DEFAULT_FALLBACK_PROMPT } from '@/lib/prompt-defaults';
 
 type PromptTemplate = {
   id: string;
@@ -13,6 +14,7 @@ type PromptTemplate = {
 };
 
 export default function PromptsPage() {
+  const [activeField, setActiveField] = useState<'evaluation' | 'fallback'>('fallback');
   const [prompts, setPrompts] = useState<PromptTemplate[]>([]);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>('');
@@ -20,27 +22,9 @@ export default function PromptsPage() {
   const [fallbackPrompt, setFallbackPrompt] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
-
-  useEffect(() => {
-    // Fetch stored prompt templates
-    fetch('/api/prompts')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.data.length > 0) {
-          setPrompts(data.data);
-          selectModel(data.data[0]);
-        }
-      });
-      
-    // Fetch available Ollama models
-    fetch('/api/ollama/models')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success) {
-          setAvailableModels(data.models);
-        }
-      });
-  }, []);
+  const evaluationRef = useRef<HTMLTextAreaElement | null>(null);
+  const fallbackRef = useRef<HTMLTextAreaElement | null>(null);
+  const promptVariables = ['{context}', '{englishText}', '{contextText}', '{glossaryText}', '{pronounContext}', '{format_instructions}'];
 
   const selectModel = (p: PromptTemplate) => {
     setSelectedModel(p.modelName);
@@ -48,6 +32,35 @@ export default function PromptsPage() {
     setFallbackPrompt(p.fallbackPrompt);
     setMessage(null);
   };
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/prompts').then((res) => res.json()),
+      fetch('/api/ollama/models').then((res) => res.json()),
+    ])
+      .then(([promptData, modelData]) => {
+        const loadedPrompts = promptData.success ? promptData.data : [];
+        const loadedModels = modelData.success ? modelData.models : [];
+
+        setPrompts(loadedPrompts);
+        setAvailableModels(loadedModels);
+
+        if (loadedPrompts.length > 0) {
+          selectModel(loadedPrompts[0]);
+          return;
+        }
+
+        const initialModel = loadedModels[0] || 'gemma4:latest';
+        setSelectedModel(initialModel);
+        setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+        setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+      })
+      .catch(() => {
+        setSelectedModel('gemma4:latest');
+        setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+        setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+      });
+  }, []);
 
   const handleSave = async () => {
     if (!selectedModel) {
@@ -76,12 +89,37 @@ export default function PromptsPage() {
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to save.' });
       }
-    } catch (error) {
+    } catch {
       setMessage({ type: 'error', text: 'Network error.' });
     } finally {
       setSaving(false);
       setTimeout(() => setMessage(null), 5000);
     }
+  };
+
+  const tooltipClassName =
+    'absolute left-0 top-full z-20 mt-2 hidden w-80 rounded-2xl border border-zinc-200 bg-white/95 p-4 text-xs font-medium normal-case tracking-normal text-zinc-600 shadow-xl backdrop-blur group-hover:block group-focus-within:block';
+
+  const insertVariable = (variable: string) => {
+    const targetField = activeField === 'evaluation' ? evaluationRef.current : fallbackRef.current;
+    const currentValue = activeField === 'evaluation' ? evalPrompt : fallbackPrompt;
+    const setter = activeField === 'evaluation' ? setEvalPrompt : setFallbackPrompt;
+
+    if (!targetField) {
+      setter((current) => `${current}${current.length > 0 ? '\n' : ''}${variable}`);
+      return;
+    }
+
+    const start = targetField.selectionStart ?? currentValue.length;
+    const end = targetField.selectionEnd ?? currentValue.length;
+    const nextValue = `${currentValue.slice(0, start)}${variable}${currentValue.slice(end)}`;
+    setter(nextValue);
+
+    window.requestAnimationFrame(() => {
+      const nextCaret = start + variable.length;
+      targetField.focus();
+      targetField.setSelectionRange(nextCaret, nextCaret);
+    });
   };
 
   return (
@@ -100,12 +138,31 @@ export default function PromptsPage() {
       <div className="flex items-start gap-4 p-5 bg-blue-50/80 border border-blue-200/60 rounded-2xl text-blue-900 text-sm shadow-sm">
         <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
         <div className="font-medium">
-          <p className="font-bold mb-1">LangChain Variables Required</p>
-          <p className="text-blue-800/80">Ensure you retain variables like <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{englishText}"}</code>, <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{optionsString}"}</code>, and <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{format_instructions}"}</code> so the parser can inject data.</p>
+          <p className="font-bold mb-1">Prompt Variables</p>
+          <p className="text-blue-800/80">Fallback generation supports <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{context}"}</code> as the short alias, plus legacy placeholders like <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{englishText}"}</code>, <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{contextText}"}</code>, <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{glossaryText}"}</code>, and <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{pronounContext}"}</code>. Evaluation prompts remain guidance-only and keep using the existing 1-10 scoring pipeline.</p>
         </div>
       </div>
 
       <div className="bg-white p-8 rounded-3xl border border-zinc-200/80 shadow-sm space-y-8">
+        <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-5">
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Interactive Prompt Variables</div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {promptVariables.map((variable) => (
+              <button
+                key={variable}
+                type="button"
+                onClick={() => insertVariable(variable)}
+                className="inline-flex items-center rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold tracking-wide text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50"
+              >
+                {variable}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-zinc-500">
+            Variables are inserted into the currently focused textarea, or appended to the active prompt if no caret is available.
+          </p>
+        </div>
+
         <div>
           <label className="flex items-center gap-2 text-sm font-bold text-zinc-900 mb-3 uppercase tracking-widest">
             <Cpu className="w-4 h-4 text-zinc-400" /> Target Model
@@ -120,8 +177,8 @@ export default function PromptsPage() {
                    setEvalPrompt(existing.evaluationPrompt);
                    setFallbackPrompt(existing.fallbackPrompt);
                  } else {
-                   setEvalPrompt('You are an expert evaluating translations...');
-                   setFallbackPrompt('Translate the following carefully...');
+                   setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+                   setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
                  }
               }}
               className="flex-1 rounded-xl border-zinc-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-base p-3.5 font-mono bg-zinc-50 font-semibold text-zinc-800 cursor-pointer appearance-none"
@@ -156,26 +213,64 @@ export default function PromptsPage() {
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           <div>
-            <label className="flex items-center gap-2 text-sm font-bold text-indigo-600 mb-3 uppercase tracking-widest">
-              <FileJson className="w-4 h-4" /> Evaluation Prompt
-            </label>
+            <div className="mb-3 flex items-center gap-2">
+              <label className="flex items-center gap-2 text-sm font-bold text-indigo-600 uppercase tracking-widest">
+                <FileJson className="w-4 h-4" /> Evaluation Prompt
+              </label>
+              <div className="group relative">
+                <button
+                  type="button"
+                  aria-label="Evaluation prompt info"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-indigo-600 shadow-sm"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+                <div className={tooltipClassName}>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-500">Evaluation</div>
+                  <div className="mt-2 leading-relaxed">
+                    Used to score and choose the best translation from multiple existing candidates.
+                  </div>
+                </div>
+              </div>
+            </div>
             <textarea
+              ref={evaluationRef}
               rows={16}
               value={evalPrompt}
               onChange={(e) => setEvalPrompt(e.target.value)}
+              onFocus={() => setActiveField('evaluation')}
               className="w-full rounded-2xl border-zinc-200 shadow-inner focus:border-indigo-500 focus:ring-indigo-500 p-5 font-mono text-[13px] leading-relaxed bg-zinc-950 text-emerald-400 font-medium resize-none"
               spellCheck={false}
             />
           </div>
 
           <div>
-            <label className="flex items-center gap-2 text-sm font-bold text-emerald-600 mb-3 uppercase tracking-widest">
-              <FileJson className="w-4 h-4" /> Generative Fallback Prompt
-            </label>
+            <div className="mb-3 flex items-center gap-2">
+              <label className="flex items-center gap-2 text-sm font-bold text-emerald-600 uppercase tracking-widest">
+                <FileJson className="w-4 h-4" /> Generative Fallback Prompt
+              </label>
+              <div className="group relative">
+                <button
+                  type="button"
+                  aria-label="Generative fallback prompt info"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-sm"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+                <div className={tooltipClassName}>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-500">Generative</div>
+                  <div className="mt-2 leading-relaxed">
+                    Used to create a brand-new translation when no suitable candidate exists.
+                  </div>
+                </div>
+              </div>
+            </div>
             <textarea
+              ref={fallbackRef}
               rows={16}
               value={fallbackPrompt}
               onChange={(e) => setFallbackPrompt(e.target.value)}
+              onFocus={() => setActiveField('fallback')}
               className="w-full rounded-2xl border-zinc-200 shadow-inner focus:border-emerald-500 focus:ring-emerald-500 p-5 font-mono text-[13px] leading-relaxed bg-zinc-950 text-blue-400 font-medium resize-none"
               spellCheck={false}
             />

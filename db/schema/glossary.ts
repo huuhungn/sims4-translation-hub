@@ -1,0 +1,34 @@
+import {
+  pgTable,
+  serial,
+  uuid,
+  text,
+  boolean,
+  timestamp,
+  uniqueIndex,
+  index,
+} from 'drizzle-orm/pg-core';
+import { projects } from './projects';
+
+export const glossary = pgTable(
+  'glossary',
+  {
+    id: serial('id').primaryKey(),
+    projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+    englishTerm: text('english_term').notNull(),
+    vietnameseTerm: text('vietnamese_term').notNull(),
+    rulesContext: text('rules_context'),
+    isLocked: boolean('is_locked').notNull().default(true),
+    createdBy: text('created_by').notNull().default('system'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_glossary_project_english').on(table.projectId, table.englishTerm),
+    index('idx_glossary_project_id').on(table.projectId),
+    index('idx_glossary_english_term').on(table.englishTerm),
+  ]
+);
+
+export type GlossaryEntry = typeof glossary.$inferSelect;
+export type NewGlossaryEntry = typeof glossary.$inferInsert;

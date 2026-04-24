@@ -60,3 +60,12 @@ next-env.d.ts
 
 # GitHub Copilot Instructions
 .github/copilot-instructions.md
+
+# Antigravity Rules
+.agents/rules/system.md
+
+# Claude Code Rules
+CLAUDE.md
+
+# Codex Rules
+AGENTS.md

@@ -1,0 +1,30 @@
+import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { lot51SyncRuns } from './lot51SyncRuns';
+
+export const lot51StringSources = pgTable(
+  'lot51_string_sources',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    instanceId: text('instance_id').notNull(),
+    instanceIdShort: text('instance_id_short').notNull(),
+    value: text('value').notNull(),
+    pack: text('pack').notNull(),
+    lang: text('lang').notNull(),
+    contentHash: text('content_hash').notNull(),
+    sourceHash: text('source_hash').notNull(),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
+    lastSyncRunId: uuid('last_sync_run_id').references(() => lot51SyncRuns.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('uq_lot51_string_sources_instance_pack_lang').on(table.instanceId, table.pack, table.lang),
+    index('idx_lot51_string_sources_lang_pack').on(table.lang, table.pack),
+    index('idx_lot51_string_sources_instance_id_short').on(table.instanceIdShort),
+    index('idx_lot51_string_sources_last_sync_run_id').on(table.lastSyncRunId),
+  ]
+);
+
+export type Lot51StringSource = typeof lot51StringSources.$inferSelect;
+export type NewLot51StringSource = typeof lot51StringSources.$inferInsert;

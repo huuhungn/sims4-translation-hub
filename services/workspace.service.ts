@@ -1,0 +1,1739 @@
+import { db } from '@/db';
+import {
+  translations,
+  lot51StringSources,
+  projectFiles,
+  projects,
+  translationVersions,
+  auditLog,
+} from '@/db/schema';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import type {
+  CandidateScore,
+  ProjectKind,
+  ResolvedWorkspaceScope,
+  SourceScopeKind,
+  TranslationStatus,
+  WorkspaceEmptyReason,
+} from '@/types';
+import { getGlossaryMatchesForText } from '@/services/glossary.service';
+import { ensureDefaultWorkspaceAssignment } from '@/services/project.service';
+import { scheduleSemanticRemoval, scheduleSemanticSync } from '@/services/semantic-memory.service';
+import { getSemanticTranslationMatches } from '@/services/semantic-memory.service';
+import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
+import { writeStbl } from '@/lib/stbl-writer';
+
+export interface WorkspaceListOptions {
+  projectId?: string;
+  fileId?: string;
+  packs?: string[];
+  status?: TranslationStatus;
+  search?: string;
+  cursor?: number;
+  page?: number;
+  limit?: number;
+  pageSize?: number;
+}
+
+interface WorkspaceFilterScope {
+  resolvedScope: ResolvedWorkspaceScope;
+  status?: TranslationStatus;
+  search?: string;
+}
+
+export interface WorkspaceListItem {
+  id: string;
+  translationId: number | null;
+  sourceId: string | null;
+  entryKey: string;
+  entryPack: string;
+  sourceText: string;
+  translatedText: string;
+  instanceId: string;
+  dlcTag: string;
+  sourceScopeKind: SourceScopeKind;
+  sourceScopeKey: string;
+  sourceLabel: string | null;
+  stringKey: string | null;
+  englishText: string;
+  vietnameseText: string;
+  aiSuggestion: string | null;
+  status: TranslationStatus;
+  confidenceScore: number | null;
+  version: number;
+  lastEditedBy: string;
+  updatedAt: Date;
+  fileId: string | null;
+  fileSlug: string | null;
+  fileTitle: string | null;
+}
+
+export interface WorkspaceDetail extends WorkspaceListItem {
+  projectId: string | null;
+  projectKey: string | null;
+  projectName: string | null;
+  projectKind: ProjectKind | null;
+  evaluationReason: string | null;
+  candidates: string[];
+  candidateScores: CandidateScore[] | null;
+  vectorContext: Array<{
+    memoryId: number;
+    englishText: string;
+    vietnameseText: string;
+    distance: number;
+    sourceLabel: string | null;
+    instanceId: string;
+    dlcTag: string | null;
+  }>;
+  history: Array<{
+    id: number;
+    version: number;
+    vietnameseText: string;
+    editedBy: string;
+    editSource: string;
+    createdAt: Date;
+  }>;
+  glossaryMatches: Array<{
+    id: number;
+    englishTerm: string;
+    vietnameseTerm: string;
+    rulesContext: string | null;
+  }>;
+  translationMemory: Array<{
+    memoryId: number;
+    translationId: number;
+    englishText: string;
+    vietnameseText: string;
+    dlcTag: string | null;
+    sourceLabel?: string | null;
+    distance: number;
+  }>;
+}
+
+interface WorkspaceStatusMutationResult {
+  id: number;
+  status: TranslationStatus;
+  version: number;
+  updatedAt: Date;
+}
+
+interface WorkspaceBulkApproveResult {
+  requestedCount: number;
+  approvedCount: number;
+  skippedCount: number;
+  approvedIds: number[];
+  updated: WorkspaceStatusMutationResult[];
+}
+
+interface WorkspaceBulkUnapproveResult {
+  requestedCount: number;
+  unapprovedCount: number;
+  skippedCount: number;
+  unapprovedIds: number[];
+  updated: WorkspaceStatusMutationResult[];
+}
+
+export interface WorkspaceStblExportResult {
+  filename: string;
+  recordCount: number;
+  binary: Uint8Array;
+}
+
+export type WorkspaceAssignment = ResolvedWorkspaceScope;
+export const WORKSPACE_TARGET_LOCALE = 'Vietnamese';
+
+function makeTargetRowId(id: number): string {
+  return `target:${id}`;
+}
+
+function makeSourceRowId(sourceId: string): string {
+  return `source:${sourceId}`;
+}
+
+function parseWorkspaceRowId(rowId: string | number): { kind: 'target'; id: number } | { kind: 'source'; sourceId: string } {
+  if (typeof rowId === 'number') {
+    return { kind: 'target', id: rowId };
+  }
+
+  const decoded = decodeURIComponent(String(rowId));
+  if (/^\d+$/.test(decoded)) {
+    return { kind: 'target', id: Number(decoded) };
+  }
+  if (decoded.startsWith('target:')) {
+    const id = Number(decoded.slice('target:'.length));
+    if (Number.isInteger(id) && id > 0) {
+      return { kind: 'target', id };
+    }
+  }
+  if (decoded.startsWith('source:')) {
+    const sourceId = decoded.slice('source:'.length).trim();
+    if (sourceId) {
+      return { kind: 'source', sourceId };
+    }
+  }
+
+  throw new ValidationError('Invalid workspace row id.');
+}
+
+export interface WorkspaceDictionarySyncResult {
+  syncedCount: number;
+  insertedCount: number;
+  updatedCount: number;
+  workspaceRowCount: number;
+  scopeTotalAfterSync: number;
+  resolvedScope: ResolvedWorkspaceScope;
+  assignment: WorkspaceAssignment;
+}
+
+function getUniquePositiveIds(ids: number[]): number[] {
+  return [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0);
+}
+
+function getPage(page?: number): number {
+  return page && page > 0 ? page : 1;
+}
+
+function getPageSize(limit?: number): number {
+  if (!limit || limit <= 0) return 100;
+  return Math.min(limit, 1000);
+}
+
+function sanitizeExportFilename(value: string): string {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  return normalized || 'translated_strings';
+}
+
+async function resolveWorkspaceAssignment(input: {
+  projectId?: string;
+  fileId?: string;
+} = {}): Promise<WorkspaceAssignment> {
+  if (!input.fileId && !input.projectId) {
+    return ensureDefaultWorkspaceAssignment();
+  }
+
+  try {
+    const [assignment] = await db
+      .select({
+        workspaceKind: projects.kind,
+        projectId: projectFiles.projectId,
+        projectKey: projects.key,
+        projectName: projects.name,
+        fileId: projectFiles.id,
+        fileSlug: projectFiles.slug,
+        fileTitle: projectFiles.title,
+        sourceScopeKind: projectFiles.sourceScopeKind,
+        sourceScopeKey: projectFiles.sourceScopeKey,
+        sourceLabel: projectFiles.title,
+      })
+      .from(projectFiles)
+      .innerJoin(projects, eq(projectFiles.projectId, projects.id))
+      .where(
+        and(
+          input.fileId ? eq(projectFiles.id, input.fileId) : undefined,
+          input.projectId ? eq(projectFiles.projectId, input.projectId) : undefined
+        )
+      )
+      .orderBy(asc(projectFiles.title))
+      .limit(1);
+
+    if (!assignment) {
+      throw new NotFoundError('Workspace scope', input.fileId ?? input.projectId ?? 'default');
+    }
+
+    return assignment;
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      throw error;
+    }
+
+    throw new DatabaseError(
+      `Failed to resolve workspace assignment for file '${input.fileId ?? 'default'}'`,
+      error
+    );
+  }
+}
+
+export function buildWorkspaceScopeWhere(scope: ResolvedWorkspaceScope) {
+  return and(
+    eq(translations.projectId, scope.projectId),
+    eq(translations.fileId, scope.fileId),
+    eq(translations.sourceScopeKind, scope.sourceScopeKind),
+    eq(translations.sourceScopeKey, scope.sourceScopeKey)
+  );
+}
+
+function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
+  const whereClauses = [];
+  whereClauses.push(buildWorkspaceScopeWhere(scope.resolvedScope));
+
+  if (scope.status) {
+    whereClauses.push(eq(translations.status, scope.status));
+  }
+
+  const trimmedSearch = scope.search?.trim();
+  if (trimmedSearch) {
+    const wildcard = `%${trimmedSearch}%`;
+    whereClauses.push(
+      or(
+        ilike(translations.instanceId, wildcard),
+        ilike(translations.stringKey, wildcard),
+        ilike(translations.englishText, wildcard),
+        ilike(translations.vietnameseText, wildcard)
+      )!
+    );
+  }
+
+  if (whereClauses.length === 0) return undefined;
+  if (whereClauses.length === 1) return whereClauses[0];
+  return and(...whereClauses);
+}
+
+function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: string[] }) {
+  const whereClauses = [
+    inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME)),
+  ];
+  const packs = [...new Set((scope.packs ?? []).map((pack) => pack.trim()).filter(Boolean))];
+
+  if (scope.packs && packs.length === 0) {
+    whereClauses.push(sql`false`);
+  } else if (packs.length > 0) {
+    whereClauses.push(inArray(lot51StringSources.pack, packs));
+  }
+
+  if (scope.status) {
+    whereClauses.push(
+      scope.status === 'pending'
+        ? or(eq(translations.status, 'pending'), isNull(translations.id))!
+        : eq(translations.status, scope.status)
+    );
+  }
+
+  const trimmedSearch = scope.search?.trim();
+  if (trimmedSearch) {
+    const wildcard = `%${trimmedSearch}%`;
+    whereClauses.push(
+      or(
+        ilike(lot51StringSources.instanceId, wildcard),
+        ilike(lot51StringSources.instanceIdShort, wildcard),
+        ilike(lot51StringSources.value, wildcard),
+        ilike(translations.stringKey, wildcard),
+        ilike(translations.vietnameseText, wildcard)
+      )!
+    );
+  }
+
+  return and(...whereClauses);
+}
+
+function buildVanillaSourceFileJoin(scope: ResolvedWorkspaceScope) {
+  return and(
+    eq(projectFiles.projectId, scope.projectId),
+    eq(projectFiles.sourceScopeKind, 'pack'),
+    eq(projectFiles.sourceScopeKey, lot51StringSources.pack)
+  );
+}
+
+function buildVanillaTargetJoinForSource(scope: ResolvedWorkspaceScope) {
+  return and(
+    eq(translations.sourceId, lot51StringSources.id),
+    eq(translations.projectId, scope.projectId),
+    eq(translations.fileId, projectFiles.id),
+    eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE),
+    eq(translations.sourceScopeKind, 'pack'),
+    eq(translations.sourceScopeKey, lot51StringSources.pack)
+  );
+}
+
+function toWorkspaceListItem(row: {
+  id: number | null;
+  sourceId?: string | null;
+  dictionarySourceId?: string | null;
+  entryKey?: string | null;
+  entryPack?: string | null;
+  instanceId: string | null;
+  sourceInstanceId?: string | null;
+  dlcTag: string | null;
+  sourcePack?: string | null;
+  sourceScopeKind: SourceScopeKind | null;
+  sourceScopeKey: string | null;
+  sourceLabel: string | null;
+  stringKey: string | null;
+  englishText: string | null;
+  sourceText?: string | null;
+  vietnameseText: string | null;
+  aiSuggestion: string | null;
+  status: TranslationStatus | null;
+  confidenceScore: number | null;
+  version: number | null;
+  lastEditedBy: string | null;
+  updatedAt: Date | null;
+  fileId: string | null;
+  fileSlug: string | null;
+  fileTitle: string | null;
+}): WorkspaceListItem {
+  const sourceId = row.sourceId ?? row.dictionarySourceId ?? null;
+  const translationId = row.id ?? null;
+  const instanceId = row.instanceId ?? row.sourceInstanceId ?? row.entryKey ?? '';
+  const dlcTag = row.dlcTag ?? row.sourcePack ?? row.entryPack ?? 'BASE_GAME';
+  const sourceText = row.sourceText ?? row.englishText ?? '';
+  const translatedText = row.vietnameseText ?? '';
+
+  return {
+    id: translationId ? makeTargetRowId(translationId) : makeSourceRowId(sourceId ?? instanceId),
+    translationId,
+    sourceId,
+    entryKey: row.entryKey ?? instanceId,
+    entryPack: row.entryPack ?? dlcTag,
+    sourceText,
+    translatedText,
+    instanceId,
+    dlcTag,
+    sourceScopeKind: row.sourceScopeKind ?? 'pack',
+    sourceScopeKey: row.sourceScopeKey ?? dlcTag,
+    sourceLabel: row.sourceLabel ?? null,
+    stringKey: row.stringKey ?? instanceId,
+    englishText: sourceText,
+    vietnameseText: translatedText,
+    aiSuggestion: row.aiSuggestion ?? null,
+    status: row.status ?? 'pending',
+    confidenceScore: row.confidenceScore ?? null,
+    version: row.version ?? 1,
+    lastEditedBy: row.lastEditedBy ?? 'system',
+    updatedAt: row.updatedAt ?? new Date(0),
+    fileId: row.fileId ?? null,
+    fileSlug: row.fileSlug ?? null,
+    fileTitle: row.fileTitle ?? null,
+  };
+}
+
+async function scheduleSemanticRemovalBatch(ids: number[]) {
+  if (ids.length === 0) {
+    return;
+  }
+
+  const chunkSize = 100;
+  for (let offset = 0; offset < ids.length; offset += chunkSize) {
+    const chunk = ids.slice(offset, offset + chunkSize);
+    await Promise.all(chunk.map((translationId) => scheduleSemanticRemoval(translationId)));
+  }
+}
+
+export async function syncWorkspaceFromDictionary(fileId?: string): Promise<WorkspaceDictionarySyncResult> {
+  const assignment = await resolveWorkspaceAssignment({ fileId });
+
+  if (assignment.workspaceKind !== 'vanilla' || assignment.sourceScopeKind !== 'pack') {
+    throw new ValidationError('Dictionary sync is only supported for vanilla pack-scoped workspace files.');
+  }
+
+  try {
+    const englishQueryValues = getLocaleQueryValues(DEFAULT_LOCALE_NAME);
+    const sourceRows = await db
+      .select({
+        instanceId: lot51StringSources.instanceId,
+        value: lot51StringSources.value,
+        pack: lot51StringSources.pack,
+        lang: lot51StringSources.lang,
+      })
+      .from(lot51StringSources)
+      .where(
+        and(
+          inArray(lot51StringSources.lang, englishQueryValues),
+          eq(lot51StringSources.pack, assignment.sourceScopeKey)
+        )
+      )
+      .orderBy(asc(lot51StringSources.instanceId), asc(lot51StringSources.pack));
+
+    console.log('[WorkspaceSync] Starting vanilla dictionary sync', {
+      projectId: assignment.projectId,
+      fileId: assignment.fileId,
+      fileSlug: assignment.fileSlug,
+      fileTitle: assignment.fileTitle,
+      englishSourceCount: sourceRows.length,
+    });
+
+    const [workspaceCountRow] = await db
+      .select({
+        total: count(),
+      })
+      .from(lot51StringSources)
+      .where(
+        and(
+          inArray(lot51StringSources.lang, englishQueryValues),
+          eq(lot51StringSources.pack, assignment.sourceScopeKey)
+        )
+      );
+    const workspaceRowCount = Number(workspaceCountRow?.total ?? 0);
+
+    console.log('[WorkspaceSync] Completed vanilla dictionary sync', {
+      projectId: assignment.projectId,
+      fileId: assignment.fileId,
+      fileSlug: assignment.fileSlug,
+      fileTitle: assignment.fileTitle,
+      englishSourceCount: sourceRows.length,
+      insertedCount: 0,
+      updatedCount: 0,
+      workspaceRowCount,
+    });
+
+    return {
+      syncedCount: sourceRows.length,
+      insertedCount: 0,
+      updatedCount: 0,
+      workspaceRowCount,
+      scopeTotalAfterSync: workspaceRowCount,
+      resolvedScope: assignment,
+      assignment,
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ValidationError) {
+      throw error;
+    }
+
+    throw new DatabaseError('Failed to sync workspace rows from dictionary sources', error);
+  }
+}
+
+export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStblExportResult> {
+  try {
+    const [file] = await db
+      .select({
+        id: projectFiles.id,
+        slug: projectFiles.slug,
+        title: projectFiles.title,
+      })
+      .from(projectFiles)
+      .where(eq(projectFiles.id, fileId))
+      .limit(1);
+
+    if (!file) {
+      throw new NotFoundError('Workspace file', fileId);
+    }
+
+    const rows = await db
+      .select({
+        instanceId: translations.instanceId,
+        vietnameseText: translations.vietnameseText,
+      })
+      .from(translations)
+      .where(
+        and(
+          eq(translations.fileId, fileId),
+          eq(translations.status, 'approved')
+        )
+      )
+      .orderBy(asc(translations.instanceId));
+
+    const exportableRows = rows.filter((row) => row.vietnameseText.trim().length > 0);
+
+    if (exportableRows.length === 0) {
+      throw new ValidationError('No approved translations are available to export for this workspace file.');
+    }
+
+    return {
+      filename: `${sanitizeExportFilename(file.slug || file.title)}.stbl`,
+      recordCount: exportableRows.length,
+      binary: writeStbl(
+        exportableRows.map((row) => ({
+          instance_id: row.instanceId,
+          text: row.vietnameseText,
+        }))
+      ),
+    };
+  } catch (error) {
+    if (error instanceof ValidationError || error instanceof NotFoundError) {
+      throw error;
+    }
+
+    throw new DatabaseError(`Failed to export STBL for workspace file '${fileId}'`, error);
+  }
+}
+
+export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): Promise<{
+  resolvedScope: ResolvedWorkspaceScope;
+  data: WorkspaceListItem[];
+  nextCursor: number | null;
+  hasMore: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
+  scopeTotal: number;
+  filteredTotal: number;
+  emptyReason: WorkspaceEmptyReason;
+  totalPages: number;
+}> {
+  const page = getPage(options.page);
+  const pageSize = getPageSize(options.limit ?? options.pageSize);
+  const offset = (page - 1) * pageSize;
+
+  try {
+    const resolvedScope = await resolveWorkspaceAssignment({
+      projectId: options.projectId,
+      fileId: options.fileId,
+    });
+
+    if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
+      const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
+      const visibleWhere = buildVanillaSourceWhereClause({
+        resolvedScope,
+        packs: options.packs,
+        status: options.status,
+        search: options.search,
+      });
+      const sourceOffset = options.cursor ? Math.max(0, options.cursor) : offset;
+
+      const [rows, scopeCountRows, filteredCountRows] = await Promise.all([
+        db
+          .select({
+            id: translations.id,
+            sourceId: translations.sourceId,
+            dictionarySourceId: lot51StringSources.id,
+            entryKey: translations.entryKey,
+            entryPack: translations.entryPack,
+            sourceInstanceId: lot51StringSources.instanceId,
+            instanceId: translations.instanceId,
+            sourcePack: lot51StringSources.pack,
+            dlcTag: translations.dlcTag,
+            sourceScopeKind: translations.sourceScopeKind,
+            sourceScopeKey: translations.sourceScopeKey,
+            sourceLabel: sql<string | null>`coalesce(${translations.sourceLabel}, ${projectFiles.title})`,
+            stringKey: translations.stringKey,
+            sourceText: lot51StringSources.value,
+            englishText: translations.englishText,
+            vietnameseText: translations.vietnameseText,
+            aiSuggestion: translations.aiSuggestion,
+            status: translations.status,
+            confidenceScore: translations.confidenceScore,
+            version: translations.version,
+            lastEditedBy: translations.lastEditedBy,
+            updatedAt: translations.updatedAt,
+            fileId: projectFiles.id,
+            fileSlug: projectFiles.slug,
+            fileTitle: projectFiles.title,
+          })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(visibleWhere)
+          .orderBy(sql`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`, asc(lot51StringSources.pack), asc(lot51StringSources.instanceId))
+          .limit(pageSize)
+          .offset(sourceOffset),
+        db
+          .select({ total: count() })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(baseSourceWhere),
+        db
+          .select({ total: count() })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(visibleWhere),
+      ]);
+
+      const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
+      const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
+      const total = filteredTotal;
+      const nextOffset = sourceOffset + rows.length;
+      const hasMore = nextOffset < filteredTotal;
+      const hasFilters = Boolean(options.status) || Boolean(options.search?.trim());
+      const emptyReason: WorkspaceEmptyReason =
+        filteredTotal > 0
+          ? 'none'
+          : scopeTotal > 0
+            ? 'filtered'
+            : hasFilters
+              ? 'filtered'
+              : 'truly_empty';
+
+      return {
+        resolvedScope,
+        data: rows.map(toWorkspaceListItem),
+        nextCursor: hasMore ? nextOffset : null,
+        hasMore,
+        page,
+        pageSize,
+        total,
+        scopeTotal,
+        filteredTotal,
+        emptyReason,
+        totalPages: Math.ceil(total / pageSize),
+      };
+    }
+
+    const baseScopeWhere = buildWorkspaceScopeWhere(resolvedScope);
+    const visibleWhere = buildWorkspaceWhereClause({
+      resolvedScope,
+      status: options.status,
+      search: options.search,
+    });
+
+    const legacyOffset = options.cursor ? Math.max(0, options.cursor) : offset;
+
+    const [rows, scopeCountRows, filteredCountRows] = await Promise.all([
+      db
+        .select({
+          id: translations.id,
+          sourceId: translations.sourceId,
+          entryKey: translations.entryKey,
+          entryPack: translations.entryPack,
+          instanceId: translations.instanceId,
+          dlcTag: translations.dlcTag,
+          sourceScopeKind: translations.sourceScopeKind,
+          sourceScopeKey: translations.sourceScopeKey,
+          sourceLabel: translations.sourceLabel,
+          stringKey: translations.stringKey,
+          sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+          englishText: translations.englishText,
+          vietnameseText: translations.vietnameseText,
+          aiSuggestion: translations.aiSuggestion,
+          status: translations.status,
+          confidenceScore: translations.confidenceScore,
+          version: translations.version,
+          lastEditedBy: translations.lastEditedBy,
+          updatedAt: translations.updatedAt,
+          fileId: translations.fileId,
+          fileSlug: projectFiles.slug,
+          fileTitle: projectFiles.title,
+        })
+        .from(translations)
+        .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+        .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
+        .where(visibleWhere)
+        .orderBy(asc(translations.id))
+        .limit(pageSize)
+        .offset(legacyOffset),
+      db.select({ total: count() }).from(translations).where(baseScopeWhere),
+      db.select({ total: count() }).from(translations).where(visibleWhere),
+    ]);
+
+    const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
+    const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
+    const total = filteredTotal;
+    const nextOffset = legacyOffset + rows.length;
+    const hasMore = nextOffset < filteredTotal;
+    const trimmedRows = rows;
+    const nextCursor = hasMore ? nextOffset : null;
+    const hasFilters = Boolean(options.status) || Boolean(options.search?.trim());
+    const emptyReason: WorkspaceEmptyReason =
+      filteredTotal > 0
+        ? 'none'
+        : scopeTotal > 0
+          ? 'filtered'
+          : hasFilters
+            ? 'filtered'
+            : resolvedScope.workspaceKind === 'vanilla'
+              ? 'unsynced'
+              : 'truly_empty';
+
+    return {
+      resolvedScope,
+      data: trimmedRows.map(toWorkspaceListItem),
+      nextCursor,
+      hasMore,
+      page,
+      pageSize,
+      total,
+      scopeTotal,
+      filteredTotal,
+      emptyReason,
+      totalPages: Math.ceil(total / pageSize),
+    };
+  } catch (error) {
+    throw new DatabaseError('Failed to list workspace strings', error);
+  }
+}
+
+export async function getWorkspaceStringById(
+  id: string | number,
+  options: { projectId?: string; fileId?: string } = {}
+): Promise<WorkspaceDetail> {
+  try {
+    const rowId = parseWorkspaceRowId(id);
+
+    if (rowId.kind === 'source') {
+      const resolvedScope = await resolveWorkspaceAssignment(options);
+      const [sourceRow] = await db
+        .select({
+          sourceId: lot51StringSources.id,
+          instanceId: lot51StringSources.instanceId,
+          pack: lot51StringSources.pack,
+          value: lot51StringSources.value,
+        })
+        .from(lot51StringSources)
+        .where(
+          and(
+            eq(lot51StringSources.id, rowId.sourceId),
+            inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME))
+          )
+        )
+        .limit(1);
+
+      if (!sourceRow) {
+        throw new NotFoundError('Workspace source string', rowId.sourceId);
+      }
+      let detailScope = {
+        fileId: resolvedScope.fileId,
+        fileSlug: resolvedScope.fileSlug,
+        fileTitle: resolvedScope.fileTitle,
+        sourceScopeKind: resolvedScope.sourceScopeKind,
+        sourceScopeKey: resolvedScope.sourceScopeKey,
+        sourceLabel: resolvedScope.sourceLabel,
+      };
+
+      if (resolvedScope.workspaceKind === 'vanilla') {
+        const [packFile] = await db
+          .select({
+            id: projectFiles.id,
+            slug: projectFiles.slug,
+            title: projectFiles.title,
+            sourceScopeKind: projectFiles.sourceScopeKind,
+            sourceScopeKey: projectFiles.sourceScopeKey,
+          })
+          .from(projectFiles)
+          .where(
+            and(
+              eq(projectFiles.projectId, resolvedScope.projectId),
+              eq(projectFiles.sourceScopeKind, 'pack'),
+              eq(projectFiles.sourceScopeKey, sourceRow.pack)
+            )
+          )
+          .limit(1);
+
+        if (packFile) {
+          detailScope = {
+            fileId: packFile.id,
+            fileSlug: packFile.slug,
+            fileTitle: packFile.title,
+            sourceScopeKind: packFile.sourceScopeKind,
+            sourceScopeKey: packFile.sourceScopeKey,
+            sourceLabel: packFile.title,
+          };
+        }
+      }
+
+      const translationMemory = await getSemanticTranslationMatches(sourceRow.value, {
+        projectId: resolvedScope.projectId,
+        projectKind: resolvedScope.workspaceKind,
+        dlcTag: sourceRow.pack,
+        sourceScopeKind: detailScope.sourceScopeKind,
+        sourceScopeKey: detailScope.sourceScopeKey,
+        limit: 6,
+      });
+      const glossaryMatches = await getGlossaryMatchesForText(resolvedScope.projectId, sourceRow.value, 12);
+      const vectorContext = translationMemory.slice(0, 4).map((match) => ({
+        memoryId: match.memoryId as number,
+        englishText: match.englishText,
+        vietnameseText: match.vietnameseText,
+        distance: match.distance,
+        sourceLabel: match.sourceLabel ?? null,
+        instanceId: match.instanceId,
+        dlcTag: match.dlcTag ?? null,
+      }));
+      const base = toWorkspaceListItem({
+        id: null,
+        dictionarySourceId: sourceRow.sourceId,
+        entryKey: sourceRow.instanceId,
+        entryPack: sourceRow.pack,
+        instanceId: sourceRow.instanceId,
+        dlcTag: sourceRow.pack,
+        sourceScopeKind: detailScope.sourceScopeKind,
+        sourceScopeKey: detailScope.sourceScopeKey,
+        sourceLabel: detailScope.sourceLabel,
+        stringKey: sourceRow.instanceId,
+        sourceText: sourceRow.value,
+        englishText: null,
+        vietnameseText: null,
+        aiSuggestion: null,
+        status: null,
+        confidenceScore: null,
+        version: null,
+        lastEditedBy: null,
+        updatedAt: null,
+        fileId: detailScope.fileId,
+        fileSlug: detailScope.fileSlug,
+        fileTitle: detailScope.fileTitle,
+      });
+
+      return {
+        ...base,
+        projectId: resolvedScope.projectId,
+        projectKey: resolvedScope.projectKey,
+        projectName: resolvedScope.projectName,
+        projectKind: resolvedScope.workspaceKind,
+        evaluationReason: null,
+        candidates: [],
+        candidateScores: null,
+        vectorContext: vectorContext ?? [],
+        history: [],
+        glossaryMatches,
+        translationMemory:
+          (translationMemory ?? []).map((match) => ({
+            memoryId: match.memoryId as number,
+            translationId: match.translationId,
+            englishText: match.englishText,
+            vietnameseText: match.vietnameseText,
+            dlcTag: match.dlcTag ?? null,
+            sourceLabel: match.sourceLabel ?? null,
+            distance: match.distance,
+          })) ?? [],
+      };
+    }
+
+    const [row] = await db
+      .select({
+        id: translations.id,
+        sourceId: translations.sourceId,
+        dictionarySourceId: lot51StringSources.id,
+        entryKey: translations.entryKey,
+        entryPack: translations.entryPack,
+        instanceId: translations.instanceId,
+        dlcTag: translations.dlcTag,
+        stringKey: translations.stringKey,
+        sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+        englishText: translations.englishText,
+        vietnameseText: translations.vietnameseText,
+        aiSuggestion: translations.aiSuggestion,
+        status: translations.status,
+        confidenceScore: translations.confidenceScore,
+        version: translations.version,
+        lastEditedBy: translations.lastEditedBy,
+        updatedAt: translations.updatedAt,
+        fileId: translations.fileId,
+        fileSlug: projectFiles.slug,
+        fileTitle: projectFiles.title,
+        projectId: translations.projectId,
+        projectKey: projects.key,
+        projectName: projects.name,
+        projectKind: projects.kind,
+        sourceScopeKind: translations.sourceScopeKind,
+        sourceScopeKey: translations.sourceScopeKey,
+        sourceLabel: translations.sourceLabel,
+        evaluationReason: translations.evaluationReason,
+        candidates: translations.candidates,
+        candidateScores: translations.candidateScores,
+      })
+      .from(translations)
+      .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+      .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
+      .leftJoin(projects, eq(translations.projectId, projects.id))
+      .where(eq(translations.id, rowId.id))
+      .limit(1);
+
+    if (!row) {
+      throw new NotFoundError('Workspace string', id);
+    }
+
+    const history = await db
+      .select({
+        id: translationVersions.id,
+        version: translationVersions.version,
+        vietnameseText: translationVersions.vietnameseText,
+        editedBy: translationVersions.editedBy,
+        editSource: translationVersions.editSource,
+        createdAt: translationVersions.createdAt,
+      })
+      .from(translationVersions)
+      .where(eq(translationVersions.translationId, rowId.id))
+      .orderBy(desc(translationVersions.version), desc(translationVersions.createdAt))
+      .limit(100);
+
+    const sourceText = row.sourceText ?? row.englishText;
+    const translationMemory = await getSemanticTranslationMatches(sourceText, {
+      projectId: row.projectId,
+      projectKind: row.projectKind ?? undefined,
+      dlcTag: row.dlcTag,
+      sourceScopeKind: row.sourceScopeKind,
+      sourceScopeKey: row.sourceScopeKey,
+      limit: 6,
+      excludeTranslationId: rowId.id,
+    });
+    const glossaryMatches = await getGlossaryMatchesForText(row.projectId, sourceText, 12);
+    const vectorContext = translationMemory.slice(0, 4).map((match) => ({
+      memoryId: match.memoryId as number,
+      englishText: match.englishText,
+      vietnameseText: match.vietnameseText,
+      distance: match.distance,
+      sourceLabel: match.sourceLabel ?? null,
+      instanceId: match.instanceId,
+      dlcTag: match.dlcTag ?? null,
+    }));
+
+    const base = toWorkspaceListItem(row);
+
+    return {
+      ...base,
+      projectId: row.projectId,
+      projectKey: row.projectKey,
+      projectName: row.projectName,
+      projectKind: row.projectKind ?? null,
+      evaluationReason: row.evaluationReason,
+      candidates: Array.isArray(row.candidates) ? row.candidates.filter((value): value is string => typeof value === 'string') : [],
+      candidateScores: (row.candidateScores as CandidateScore[] | null) ?? null,
+      vectorContext: vectorContext ?? [],
+      history: history ?? [],
+      glossaryMatches: glossaryMatches ?? [],
+      translationMemory:
+        (translationMemory ?? []).map((match) => ({
+          memoryId: match.memoryId as number,
+          translationId: match.translationId,
+          englishText: match.englishText,
+          vietnameseText: match.vietnameseText,
+          dlcTag: match.dlcTag ?? null,
+          sourceLabel: match.sourceLabel ?? null,
+          distance: match.distance,
+        })) ?? [],
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError) throw error;
+    throw new DatabaseError(`Failed to load workspace string #${id}`, error);
+  }
+}
+
+export async function ensureWorkspaceTargetForRowId(
+  id: string | number,
+  options: { projectId?: string; fileId?: string; editedBy?: string } = {}
+): Promise<number> {
+  const rowId = parseWorkspaceRowId(id);
+  if (rowId.kind === 'target') {
+    return rowId.id;
+  }
+
+  const resolvedScope = await resolveWorkspaceAssignment(options);
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [sourceRow] = await tx
+        .select({
+          sourceId: lot51StringSources.id,
+          instanceId: lot51StringSources.instanceId,
+          pack: lot51StringSources.pack,
+          value: lot51StringSources.value,
+          contentHash: lot51StringSources.contentHash,
+        })
+        .from(lot51StringSources)
+        .where(
+          and(
+            eq(lot51StringSources.id, rowId.sourceId),
+            inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME))
+          )
+        )
+        .limit(1);
+
+      if (!sourceRow) {
+        throw new NotFoundError('Workspace source string', rowId.sourceId);
+      }
+      let targetScope = {
+        fileId: resolvedScope.fileId,
+        sourceScopeKind: resolvedScope.sourceScopeKind,
+        sourceScopeKey: resolvedScope.sourceScopeKey,
+        sourceLabel: resolvedScope.sourceLabel,
+      };
+
+      if (resolvedScope.workspaceKind === 'vanilla') {
+        const [packFile] = await tx
+          .select({
+            id: projectFiles.id,
+            title: projectFiles.title,
+            sourceScopeKind: projectFiles.sourceScopeKind,
+            sourceScopeKey: projectFiles.sourceScopeKey,
+          })
+          .from(projectFiles)
+          .where(
+            and(
+              eq(projectFiles.projectId, resolvedScope.projectId),
+              eq(projectFiles.sourceScopeKind, 'pack'),
+              eq(projectFiles.sourceScopeKey, sourceRow.pack)
+            )
+          )
+          .limit(1);
+
+        if (packFile) {
+          targetScope = {
+            fileId: packFile.id,
+            sourceScopeKind: packFile.sourceScopeKind,
+            sourceScopeKey: packFile.sourceScopeKey,
+            sourceLabel: packFile.title,
+          };
+        }
+      }
+
+      const [existing] = await tx
+        .select({ id: translations.id })
+        .from(translations)
+        .where(
+          and(
+            eq(translations.sourceId, sourceRow.sourceId),
+            eq(translations.fileId, targetScope.fileId),
+            eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE)
+          )
+        )
+        .limit(1);
+
+      if (existing) {
+        return existing.id;
+      }
+
+      const now = new Date();
+      const [created] = await tx
+        .insert(translations)
+        .values({
+          sourceId: sourceRow.sourceId,
+          entryKey: sourceRow.instanceId,
+          entryPack: sourceRow.pack,
+          targetLocale: WORKSPACE_TARGET_LOCALE,
+          sourceContentHashAtLastEdit: sourceRow.contentHash,
+          instanceId: sourceRow.instanceId,
+          projectId: resolvedScope.projectId,
+          fileId: targetScope.fileId,
+          dlcTag: sourceRow.pack,
+          sourceScopeKind: targetScope.sourceScopeKind,
+          sourceScopeKey: targetScope.sourceScopeKey,
+          sourceLabel: targetScope.sourceLabel,
+          stringKey: sourceRow.instanceId,
+          englishText: sourceRow.value,
+          vietnameseText: '',
+          status: 'pending',
+          version: 1,
+          lastEditedBy: options.editedBy ?? 'system',
+          updatedAt: now,
+        })
+        .returning({ id: translations.id });
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.target_created',
+        entityType: 'translations',
+        entityId: created.id,
+        details: {
+          sourceId: sourceRow.sourceId,
+          fileId: targetScope.fileId,
+          targetLocale: WORKSPACE_TARGET_LOCALE,
+        },
+        performedBy: options.editedBy ?? 'system',
+        createdAt: now,
+      });
+
+      return created.id;
+    });
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    throw new DatabaseError(`Failed to create target translation for workspace row '${id}'`, error);
+  }
+}
+
+export async function autosaveWorkspaceString(
+  id: string | number,
+  vietnameseText: string,
+  editedBy: string,
+  options: { projectId?: string; fileId?: string } = {}
+): Promise<{ id: number; rowId: string; translationId: number; status: TranslationStatus; version: number; updatedAt: Date }> {
+  const trimmed = vietnameseText.trim();
+  if (!trimmed) throw new ValidationError('vietnameseText cannot be empty');
+
+  try {
+    const targetId = await ensureWorkspaceTargetForRowId(id, {
+      ...options,
+      editedBy,
+    });
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: translations.id,
+          status: translations.status,
+          version: translations.version,
+        })
+        .from(translations)
+        .where(eq(translations.id, targetId))
+        .limit(1);
+
+      if (!existing) {
+        throw new NotFoundError('Workspace string', id);
+      }
+
+      const nextVersion = existing.version + 1;
+      const nextStatus: TranslationStatus =
+        existing.status === 'approved' ? 'approved' : 'human_edited';
+      const now = new Date();
+
+      const [updated] = await tx
+        .update(translations)
+        .set({
+          vietnameseText: trimmed,
+          status: nextStatus,
+          version: nextVersion,
+          lastEditedBy: editedBy,
+          lastEditedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(translations.id, targetId))
+        .returning({
+          id: translations.id,
+          status: translations.status,
+          version: translations.version,
+          updatedAt: translations.updatedAt,
+        });
+
+      await tx.insert(translationVersions).values({
+        translationId: targetId,
+        version: nextVersion,
+        vietnameseText: trimmed,
+        editedBy,
+        editSource: 'autosave',
+      });
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.autosave',
+        entityType: 'translations',
+        entityId: targetId,
+        details: {
+          version: nextVersion,
+          status: nextStatus,
+        },
+        performedBy: editedBy,
+      });
+
+      return updated;
+    });
+
+    if (result.status === 'approved') {
+      await scheduleSemanticSync(result.id);
+    }
+
+    return {
+      ...result,
+      rowId: makeTargetRowId(result.id),
+      translationId: result.id,
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    throw new DatabaseError(`Failed to autosave workspace string #${id}`, error);
+  }
+}
+
+export async function approveWorkspaceString(
+  id: number,
+  editedBy: string
+): Promise<{ id: number; status: TranslationStatus; version: number; updatedAt: Date }> {
+  try {
+    const result: WorkspaceStatusMutationResult = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: translations.id,
+          status: translations.status,
+          vietnameseText: translations.vietnameseText,
+          version: translations.version,
+          updatedAt: translations.updatedAt,
+        })
+        .from(translations)
+        .where(eq(translations.id, id))
+        .limit(1);
+
+      if (!existing) {
+        throw new NotFoundError('Workspace string', id);
+      }
+
+      if (existing.status === 'approved') {
+        return {
+          id: existing.id,
+          status: existing.status,
+          version: existing.version,
+          updatedAt: existing.updatedAt,
+        };
+      }
+
+      const nextVersion = existing.version + 1;
+      const now = new Date();
+
+      await tx
+        .update(translations)
+        .set({
+          status: 'approved',
+          version: nextVersion,
+          lastEditedBy: editedBy,
+          lastEditedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(translations.id, id));
+
+      await tx.insert(translationVersions).values({
+        translationId: id,
+        version: nextVersion,
+        vietnameseText: existing.vietnameseText,
+        editedBy,
+        editSource: 'approve',
+      });
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.approve',
+        entityType: 'translations',
+        entityId: id,
+        details: {
+          version: nextVersion,
+          status: 'approved',
+        },
+        performedBy: editedBy,
+      });
+
+      return {
+        id,
+        status: 'approved',
+        version: nextVersion,
+        updatedAt: now,
+      };
+    });
+
+    if (result.status === 'approved') {
+      await scheduleSemanticSync(result.id);
+    }
+
+    return result;
+  } catch (error) {
+    if (error instanceof NotFoundError) throw error;
+    throw new DatabaseError(`Failed to approve workspace string #${id}`, error);
+  }
+}
+
+export async function unapproveWorkspaceString(
+  id: number,
+  editedBy: string
+): Promise<WorkspaceStatusMutationResult> {
+  try {
+    const result: WorkspaceStatusMutationResult = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: translations.id,
+          status: translations.status,
+          vietnameseText: translations.vietnameseText,
+          version: translations.version,
+        })
+        .from(translations)
+        .where(eq(translations.id, id))
+        .limit(1);
+
+      if (!existing) {
+        throw new NotFoundError('Workspace string', id);
+      }
+
+      if (existing.status !== 'approved') {
+        throw new ValidationError('Only approved strings can be unapproved');
+      }
+
+      const nextVersion = existing.version + 1;
+      const now = new Date();
+
+      await tx
+        .update(translations)
+        .set({
+          status: 'needs_review',
+          version: nextVersion,
+          lastEditedBy: editedBy,
+          lastEditedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(translations.id, id));
+
+      await tx.insert(translationVersions).values({
+        translationId: id,
+        version: nextVersion,
+        vietnameseText: existing.vietnameseText,
+        editedBy,
+        editSource: 'unapprove',
+      });
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.unapprove',
+        entityType: 'translations',
+        entityId: id,
+        details: {
+          version: nextVersion,
+          status: 'needs_review',
+        },
+        performedBy: editedBy,
+      });
+
+      return {
+        id,
+        status: 'needs_review',
+        version: nextVersion,
+        updatedAt: now,
+      };
+    });
+
+    await scheduleSemanticRemoval(result.id);
+    return result;
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    throw new DatabaseError(`Failed to unapprove workspace string #${id}`, error);
+  }
+}
+
+export async function deleteWorkspaceString(
+  id: number,
+  editedBy: string
+): Promise<{ id: number }> {
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: translations.id,
+          instanceId: translations.instanceId,
+          fileId: translations.fileId,
+          projectId: translations.projectId,
+        })
+        .from(translations)
+        .where(eq(translations.id, id))
+        .limit(1);
+
+      if (!existing) {
+        throw new NotFoundError('Workspace string', id);
+      }
+
+      await tx.delete(translations).where(eq(translations.id, id));
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.delete',
+        entityType: 'translations',
+        entityId: id,
+        details: {
+          instanceId: existing.instanceId,
+          fileId: existing.fileId,
+          projectId: existing.projectId,
+        },
+        performedBy: editedBy,
+      });
+
+      return { id };
+    });
+
+    await scheduleSemanticRemoval(result.id);
+    return result;
+  } catch (error) {
+    if (error instanceof NotFoundError) throw error;
+    throw new DatabaseError(`Failed to delete workspace string #${id}`, error);
+  }
+}
+
+export async function bulkDeleteTranslations(
+  ids: number[],
+  editedBy: string
+): Promise<{ deletedIds: number[]; deletedCount: number }> {
+  const uniqueIds = getUniquePositiveIds(ids);
+  if (uniqueIds.length === 0) {
+    return { deletedIds: [], deletedCount: 0 };
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({
+          id: translations.id,
+          instanceId: translations.instanceId,
+          fileId: translations.fileId,
+          projectId: translations.projectId,
+        })
+        .from(translations)
+        .where(inArray(translations.id, uniqueIds));
+
+      if (existing.length === 0) {
+        return { deletedIds: [], deletedCount: 0 };
+      }
+
+      const deletedIds = existing.map((row) => row.id);
+
+      await tx.delete(translations).where(inArray(translations.id, deletedIds));
+
+      if (existing.length > 0) {
+        await tx.insert(auditLog).values(
+          existing.map((row) => ({
+            action: 'workspace.bulk_delete',
+            entityType: 'translations',
+            entityId: row.id,
+            details: {
+              instanceId: row.instanceId,
+              fileId: row.fileId,
+              projectId: row.projectId,
+            },
+            performedBy: editedBy,
+          }))
+        );
+      }
+
+      return {
+        deletedIds,
+        deletedCount: deletedIds.length,
+      };
+    });
+
+    await scheduleSemanticRemovalBatch(result.deletedIds);
+    return result;
+  } catch (error) {
+    throw new DatabaseError('Failed to bulk delete workspace strings', error);
+  }
+}
+
+export async function bulkDeleteWorkspaceStringsByFilter(input: {
+  editedBy: string;
+  fileId?: string;
+  status?: TranslationStatus;
+  search?: string;
+}): Promise<{ deletedCount: number }> {
+  try {
+    const resolvedScope = await resolveWorkspaceAssignment({ fileId: input.fileId });
+    const whereExpr = buildWorkspaceWhereClause({
+      resolvedScope,
+      status: input.status,
+      search: input.search,
+    });
+
+    const result = await db.transaction(async (tx) => {
+      const [toDelete] = await tx
+        .select({ total: count() })
+        .from(translations)
+        .where(whereExpr);
+
+      const deleteCount = Number(toDelete?.total ?? 0);
+      if (deleteCount === 0) {
+        return { deletedCount: 0 };
+      }
+
+      if (whereExpr) {
+        await tx.delete(translations).where(whereExpr);
+      } else {
+        await tx.delete(translations);
+      }
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.bulk_delete_filtered',
+        entityType: 'translations',
+        entityId: null,
+        details: {
+          deletedCount: deleteCount,
+          scope: {
+            fileId: input.fileId ?? null,
+            status: input.status ?? null,
+            search: input.search?.trim() || null,
+          },
+        },
+        performedBy: input.editedBy,
+      });
+
+      return { deletedCount: deleteCount };
+    });
+
+    return result;
+  } catch (error) {
+    throw new DatabaseError('Failed to bulk delete workspace strings by filter', error);
+  }
+}
+
+export async function bulkApproveTranslations(
+  ids: number[],
+  editedBy: string
+): Promise<WorkspaceBulkApproveResult> {
+  const uniqueIds = getUniquePositiveIds(ids);
+  if (uniqueIds.length === 0) {
+    return {
+      requestedCount: 0,
+      approvedCount: 0,
+      skippedCount: 0,
+      approvedIds: [],
+      updated: [],
+    };
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({
+          id: translations.id,
+          status: translations.status,
+          version: translations.version,
+          vietnameseText: translations.vietnameseText,
+        })
+        .from(translations)
+        .where(inArray(translations.id, uniqueIds));
+
+      const approvable = existing.filter((row) => row.status !== 'approved');
+      if (approvable.length === 0) {
+        return {
+          requestedCount: uniqueIds.length,
+          approvedCount: 0,
+          skippedCount: uniqueIds.length,
+          approvedIds: [],
+          updated: [],
+        };
+      }
+
+      const now = new Date();
+      const updated: WorkspaceStatusMutationResult[] = [];
+      const versionEntries: Array<typeof translationVersions.$inferInsert> = [];
+      const auditEntries: Array<typeof auditLog.$inferInsert> = [];
+
+      for (const row of approvable) {
+        const nextVersion = row.version + 1;
+
+        await tx
+          .update(translations)
+          .set({
+            status: 'approved',
+            version: nextVersion,
+            lastEditedBy: editedBy,
+            lastEditedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(translations.id, row.id));
+
+        updated.push({
+          id: row.id,
+          status: 'approved',
+          version: nextVersion,
+          updatedAt: now,
+        });
+
+        versionEntries.push({
+          translationId: row.id,
+          version: nextVersion,
+          vietnameseText: row.vietnameseText,
+          editedBy,
+          editSource: 'bulk_approve',
+        });
+
+        auditEntries.push({
+          action: 'workspace.bulk_approve',
+          entityType: 'translations',
+          entityId: row.id,
+          details: {
+            version: nextVersion,
+            status: 'approved',
+          },
+          performedBy: editedBy,
+        });
+      }
+
+      await tx.insert(translationVersions).values(versionEntries);
+      await tx.insert(auditLog).values(auditEntries);
+
+      return {
+        requestedCount: uniqueIds.length,
+        approvedCount: updated.length,
+        skippedCount: uniqueIds.length - updated.length,
+        approvedIds: updated.map((row) => row.id),
+        updated,
+      };
+    });
+
+    await Promise.all(result.approvedIds.map((translationId) => scheduleSemanticSync(translationId)));
+    return result;
+  } catch (error) {
+    throw new DatabaseError('Failed to bulk approve workspace strings', error);
+  }
+}
+
+export async function bulkUnapproveTranslations(
+  ids: number[],
+  editedBy: string
+): Promise<WorkspaceBulkUnapproveResult> {
+  const uniqueIds = getUniquePositiveIds(ids);
+  if (uniqueIds.length === 0) {
+    return {
+      requestedCount: 0,
+      unapprovedCount: 0,
+      skippedCount: 0,
+      unapprovedIds: [],
+      updated: [],
+    };
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({
+          id: translations.id,
+          status: translations.status,
+          version: translations.version,
+          vietnameseText: translations.vietnameseText,
+        })
+        .from(translations)
+        .where(inArray(translations.id, uniqueIds));
+
+      const unapprovable = existing.filter((row) => row.status === 'approved');
+      if (unapprovable.length === 0) {
+        return {
+          requestedCount: uniqueIds.length,
+          unapprovedCount: 0,
+          skippedCount: uniqueIds.length,
+          unapprovedIds: [],
+          updated: [],
+        };
+      }
+
+      const now = new Date();
+      const updated: WorkspaceStatusMutationResult[] = [];
+      const versionEntries: Array<typeof translationVersions.$inferInsert> = [];
+      const auditEntries: Array<typeof auditLog.$inferInsert> = [];
+
+      for (const row of unapprovable) {
+        const nextVersion = row.version + 1;
+
+        await tx
+          .update(translations)
+          .set({
+            status: 'needs_review',
+            version: nextVersion,
+            lastEditedBy: editedBy,
+            lastEditedAt: now,
+            updatedAt: now,
+          })
+          .where(eq(translations.id, row.id));
+
+        updated.push({
+          id: row.id,
+          status: 'needs_review',
+          version: nextVersion,
+          updatedAt: now,
+        });
+
+        versionEntries.push({
+          translationId: row.id,
+          version: nextVersion,
+          vietnameseText: row.vietnameseText,
+          editedBy,
+          editSource: 'bulk_unapprove',
+        });
+
+        auditEntries.push({
+          action: 'workspace.bulk_unapprove',
+          entityType: 'translations',
+          entityId: row.id,
+          details: {
+            version: nextVersion,
+            status: 'needs_review',
+          },
+          performedBy: editedBy,
+        });
+      }
+
+      await tx.insert(translationVersions).values(versionEntries);
+      await tx.insert(auditLog).values(auditEntries);
+
+      return {
+        requestedCount: uniqueIds.length,
+        unapprovedCount: updated.length,
+        skippedCount: uniqueIds.length - updated.length,
+        unapprovedIds: updated.map((row) => row.id),
+        updated,
+      };
+    });
+
+    await Promise.all(result.unapprovedIds.map((translationId) => scheduleSemanticRemoval(translationId)));
+    return result;
+  } catch (error) {
+    throw new DatabaseError('Failed to bulk unapprove workspace strings', error);
+  }
+}

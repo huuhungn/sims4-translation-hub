@@ -1,53 +1,89 @@
 import { Worker, Job } from 'bullmq';
-import { redisConnection, EVALUATION_QUEUE_NAME, EvaluationJobData } from '@/lib/queue';
-import { evaluateTranslationOptions } from '@/services/evaluation.service';
-import { getTranslationGroup } from '@/services/translation.service';
+import { getRedisConnection, EVALUATION_QUEUE_NAME, EvaluationJobData } from '@/lib/queue';
+import { saveTranslationContext } from '@/services/context.service';
+import { evaluateTranslationCandidates } from '@/services/evaluation.service';
+import { generateFallbackTranslation } from '@/services/generation.service';
+import {
+  applyCandidateEvaluationResult,
+  applyGeneratedFallbackResult,
+  getTranslationForEvaluation,
+  markCandidateEvaluationFailure,
+} from '@/services/translation.service';
 import { env } from '@/lib/env';
 
-/**
- * Worker that processes AI Evaluation jobs in the background.
- * Uses strict concurrency limits to prevent the local Ollama instance 
- * from being overwhelmed by simultaneous inference requests.
- */
 export const evaluationWorker = new Worker<EvaluationJobData>(
   EVALUATION_QUEUE_NAME,
   async (job: Job<EvaluationJobData>) => {
-    const { instanceId } = job.data;
-    
-    console.log(`[Worker] Processing job ${job.id} for instance ${job.data.instanceId}...`);
+    const { translationId } = job.data;
 
-    // Fetch the translation group payload
-    const group = await getTranslationGroup(instanceId);
-    
-    if (!group || group.vietnameseOptions.length === 0) {
-      console.log(`[Worker] Job ${job.id}: No pending options found for ${instanceId}. Skipping.`);
-      return { skipped: true, reason: 'No pending options' };
+    console.log(`[Worker] Processing evaluation job ${job.id} for translation ${translationId}...`);
+
+    const translation = await getTranslationForEvaluation(translationId);
+
+    if (!translation || translation.candidates.length === 0) {
+      console.log(`[Worker] Job ${job.id}: no candidates found for translation ${translationId}. Skipping.`);
+      return { skipped: true, reason: 'No candidates to evaluate' };
     }
 
-    // Execute the heavy LLM evaluation
-    const result = await evaluateTranslationOptions(
-      group.instanceId,
-      group.englishText,
-      group.vietnameseOptions
-    );
+    try {
+      await saveTranslationContext(translation.instanceId, translation.englishText, {
+        translationId: translation.id,
+        fileId: translation.fileId,
+      });
 
-    return result;
+      const evaluation = await evaluateTranslationCandidates(translation);
+      let updateResult;
+      let fallbackGenerated = false;
+
+      if (evaluation.bestScore < env.AI_CONFIDENCE_THRESHOLD) {
+        try {
+          const generatedText = await generateFallbackTranslation(translation);
+          updateResult = await applyGeneratedFallbackResult(translation.id, {
+            generatedText,
+            bestScore: evaluation.bestScore,
+            bestReasoning: evaluation.bestReasoning,
+            candidateScores: evaluation.candidateScores,
+          });
+          fallbackGenerated = true;
+        } catch (fallbackError) {
+          console.warn(
+            `[Worker] Fallback generation failed for translation ${translationId}. Using evaluated candidate instead.`,
+            fallbackError
+          );
+          updateResult = await applyCandidateEvaluationResult(translation.id, evaluation);
+        }
+      } else {
+        updateResult = await applyCandidateEvaluationResult(translation.id, evaluation);
+      }
+
+      return {
+        translationId,
+        winningCandidateIndex: evaluation.winningCandidateIndex,
+        bestScore: evaluation.bestScore,
+        finalStatus: updateResult.status,
+        fallbackGenerated,
+      };
+    } catch (error) {
+      const reason =
+        error instanceof Error ? error.message : 'Unknown evaluation failure while scoring translation candidates.';
+      await markCandidateEvaluationFailure(translation.id, reason);
+      throw error;
+    }
   },
   {
-    connection: redisConnection,
-    // Critical: limits the number of parallel LLM inferences
+    connection: getRedisConnection(),
     concurrency: Number(process.env.WORKER_CONCURRENCY) || 5,
   }
 );
 
-// --- Event Listeners for logging and monitoring ---
-
-evaluationWorker.on('completed', (job, returnvalue) => {
-  console.log(`[Worker] Job ${job.id} completed successfully!`);
+evaluationWorker.on('completed', (job) => {
+  console.log(`[Worker] Job ${job.id} completed successfully.`);
 });
 
 evaluationWorker.on('failed', (job, err) => {
-  console.error(`[Worker] Job ${job?.id} failed (e.g. Ollama timeout or DB error). Reason:`, err.message);
+  console.error(`[Worker] Job ${job?.id} failed. Reason:`, err.message);
 });
 
-console.log(`[Worker] Registered evaluation worker on queue: ${EVALUATION_QUEUE_NAME} (Concurrency: ${Number(process.env.WORKER_CONCURRENCY) || 5})`);
+console.log(
+  `[Worker] Registered evaluation worker on queue: ${EVALUATION_QUEUE_NAME} (Concurrency: ${Number(process.env.WORKER_CONCURRENCY) || 5})`
+);

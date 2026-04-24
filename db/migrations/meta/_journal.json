@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1776795887847,
+      "tag": "0000_skinny_alice",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1776879300000,
+      "tag": "0001_phase4_pack_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1776960600000,
+      "tag": "0002_phase6_translation_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1777000000000,
+      "tag": "0003_phase10_projects_and_source_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1777020000000,
+      "tag": "0004_dictionary_unique_repair",
+      "breakpoints": true
+    }
+  ]
+}

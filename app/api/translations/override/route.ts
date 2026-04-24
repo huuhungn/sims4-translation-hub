@@ -1,37 +1,46 @@
-import { NextResponse } from 'next/server';
-import { overrideTranslation } from '@/services/translation.service';
+import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { overrideTranslation } from '@/services/translation.service';
+import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
 const OverrideSchema = z.object({
   translationId: z.number().int().positive(),
-  status: z.enum(['approved', 'rejected', 'needs_review']),
-  vietnameseText: z.string().optional(),
+  status: z.enum(['approved', 'rejected', 'needs_review', 'human_edited']),
+  vietnameseText: z.string().trim().optional(),
 });
 
-export async function POST(request: Request) {
+function withDeprecation(response: NextResponse): NextResponse {
+  response.headers.set('Deprecation', 'true');
+  response.headers.set('Sunset', '2026-12-31');
+  response.headers.set('Link', '</api/workspace/strings>; rel="successor-version"');
+  return response;
+}
+
+export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const parsed = OverrideSchema.safeParse(body);
+    const parsed = OverrideSchema.parse(await request.json());
+    const editorId = request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
 
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: 'Invalid payload', details: parsed.error.format() },
-        { status: 400 }
-      );
-    }
+    await overrideTranslation(
+      parsed.translationId,
+      parsed.status,
+      editorId,
+      parsed.vietnameseText
+    );
 
-    const { translationId, status, vietnameseText } = parsed.data;
-
-    // Typically you'd get the actual user from auth session
-    const adminUser = 'admin@sims4.local';
-
-    await overrideTranslation(translationId, status as any, adminUser, vietnameseText);
-
-    return NextResponse.json({ success: true, message: 'Translation overridden successfully.' });
-  } catch (error: any) {
-    console.error('[API /translations/override]', error);
-    return NextResponse.json({ error: 'Failed to override translation', details: error.message }, { status: 500 });
+    return withDeprecation(
+      NextResponse.json({
+        success: true,
+        deprecated: true,
+        message: 'Translation overridden successfully.',
+      })
+    );
+  } catch (error) {
+    const formatted = formatErrorResponse(error);
+    return withDeprecation(
+      NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status })
+    );
   }
 }

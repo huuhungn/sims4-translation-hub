@@ -51,11 +51,10 @@ CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token
 ```
 
 ### 3. Database Initialization
-Before running the app, ensure the database schema is pushed. Run the following command inside the web container (or locally if Postgres is running):
+Initialize extensions and apply migrations:
 ```bash
-npm run db:push
+npm run db:setup
 ```
-*Note: Make sure to create the `vector` extension if it's a fresh database: `CREATE EXTENSION IF NOT EXISTS vector;`*
 
 ### 4. Running the Application
 Spin up the entire stack (Next.js web, Background Worker, Postgres, Redis) using Docker Compose:
@@ -64,7 +63,19 @@ docker-compose up -d
 ```
 
 ### 5. Useful Commands
-- **Push Schema:** `npm run db:push`
-- **Setup DB (if custom script exists):** `npm run db:setup`
+- **Generate Migration:** `npm run db:generate`
+- **Apply Migrations:** `npm run db:migrate`
+- **Setup DB:** `npm run db:setup`
 - **View Web Logs:** `docker logs -f sims4-web`
 - **View Worker Logs:** `docker logs -f sims4-worker`
+
+## Dictionary Ingestion (Manual STBL Flow)
+
+Automated Lot51 web scraping has been retired. The dictionary now uses manual JSON uploads exported from game `.package` / `.stbl` data.
+
+```bash
+POST /api/dictionary/upload
+GET /api/dictionary/search
+```
+
+Use `/dictionary` in the web UI for searchable, paginated explorer access with copy actions.

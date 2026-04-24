@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { promptTemplates } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,9 +11,10 @@ export async function GET() {
   try {
     const prompts = await db.select().from(promptTemplates).orderBy(promptTemplates.modelName);
     return NextResponse.json({ success: true, data: prompts });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[API /prompts GET]', error);
-    return NextResponse.json({ error: 'Failed to fetch prompts' }, { status: 500 });
+    const formatted = formatErrorResponse(error);
+    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
   }
 }
 
@@ -45,8 +47,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, message: 'Prompt saved successfully.' });
-  } catch (error: any) {
+  } catch (error) {
     console.error('[API /prompts POST]', error);
-    return NextResponse.json({ error: 'Failed to save prompt' }, { status: 500 });
+    const formatted = formatErrorResponse(error);
+    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
   }
 }

@@ -1,0 +1,6640 @@
+{
+  "version": "1.0.0",
+  "gitCommitHash": "cfc4f418f5cd8118e91656ea17bcdfa606bc7674",
+  "generatedAt": "2026-04-23T16:20:12.508Z",
+  "files": {
+    "app/api/debug/seed/route.ts": {
+      "filePath": "app/api/debug/seed/route.ts",
+      "contentHash": "cc9a86e7031d3dc60a9b06df90f3706ee85e68907cc60a6c6e586208332690a8",
+      "functions": [
+        {
+          "name": "seedWorkspace",
+          "params": [],
+          "exported": false,
+          "lineCount": 82
+        },
+        {
+          "name": "handleSeedRequest",
+          "params": [],
+          "exported": false,
+          "lineCount": 20
+        },
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "asc",
+            "eq",
+            "isNull",
+            "or"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "projectFiles",
+            "projects",
+            "translations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 125,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dictionary/search/route.ts": {
+      "filePath": "app/api/dictionary/search/route.ts",
+      "contentHash": "51db3c8b78992005466ce7c3912ce8b785bf7b565fcc4317566226b43a126fa1",
+      "functions": [
+        {
+          "name": "parseMultiValues",
+          "params": [
+            "searchParams",
+            "key"
+          ],
+          "returnType": "string[]",
+          "exported": false,
+          "lineCount": 20
+        },
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 25
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/dictionary.service",
+          "specifiers": [
+            "searchDictionary"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 61,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dictionary/strings/route.ts": {
+      "filePath": "app/api/dictionary/strings/route.ts",
+      "contentHash": "3eccc9b4b019e45164dc6f4275425a993bccf51290687216d34a1313f28e3e71",
+      "functions": [
+        {
+          "name": "DELETE",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 62
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "count",
+            "eq",
+            "inArray",
+            "or",
+            "sql"
+          ]
+        },
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "lot51StringSources"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "normalizeLocaleName",
+            "normalizePackTag"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "DELETE"
+      ],
+      "totalLines": 89,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dictionary/template/route.ts": {
+      "filePath": "app/api/dictionary/template/route.ts",
+      "contentHash": "28bc9b1de55cc15e44606351a7d0cefe7ddd214e7637f2e5dd589e398617eecc",
+      "functions": [
+        {
+          "name": "buildWorkbookBuffer",
+          "params": [],
+          "returnType": "Promise<Buffer>",
+          "exported": false,
+          "lineCount": 53
+        },
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 20
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "exceljs",
+          "specifiers": [
+            "ExcelJS"
+          ]
+        },
+        {
+          "source": "@/lib/dictionary-import",
+          "specifiers": [
+            "buildDictionaryTemplateCsv",
+            "buildDictionaryTemplateRows"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "LOCALE_OPTIONS",
+            "PACK_OPTIONS"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 85,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dictionary/upload/route.ts": {
+      "filePath": "app/api/dictionary/upload/route.ts",
+      "contentHash": "731ec0cbfa7472195a9f56808a4328a77417e3fd6fd5f8c33a6cd4585347a146",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 107
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/services/dictionary.service",
+          "specifiers": [
+            "ingestDictionaryPayload"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "syncWorkspaceFromDictionary"
+          ]
+        },
+        {
+          "source": "@/lib/dictionary-import",
+          "specifiers": [
+            "buildDictionaryPayloadFromRows",
+            "getDictionaryColumnMappingIssues",
+            "hasDuplicateDictionaryColumnMapping",
+            "suggestDictionaryColumnMapping",
+            "DictionaryColumnMapping"
+          ]
+        },
+        {
+          "source": "@/lib/tabular-upload",
+          "specifiers": [
+            "parseTabularArrayBuffer"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 123,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dlc/import/route.ts": {
+      "filePath": "app/api/dlc/import/route.ts",
+      "contentHash": "3e1e8d85eb9ba913d2a6a6eb9c2620d0927bc31b023233a633d14ff26593ce94",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 30
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/services/dlc-context.service",
+          "specifiers": [
+            "importDlcXmlRules"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 37,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dlc/rules/[id]/route.ts": {
+      "filePath": "app/api/dlc/rules/[id]/route.ts",
+      "contentHash": "51f2327561b4f60ca6fabefac4ba743b61214dda2494c387c2f7a14e3dc50aff",
+      "functions": [
+        {
+          "name": "PATCH",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 14
+        },
+        {
+          "name": "DELETE",
+          "params": [
+            "_request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/dlc-context.service",
+          "specifiers": [
+            "updateTranslationContextRule",
+            "deleteTranslationContextRule"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "DLC_RULE_TYPES"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "PATCH",
+        "DELETE"
+      ],
+      "totalLines": 52,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/dlc/rules/route.ts": {
+      "filePath": "app/api/dlc/rules/route.ts",
+      "contentHash": "bff58b15b7783b36e60a720ebe7e4f0708b45c8ebd77f94946c316664b0b7956",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 18
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 10
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/dlc-context.service",
+          "specifiers": [
+            "createTranslationContextRule",
+            "listDlcCatalogEntries",
+            "listTranslationContextRules"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "DLC_RULE_TYPES"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 53,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/evaluate/route.ts": {
+      "filePath": "app/api/evaluate/route.ts",
+      "contentHash": "cf16c12a44e72d0be1f5e6f31c6901084929de0f0ea6f806abbe61adc76dabc8",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 18,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/glossary/[id]/route.ts": {
+      "filePath": "app/api/glossary/[id]/route.ts",
+      "contentHash": "f60b70b741b4ea116e4598549cc723459976313c60bae064d97f5a00fd0b7102",
+      "functions": [
+        {
+          "name": "normalizeBody",
+          "params": [
+            "input"
+          ],
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "GET",
+          "params": [
+            "_request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "PATCH",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 14
+        },
+        {
+          "name": "DELETE",
+          "params": [
+            "_request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/glossary.service",
+          "specifiers": [
+            "deleteGlossaryEntry",
+            "getGlossaryEntryById",
+            "updateGlossaryEntry"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "PATCH",
+        "DELETE"
+      ],
+      "totalLines": 76,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/glossary/route.ts": {
+      "filePath": "app/api/glossary/route.ts",
+      "contentHash": "d75b73e3bd66efd2d91b07806fdc34ee0115aaabf64d850971a23ff8bc059702",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 16
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/glossary.service",
+          "specifiers": [
+            "createGlossaryEntry",
+            "listGlossaryEntries"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 60,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/ingest/lookup/route.ts": {
+      "filePath": "app/api/ingest/lookup/route.ts",
+      "contentHash": "f8879389d7aa457678455bbabd3c6cb8f5446ae61a97ed8af6fdea9c799dbd5b",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "req"
+          ],
+          "exported": true,
+          "lineCount": 60
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "eq",
+            "inArray",
+            "sql"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "translationSuggestions",
+            "translations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "resolveDefaultWorkspaceAssignment"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "DEFAULT_PACK_TAG",
+            "normalizePackTag"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 81,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/ingest/route.ts": {
+      "filePath": "app/api/ingest/route.ts",
+      "contentHash": "896b665cae6fe1dfa3a07b11769bbfaae5e0a31cd29d3ff1b83dc232792350f3",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "req"
+          ],
+          "exported": true,
+          "lineCount": 48
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "normalizeIngestPayload",
+            "resolveDefaultWorkspaceAssignment",
+            "upsertIngestedTranslation"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse",
+            "ValidationError"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 69,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/ollama/models/route.ts": {
+      "filePath": "app/api/ollama/models/route.ts",
+      "contentHash": "b5916da8875d725f94ee346bbec773f0cc67fcf1594a412116a9eddde7883666",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 14
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/lib/env",
+          "specifiers": [
+            "env"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 20,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/projects/[projectId]/files/import/route.ts": {
+      "filePath": "app/api/projects/[projectId]/files/import/route.ts",
+      "contentHash": "be07e9bec703c3e0794db7ebbf05417db24a60e62aeb9e17206a10e68aec8286",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 73
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/lib/tabular-upload",
+          "specifiers": [
+            "parseTabularArrayBuffer"
+          ]
+        },
+        {
+          "source": "@/lib/project-source-import",
+          "specifiers": [
+            "buildProjectSourceRecordsFromJson",
+            "buildProjectSourceRecordsFromSheet",
+            "ProjectSourceColumnMapping"
+          ]
+        },
+        {
+          "source": "@/services/project-source.service",
+          "specifiers": [
+            "importProjectSourceStrings"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "createProjectFileFromUpload"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 97,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/projects/[projectId]/files/route.ts": {
+      "filePath": "app/api/projects/[projectId]/files/route.ts",
+      "contentHash": "52b1db3663044b6d2f3ec16894de1903915885ea403970cbcfc714862f4f32d7",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [
+            "_request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 17
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "createProjectFile",
+            "listProjectFiles"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "PROJECT_SOURCE_FORMATS",
+            "SOURCE_SCOPE_KINDS"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 53,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/projects/[projectId]/route.ts": {
+      "filePath": "app/api/projects/[projectId]/route.ts",
+      "contentHash": "25451da185adfc3b13480ac7054bd54271f63df538c0581a0f0a32d54deea810",
+      "functions": [
+        {
+          "name": "getActor",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "DELETE",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 20
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "deleteProjectCascade"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "DELETE"
+      ],
+      "totalLines": 36,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/projects/generate-identifiers/route.ts": {
+      "filePath": "app/api/projects/generate-identifiers/route.ts",
+      "contentHash": "96c3198825f2cad9f1c28ba85b1d150408b4fe566b08345b9909c2d324a057fa",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 17
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "generateUniqueProjectIdentifiers"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 30,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/projects/route.ts": {
+      "filePath": "app/api/projects/route.ts",
+      "contentHash": "c2611fe2ec08745c46a8c52cdc8c80a0e3b19c454fcaa22b8ac69537a100b855",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 16
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 10
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "createProject",
+            "listProjects"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "PROJECT_KINDS"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 48,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/prompts/route.ts": {
+      "filePath": "app/api/prompts/route.ts",
+      "contentHash": "8b8b4ed0b82976e2f8a48b0666cfb622f1389b9b12cfde8cf25e054fc9d59fce",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 29
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "promptTemplates"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "eq"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 56,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/sync/lot51/run/route.ts": {
+      "filePath": "app/api/sync/lot51/run/route.ts",
+      "contentHash": "80ca29e43a50f57b2d0861f9c17785ce745912d6b2ac1dd1f069934e4facb5be",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 18,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/sync/lot51/runs/[id]/route.ts": {
+      "filePath": "app/api/sync/lot51/runs/[id]/route.ts",
+      "contentHash": "5a68124f20c7279c86dd44eef0c7c2b0148009b760c38f586745546ae7ae97c1",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 18,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/sync/lot51/runs/route.ts": {
+      "filePath": "app/api/sync/lot51/runs/route.ts",
+      "contentHash": "cf708976f2d79bc09f5b328a301d2a4f688043329a8eb4d56325a37c63260505",
+      "functions": [
+        {
+          "name": "retiredResponse",
+          "params": [],
+          "exported": false,
+          "lineCount": 13
+        },
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "DELETE",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "DELETE"
+      ],
+      "totalLines": 26,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/sync/lot51/search/route.ts": {
+      "filePath": "app/api/sync/lot51/search/route.ts",
+      "contentHash": "d6034083ca359920391cc17dfa21604163837e9790e564002b8814fcbb9ab5f5",
+      "functions": [
+        {
+          "name": "collectValues",
+          "params": [
+            "searchParams",
+            "key"
+          ],
+          "returnType": "string[]",
+          "exported": false,
+          "lineCount": 16
+        },
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 37
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/dictionary.service",
+          "specifiers": [
+            "searchDictionary"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 72,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/translations/override/route.ts": {
+      "filePath": "app/api/translations/override/route.ts",
+      "contentHash": "d589f4a403571029d854aa16ebeab4702d4d6a84aec2c52465a3978e78e53bf6",
+      "functions": [
+        {
+          "name": "withDeprecation",
+          "params": [
+            "response"
+          ],
+          "returnType": "NextResponse",
+          "exported": false,
+          "lineCount": 6
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 26
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "overrideTranslation"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 47,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/translations/review/route.ts": {
+      "filePath": "app/api/translations/review/route.ts",
+      "contentHash": "1d1353125ca4322b0f11711625d59c63b5ef77583ea92ab1c3892926a97f030f",
+      "functions": [
+        {
+          "name": "withDeprecation",
+          "params": [
+            "response"
+          ],
+          "returnType": "NextResponse",
+          "exported": false,
+          "lineCount": 6
+        },
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 39
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "TRANSLATION_STATUSES",
+            "TranslationStatus"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "listWorkspaceStrings",
+            "getWorkspaceStringById"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 61,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/batch-translate/route.ts": {
+      "filePath": "app/api/workspace/batch-translate/route.ts",
+      "contentHash": "a72d20891be1606788ee5a703b560c91646db88fe5865af63ccae90ecb32170f",
+      "functions": [
+        {
+          "name": "chunkArray",
+          "params": [
+            "items",
+            "chunkSize"
+          ],
+          "returnType": "T[][]",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "getNestedErrorMessage",
+          "params": [
+            "error"
+          ],
+          "returnType": "string | undefined",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 123
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "listTranslationsForBatchTranslation"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "AppError",
+            "DatabaseError"
+          ]
+        },
+        {
+          "source": "@/lib/workspace-queue-utils",
+          "specifiers": [
+            "collectTranslationIdsFromJob"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 158,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/evaluate/route.ts": {
+      "filePath": "app/api/workspace/evaluate/route.ts",
+      "contentHash": "12c43dad2a26fb82e238bf614074fea67d751e97eeee6457eb318d2d3f16a828",
+      "functions": [
+        {
+          "name": "enqueueEvaluationJob",
+          "params": [
+            "evaluationQueue",
+            "translationId"
+          ],
+          "returnType": "Promise<boolean>",
+          "exported": false,
+          "lineCount": 18
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 32
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "listTranslationsForEvaluation"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 71,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/export/route.ts": {
+      "filePath": "app/api/workspace/export/route.ts",
+      "contentHash": "7a9665bfb147ba4aeb196a80bb21092e4db4a6ca3a0a6e974b14b9d6bd6e0937",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 39
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "exportWorkspaceStbl"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 51,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/options/route.ts": {
+      "filePath": "app/api/workspace/options/route.ts",
+      "contentHash": "356be5b809a9efc1e79b30500f919566982c21549c6bb2f6ae1cea509626b9db",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 9
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "getWorkspaceOptions"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 16,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/queue-cancel/route.ts": {
+      "filePath": "app/api/workspace/queue-cancel/route.ts",
+      "contentHash": "b827295e6f93362093b0901a97b17d8c01fa2bf5fab6c646ad207493ff1f9b47",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [],
+          "exported": true,
+          "lineCount": 30
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/lib/workspace-queue-utils",
+          "specifiers": [
+            "isWorkspaceQueueJob"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 37,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/queue-status/route.ts": {
+      "filePath": "app/api/workspace/queue-status/route.ts",
+      "contentHash": "8316f7d720d26281260f1ecba2147358c70d52eb9a9b812042e87e6c19c6f5c2",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [],
+          "exported": true,
+          "lineCount": 40
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/lib/workspace-queue-utils",
+          "specifiers": [
+            "collectTranslationIdsFromJob"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 47,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/[id]/approve/route.ts": {
+      "filePath": "app/api/workspace/strings/[id]/approve/route.ts",
+      "contentHash": "1d1cf972cc8ca5188bca5220f4be36ee90edefb4fdffeb3c9ba74bb7e3b9e4c7",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "approveWorkspaceString"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 29,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/[id]/generate-ai-suggestion/route.ts": {
+      "filePath": "app/api/workspace/strings/[id]/generate-ai-suggestion/route.ts",
+      "contentHash": "826e95353afc680ec1cbdf2568410f10135a0471b778e1b75f2a56e3eb9cabaf",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 53
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/generation.service",
+          "specifiers": [
+            "generateFallbackTranslation"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "listTranslationsForBatchTranslation"
+          ]
+        },
+        {
+          "source": "@/services/translation-suggestions.service",
+          "specifiers": [
+            "createTranslationSuggestion"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 71,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/[id]/route.ts": {
+      "filePath": "app/api/workspace/strings/[id]/route.ts",
+      "contentHash": "c69ed467a2518863ad27214dd396e9ce0029256d081344d8c085f968249f3b8d",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "GET",
+          "params": [
+            "_request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "PATCH",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 14
+        },
+        {
+          "name": "DELETE",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "autosaveWorkspaceString",
+            "deleteWorkspaceString",
+            "getWorkspaceStringById"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "PATCH",
+        "DELETE"
+      ],
+      "totalLines": 66,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/[id]/suggestions/route.ts": {
+      "filePath": "app/api/workspace/strings/[id]/suggestions/route.ts",
+      "contentHash": "c35add69e76410c367b8f8a9e159d9377ae8f532cdd0d26805dcdc12918e437e",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "GET",
+          "params": [
+            "_request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 20
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/translation-suggestions.service",
+          "specifiers": [
+            "createTranslationSuggestion",
+            "listTranslationSuggestions"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "TRANSLATION_SUGGESTION_SOURCES"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET",
+        "POST"
+      ],
+      "totalLines": 59,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/[id]/unapprove/route.ts": {
+      "filePath": "app/api/workspace/strings/[id]/unapprove/route.ts",
+      "contentHash": "687ba67eaaceb3bb992eb8cc688169ade946db8c8313975235ac12d907831e3f",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 13
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "unapproveWorkspaceString"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 29,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/bulk-approve/route.ts": {
+      "filePath": "app/api/workspace/strings/bulk-approve/route.ts",
+      "contentHash": "a1f3c3f65ba257d3e227e24b1e459f23f9bbf251834e01d9f3502fc3bd8f2eb5",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 10
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "bulkApproveTranslations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 26,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/bulk-delete/route.ts": {
+      "filePath": "app/api/workspace/strings/bulk-delete/route.ts",
+      "contentHash": "4ad222aba147689b7a5dd476828c70d8d59cf1f4d08242d86498c15baf7f8367",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 36
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "TRANSLATION_STATUSES"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "bulkDeleteTranslations",
+            "bulkDeleteWorkspaceStringsByFilter"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "maxDuration",
+        "POST"
+      ],
+      "totalLines": 71,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/bulk-unapprove/route.ts": {
+      "filePath": "app/api/workspace/strings/bulk-unapprove/route.ts",
+      "contentHash": "7405f7e8fb142250b1e109d662dac9f937ee1ca232c479937b5da9288587d1db",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 10
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "bulkUnapproveTranslations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 26,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/strings/route.ts": {
+      "filePath": "app/api/workspace/strings/route.ts",
+      "contentHash": "fe5c9cf260dd91b88ed48d030dbf6158a6e5bc5b9ad1f494e7911823d679aee2",
+      "functions": [
+        {
+          "name": "GET",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 28
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "listWorkspaceStrings"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "TRANSLATION_STATUSES"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "GET"
+      ],
+      "totalLines": 48,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/suggestions/[id]/approve/route.ts": {
+      "filePath": "app/api/workspace/suggestions/[id]/approve/route.ts",
+      "contentHash": "031732b27d2f60015947c5f7ad28d7046ae28a4cf6e5c6ed692c7ca500d142cd",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "POST",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 17
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/translation-suggestions.service",
+          "specifiers": [
+            "approveTranslationSuggestion"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 33,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/suggestions/[id]/route.ts": {
+      "filePath": "app/api/workspace/suggestions/[id]/route.ts",
+      "contentHash": "e55aba8609049dcaf2265811c0bcf4bf938d0307c12405256d556ecd66589347",
+      "functions": [
+        {
+          "name": "getEditorId",
+          "params": [
+            "request"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "DELETE",
+          "params": [
+            "request",
+            "context"
+          ],
+          "exported": true,
+          "lineCount": 17
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        },
+        {
+          "source": "@/services/translation-suggestions.service",
+          "specifiers": [
+            "deleteTranslationSuggestion"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "DELETE"
+      ],
+      "totalLines": 33,
+      "hasStructuralAnalysis": true
+    },
+    "app/api/workspace/sync-from-dictionary/route.ts": {
+      "filePath": "app/api/workspace/sync-from-dictionary/route.ts",
+      "contentHash": "27a8efcdc840a6df018e9d7bbd7724f407b15d95cb1ace66b5777b151e16639e",
+      "functions": [
+        {
+          "name": "POST",
+          "params": [
+            "request"
+          ],
+          "exported": true,
+          "lineCount": 15
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/server",
+          "specifiers": [
+            "NextRequest",
+            "NextResponse"
+          ]
+        },
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@/services/workspace.service",
+          "specifiers": [
+            "syncWorkspaceFromDictionary"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "formatErrorResponse"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "POST"
+      ],
+      "totalLines": 27,
+      "hasStructuralAnalysis": true
+    },
+    "app/dictionary/page.tsx": {
+      "filePath": "app/dictionary/page.tsx",
+      "contentHash": "c2d037bb407f8edb259ef2d86b22fa27add565c18fff64cdef2558378ea3abcd",
+      "functions": [
+        {
+          "name": "DictionaryPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/components/DictionaryExplorerPage",
+          "specifiers": [
+            "DictionaryExplorerPage"
+          ]
+        }
+      ],
+      "exports": [
+        "DictionaryPage"
+      ],
+      "totalLines": 7,
+      "hasStructuralAnalysis": true
+    },
+    "app/globals.css": {
+      "filePath": "app/globals.css",
+      "contentHash": "769edf77bd0d101a2d26e6c5656defba8cd885ff37d92279fa293a2756fe5651",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 27,
+      "hasStructuralAnalysis": false
+    },
+    "app/glossary/page.tsx": {
+      "filePath": "app/glossary/page.tsx",
+      "contentHash": "e479e6451f2799e51f762736467584ebb7f50d34193c3da8c3645bc580c85794",
+      "functions": [
+        {
+          "name": "GlossaryPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 399
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "react",
+          "specifiers": [
+            "React",
+            "useEffect",
+            "useState"
+          ]
+        },
+        {
+          "source": "lucide-react",
+          "specifiers": [
+            "BookOpen",
+            "Languages",
+            "Loader2",
+            "PencilLine",
+            "Plus",
+            "Search",
+            "ShieldCheck",
+            "Trash2",
+            "X"
+          ]
+        },
+        {
+          "source": "@/lib/utils",
+          "specifiers": [
+            "cn"
+          ]
+        }
+      ],
+      "exports": [
+        "GlossaryPage"
+      ],
+      "totalLines": 457,
+      "hasStructuralAnalysis": true
+    },
+    "app/ingest/page.tsx": {
+      "filePath": "app/ingest/page.tsx",
+      "contentHash": "ebae056baaa2c12f184918f8e4a081158520c61e73916f881216b75af7788865",
+      "functions": [
+        {
+          "name": "IngestPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/components/CsvUploadPage",
+          "specifiers": [
+            "CsvUploadPage"
+          ]
+        }
+      ],
+      "exports": [
+        "IngestPage"
+      ],
+      "totalLines": 6,
+      "hasStructuralAnalysis": true
+    },
+    "app/layout.tsx": {
+      "filePath": "app/layout.tsx",
+      "contentHash": "2d0c5c76087938faf7710844e20f648ca1305d7a5671d6ee27a9c8afc5139d4d",
+      "functions": [
+        {
+          "name": "RootLayout",
+          "params": [
+            "{\n  children,\n}"
+          ],
+          "exported": true,
+          "lineCount": 28
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next",
+          "specifiers": [
+            "Metadata"
+          ]
+        },
+        {
+          "source": "next/font/google",
+          "specifiers": [
+            "Inter"
+          ]
+        },
+        {
+          "source": "./globals.css",
+          "specifiers": []
+        },
+        {
+          "source": "@/components/Sidebar",
+          "specifiers": [
+            "Sidebar"
+          ]
+        }
+      ],
+      "exports": [
+        "metadata",
+        "RootLayout"
+      ],
+      "totalLines": 41,
+      "hasStructuralAnalysis": true
+    },
+    "app/page.tsx": {
+      "filePath": "app/page.tsx",
+      "contentHash": "2d3ad91dd5f10326cbccac42bdd26cd4de471f780f3e40daf54f1454ed1bd38a",
+      "functions": [
+        {
+          "name": "DashboardPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 94
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "getTranslationStats"
+          ]
+        },
+        {
+          "source": "lucide-react",
+          "specifiers": [
+            "Layers",
+            "CheckCircle2",
+            "XCircle",
+            "AlertCircle",
+            "RefreshCw",
+            "BarChart3",
+            "Clock",
+            "Database"
+          ]
+        }
+      ],
+      "exports": [
+        "dynamic",
+        "DashboardPage"
+      ],
+      "totalLines": 100,
+      "hasStructuralAnalysis": true
+    },
+    "app/projects/page.tsx": {
+      "filePath": "app/projects/page.tsx",
+      "contentHash": "bbb723a8bccc0edd08a2fb37da2e20b52d0d73324ac737b0c9ee99aa200f8789",
+      "functions": [
+        {
+          "name": "formatFileFormat",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 14
+        },
+        {
+          "name": "formatImportedAt",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "ProjectsPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 788
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "react",
+          "specifiers": [
+            "useEffect",
+            "useMemo",
+            "useState"
+          ]
+        },
+        {
+          "source": "lucide-react",
+          "specifiers": [
+            "ChevronDown",
+            "FolderKanban",
+            "Loader2",
+            "Plus",
+            "Search",
+            "Trash2",
+            "UploadCloud"
+          ]
+        },
+        {
+          "source": "@/components/AppErrorBoundary",
+          "specifiers": [
+            "AppErrorBoundary"
+          ]
+        },
+        {
+          "source": "@/lib/utils",
+          "specifiers": [
+            "cn"
+          ]
+        },
+        {
+          "source": "@/components/workspace/WorkspaceConfirmDialog",
+          "specifiers": [
+            "WorkspaceConfirmDialog"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "ProjectKind",
+            "ProjectSourceFormat",
+            "SourceScopeKind"
+          ]
+        }
+      ],
+      "exports": [
+        "ProjectsPage"
+      ],
+      "totalLines": 916,
+      "hasStructuralAnalysis": true
+    },
+    "app/prompts/page.tsx": {
+      "filePath": "app/prompts/page.tsx",
+      "contentHash": "7b8b62748db0469a9c21c8b6ed51ef135767e781c776d49bcf63136512ed209a",
+      "functions": [
+        {
+          "name": "PromptsPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 286
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "react",
+          "specifiers": [
+            "React",
+            "useEffect",
+            "useRef",
+            "useState"
+          ]
+        },
+        {
+          "source": "lucide-react",
+          "specifiers": [
+            "Save",
+            "AlertCircle",
+            "Cpu",
+            "FileJson",
+            "Info",
+            "Server"
+          ]
+        },
+        {
+          "source": "@/lib/utils",
+          "specifiers": [
+            "cn"
+          ]
+        },
+        {
+          "source": "@/lib/prompt-defaults",
+          "specifiers": [
+            "DEFAULT_EVALUATION_PROMPT",
+            "DEFAULT_FALLBACK_PROMPT"
+          ]
+        }
+      ],
+      "exports": [
+        "PromptsPage"
+      ],
+      "totalLines": 302,
+      "hasStructuralAnalysis": true
+    },
+    "app/review/page.tsx": {
+      "filePath": "app/review/page.tsx",
+      "contentHash": "e782f4e477fc4afe00aee4f2b2f07de556c8aa1916d0368c53a4b15295320e00",
+      "functions": [
+        {
+          "name": "ReviewRedirectPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/navigation",
+          "specifiers": [
+            "redirect"
+          ]
+        }
+      ],
+      "exports": [
+        "ReviewRedirectPage"
+      ],
+      "totalLines": 6,
+      "hasStructuralAnalysis": true
+    },
+    "app/sync/lot51/explorer/page.tsx": {
+      "filePath": "app/sync/lot51/explorer/page.tsx",
+      "contentHash": "13b5487d7866e9ea649b0c78574e5c89cba3ab39f54f83a796cdcad478898c67",
+      "functions": [
+        {
+          "name": "Lot51ExplorerAdminPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/navigation",
+          "specifiers": [
+            "redirect"
+          ]
+        }
+      ],
+      "exports": [
+        "Lot51ExplorerAdminPage"
+      ],
+      "totalLines": 6,
+      "hasStructuralAnalysis": true
+    },
+    "app/upload/page.tsx": {
+      "filePath": "app/upload/page.tsx",
+      "contentHash": "a26ed29130ff5bb0b097aaa1cf8ad2930a817795cb92b0dca7c7b3d068cd4f34",
+      "functions": [
+        {
+          "name": "UploadPage",
+          "params": [],
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/components/CsvUploadPage",
+          "specifiers": [
+            "CsvUploadPage"
+          ]
+        }
+      ],
+      "exports": [
+        "UploadPage"
+      ],
+      "totalLines": 6,
+      "hasStructuralAnalysis": true
+    },
+    "app/workspace/page.tsx": {
+      "filePath": "app/workspace/page.tsx",
+      "contentHash": "2b05a83ea929d336c875fa5f32f21195a52cd278d2d08e3e9de7947b0efc8e12",
+      "functions": [
+        {
+          "name": "formatUpdatedAt",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "getErrorMessageFromPayload",
+          "params": [
+            "payload",
+            "fallback"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "isAbortError",
+          "params": [
+            "error"
+          ],
+          "returnType": "boolean",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "escapeRegExp",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "formatPackLabel",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "renderSourceText",
+          "params": [
+            "text"
+          ],
+          "exported": false,
+          "lineCount": 19
+        },
+        {
+          "name": "extractGlossaryKeywords",
+          "params": [
+            "text"
+          ],
+          "returnType": "string[]",
+          "exported": false,
+          "lineCount": 15
+        },
+        {
+          "name": "mergeGlossarySuggestions",
+          "params": [
+            "englishText",
+            "baseline",
+            "extra"
+          ],
+          "returnType": "GlossarySuggestionItem[]",
+          "exported": false,
+          "lineCount": 27
+        },
+        {
+          "name": "getFilenameFromContentDisposition",
+          "params": [
+            "headerValue",
+            "fallback"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 22
+        },
+        {
+          "name": "readJsonResponse",
+          "params": [
+            "response",
+            "context"
+          ],
+          "returnType": "Promise<T>",
+          "exported": false,
+          "lineCount": 26
+        },
+        {
+          "name": "WorkspacePage",
+          "params": [],
+          "exported": true,
+          "lineCount": 2828
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "next/link",
+          "specifiers": [
+            "Link"
+          ]
+        },
+        {
+          "source": "react",
+          "specifiers": [
+            "React",
+            "startTransition",
+            "useCallback",
+            "useEffect",
+            "useMemo",
+            "useRef",
+            "useState"
+          ]
+        },
+        {
+          "source": "framer-motion",
+          "specifiers": [
+            "AnimatePresence",
+            "motion"
+          ]
+        },
+        {
+          "source": "react-virtuoso",
+          "specifiers": [
+            "Virtuoso"
+          ]
+        },
+        {
+          "source": "lucide-react",
+          "specifiers": [
+            "AlertCircle",
+            "ArrowLeft",
+            "BookOpen",
+            "CheckCircle2",
+            "CheckSquare",
+            "Clipboard",
+            "ChevronLeft",
+            "ChevronRight",
+            "Clock3",
+            "Download",
+            "FileText",
+            "Languages",
+            "Loader2",
+            "Play",
+            "Redo2",
+            "RefreshCcw",
+            "Search",
+            "Sparkles",
+            "Trash2",
+            "Undo2",
+            "X"
+          ]
+        },
+        {
+          "source": "@/lib/utils",
+          "specifiers": [
+            "cn"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "CandidateScore",
+            "ProjectKind",
+            "TranslationStatus",
+            "TranslationSuggestionSource"
+          ]
+        },
+        {
+          "source": "@/lib/pronoun-patterns",
+          "specifiers": [
+            "normalizePronounTokens"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "getPackDisplayName"
+          ]
+        },
+        {
+          "source": "@/components/AppErrorBoundary",
+          "specifiers": [
+            "AppErrorBoundary"
+          ]
+        },
+        {
+          "source": "@/components/workspace/FindReplaceModal",
+          "specifiers": [
+            "FindReplaceModal"
+          ]
+        },
+        {
+          "source": "@/components/workspace/WorkspaceListRow",
+          "specifiers": [
+            "WorkspaceListRow"
+          ]
+        },
+        {
+          "source": "@/components/workspace/WorkspaceConfirmDialog",
+          "specifiers": [
+            "WorkspaceConfirmDialog"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceScope",
+          "specifiers": [
+            "useWorkspaceScope"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceList",
+          "specifiers": [
+            "useWorkspaceList"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceSelection",
+          "specifiers": [
+            "useWorkspaceSelection"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceDetail",
+          "specifiers": [
+            "useWorkspaceDetail"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceSuggestions",
+          "specifiers": [
+            "useWorkspaceSuggestions"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceInsights",
+          "specifiers": [
+            "useWorkspaceInsights"
+          ]
+        },
+        {
+          "source": "@/hooks/workspace/useWorkspaceQueueState",
+          "specifiers": [
+            "useWorkspaceQueueState"
+          ]
+        }
+      ],
+      "exports": [
+        "WorkspacePage"
+      ],
+      "totalLines": 3370,
+      "hasStructuralAnalysis": true
+    },
+    "db/index.ts": {
+      "filePath": "db/index.ts",
+      "contentHash": "889603591c2f91c2d3e8f2696049b0b10cf7a42e047844e82d3a7841a3bc6812",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "postgres",
+          "specifiers": [
+            "postgres"
+          ]
+        },
+        {
+          "source": "drizzle-orm/postgres-js",
+          "specifiers": [
+            "drizzle"
+          ]
+        },
+        {
+          "source": "./schema",
+          "specifiers": [
+            "* as schema"
+          ]
+        }
+      ],
+      "exports": [
+        "db"
+      ],
+      "totalLines": 44,
+      "hasStructuralAnalysis": true
+    },
+    "db/init-extension.ts": {
+      "filePath": "db/init-extension.ts",
+      "contentHash": "c9aa57c96df3833678bd5ef40b3457e0f8c40e3c56e0d582c7c88fdb23588eca",
+      "functions": [
+        {
+          "name": "initExtension",
+          "params": [],
+          "exported": false,
+          "lineCount": 12
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "./index",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        }
+      ],
+      "exports": [],
+      "totalLines": 18,
+      "hasStructuralAnalysis": true
+    },
+    "db/migrate.ts": {
+      "filePath": "db/migrate.ts",
+      "contentHash": "6ca749585cd83172e55e7e0a461ec9ba708b88c5cd599c97f2d9787c5c3b4c6e",
+      "functions": [
+        {
+          "name": "main",
+          "params": [],
+          "exported": false,
+          "lineCount": 18
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "node:path",
+          "specifiers": [
+            "path"
+          ]
+        },
+        {
+          "source": "drizzle-orm/postgres-js/migrator",
+          "specifiers": [
+            "migrate"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        },
+        {
+          "source": "../lib/load-local-env",
+          "specifiers": [
+            "loadLocalEnvFile"
+          ]
+        }
+      ],
+      "exports": [],
+      "totalLines": 26,
+      "hasStructuralAnalysis": true
+    },
+    "db/migrations/0000_skinny_alice.sql": {
+      "filePath": "db/migrations/0000_skinny_alice.sql",
+      "contentHash": "1b61fa93b085f93305036e1d3e1a5e86352168cd1eece9f436c0fa2c2bd96f8d",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 240,
+      "hasStructuralAnalysis": true
+    },
+    "db/migrations/0001_phase4_pack_identity.sql": {
+      "filePath": "db/migrations/0001_phase4_pack_identity.sql",
+      "contentHash": "31783cf9c459dd68087d1c986b8e28521be575480bdb766d4f00250ab0632050",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 52,
+      "hasStructuralAnalysis": true
+    },
+    "db/migrations/0002_phase6_translation_suggestions.sql": {
+      "filePath": "db/migrations/0002_phase6_translation_suggestions.sql",
+      "contentHash": "ffdc4ed996004a1d6c150948ad863832b05643b270e595b94584173086adb92f",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 55,
+      "hasStructuralAnalysis": true
+    },
+    "db/migrations/0003_phase10_projects_and_source_scope.sql": {
+      "filePath": "db/migrations/0003_phase10_projects_and_source_scope.sql",
+      "contentHash": "f9ca146f8f25b33708cfd069ee09604999f36a7beebc9150ea9daa8f46967e39",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [],
+      "totalLines": 222,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/audit.ts": {
+      "filePath": "db/schema/audit.ts",
+      "contentHash": "7c7be249e08f7bb7a35aea018f74d163f4673ec48b54c3da333801800bc6561e",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "text",
+            "integer",
+            "timestamp",
+            "jsonb",
+            "index"
+          ]
+        }
+      ],
+      "exports": [
+        "auditLog"
+      ],
+      "totalLines": 53,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/contexts.ts": {
+      "filePath": "db/schema/contexts.ts",
+      "contentHash": "2b7c7ab976d55c0ac0ae811f23df7fe17c5095a144ccb25449969e8ff8032990",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "text",
+            "timestamp",
+            "jsonb",
+            "index"
+          ]
+        },
+        {
+          "source": "./vectorType",
+          "specifiers": [
+            "vector1024"
+          ]
+        }
+      ],
+      "exports": [
+        "translationContexts"
+      ],
+      "totalLines": 45,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/dlcCatalog.ts": {
+      "filePath": "db/schema/dlcCatalog.ts",
+      "contentHash": "8ac8be2f57cf1b154d172c1523f8c7b620fea5b8ecd52949fb104c0aa3a58a7e",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "text",
+            "timestamp",
+            "uniqueIndex"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        }
+      ],
+      "exports": [
+        "dlcCatalog"
+      ],
+      "totalLines": 22,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/glossary.ts": {
+      "filePath": "db/schema/glossary.ts",
+      "contentHash": "a3a71881b9311a87688731347f69340c5ebb2b44bce2fe8bfda57439c2e71ca7",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "uuid",
+            "text",
+            "boolean",
+            "timestamp",
+            "uniqueIndex",
+            "index"
+          ]
+        },
+        {
+          "source": "./projects",
+          "specifiers": [
+            "projects"
+          ]
+        }
+      ],
+      "exports": [
+        "glossary"
+      ],
+      "totalLines": 35,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/index.ts": {
+      "filePath": "db/schema/index.ts",
+      "contentHash": "f672b97720cc261c26101bd9be6a835ca15a4a770b493e852e8de466d1263646",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "exports": [
+        "projects",
+        "projectFiles",
+        "Project",
+        "NewProject",
+        "ProjectFile",
+        "NewProjectFile",
+        "projectKindEnum",
+        "sourceScopeKindEnum",
+        "projectSourceFormatEnum",
+        "glossary",
+        "GlossaryEntry",
+        "NewGlossaryEntry",
+        "projectSourceStrings",
+        "ProjectSourceString",
+        "NewProjectSourceString",
+        "translations",
+        "Translation",
+        "NewTranslation",
+        "translationVersions",
+        "TranslationVersion",
+        "NewTranslationVersion",
+        "translationSuggestions",
+        "translationSuggestionSourceEnum",
+        "TranslationSuggestion",
+        "NewTranslationSuggestion",
+        "translationContexts",
+        "TranslationContext",
+        "NewTranslationContext",
+        "dlcCatalog",
+        "DlcCatalogEntry",
+        "NewDlcCatalogEntry",
+        "translationContextRules",
+        "TranslationContextRule",
+        "NewTranslationContextRule",
+        "semanticTranslationMemory",
+        "SemanticTranslationMemoryEntry",
+        "NewSemanticTranslationMemoryEntry",
+        "lot51SyncRuns",
+        "Lot51SyncRun",
+        "NewLot51SyncRun",
+        "Lot51SyncRunStatus",
+        "Lot51SyncShardMode",
+        "Lot51SyncTriggerMode",
+        "lot51StringSources",
+        "Lot51StringSource",
+        "NewLot51StringSource",
+        "evaluationJobs",
+        "EvaluationJob",
+        "NewEvaluationJob",
+        "translationMemory",
+        "TranslationMemoryEntry",
+        "NewTranslationMemoryEntry",
+        "auditLog",
+        "AuditLogEntry",
+        "NewAuditLogEntry",
+        "promptTemplates",
+        "PromptTemplateRow",
+        "NewPromptTemplate"
+      ],
+      "totalLines": 60,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/jobs.ts": {
+      "filePath": "db/schema/jobs.ts",
+      "contentHash": "cd0e56847efc6e6c892b6df0438f07899ea973a62a3a886cd695d70ee4e20392",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "text",
+            "integer",
+            "timestamp",
+            "jsonb",
+            "index"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "EvaluationResult",
+            "JobStatus"
+          ]
+        }
+      ],
+      "exports": [
+        "evaluationJobs"
+      ],
+      "totalLines": 62,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/lot51StringSources.ts": {
+      "filePath": "db/schema/lot51StringSources.ts",
+      "contentHash": "7a17aa871b54395a7c7500812f98ab8ffab2f16023b996f4edb62e6f58b16874",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "index",
+            "pgTable",
+            "text",
+            "timestamp",
+            "uniqueIndex",
+            "uuid"
+          ]
+        },
+        {
+          "source": "./lot51SyncRuns",
+          "specifiers": [
+            "lot51SyncRuns"
+          ]
+        }
+      ],
+      "exports": [
+        "lot51StringSources"
+      ],
+      "totalLines": 31,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/lot51SyncRuns.ts": {
+      "filePath": "db/schema/lot51SyncRuns.ts",
+      "contentHash": "cd741ae699a3da0f5d403855de2b9f0a3044ace7552051dfa8e96f028f7daf36",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "integer",
+            "jsonb",
+            "pgTable",
+            "text",
+            "timestamp",
+            "uuid"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        }
+      ],
+      "exports": [
+        "lot51SyncRuns"
+      ],
+      "totalLines": 40,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/memory.ts": {
+      "filePath": "db/schema/memory.ts",
+      "contentHash": "6c80ee8bc3f92fb04986f4aed6107edae68d9d97b1db46eee4431ee031f348c4",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "text",
+            "boolean",
+            "integer",
+            "timestamp",
+            "index",
+            "uniqueIndex"
+          ]
+        }
+      ],
+      "exports": [
+        "translationMemory"
+      ],
+      "totalLines": 55,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/projectSourceStrings.ts": {
+      "filePath": "db/schema/projectSourceStrings.ts",
+      "contentHash": "bf9d81bc3b19561d35bd6c19d258417d01b2f60c5b8dd7e35b55dc035b5c93f0",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "index",
+            "pgTable",
+            "text",
+            "timestamp",
+            "uniqueIndex",
+            "uuid"
+          ]
+        },
+        {
+          "source": "./projects",
+          "specifiers": [
+            "projectFiles",
+            "projects",
+            "sourceScopeKindEnum"
+          ]
+        }
+      ],
+      "exports": [
+        "projectSourceStrings"
+      ],
+      "totalLines": 40,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/projects.ts": {
+      "filePath": "db/schema/projects.ts",
+      "contentHash": "923f2f236bf1e43d15eb01c399eb2843ce3461c8f9f2a3778457f19176c2cd63",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "uuid",
+            "text",
+            "varchar",
+            "timestamp",
+            "uniqueIndex",
+            "index",
+            "boolean",
+            "pgEnum"
+          ]
+        }
+      ],
+      "exports": [
+        "projectKindEnum",
+        "sourceScopeKindEnum",
+        "projectSourceFormatEnum",
+        "projects",
+        "projectFiles"
+      ],
+      "totalLines": 79,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/prompts.ts": {
+      "filePath": "db/schema/prompts.ts",
+      "contentHash": "e3af4135a639b473f079a0d14d1fc20ef46f6e523c739ac904b2c8d938d78fb4",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "text",
+            "timestamp",
+            "varchar",
+            "uuid"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        }
+      ],
+      "exports": [
+        "promptTemplates"
+      ],
+      "totalLines": 30,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/semanticTranslationMemory.ts": {
+      "filePath": "db/schema/semanticTranslationMemory.ts",
+      "contentHash": "7ff4295e1c117e640a4610d7d2d0af577c01cc6885a1f27376c2f4cd54c26056",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "index",
+            "integer",
+            "pgTable",
+            "serial",
+            "text",
+            "timestamp",
+            "uniqueIndex",
+            "uuid"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        },
+        {
+          "source": "./translations",
+          "specifiers": [
+            "translations"
+          ]
+        },
+        {
+          "source": "./vectorType",
+          "specifiers": [
+            "vector1024"
+          ]
+        },
+        {
+          "source": "./projects",
+          "specifiers": [
+            "projects",
+            "projectFiles",
+            "projectKindEnum",
+            "sourceScopeKindEnum"
+          ]
+        }
+      ],
+      "exports": [
+        "semanticTranslationMemory"
+      ],
+      "totalLines": 56,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/translationContextRules.ts": {
+      "filePath": "db/schema/translationContextRules.ts",
+      "contentHash": "73370cec571473640a4d2b2802b73f82db8fa2351497613587d88aa46c31544d",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "boolean",
+            "index",
+            "integer",
+            "pgTable",
+            "serial",
+            "text",
+            "timestamp"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "DlcRuleType"
+          ]
+        }
+      ],
+      "exports": [
+        "translationContextRules"
+      ],
+      "totalLines": 43,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/translationSuggestions.ts": {
+      "filePath": "db/schema/translationSuggestions.ts",
+      "contentHash": "930d5f9ad13d166aa2a22ac1fe21aaeb1f1084ca12ac093e00be0775eb44262b",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgEnum",
+            "pgTable",
+            "serial",
+            "text",
+            "timestamp",
+            "uniqueIndex",
+            "index",
+            "integer"
+          ]
+        },
+        {
+          "source": "./translations",
+          "specifiers": [
+            "translations"
+          ]
+        }
+      ],
+      "exports": [
+        "translationSuggestionSourceEnum",
+        "translationSuggestions"
+      ],
+      "totalLines": 43,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/translationVersions.ts": {
+      "filePath": "db/schema/translationVersions.ts",
+      "contentHash": "40c7ec317bf7d39ade3a9ac27812a552da221d8d4fcbc2cf7f94213c65f6dce1",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "integer",
+            "text",
+            "timestamp",
+            "uniqueIndex",
+            "index"
+          ]
+        },
+        {
+          "source": "./translations",
+          "specifiers": [
+            "translations"
+          ]
+        }
+      ],
+      "exports": [
+        "translationVersions"
+      ],
+      "totalLines": 33,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/translations.ts": {
+      "filePath": "db/schema/translations.ts",
+      "contentHash": "daf88882a5a0ea4eed39fc3050d05799fb5b239c1cf6efdb8b01c1dc40d6c84d",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "pgTable",
+            "serial",
+            "text",
+            "integer",
+            "timestamp",
+            "index",
+            "uniqueIndex",
+            "uuid",
+            "jsonb"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql"
+          ]
+        },
+        {
+          "source": "./projects",
+          "specifiers": [
+            "projects",
+            "projectFiles",
+            "sourceScopeKindEnum"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "CandidateScore",
+            "TranslationStatus"
+          ]
+        }
+      ],
+      "exports": [
+        "translations"
+      ],
+      "totalLines": 116,
+      "hasStructuralAnalysis": true
+    },
+    "db/schema/vectorType.ts": {
+      "filePath": "db/schema/vectorType.ts",
+      "contentHash": "c27757cf3ffdd9899ba9d71bba9ebb357f66c8f90190236f4141973df60749be",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm/pg-core",
+          "specifiers": [
+            "customType"
+          ]
+        }
+      ],
+      "exports": [
+        "vector1024"
+      ],
+      "totalLines": 21,
+      "hasStructuralAnalysis": true
+    },
+    "services/batch-translation.service.ts": {
+      "filePath": "services/batch-translation.service.ts",
+      "contentHash": "aaf57260e26cdbfe83406c8ae1d7534079994b387fe363688c308dc836954843",
+      "functions": [
+        {
+          "name": "formatSemanticContext",
+          "params": [
+            "matches"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 14
+        },
+        {
+          "name": "generateBatchTranslations",
+          "params": [
+            "translations"
+          ],
+          "returnType": "Promise<BatchTranslationResultItem[]>",
+          "exported": true,
+          "lineCount": 97
+        },
+        {
+          "name": "generateBatchTranslationsWithFallback",
+          "params": [
+            "translations"
+          ],
+          "returnType": "Promise<BatchTranslationResultItem[]>",
+          "exported": true,
+          "lineCount": 44
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@langchain/core/output_parsers",
+          "specifiers": [
+            "StructuredOutputParser"
+          ]
+        },
+        {
+          "source": "@langchain/core/prompts",
+          "specifiers": [
+            "PromptTemplate"
+          ]
+        },
+        {
+          "source": "@langchain/core/runnables",
+          "specifiers": [
+            "RunnableSequence"
+          ]
+        },
+        {
+          "source": "./ollama.service",
+          "specifiers": [
+            "getChatModel"
+          ]
+        },
+        {
+          "source": "./prompt.service",
+          "specifiers": [
+            "getActivePrompts"
+          ]
+        },
+        {
+          "source": "./pronoun.service",
+          "specifiers": [
+            "buildPronounAdvisoryContext"
+          ]
+        },
+        {
+          "source": "./glossary.service",
+          "specifiers": [
+            "formatGlossaryForPrompt",
+            "getGlossaryMatchesForText"
+          ]
+        },
+        {
+          "source": "./semantic-memory.service",
+          "specifiers": [
+            "getSemanticTranslationMatches"
+          ]
+        },
+        {
+          "source": "./generation.service",
+          "specifiers": [
+            "generateFallbackTranslation"
+          ]
+        },
+        {
+          "source": "./translation.service",
+          "specifiers": [
+            "TranslationForBatchTranslation"
+          ]
+        }
+      ],
+      "exports": [
+        "generateBatchTranslations",
+        "generateBatchTranslationsWithFallback"
+      ],
+      "totalLines": 185,
+      "hasStructuralAnalysis": true
+    },
+    "services/context.service.ts": {
+      "filePath": "services/context.service.ts",
+      "contentHash": "691a82675bbaf95bb3353d2e5e7334e99f762aacdc972f7dc1d1e8b2eeeb016c",
+      "functions": [
+        {
+          "name": "saveTranslationContext",
+          "params": [
+            "instanceId",
+            "englishText",
+            "metadata"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 23
+        },
+        {
+          "name": "getEmbeddingsModel",
+          "params": [],
+          "returnType": "Promise<OllamaEmbeddings>",
+          "exported": true,
+          "lineCount": 9
+        },
+        {
+          "name": "getTranslationContext",
+          "params": [
+            "englishText",
+            "limit"
+          ],
+          "returnType": "Promise<ContextResult[]>",
+          "exported": true,
+          "lineCount": 31
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "translationContexts"
+          ]
+        },
+        {
+          "source": "@/lib/env",
+          "specifiers": [
+            "env"
+          ]
+        },
+        {
+          "source": "./ollama.service",
+          "specifiers": [
+            "verifyModelExists"
+          ]
+        },
+        {
+          "source": "@langchain/ollama",
+          "specifiers": [
+            "OllamaEmbeddings"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "sql",
+            "eq"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError"
+          ]
+        }
+      ],
+      "exports": [
+        "saveTranslationContext",
+        "getEmbeddingsModel",
+        "getTranslationContext"
+      ],
+      "totalLines": 95,
+      "hasStructuralAnalysis": true
+    },
+    "services/dictionary.service.ts": {
+      "filePath": "services/dictionary.service.ts",
+      "contentHash": "b90213c7d0bcc7166aa79664a7599006ceaeb873c278335adb8f09725a58d6dd",
+      "functions": [
+        {
+          "name": "isObject",
+          "params": [
+            "value"
+          ],
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "normalizeString",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "normalizeText",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "toHexShort",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 6
+        },
+        {
+          "name": "toHexDisplay",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 8
+        },
+        {
+          "name": "computeSourceHash",
+          "params": [
+            "record"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 5
+        },
+        {
+          "name": "computeContentHash",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "normalizePage",
+          "params": [
+            "value"
+          ],
+          "returnType": "number",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "normalizeLimit",
+          "params": [
+            "value"
+          ],
+          "returnType": "number",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "chunkArray",
+          "params": [
+            "items",
+            "chunkSize"
+          ],
+          "returnType": "T[][]",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "getFieldFromItem",
+          "params": [
+            "raw",
+            "source",
+            "candidates"
+          ],
+          "returnType": "unknown",
+          "exported": false,
+          "lineCount": 23
+        },
+        {
+          "name": "resolveFallbackLocale",
+          "params": [
+            "payload",
+            "options"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 14
+        },
+        {
+          "name": "resolveFallbackPackTag",
+          "params": [
+            "payload",
+            "options"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 16
+        },
+        {
+          "name": "extractRawItems",
+          "params": [
+            "payload",
+            "depth"
+          ],
+          "returnType": "unknown[] | null",
+          "exported": false,
+          "lineCount": 30
+        },
+        {
+          "name": "parseInputRecord",
+          "params": [
+            "raw",
+            "index",
+            "options"
+          ],
+          "returnType": "{ record?: DictionaryUploadRecord; error?: string }",
+          "exported": false,
+          "lineCount": 59
+        },
+        {
+          "name": "dedupeByNaturalKey",
+          "params": [
+            "records"
+          ],
+          "returnType": "DictionaryUploadRecord[]",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "markTranslationsStaleForChangedSources",
+          "params": [
+            "changedRecords"
+          ],
+          "returnType": "Promise<void>",
+          "exported": false,
+          "lineCount": 81
+        },
+        {
+          "name": "buildDictionaryWhereClause",
+          "params": [
+            "input"
+          ],
+          "exported": false,
+          "lineCount": 37
+        },
+        {
+          "name": "parseDictionaryUploadPayload",
+          "params": [
+            "payload",
+            "options"
+          ],
+          "returnType": "DictionaryUploadParseResult",
+          "exported": true,
+          "lineCount": 52
+        },
+        {
+          "name": "upsertDictionaryRecords",
+          "params": [
+            "records"
+          ],
+          "returnType": "Promise<{\n  insertedCount: number;\n  updatedCount: number;\n}>",
+          "exported": true,
+          "lineCount": 90
+        },
+        {
+          "name": "ingestDictionaryPayload",
+          "params": [
+            "payload",
+            "options"
+          ],
+          "returnType": "Promise<DictionaryUploadResult>",
+          "exported": true,
+          "lineCount": 21
+        },
+        {
+          "name": "searchDictionary",
+          "params": [
+            "options"
+          ],
+          "returnType": "Promise<DictionarySearchResult>",
+          "exported": true,
+          "lineCount": 83
+        },
+        {
+          "name": "formatHexDictionaryKey",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": true,
+          "lineCount": 3
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "node:crypto",
+          "specifiers": [
+            "createHash"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "asc",
+            "count",
+            "ilike",
+            "inArray",
+            "or",
+            "sql"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "auditLog",
+            "lot51StringSources",
+            "translations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "DEFAULT_LOCALE_NAME",
+            "DEFAULT_PACK_TAG",
+            "getLocaleDisplayName",
+            "getLocaleQueryValues",
+            "LOCALE_OPTIONS",
+            "normalizeLocaleName",
+            "normalizePackTag",
+            "PACK_OPTIONS"
+          ]
+        },
+        {
+          "source": "./semantic-memory.service",
+          "specifiers": [
+            "scheduleSemanticRemoval"
+          ]
+        }
+      ],
+      "exports": [
+        "parseDictionaryUploadPayload",
+        "upsertDictionaryRecords",
+        "ingestDictionaryPayload",
+        "searchDictionary",
+        "formatHexDictionaryKey"
+      ],
+      "totalLines": 679,
+      "hasStructuralAnalysis": true
+    },
+    "services/dlc-context.service.ts": {
+      "filePath": "services/dlc-context.service.ts",
+      "contentHash": "b03248728ab03aef8ccb06b0e7a7999bda536b5357bf2c3235f9a35a19a7b942",
+      "functions": [
+        {
+          "name": "normalizeTag",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "normalizeOptionalTag",
+          "params": [
+            "value"
+          ],
+          "returnType": "string | null",
+          "exported": false,
+          "lineCount": 5
+        },
+        {
+          "name": "normalizePattern",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "normalizeSourceLabel",
+          "params": [
+            "value"
+          ],
+          "returnType": "string | null",
+          "exported": false,
+          "lineCount": 4
+        },
+        {
+          "name": "invalidateRulesCache",
+          "params": [],
+          "returnType": "void",
+          "exported": false,
+          "lineCount": 4
+        },
+        {
+          "name": "ensureDlcCatalogEntry",
+          "params": [
+            "tag",
+            "displayName"
+          ],
+          "returnType": "Promise<void>",
+          "exported": false,
+          "lineCount": 30
+        },
+        {
+          "name": "listDlcCatalogEntries",
+          "params": [],
+          "exported": true,
+          "lineCount": 8
+        },
+        {
+          "name": "listTranslationContextRules",
+          "params": [],
+          "exported": true,
+          "lineCount": 10
+        },
+        {
+          "name": "getActiveContextRules",
+          "params": [
+            "forceRefresh"
+          ],
+          "exported": false,
+          "lineCount": 16
+        },
+        {
+          "name": "matchesKeywordRule",
+          "params": [
+            "englishText",
+            "pattern"
+          ],
+          "returnType": "boolean",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "matchesRegexRule",
+          "params": [
+            "englishText",
+            "pattern"
+          ],
+          "returnType": "boolean",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "matchesSourceFileRule",
+          "params": [
+            "sourceFile",
+            "pattern"
+          ],
+          "returnType": "boolean",
+          "exported": false,
+          "lineCount": 4
+        },
+        {
+          "name": "pickMatchingRule",
+          "params": [
+            "rules",
+            "input"
+          ],
+          "exported": false,
+          "lineCount": 42
+        },
+        {
+          "name": "resolveTranslationContextTags",
+          "params": [
+            "input"
+          ],
+          "exported": true,
+          "lineCount": 15
+        },
+        {
+          "name": "backfillRows",
+          "params": [
+            "rows"
+          ],
+          "returnType": "Promise<number>",
+          "exported": false,
+          "lineCount": 40
+        },
+        {
+          "name": "backfillTranslationContextTags",
+          "params": [
+            "options"
+          ],
+          "returnType": "Promise<number>",
+          "exported": true,
+          "lineCount": 26
+        },
+        {
+          "name": "persistRule",
+          "params": [
+            "input",
+            "provenance",
+            "existingId"
+          ],
+          "exported": false,
+          "lineCount": 44
+        },
+        {
+          "name": "createTranslationContextRule",
+          "params": [
+            "input"
+          ],
+          "exported": true,
+          "lineCount": 16
+        },
+        {
+          "name": "updateTranslationContextRule",
+          "params": [
+            "id",
+            "input"
+          ],
+          "exported": true,
+          "lineCount": 39
+        },
+        {
+          "name": "deleteTranslationContextRule",
+          "params": [
+            "id"
+          ],
+          "exported": true,
+          "lineCount": 26
+        },
+        {
+          "name": "importDlcXmlRules",
+          "params": [
+            "input"
+          ],
+          "exported": true,
+          "lineCount": 94
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "dlcCatalog",
+            "projectFiles",
+            "translationContextRules",
+            "translations"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "asc",
+            "eq",
+            "inArray"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "DEFAULT_PACK_TAG",
+            "normalizePackTag"
+          ]
+        },
+        {
+          "source": "@/lib/xml-context-extractor",
+          "specifiers": [
+            "extractXmlContext"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "DlcRuleType"
+          ]
+        }
+      ],
+      "exports": [
+        "listDlcCatalogEntries",
+        "listTranslationContextRules",
+        "resolveTranslationContextTags",
+        "backfillTranslationContextTags",
+        "createTranslationContextRule",
+        "updateTranslationContextRule",
+        "deleteTranslationContextRule",
+        "importDlcXmlRules"
+      ],
+      "totalLines": 511,
+      "hasStructuralAnalysis": true
+    },
+    "services/evaluation.service.ts": {
+      "filePath": "services/evaluation.service.ts",
+      "contentHash": "42a3a3e12d08ef2f09d98b2ff95c267f5ea3c51e26ec3f02f3530a9a4055902b",
+      "functions": [
+        {
+          "name": "evaluateTranslationCandidates",
+          "params": [
+            "translation"
+          ],
+          "returnType": "Promise<CandidateEvaluationResult>",
+          "exported": true,
+          "lineCount": 110
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "./ollama.service",
+          "specifiers": [
+            "getChatModel"
+          ]
+        },
+        {
+          "source": "./context.service",
+          "specifiers": [
+            "getTranslationContext"
+          ]
+        },
+        {
+          "source": "./prompt.service",
+          "specifiers": [
+            "getActivePrompts"
+          ]
+        },
+        {
+          "source": "./glossary.service",
+          "specifiers": [
+            "formatGlossaryForPrompt",
+            "getGlossaryMatchesForText"
+          ]
+        },
+        {
+          "source": "@langchain/core/output_parsers",
+          "specifiers": [
+            "StructuredOutputParser"
+          ]
+        },
+        {
+          "source": "@langchain/core/prompts",
+          "specifiers": [
+            "PromptTemplate"
+          ]
+        },
+        {
+          "source": "@langchain/core/runnables",
+          "specifiers": [
+            "RunnableSequence"
+          ]
+        },
+        {
+          "source": "./pronoun.service",
+          "specifiers": [
+            "buildPronounAdvisoryContext"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "CandidateScore"
+          ]
+        },
+        {
+          "source": "./translation.service",
+          "specifiers": [
+            "TranslationForEvaluation"
+          ]
+        }
+      ],
+      "exports": [
+        "evaluateTranslationCandidates"
+      ],
+      "totalLines": 143,
+      "hasStructuralAnalysis": true
+    },
+    "services/generation.service.ts": {
+      "filePath": "services/generation.service.ts",
+      "contentHash": "fe50600ce177792cf7627a6e66630cc2ce571a67abf1eab45ff1f895bad3fe7c",
+      "functions": [
+        {
+          "name": "extractTextContent",
+          "params": [
+            "content"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 21
+        },
+        {
+          "name": "generateFallbackTranslation",
+          "params": [
+            "translation"
+          ],
+          "returnType": "Promise<string>",
+          "exported": true,
+          "lineCount": 25
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "./ollama.service",
+          "specifiers": [
+            "getChatModel"
+          ]
+        },
+        {
+          "source": "./context.service",
+          "specifiers": [
+            "getTranslationContext"
+          ]
+        },
+        {
+          "source": "./prompt.service",
+          "specifiers": [
+            "getActivePrompts"
+          ]
+        },
+        {
+          "source": "./glossary.service",
+          "specifiers": [
+            "formatGlossaryForPrompt",
+            "getGlossaryMatchesForText"
+          ]
+        },
+        {
+          "source": "./pronoun.service",
+          "specifiers": [
+            "buildPronounAdvisoryContext"
+          ]
+        },
+        {
+          "source": "@/lib/prompt-defaults",
+          "specifiers": [
+            "renderFallbackPromptTemplate"
+          ]
+        },
+        {
+          "source": "./translation.service",
+          "specifiers": [
+            "TranslationForEvaluation"
+          ]
+        }
+      ],
+      "exports": [
+        "generateFallbackTranslation"
+      ],
+      "totalLines": 56,
+      "hasStructuralAnalysis": true
+    },
+    "services/glossary.service.ts": {
+      "filePath": "services/glossary.service.ts",
+      "contentHash": "917bf1e5a09cb85566c38178981c860049d37703d130e539820efb81ad12327c",
+      "functions": [
+        {
+          "name": "resolveProjectId",
+          "params": [
+            "projectId"
+          ],
+          "returnType": "Promise<string>",
+          "exported": true,
+          "lineCount": 14
+        },
+        {
+          "name": "listGlossaryEntries",
+          "params": [
+            "options"
+          ],
+          "returnType": "Promise<{\n  data: Array<typeof glossary.$inferSelect>;\n  page: number;\n  pageSize: number;\n  total: number;\n  totalPages: number;\n}>",
+          "exported": true,
+          "lineCount": 47
+        },
+        {
+          "name": "getGlossaryEntryById",
+          "params": [
+            "id"
+          ],
+          "returnType": "Promise<typeof glossary.$inferSelect>",
+          "exported": true,
+          "lineCount": 12
+        },
+        {
+          "name": "createGlossaryEntry",
+          "params": [
+            "input",
+            "createdBy"
+          ],
+          "returnType": "Promise<typeof glossary.$inferSelect>",
+          "exported": true,
+          "lineCount": 30
+        },
+        {
+          "name": "updateGlossaryEntry",
+          "params": [
+            "id",
+            "input"
+          ],
+          "returnType": "Promise<typeof glossary.$inferSelect>",
+          "exported": true,
+          "lineCount": 33
+        },
+        {
+          "name": "deleteGlossaryEntry",
+          "params": [
+            "id"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 9
+        },
+        {
+          "name": "escapeRegExp",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "termAppearsInText",
+          "params": [
+            "englishTerm",
+            "englishText"
+          ],
+          "returnType": "boolean",
+          "exported": true,
+          "lineCount": 17
+        },
+        {
+          "name": "getGlossaryMatchesForText",
+          "params": [
+            "projectId",
+            "englishText",
+            "limit"
+          ],
+          "returnType": "Promise<GlossaryPromptEntry[]>",
+          "exported": true,
+          "lineCount": 31
+        },
+        {
+          "name": "formatGlossaryForPrompt",
+          "params": [
+            "entries"
+          ],
+          "returnType": "string",
+          "exported": true,
+          "lineCount": 9
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "glossary"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "count",
+            "desc",
+            "eq",
+            "ilike"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "./project.service",
+          "specifiers": [
+            "ensureDefaultProject",
+            "ensureProjectById"
+          ]
+        }
+      ],
+      "exports": [
+        "resolveProjectId",
+        "listGlossaryEntries",
+        "getGlossaryEntryById",
+        "createGlossaryEntry",
+        "updateGlossaryEntry",
+        "deleteGlossaryEntry",
+        "termAppearsInText",
+        "getGlossaryMatchesForText",
+        "formatGlossaryForPrompt"
+      ],
+      "totalLines": 243,
+      "hasStructuralAnalysis": true
+    },
+    "services/ollama.service.ts": {
+      "filePath": "services/ollama.service.ts",
+      "contentHash": "189e9997166943c00dcc956ae386eeb15d422b493aff7d55d68ce292703f7e39",
+      "functions": [
+        {
+          "name": "verifyModelExists",
+          "params": [
+            "modelName"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 26
+        },
+        {
+          "name": "getChatModel",
+          "params": [],
+          "returnType": "Promise<ChatOllama>",
+          "exported": true,
+          "lineCount": 10
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/lib/env",
+          "specifiers": [
+            "env"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "OllamaError"
+          ]
+        },
+        {
+          "source": "@langchain/ollama",
+          "specifiers": [
+            "ChatOllama"
+          ]
+        }
+      ],
+      "exports": [
+        "verifyModelExists",
+        "getChatModel"
+      ],
+      "totalLines": 51,
+      "hasStructuralAnalysis": true
+    },
+    "services/project-source.service.ts": {
+      "filePath": "services/project-source.service.ts",
+      "contentHash": "b495a519099459a80550bc94ea5c7df2a96f9d56998536a042c4b3108e80e152",
+      "functions": [
+        {
+          "name": "computeContentHash",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "getProjectFileWithProject",
+          "params": [
+            "fileId",
+            "projectId"
+          ],
+          "exported": false,
+          "lineCount": 23
+        },
+        {
+          "name": "importProjectSourceStrings",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<ProjectSourceImportResult>",
+          "exported": true,
+          "lineCount": 109
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "node:crypto",
+          "specifiers": [
+            "createHash"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "eq",
+            "inArray",
+            "sql"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "projectFiles",
+            "projectSourceStrings",
+            "projects"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "./translation.service",
+          "specifiers": [
+            "upsertProjectSourceProjection"
+          ]
+        }
+      ],
+      "exports": [
+        "importProjectSourceStrings"
+      ],
+      "totalLines": 165,
+      "hasStructuralAnalysis": true
+    },
+    "services/project.service.ts": {
+      "filePath": "services/project.service.ts",
+      "contentHash": "a49db5f7e3e552050da4bc519869421c3d57f033fdde48b58c5c06266e5629df",
+      "functions": [
+        {
+          "name": "stripExtension",
+          "params": [
+            "filename"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 8
+        },
+        {
+          "name": "humanizeFilenameBase",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "sanitizeSlug",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 13
+        },
+        {
+          "name": "sanitizeProjectKey",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 13
+        },
+        {
+          "name": "sanitizeNamespace",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "slugifyModName",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "getModelTextContent",
+          "params": [
+            "content"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 21
+        },
+        {
+          "name": "stripMarkdownCodeFences",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 14
+        },
+        {
+          "name": "buildFallbackModId",
+          "params": [
+            "modName"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "buildFallbackModPrefix",
+          "params": [
+            "modName",
+            "author"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 5
+        },
+        {
+          "name": "makeDeterministicHash",
+          "params": [
+            "input"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 7
+        },
+        {
+          "name": "ensureUniqueModId",
+          "params": [
+            "base",
+            "author",
+            "taken"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 30
+        },
+        {
+          "name": "ensureUniqueModPrefix",
+          "params": [
+            "base",
+            "author",
+            "taken"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 29
+        },
+        {
+          "name": "listTakenProjectIdentifiers",
+          "params": [],
+          "returnType": "Promise<{\n  takenIds: Set<string>;\n  takenPrefixes: Set<string>;\n}>",
+          "exported": false,
+          "lineCount": 16
+        },
+        {
+          "name": "parseGeneratedIdentifierJson",
+          "params": [
+            "raw"
+          ],
+          "returnType": "{ modId?: string; modPrefix?: string } | null",
+          "exported": false,
+          "lineCount": 12
+        },
+        {
+          "name": "ensureProjectById",
+          "params": [
+            "projectId"
+          ],
+          "returnType": "Promise<{\n  id: string;\n  key: string;\n  name: string;\n  kind: ProjectKind;\n}>",
+          "exported": true,
+          "lineCount": 28
+        },
+        {
+          "name": "ensureDefaultProject",
+          "params": [],
+          "returnType": "Promise<{\n  id: string;\n  key: string;\n  name: string;\n  kind: ProjectKind;\n}>",
+          "exported": true,
+          "lineCount": 46
+        },
+        {
+          "name": "ensureDefaultWorkspaceAssignment",
+          "params": [],
+          "returnType": "Promise<DefaultWorkspaceAssignment>",
+          "exported": true,
+          "lineCount": 96
+        },
+        {
+          "name": "listProjects",
+          "params": [
+            "options"
+          ],
+          "returnType": "Promise<ProjectListItem[]>",
+          "exported": true,
+          "lineCount": 37
+        },
+        {
+          "name": "listProjectFiles",
+          "params": [
+            "projectId"
+          ],
+          "returnType": "Promise<ProjectFileListItem[]>",
+          "exported": true,
+          "lineCount": 21
+        },
+        {
+          "name": "createProject",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<ProjectListItem>",
+          "exported": true,
+          "lineCount": 51
+        },
+        {
+          "name": "createProjectFile",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<ProjectFileListItem>",
+          "exported": true,
+          "lineCount": 55
+        },
+        {
+          "name": "createProjectFileFromUpload",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<ProjectFileListItem>",
+          "exported": true,
+          "lineCount": 42
+        },
+        {
+          "name": "inferProjectSourceFormatFromFilename",
+          "params": [
+            "filename"
+          ],
+          "returnType": "ProjectSourceFormat",
+          "exported": true,
+          "lineCount": 8
+        },
+        {
+          "name": "generateUniqueProjectIdentifiers",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<ProjectIdentifierPair>",
+          "exported": true,
+          "lineCount": 54
+        },
+        {
+          "name": "deleteProjectCascade",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<ProjectDeletionSummary>",
+          "exported": true,
+          "lineCount": 92
+        },
+        {
+          "name": "getWorkspaceOptions",
+          "params": [],
+          "returnType": "Promise<{\n  defaults: {\n    workspaceKind: ProjectKind;\n    projectId: string;\n    fileId: string;\n  };\n  projects: ProjectListItem[];\n  filesByProject: Record<string, ProjectFileListItem[]>;\n}>",
+          "exported": true,
+          "lineCount": 33
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "asc",
+            "eq",
+            "inArray",
+            "sql"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "auditLog",
+            "projectFiles",
+            "projectSourceStrings",
+            "projects",
+            "translations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "ProjectKind",
+            "ProjectSourceFormat",
+            "SourceScopeKind"
+          ]
+        },
+        {
+          "source": "./ollama.service",
+          "specifiers": [
+            "getChatModel"
+          ]
+        }
+      ],
+      "exports": [
+        "DEFAULT_PROJECT_KEY",
+        "DEFAULT_PROJECT_NAME",
+        "DEFAULT_FILE_SLUG",
+        "DEFAULT_FILE_TITLE",
+        "ensureProjectById",
+        "ensureDefaultProject",
+        "ensureDefaultWorkspaceAssignment",
+        "listProjects",
+        "listProjectFiles",
+        "createProject",
+        "createProjectFile",
+        "createProjectFileFromUpload",
+        "inferProjectSourceFormatFromFilename",
+        "generateUniqueProjectIdentifiers",
+        "deleteProjectCascade",
+        "getWorkspaceOptions"
+      ],
+      "totalLines": 843,
+      "hasStructuralAnalysis": true
+    },
+    "services/prompt.service.ts": {
+      "filePath": "services/prompt.service.ts",
+      "contentHash": "b63a2adcb17eff3733590ae326e363c6789cd77b2bc044d2006d1a1f6c6a6bfb",
+      "functions": [
+        {
+          "name": "getActivePrompts",
+          "params": [],
+          "returnType": "Promise<PromptConfig>",
+          "exported": true,
+          "lineCount": 27
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "promptTemplates"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "eq"
+          ]
+        },
+        {
+          "source": "@/lib/env",
+          "specifiers": [
+            "env"
+          ]
+        },
+        {
+          "source": "@/lib/prompt-defaults",
+          "specifiers": [
+            "getDefaultPromptConfig"
+          ]
+        }
+      ],
+      "exports": [
+        "getActivePrompts"
+      ],
+      "totalLines": 44,
+      "hasStructuralAnalysis": true
+    },
+    "services/pronoun.service.ts": {
+      "filePath": "services/pronoun.service.ts",
+      "contentHash": "328fc084e2983191a201cdc4af235ab6ad4858acfd5752473b5f5076e5e08a53",
+      "functions": [
+        {
+          "name": "predictVietnamesePronoun",
+          "params": [
+            "englishContext",
+            "pronouns"
+          ],
+          "returnType": "Promise<VietnamesePronounPrediction>",
+          "exported": true,
+          "lineCount": 33
+        },
+        {
+          "name": "previewPronounNormalization",
+          "params": [
+            "text"
+          ],
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "extractPronounForms",
+          "params": [
+            "source"
+          ],
+          "returnType": "string[]",
+          "exported": false,
+          "lineCount": 11
+        },
+        {
+          "name": "getDeterministicPronounSummary",
+          "params": [
+            "englishContext"
+          ],
+          "exported": false,
+          "lineCount": 13
+        },
+        {
+          "name": "buildPronounAdvisoryContext",
+          "params": [
+            "englishContext"
+          ],
+          "returnType": "Promise<string>",
+          "exported": true,
+          "lineCount": 49
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "zod",
+          "specifiers": [
+            "z"
+          ]
+        },
+        {
+          "source": "@langchain/core/output_parsers",
+          "specifiers": [
+            "StructuredOutputParser"
+          ]
+        },
+        {
+          "source": "@langchain/core/prompts",
+          "specifiers": [
+            "PromptTemplate"
+          ]
+        },
+        {
+          "source": "@langchain/core/runnables",
+          "specifiers": [
+            "RunnableSequence"
+          ]
+        },
+        {
+          "source": "./ollama.service",
+          "specifiers": [
+            "getChatModel"
+          ]
+        },
+        {
+          "source": "@/lib/pronoun-patterns",
+          "specifiers": [
+            "normalizePronounTokens"
+          ]
+        },
+        {
+          "source": "@/data/pronoun-replacements.json",
+          "specifiers": [
+            "pronounReplacements"
+          ]
+        }
+      ],
+      "exports": [
+        "predictVietnamesePronoun",
+        "previewPronounNormalization",
+        "buildPronounAdvisoryContext"
+      ],
+      "totalLines": 140,
+      "hasStructuralAnalysis": true
+    },
+    "services/semantic-memory.service.ts": {
+      "filePath": "services/semantic-memory.service.ts",
+      "contentHash": "c8841084f2e509137021ab7f672a74644eb5c96f29bc2d8157cf44f2f3737df9",
+      "functions": [
+        {
+          "name": "buildSourceHash",
+          "params": [
+            "input"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 29
+        },
+        {
+          "name": "queueSemanticJob",
+          "params": [
+            "translationId",
+            "action"
+          ],
+          "returnType": "Promise<void>",
+          "exported": false,
+          "lineCount": 14
+        },
+        {
+          "name": "scheduleSemanticSync",
+          "params": [
+            "translationId"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "scheduleSemanticRemoval",
+          "params": [
+            "translationId"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 3
+        },
+        {
+          "name": "removeSemanticMemoryByTranslationId",
+          "params": [
+            "translationId"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 7
+        },
+        {
+          "name": "syncSemanticMemoryForTranslation",
+          "params": [
+            "translationId"
+          ],
+          "returnType": "Promise<{\n  action: 'indexed' | 'removed' | 'skipped';\n}>",
+          "exported": true,
+          "lineCount": 113
+        },
+        {
+          "name": "buildSelect",
+          "params": [
+            "vectorString"
+          ],
+          "exported": false,
+          "lineCount": 21
+        },
+        {
+          "name": "getSemanticTranslationMatches",
+          "params": [
+            "englishText",
+            "options"
+          ],
+          "returnType": "Promise<SemanticTranslationMatch[]>",
+          "exported": true,
+          "lineCount": 124
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "node:crypto",
+          "specifiers": [
+            "createHash"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "desc",
+            "eq",
+            "ne",
+            "sql"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "projects",
+            "semanticTranslationMemory",
+            "translations"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError"
+          ]
+        },
+        {
+          "source": "@/lib/env",
+          "specifiers": [
+            "env"
+          ]
+        },
+        {
+          "source": "@/lib/queue",
+          "specifiers": [
+            "getSemanticIndexQueue"
+          ]
+        },
+        {
+          "source": "./context.service",
+          "specifiers": [
+            "getEmbeddingsModel"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "ProjectKind",
+            "SemanticTranslationMatch",
+            "SourceScopeKind"
+          ]
+        }
+      ],
+      "exports": [
+        "scheduleSemanticSync",
+        "scheduleSemanticRemoval",
+        "removeSemanticMemoryByTranslationId",
+        "syncSemanticMemoryForTranslation",
+        "getSemanticTranslationMatches"
+      ],
+      "totalLines": 334,
+      "hasStructuralAnalysis": true
+    },
+    "services/translation-suggestions.service.ts": {
+      "filePath": "services/translation-suggestions.service.ts",
+      "contentHash": "7415ec87577b19fb23d3e59703e51e8e219c583c28fa64e899c34e0535ddfbae",
+      "functions": [
+        {
+          "name": "listTranslationSuggestions",
+          "params": [
+            "translationId"
+          ],
+          "returnType": "Promise<TranslationSuggestionDto[]>",
+          "exported": true,
+          "lineCount": 19
+        },
+        {
+          "name": "createTranslationSuggestion",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{ suggestion: TranslationSuggestionDto; created: boolean }>",
+          "exported": true,
+          "lineCount": 127
+        },
+        {
+          "name": "approveTranslationSuggestion",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{\n  translationId: number;\n  suggestionId: number;\n  status: TranslationStatus;\n  version: number;\n  updatedAt: Date;\n  approvedText: string;\n}>",
+          "exported": true,
+          "lineCount": 101
+        },
+        {
+          "name": "deleteTranslationSuggestion",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{ deletedId: number; translationId: number }>",
+          "exported": true,
+          "lineCount": 44
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "desc",
+            "eq"
+          ]
+        },
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "auditLog",
+            "translationSuggestions",
+            "translations",
+            "translationVersions"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "./semantic-memory.service",
+          "specifiers": [
+            "scheduleSemanticSync"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "TranslationStatus",
+            "TranslationSuggestionSource"
+          ]
+        }
+      ],
+      "exports": [
+        "listTranslationSuggestions",
+        "createTranslationSuggestion",
+        "approveTranslationSuggestion",
+        "deleteTranslationSuggestion"
+      ],
+      "totalLines": 310,
+      "hasStructuralAnalysis": true
+    },
+    "services/translation.service.ts": {
+      "filePath": "services/translation.service.ts",
+      "contentHash": "fba9db69e6c4176d2bf31dce42335ef5cee945b179e4d360b20ba177465bddfd",
+      "functions": [
+        {
+          "name": "normalizeIngestPayload",
+          "params": [
+            "items"
+          ],
+          "returnType": "CanonicalIngestItem[]",
+          "exported": true,
+          "lineCount": 51
+        },
+        {
+          "name": "findDuplicateInstanceIds",
+          "params": [
+            "limit"
+          ],
+          "returnType": "Promise<string[]>",
+          "exported": true,
+          "lineCount": 23
+        },
+        {
+          "name": "resolveDefaultWorkspaceAssignment",
+          "params": [],
+          "returnType": "Promise<{\n  projectId: string;\n  fileId: string;\n  fileSlug: string | null;\n  fileTitle: string | null;\n}>",
+          "exported": true,
+          "lineCount": 13
+        },
+        {
+          "name": "upsertIngestedTranslation",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{ id: number; created: boolean; status: TranslationStatus }>",
+          "exported": true,
+          "lineCount": 96
+        },
+        {
+          "name": "normalizeLot51PackTag",
+          "params": [
+            "pack"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "upsertLot51EnglishProjection",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{ id: number; created: boolean; status: TranslationStatus; projected: boolean }>",
+          "exported": true,
+          "lineCount": 125
+        },
+        {
+          "name": "upsertProjectSourceProjection",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{ id: number; created: boolean; status: TranslationStatus; projected: boolean }>",
+          "exported": true,
+          "lineCount": 70
+        },
+        {
+          "name": "getTranslationGroup",
+          "params": [
+            "instanceId",
+            "options"
+          ],
+          "returnType": "Promise<TranslationGroup | null>",
+          "exported": true,
+          "lineCount": 45
+        },
+        {
+          "name": "normalizeCandidateList",
+          "params": [
+            "value"
+          ],
+          "returnType": "string[]",
+          "exported": false,
+          "lineCount": 6
+        },
+        {
+          "name": "listTranslationsForEvaluation",
+          "params": [
+            "ids"
+          ],
+          "returnType": "Promise<TranslationForEvaluation[]>",
+          "exported": true,
+          "lineCount": 33
+        },
+        {
+          "name": "getTranslationForEvaluation",
+          "params": [
+            "id"
+          ],
+          "returnType": "Promise<TranslationForEvaluation | null>",
+          "exported": true,
+          "lineCount": 4
+        },
+        {
+          "name": "listTranslationsForBatchTranslation",
+          "params": [
+            "ids"
+          ],
+          "returnType": "Promise<TranslationForBatchTranslation[]>",
+          "exported": true,
+          "lineCount": 27
+        },
+        {
+          "name": "applyBatchGeneratedSuggestion",
+          "params": [
+            "translationId",
+            "input"
+          ],
+          "returnType": "Promise<{ id: number; status: TranslationStatus }>",
+          "exported": true,
+          "lineCount": 54
+        },
+        {
+          "name": "markBatchTranslationFailure",
+          "params": [
+            "translationId",
+            "reason"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 28
+        },
+        {
+          "name": "applyEvaluationResult",
+          "params": [
+            "instanceId",
+            "approvedTranslationId",
+            "confidenceScore",
+            "reason"
+          ],
+          "returnType": "Promise<{ aiTranslated: number; rejected: number }>",
+          "exported": true,
+          "lineCount": 100
+        },
+        {
+          "name": "insertFallbackTranslation",
+          "params": [
+            "instanceId",
+            "projectId",
+            "fileId",
+            "englishText",
+            "generatedVietnamese",
+            "reason"
+          ],
+          "returnType": "Promise<{ id: number }>",
+          "exported": true,
+          "lineCount": 81
+        },
+        {
+          "name": "applyGeneratedFallbackResult",
+          "params": [
+            "translationId",
+            "input"
+          ],
+          "returnType": "Promise<{\n  id: number;\n  status: TranslationStatus;\n  updatedText: string | null;\n}>",
+          "exported": true,
+          "lineCount": 90
+        },
+        {
+          "name": "applyCandidateEvaluationResult",
+          "params": [
+            "translationId",
+            "result"
+          ],
+          "returnType": "Promise<{\n  id: number;\n  status: TranslationStatus;\n  updatedText: string | null;\n}>",
+          "exported": true,
+          "lineCount": 93
+        },
+        {
+          "name": "markCandidateEvaluationFailure",
+          "params": [
+            "translationId",
+            "reason"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 52
+        },
+        {
+          "name": "overrideTranslation",
+          "params": [
+            "translationId",
+            "status",
+            "performedBy",
+            "vietnameseText"
+          ],
+          "returnType": "Promise<void>",
+          "exported": true,
+          "lineCount": 58
+        },
+        {
+          "name": "listTranslations",
+          "params": [
+            "options"
+          ],
+          "returnType": "Promise<PaginatedResult<typeof translations.$inferSelect>>",
+          "exported": true,
+          "lineCount": 42
+        },
+        {
+          "name": "getTranslationStats",
+          "params": [],
+          "returnType": "Promise<{\n  total: number;\n  pending: number;\n  approved: number;\n  rejected: number;\n  aiGenerated: number;\n  needsReview: number;\n  duplicateGroups: number;\n}>",
+          "exported": true,
+          "lineCount": 52
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "translations",
+            "auditLog"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "eq",
+            "and",
+            "inArray",
+            "isNull",
+            "sql",
+            "count",
+            "desc"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "./dlc-context.service",
+          "specifiers": [
+            "resolveTranslationContextTags"
+          ]
+        },
+        {
+          "source": "./semantic-memory.service",
+          "specifiers": [
+            "scheduleSemanticRemoval",
+            "scheduleSemanticSync"
+          ]
+        },
+        {
+          "source": "./project.service",
+          "specifiers": [
+            "ensureDefaultWorkspaceAssignment"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "DEFAULT_PACK_TAG",
+            "getPackDisplayName",
+            "normalizePackTag"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "SourceScopeKind"
+          ]
+        },
+        {
+          "source": "./translation-suggestions.service",
+          "specifiers": [
+            "createTranslationSuggestion"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "IngestTranslationPayloadItem",
+            "CandidateScore",
+            "TranslationStatus",
+            "TranslationGroup",
+            "TranslationOption",
+            "PaginatedResult"
+          ]
+        }
+      ],
+      "exports": [
+        "normalizeIngestPayload",
+        "findDuplicateInstanceIds",
+        "resolveDefaultWorkspaceAssignment",
+        "upsertIngestedTranslation",
+        "upsertLot51EnglishProjection",
+        "upsertProjectSourceProjection",
+        "getTranslationGroup",
+        "listTranslationsForEvaluation",
+        "getTranslationForEvaluation",
+        "listTranslationsForBatchTranslation",
+        "applyBatchGeneratedSuggestion",
+        "markBatchTranslationFailure",
+        "applyEvaluationResult",
+        "insertFallbackTranslation",
+        "applyGeneratedFallbackResult",
+        "applyCandidateEvaluationResult",
+        "markCandidateEvaluationFailure",
+        "overrideTranslation",
+        "listTranslations",
+        "getTranslationStats"
+      ],
+      "totalLines": 1322,
+      "hasStructuralAnalysis": true
+    },
+    "services/workspace.service.ts": {
+      "filePath": "services/workspace.service.ts",
+      "contentHash": "c866b0459eadcb3a7904d4e6a1eeb86e53f2fa72d8de4b27da81c78e501707e6",
+      "functions": [
+        {
+          "name": "getUniquePositiveIds",
+          "params": [
+            "ids"
+          ],
+          "returnType": "number[]",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "getPage",
+          "params": [
+            "page"
+          ],
+          "returnType": "number",
+          "exported": false,
+          "lineCount": 3
+        },
+        {
+          "name": "getPageSize",
+          "params": [
+            "limit"
+          ],
+          "returnType": "number",
+          "exported": false,
+          "lineCount": 4
+        },
+        {
+          "name": "sanitizeExportFilename",
+          "params": [
+            "value"
+          ],
+          "returnType": "string",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "chunkArray",
+          "params": [
+            "items",
+            "chunkSize"
+          ],
+          "returnType": "T[][]",
+          "exported": false,
+          "lineCount": 9
+        },
+        {
+          "name": "resolveWorkspaceAssignment",
+          "params": [
+            "fileId"
+          ],
+          "returnType": "Promise<WorkspaceAssignment>",
+          "exported": false,
+          "lineCount": 30
+        },
+        {
+          "name": "buildWorkspaceWhereClause",
+          "params": [
+            "scope"
+          ],
+          "exported": false,
+          "lineCount": 32
+        },
+        {
+          "name": "scheduleSemanticRemovalBatch",
+          "params": [
+            "ids"
+          ],
+          "exported": false,
+          "lineCount": 11
+        },
+        {
+          "name": "syncWorkspaceFromDictionary",
+          "params": [
+            "fileId"
+          ],
+          "returnType": "Promise<WorkspaceDictionarySyncResult>",
+          "exported": true,
+          "lineCount": 90
+        },
+        {
+          "name": "exportWorkspaceStbl",
+          "params": [
+            "fileId"
+          ],
+          "returnType": "Promise<WorkspaceStblExportResult>",
+          "exported": true,
+          "lineCount": 54
+        },
+        {
+          "name": "listWorkspaceStrings",
+          "params": [
+            "options"
+          ],
+          "returnType": "Promise<{\n  data: WorkspaceListItem[];\n  nextCursor: number | null;\n  hasMore: boolean;\n  page: number;\n  pageSize: number;\n  total: number;\n  totalPages: number;\n}>",
+          "exported": true,
+          "lineCount": 87
+        },
+        {
+          "name": "getWorkspaceStringById",
+          "params": [
+            "id"
+          ],
+          "returnType": "Promise<WorkspaceDetail>",
+          "exported": true,
+          "lineCount": 142
+        },
+        {
+          "name": "autosaveWorkspaceString",
+          "params": [
+            "id",
+            "vietnameseText",
+            "editedBy"
+          ],
+          "returnType": "Promise<{ id: number; status: TranslationStatus; version: number; updatedAt: Date }>",
+          "exported": true,
+          "lineCount": 79
+        },
+        {
+          "name": "approveWorkspaceString",
+          "params": [
+            "id",
+            "editedBy"
+          ],
+          "returnType": "Promise<{ id: number; status: TranslationStatus; version: number; updatedAt: Date }>",
+          "exported": true,
+          "lineCount": 82
+        },
+        {
+          "name": "unapproveWorkspaceString",
+          "params": [
+            "id",
+            "editedBy"
+          ],
+          "returnType": "Promise<WorkspaceStatusMutationResult>",
+          "exported": true,
+          "lineCount": 73
+        },
+        {
+          "name": "deleteWorkspaceString",
+          "params": [
+            "id",
+            "editedBy"
+          ],
+          "returnType": "Promise<{ id: number }>",
+          "exported": true,
+          "lineCount": 45
+        },
+        {
+          "name": "bulkDeleteTranslations",
+          "params": [
+            "ids",
+            "editedBy"
+          ],
+          "returnType": "Promise<{ deletedIds: number[]; deletedCount: number }>",
+          "exported": true,
+          "lineCount": 57
+        },
+        {
+          "name": "bulkDeleteWorkspaceStringsByFilter",
+          "params": [
+            "input"
+          ],
+          "returnType": "Promise<{ deletedCount: number }>",
+          "exported": true,
+          "lineCount": 53
+        },
+        {
+          "name": "bulkApproveTranslations",
+          "params": [
+            "ids",
+            "editedBy"
+          ],
+          "returnType": "Promise<WorkspaceBulkApproveResult>",
+          "exported": true,
+          "lineCount": 102
+        },
+        {
+          "name": "bulkUnapproveTranslations",
+          "params": [
+            "ids",
+            "editedBy"
+          ],
+          "returnType": "Promise<WorkspaceBulkUnapproveResult>",
+          "exported": true,
+          "lineCount": 102
+        }
+      ],
+      "classes": [],
+      "imports": [
+        {
+          "source": "@/db",
+          "specifiers": [
+            "db"
+          ]
+        },
+        {
+          "source": "@/db/schema",
+          "specifiers": [
+            "translations",
+            "lot51StringSources",
+            "projectFiles",
+            "projects",
+            "translationVersions",
+            "auditLog"
+          ]
+        },
+        {
+          "source": "drizzle-orm",
+          "specifiers": [
+            "and",
+            "asc",
+            "count",
+            "desc",
+            "eq",
+            "gt",
+            "ilike",
+            "inArray",
+            "or"
+          ]
+        },
+        {
+          "source": "@/lib/errors",
+          "specifiers": [
+            "DatabaseError",
+            "NotFoundError",
+            "ValidationError"
+          ]
+        },
+        {
+          "source": "@/types",
+          "specifiers": [
+            "CandidateScore",
+            "ProjectKind",
+            "SourceScopeKind",
+            "TranslationStatus"
+          ]
+        },
+        {
+          "source": "@/services/context.service",
+          "specifiers": [
+            "getTranslationContext"
+          ]
+        },
+        {
+          "source": "@/services/glossary.service",
+          "specifiers": [
+            "getGlossaryMatchesForText"
+          ]
+        },
+        {
+          "source": "@/services/project.service",
+          "specifiers": [
+            "ensureDefaultWorkspaceAssignment"
+          ]
+        },
+        {
+          "source": "@/services/semantic-memory.service",
+          "specifiers": [
+            "scheduleSemanticRemoval",
+            "scheduleSemanticSync"
+          ]
+        },
+        {
+          "source": "@/services/semantic-memory.service",
+          "specifiers": [
+            "getSemanticTranslationMatches"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "upsertLot51EnglishProjection"
+          ]
+        },
+        {
+          "source": "@/lib/sims-reference",
+          "specifiers": [
+            "DEFAULT_LOCALE_NAME",
+            "getLocaleQueryValues"
+          ]
+        },
+        {
+          "source": "@/lib/stbl-writer",
+          "specifiers": [
+            "writeStbl"
+          ]
+        }
+      ],
+      "exports": [
+        "syncWorkspaceFromDictionary",
+        "exportWorkspaceStbl",
+        "listWorkspaceStrings",
+        "getWorkspaceStringById",
+        "autosaveWorkspaceString",
+        "approveWorkspaceString",
+        "unapproveWorkspaceString",
+        "deleteWorkspaceString",
+        "bulkDeleteTranslations",
+        "bulkDeleteWorkspaceStringsByFilter",
+        "bulkApproveTranslations",
+        "bulkUnapproveTranslations"
+      ],
+      "totalLines": 1228,
+      "hasStructuralAnalysis": true
+    },
+    "workers/batch-translate.worker.ts": {
+      "filePath": "workers/batch-translate.worker.ts",
+      "contentHash": "0b1f811bc650163b2c2b9668f3640990df8cd26b48646246226a62c93f9686e2",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "bullmq",
+          "specifiers": [
+            "Job",
+            "Worker"
+          ]
+        },
+        {
+          "source": "@/lib/queue",
+          "specifiers": [
+            "getRedisConnection",
+            "WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME",
+            "WorkspaceBatchTranslateJobData"
+          ]
+        },
+        {
+          "source": "@/services/batch-translation.service",
+          "specifiers": [
+            "generateBatchTranslationsWithFallback"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "applyBatchGeneratedSuggestion",
+            "listTranslationsForBatchTranslation",
+            "markBatchTranslationFailure"
+          ]
+        }
+      ],
+      "exports": [
+        "batchTranslateWorker"
+      ],
+      "totalLines": 78,
+      "hasStructuralAnalysis": true
+    },
+    "workers/evaluation.worker.ts": {
+      "filePath": "workers/evaluation.worker.ts",
+      "contentHash": "9bdb0d26a45ec18c19e6c90ac1bda7ab762a7fc8e105456337095b2c26c1033c",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "bullmq",
+          "specifiers": [
+            "Worker",
+            "Job"
+          ]
+        },
+        {
+          "source": "@/lib/queue",
+          "specifiers": [
+            "getRedisConnection",
+            "EVALUATION_QUEUE_NAME",
+            "EvaluationJobData"
+          ]
+        },
+        {
+          "source": "@/services/context.service",
+          "specifiers": [
+            "saveTranslationContext"
+          ]
+        },
+        {
+          "source": "@/services/evaluation.service",
+          "specifiers": [
+            "evaluateTranslationCandidates"
+          ]
+        },
+        {
+          "source": "@/services/generation.service",
+          "specifiers": [
+            "generateFallbackTranslation"
+          ]
+        },
+        {
+          "source": "@/services/translation.service",
+          "specifiers": [
+            "applyCandidateEvaluationResult",
+            "applyGeneratedFallbackResult",
+            "getTranslationForEvaluation",
+            "markCandidateEvaluationFailure"
+          ]
+        },
+        {
+          "source": "@/lib/env",
+          "specifiers": [
+            "env"
+          ]
+        }
+      ],
+      "exports": [
+        "evaluationWorker"
+      ],
+      "totalLines": 90,
+      "hasStructuralAnalysis": true
+    },
+    "workers/semantic-index.worker.ts": {
+      "filePath": "workers/semantic-index.worker.ts",
+      "contentHash": "e0593a239628016c4efce80dad80db2eab4b301b70f6ab8222e820273431fee0",
+      "functions": [],
+      "classes": [],
+      "imports": [
+        {
+          "source": "bullmq",
+          "specifiers": [
+            "Job",
+            "Worker"
+          ]
+        },
+        {
+          "source": "@/lib/queue",
+          "specifiers": [
+            "getRedisConnection",
+            "SEMANTIC_INDEX_QUEUE_NAME",
+            "SemanticIndexJobData"
+          ]
+        },
+        {
+          "source": "@/services/semantic-memory.service",
+          "specifiers": [
+            "removeSemanticMemoryByTranslationId",
+            "syncSemanticMemoryForTranslation"
+          ]
+        }
+      ],
+      "exports": [
+        "semanticIndexWorker"
+      ],
+      "totalLines": 38,
+      "hasStructuralAnalysis": true
+    }
+  }
+}

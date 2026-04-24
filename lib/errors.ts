@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /**
  * Base application error with an HTTP status code.
  * All custom errors extend this to enable centralized error handling
@@ -66,6 +68,86 @@ export function formatErrorResponse(error: unknown): {
 
   return {
     error: { code: 'INTERNAL_ERROR', message },
+    status: 500,
+  };
+}
+
+function serializeDebugError(error: unknown): {
+  name: string;
+  message: string;
+  stack?: string;
+} {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+    };
+  }
+
+  return {
+    name: 'NonError',
+    message: String(error),
+  };
+}
+
+/**
+ * Temporary debug formatter for upload endpoints where production masking
+ * blocks diagnosis of database or payload failures.
+ */
+export function formatDebugErrorResponse(error: unknown): {
+  error: {
+    code: string;
+    message: string;
+    name: string;
+    stack?: string;
+    issues?: z.core.$ZodIssue[];
+    errors?: z.core.$ZodIssue[];
+    originalError?: {
+      name: string;
+      message: string;
+      stack?: string;
+    };
+  };
+  status: number;
+} {
+  if (error instanceof z.ZodError) {
+    return {
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Request validation failed.',
+        name: error.name,
+        stack: error.stack,
+        issues: error.issues,
+        errors: error.issues,
+      },
+      status: 400,
+    };
+  }
+
+  const debugError = serializeDebugError(error);
+
+  if (error instanceof AppError) {
+    return {
+      error: {
+        code: error.code,
+        message: error.message,
+        name: error.name,
+        stack: error.stack,
+        originalError:
+          error instanceof DatabaseError && error.originalError
+            ? serializeDebugError(error.originalError)
+            : undefined,
+      },
+      status: error.statusCode,
+    };
+  }
+
+  return {
+    error: {
+      code: 'INTERNAL_ERROR',
+      ...debugError,
+    },
     status: 500,
   };
 }

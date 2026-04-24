@@ -1,0 +1,50 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { exportWorkspaceStbl } from '@/services/workspace.service';
+import { formatErrorResponse } from '@/lib/errors';
+
+export const dynamic = 'force-dynamic';
+
+const exportQuerySchema = z.object({
+  fileId: z.string().uuid().optional(),
+});
+
+export async function GET(request: NextRequest) {
+  try {
+    const parsed = exportQuerySchema.parse({
+      fileId:
+        request.nextUrl.searchParams.get('file_id') ??
+        request.nextUrl.searchParams.get('fileId') ??
+        undefined,
+    });
+
+    if (!parsed.fileId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'file_id is required to export an STBL file.',
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    const exported = await exportWorkspaceStbl(parsed.fileId);
+
+    const body = new ArrayBuffer(exported.binary.byteLength);
+    new Uint8Array(body).set(exported.binary);
+
+    return new NextResponse(body, {
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${exported.filename}"`,
+        'X-Export-Record-Count': String(exported.recordCount),
+      },
+    });
+  } catch (error) {
+    const formatted = formatErrorResponse(error);
+    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+  }
+}

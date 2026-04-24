@@ -27,6 +27,7 @@ export const glossary = pgTable(
     uniqueIndex('uq_glossary_project_english').on(table.projectId, table.englishTerm),
     index('idx_glossary_project_id').on(table.projectId),
     index('idx_glossary_english_term').on(table.englishTerm),
+    index('idx_glossary_vietnamese_term').on(table.vietnameseTerm),
   ]
 );
 

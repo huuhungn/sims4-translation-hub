@@ -34,7 +34,7 @@ type WorkspaceListResponse = {
   total?: number;
   filteredTotal?: number;
   scopeTotal?: number;
-  nextCursor?: number | null;
+  nextCursor?: string | null;
   hasMore?: boolean;
   emptyReason?: WorkspaceEmptyReason;
   resolvedScope?: ResolvedWorkspaceScope;
@@ -64,7 +64,7 @@ export function useWorkspaceList(input: {
   const [scopeTotal, setScopeTotal] = useState(0);
   const [emptyReason, setEmptyReason] = useState<WorkspaceEmptyReason>('none');
   const [resolvedScope, setResolvedScope] = useState<ResolvedWorkspaceScope | null>(null);
-  const [nextCursor, setNextCursor] = useState<number | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [listState, setListState] = useState<WorkspaceListState>({ kind: 'idle' });
   const [optimisticProcessingIds, setOptimisticProcessingIds] = useState<string[]>([]);
@@ -83,7 +83,7 @@ export function useWorkspaceList(input: {
   }, [items]);
 
   const loadPage = useCallback(
-    async (cursor: number | null, append: boolean, reason: 'scope' | 'refresh' | 'append') => {
+    async (cursor: string | null, append: boolean, reason: 'scope' | 'refresh' | 'append') => {
       if (!input.projectId || !input.fileId) {
         requestAbortRef.current?.abort();
         startTransition(() => {
@@ -131,7 +131,7 @@ export function useWorkspaceList(input: {
         }
 
         if (cursor) {
-          params.set('cursor', String(cursor));
+          params.set('cursor', cursor);
         }
 
         const response = await fetch(`/api/workspace/strings?${params.toString()}`, {

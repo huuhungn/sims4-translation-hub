@@ -1,9 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Loader2, PencilLine, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react';
+import { BookOpen, Loader2, PencilLine, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
+import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminPagination } from '@/components/admin/AdminPagination';
+import { AdminPageShell } from '@/components/admin/AdminPageShell';
+import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
 import { AdminTableShell } from '@/components/admin/AdminTableShell';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
@@ -187,26 +191,86 @@ export default function GlossaryPage() {
     }
   };
 
+  const columns: AdminDataTableColumn<GlossaryEntry>[] = [
+    {
+      key: 'english',
+      header: 'English',
+      render: (entry) => <span className="font-semibold text-zinc-100">{entry.englishTerm}</span>,
+    },
+    {
+      key: 'vietnamese',
+      header: 'Vietnamese',
+      render: (entry) => <span className="text-emerald-200">{entry.vietnameseTerm}</span>,
+    },
+    {
+      key: 'rules',
+      header: 'Rules',
+      className: 'max-w-[320px] px-5 py-4',
+      render: (entry) => entry.rulesContext || <span className="text-zinc-600">No extra rules</span>,
+    },
+    {
+      key: 'lock',
+      header: 'Lock',
+      render: (entry) => (
+        <span
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
+            entry.isLocked
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+              : 'border-zinc-700 bg-zinc-800 text-zinc-400'
+          )}
+        >
+          {entry.isLocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
+          {entry.isLocked ? 'Locked' : 'Unlocked'}
+        </span>
+      ),
+    },
+    {
+      key: 'updated',
+      header: 'Updated',
+      render: (entry) => <span className="text-xs text-zinc-500">{new Date(entry.updatedAt).toLocaleString()}</span>,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (entry) => (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => openEditModal(entry)}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-950"
+          >
+            <PencilLine className="h-3.5 w-3.5" />
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeletingId(entry.id)}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-zinc-950 px-4 py-4 text-zinc-100 md:px-6">
-      <div className="mx-auto flex max-w-[1600px] flex-col gap-4">
+    <AdminPageShell>
         <AdminToolbar
           eyebrow="Glossary"
           title="Terminology Management"
           description="Curate locked Sims terms, edit terminology rules, and search canonical translations quickly."
           searchSlot={
-            <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-300">
-              <Search className="h-4 w-4 text-zinc-500" />
-              <input
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search English or Vietnamese terms..."
-                className="w-full bg-transparent text-sm font-semibold text-zinc-100 outline-none placeholder:text-zinc-600"
-              />
-            </label>
+            <AdminSearchInput
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPage(1);
+              }}
+              placeholder="Search English or Vietnamese terms..."
+            />
           }
           actionsSlot={
             <>
@@ -343,91 +407,12 @@ export default function GlossaryPage() {
               />
             }
             footer={
-              <div className="flex items-center justify-between border-t border-zinc-800 px-5 py-4 text-sm text-zinc-400">
-                <button
-                  type="button"
-                  onClick={() => setPage((current) => Math.max(1, current - 1))}
-                  disabled={page <= 1}
-                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 disabled:opacity-40"
-                >
-                  Prev
-                </button>
-                <span>
-                  Page {page} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                  disabled={page >= totalPages}
-                  className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </div>
+              <AdminPagination page={page} totalPages={totalPages} onPageChange={setPage} />
             }
           >
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-zinc-800 text-sm">
-                <thead className="bg-zinc-950/80 text-left text-xs uppercase tracking-[0.18em] text-zinc-500">
-                  <tr>
-                    <th className="px-5 py-4">English</th>
-                    <th className="px-5 py-4">Vietnamese</th>
-                    <th className="px-5 py-4">Rules</th>
-                    <th className="px-5 py-4">Lock</th>
-                    <th className="px-5 py-4">Updated</th>
-                    <th className="px-5 py-4">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800">
-                  {entries.map((entry) => (
-                    <tr key={entry.id} className="bg-zinc-900/40 align-top">
-                      <td className="px-5 py-4 font-semibold text-zinc-100">{entry.englishTerm}</td>
-                      <td className="px-5 py-4 text-emerald-200">{entry.vietnameseTerm}</td>
-                      <td className="max-w-[320px] px-5 py-4 text-zinc-400">
-                        {entry.rulesContext || <span className="text-zinc-600">No extra rules</span>}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
-                            entry.isLocked
-                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                              : 'border-zinc-700 bg-zinc-800 text-zinc-400'
-                          )}
-                        >
-                          {entry.isLocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
-                          {entry.isLocked ? 'Locked' : 'Unlocked'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-xs text-zinc-500">{new Date(entry.updatedAt).toLocaleString()}</td>
-                      <td className="px-5 py-4">
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(entry)}
-                            className="inline-flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-950"
-                          >
-                            <PencilLine className="h-3.5 w-3.5" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingId(entry.id)}
-                            className="inline-flex items-center gap-2 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminDataTable rows={entries} columns={columns} getRowKey={(entry) => entry.id} />
           </AdminTableShell>
         </AppErrorBoundary>
-      </div>
-    </div>
+    </AdminPageShell>
   );
 }

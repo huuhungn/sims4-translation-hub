@@ -7,7 +7,7 @@ import {
   translationVersions,
   auditLog,
 } from '@/db/schema';
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type {
   CandidateScore,
@@ -30,7 +30,7 @@ export interface WorkspaceListOptions {
   packs?: string[];
   status?: TranslationStatus;
   search?: string;
-  cursor?: number;
+  cursor?: string;
   page?: number;
   limit?: number;
   pageSize?: number;
@@ -350,6 +350,66 @@ function buildVanillaTargetJoinForSource(scope: ResolvedWorkspaceScope) {
   );
 }
 
+type WorkspaceSourceCursor = {
+  pack: string;
+  instanceId: string;
+  sourceId: string;
+};
+
+function packSortRank(pack: string): number {
+  return pack === 'BASE_GAME' ? 0 : 1;
+}
+
+function encodeWorkspaceSourceCursor(row: WorkspaceSourceCursor): string {
+  return Buffer.from(JSON.stringify(row), 'utf8').toString('base64url');
+}
+
+function decodeWorkspaceSourceCursor(cursor?: string | null): WorkspaceSourceCursor | null {
+  if (!cursor) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Partial<WorkspaceSourceCursor>;
+    if (!parsed.pack || !parsed.instanceId || !parsed.sourceId) {
+      return null;
+    }
+
+    return {
+      pack: parsed.pack,
+      instanceId: parsed.instanceId,
+      sourceId: parsed.sourceId,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildWorkspaceSourceCursorWhere(cursor: WorkspaceSourceCursor | null) {
+  if (!cursor) {
+    return undefined;
+  }
+
+  const rank = packSortRank(cursor.pack);
+  const dbRank = sql<number>`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`;
+
+  return or(
+    sql`${dbRank} > ${rank}`,
+    and(sql`${dbRank} = ${rank}`, gt(lot51StringSources.pack, cursor.pack)),
+    and(
+      sql`${dbRank} = ${rank}`,
+      eq(lot51StringSources.pack, cursor.pack),
+      gt(lot51StringSources.instanceId, cursor.instanceId)
+    ),
+    and(
+      sql`${dbRank} = ${rank}`,
+      eq(lot51StringSources.pack, cursor.pack),
+      eq(lot51StringSources.instanceId, cursor.instanceId),
+      gt(lot51StringSources.id, cursor.sourceId)
+    )
+  );
+}
+
 function toWorkspaceListItem(row: {
   id: number | null;
   sourceId?: string | null;
@@ -557,7 +617,7 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
 export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): Promise<{
   resolvedScope: ResolvedWorkspaceScope;
   data: WorkspaceListItem[];
-  nextCursor: number | null;
+  nextCursor: string | null;
   hasMore: boolean;
   page: number;
   pageSize: number;
@@ -585,7 +645,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         status: options.status,
         search: options.search,
       });
-      const sourceOffset = options.cursor ? Math.max(0, options.cursor) : offset;
+      const decodedCursor = decodeWorkspaceSourceCursor(options.cursor);
+      const cursorWhere = buildWorkspaceSourceCursorWhere(decodedCursor);
+      const visibleWithCursor = cursorWhere ? and(visibleWhere, cursorWhere) : visibleWhere;
 
       const [rows, scopeCountRows, filteredCountRows] = await Promise.all([
         db
@@ -619,10 +681,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           .from(lot51StringSources)
           .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
           .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
-          .where(visibleWhere)
-          .orderBy(sql`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`, asc(lot51StringSources.pack), asc(lot51StringSources.instanceId))
-          .limit(pageSize)
-          .offset(sourceOffset),
+          .where(visibleWithCursor)
+          .orderBy(sql`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`, asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+          .limit(pageSize + 1),
         db
           .select({ total: count() })
           .from(lot51StringSources)
@@ -640,8 +701,16 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
       const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
       const total = filteredTotal;
-      const nextOffset = sourceOffset + rows.length;
-      const hasMore = nextOffset < filteredTotal;
+      const visibleRows = rows.slice(0, pageSize);
+      const hasMore = rows.length > pageSize;
+      const lastRow = visibleRows.at(-1);
+      const nextCursor = hasMore && lastRow
+        ? encodeWorkspaceSourceCursor({
+            pack: lastRow.sourcePack,
+            instanceId: lastRow.sourceInstanceId,
+            sourceId: lastRow.dictionarySourceId,
+          })
+        : null;
       const hasFilters = Boolean(options.status) || Boolean(options.search?.trim());
       const emptyReason: WorkspaceEmptyReason =
         filteredTotal > 0
@@ -654,8 +723,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 
       return {
         resolvedScope,
-        data: rows.map(toWorkspaceListItem),
-        nextCursor: hasMore ? nextOffset : null,
+        data: visibleRows.map(toWorkspaceListItem),
+        nextCursor,
         hasMore,
         page,
         pageSize,
@@ -674,7 +743,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       search: options.search,
     });
 
-    const legacyOffset = options.cursor ? Math.max(0, options.cursor) : offset;
+    const legacyCursor = options.cursor ? Number(options.cursor) : null;
+    const legacyOffset = legacyCursor && Number.isFinite(legacyCursor) ? Math.max(0, legacyCursor) : offset;
 
     const [rows, scopeCountRows, filteredCountRows] = await Promise.all([
       db
@@ -719,7 +789,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     const nextOffset = legacyOffset + rows.length;
     const hasMore = nextOffset < filteredTotal;
     const trimmedRows = rows;
-    const nextCursor = hasMore ? nextOffset : null;
+    const nextCursor = hasMore ? String(nextOffset) : null;
     const hasFilters = Boolean(options.status) || Boolean(options.search?.trim());
     const emptyReason: WorkspaceEmptyReason =
       filteredTotal > 0

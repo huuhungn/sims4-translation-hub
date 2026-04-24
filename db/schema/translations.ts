@@ -97,6 +97,7 @@ export const translations = pgTable(
       table.targetLocale
     ),
     index('idx_translations_source_id').on(table.sourceId),
+    index('idx_translations_file_locale_status_id').on(table.fileId, table.targetLocale, table.status, table.id),
     index('idx_translations_entry_key_pack').on(table.entryKey, table.entryPack),
     index('idx_translations_target_locale').on(table.targetLocale),
     // Critical export key index must remain stable.

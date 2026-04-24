@@ -44,6 +44,8 @@ export const semanticTranslationMemory = pgTable(
     uniqueIndex('uq_semantic_translation_memory_translation_id').on(table.translationId),
     index('idx_semantic_translation_memory_dlc_tag').on(table.dlcTag),
     index('idx_semantic_translation_memory_instance_id').on(table.instanceId),
+    index('idx_semantic_translation_memory_english_text').on(table.englishText),
+    index('idx_semantic_translation_memory_vietnamese_text').on(table.vietnameseText),
     index('idx_semantic_translation_memory_project_id').on(table.projectId),
     index('idx_semantic_translation_memory_file_id').on(table.fileId),
     index('idx_semantic_translation_memory_project_kind').on(table.projectKind),

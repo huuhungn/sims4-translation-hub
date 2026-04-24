@@ -1,7 +1,8 @@
-import { and, count, eq, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { projects, semanticTranslationMemory, translations } from '@/db/schema';
+import { lot51SyncRuns, projects, semanticTranslationMemory, translations } from '@/db/schema';
 import { DatabaseError } from '@/lib/errors';
+import { listOpsJobs } from '@/services/ops.service';
 
 export async function getDashboardMetrics() {
   try {
@@ -11,6 +12,10 @@ export async function getDashboardMetrics() {
       [{ approvedTranslations }],
       [{ translatedStrings }],
       [{ totalVectorMemories }],
+      [{ staleTranslations }],
+      recentUploadRuns,
+      projectProgressRows,
+      opsJobs,
     ] = await Promise.all([
       db
         .select({ activeProjects: count() })
@@ -23,6 +28,34 @@ export async function getDashboardMetrics() {
         .from(translations)
         .where(ne(sql`trim(${translations.vietnameseText})`, '')),
       db.select({ totalVectorMemories: count() }).from(semanticTranslationMemory),
+      db.select({ staleTranslations: count() }).from(translations).where(eq(translations.status, 'needs_review')),
+      db
+        .select({
+          id: lot51SyncRuns.id,
+          status: lot51SyncRuns.status,
+          insertedCount: lot51SyncRuns.insertedCount,
+          updatedCount: lot51SyncRuns.updatedCount,
+          failedJobs: lot51SyncRuns.failedJobs,
+          startedAt: lot51SyncRuns.startedAt,
+          finishedAt: lot51SyncRuns.finishedAt,
+        })
+        .from(lot51SyncRuns)
+        .orderBy(desc(lot51SyncRuns.startedAt))
+        .limit(5),
+      db
+        .select({
+          projectId: projects.id,
+          projectName: projects.name,
+          total: count(translations.id),
+          approved: sql<number>`count(*) filter (where ${translations.status} = 'approved')`,
+        })
+        .from(projects)
+        .leftJoin(translations, eq(translations.projectId, projects.id))
+        .where(and(eq(projects.kind, 'mod'), eq(projects.isArchived, false)))
+        .groupBy(projects.id, projects.name)
+        .orderBy(desc(sql<number>`count(${translations.id})`))
+        .limit(5),
+      listOpsJobs({ limit: 20 }),
     ]);
 
     const progressPercent =
@@ -34,7 +67,19 @@ export async function getDashboardMetrics() {
       approvedTranslations,
       translatedStrings,
       totalVectorMemories,
+      staleTranslations,
       progressPercent,
+      queueHealth: opsJobs.queueHealth,
+      recentJobs: opsJobs.jobs.slice(0, 20),
+      recentFailedJobs: opsJobs.jobs.filter((job) => job.status === 'failed').slice(0, 5),
+      recentUploadRuns,
+      projectProgress: projectProgressRows.map((row) => ({
+        projectId: row.projectId,
+        projectName: row.projectName,
+        total: Number(row.total ?? 0),
+        approved: Number(row.approved ?? 0),
+        progressPercent: Number(row.total ?? 0) > 0 ? Math.round((Number(row.approved ?? 0) / Number(row.total)) * 100) : 0,
+      })),
     };
   } catch (error) {
     throw new DatabaseError('Failed to load dashboard metrics', error);

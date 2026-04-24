@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, lot51StringSources, projectFiles, projects, translations } from '@/db/schema';
 import { DatabaseError, ValidationError } from '@/lib/errors';
@@ -54,6 +54,7 @@ export interface DictionaryUploadResult {
   sourceUpdatedCount: number;
   targetInsertedCount: number;
   targetUpdatedCount: number;
+  staleMarkedCount: number;
   orphanCount: number;
   invalidCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
@@ -63,6 +64,7 @@ export interface DictionarySearchOptions {
   q?: string;
   locales?: string[];
   packs?: string[];
+  cursor?: string;
   page?: number;
   limit?: number;
 }
@@ -83,6 +85,8 @@ export interface DictionarySearchResult {
   page: number;
   limit: number;
   totalPages: number;
+  nextCursor: string | null;
+  hasMore: boolean;
   availableFilters: {
     locales: string[];
     packs: string[];
@@ -160,6 +164,31 @@ function chunkArray<T>(items: T[], chunkSize: number): T[][] {
   }
 
   return chunks;
+}
+
+type DictionaryCursor = {
+  instanceId: string;
+  sourceId: string;
+};
+
+function encodeDictionaryCursor(row: DictionaryCursor): string {
+  return Buffer.from(JSON.stringify(row), 'utf8').toString('base64url');
+}
+
+function decodeDictionaryCursor(cursor?: string | null): DictionaryCursor | null {
+  if (!cursor) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Partial<DictionaryCursor>;
+    if (!parsed.instanceId || !parsed.sourceId) {
+      return null;
+    }
+    return { instanceId: parsed.instanceId, sourceId: parsed.sourceId };
+  } catch {
+    return null;
+  }
 }
 
 function getFieldFromItem(
@@ -321,14 +350,14 @@ function dedupeByNaturalKey(records: DictionaryUploadRecord[]): DictionaryUpload
 
 async function markTranslationsStaleForChangedSources(
   changedRecords: DictionaryUploadRecord[]
-): Promise<void> {
+): Promise<number> {
   if (changedRecords.length === 0) {
-    return;
+    return 0;
   }
 
   const englishChanges = changedRecords.filter((record) => normalizeLocaleName(record.lang) === DEFAULT_LOCALE_NAME);
   if (englishChanges.length === 0) {
-    return;
+    return 0;
   }
 
   try {
@@ -387,7 +416,7 @@ async function markTranslationsStaleForChangedSources(
     );
 
     if (matchingTranslations.length === 0) {
-      return;
+      return 0;
     }
 
     const approvedIds = matchingTranslations
@@ -427,6 +456,7 @@ async function markTranslationsStaleForChangedSources(
     });
 
     await Promise.all(approvedIds.map((translationId) => scheduleSemanticRemoval(translationId)));
+    return staleIds.length;
   } catch (error) {
     throw new DatabaseError('Failed to mark translations stale after source changes', error);
   }
@@ -530,6 +560,7 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
   sourceUpdatedCount: number;
   targetInsertedCount: number;
   targetUpdatedCount: number;
+  staleMarkedCount: number;
   orphanCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
 }> {
@@ -541,6 +572,7 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
       sourceUpdatedCount: 0,
       targetInsertedCount: 0,
       targetUpdatedCount: 0,
+      staleMarkedCount: 0,
       orphanCount: 0,
       errorsSample: [],
     };
@@ -550,6 +582,7 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
   let sourceUpdatedCount = 0;
   let targetInsertedCount = 0;
   let targetUpdatedCount = 0;
+  let staleMarkedCount = 0;
   let orphanCount = 0;
   const errorsSample: Array<{ index: number; reason: string }> = [];
   const changedRecords: DictionaryUploadRecord[] = [];
@@ -634,7 +667,7 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
         });
     }
 
-    await markTranslationsStaleForChangedSources(changedRecords);
+    staleMarkedCount = await markTranslationsStaleForChangedSources(changedRecords);
 
     if (targetRecords.length > 0) {
       await ensureDefaultWorkspaceAssignment();
@@ -797,6 +830,7 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
       sourceUpdatedCount,
       targetInsertedCount,
       targetUpdatedCount,
+      staleMarkedCount,
       orphanCount,
       errorsSample,
     };
@@ -826,10 +860,85 @@ export async function ingestDictionaryPayload(
     sourceUpdatedCount: upsert.sourceUpdatedCount,
     targetInsertedCount: upsert.targetInsertedCount,
     targetUpdatedCount: upsert.targetUpdatedCount,
+    staleMarkedCount: upsert.staleMarkedCount,
     orphanCount: upsert.orphanCount,
     invalidCount: parsed.invalidCount + upsert.errorsSample.length,
     errorsSample: [...parsed.errorsSample, ...upsert.errorsSample].slice(0, 20),
   };
+}
+
+function buildLocaleSpecificUploadResult(
+  parsed: DictionaryUploadParseResult,
+  acceptedRecords: DictionaryUploadRecord[],
+  rejectedReason: string,
+  upsert: Awaited<ReturnType<typeof upsertDictionaryRecords>>
+): DictionaryUploadResult {
+  const acceptedKeys = new Set(acceptedRecords.map((record) => `${record.instanceId}|${record.pack}|${record.lang}`));
+  const rejectedSamples = parsed.records
+    .filter((record) => !acceptedKeys.has(`${record.instanceId}|${record.pack}|${record.lang}`))
+    .slice(0, Math.max(0, 20 - parsed.errorsSample.length))
+    .map((record, index) => ({
+      index,
+      reason: `${rejectedReason}: ${record.instanceId}/${record.pack}/${record.lang}`,
+    }));
+  const rejectedCount = parsed.records.length - acceptedRecords.length;
+
+  return {
+    receivedCount: parsed.receivedCount,
+    processedCount: acceptedRecords.length,
+    insertedCount: upsert.insertedCount,
+    updatedCount: upsert.updatedCount,
+    sourceInsertedCount: upsert.sourceInsertedCount,
+    sourceUpdatedCount: upsert.sourceUpdatedCount,
+    targetInsertedCount: upsert.targetInsertedCount,
+    targetUpdatedCount: upsert.targetUpdatedCount,
+    staleMarkedCount: upsert.staleMarkedCount,
+    orphanCount: upsert.orphanCount,
+    invalidCount: parsed.invalidCount + rejectedCount + upsert.errorsSample.length,
+    errorsSample: [...parsed.errorsSample, ...rejectedSamples, ...upsert.errorsSample].slice(0, 20),
+  };
+}
+
+export async function ingestSourceDictionaryPayload(
+  payload: unknown,
+  options: DictionaryUploadOptions = {}
+): Promise<DictionaryUploadResult> {
+  const parsed = parseDictionaryUploadPayload(payload, options);
+
+  if (parsed.receivedCount === 0 && parsed.processedCount === 0) {
+    throw new ValidationError(parsed.errorsSample[0]?.reason ?? 'Invalid source upload payload.');
+  }
+
+  const sourceRecords = parsed.records.filter((record) => isEnglishLocale(record.lang));
+  const upsert = await upsertDictionaryRecords(sourceRecords);
+
+  return buildLocaleSpecificUploadResult(
+    parsed,
+    sourceRecords,
+    'Skipped non-English row for source ingest',
+    upsert
+  );
+}
+
+export async function ingestTranslationDictionaryPayload(
+  payload: unknown,
+  options: DictionaryUploadOptions = {}
+): Promise<DictionaryUploadResult> {
+  const parsed = parseDictionaryUploadPayload(payload, options);
+
+  if (parsed.receivedCount === 0 && parsed.processedCount === 0) {
+    throw new ValidationError(parsed.errorsSample[0]?.reason ?? 'Invalid translation upload payload.');
+  }
+
+  const targetRecords = parsed.records.filter((record) => isVietnameseLocale(record.lang));
+  const upsert = await upsertDictionaryRecords(targetRecords);
+
+  return buildLocaleSpecificUploadResult(
+    parsed,
+    targetRecords,
+    'Skipped non-Vietnamese row for translation ingest',
+    upsert
+  );
 }
 
 export async function searchDictionary(options: DictionarySearchOptions = {}): Promise<DictionarySearchResult> {
@@ -837,6 +946,17 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
   const limit = normalizeLimit(options.limit);
   const offset = (page - 1) * limit;
   const whereExpr = buildDictionaryWhereClause(options);
+  const cursor = decodeDictionaryCursor(options.cursor);
+  const cursorWhere = cursor
+    ? or(
+        gt(lot51StringSources.instanceId, cursor.instanceId),
+        and(
+          eq(lot51StringSources.instanceId, cursor.instanceId),
+          gt(lot51StringSources.id, cursor.sourceId)
+        )
+      )
+    : undefined;
+  const visibleWhere = cursorWhere && whereExpr ? and(whereExpr, cursorWhere) : (cursorWhere ?? whereExpr);
 
   try {
     const [rows, totalRows, localeRows, packRows] = await Promise.all([
@@ -850,10 +970,10 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
           lang: lot51StringSources.lang,
         })
         .from(lot51StringSources)
-        .where(whereExpr)
-        .orderBy(asc(lot51StringSources.instanceId))
-        .limit(limit)
-        .offset(offset),
+        .where(visibleWhere)
+        .orderBy(asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+        .limit(limit + 1)
+        .offset(options.cursor ? 0 : offset),
       db.select({ total: count() }).from(lot51StringSources).where(whereExpr),
       db
         .select({ locale: lot51StringSources.lang })
@@ -869,6 +989,15 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
 
     const total = Number(totalRows[0]?.total ?? 0);
     const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
+    const visibleRows = rows.slice(0, limit);
+    const hasMore = rows.length > limit;
+    const lastRow = visibleRows.at(-1);
+    const nextCursor = hasMore && lastRow
+      ? encodeDictionaryCursor({
+          instanceId: lastRow.instanceId,
+          sourceId: lastRow.sourceId,
+        })
+      : null;
     const localeOrder = new Map(LOCALE_OPTIONS.map((option, index) => [option.name, index]));
     const packOrder = new Map(PACK_OPTIONS.map((option, index) => [option.tag, index]));
     const normalizedLocaleFilters = [...new Set(localeRows.map((row) => getLocaleDisplayName(row.locale)).filter(Boolean))].sort(
@@ -893,7 +1022,7 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
     );
 
     return {
-      items: rows.map((row) => ({
+      items: visibleRows.map((row) => ({
         sourceId: row.sourceId,
         instanceId: row.instanceId,
         instanceIdShort: row.instanceIdShort,
@@ -906,6 +1035,8 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
       page,
       limit,
       totalPages,
+      nextCursor,
+      hasMore,
       availableFilters: {
         locales: normalizedLocaleFilters,
         packs: normalizedPackFilters,

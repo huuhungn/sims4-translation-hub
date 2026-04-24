@@ -12,7 +12,7 @@ const searchSchema = z.object({
   packs: z.string().trim().optional(),
   status: z.enum(TRANSLATION_STATUSES).optional(),
   search: z.string().trim().max(300).optional(),
-  cursor: z.coerce.number().int().positive().optional(),
+  cursor: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
   pageSize: z.coerce.number().int().min(1).max(1000).optional(),

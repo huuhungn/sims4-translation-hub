@@ -46,6 +46,12 @@ type UploadSummary = {
   processedCount: number;
   insertedCount: number;
   updatedCount: number;
+  sourceInsertedCount: number;
+  sourceUpdatedCount: number;
+  targetInsertedCount: number;
+  targetUpdatedCount: number;
+  staleMarkedCount: number;
+  orphanCount: number;
   invalidCount: number;
 };
 
@@ -55,6 +61,12 @@ type IngestChunkResponse = {
   processedCount?: number;
   insertedCount?: number;
   updatedCount?: number;
+  sourceInsertedCount?: number;
+  sourceUpdatedCount?: number;
+  targetInsertedCount?: number;
+  targetUpdatedCount?: number;
+  staleMarkedCount?: number;
+  orphanCount?: number;
   invalidCount?: number;
   errorsSample?: Array<{ index: number; reason: string }>;
   error?: {
@@ -157,6 +169,29 @@ function chunkRows(rows: ExtractorCsvRow[], size: number): ExtractorCsvRow[][] {
   return chunks;
 }
 
+function isVietnameseLocale(value: string): boolean {
+  const normalized = value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalized === 'vietnamese' || normalized === 'vi' || normalized === 'vivn';
+}
+
+function buildUploadBatches(rows: ExtractorCsvRow[]) {
+  const sourceRows = rows.filter((row) => !isVietnameseLocale(row.Locale));
+  const translationRows = rows.filter((row) => isVietnameseLocale(row.Locale));
+
+  return [
+    ...chunkRows(sourceRows, UPLOAD_CHUNK_SIZE).map((chunk) => ({
+      endpoint: '/api/ingest/source',
+      label: 'English source',
+      rows: chunk,
+    })),
+    ...chunkRows(translationRows, UPLOAD_CHUNK_SIZE).map((chunk) => ({
+      endpoint: '/api/ingest/translation',
+      label: 'Vietnamese translation',
+      rows: chunk,
+    })),
+  ];
+}
+
 function waitForProgressPaint(milliseconds: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
@@ -173,7 +208,8 @@ export default function ExtractorCsvUploadPage() {
   const isAbortedRef = useRef(false);
 
   const previewRows = useMemo(() => rows.slice(0, 5), [rows]);
-  const totalChunks = useMemo(() => Math.max(1, Math.ceil(rows.length / UPLOAD_CHUNK_SIZE)), [rows.length]);
+  const uploadBatches = useMemo(() => buildUploadBatches(rows), [rows]);
+  const totalChunks = rows.length > 0 ? uploadBatches.length : 0;
   const isBusy = phase === 'parsing' || phase === 'uploading';
 
   useEffect(() => {
@@ -241,7 +277,7 @@ export default function ExtractorCsvUploadPage() {
       return;
     }
 
-    const chunks = chunkRows(rows, UPLOAD_CHUNK_SIZE);
+    const batches = uploadBatches;
     const controller = new AbortController();
     abortRef.current = controller;
     isAbortedRef.current = false;
@@ -249,7 +285,7 @@ export default function ExtractorCsvUploadPage() {
     setMessage(null);
     setProgress({
       currentChunk: 0,
-      totalChunks: chunks.length,
+      totalChunks: batches.length,
       uploadedRows: 0,
       totalRows: rows.length,
       percentage: 0,
@@ -260,10 +296,18 @@ export default function ExtractorCsvUploadPage() {
       processedCount: 0,
       insertedCount: 0,
       updatedCount: 0,
+      sourceInsertedCount: 0,
+      sourceUpdatedCount: 0,
+      targetInsertedCount: 0,
+      targetUpdatedCount: 0,
+      staleMarkedCount: 0,
+      orphanCount: 0,
       invalidCount: 0,
     };
 
-    for (let chunkIndex = 0; chunkIndex < chunks.length; chunkIndex += 1) {
+    let uploadedRows = 0;
+
+    for (let chunkIndex = 0; chunkIndex < batches.length; chunkIndex += 1) {
       if (isAbortedRef.current) {
         setPhase('ready');
         setMessage({ type: 'error', text: 'Upload đã bị hủy. Bạn có thể chạy lại từ bản preview đã parse.' });
@@ -273,25 +317,25 @@ export default function ExtractorCsvUploadPage() {
       }
 
       const currentChunk = chunkIndex + 1;
-      const chunk = chunks[chunkIndex];
-      const uploadedRowsBeforeChunk = chunkIndex * UPLOAD_CHUNK_SIZE;
+      const batch = batches[chunkIndex];
+      const uploadedRowsBeforeChunk = uploadedRows;
 
       setProgress({
         currentChunk,
-        totalChunks: chunks.length,
+        totalChunks: batches.length,
         uploadedRows: uploadedRowsBeforeChunk,
         totalRows: rows.length,
         percentage: Math.round((uploadedRowsBeforeChunk / rows.length) * 100),
       });
 
       try {
-        const response = await fetch('/api/dictionary/ingest', {
+        const response = await fetch(batch.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            rows: chunk,
+            rows: batch.rows,
             chunkIndex: currentChunk,
-            totalChunks: chunks.length,
+            totalChunks: batches.length,
           }),
           signal: controller.signal,
         });
@@ -313,15 +357,21 @@ export default function ExtractorCsvUploadPage() {
         totals.processedCount += payload.processedCount ?? 0;
         totals.insertedCount += payload.insertedCount ?? 0;
         totals.updatedCount += payload.updatedCount ?? 0;
+        totals.sourceInsertedCount += payload.sourceInsertedCount ?? 0;
+        totals.sourceUpdatedCount += payload.sourceUpdatedCount ?? 0;
+        totals.targetInsertedCount += payload.targetInsertedCount ?? 0;
+        totals.targetUpdatedCount += payload.targetUpdatedCount ?? 0;
+        totals.staleMarkedCount += payload.staleMarkedCount ?? 0;
+        totals.orphanCount += payload.orphanCount ?? 0;
         totals.invalidCount += payload.invalidCount ?? 0;
 
-        const uploadedRowsAfterChunk = Math.min(rows.length, uploadedRowsBeforeChunk + chunk.length);
+        uploadedRows = Math.min(rows.length, uploadedRowsBeforeChunk + batch.rows.length);
         setProgress({
           currentChunk,
-          totalChunks: chunks.length,
-          uploadedRows: uploadedRowsAfterChunk,
+          totalChunks: batches.length,
+          uploadedRows,
           totalRows: rows.length,
-          percentage: Math.round((uploadedRowsAfterChunk / rows.length) * 100),
+          percentage: Math.round((uploadedRows / rows.length) * 100),
         });
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
@@ -332,7 +382,7 @@ export default function ExtractorCsvUploadPage() {
           setPhase('error');
           setMessage({
             type: 'error',
-            text: `Upload stopped at chunk ${currentChunk} of ${chunks.length}. ${errorMessage} Re-run upload to retry from the parsed CSV.`,
+            text: `Upload stopped at ${batch.label} chunk ${currentChunk} of ${batches.length}. ${errorMessage} Re-run upload to retry from the parsed CSV.`,
           });
         }
         setSummary(totals);
@@ -342,8 +392,8 @@ export default function ExtractorCsvUploadPage() {
     }
 
     setProgress({
-      currentChunk: chunks.length,
-      totalChunks: chunks.length,
+      currentChunk: batches.length,
+      totalChunks: batches.length,
       uploadedRows: rows.length,
       totalRows: rows.length,
       percentage: 100,
@@ -353,7 +403,7 @@ export default function ExtractorCsvUploadPage() {
     setPhase('success');
     setMessage({
       type: 'success',
-      text: `Ingested ${totals.processedCount.toLocaleString()} dictionary strings. Inserted ${totals.insertedCount.toLocaleString()}, updated ${totals.updatedCount.toLocaleString()}.`,
+      text: `Ingested ${totals.processedCount.toLocaleString()} rows. Sources ${totals.sourceInsertedCount.toLocaleString()} inserted/${totals.sourceUpdatedCount.toLocaleString()} updated. Targets ${totals.targetInsertedCount.toLocaleString()} inserted/${totals.targetUpdatedCount.toLocaleString()} updated.`,
     });
     isAbortedRef.current = false;
     abortRef.current = null;
@@ -485,7 +535,7 @@ export default function ExtractorCsvUploadPage() {
       ) : null}
 
       {summary ? (
-        <section className="grid gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-5">
+        <section className="grid gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="text-2xl font-black text-zinc-900">{summary.receivedCount.toLocaleString()}</div>
             <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Received</div>
@@ -495,12 +545,28 @@ export default function ExtractorCsvUploadPage() {
             <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Processed</div>
           </div>
           <div>
-            <div className="text-2xl font-black text-zinc-900">{summary.insertedCount.toLocaleString()}</div>
-            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Inserted</div>
+            <div className="text-2xl font-black text-zinc-900">{summary.sourceInsertedCount.toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Source Inserted</div>
           </div>
           <div>
-            <div className="text-2xl font-black text-zinc-900">{summary.updatedCount.toLocaleString()}</div>
-            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Updated</div>
+            <div className="text-2xl font-black text-zinc-900">{summary.sourceUpdatedCount.toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Source Updated</div>
+          </div>
+          <div>
+            <div className="text-2xl font-black text-zinc-900">{summary.targetInsertedCount.toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Targets Inserted</div>
+          </div>
+          <div>
+            <div className="text-2xl font-black text-zinc-900">{summary.targetUpdatedCount.toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Targets Updated</div>
+          </div>
+          <div>
+            <div className="text-2xl font-black text-zinc-900">{summary.staleMarkedCount.toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Marked Stale</div>
+          </div>
+          <div>
+            <div className="text-2xl font-black text-zinc-900">{summary.orphanCount.toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-zinc-500">Orphans</div>
           </div>
           <div>
             <div className="text-2xl font-black text-zinc-900">{summary.invalidCount.toLocaleString()}</div>

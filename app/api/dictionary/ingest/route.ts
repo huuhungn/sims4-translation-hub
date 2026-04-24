@@ -1,6 +1,5 @@
-import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { formatDebugErrorResponse } from '@/lib/errors';
+import { fail, parseJson } from '@/lib/api-response';
 import { ingestDictionaryPayload } from '@/services/dictionary.service';
 
 export const dynamic = 'force-dynamic';
@@ -20,39 +19,10 @@ const ingestChunkSchema = z.object({
   totalChunks: z.number().int().min(1).optional(),
 });
 
-function zodIssues(error: z.ZodError) {
-  return error.issues.map((issue) => ({
-    path: issue.path,
-    message: issue.message,
-    code: issue.code,
-  }));
-}
-
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const parsed = ingestChunkSchema.safeParse(body);
-
-    if (!parsed.success) {
-      const validationErrors = zodIssues(parsed.error);
-
-      return NextResponse.json(
-        {
-          success: false,
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: `Payload must include 1-${MAX_ROWS_PER_CHUNK} parsed CSV rows with Key, Pack, Locale, and Source Text.`,
-            validationErrors,
-            errors: validationErrors,
-          },
-          validationErrors,
-          errors: validationErrors,
-        },
-        { status: 400 }
-      );
-    }
-
-    const payloadRows = parsed.data.rows.map((row) => ({
+    const body = await parseJson(request, ingestChunkSchema);
+    const payloadRows = body.rows.map((row) => ({
       instanceId: row.Key,
       pack: row.Pack,
       locale: row.Locale,
@@ -60,15 +30,14 @@ export async function POST(request: Request) {
     }));
     const result = await ingestDictionaryPayload(payloadRows);
 
-    return NextResponse.json({
+    return Response.json({
       success: true,
+      data: result,
       ...result,
-      chunkIndex: parsed.data.chunkIndex,
-      totalChunks: parsed.data.totalChunks,
+      chunkIndex: body.chunkIndex,
+      totalChunks: body.totalChunks,
     });
   } catch (error) {
-    console.error('Dictionary ingest route failed:', error);
-    const formatted = formatDebugErrorResponse(error);
-    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+    return fail(error);
   }
 }

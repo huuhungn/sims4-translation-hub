@@ -21,6 +21,8 @@ export const lot51StringSources = pgTable(
   (table) => [
     uniqueIndex('uq_lot51_string_sources_instance_pack_lang').on(table.instanceId, table.pack, table.lang),
     index('idx_lot51_string_sources_lang_pack').on(table.lang, table.pack),
+    index('idx_lot51_string_sources_pack_lang_instance').on(table.pack, table.lang, table.instanceId),
+    index('idx_lot51_string_sources_lang_pack_instance').on(table.lang, table.pack, table.instanceId),
     index('idx_lot51_string_sources_instance_id_short').on(table.instanceIdShort),
     index('idx_lot51_string_sources_last_sync_run_id').on(table.lastSyncRunId),
   ]

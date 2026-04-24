@@ -7,12 +7,13 @@ import {
   Loader2,
   PencilLine,
   Plus,
-  Search,
   Trash2,
   UploadCloud,
 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminPageShell } from '@/components/admin/AdminPageShell';
+import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { cn } from '@/lib/utils';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
@@ -511,23 +512,17 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 px-4 py-4 text-zinc-100 md:px-6">
-      <div className="mx-auto flex max-w-[1800px] flex-col gap-4">
+    <AdminPageShell>
         <AdminToolbar
           eyebrow="Projects"
           title="Manage Third-Party Mod Translations"
           description="Create, edit, import, and maintain mod translation projects without disturbing project-scoped relations."
           searchSlot={
-            <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-300">
-              <Search className="h-4 w-4 text-zinc-500" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search mods by name, ID, or creator..."
-                className="w-full bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-500"
-              />
-            </label>
+            <AdminSearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search mods by name, ID, or creator..."
+            />
           }
           actionsSlot={
             <button
@@ -1043,7 +1038,6 @@ export default function ProjectsPage() {
           </section>
         </div>
         </AppErrorBoundary>
-      </div>
-    </div>
+    </AdminPageShell>
   );
 }

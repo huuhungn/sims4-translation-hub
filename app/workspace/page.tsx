@@ -963,6 +963,46 @@ function WorkspacePageContent() {
     replaceItem(id, patch);
   };
 
+  const promoteSourceRowToTarget = (
+    sourceRowId: string,
+    translationId: number,
+    patch: Partial<WorkspaceListItem> = {}
+  ) => {
+    const targetRowId = `target:${translationId}`;
+    const updatedAt = patch.updatedAt ?? new Date().toISOString();
+    const rowPatch: Partial<WorkspaceListItem> = {
+      ...patch,
+      id: targetRowId,
+      translationId,
+      updatedAt,
+      lastEditedBy: EDITOR_ID,
+    };
+
+    replaceItem(sourceRowId, rowPatch);
+    setSelectedIds((current) => [...new Set(current.map((id) => (id === sourceRowId ? targetRowId : id)))]);
+    setPendingTextOverrides((current) => {
+      if (!(sourceRowId in current)) {
+        return current;
+      }
+
+      const { [sourceRowId]: sourceOverride, ...rest } = current;
+      return {
+        ...rest,
+        [targetRowId]: sourceOverride,
+      };
+    });
+    setDetail((current) =>
+      current && current.id === sourceRowId
+        ? {
+            ...current,
+            ...rowPatch,
+          }
+        : current
+    );
+    setSelectedId(targetRowId);
+    return targetRowId;
+  };
+
   const applyTextChanges = useCallback((changes: WorkspaceTextChange[], direction: 'undo' | 'redo') => {
     if (changes.length === 0) {
       return;
@@ -1343,12 +1383,12 @@ function WorkspacePageContent() {
     try {
       const result = await createSuggestion('human', suggestedText);
       if (detail.translationId === null) {
-        const targetRowId = `target:${result.suggestion.translationId}`;
-        setSelectedId(targetRowId);
-        refreshWorkspaceData({ list: true, detail: true, suggestions: true });
+        promoteSourceRowToTarget(selectedId, result.suggestion.translationId);
       }
       setDraftText('');
-      refreshSuggestions();
+      if (detail.translationId !== null) {
+        refreshSuggestions();
+      }
       setSaveState('saved');
       setSuccessMessage(result.created ? 'Suggestion saved.' : 'This suggestion already exists.');
       window.setTimeout(() => {

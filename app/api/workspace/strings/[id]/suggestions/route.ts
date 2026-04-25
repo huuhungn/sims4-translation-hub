@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { formatErrorResponse } from '@/lib/errors';
+import { fail, ok, parseJson } from '@/lib/api-response';
 import {
   createTranslationSuggestion,
   listTranslationSuggestions,
@@ -17,6 +17,8 @@ const paramsSchema = z.object({
 const createSuggestionSchema = z.object({
   suggestedText: z.string().trim().min(1),
   source: z.enum(TRANSLATION_SUGGESTION_SOURCES),
+  sourceId: z.string().uuid().optional(),
+  targetLocale: z.literal('Vietnamese').optional(),
 });
 
 function getEditorId(request: NextRequest): string {
@@ -31,10 +33,9 @@ export async function GET(
     const params = paramsSchema.parse(await context.params);
     const parsedId = Number(params.id.startsWith('target:') ? params.id.slice('target:'.length) : params.id);
     const suggestions = Number.isInteger(parsedId) && parsedId > 0 ? await listTranslationSuggestions(parsedId) : [];
-    return NextResponse.json({ success: true, data: suggestions });
+    return ok(suggestions);
   } catch (error) {
-    const formatted = formatErrorResponse(error);
-    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+    return fail(error);
   }
 }
 
@@ -44,7 +45,7 @@ export async function POST(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
-    const body = createSuggestionSchema.parse(await request.json());
+    const body = await parseJson(request, createSuggestionSchema);
     const translationId = await ensureWorkspaceTargetForRowId(params.id, {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,
       fileId: request.nextUrl.searchParams.get('fileId') || undefined,
@@ -57,9 +58,8 @@ export async function POST(
       createdBy: getEditorId(request),
     });
 
-    return NextResponse.json({ success: true, data: result });
+    return ok(result);
   } catch (error) {
-    const formatted = formatErrorResponse(error);
-    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+    return fail(error);
   }
 }

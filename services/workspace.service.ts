@@ -1134,19 +1134,51 @@ export async function ensureWorkspaceTargetForRowId(
         }
       }
 
+      const targetLink = {
+        sourceId: sourceRow.sourceId,
+        entryKey: sourceRow.instanceId,
+        entryPack: sourceRow.pack,
+        targetLocale: WORKSPACE_TARGET_LOCALE,
+        sourceContentHashAtLastEdit: sourceRow.contentHash,
+        instanceId: sourceRow.instanceId,
+        projectId: resolvedScope.projectId,
+        fileId: targetScope.fileId,
+        dlcTag: sourceRow.pack,
+        sourceScopeKind: targetScope.sourceScopeKind,
+        sourceScopeKey: targetScope.sourceScopeKey,
+        sourceLabel: targetScope.sourceLabel,
+        stringKey: sourceRow.instanceId,
+        englishText: sourceRow.value,
+      };
+
       const [existing] = await tx
         .select({ id: translations.id })
         .from(translations)
         .where(
-          and(
-            eq(translations.sourceId, sourceRow.sourceId),
-            eq(translations.fileId, targetScope.fileId),
-            eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE)
+          or(
+            and(
+              eq(translations.sourceId, sourceRow.sourceId),
+              eq(translations.fileId, targetScope.fileId),
+              eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE)
+            ),
+            and(
+              eq(translations.instanceId, sourceRow.instanceId),
+              eq(translations.sourceScopeKind, targetScope.sourceScopeKind),
+              eq(translations.sourceScopeKey, targetScope.sourceScopeKey),
+              eq(translations.fileId, targetScope.fileId)
+            )
           )
         )
         .limit(1);
 
       if (existing) {
+        await tx
+          .update(translations)
+          .set({
+            ...targetLink,
+            updatedAt: new Date(),
+          })
+          .where(eq(translations.id, existing.id));
         return existing.id;
       }
 
@@ -1154,25 +1186,19 @@ export async function ensureWorkspaceTargetForRowId(
       const [created] = await tx
         .insert(translations)
         .values({
-          sourceId: sourceRow.sourceId,
-          entryKey: sourceRow.instanceId,
-          entryPack: sourceRow.pack,
-          targetLocale: WORKSPACE_TARGET_LOCALE,
-          sourceContentHashAtLastEdit: sourceRow.contentHash,
-          instanceId: sourceRow.instanceId,
-          projectId: resolvedScope.projectId,
-          fileId: targetScope.fileId,
-          dlcTag: sourceRow.pack,
-          sourceScopeKind: targetScope.sourceScopeKind,
-          sourceScopeKey: targetScope.sourceScopeKey,
-          sourceLabel: targetScope.sourceLabel,
-          stringKey: sourceRow.instanceId,
-          englishText: sourceRow.value,
+          ...targetLink,
           vietnameseText: '',
           status: 'pending',
           version: 1,
           lastEditedBy: options.editedBy ?? 'system',
           updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [translations.sourceId, translations.fileId, translations.targetLocale],
+          set: {
+            ...targetLink,
+            updatedAt: now,
+          },
         })
         .returning({ id: translations.id });
 

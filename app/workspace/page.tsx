@@ -1308,6 +1308,8 @@ function WorkspacePageContent() {
       body: JSON.stringify({
         suggestedText,
         source,
+        sourceId: detail?.sourceId ?? undefined,
+        targetLocale: 'Vietnamese',
       }),
       }
     );

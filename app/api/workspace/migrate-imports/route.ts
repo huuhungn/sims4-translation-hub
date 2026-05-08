@@ -8,6 +8,7 @@ import {
   normalizeImportedVietnameseText,
   type ImportSuggestionCreatedBySource,
 } from '@/services/dictionary.service';
+import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -240,6 +241,7 @@ export async function POST() {
             vietnameseText: draft.vietnameseText,
             status: 'needs_review',
             version: sql`greatest(${translations.version}, ${draft.version})`,
+            ...currentSourceReviewSnapshotSql(),
             lastEditedBy,
             lastEditedAt: draft.createdAt,
             updatedAt: repairTimestamp,

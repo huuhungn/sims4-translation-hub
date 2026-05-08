@@ -183,6 +183,13 @@
       "when": 1778266488672,
       "tag": "0025_pink_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1778269517710,
+      "tag": "0026_lowly_venus",
+      "breakpoints": true
     }
   ]
 }

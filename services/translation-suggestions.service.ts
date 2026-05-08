@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions, semanticTranslationMemory } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { scheduleSemanticSync, type SemanticScheduleResult } from './semantic-memory.service';
+import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { env } from '@/lib/env';
 import {
   buildEvaluationPromptHash,
@@ -1977,6 +1978,7 @@ export async function approveTranslationSuggestion(input: {
           vietnameseText: suggestion.suggestedText,
           status: 'approved',
           version: nextVersion,
+          ...currentSourceReviewSnapshotSql(),
           lastEditedBy: input.approvedBy,
           lastEditedAt: now,
           updatedAt: now,

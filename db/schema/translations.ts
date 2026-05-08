@@ -34,6 +34,7 @@ export const translations = pgTable(
     entryPack: text('entry_pack'),
     targetLocale: text('target_locale').notNull().default('Vietnamese'),
     sourceContentHashAtLastEdit: text('source_content_hash_at_last_edit'),
+    sourceTextAtLastReview: text('source_text_at_last_review'),
 
     /** Workspace grouping */
     projectId: uuid('project_id').references(() => projects.id),

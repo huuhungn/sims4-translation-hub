@@ -108,6 +108,22 @@ function normalizeDetail(data: WorkspaceDetailHook): WorkspaceDetailHook {
     displayStatus: normalizeDisplayStatus(data.displayStatus),
     status: data.status ?? 'pending',
     sourceText: data.sourceText ?? data.englishText ?? '',
+    currentSourceText: data.currentSourceText ?? data.sourceText ?? data.englishText ?? '',
+    previousSourceText: typeof data.previousSourceText === 'string' ? data.previousSourceText : null,
+    sourceChangeSummary: {
+      changed: Boolean(data.sourceChangeSummary?.changed ?? data.sourceContentChanged),
+      missing: Boolean(data.sourceChangeSummary?.missing ?? data.sourceLifecycle === 'missing'),
+      previousText:
+        typeof data.sourceChangeSummary?.previousText === 'string'
+          ? data.sourceChangeSummary.previousText
+          : typeof data.previousSourceText === 'string'
+            ? data.previousSourceText
+            : null,
+      currentText:
+        typeof data.sourceChangeSummary?.currentText === 'string'
+          ? data.sourceChangeSummary.currentText
+          : data.currentSourceText ?? data.sourceText ?? data.englishText ?? '',
+    },
     translatedText: data.translatedText ?? data.vietnameseText ?? '',
     vietnameseText: data.vietnameseText ?? data.translatedText ?? '',
     aiSuggestion: data.aiSuggestion ?? null,

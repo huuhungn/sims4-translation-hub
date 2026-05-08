@@ -19,6 +19,14 @@ export interface WorkspaceListItemHook {
   sourceLifecycle: 'active' | 'missing';
   sourceMissingSince: string | null;
   sourceContentChanged: boolean;
+  previousSourceText: string | null;
+  currentSourceText: string;
+  sourceChangeSummary: {
+    changed: boolean;
+    missing: boolean;
+    previousText: string | null;
+    currentText: string;
+  };
   translatedText: string;
   instanceId: string;
   dlcTag: string;

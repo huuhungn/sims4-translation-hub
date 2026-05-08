@@ -27,6 +27,7 @@ import {
   type SemanticScheduleResult,
 } from '@/services/semantic-memory.service';
 import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/translation-suggestions.service';
+import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 
@@ -74,6 +75,14 @@ export interface WorkspaceListItem {
   sourceLifecycle: 'active' | 'missing';
   sourceMissingSince: Date | null;
   sourceContentChanged: boolean;
+  previousSourceText: string | null;
+  currentSourceText: string;
+  sourceChangeSummary: {
+    changed: boolean;
+    missing: boolean;
+    previousText: string | null;
+    currentText: string;
+  };
   translatedText: string;
   instanceId: string;
   dlcTag: string;
@@ -652,6 +661,7 @@ function toWorkspaceListItem(row: {
   stringKey: string | null;
   englishText: string | null;
   sourceText?: string | null;
+  sourceTextAtLastReview?: string | null;
   sourceLifecycle?: string | null;
   sourceMissingSince?: Date | null;
   sourceContentChanged?: boolean | null;
@@ -677,6 +687,7 @@ function toWorkspaceListItem(row: {
   const instanceId = row.instanceId ?? row.sourceInstanceId ?? row.entryKey ?? '';
   const dlcTag = row.dlcTag ?? row.sourcePack ?? row.entryPack ?? 'BASE_GAME';
   const sourceText = row.sourceText ?? row.englishText ?? '';
+  const previousSourceText = row.sourceTextAtLastReview ?? row.englishText ?? null;
   const sourceLifecycle = row.sourceLifecycle === 'missing' ? 'missing' : 'active';
   const translatedText = row.vietnameseText ?? '';
   const suggestionCount = Number(row.suggestionCount ?? 0);
@@ -702,6 +713,14 @@ function toWorkspaceListItem(row: {
     sourceLifecycle,
     sourceMissingSince: row.sourceMissingSince ?? null,
     sourceContentChanged: Boolean(row.sourceContentChanged),
+    previousSourceText,
+    currentSourceText: sourceText,
+    sourceChangeSummary: {
+      changed: Boolean(row.sourceContentChanged),
+      missing: sourceLifecycle === 'missing',
+      previousText: previousSourceText,
+      currentText: sourceText,
+    },
     translatedText,
     instanceId,
     dlcTag,
@@ -957,6 +976,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
             sourceLabel: sql<string | null>`coalesce(${translations.sourceLabel}, ${projectFiles.title})`,
             stringKey: translations.stringKey,
             sourceText: lot51StringSources.value,
+            sourceTextAtLastReview: translations.sourceTextAtLastReview,
             sourceLifecycle: lot51StringSources.sourceLifecycle,
             sourceMissingSince: lot51StringSources.missingSince,
             sourceContentChanged: sql<boolean>`case
@@ -1060,6 +1080,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           sourceLabel: translations.sourceLabel,
           stringKey: translations.stringKey,
           sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+          sourceTextAtLastReview: translations.sourceTextAtLastReview,
           sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
           sourceMissingSince: sql<Date | null>`coalesce(${lot51StringSources.missingSince}, ${projectSourceStrings.missingSince})`,
           sourceContentChanged: sql<boolean>`case
@@ -1256,6 +1277,7 @@ export async function getWorkspaceStringById(
         sourceLabel: detailScope.sourceLabel,
         stringKey: sourceRow.instanceId,
         sourceText: sourceRow.value,
+        sourceTextAtLastReview: null,
         sourceLifecycle: sourceRow.sourceLifecycle,
         sourceMissingSince: sourceRow.missingSince,
         sourceContentChanged: false,
@@ -1309,6 +1331,7 @@ export async function getWorkspaceStringById(
         dlcTag: translations.dlcTag,
         stringKey: translations.stringKey,
         sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+        sourceTextAtLastReview: translations.sourceTextAtLastReview,
         sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
         sourceMissingSince: sql<Date | null>`coalesce(${lot51StringSources.missingSince}, ${projectSourceStrings.missingSince})`,
         sourceContentChanged: sql<boolean>`case
@@ -1504,7 +1527,6 @@ export async function ensureWorkspaceTargetForRowId(
         entryKey: sourceRow.instanceId,
         entryPack: sourceRow.pack,
         targetLocale: WORKSPACE_TARGET_LOCALE,
-        sourceContentHashAtLastEdit: sourceRow.contentHash,
         instanceId: sourceRow.instanceId,
         projectId: resolvedScope.projectId,
         fileId: targetScope.fileId,
@@ -1552,6 +1574,8 @@ export async function ensureWorkspaceTargetForRowId(
         .insert(translations)
         .values({
           ...targetLink,
+          sourceContentHashAtLastEdit: sourceRow.contentHash,
+          sourceTextAtLastReview: sourceRow.value,
           vietnameseText: '',
           status: 'pending',
           version: 1,
@@ -1628,6 +1652,7 @@ export async function autosaveWorkspaceString(
           vietnameseText: trimmed,
           status: nextStatus,
           version: nextVersion,
+          ...currentSourceReviewSnapshotSql(),
           lastEditedBy: editedBy,
           lastEditedAt: now,
           updatedAt: now,
@@ -1716,6 +1741,7 @@ export async function approveWorkspaceString(
         .set({
           status: 'approved',
           version: nextVersion,
+          ...currentSourceReviewSnapshotSql(),
           lastEditedBy: editedBy,
           lastEditedAt: now,
           updatedAt: now,
@@ -2059,6 +2085,7 @@ export async function bulkApproveTranslations(
           .set({
             status: 'approved',
             version: nextVersion,
+            ...currentSourceReviewSnapshotSql(),
             lastEditedBy: editedBy,
             lastEditedAt: now,
             updatedAt: now,

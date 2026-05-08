@@ -75,6 +75,14 @@ type WorkspaceListItem = {
   sourceLifecycle: 'active' | 'missing';
   sourceMissingSince: string | null;
   sourceContentChanged: boolean;
+  previousSourceText: string | null;
+  currentSourceText: string;
+  sourceChangeSummary: {
+    changed: boolean;
+    missing: boolean;
+    previousText: string | null;
+    currentText: string;
+  };
   translatedText: string;
   instanceId: string;
   dlcTag: string;
@@ -810,24 +818,218 @@ function formatPackLabel(value: string | null | undefined): string {
   return getPackDisplayName(value) || value || 'BASE_GAME';
 }
 
-function renderSourceText(text: string) {
-  const parts = text.split(/(\{[^}]+\}|<\/?[^>]+>)/g);
+type SourceGlossaryMatch = {
+  id?: number;
+  englishTerm: string;
+  vietnameseTerm: string;
+  rulesContext: string | null;
+};
 
-  return parts
-    .filter((part) => part.length > 0)
-    .map((part, index) => {
-      const isTag = /^(\{[^}]+\}|<\/?[^>]+>)$/.test(part);
-      return isTag ? (
-        <span
-          key={`source-tag-${index}`}
-          className="rounded-md border border-blue-400/20 bg-blue-500/10 px-1.5 py-0.5 font-mono text-[0.95em] text-blue-700"
-        >
-          {part}
-        </span>
-      ) : (
-        <span key={`source-text-${index}`}>{part}</span>
-      );
+type HighlightRange = {
+  start: number;
+  end: number;
+  kind: 'placeholder' | 'tag' | 'symbol' | 'glossary';
+  title?: string;
+};
+
+type DiffPart = {
+  kind: 'same' | 'added' | 'removed';
+  text: string;
+};
+
+const SOURCE_PROTECTED_PATTERN = /(\{[^}]+\}|<\/?[A-Za-z][^>]*>|§[\w.,+-]+)/g;
+
+function getProtectedKind(value: string): HighlightRange['kind'] {
+  if (value.startsWith('{')) return 'placeholder';
+  if (value.startsWith('<')) return 'tag';
+  return 'symbol';
+}
+
+function rangesOverlap(start: number, end: number, ranges: HighlightRange[]): boolean {
+  return ranges.some((range) => start < range.end && end > range.start);
+}
+
+function buildSourceHighlightRanges(text: string, glossaryMatches: SourceGlossaryMatch[] = []): HighlightRange[] {
+  const ranges: HighlightRange[] = [];
+  for (const match of text.matchAll(SOURCE_PROTECTED_PATTERN)) {
+    const value = match[0];
+    const start = match.index ?? 0;
+    ranges.push({
+      start,
+      end: start + value.length,
+      kind: getProtectedKind(value),
     });
+  }
+
+  for (const match of glossaryMatches) {
+    const term = match.englishTerm.trim();
+    if (term.length < 2) continue;
+
+    const termPattern = new RegExp(escapeRegExp(term), 'gi');
+    for (const termMatch of text.matchAll(termPattern)) {
+      const start = termMatch.index ?? 0;
+      const end = start + termMatch[0].length;
+      if (rangesOverlap(start, end, ranges)) continue;
+
+      ranges.push({
+        start,
+        end,
+        kind: 'glossary',
+        title: `${match.englishTerm} -> ${match.vietnameseTerm}${match.rulesContext ? ` | ${match.rulesContext}` : ''}`,
+      });
+    }
+  }
+
+  return ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+function getSourceHighlightClassName(kind: HighlightRange['kind']): string {
+  if (kind === 'placeholder') {
+    return 'border-blue-300 bg-blue-50 text-blue-800';
+  }
+  if (kind === 'tag') {
+    return 'border-violet-300 bg-violet-50 text-violet-800';
+  }
+  if (kind === 'symbol') {
+    return 'border-amber-300 bg-amber-50 text-amber-900';
+  }
+  return 'border-teal-300 bg-teal-50 text-teal-900';
+}
+
+function renderSourceText(text: string, glossaryMatches: SourceGlossaryMatch[] = []) {
+  const ranges = buildSourceHighlightRanges(text, glossaryMatches);
+  if (ranges.length === 0) return text;
+
+  const nodes: React.ReactNode[] = [];
+  let cursor = 0;
+
+  ranges.forEach((range, index) => {
+    if (range.start > cursor) {
+      nodes.push(<span key={`source-text-${index}-${cursor}`}>{text.slice(cursor, range.start)}</span>);
+    }
+
+    nodes.push(
+      <span
+        key={`source-highlight-${index}-${range.start}`}
+        title={range.title}
+        className={cn(
+          'inline-flex rounded-md border px-1.5 py-0.5 align-baseline font-mono text-[0.92em] font-semibold leading-snug',
+          getSourceHighlightClassName(range.kind)
+        )}
+      >
+        {text.slice(range.start, range.end)}
+      </span>
+    );
+    cursor = range.end;
+  });
+
+  if (cursor < text.length) {
+    nodes.push(<span key={`source-text-tail-${cursor}`}>{text.slice(cursor)}</span>);
+  }
+
+  return nodes;
+}
+
+function tokenizeForDiff(text: string): string[] {
+  return text.match(/\s+|[^\s]+/g) ?? [];
+}
+
+function mergeDiffParts(parts: DiffPart[]): DiffPart[] {
+  const merged: DiffPart[] = [];
+  for (const part of parts) {
+    const previous = merged.at(-1);
+    if (previous?.kind === part.kind) {
+      previous.text += part.text;
+    } else {
+      merged.push({ ...part });
+    }
+  }
+  return merged;
+}
+
+function buildTextDiff(previous: string, current: string): { previous: DiffPart[]; current: DiffPart[] } {
+  if (previous === current) {
+    return {
+      previous: [{ kind: 'same', text: previous }],
+      current: [{ kind: 'same', text: current }],
+    };
+  }
+
+  const previousTokens = tokenizeForDiff(previous);
+  const currentTokens = tokenizeForDiff(current);
+  if (previousTokens.length * currentTokens.length > 40000) {
+    return {
+      previous: [{ kind: 'removed', text: previous }],
+      current: [{ kind: 'added', text: current }],
+    };
+  }
+
+  const dp = Array.from({ length: previousTokens.length + 1 }, () =>
+    Array<number>(currentTokens.length + 1).fill(0)
+  );
+
+  for (let i = previousTokens.length - 1; i >= 0; i -= 1) {
+    for (let j = currentTokens.length - 1; j >= 0; j -= 1) {
+      dp[i][j] =
+        previousTokens[i] === currentTokens[j]
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const previousParts: DiffPart[] = [];
+  const currentParts: DiffPart[] = [];
+  let i = 0;
+  let j = 0;
+
+  while (i < previousTokens.length && j < currentTokens.length) {
+    if (previousTokens[i] === currentTokens[j]) {
+      previousParts.push({ kind: 'same', text: previousTokens[i] });
+      currentParts.push({ kind: 'same', text: currentTokens[j] });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      previousParts.push({ kind: 'removed', text: previousTokens[i] });
+      i += 1;
+    } else {
+      currentParts.push({ kind: 'added', text: currentTokens[j] });
+      j += 1;
+    }
+  }
+
+  while (i < previousTokens.length) {
+    previousParts.push({ kind: 'removed', text: previousTokens[i] });
+    i += 1;
+  }
+  while (j < currentTokens.length) {
+    currentParts.push({ kind: 'added', text: currentTokens[j] });
+    j += 1;
+  }
+
+  return {
+    previous: mergeDiffParts(previousParts),
+    current: mergeDiffParts(currentParts),
+  };
+}
+
+function renderDiffText(parts: DiffPart[], glossaryMatches: SourceGlossaryMatch[] = []) {
+  return parts.map((part, index) => {
+    if (part.kind === 'removed') {
+      return (
+        <span key={`diff-removed-${index}`} className="rounded-md bg-rose-100 px-1 text-rose-900 line-through decoration-rose-500/70">
+          {renderSourceText(part.text, glossaryMatches)}
+        </span>
+      );
+    }
+    if (part.kind === 'added') {
+      return (
+        <span key={`diff-added-${index}`} className="rounded-md bg-emerald-100 px-1 text-emerald-950">
+          {renderSourceText(part.text, glossaryMatches)}
+        </span>
+      );
+    }
+    return <span key={`diff-same-${index}`}>{renderSourceText(part.text, glossaryMatches)}</span>;
+  });
 }
 
 function getFilenameFromContentDisposition(headerValue: string | null, fallback: string): string {
@@ -3542,6 +3744,14 @@ function WorkspacePageContent() {
       selectedIdSet,
     ]
   );
+  const sourceDiff = useMemo(() => {
+    if (!detail) return null;
+    const previousText = detail.sourceChangeSummary?.previousText ?? detail.previousSourceText ?? null;
+    const currentText = detail.sourceChangeSummary?.currentText ?? detail.currentSourceText ?? detail.sourceText ?? '';
+    if (!detail.sourceContentChanged || !previousText || previousText === currentText) return null;
+    return buildTextDiff(previousText, currentText);
+  }, [detail]);
+  const sourceMissing = detail?.sourceLifecycle === 'missing' || Boolean(detail?.sourceChangeSummary?.missing);
 
   return (
     <div className="min-h-screen bg-background px-4 py-4 text-foreground md:px-6">
@@ -4009,7 +4219,7 @@ function WorkspacePageContent() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-3 py-3 pb-28 select-none">
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 select-none">
               {initialListLoading ? (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -4143,18 +4353,15 @@ function WorkspacePageContent() {
               ) : null}
             </AnimatePresence>
 
-            <div className="sticky bottom-0 z-20 flex w-full flex-col gap-3 border-t border-border bg-card/95 px-4 py-3 text-sm text-muted-foreground backdrop-blur-xl md:flex-row md:items-center md:justify-between">
+            <div className="shrink-0 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground">
               <div className="flex flex-wrap items-center gap-4">
-                <div className="text-sm text-muted-foreground">
+                <div className="text-xs text-muted-foreground">
                   Showing <span className="font-semibold text-foreground">{visibleStart}</span> to{' '}
                   <span className="font-semibold text-foreground">{visibleEnd}</span> of{' '}
                   <span className="font-semibold text-foreground">{totalItems}</span> results
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3">
-                <div className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold text-foreground">
-                  {hasMore ? 'Scroll to load more' : 'All matching rows loaded'}
+                  <span className="ml-2 rounded-full border border-border bg-background px-2 py-1 font-semibold text-foreground">
+                    {hasMore ? 'Scroll to load more' : 'All matching rows loaded'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -4548,7 +4755,7 @@ function WorkspacePageContent() {
                     </div>
                   ) : null}
 
-                  <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-blue-50/70 to-emerald-50/55 p-5 shadow-sm shadow-blue-900/10">
+                  <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm shadow-blue-900/10">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-800">Source Text</div>
@@ -4572,9 +4779,55 @@ function WorkspacePageContent() {
                       </button>
                     </div>
 
-                    <div className="mt-4 whitespace-pre-wrap text-[1.15rem] font-semibold leading-8 text-foreground">
-                      {renderSourceText(detail.sourceText ?? '')}
-                    </div>
+                    {sourceDiff ? (
+                      <div className="mt-4 space-y-4">
+                        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                          <div className="flex items-start gap-2">
+                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                            <div>
+                              <div className="font-bold">Source changed since last review</div>
+                              <div className="mt-1 text-amber-900/90">
+                                Compare the old English source against the current upload before approving or exporting.
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 xl:grid-cols-2">
+                          <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4">
+                            <div className="mb-2 text-[0.68rem] font-black uppercase tracking-[0.22em] text-rose-700">
+                              Previous source
+                            </div>
+                            <div className="whitespace-pre-wrap text-base font-semibold leading-7 text-slate-900">
+                              {renderDiffText(sourceDiff.previous, detail.glossaryMatches)}
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                            <div className="mb-2 text-[0.68rem] font-black uppercase tracking-[0.22em] text-emerald-700">
+                              Current source
+                            </div>
+                            <div className="whitespace-pre-wrap text-base font-semibold leading-7 text-slate-950">
+                              {renderDiffText(sourceDiff.current, detail.glossaryMatches)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-4">
+                        <div className="whitespace-pre-wrap text-[1.08rem] font-semibold leading-8 text-slate-950">
+                          {renderSourceText(detail.sourceText ?? '', detail.glossaryMatches)}
+                        </div>
+                      </div>
+                    )}
+
+                    {sourceMissing ? (
+                      <div className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
+                        <div className="font-bold">Source missing from latest upload</div>
+                        <div className="mt-1">
+                          This row is retained for history and review, but it is excluded from default export until the source appears again.
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">

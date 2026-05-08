@@ -7,6 +7,7 @@ import { env } from '@/lib/env';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { getSemanticIndexQueue } from '@/lib/queue';
 import { embedTextWithOllama } from './context.service';
+import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { ProjectKind, SemanticTranslationMatch, SourceScopeKind } from '@/types';
 
@@ -214,6 +215,11 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
       await removeSemanticMemoryByTranslationId(translationId);
       return { action: 'removed' };
     }
+
+    await db
+      .update(translations)
+      .set(currentSourceReviewSnapshotSql())
+      .where(eq(translations.id, translationId));
 
     const sourceHash = buildSourceHash({
       englishText: trimmedEnglish,

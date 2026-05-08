@@ -462,6 +462,7 @@ export async function upsertProjectSourceProjection(
         categoryTag: null,
         englishText: input.englishText,
         sourceContentHashAtLastEdit: input.sourceContentHash ?? null,
+        sourceTextAtLastReview: input.englishText,
         vietnameseText: '',
         aiSuggestion: null,
         candidates: [],

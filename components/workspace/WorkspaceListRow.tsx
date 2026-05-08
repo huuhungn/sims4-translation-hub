@@ -55,6 +55,8 @@ type WorkspaceRowItem = {
   displayStatus: WorkspaceDisplayStatus;
   hasSuggestions: boolean;
   version: number;
+  sourceLifecycle?: 'active' | 'missing';
+  sourceContentChanged?: boolean;
 };
 
 type WorkspaceListRowProps = {
@@ -230,6 +232,21 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
             {isUnsaved ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800">
                 Unsaved
+              </span>
+            ) : null}
+            {item.sourceLifecycle === 'missing' ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/45 bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800"
+                title="This source key was not present in the latest source upload for this scope."
+              >
+                Source Missing
+              </span>
+            ) : item.sourceContentChanged ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-orange-300/50 bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800"
+                title="The English source changed after the last saved translation score."
+              >
+                Source Changed
               </span>
             ) : null}
           </span>

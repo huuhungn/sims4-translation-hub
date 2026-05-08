@@ -19,6 +19,8 @@ const sourceChunkSchema = z.object({
   rows: z.array(extractorCsvRowSchema).min(1).max(MAX_ROWS_PER_CHUNK),
   chunkIndex: z.number().int().min(1).optional(),
   totalChunks: z.number().int().min(1).optional(),
+  importRunId: z.string().uuid().optional(),
+  mode: z.enum(['merge', 'merge_mark_missing']).optional().default('merge_mark_missing'),
 });
 
 type SourceRowsPayload = {
@@ -64,7 +66,12 @@ export async function POST(request: Request) {
       locale: row.Locale,
       value: row['Source Text'],
     }));
-    const result = await ingestSourceDictionaryPayload(payloadRows);
+    const result = await ingestSourceDictionaryPayload(payloadRows, {
+      importRunId: body.importRunId,
+      chunkIndex: body.chunkIndex,
+      totalChunks: body.totalChunks,
+      mode: body.mode,
+    });
 
     return NextResponse.json({
       success: true,

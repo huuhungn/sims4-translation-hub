@@ -87,6 +87,7 @@ export interface Lot51EnglishProjectionInput {
 export interface ProjectSourceProjectionInput {
   instanceId: string;
   englishText: string;
+  sourceContentHash?: string | null;
   projectId: string;
   fileId: string;
   sourceScopeKind: SourceScopeKind;
@@ -460,6 +461,7 @@ export async function upsertProjectSourceProjection(
         sourceLabel: input.sourceLabel?.trim() || sourceScopeKey,
         categoryTag: null,
         englishText: input.englishText,
+        sourceContentHashAtLastEdit: input.sourceContentHash ?? null,
         vietnameseText: '',
         aiSuggestion: null,
         candidates: [],

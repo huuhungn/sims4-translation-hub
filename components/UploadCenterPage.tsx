@@ -113,7 +113,11 @@ const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
       { key: 'processedCount', label: 'Processed' },
       { key: 'sourceInsertedCount', label: 'Source Inserted' },
       { key: 'sourceUpdatedCount', label: 'Source Updated' },
+      { key: 'changedCount', label: 'Changed' },
+      { key: 'unchangedCount', label: 'Unchanged' },
+      { key: 'missingCount', label: 'Missing' },
       { key: 'staleMarkedCount', label: 'Marked Stale' },
+      { key: 'pendingVectorRefresh', label: 'Pending Vector Refresh' },
       { key: 'invalidCount', label: 'Invalid' },
     ],
   },
@@ -316,6 +320,18 @@ function chunkRows<T>(rows: T[], size: number): T[][] {
   return chunks;
 }
 
+function createUploadRunId(): string {
+  if (typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function csvEscape(value: unknown): string {
   const text = String(value ?? '');
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -483,6 +499,7 @@ function extractErrorMessage(response: Response, payload: ApiChunkResponse | nul
 function getNumericCounter(payload: ApiChunkResponse, key: string): number {
   const data = payload.data && typeof payload.data === 'object' ? payload.data : payload;
   const value = (data as Record<string, unknown>)[key];
+  if (typeof value === 'boolean') return value ? 1 : 0;
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
@@ -589,6 +606,7 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
     if (rows.length === 0 || phase === 'uploading') return;
 
     const uploadChunks = chunkRows(rows, CHUNK_SIZE);
+    const importRunId = config.mode === 'source' ? createUploadRunId() : undefined;
     const totals = Object.fromEntries(config.summaryFields.map((field) => [field.key, 0])) as UploadSummary;
     let uploadedRows = 0;
 
@@ -623,7 +641,13 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
         const response = await fetch(config.endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rows: chunk, chunkIndex: currentChunk, totalChunks: uploadChunks.length }),
+          body: JSON.stringify({
+            rows: chunk,
+            chunkIndex: currentChunk,
+            totalChunks: uploadChunks.length,
+            importRunId,
+            mode: config.mode === 'source' ? 'merge_mark_missing' : undefined,
+          }),
           signal: controller.signal,
         });
 

@@ -968,6 +968,10 @@ function getStaleDictionaryReferenceEmbeddingFilter() {
   );
 }
 
+function getActiveDictionarySourceFilter() {
+  return eq(lot51StringSources.sourceLifecycle, 'active');
+}
+
 async function countIndexableDictionaryReferenceRows(mode: 'new' | 'resume' | 'stale' = 'new'): Promise<number> {
   const vectorLocaleConfig = getDictionaryReferenceVectorLocaleConfig();
   const localeFilter = vectorLocaleConfig.isAllLocaleVectorIndex
@@ -986,8 +990,8 @@ async function countIndexableDictionaryReferenceRows(mode: 'new' | 'resume' | 's
               eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL)
             )
           )
-          .where(and(localeFilter, getStaleDictionaryReferenceEmbeddingFilter()))
-      : await query.where(localeFilter);
+          .where(and(localeFilter, getActiveDictionarySourceFilter(), getStaleDictionaryReferenceEmbeddingFilter()))
+      : await query.where(and(localeFilter, getActiveDictionarySourceFilter()));
 
   return Number(row?.total ?? 0);
 }
@@ -2404,12 +2408,13 @@ export async function syncDictionaryReferenceForSource(
         pack: lot51StringSources.pack,
         lang: lot51StringSources.lang,
         sourceHash: lot51StringSources.sourceHash,
+        sourceLifecycle: lot51StringSources.sourceLifecycle,
       })
       .from(lot51StringSources)
       .where(eq(lot51StringSources.id, sourceId))
       .limit(1);
 
-    if (!source || source.value.trim().length === 0) {
+    if (!source || source.value.trim().length === 0 || source.sourceLifecycle === 'missing') {
       await removeDictionaryReferenceBySourceId(sourceId);
       return { action: 'removed' };
     }
@@ -2578,11 +2583,11 @@ export async function reindexDictionaryReferenceBatch(input: {
               eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL)
             )
           )
-          .where(and(localeFilter, cursorFilter, getStaleDictionaryReferenceEmbeddingFilter()))
+          .where(and(localeFilter, cursorFilter, getActiveDictionarySourceFilter(), getStaleDictionaryReferenceEmbeddingFilter()))
           .orderBy(asc(lot51StringSources.id))
           .limit(limit)
       : await rowsQuery
-          .where(and(localeFilter, cursorFilter))
+          .where(and(localeFilter, cursorFilter, getActiveDictionarySourceFilter()))
           .orderBy(asc(lot51StringSources.id))
           .limit(limit);
 
@@ -2710,8 +2715,8 @@ export async function getExactDictionaryReferences(input: {
   const limit = normalizeLimit(input.limit, 12, 50);
   const candidateLimit = Math.max(limit * 3, 50);
   const whereExpr = input.pack
-    ? and(eq(lot51StringSources.instanceId, input.instanceId), eq(lot51StringSources.pack, input.pack))
-    : eq(lot51StringSources.instanceId, input.instanceId);
+    ? and(eq(lot51StringSources.instanceId, input.instanceId), eq(lot51StringSources.pack, input.pack), getActiveDictionarySourceFilter())
+    : and(eq(lot51StringSources.instanceId, input.instanceId), getActiveDictionarySourceFilter());
 
   const rows = await db
     .select({
@@ -2795,6 +2800,12 @@ function buildDictionaryReferenceSelect(vectorString: string, extraWhere?: SQL<u
       and(
         eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL),
         getCurrentEmbeddingVersionFilter(),
+        sql`exists (
+          select 1
+          from "lot51_string_sources" lss
+          where lss."id" = ${dictionaryReferenceEmbeddings.sourceId}
+            and coalesce(lss."source_lifecycle", 'active') = 'active'
+        )`,
         extraWhere
       )
     );
@@ -2859,6 +2870,7 @@ async function getLexicalDictionaryReferenceMatches(input: {
     .where(
       and(
         eq(lot51StringSources.lang, 'English'),
+        getActiveDictionarySourceFilter(),
         input.pack ? eq(lot51StringSources.pack, input.pack) : undefined,
         textMatches
       )

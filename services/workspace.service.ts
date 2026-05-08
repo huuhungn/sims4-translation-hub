@@ -2,6 +2,7 @@ import { db } from '@/db';
 import {
   translations,
   lot51StringSources,
+  projectSourceStrings,
   projectFiles,
   projects,
   translationVersions,
@@ -34,6 +35,7 @@ export interface WorkspaceListOptions {
   fileId?: string;
   packs?: string[];
   status?: WorkspaceStatusFilter;
+  sourceState?: WorkspaceSourceStateFilter;
   editorId?: string;
   search?: string;
   cursor?: string;
@@ -45,6 +47,7 @@ export interface WorkspaceListOptions {
 interface WorkspaceFilterScope {
   resolvedScope: ResolvedWorkspaceScope;
   status?: WorkspaceStatusFilter;
+  sourceState?: WorkspaceSourceStateFilter;
   search?: string;
 }
 
@@ -59,6 +62,7 @@ export const WORKSPACE_DISPLAY_STATUSES = [
 
 export type WorkspaceDisplayStatus = (typeof WORKSPACE_DISPLAY_STATUSES)[number];
 export type WorkspaceStatusFilter = TranslationStatus | WorkspaceDisplayStatus;
+export type WorkspaceSourceStateFilter = 'active' | 'missing' | 'changed';
 
 export interface WorkspaceListItem {
   id: string;
@@ -67,6 +71,9 @@ export interface WorkspaceListItem {
   entryKey: string;
   entryPack: string;
   sourceText: string;
+  sourceLifecycle: 'active' | 'missing';
+  sourceMissingSince: Date | null;
+  sourceContentChanged: boolean;
   translatedText: string;
   instanceId: string;
   dlcTag: string;
@@ -364,6 +371,30 @@ function buildDisplayStatusWhere(status: WorkspaceStatusFilter) {
   return sql`${buildDisplayStatusSql()} = ${normalizeDisplayStatusFilter(status)}`;
 }
 
+function buildDictionarySourceStateWhere(sourceState: WorkspaceSourceStateFilter) {
+  if (sourceState === 'changed') {
+    return sql`(
+      ${translations.id} is not null
+      and ${translations.sourceContentHashAtLastEdit} is not null
+      and ${translations.sourceContentHashAtLastEdit} <> ${lot51StringSources.contentHash}
+    )`;
+  }
+
+  return eq(lot51StringSources.sourceLifecycle, sourceState);
+}
+
+function buildWorkspaceSourceStateWhere(sourceState: WorkspaceSourceStateFilter) {
+  if (sourceState === 'changed') {
+    return sql`(
+      ${translations.sourceContentHashAtLastEdit} is not null
+      and coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash}) is not null
+      and ${translations.sourceContentHashAtLastEdit} <> coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash})
+    )`;
+  }
+
+  return sql`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active') = ${sourceState}`;
+}
+
 function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   const whereClauses = [];
   whereClauses.push(buildWorkspaceScopeWhere(scope.resolvedScope));
@@ -373,6 +404,10 @@ function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
     if (statusWhere) {
       whereClauses.push(statusWhere);
     }
+  }
+
+  if (scope.sourceState) {
+    whereClauses.push(buildWorkspaceSourceStateWhere(scope.sourceState));
   }
 
   const trimmedSearch = scope.search?.trim();
@@ -410,6 +445,10 @@ function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: s
     if (statusWhere) {
       whereClauses.push(statusWhere);
     }
+  }
+
+  if (scope.sourceState) {
+    whereClauses.push(buildDictionarySourceStateWhere(scope.sourceState));
   }
 
   const trimmedSearch = scope.search?.trim();
@@ -613,6 +652,9 @@ function toWorkspaceListItem(row: {
   stringKey: string | null;
   englishText: string | null;
   sourceText?: string | null;
+  sourceLifecycle?: string | null;
+  sourceMissingSince?: Date | null;
+  sourceContentChanged?: boolean | null;
   vietnameseText: string | null;
   aiSuggestion: string | null;
   status: TranslationStatus | null;
@@ -635,6 +677,7 @@ function toWorkspaceListItem(row: {
   const instanceId = row.instanceId ?? row.sourceInstanceId ?? row.entryKey ?? '';
   const dlcTag = row.dlcTag ?? row.sourcePack ?? row.entryPack ?? 'BASE_GAME';
   const sourceText = row.sourceText ?? row.englishText ?? '';
+  const sourceLifecycle = row.sourceLifecycle === 'missing' ? 'missing' : 'active';
   const translatedText = row.vietnameseText ?? '';
   const suggestionCount = Number(row.suggestionCount ?? 0);
   const aiProcessing = Boolean(row.aiProcessing);
@@ -656,6 +699,9 @@ function toWorkspaceListItem(row: {
     entryKey: row.entryKey ?? instanceId,
     entryPack: row.entryPack ?? dlcTag,
     sourceText,
+    sourceLifecycle,
+    sourceMissingSince: row.sourceMissingSince ?? null,
+    sourceContentChanged: Boolean(row.sourceContentChanged),
     translatedText,
     instanceId,
     dlcTag,
@@ -804,7 +850,30 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
       .where(
         and(
           eq(translations.fileId, fileId),
-          eq(translations.status, 'approved')
+          eq(translations.status, 'approved'),
+          sql`(
+            (
+              ${translations.sourceId} is not null
+              and exists (
+                select 1
+                from "lot51_string_sources" lss
+                where lss."id" = ${translations.sourceId}
+                  and coalesce(lss."source_lifecycle", 'active') = 'active'
+              )
+            )
+            or (
+              ${translations.sourceId} is null
+              and exists (
+                select 1
+                from "project_source_strings" pss
+                where pss."file_id" = ${translations.fileId}
+                  and pss."instance_id" = ${translations.instanceId}
+                  and pss."source_scope_kind" = ${translations.sourceScopeKind}
+                  and pss."source_scope_key" = ${translations.sourceScopeKey}
+                  and coalesce(pss."source_lifecycle", 'active') = 'active'
+              )
+            )
+          )`
         )
       )
       .orderBy(asc(translations.instanceId));
@@ -864,6 +933,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         resolvedScope,
         packs: options.packs,
         status: options.status,
+        sourceState: options.sourceState,
         search: options.search,
       });
       const decodedCursor = decodeWorkspaceSourceCursor(options.cursor);
@@ -887,6 +957,13 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
             sourceLabel: sql<string | null>`coalesce(${translations.sourceLabel}, ${projectFiles.title})`,
             stringKey: translations.stringKey,
             sourceText: lot51StringSources.value,
+            sourceLifecycle: lot51StringSources.sourceLifecycle,
+            sourceMissingSince: lot51StringSources.missingSince,
+            sourceContentChanged: sql<boolean>`case
+              when ${translations.id} is null then false
+              when ${translations.sourceContentHashAtLastEdit} is null then false
+              else ${translations.sourceContentHashAtLastEdit} <> ${lot51StringSources.contentHash}
+            end`,
             englishText: translations.englishText,
             vietnameseText: translations.vietnameseText,
             aiSuggestion: translations.aiSuggestion,
@@ -933,7 +1010,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
             sourceId: lastRow.dictionarySourceId,
           })
         : null;
-      const hasFilters = Boolean(options.status) || Boolean(options.search?.trim());
+      const hasFilters = Boolean(options.status) || Boolean(options.sourceState) || Boolean(options.search?.trim());
       const emptyReason: WorkspaceEmptyReason =
         filteredTotal > 0
           ? 'none'
@@ -962,6 +1039,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     const visibleWhere = buildWorkspaceWhereClause({
       resolvedScope,
       status: options.status,
+      sourceState: options.sourceState,
       search: options.search,
     });
 
@@ -982,6 +1060,13 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           sourceLabel: translations.sourceLabel,
           stringKey: translations.stringKey,
           sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+          sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
+          sourceMissingSince: sql<Date | null>`coalesce(${lot51StringSources.missingSince}, ${projectSourceStrings.missingSince})`,
+          sourceContentChanged: sql<boolean>`case
+            when ${translations.sourceContentHashAtLastEdit} is null then false
+            when coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash}) is null then false
+            else ${translations.sourceContentHashAtLastEdit} <> coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash})
+          end`,
           englishText: translations.englishText,
           vietnameseText: translations.vietnameseText,
           aiSuggestion: translations.aiSuggestion,
@@ -997,13 +1082,35 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         })
         .from(translations)
         .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+        .leftJoin(
+          projectSourceStrings,
+          and(
+            eq(projectSourceStrings.fileId, translations.fileId),
+            eq(projectSourceStrings.instanceId, translations.instanceId),
+            eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+            eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+          )
+        )
         .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
         .where(visibleWhere)
         .orderBy(asc(translations.id))
         .limit(pageSize)
         .offset(legacyOffset),
       db.select({ total: count() }).from(translations).where(baseScopeWhere),
-      db.select({ total: count() }).from(translations).where(visibleWhere),
+      db
+        .select({ total: count() })
+        .from(translations)
+        .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+        .leftJoin(
+          projectSourceStrings,
+          and(
+            eq(projectSourceStrings.fileId, translations.fileId),
+            eq(projectSourceStrings.instanceId, translations.instanceId),
+            eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+            eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+          )
+        )
+        .where(visibleWhere),
     ]);
 
     const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
@@ -1013,7 +1120,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     const hasMore = nextOffset < filteredTotal;
     const trimmedRows = rows;
     const nextCursor = hasMore ? String(nextOffset) : null;
-    const hasFilters = Boolean(options.status) || Boolean(options.search?.trim());
+    const hasFilters = Boolean(options.status) || Boolean(options.sourceState) || Boolean(options.search?.trim());
     const emptyReason: WorkspaceEmptyReason =
       filteredTotal > 0
         ? 'none'
@@ -1060,6 +1167,8 @@ export async function getWorkspaceStringById(
           instanceId: lot51StringSources.instanceId,
           pack: lot51StringSources.pack,
           value: lot51StringSources.value,
+          sourceLifecycle: lot51StringSources.sourceLifecycle,
+          missingSince: lot51StringSources.missingSince,
         })
         .from(lot51StringSources)
         .where(
@@ -1147,6 +1256,9 @@ export async function getWorkspaceStringById(
         sourceLabel: detailScope.sourceLabel,
         stringKey: sourceRow.instanceId,
         sourceText: sourceRow.value,
+        sourceLifecycle: sourceRow.sourceLifecycle,
+        sourceMissingSince: sourceRow.missingSince,
+        sourceContentChanged: false,
         englishText: null,
         vietnameseText: null,
         aiSuggestion: null,
@@ -1197,6 +1309,13 @@ export async function getWorkspaceStringById(
         dlcTag: translations.dlcTag,
         stringKey: translations.stringKey,
         sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+        sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
+        sourceMissingSince: sql<Date | null>`coalesce(${lot51StringSources.missingSince}, ${projectSourceStrings.missingSince})`,
+        sourceContentChanged: sql<boolean>`case
+          when ${translations.sourceContentHashAtLastEdit} is null then false
+          when coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash}) is null then false
+          else ${translations.sourceContentHashAtLastEdit} <> coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash})
+        end`,
         englishText: translations.englishText,
         vietnameseText: translations.vietnameseText,
         aiSuggestion: translations.aiSuggestion,
@@ -1222,6 +1341,15 @@ export async function getWorkspaceStringById(
       })
       .from(translations)
       .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+      .leftJoin(
+        projectSourceStrings,
+        and(
+          eq(projectSourceStrings.fileId, translations.fileId),
+          eq(projectSourceStrings.instanceId, translations.instanceId),
+          eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+          eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+        )
+      )
       .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
       .leftJoin(projects, eq(translations.projectId, projects.id))
       .where(eq(translations.id, rowId.id))

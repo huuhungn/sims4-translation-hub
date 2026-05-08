@@ -63,6 +63,7 @@ import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/
 
 type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
 type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
+type WorkspaceSourceFilter = 'all' | 'active' | 'missing' | 'changed';
 
 type WorkspaceListItem = {
   id: string;
@@ -71,6 +72,9 @@ type WorkspaceListItem = {
   entryKey: string;
   entryPack: string;
   sourceText: string;
+  sourceLifecycle: 'active' | 'missing';
+  sourceMissingSince: string | null;
+  sourceContentChanged: boolean;
   translatedText: string;
   instanceId: string;
   dlcTag: string;
@@ -462,6 +466,7 @@ type WorkspaceEditOperation = {
 
 const EDITOR_ID = 'admin@sims4.local';
 const quickFilterOptions: WorkspaceFilter[] = ['all', 'not_translated', 'draft', 'ai_suggested', 'needs_review', 'approved'];
+const sourceFilterOptions: WorkspaceSourceFilter[] = ['all', 'changed', 'missing'];
 const EDIT_HISTORY_LIMIT = 500;
 const RECOMMENDED_SCORE_PERCENT = 95;
 const WORKSPACE_SELECTION_STORAGE_KEY = 'workspace:last-selection';
@@ -776,6 +781,13 @@ function getStatusLabel(status: WorkspaceFilter | TranslationStatus | WorkspaceD
   return statusMeta[status as TranslationStatus]?.label ?? status;
 }
 
+function getSourceFilterLabel(sourceFilter: WorkspaceSourceFilter): string {
+  if (sourceFilter === 'changed') return 'Source Changed';
+  if (sourceFilter === 'missing') return 'Source Missing';
+  if (sourceFilter === 'active') return 'Active Sources';
+  return 'All Sources';
+}
+
 function getDisplayStatusMeta(status: unknown) {
   return displayStatusMeta[normalizeDisplayStatus(status)];
 }
@@ -887,6 +899,8 @@ function WorkspacePageContent() {
     setSelectedPackKeys,
     statusFilter,
     setStatusFilter,
+    sourceFilter,
+    setSourceFilter,
     clearFilters,
     searchQuery,
     setSearchQuery,
@@ -919,6 +933,7 @@ function WorkspacePageContent() {
     fileId: selectedFileId,
     packs: workspaceKind === 'vanilla' ? selectedPackKeys : undefined,
     status: statusFilter,
+    sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
     search: deferredSearchQuery,
     refreshToken: listRefreshToken,
     limit: 100,
@@ -1235,7 +1250,7 @@ function WorkspacePageContent() {
   );
   const selectedCount = allWorkspaceSelected ? totalItems : selectedIds.length;
   const canSelectAcrossWorkspace =
-    allVisibleSelected && !allWorkspaceSelected && totalItems > selectableVisibleItemIds.length;
+    sourceFilter === 'all' && allVisibleSelected && !allWorkspaceSelected && totalItems > selectableVisibleItemIds.length;
   const visibleStart = totalItems === 0 ? 0 : 1;
   const visibleEnd = items.length;
   const canUndo = historyStack.length > 0;
@@ -3933,6 +3948,29 @@ function WorkspacePageContent() {
                           )}
                         >
                           {getStatusLabel(status)}
+                        </button>
+                      );
+                    })}
+                    <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden="true" />
+                    {sourceFilterOptions.map((sourceOption) => {
+                      const active = sourceFilter === sourceOption;
+                      return (
+                        <button
+                          key={sourceOption}
+                          type="button"
+                          onClick={() => {
+                            setAllWorkspaceSelected(false);
+                            setSelectedIds([]);
+                            setSourceFilter(sourceOption);
+                          }}
+                          className={cn(
+                            'rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition',
+                            active
+                              ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-800 shadow-[0_0_0_1px_rgba(6,182,212,0.12)]'
+                              : 'border-border bg-background text-muted-foreground hover:border-border hover:text-foreground'
+                          )}
+                        >
+                          {getSourceFilterLabel(sourceOption)}
                         </button>
                       );
                     })}

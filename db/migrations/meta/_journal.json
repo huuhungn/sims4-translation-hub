@@ -176,6 +176,13 @@
       "when": 1778180838548,
       "tag": "0024_rare_korvac",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1778266488672,
+      "tag": "0025_pink_hex",
+      "breakpoints": true
     }
   ]
 }

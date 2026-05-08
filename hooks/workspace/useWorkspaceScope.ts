@@ -12,6 +12,7 @@ export type WorkspaceDisplayStatus =
   | 'rejected';
 
 export type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
+export type WorkspaceSourceFilter = 'all' | 'active' | 'missing' | 'changed';
 
 export interface WorkspaceOptionProject {
   id: string;
@@ -63,6 +64,10 @@ function normalizeStatusFilter(value: string | null): WorkspaceFilter {
   return 'all';
 }
 
+function normalizeSourceFilter(value: string | null): WorkspaceSourceFilter {
+  return value === 'active' || value === 'missing' || value === 'changed' ? value : 'all';
+}
+
 function sortPackFiles(files: WorkspaceOptionFile[]): WorkspaceOptionFile[] {
   return [...files].sort((left, right) => {
     if (left.sourceScopeKey === DEFAULT_PACK_TAG) return -1;
@@ -81,6 +86,7 @@ export function useWorkspaceScope() {
   const fileIdParam = searchParams.get('fileId');
   const packsParam = searchParams.get('packs');
   const statusParam = searchParams.get('status');
+  const sourceParam = searchParams.get('source');
   const queryParam = searchParams.get('q');
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
@@ -224,6 +230,10 @@ export function useWorkspaceScope() {
   const statusFilter = useMemo<WorkspaceFilter>(
     () => normalizeStatusFilter(statusParam),
     [statusParam]
+  );
+  const sourceFilter = useMemo<WorkspaceSourceFilter>(
+    () => normalizeSourceFilter(sourceParam),
+    [sourceParam]
   );
 
   useEffect(() => {
@@ -376,10 +386,24 @@ export function useWorkspaceScope() {
     [updateSearchParams]
   );
 
+  const setSourceFilter = useCallback(
+    (nextSource: WorkspaceSourceFilter) => {
+      updateSearchParams((params) => {
+        if (nextSource === 'all') {
+          params.delete('source');
+        } else {
+          params.set('source', nextSource);
+        }
+      });
+    },
+    [updateSearchParams]
+  );
+
   const clearFilters = useCallback(() => {
     setSearchQuery('');
     updateSearchParams((params) => {
       params.delete('status');
+      params.delete('source');
       params.delete('q');
       params.delete('packs');
     });
@@ -389,7 +413,7 @@ export function useWorkspaceScope() {
   const isEmptyModScope = workspaceKind === 'mod' && !optionsLoading && !optionsError && !hasProjectsForSelectedKind;
   const scopeKey =
     selectedProjectId && selectedFileId
-      ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${appliedSearchQuery}`
+      ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${sourceFilter}:${appliedSearchQuery}`
       : null;
 
   return {
@@ -407,6 +431,8 @@ export function useWorkspaceScope() {
     setSelectedPackKeys,
     statusFilter,
     setStatusFilter,
+    sourceFilter,
+    setSourceFilter,
     clearFilters,
     searchQuery,
     setSearchQuery,

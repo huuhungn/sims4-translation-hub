@@ -8,6 +8,9 @@ export type { GlossaryEntry, NewGlossaryEntry } from './glossary';
 export { projectSourceStrings } from './projectSourceStrings';
 export type { ProjectSourceString, NewProjectSourceString } from './projectSourceStrings';
 
+export { sourceImportRuns } from './sourceImportRuns';
+export type { SourceImportRun, NewSourceImportRun } from './sourceImportRuns';
+
 export { translations } from './translations';
 export type { Translation, NewTranslation } from './translations';
 

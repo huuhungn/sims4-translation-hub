@@ -16,6 +16,9 @@ export interface WorkspaceListItemHook {
   entryKey: string;
   entryPack: string;
   sourceText: string;
+  sourceLifecycle: 'active' | 'missing';
+  sourceMissingSince: string | null;
+  sourceContentChanged: boolean;
   translatedText: string;
   instanceId: string;
   dlcTag: string;
@@ -71,6 +74,7 @@ export function useWorkspaceList(input: {
   fileId: string | null;
   packs?: string[];
   status?: string;
+  sourceState?: 'active' | 'missing' | 'changed';
   search?: string;
   refreshToken?: number;
   limit?: number;
@@ -80,6 +84,7 @@ export function useWorkspaceList(input: {
   const hasPacksParam = input.packs !== undefined;
   const searchKey = input.search?.trim() ?? '';
   const statusKey = input.status ?? 'all';
+  const sourceStateKey = input.sourceState ?? 'all';
   const [items, setItems] = useState<WorkspaceListItemHook[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [scopeTotal, setScopeTotal] = useState(0);
@@ -99,7 +104,7 @@ export function useWorkspaceList(input: {
   const lastRefreshScopeKeyRef = useRef<string | null>(null);
   const scopeKey =
     input.projectId && input.fileId
-      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${searchKey}`
+      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${searchKey}`
       : null;
 
   useEffect(() => {
@@ -157,6 +162,10 @@ export function useWorkspaceList(input: {
 
         if (statusKey !== 'all') {
           params.set('status', statusKey);
+        }
+
+        if (input.sourceState) {
+          params.set('sourceState', input.sourceState);
         }
 
         if (hasPacksParam) {
@@ -231,7 +240,7 @@ export function useWorkspaceList(input: {
         }
       }
     },
-    [hasPacksParam, input.fileId, input.projectId, limit, packsKey, searchKey, statusKey]
+    [hasPacksParam, input.fileId, input.projectId, input.sourceState, limit, packsKey, searchKey, statusKey]
   );
 
   useEffect(() => {

@@ -17,11 +17,14 @@ const WORKSPACE_STATUS_FILTERS = [
   'ai_suggested',
 ] as const;
 
+const WORKSPACE_SOURCE_STATE_FILTERS = ['active', 'missing', 'changed'] as const;
+
 const searchSchema = z.object({
   projectId: z.string().uuid().optional(),
   fileId: z.string().uuid().optional(),
   packs: z.string().trim().optional(),
   status: z.enum(WORKSPACE_STATUS_FILTERS).optional(),
+  sourceState: z.enum(WORKSPACE_SOURCE_STATE_FILTERS).optional(),
   search: z.string().trim().max(300).optional(),
   cursor: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional(),
@@ -36,6 +39,7 @@ export async function GET(request: NextRequest) {
       fileId: request.nextUrl.searchParams.get('fileId') || undefined,
       packs: request.nextUrl.searchParams.get('packs') ?? undefined,
       status: request.nextUrl.searchParams.get('status') || undefined,
+      sourceState: request.nextUrl.searchParams.get('sourceState') || undefined,
       search: request.nextUrl.searchParams.get('search') || undefined,
       cursor: request.nextUrl.searchParams.get('cursor') || undefined,
       page: request.nextUrl.searchParams.get('page') || undefined,
@@ -50,6 +54,7 @@ export async function GET(request: NextRequest) {
         ? parsed.packs.split(',').map((pack) => pack.trim()).filter(Boolean)
         : undefined,
       status: parsed.status,
+      sourceState: parsed.sourceState,
       editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
       search: parsed.search,
       cursor: parsed.cursor,

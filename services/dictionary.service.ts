@@ -1,7 +1,16 @@
-import { createHash } from 'node:crypto';
-import { and, asc, count, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
+import { createHash, randomUUID } from 'node:crypto';
+import { and, asc, count, eq, gt, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { auditLog, lot51StringSources, projectFiles, projects, translations, translationVersions, translationSuggestions } from '@/db/schema';
+import {
+  auditLog,
+  lot51StringSources,
+  projectFiles,
+  projects,
+  sourceImportRuns,
+  translations,
+  translationVersions,
+  translationSuggestions,
+} from '@/db/schema';
 import { DatabaseError, ValidationError } from '@/lib/errors';
 import {
   DEFAULT_LOCALE_NAME,
@@ -36,6 +45,10 @@ type TranslationInsert = typeof translations.$inferInsert;
 export interface DictionaryUploadOptions {
   fallbackLocale?: string;
   fallbackPackTag?: string;
+  importRunId?: string;
+  chunkIndex?: number;
+  totalChunks?: number;
+  mode?: 'merge' | 'merge_mark_missing';
 }
 
 export interface DictionaryUploadRecord {
@@ -66,6 +79,10 @@ export interface DictionaryUploadResult {
   targetInsertedCount: number;
   targetUpdatedCount: number;
   staleMarkedCount: number;
+  missingCount: number;
+  changedCount: number;
+  unchangedCount: number;
+  pendingVectorRefresh: boolean;
   orphanCount: number;
   invalidCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
@@ -230,6 +247,89 @@ function chunkArray<T>(items: T[], chunkSize: number): T[][] {
   return chunks;
 }
 
+function normalizeImportRunId(value?: string): string {
+  return value?.trim() || randomUUID();
+}
+
+function isFinalImportChunk(options: DictionaryUploadOptions): boolean {
+  if (!options.chunkIndex || !options.totalChunks) {
+    return true;
+  }
+
+  return options.chunkIndex >= options.totalChunks;
+}
+
+function shouldMarkMissingSources(options: DictionaryUploadOptions): boolean {
+  if (options.chunkIndex && options.totalChunks && !options.importRunId) {
+    return false;
+  }
+
+  return (options.mode ?? 'merge_mark_missing') === 'merge_mark_missing' && isFinalImportChunk(options);
+}
+
+async function ensureSourceImportRun(input: {
+  id: string;
+  sourceKind: 'dictionary' | 'project';
+  mode?: 'merge' | 'merge_mark_missing';
+  scopeKey: string;
+  receivedCount: number;
+  processedCount: number;
+  summary?: Record<string, unknown>;
+}) {
+  const now = new Date();
+  await db
+    .insert(sourceImportRuns)
+    .values({
+      id: input.id,
+      sourceKind: input.sourceKind,
+      mode: input.mode ?? 'merge_mark_missing',
+      scopeKey: input.scopeKey,
+      receivedCount: input.receivedCount,
+      processedCount: input.processedCount,
+      summary: input.summary ?? {},
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: sourceImportRuns.id,
+      set: {
+        receivedCount: sql`${sourceImportRuns.receivedCount} + ${input.receivedCount}`,
+        processedCount: sql`${sourceImportRuns.processedCount} + ${input.processedCount}`,
+        updatedAt: now,
+      },
+    });
+}
+
+async function updateSourceImportRunSummary(
+  id: string,
+  input: {
+    insertedCount?: number;
+    changedCount?: number;
+    unchangedCount?: number;
+    missingCount?: number;
+    staleTranslationsCount?: number;
+    orphanCount?: number;
+    pendingVectorRefresh?: boolean;
+    summary?: Record<string, unknown>;
+  }
+) {
+  const now = new Date();
+  await db
+    .update(sourceImportRuns)
+    .set({
+      insertedCount: sql`${sourceImportRuns.insertedCount} + ${input.insertedCount ?? 0}`,
+      changedCount: sql`${sourceImportRuns.changedCount} + ${input.changedCount ?? 0}`,
+      unchangedCount: sql`${sourceImportRuns.unchangedCount} + ${input.unchangedCount ?? 0}`,
+      missingCount: sql`${sourceImportRuns.missingCount} + ${input.missingCount ?? 0}`,
+      staleTranslationsCount: sql`${sourceImportRuns.staleTranslationsCount} + ${input.staleTranslationsCount ?? 0}`,
+      orphanCount: sql`${sourceImportRuns.orphanCount} + ${input.orphanCount ?? 0}`,
+      pendingVectorRefresh: input.pendingVectorRefresh ? true : sql`${sourceImportRuns.pendingVectorRefresh}`,
+      summary: input.summary ?? sql`${sourceImportRuns.summary}`,
+      updatedAt: now,
+    })
+    .where(eq(sourceImportRuns.id, id));
+}
+
 type DictionaryCursor = {
   instanceId: string;
   sourceId: string;
@@ -345,7 +445,7 @@ function extractRawItems(payload: unknown, depth = 0): unknown[] | null {
 function parseInputRecord(
   raw: unknown,
   index: number,
-  options: Required<DictionaryUploadOptions>
+  options: Pick<DictionaryUploadOptions, 'fallbackLocale' | 'fallbackPackTag'>
 ): { record?: DictionaryUploadRecord; error?: string } {
   if (!isObject(raw)) {
     return { error: 'Item is not a JSON object.' };
@@ -420,7 +520,11 @@ function dedupeByNaturalKey(records: DictionaryUploadRecord[]): DictionaryUpload
 }
 
 async function markTranslationsStaleForChangedSources(
-  changedRecords: DictionaryUploadRecord[]
+  changedRecords: DictionaryUploadRecord[],
+  options: {
+    reason?: string;
+    auditAction?: string;
+  } = {}
 ): Promise<number> {
   if (changedRecords.length === 0) {
     return 0;
@@ -503,7 +607,7 @@ async function markTranslationsStaleForChangedSources(
           status: 'pending',
           candidateScores: null,
           confidenceScore: null,
-          evaluationReason: 'Source English changed; translation requires review.',
+          evaluationReason: options.reason ?? 'Source English changed; translation requires review.',
           evaluatedAt: null,
           updatedAt: now,
         })
@@ -511,7 +615,7 @@ async function markTranslationsStaleForChangedSources(
 
       await tx.insert(auditLog).values(
         matchingTranslations.map((row) => ({
-          action: 'translation.source_changed',
+          action: options.auditAction ?? 'translation.source_changed',
           entityType: 'translations',
           entityId: row.id,
           details: {
@@ -519,6 +623,7 @@ async function markTranslationsStaleForChangedSources(
             dlcTag: row.dlcTag,
             previousStatus: row.status,
             newStatus: 'pending',
+            reason: options.reason ?? 'Source English changed; translation requires review.',
           },
           performedBy: 'system',
           createdAt: now,
@@ -531,6 +636,64 @@ async function markTranslationsStaleForChangedSources(
   } catch (error) {
     throw new DatabaseError('Failed to mark translations stale after source changes', error);
   }
+}
+
+async function markMissingDictionarySourcesForRun(importRunId: string): Promise<{
+  missingCount: number;
+  staleMarkedCount: number;
+}> {
+  const now = new Date();
+  const scopes = await db
+    .select({
+      pack: lot51StringSources.pack,
+      lang: lot51StringSources.lang,
+    })
+    .from(lot51StringSources)
+    .where(eq(lot51StringSources.lastImportRunId, importRunId))
+    .groupBy(lot51StringSources.pack, lot51StringSources.lang);
+
+  let missingCount = 0;
+  const missingRecords: DictionaryUploadRecord[] = [];
+
+  for (const scope of scopes) {
+    const missingRows = await db
+      .update(lot51StringSources)
+      .set({
+        sourceLifecycle: 'missing',
+        missingSince: now,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(lot51StringSources.pack, scope.pack),
+          eq(lot51StringSources.lang, scope.lang),
+          eq(lot51StringSources.sourceLifecycle, 'active'),
+          or(
+            ne(lot51StringSources.lastImportRunId, importRunId),
+            sql`${lot51StringSources.lastImportRunId} is null`
+          )
+        )
+      )
+      .returning({
+        instanceId: lot51StringSources.instanceId,
+        instanceIdShort: lot51StringSources.instanceIdShort,
+        value: lot51StringSources.value,
+        pack: lot51StringSources.pack,
+        lang: lot51StringSources.lang,
+        contentHash: lot51StringSources.contentHash,
+        sourceHash: lot51StringSources.sourceHash,
+      });
+
+    missingCount += missingRows.length;
+    missingRecords.push(...missingRows);
+  }
+
+  const staleMarkedCount = await markTranslationsStaleForChangedSources(missingRecords, {
+    reason: 'Source English is missing from the latest upload; translation requires review before reuse.',
+    auditAction: 'translation.source_missing',
+  });
+
+  return { missingCount, staleMarkedCount };
 }
 
 function buildDictionaryWhereClause(input: DictionarySearchOptions) {
@@ -624,14 +787,21 @@ export function parseDictionaryUploadPayload(
   };
 }
 
-export async function upsertDictionaryRecords(records: DictionaryUploadRecord[]): Promise<{
+export async function upsertDictionaryRecords(
+  records: DictionaryUploadRecord[],
+  options: DictionaryUploadOptions = {}
+): Promise<{
   insertedCount: number;
   updatedCount: number;
   sourceInsertedCount: number;
   sourceUpdatedCount: number;
+  changedCount: number;
+  unchangedCount: number;
+  missingCount: number;
   targetInsertedCount: number;
   targetUpdatedCount: number;
   staleMarkedCount: number;
+  pendingVectorRefresh: boolean;
   orphanCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
 }> {
@@ -641,9 +811,13 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
       updatedCount: 0,
       sourceInsertedCount: 0,
       sourceUpdatedCount: 0,
+      changedCount: 0,
+      unchangedCount: 0,
+      missingCount: 0,
       targetInsertedCount: 0,
       targetUpdatedCount: 0,
       staleMarkedCount: 0,
+      pendingVectorRefresh: false,
       orphanCount: 0,
       errorsSample: [],
     };
@@ -651,16 +825,35 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
 
   let sourceInsertedCount = 0;
   let sourceUpdatedCount = 0;
+  let changedCount = 0;
+  let unchangedCount = 0;
+  let missingCount = 0;
   let targetInsertedCount = 0;
   let targetUpdatedCount = 0;
   let staleMarkedCount = 0;
   let orphanCount = 0;
+  let pendingVectorRefresh = false;
   const errorsSample: Array<{ index: number; reason: string }> = [];
   const changedRecords: DictionaryUploadRecord[] = [];
+  const importRunId = normalizeImportRunId(options.importRunId);
 
   try {
     const sourceRecords = records.filter((record) => !isVietnameseLocale(record.lang));
     const targetRecords = records.filter((record) => isVietnameseLocale(record.lang));
+    if (sourceRecords.length > 0) {
+      await ensureSourceImportRun({
+        id: importRunId,
+        sourceKind: 'dictionary',
+        mode: options.mode,
+        scopeKey: 'dictionary:source',
+        receivedCount: sourceRecords.length,
+        processedCount: sourceRecords.length,
+        summary: {
+          chunkIndex: options.chunkIndex ?? null,
+          totalChunks: options.totalChunks ?? null,
+        },
+      });
+    }
     const chunks = chunkArray(sourceRecords, DICTIONARY_UPLOAD_CHUNK_SIZE);
 
     for (const chunk of chunks) {
@@ -689,11 +882,15 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
         if (existing) {
           sourceUpdatedCount += 1;
           if (existing.contentHash !== record.contentHash) {
+            changedCount += 1;
             changedRecords.push(record);
             sourceRowsToIndex.push(record);
+          } else {
+            unchangedCount += 1;
           }
         } else {
           sourceInsertedCount += 1;
+          pendingVectorRefresh = pendingVectorRefresh || shouldVectorIndexDictionaryReferenceLocale(record.lang);
           sourceRowsToIndex.push(record);
         }
 
@@ -706,6 +903,9 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
           contentHash: record.contentHash,
           sourceHash: record.sourceHash,
           lastSeenAt: now,
+          sourceLifecycle: 'active',
+          missingSince: null,
+          lastImportRunId: importRunId,
           updatedAt: now,
           lastSyncRunId: null,
         };
@@ -722,10 +922,17 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
             contentHash: sql`excluded.content_hash`,
             sourceHash: sql`excluded.source_hash`,
             lastSeenAt: sql`excluded.last_seen_at`,
+            sourceLifecycle: 'active',
+            missingSince: null,
+            lastImportRunId: sql`excluded.last_import_run_id`,
             updatedAt: sql`excluded.updated_at`,
             lastSyncRunId: null,
           },
         });
+
+      pendingVectorRefresh =
+        pendingVectorRefresh ||
+        sourceRowsToIndex.some((record) => shouldVectorIndexDictionaryReferenceLocale(record.lang));
 
       if (shouldAutoIndexDictionaryReferencesOnUpload()) {
         const indexKeys = new Set(sourceRowsToIndex.map((record) => `${record.instanceId}|${record.pack}|${record.lang}`));
@@ -764,6 +971,12 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
 
     staleMarkedCount = await markTranslationsStaleForChangedSources(changedRecords);
 
+    if (sourceRecords.length > 0 && shouldMarkMissingSources(options)) {
+      const missing = await markMissingDictionarySourcesForRun(importRunId);
+      missingCount = missing.missingCount;
+      staleMarkedCount += missing.staleMarkedCount;
+    }
+
     if (targetRecords.length > 0) {
       await ensureDefaultWorkspaceAssignment();
       const [vanillaProject] = await db
@@ -795,7 +1008,8 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
             and(
               inArray(lot51StringSources.instanceId, instanceIds),
               inArray(lot51StringSources.pack, packs),
-              inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME))
+              inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME)),
+              eq(lot51StringSources.sourceLifecycle, 'active')
             )
           );
         const sourceByKey = new Map(sourceRows.map((row) => [`${row.instanceId}|${row.pack}`, row]));
@@ -1050,14 +1264,35 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
     const insertedCount = sourceInsertedCount + targetInsertedCount;
     const updatedCount = sourceUpdatedCount + targetUpdatedCount;
 
+    if (sourceRecords.length > 0) {
+      await updateSourceImportRunSummary(importRunId, {
+        insertedCount: sourceInsertedCount,
+        changedCount,
+        unchangedCount,
+        missingCount,
+        staleTranslationsCount: staleMarkedCount,
+        orphanCount,
+        pendingVectorRefresh,
+        summary: {
+          chunkIndex: options.chunkIndex ?? null,
+          totalChunks: options.totalChunks ?? null,
+          finalized: shouldMarkMissingSources(options),
+        },
+      });
+    }
+
     return {
       insertedCount,
       updatedCount,
       sourceInsertedCount,
       sourceUpdatedCount,
+      changedCount,
+      unchangedCount,
+      missingCount,
       targetInsertedCount,
       targetUpdatedCount,
       staleMarkedCount,
+      pendingVectorRefresh,
       orphanCount,
       errorsSample,
     };
@@ -1076,7 +1311,7 @@ export async function ingestDictionaryPayload(
     throw new ValidationError(parsed.errorsSample[0]?.reason ?? 'Invalid upload payload.');
   }
 
-  const upsert = await upsertDictionaryRecords(parsed.records);
+  const upsert = await upsertDictionaryRecords(parsed.records, options);
 
   return {
     receivedCount: parsed.receivedCount,
@@ -1085,9 +1320,13 @@ export async function ingestDictionaryPayload(
     updatedCount: upsert.updatedCount,
     sourceInsertedCount: upsert.sourceInsertedCount,
     sourceUpdatedCount: upsert.sourceUpdatedCount,
+    changedCount: upsert.changedCount,
+    unchangedCount: upsert.unchangedCount,
+    missingCount: upsert.missingCount,
     targetInsertedCount: upsert.targetInsertedCount,
     targetUpdatedCount: upsert.targetUpdatedCount,
     staleMarkedCount: upsert.staleMarkedCount,
+    pendingVectorRefresh: upsert.pendingVectorRefresh,
     orphanCount: upsert.orphanCount,
     invalidCount: parsed.invalidCount + upsert.errorsSample.length,
     errorsSample: [...parsed.errorsSample, ...upsert.errorsSample].slice(0, 20),
@@ -1117,9 +1356,13 @@ function buildLocaleSpecificUploadResult(
     updatedCount: upsert.updatedCount,
     sourceInsertedCount: upsert.sourceInsertedCount,
     sourceUpdatedCount: upsert.sourceUpdatedCount,
+    changedCount: upsert.changedCount,
+    unchangedCount: upsert.unchangedCount,
+    missingCount: upsert.missingCount,
     targetInsertedCount: upsert.targetInsertedCount,
     targetUpdatedCount: upsert.targetUpdatedCount,
     staleMarkedCount: upsert.staleMarkedCount,
+    pendingVectorRefresh: upsert.pendingVectorRefresh,
     orphanCount: upsert.orphanCount,
     invalidCount: parsed.invalidCount + rejectedCount + upsert.errorsSample.length,
     errorsSample: [...parsed.errorsSample, ...rejectedSamples, ...upsert.errorsSample].slice(0, 20),
@@ -1137,7 +1380,7 @@ export async function ingestSourceDictionaryPayload(
   }
 
   const sourceRecords = parsed.records.filter((record) => !isVietnameseLocale(record.lang));
-  const upsert = await upsertDictionaryRecords(sourceRecords);
+  const upsert = await upsertDictionaryRecords(sourceRecords, options);
 
   return buildLocaleSpecificUploadResult(
     parsed,
@@ -1158,7 +1401,7 @@ export async function ingestTranslationDictionaryPayload(
   }
 
   const targetRecords = parsed.records.filter((record) => isVietnameseLocale(record.lang));
-  const upsert = await upsertDictionaryRecords(targetRecords);
+  const upsert = await upsertDictionaryRecords(targetRecords, options);
 
   return buildLocaleSpecificUploadResult(
     parsed,
@@ -1411,7 +1654,8 @@ export async function ingestSimpleVietnameseTranslations(
       .where(
         and(
           inArray(lot51StringSources.instanceId, instanceIds),
-          inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME))
+          inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME)),
+          eq(lot51StringSources.sourceLifecycle, 'active')
         )
       );
     const canonicalSourceRows = dedupeEnglishSourceRows(sourceRows);

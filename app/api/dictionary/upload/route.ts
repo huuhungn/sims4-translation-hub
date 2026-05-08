@@ -26,6 +26,8 @@ const jsonChunkEnvelopeSchema = z.object({
   rows: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_ROWS_PER_CHUNK),
   chunkIndex: z.number().int().min(1).optional(),
   totalChunks: z.number().int().min(1).optional(),
+  importRunId: z.string().uuid().optional(),
+  mode: z.enum(['merge', 'merge_mark_missing']).optional().default('merge_mark_missing'),
 });
 
 function zodIssues(error: z.ZodError) {
@@ -83,6 +85,8 @@ function parseJsonChunk(body: unknown) {
     payload,
     chunkIndex: parsed.data.chunkIndex,
     totalChunks: parsed.data.totalChunks,
+    importRunId: parsed.data.importRunId,
+    mode: parsed.data.mode,
   };
 }
 
@@ -164,6 +168,8 @@ export async function POST(request: Request) {
     let fallbackPackTag: string | undefined;
     let chunkIndex: number | undefined;
     let totalChunks: number | undefined;
+    let importRunId: string | undefined;
+    let mode: 'merge' | 'merge_mark_missing' | undefined;
     const isJsonChunk = contentType.includes('application/json');
 
     if (isJsonChunk) {
@@ -177,6 +183,8 @@ export async function POST(request: Request) {
       payload = parsed.payload;
       chunkIndex = parsed.chunkIndex;
       totalChunks = parsed.totalChunks;
+      importRunId = parsed.importRunId;
+      mode = parsed.mode;
     } else if (contentType.includes('multipart/form-data')) {
       const parsed = await parseMultipartUpload(request);
       payload = parsed.payload;
@@ -189,6 +197,10 @@ export async function POST(request: Request) {
     const result = await ingestDictionaryPayload(payload, {
       fallbackLocale,
       fallbackPackTag,
+      importRunId,
+      chunkIndex,
+      totalChunks,
+      mode,
     });
     return NextResponse.json({
       success: true,

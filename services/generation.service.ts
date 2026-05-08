@@ -1,9 +1,8 @@
 import { getChatModel } from './ollama.service';
-import { getTranslationContext } from './context.service';
 import { getActivePrompts } from './prompt.service';
-import { formatGlossaryForPrompt, getGlossaryMatchesForText } from './glossary.service';
-import { buildPronounAdvisoryContext } from './pronoun.service';
 import { renderFallbackPromptTemplate } from '@/lib/prompt-defaults';
+import { aiContextPackToPromptValues, buildAiContextPack } from './ai-context-pack.service';
+import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
 import type { TranslationForEvaluation } from './translation.service';
 
 function extractTextContent(content: unknown): string {
@@ -29,26 +28,34 @@ function extractTextContent(content: unknown): string {
 }
 
 export async function generateFallbackTranslation(translation: TranslationForEvaluation): Promise<string> {
-  const contextDocs = await getTranslationContext(translation.englishText, 5);
-  const contextText = contextDocs.map((entry) => `- ${entry.englishText}`).join('\n') || 'None';
-  const glossaryMatches = await getGlossaryMatchesForText(translation.projectId, translation.englishText);
-  const glossaryText = formatGlossaryForPrompt(glossaryMatches);
-  const pronounContext = await buildPronounAdvisoryContext(translation.englishText);
+  const contextPack = await buildAiContextPack(translation, {
+    action: 'generation',
+    persistTrace: true,
+  });
+
+  if (contextPack.approvedMemoryMatches.length > 0 && contextPack.approvedMemoryMatches[0].distance < 0.01) {
+    console.log(`[GenerationService] Exact approved-memory vector match found for translation ${translation.id}. Reusing approved Vietnamese memory.`);
+    return enforceGeneratedProtectedSyntax(
+      translation.englishText,
+      contextPack.approvedMemoryMatches[0].vietnameseText,
+      translation.id
+    );
+  }
+
   const prompts = await getActivePrompts();
   const llm = await getChatModel();
 
   const renderedPrompt = renderFallbackPromptTemplate(prompts.fallbackPrompt, {
-    englishText: translation.englishText,
-    contextText,
-    glossaryText,
-    pronounContext,
+    ...aiContextPackToPromptValues(translation, contextPack),
   });
 
   const guardedPrompt = `${renderedPrompt}
 
 Context usage rule:
 - Only use Context Matches if highly relevant.
-- If context is unrelated, sparse, or unclear, ignore it and translate naturally.`.trim();
+- If context is unrelated, sparse, or unclear, ignore it and translate naturally.
+- Before returning, verify every protected syntax item from the source appears exactly in the translation.
+- Never replace the Sims § symbol with ?, S, $, or another symbol.`.trim();
 
   const response = await llm.invoke(guardedPrompt);
   const text = extractTextContent(response.content);
@@ -57,5 +64,30 @@ Context usage rule:
     throw new Error(`Fallback generation returned an empty response for translation ${translation.id}.`);
   }
 
-  return text;
+  return enforceGeneratedProtectedSyntax(translation.englishText, text, translation.id);
+}
+
+function enforceGeneratedProtectedSyntax(sourceText: string, generatedText: string, translationId?: number): string {
+  const repaired = repairGeneratedProtectedSyntax(sourceText, generatedText);
+
+  if (repaired.changed) {
+    console.warn(
+      `[GenerationService] Repaired protected syntax in generated translation ${translationId ?? 'unknown'}.`
+    );
+  }
+
+  if (!repaired.comparison.matches) {
+    throw new Error(
+      [
+        `Generated translation changed protected Sims 4 syntax for translation ${translationId ?? 'unknown'}.`,
+        repaired.comparison.missing.length > 0 ? `Missing: ${repaired.comparison.missing.join(', ')}` : '',
+        repaired.comparison.unexpected.length > 0 ? `Unexpected: ${repaired.comparison.unexpected.join(', ')}` : '',
+        repaired.comparison.sourceLineBreaks !== repaired.comparison.candidateLineBreaks
+          ? `Line breaks changed: expected ${repaired.comparison.sourceLineBreaks}, got ${repaired.comparison.candidateLineBreaks}.`
+          : '',
+      ].filter(Boolean).join(' ')
+    );
+  }
+
+  return repaired.text;
 }

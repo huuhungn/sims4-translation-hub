@@ -1,12 +1,48 @@
 import { useEffect, useState } from 'react';
-import type { TranslationSuggestionSource } from '@/types';
+import type { CandidateScore, TranslationSuggestionSourceExtended } from '@/types';
+import type { TranslationSuggestionStatus } from '@/types';
 
 export interface WorkspaceSuggestionHook {
   id: number;
+  rawId?: number;
+  optionKey?: string;
+  kind?: 'suggestion' | 'history';
   translationId: number;
   suggestedText: string;
-  source: TranslationSuggestionSource;
+  text?: string;
+  source: TranslationSuggestionSourceExtended;
+  sourceLabel?: string;
+  status: TranslationSuggestionStatus;
+  errorMessage: string | null;
+  completedAt: string | null;
+  createdBy: string;
   createdAt: string;
+  updatedAt: string;
+  version?: number | null;
+  editedBy?: string | null;
+  editSource?: string | null;
+  score?: number | null;
+  scorePercent?: number | null;
+  scoreReasoning?: string | null;
+  scoreRank?: number | null;
+  isRecommended?: boolean;
+  rubric?: CandidateScore['rubric'];
+  riskFlags?: CandidateScore['riskFlags'];
+  languageStatus?: CandidateScore['languageStatus'];
+  formatStatus?: CandidateScore['formatStatus'];
+  autoApproveEligible?: boolean;
+  autoApproveBlockedReason?: string | null;
+  evaluationVersion?: string;
+  promptHash?: string | null;
+  modelName?: string | null;
+  contextPackHash?: string | null;
+  evaluatedAt?: string | null;
+  isScoreStale?: boolean;
+  ragTrustLevel?: CandidateScore['ragTrustLevel'];
+  ragEvidenceSummary?: string;
+  evidenceWarnings?: string[];
+  rerankUsed?: boolean;
+  retrievalVersion?: string;
 }
 
 type WorkspaceSuggestionListResponse = {

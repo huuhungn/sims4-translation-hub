@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS "uq_translation_suggestions_unique_source_text";

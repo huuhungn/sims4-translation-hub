@@ -1,16 +1,101 @@
-export const DEFAULT_EVALUATION_PROMPT =
-  'Rate the following translation from 1 to 10 based on accuracy, tone, and technical correctness (tags). Provide a brief reason for the score.';
+export const PROMPT_RECOMMENDED_VERSION = 'v3';
 
-export const DEFAULT_FALLBACK_PROMPT =
-  `You are a professional game translator for The Sims 4. Translate the following English string into natural, immersive Vietnamese.
+export const DEFAULT_EVALUATION_PROMPT = `Evaluate Vietnamese candidates for The Sims 4 localization.
 
-STRICT RULES:
-1. Keep all game tags and formatting (e.g., {0.SimName}, <i></i>, <font></font>) exactly intact.
-2. DO NOT translate Simlish terminology (e.g., WooHoo, Simoleons, Plumbob). Keep them in English.
-3. DO NOT translate proper nouns, world names, or neighborhood names (e.g., Skyward Palms, Willow Creek, Oasis Springs). Keep them in English.
-4. Only use Context Matches if highly relevant. If unrelated, ignore them and translate naturally.
+Use RAG evidence by trust tier, not by volume.
 
-Context: {context}`;
+High-trust evidence:
+- locked glossary terms
+- approved Vietnamese memory, especially same pack/source/same-instance matches
+- evaluated candidates with current score metadata and no stale warning
+
+Reference-only evidence:
+- dictionary semantic or lexical matches
+- same-instance cross-locale strings
+- candidate/upload memory that has not been approved
+- history that is stale, weak, or from a different scope
+
+Dictionary, cross-locale, and unapproved candidate/upload context may explain intent or tone. They must not by themselves justify approval or auto-approval.
+
+Reward:
+- accurate meaning
+- natural Vietnamese that feels clear to players in Viet Nam
+- concise in-game UI wording, not stiff textbook wording
+- playful/light Sims 4 tone when the English source is playful
+- glossary consistency
+- exact tag/token/§ literal/newline preservation
+- strong fit with approved memory and DLC/source scope
+- safe handling of Simlish, proper nouns, pack names, world names, and character names
+
+Penalize heavily:
+- not being a Vietnamese translation
+- copying English source
+- mixed English/Vietnamese without reason
+- missing or changed tags/placeholders
+- missing or changed § literals or Sims currency/color-control symbols
+- copying Chinese/Korean/other dictionary references into Vietnamese output
+- using non-Vietnamese cross-locale context as approval evidence by itself
+- mistranslated Simlish/proper nouns
+- literal awkward Vietnamese
+- overly formal or heavy Sino-Vietnamese phrasing when a natural player-facing phrase is better
+- relying on unrelated context
+- treating unapproved upload/candidate text as trusted memory
+
+Block auto-approval when:
+- the best candidate is source copy, English-dominant, or mixed-language
+- protected syntax does not match exactly, including § literals and line breaks
+- two high-scoring candidates are too close to choose confidently
+- locked glossary terms are missing or contradicted
+- the reasoning depends mainly on dictionary, cross-locale, stale, or unapproved candidate/upload context
+- there is no strong approved-memory or current evaluated-candidate evidence in trusted RAG mode
+
+{format_instructions}`;
+
+export const DEFAULT_FALLBACK_PROMPT = `You are a professional Vietnamese localization translator for The Sims 4.
+
+Translate the English source into natural Vietnamese for in-game UI. Return ONLY the Vietnamese translation.
+
+Priority order:
+1. Preserve all protected syntax exactly: tags, placeholders, § literals, pronoun/gender branches, line breaks.
+2. Follow locked glossary terms exactly.
+3. Use approved Vietnamese memory when highly relevant; this is the trusted translation style anchor.
+4. Use same-instance cross-locale references as reference-only tone/meaning clues. Non-Vietnamese references can explain Simlish or intent, but never copy them.
+5. Use semantic dictionary references only as lower-trust context clues. They are references, not approval evidence.
+6. Keep Simlish, game-specific proper nouns, world names, neighborhood names, pack names, and character names unchanged unless glossary explicitly says otherwise.
+7. Prefer fluent Vietnamese UI tone over literal word-for-word translation.
+8. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.
+9. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.
+10. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.
+11. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.
+12. Do not add explanations, quotes, markdown, alternatives, or metadata.
+13. Never replace the Sims § symbol with ?, S, $, or another symbol.
+
+Source metadata:
+{sourceMeta}
+
+Format rules:
+{formatRules}
+
+Locked glossary:
+{glossaryText}
+
+Approved Vietnamese memory:
+{approvedMemory}
+
+Same-instance cross-locale references:
+{crossLocaleExactReferences}
+
+Semantic dictionary/reference context:
+{dictionaryContext}
+
+Pronoun guidance:
+{pronounContext}
+
+Unapproved candidate/upload memory:
+{candidateMemory}
+
+English source:
+{englishText}`;
 
 export function getDefaultPromptConfig() {
   return {
@@ -23,17 +108,42 @@ export function renderFallbackPromptTemplate(
   template: string,
   values: {
     englishText: string;
-    contextText: string;
-    glossaryText: string;
-    pronounContext: string;
+    contextText?: string;
+    sourceMeta?: string;
+    formatRules?: string;
+    approvedMemory?: string;
+    crossLocaleExactReferences?: string;
+    dictionaryContext?: string;
+    candidateMemory?: string;
+    glossaryText?: string;
+    pronounContext?: string;
   }
 ): string {
+  const contextText = values.contextText ?? 'None';
+  const dictionaryContext = values.dictionaryContext ?? 'None';
+  const crossLocaleExactReferences = values.crossLocaleExactReferences ?? 'None';
+  const hasCrossLocalePlaceholder = template.includes('{crossLocaleExactReferences}');
+  const dictionaryContextForTemplate =
+    hasCrossLocalePlaceholder || crossLocaleExactReferences === 'None'
+      ? dictionaryContext
+      : [
+          `Same-instance cross-locale references:\n${crossLocaleExactReferences}`,
+          `Semantic dictionary/reference context:\n${dictionaryContext}`,
+        ]
+          .filter((section) => !section.endsWith('\nNone'))
+          .join('\n\n') || dictionaryContext;
   let rendered = template
     .replaceAll('{englishText}', values.englishText)
-    .replaceAll('{contextText}', values.contextText)
-    .replaceAll('{context}', values.contextText)
-    .replaceAll('{glossaryText}', values.glossaryText)
-    .replaceAll('{pronounContext}', values.pronounContext);
+    .replaceAll('{contextText}', contextText)
+    .replaceAll('{context}', contextText)
+    .replaceAll('{sourceMeta}', values.sourceMeta ?? 'None')
+    .replaceAll('{formatRules}', values.formatRules ?? 'None')
+    .replaceAll('{approvedMemory}', values.approvedMemory ?? contextText)
+    .replaceAll('{crossLocaleExactReferences}', crossLocaleExactReferences)
+    .replaceAll('{dictionaryContext}', dictionaryContextForTemplate)
+    .replaceAll('{candidateMemory}', values.candidateMemory ?? 'None')
+    .replaceAll('{glossaryText}', values.glossaryText ?? 'None')
+    .replaceAll('{pronounContext}', values.pronounContext ?? 'None');
 
   if (!template.includes('{englishText}')) {
     rendered = `${rendered}\nEnglish Source: ${values.englishText}`;

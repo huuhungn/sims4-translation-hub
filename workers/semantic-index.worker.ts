@@ -1,6 +1,11 @@
 import { Job, Worker } from 'bullmq';
 import { getRedisConnection, SEMANTIC_INDEX_QUEUE_NAME, type SemanticIndexJobData } from '@/lib/queue';
 import {
+  assertJobNotCancelled,
+  clearJobCancellation,
+  isJobCancellationError,
+} from '@/lib/job-cancellation';
+import {
   removeSemanticMemoryByTranslationId,
   syncSemanticMemoryForTranslation,
 } from '@/services/semantic-memory.service';
@@ -9,16 +14,31 @@ export const semanticIndexWorker = new Worker<SemanticIndexJobData>(
   SEMANTIC_INDEX_QUEUE_NAME,
   async (job: Job<SemanticIndexJobData>) => {
     const { translationId, action } = job.data;
+    const jobId = String(job.id ?? '');
 
     console.log(`[SemanticWorker] Processing ${action} job ${job.id} for translation ${translationId}...`);
 
-    if (action === 'remove') {
-      await removeSemanticMemoryByTranslationId(translationId);
-      return { translationId, action: 'removed' };
-    }
+    try {
+      await assertJobNotCancelled(SEMANTIC_INDEX_QUEUE_NAME, jobId);
+      await job.updateProgress({ stage: 'running', translationId, action });
 
-    const result = await syncSemanticMemoryForTranslation(translationId);
-    return { translationId, action: result.action };
+      if (action === 'remove') {
+        await removeSemanticMemoryByTranslationId(translationId);
+        await clearJobCancellation(SEMANTIC_INDEX_QUEUE_NAME, jobId);
+        return { translationId, action: 'removed' };
+      }
+
+      const result = await syncSemanticMemoryForTranslation(translationId);
+      await clearJobCancellation(SEMANTIC_INDEX_QUEUE_NAME, jobId);
+      return { translationId, action: result.action };
+    } catch (error) {
+      if (isJobCancellationError(error)) {
+        job.discard();
+        await clearJobCancellation(SEMANTIC_INDEX_QUEUE_NAME, jobId);
+      }
+
+      throw error;
+    }
   },
   {
     connection: getRedisConnection(),

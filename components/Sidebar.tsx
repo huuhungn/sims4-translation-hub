@@ -12,6 +12,9 @@ import {
   UploadCloud,
   FolderKanban,
   BrainCircuit,
+  PackageOpen,
+  ArrowRightLeft,
+  ListChecks,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -24,34 +27,37 @@ export function Sidebar() {
   const navItems = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Workspace', href: '/workspace', icon: CheckSquare },
+    { name: 'AI Tasks', href: '/ai-tasks', icon: ListChecks },
     { name: 'Projects', href: '/projects', icon: FolderKanban },
     { name: 'Dictionary', href: '/dictionary', icon: Database },
+    { name: 'Packs', href: '/packs', icon: PackageOpen },
     { name: 'Memory', href: '/memory', icon: BrainCircuit },
     { name: 'Glossary', href: '/glossary', icon: Languages },
     { name: 'Upload CSV', href: '/upload', icon: UploadCloud },
+    { name: 'Converter', href: '/converter', icon: ArrowRightLeft },
     { name: 'Prompt Settings', href: '/prompts', icon: BotMessageSquare },
   ];
 
   return (
     <aside
       className={cn(
-        'relative z-20 flex h-screen shrink-0 flex-col border-r border-zinc-800 bg-zinc-950 text-zinc-300 shadow-2xl transition-all duration-300',
+        'relative z-20 flex h-screen shrink-0 flex-col border-r border-sidebar-foreground/15 bg-sidebar text-sidebar-foreground shadow-xl transition-all duration-300',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
       <div
         className={cn(
-          'flex h-16 items-center border-b border-zinc-800/60',
+          'flex h-16 items-center border-b border-sidebar-foreground/15',
           isCollapsed ? 'justify-center px-2' : 'px-5'
         )}
       >
         <div className={cn('flex items-center', isCollapsed ? 'justify-center' : 'gap-3')}>
-          <div className="bg-gradient-to-tr from-blue-600 to-indigo-500 p-2 rounded-xl shadow-[0_0_15px_rgba(37,99,235,0.4)]">
+          <div className="rounded-xl border border-white/15 bg-sims-plumbob p-2 shadow-sm shadow-emerald-950/20">
             <Languages className="h-5 w-5 text-white" />
           </div>
           <h1
             className={cn(
-              'text-sm font-bold tracking-widest text-zinc-100 uppercase transition-all duration-300',
+              'text-sm font-bold tracking-widest text-sidebar-foreground uppercase transition-all duration-300',
               isCollapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
@@ -70,17 +76,17 @@ export function Sidebar() {
               title={isCollapsed ? item.name : undefined}
               aria-label={item.name}
               className={cn(
-                'group flex rounded-lg py-2.5 text-sm font-semibold transition-all duration-200',
+                'group flex min-h-11 items-center rounded-lg py-2.5 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
                 isCollapsed ? 'justify-center px-2' : 'items-center gap-3 px-3',
                 isActive
-                  ? 'bg-blue-600/15 text-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] border border-blue-500/20'
-                  : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 border border-transparent'
+                  ? 'border border-white/20 bg-white/14 text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]'
+                  : 'border border-transparent text-sidebar-foreground/72 hover:bg-white/10 hover:text-white'
               )}
             >
               <item.icon
                 className={cn(
                   'h-[18px] w-[18px] shrink-0 transition-colors duration-200',
-                  isActive ? 'text-blue-500' : 'text-zinc-500 group-hover:text-zinc-300'
+                  isActive ? 'text-sims-plumbob' : 'text-sidebar-foreground/55 group-hover:text-sidebar-foreground'
                 )}
               />
               <span
@@ -96,15 +102,15 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="border-t border-zinc-800/60 p-3">
+      <div className="space-y-2 border-t border-sidebar-foreground/15 p-3">
         <div
           className={cn(
-            'flex items-center rounded-xl border border-transparent p-2.5 transition-all duration-200 hover:border-zinc-800 hover:bg-zinc-900',
+            'flex items-center rounded-xl border border-transparent p-2.5 transition-all duration-200 hover:border-white/15 hover:bg-white/10',
             isCollapsed ? 'justify-center' : 'gap-3'
           )}
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-600 bg-gradient-to-br from-zinc-700 to-zinc-800 shadow-inner">
-            <span className="text-[11px] font-black text-zinc-300 tracking-wider">AD</span>
+          <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-white/12 shadow-inner">
+            <span className="text-[11px] font-black tracking-wider text-sidebar-foreground">AD</span>
           </div>
           <div
             className={cn(
@@ -112,8 +118,8 @@ export function Sidebar() {
               isCollapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
-            <span className="text-sm font-bold text-zinc-200">Administrator</span>
-            <span className="text-xs font-medium text-zinc-500">System Admin</span>
+            <span className="text-sm font-bold text-sidebar-foreground">Administrator</span>
+            <span className="text-xs font-medium text-sidebar-foreground/62">System Admin</span>
           </div>
         </div>
 
@@ -121,7 +127,7 @@ export function Sidebar() {
           type="button"
           onClick={() => setIsCollapsed((current) => !current)}
           className={cn(
-            'mt-3 inline-flex w-full items-center rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs font-semibold text-zinc-300 transition-all duration-200 hover:border-zinc-700 hover:text-zinc-100',
+            'inline-flex min-h-11 w-full items-center rounded-xl border border-white/15 bg-white/8 px-3 py-2 text-xs font-semibold text-sidebar-foreground/78 transition-all duration-200 hover:border-white/25 hover:bg-white/12 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
             isCollapsed ? 'justify-center' : 'justify-between'
           )}
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}

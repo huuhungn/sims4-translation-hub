@@ -27,9 +27,9 @@ export function AdminDataTable<T>(props: {
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-zinc-800 text-sm">
-        <thead className="bg-zinc-950/80 text-left text-xs uppercase tracking-[0.18em] text-zinc-500">
+    <div className="overflow-x-auto rounded-xl border border-border">
+      <table className="min-w-[760px] w-full divide-y divide-border text-sm">
+        <thead className="bg-muted/50 text-left text-xs uppercase tracking-[0.18em] text-muted-foreground">
           <tr>
             {props.columns.map((column) => (
               <th key={column.key} className={column.className ?? 'px-5 py-4'}>
@@ -38,9 +38,9 @@ export function AdminDataTable<T>(props: {
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-800">
+        <tbody className="divide-y divide-border">
           {props.rows.map((row) => (
-            <tr key={props.getRowKey(row)} className="bg-zinc-900/40 align-top">
+            <tr key={props.getRowKey(row)} className="bg-card/40 align-top transition-colors hover:bg-accent/50">
               {props.columns.map((column) => (
                 <td key={column.key} className={column.className ?? 'px-5 py-4'}>
                   {column.render(row)}

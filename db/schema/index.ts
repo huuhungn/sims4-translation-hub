@@ -23,6 +23,9 @@ export type { TranslationContext, NewTranslationContext } from './contexts';
 export { dlcCatalog } from './dlcCatalog';
 export type { DlcCatalogEntry, NewDlcCatalogEntry } from './dlcCatalog';
 
+export { simsPacks, simsPackTypeEnum } from './simsPacks';
+export type { SimsPack, NewSimsPack, SimsPackType } from './simsPacks';
+
 export { translationContextRules } from './translationContextRules';
 export type { TranslationContextRule, NewTranslationContextRule } from './translationContextRules';
 
@@ -31,6 +34,42 @@ export type {
   SemanticTranslationMemoryEntry,
   NewSemanticTranslationMemoryEntry,
 } from './semanticTranslationMemory';
+
+export { dictionaryReferenceEmbeddings } from './dictionaryReferenceEmbeddings';
+export type {
+  DictionaryReferenceEmbedding,
+  NewDictionaryReferenceEmbedding,
+} from './dictionaryReferenceEmbeddings';
+
+export { dictionaryReferenceIndexRuns } from './dictionaryReferenceIndexRuns';
+export type {
+  DictionaryReferenceIndexRun,
+  NewDictionaryReferenceIndexRun,
+} from './dictionaryReferenceIndexRuns';
+
+export { dictionaryReferenceIndexFailures } from './dictionaryReferenceIndexFailures';
+export type {
+  DictionaryReferenceIndexFailure,
+  NewDictionaryReferenceIndexFailure,
+} from './dictionaryReferenceIndexFailures';
+
+export { ragRetrievalTraces } from './ragRetrievalTraces';
+export type {
+  RagRetrievalTrace,
+  NewRagRetrievalTrace,
+} from './ragRetrievalTraces';
+
+export { ragEvaluationCases } from './ragEvaluationCases';
+export type {
+  RagEvaluationCase,
+  NewRagEvaluationCase,
+} from './ragEvaluationCases';
+
+export { ragEvaluationRuns } from './ragEvaluationRuns';
+export type {
+  RagEvaluationRun,
+  NewRagEvaluationRun,
+} from './ragEvaluationRuns';
 
 export {
   lot51SyncRuns,
@@ -57,3 +96,6 @@ export type { AuditLogEntry, NewAuditLogEntry } from './audit';
 
 export { promptTemplates } from './prompts';
 export type { PromptTemplateRow, NewPromptTemplate } from './prompts';
+
+export { simsUnmappedDlcs } from './simsUnmappedDlcs';
+export type { SimsUnmappedDlc, NewSimsUnmappedDlc } from './simsUnmappedDlcs';

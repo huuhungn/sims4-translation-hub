@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listTranslationsForBatchTranslation } from '@/services/translation.service';
 import { AppError, DatabaseError } from '@/lib/errors';
-import { collectTranslationIdsFromJob } from '@/lib/workspace-queue-utils';
+import { collectTranslationIdsFromJob, getBatchTranslateJobId } from '@/lib/workspace-queue-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
           'batch-translate',
           { translationIds: chunk },
           {
-            jobId: `batch-translate:chunk:${Date.now()}:${index}:${chunk.join('-')}`,
+            jobId: getBatchTranslateJobId(index, chunk),
           }
         );
       } catch (error) {

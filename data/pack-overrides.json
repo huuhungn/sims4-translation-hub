@@ -1,0 +1,142 @@
+[
+  {
+    "packCode": "BASE_GAME",
+    "name": "The Sims™ 4",
+    "releaseDate": "2014-09-02",
+    "steamAppId": 1222670,
+    "packType": "base_game",
+    "themeColor": "#22C55E"
+  },
+  {
+    "packCode": "FP01",
+    "name": "The Sims™ 4 Holiday Celebration Pack",
+    "steamAppId": 1235764,
+    "packType": "extra_content",
+    "themeColor": "#14B8A6"
+  },
+  {
+    "packCode": "EC01",
+    "name": "The Sims™ 4 Life of the Party",
+    "steamAppId": 1271133,
+    "releaseDate": "2014-09-02",
+    "packType": "extra_content",
+    "themeColor": "#14B8A6",
+    "headerImage": "https://sims4.crinrict.com/wp-content/uploads/2014/11/Life-of-the-Party.jpg",
+    "description": "Life of the Party is a Digital Deluxe bonus content pack that includes exclusive party-themed items, a Flaming Tiki bar, and the laser light show."
+  },
+  {
+    "packCode": "EC02",
+    "name": "The Sims™ 4 Up All Night",
+    "steamAppId": 1271131,
+    "releaseDate": "2014-09-02",
+    "packType": "extra_content",
+    "themeColor": "#14B8A6",
+    "headerImage": "https://sims4.crinrict.com/wp-content/uploads/2014/11/Up-all-night.jpg",
+    "description": "Up All Night is a Digital Deluxe bonus content pack that includes exclusive party items and nightlife fun objects."
+  },
+  {
+    "packCode": "EC03",
+    "name": "The Sims™ 4 Awesome Animal Hats",
+    "steamAppId": 1271132,
+    "releaseDate": "2014-09-02",
+    "packType": "extra_content",
+    "themeColor": "#14B8A6",
+    "headerImage": "https://sims4.crinrict.com/wp-content/uploads/2014/11/Animal-Hats3.jpg",
+    "description": "Awesome Animal Hats is a Digital Deluxe bonus content pack that adds fun animal-themed headwear for your Sims."
+  },
+  {
+    "packCode": "EC04",
+    "name": "The Sims™ 4 Bikini Bottom Bundle - Conch Street Aquarium and The Flying Dutchman's Jungle Gym",
+    "steamAppId": 3842030,
+    "releaseDate": "2025-12-04",
+    "packType": "extra_content",
+    "themeColor": "#14B8A6",
+    "customStoreUrl": "https://www.ea.com/games/the-sims/the-sims-4/buy/addon/the-sims-4-bikini-bottom-bundle",
+    "description": "Exclusive bundle items: Conch Street Aquarium and The Flying Dutchman's Jungle Gym, part of The Sims 4 Bikini Bottom Bundle featuring SpongeBob-themed content."
+  },
+  {
+    "packCode": "EC05",
+    "name": "The Sims™ 4 Bikini Bottom Bundle - Goofy Goober Guitar",
+    "steamAppId": 3844540,
+    "releaseDate": "2025-12-04",
+    "packType": "extra_content",
+    "themeColor": "#14B8A6",
+    "customStoreUrl": "https://www.ea.com/games/the-sims/the-sims-4/buy/addon/the-sims-4-bikini-bottom-bundle",
+    "description": "Exclusive bundle item: The Goofy Goober Guitar, part of The Sims 4 Bikini Bottom Bundle featuring SpongeBob-themed content."
+  },
+  {
+    "packCode": "SP15",
+    "steamAppId": 1235755,
+    "name": "The Sims™ 4 Moschino Stuff"
+  },
+  {
+    "packCode": "SP16",
+    "steamAppId": 1235766,
+    "name": "The Sims™ 4 Tiny Living Stuff"
+  },
+  {
+    "packCode": "SP31",
+    "steamAppId": 1621476,
+    "name": "The Sims™ 4 Décor to the Max Kit"
+  },
+  {
+    "packCode": "SP68",
+    "steamAppId": 3602410,
+    "name": "The Sims™ 4 SpongeBob's House Kit"
+  },
+  {
+    "packCode": "SP70",
+    "steamAppId": 3602110,
+    "name": "The Sims™ 4 SpongeBob Kid's Room Kit"
+  },
+  {
+    "packCode": "SP73",
+    "steamAppId": 3765160,
+    "name": "The Sims™ 4 Modern Retreat Kit"
+  },
+  {
+    "packCode": "SP74",
+    "steamAppId": 3765170,
+    "name": "The Sims™ 4 Garden to Table Kit"
+  },
+  {
+    "packCode": "SP75",
+    "steamAppId": 3765180,
+    "name": "The Sims™ 4 Wonderland Playroom Kit"
+  },
+  {
+    "packCode": "SP76",
+    "steamAppId": 3765190,
+    "name": "The Sims™ 4 Silver Screen Style Kit"
+  },
+  {
+    "packCode": "SP77",
+    "steamAppId": 3765200,
+    "name": "The Sims™ 4 Tea Time Solarium Kit"
+  },
+  {
+    "packCode": "SP81",
+    "steamAppId": 3985830,
+    "name": "The Sims™ 4 Prairie Dreams"
+  },
+  {
+    "packCode": "SP82",
+    "steamAppId": 3986850,
+    "name": "The Sims™ 4 Yard Charm Kit"
+  },
+  {
+    "packCode": "GP11",
+    "steamAppId": 1621460,
+    "name": "The Sims™ 4 My Wedding Stories Game Pack"
+  },
+  {
+    "packCode": "SP17",
+    "steamAppId": 1368570,
+    "name": "The Sims™ 4 Nifty Knitting Stuff Pack"
+  },
+  {
+    "packCode": "SP21",
+    "steamAppId": 1458154,
+    "name": "The Sims™ 4 Country Kitchen Kit"
+  }
+]

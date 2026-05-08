@@ -1,0 +1,855 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import {
+  CalendarDays,
+  Edit3,
+  ExternalLink,
+  PackageOpen,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+  ImageIcon,
+  X,
+} from 'lucide-react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { cn } from '@/lib/utils';
+import type { SimsPackDto } from '@/services/pack-sync.service';
+import type { SimsPackType } from '@/db/schema';
+
+type SortKey = 'releaseDate' | 'name' | 'packCode' | 'packType';
+type SortDirection = 'asc' | 'desc';
+
+type PacksApiResponse = {
+  success: boolean;
+  data?: {
+    packs: SimsPackDto[];
+    total: number;
+    availableTypes: SimsPackType[];
+  };
+  error?: {
+    message?: string;
+  };
+};
+
+type PackUpdateApiResponse = {
+  success: boolean;
+  data?: SimsPackDto;
+  error?: {
+    message?: string;
+  };
+};
+
+type PackDeleteApiResponse = {
+  success: boolean;
+  data?: {
+    deletedId?: number;
+    deletedCount?: number;
+    packCode?: string;
+  };
+  error?: {
+    message?: string;
+  };
+};
+
+type SyncApiResponse = {
+  success: boolean;
+  data?: {
+    insertedCount: number;
+    updatedCount: number;
+    unchangedCount: number;
+    unmappedSteamDlc: Array<{ steamAppId: number; name: string }>;
+    failedFetches: Array<{ steamAppId: number; reason: string }>;
+  };
+  error?: {
+    message?: string;
+  };
+};
+
+type PackFormState = {
+  packCode: string;
+  name: string;
+  packType: SimsPackType;
+  releaseDate: string;
+  steamAppId: string;
+  headerImage: string;
+  customStoreUrl: string;
+};
+
+const PACK_TYPE_LABELS: Record<SimsPackType, string> = {
+  base_game: 'Base Game',
+  expansion: 'Expansion',
+  game_pack: 'Game Pack',
+  stuff_pack: 'Stuff Pack',
+  kit: 'Kit',
+  creator_kit: 'Creator Kit',
+  extra_content: 'Extra Content',
+  unknown: 'Unknown',
+};
+
+const PACK_TYPE_CLASSES: Record<SimsPackType, string> = {
+  base_game: 'border-badge-emerald-border bg-badge-emerald text-badge-emerald-foreground',
+  expansion: 'border-badge-blue-border bg-badge-blue text-badge-blue-foreground',
+  game_pack: 'border-badge-indigo-border bg-badge-indigo text-badge-indigo-foreground',
+  stuff_pack: 'border-badge-amber-border bg-badge-amber text-badge-amber-foreground',
+  kit: 'border-badge-fuchsia-border bg-badge-fuchsia text-badge-fuchsia-foreground',
+  creator_kit: 'border-badge-indigo-border bg-badge-indigo text-badge-indigo-foreground',
+  extra_content: 'border-badge-teal-border bg-badge-teal text-badge-teal-foreground',
+  unknown: 'border-border bg-muted text-foreground/70',
+};
+
+const PACK_TYPE_ORDER: SimsPackType[] = [
+  'base_game',
+  'expansion',
+  'game_pack',
+  'stuff_pack',
+  'kit',
+  'creator_kit',
+  'extra_content',
+  'unknown',
+];
+
+const GROUPED_PACK_TYPE_ORDER: SimsPackType[] = [
+  'expansion',
+  'game_pack',
+  'stuff_pack',
+  'kit',
+  'creator_kit',
+  'extra_content',
+  'base_game',
+  'unknown',
+];
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatDate(value: string | null): string {
+  if (!value) return 'Release date unknown';
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return value;
+  return `${MONTHS[month - 1]} ${day}, ${year}`;
+}
+
+function compareNullableDate(a: string | null, b: string | null): number {
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return a.localeCompare(b);
+}
+
+function comparePackType(a: SimsPackType, b: SimsPackType): number {
+  return GROUPED_PACK_TYPE_ORDER.indexOf(a) - GROUPED_PACK_TYPE_ORDER.indexOf(b);
+}
+
+function extractApiError(payload: { error?: { message?: string } } | null, fallback: string): string {
+  return payload?.error?.message || fallback;
+}
+
+function toFormState(pack: SimsPackDto): PackFormState {
+  return {
+    packCode: pack.packCode,
+    name: pack.name,
+    packType: pack.packType,
+    releaseDate: pack.releaseDate ?? '',
+    steamAppId: pack.steamAppId ? String(pack.steamAppId) : '',
+    headerImage: pack.headerImage ?? '',
+    customStoreUrl: pack.customStoreUrl ?? '',
+  };
+}
+
+function PackTypeBadge({ type }: { type: SimsPackType }) {
+  return (
+    <span className={cn('rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.18em]', PACK_TYPE_CLASSES[type])}>
+      {PACK_TYPE_LABELS[type]}
+    </span>
+  );
+}
+
+function StatsStrip({ packs }: { packs: SimsPackDto[] }) {
+  const counts = useMemo(() => {
+    const next = new Map<SimsPackType, number>();
+    for (const type of PACK_TYPE_ORDER) next.set(type, 0);
+    for (const pack of packs) next.set(pack.packType, (next.get(pack.packType) ?? 0) + 1);
+    return next;
+  }, [packs]);
+
+  const visibleCounts = PACK_TYPE_ORDER.filter((type) => (counts.get(type) ?? 0) > 0);
+
+  return (
+    <section className="grid gap-3 md:grid-cols-[minmax(180px,0.7fr)_1.3fr]">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Total Packs</div>
+        <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{packs.length.toLocaleString()}</div>
+      </div>
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Pack Breakdown</div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {visibleCounts.map((type) => (
+            <span key={type} className={cn('rounded-full border px-3 py-1.5 text-xs font-black', PACK_TYPE_CLASSES[type])}>
+              {(counts.get(type) ?? 0).toLocaleString()} {PACK_TYPE_LABELS[type]}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function EditPackModal({
+  pack,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  pack: SimsPackDto | null;
+  onClose: () => void;
+  onSaved: (pack: SimsPackDto) => void;
+  onDeleted: (pack: SimsPackDto) => void;
+}) {
+  return pack ? <EditPackModalForm key={pack.id} pack={pack} onClose={onClose} onSaved={onSaved} onDeleted={onDeleted} /> : null;
+}
+
+function EditPackModalForm({
+  pack,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  pack: SimsPackDto;
+  onClose: () => void;
+  onSaved: (pack: SimsPackDto) => void;
+  onDeleted: (pack: SimsPackDto) => void;
+}) {
+  const [form, setForm] = useState<PackFormState>(() => toFormState(pack));
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const updateField = <TKey extends keyof PackFormState>(key: TKey, value: PackFormState[TKey]) => {
+    setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleImageUpload = async (file: File) => {
+    setIsUploading(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await fetch('/api/packs/upload-image', { method: 'POST', body });
+      const payload = await response.json().catch(() => null) as { success: boolean; data?: { url: string }; error?: { message: string } } | null;
+      if (!response.ok || !payload?.success || !payload.data?.url) {
+        throw new Error(payload?.error?.message ?? `Upload failed (HTTP ${response.status})`);
+      }
+      updateField('headerImage', payload.data.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Image upload failed.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving) return;
+
+    setIsSaving(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/packs/${pack.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          packCode: form.packCode,
+          name: form.name,
+          packType: form.packType,
+          releaseDate: form.releaseDate || null,
+          steamAppId: form.steamAppId ? Number(form.steamAppId) : null,
+          headerImage: form.headerImage || null,
+          customStoreUrl: form.customStoreUrl || null,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as PackUpdateApiResponse | null;
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(extractApiError(payload, `Failed to update pack (HTTP ${response.status}).`));
+      }
+
+      onSaved(payload.data);
+      onClose();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to update pack.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (isDeleting || isSaving) return;
+    if (!deleteArmed) {
+      setDeleteArmed(true);
+      return;
+    }
+
+    setIsDeleting(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/packs/${pack.id}`, {
+        method: 'DELETE',
+      });
+      const payload = (await response.json().catch(() => null)) as PackDeleteApiResponse | null;
+      if (!response.ok || !payload?.success) {
+        throw new Error(extractApiError(payload, `Failed to delete pack (HTTP ${response.status}).`));
+      }
+
+      onDeleted(pack);
+      onClose();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to delete pack.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <form onSubmit={(event) => void handleSubmit(event)} className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-border p-6">
+          <div>
+            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Edit Pack</div>
+            <h2 className="mt-2 text-2xl font-black tracking-tight text-foreground">{pack.packCode}</h2>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-full border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Close edit modal">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="grid gap-4 p-6 md:grid-cols-2">
+          <label className="space-y-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Pack Code</span>
+            <input value={form.packCode} onChange={(event) => updateField('packCode', event.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" required />
+          </label>
+          <label className="space-y-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Pack Type</span>
+            <select value={form.packType} onChange={(event) => updateField('packType', event.target.value as SimsPackType)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30">
+              {PACK_TYPE_ORDER.map((type) => (
+                <option key={type} value={type}>{PACK_TYPE_LABELS[type]}</option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-2 md:col-span-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Name</span>
+            <input value={form.name} onChange={(event) => updateField('name', event.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" required />
+          </label>
+          <label className="space-y-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Release Date</span>
+            <input type="date" value={form.releaseDate} onChange={(event) => updateField('releaseDate', event.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" />
+          </label>
+          <label className="space-y-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Steam App ID</span>
+            <input inputMode="numeric" value={form.steamAppId} onChange={(event) => updateField('steamAppId', event.target.value.replace(/[^0-9]/g, ''))} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" />
+          </label>
+          <div className="space-y-2 md:col-span-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Header Image</span>
+
+            {/* Preview */}
+            {form.headerImage && (
+              <div className="relative aspect-[460/215] overflow-hidden rounded-xl border border-border bg-muted">
+                <Image
+                  src={form.headerImage}
+                  alt="Header preview"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 672px"
+                  className="object-fill"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                />
+                <button
+                  type="button"
+                  onClick={() => updateField('headerImage', '')}
+                  className="absolute right-2 top-2 rounded-full border border-white/20 bg-black/50 p-1.5 text-white backdrop-blur transition hover:bg-black/70"
+                  aria-label="Remove image"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Upload zone */}
+            {!form.headerImage && (
+              <label
+                className={cn(
+                  'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-muted/50 px-4 py-6 text-center transition hover:border-ring hover:bg-muted',
+                  isUploading && 'pointer-events-none opacity-60'
+                )}
+                onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-ring', 'bg-muted'); }}
+                onDragLeave={(e) => { e.currentTarget.classList.remove('border-ring', 'bg-muted'); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.classList.remove('border-ring', 'bg-muted');
+                  const file = e.dataTransfer.files[0];
+                  if (file?.type.startsWith('image/')) void handleImageUpload(file);
+                }}
+              >
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleImageUpload(file);
+                    e.target.value = '';
+                  }}
+                />
+                {isUploading ? (
+                  <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+                ) : (
+                  <Upload className="h-6 w-6 text-muted-foreground" />
+                )}
+                <span className="text-sm font-bold text-muted-foreground">
+                  {isUploading ? 'Uploading...' : 'Click or drag an image here'}
+                </span>
+                <span className="text-[11px] font-semibold text-muted-foreground/60">JPEG, PNG, WebP, GIF, AVIF - max 10 MB</span>
+              </label>
+            )}
+
+            {/* URL fallback */}
+            <div className="flex items-center gap-2">
+              <ImageIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <input
+                value={form.headerImage}
+                onChange={(event) => updateField('headerImage', event.target.value)}
+                placeholder="Or paste an image URL..."
+                className="h-9 w-full rounded-lg border border-border bg-transparent px-3 text-xs font-bold text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-2 focus:ring-ring/20"
+              />
+            </div>
+          </div>
+          <label className="space-y-2 md:col-span-2">
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Custom Store URL</span>
+            <input
+              value={form.customStoreUrl}
+              onChange={(event) => updateField('customStoreUrl', event.target.value)}
+              placeholder="https://store.steampowered.com/app/1222670/The_Sims_4/"
+              className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30"
+            />
+            <p className="text-xs font-semibold text-muted-foreground">Overrides the generated Steam URL. Useful for free or promo packs with bad Steam metadata.</p>
+          </label>
+          {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 md:col-span-2">{error}</div> : null}
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border bg-muted p-5 sm:flex-row sm:items-center sm:justify-between">
+          {deleteArmed ? (
+            <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-semibold leading-5 text-rose-700 sm:max-w-sm">
+              Confirming will delete the local catalog row for {pack.packCode}. A future sync can restore registry metadata if it still exists.
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void handleDelete()}
+            disabled={isDeleting || isSaving}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-black text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isDeleting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+            {deleteArmed ? 'Confirm Delete' : 'Delete Pack'}
+          </button>
+          <div className="flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Cancel</button>
+          <button type="submit" disabled={isSaving || isDeleting} className="min-h-11 rounded-xl bg-primary px-5 py-2.5 text-sm font-black text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">
+            {isSaving ? 'Saving...' : 'Save Changes'}
+          </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdit: (pack: SimsPackDto) => void; priority?: boolean }) {
+  const storeHref = pack.customStoreUrl || (pack.steamAppId ? `https://store.steampowered.com/app/${pack.steamAppId}` : null);
+
+  return (
+    <article className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-colors duration-200 hover:border-ring/30">
+      <div className="relative aspect-[460/215] overflow-hidden bg-muted" style={{ borderTop: `4px solid ${pack.themeColor}` }}>
+        {pack.headerImage ? (
+          <Image
+            src={pack.headerImage}
+            alt={`${pack.name} artwork`}
+            fill
+            priority={priority}
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            className="object-fill"
+            onError={(event) => {
+              event.currentTarget.style.display = 'none';
+            }}
+          />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/18 via-transparent to-transparent" />
+        <div className="absolute right-3 top-3 flex gap-2">
+          {storeHref ? (
+            <a
+              href={storeHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white backdrop-blur transition hover:border-white/30 hover:bg-black/45"
+              aria-label={`Open ${pack.name} on Steam`}
+              title={pack.customStoreUrl ? 'Open custom store link' : 'Open Steam store page'}
+            >
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => onEdit(pack)}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white backdrop-blur transition hover:border-white/30 hover:bg-black/45"
+            aria-label={`Edit ${pack.name}`}
+            title="Edit pack metadata and artwork"
+          >
+            <Edit3 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-3 p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-primary/20 bg-primary px-3 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-primary-foreground">{pack.packCode}</span>
+          <PackTypeBadge type={pack.packType} />
+          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5" />
+            {formatDate(pack.releaseDate)}
+          </span>
+        </div>
+        <div>
+          <h2 className="text-lg font-black tracking-tight text-foreground">{pack.name}</h2>
+          <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-muted-foreground">
+            {pack.description || 'Metadata will appear here after the next Steam enrichment sync. The local pack-code registry still keeps this pack available for filtering and workspace mapping.'}
+          </p>
+        </div>
+        <div className="flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
+          <span>{pack.syncSource.includes('steam') ? 'Steam enriched' : pack.syncSource === 'manual' ? 'Manual edit' : 'Seed registry'}</span>
+          {storeHref ? (
+            <a href={storeHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-600 hover:text-sky-700">
+              {pack.customStoreUrl ? 'Custom store' : 'Store'} <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : (
+            <span>No store link</span>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function PacksExplorer({
+  initialPacks,
+  initialAvailableTypes,
+}: {
+  initialPacks: SimsPackDto[];
+  initialAvailableTypes: SimsPackType[];
+}) {
+  const [packs, setPacks] = useState(initialPacks);
+  const [availableTypes, setAvailableTypes] = useState(initialAvailableTypes);
+  const [query, setQuery] = useState('');
+  const [selectedType, setSelectedType] = useState<SimsPackType | 'all'>('all');
+  const [sortKey, setSortKey] = useState<SortKey>('releaseDate');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const [clearArmed, setClearArmed] = useState(false);
+  const [editingPack, setEditingPack] = useState<SimsPackDto | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null);
+
+  const typeOptions = useMemo(() => {
+    const seen = new Set<SimsPackType>(availableTypes.length > 0 ? availableTypes : packs.map((pack) => pack.packType));
+    return PACK_TYPE_ORDER.filter((type) => seen.has(type));
+  }, [availableTypes, packs]);
+
+  const visiblePacks = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    const filtered = packs.filter((pack) => {
+      const matchesType = selectedType === 'all' || pack.packType === selectedType;
+      const matchesQuery = !normalizedQuery || [pack.packCode, pack.name, pack.description ?? ''].some((value) => value.toLowerCase().includes(normalizedQuery));
+      return matchesType && matchesQuery;
+    });
+
+    return filtered.sort((a, b) => {
+      let result = 0;
+      if (sortKey === 'name') result = a.name.localeCompare(b.name);
+      if (sortKey === 'packCode') result = a.packCode.localeCompare(b.packCode, undefined, { numeric: true });
+      if (sortKey === 'releaseDate') result = compareNullableDate(a.releaseDate, b.releaseDate);
+      if (sortKey === 'packType') {
+        result = comparePackType(a.packType, b.packType) || -compareNullableDate(a.releaseDate, b.releaseDate);
+        return result;
+      }
+      return sortDirection === 'asc' ? result : -result;
+    });
+  }, [packs, query, selectedType, sortDirection, sortKey]);
+
+  const reloadPacks = async () => {
+    const params = new URLSearchParams({ sort: 'releaseDate', direction: 'desc' });
+    const response = await fetch(`/api/packs?${params.toString()}`, { cache: 'no-store' });
+    const payload = (await response.json().catch(() => null)) as PacksApiResponse | null;
+    if (!response.ok || !payload?.success || !payload.data) {
+      throw new Error(extractApiError(payload, `Failed to load packs (HTTP ${response.status}).`));
+    }
+    setPacks(payload.data.packs);
+    setAvailableTypes(payload.data.availableTypes);
+  };
+
+  const handlePackSaved = (updatedPack: SimsPackDto) => {
+    setPacks((current) => current.map((pack) => (pack.id === updatedPack.id ? updatedPack : pack)));
+    setAvailableTypes((current) => [...new Set([...current, updatedPack.packType])]);
+    setNotice({ tone: 'success', text: `${updatedPack.packCode} was updated.` });
+  };
+
+  const handlePackDeleted = (deletedPack: SimsPackDto) => {
+    setPacks((current) => current.filter((pack) => pack.id !== deletedPack.id));
+    setNotice({ tone: 'success', text: `${deletedPack.packCode} was deleted from the catalog.` });
+  };
+
+  const handleSync = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    setNotice({ tone: 'info', text: 'Syncing local pack registry and Steam metadata...' });
+
+    try {
+      const response = await fetch('/api/packs/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const payload = (await response.json().catch(() => null)) as SyncApiResponse | null;
+      if (!response.ok || !payload?.success || !payload.data) {
+        throw new Error(extractApiError(payload, `Pack sync failed (HTTP ${response.status}).`));
+      }
+
+      await reloadPacks();
+      setNotice({
+        tone: 'success',
+        text: `Pack sync complete: ${payload.data.insertedCount} inserted, ${payload.data.updatedCount} updated, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs.`,
+      });
+    } catch (error) {
+      setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Pack sync failed.' });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleClearAll = async () => {
+    if (isClearing || isSyncing) return;
+    if (!clearArmed) {
+      setClearArmed(true);
+      setNotice({ tone: 'error', text: `Press Clear All Packs again to delete ${packs.length.toLocaleString()} local catalog rows. Sync can repopulate registry rows later.` });
+      return;
+    }
+
+    setIsClearing(true);
+    setClearArmed(false);
+    setNotice({ tone: 'info', text: 'Clearing pack catalog...' });
+
+    try {
+      const response = await fetch('/api/packs/all', { method: 'DELETE' });
+      const payload = (await response.json().catch(() => null)) as PackDeleteApiResponse | null;
+      if (!response.ok || !payload?.success) {
+        throw new Error(extractApiError(payload, `Failed to clear packs (HTTP ${response.status}).`));
+      }
+
+      setPacks([]);
+      setAvailableTypes([]);
+      setNotice({ tone: 'success', text: `Cleared ${payload.data?.deletedCount ?? 0} pack rows. Run sync to repopulate the encyclopedia.` });
+    } catch (error) {
+      setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Failed to clear packs.' });
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  const resetFilters = () => {
+    setQuery('');
+    setSelectedType('all');
+    setSortKey('releaseDate');
+    setSortDirection('desc');
+    setClearArmed(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-background px-4 py-4 text-foreground md:px-6">
+      <div className="mx-auto max-w-[1600px] space-y-5">
+        <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          <div className="grid gap-0 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="p-6 md:p-8 lg:p-10">
+              <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-sky-700">
+                <Sparkles className="h-4 w-4" />
+                Sims 4 DLC Encyclopedia
+              </div>
+              <h1 className="mt-5 max-w-4xl text-3xl font-black tracking-tight text-foreground md:text-4xl">
+                Pack codes, release metadata, and artwork in one catalog.
+              </h1>
+              <p className="mt-5 max-w-3xl text-base leading-8 text-muted-foreground">
+                Browse the local EA pack-code registry enriched with Steam metadata. The registry remains the identity source, so Workspace filtering stays stable even when store metadata changes.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleSync()}
+                  disabled={isSyncing || isClearing}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw className={cn('h-4 w-4', isSyncing && 'animate-spin')} />
+                  {isSyncing ? 'Syncing...' : 'Sync Pack Metadata'}
+                </button>
+                <Link
+                  href="/packs/unmapped"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 transition hover:border-border hover:bg-muted"
+                >
+                  <PackageOpen className="h-4 w-4" />
+                  View Unmapped DLCs
+                </Link>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 transition hover:border-border hover:bg-muted"
+                >
+                  <X className="h-4 w-4" />
+                  Reset View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleClearAll()}
+                  disabled={isSyncing || isClearing || packs.length === 0}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-black text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isClearing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  {clearArmed ? 'Confirm Clear All' : 'Clear All Packs'}
+                </button>
+              </div>
+            </div>
+            <div className="border-t border-sidebar-foreground/15 bg-sidebar p-6 text-sidebar-foreground lg:border-l lg:border-t-0 lg:p-10">
+              <div className="grid h-full content-center gap-4 sm:grid-cols-3 lg:grid-cols-1">
+                <div className="rounded-2xl border border-border bg-card/10 p-5">
+                  <div className="text-3xl font-black">{packs.length.toLocaleString()}</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Known Packs</div>
+                </div>
+                <div className="rounded-2xl border border-border bg-card/10 p-5">
+                  <div className="text-3xl font-black">{typeOptions.length.toLocaleString()}</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Pack Types</div>
+                </div>
+                <div className="rounded-2xl border border-border bg-card/10 p-5">
+                  <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam')).length.toLocaleString()}</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Steam Enriched</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <StatsStrip packs={packs} />
+
+        {notice ? (
+          <div
+            className={cn(
+              'rounded-2xl border px-5 py-4 text-sm font-semibold shadow-sm',
+              notice.tone === 'success' && 'border-emerald-200 bg-emerald-50 text-emerald-800',
+              notice.tone === 'error' && 'border-rose-200 bg-rose-50 text-rose-800',
+              notice.tone === 'info' && 'border-sky-200 bg-sky-50 text-sky-800'
+            )}
+          >
+            {notice.text}
+          </div>
+        ) : null}
+
+        <section className="sticky top-4 z-10 rounded-[1.5rem] border border-border bg-card/90 p-4 shadow-lg shadow-zinc-950/5 backdrop-blur">
+          <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto]">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search pack name, code, or description..."
+                className="h-12 w-full rounded-xl border border-border bg-card pl-12 pr-4 text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30"
+              />
+            </label>
+            <select
+              value={sortKey}
+              onChange={(event) => setSortKey(event.target.value as SortKey)}
+              className="h-12 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground/70 outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30"
+            >
+              <option value="releaseDate">Sort by release date</option>
+              <option value="packType">Grouped by pack type</option>
+              <option value="name">Sort by name</option>
+              <option value="packCode">Sort by pack code</option>
+            </select>
+            <select
+              value={sortDirection}
+              onChange={(event) => setSortDirection(event.target.value as SortDirection)}
+              disabled={sortKey === 'packType'}
+              className="h-12 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground/70 outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+            >
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedType('all')}
+              className={cn(
+                'min-h-11 rounded-full border px-4 py-2 text-xs font-black uppercase tracking-[0.16em] transition',
+                selectedType === 'all' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-border'
+              )}
+            >
+              All
+            </button>
+            {typeOptions.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setSelectedType(type)}
+                className={cn(
+                  'min-h-11 rounded-full border px-4 py-2 text-xs font-black uppercase tracking-[0.16em] transition',
+                  selectedType === type ? PACK_TYPE_CLASSES[type] : 'border-border bg-card text-muted-foreground hover:border-border'
+                )}
+              >
+                {PACK_TYPE_LABELS[type]}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <div className="flex items-center justify-between gap-3 text-sm font-bold text-muted-foreground">
+          <span>Showing {visiblePacks.length.toLocaleString()} of {packs.length.toLocaleString()} packs</span>
+          <span>{selectedType === 'all' ? 'All pack types' : PACK_TYPE_LABELS[selectedType]}</span>
+        </div>
+
+        {visiblePacks.length === 0 ? (
+          <section className="rounded-2xl border border-dashed border-border bg-card p-10 text-center shadow-sm">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+              <PackageOpen className="h-8 w-8" />
+            </div>
+            <h2 className="mt-5 text-2xl font-black tracking-tight text-foreground">No packs match these filters</h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+              Clear the search and pack-type filters, or run a metadata sync if the catalog has not been seeded yet.
+            </p>
+            <div className="mt-6 flex justify-center gap-3">
+              <button type="button" onClick={resetFilters} className="min-h-11 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 hover:bg-muted">
+                Clear filters
+              </button>
+              <button type="button" onClick={() => void handleSync()} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground hover:bg-primary/90">
+                Sync catalog
+              </button>
+            </div>
+          </section>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visiblePacks.map((pack, index) => (
+              <PackCard key={pack.id} pack={pack} onEdit={setEditingPack} priority={index < 3} />
+            ))}
+          </div>
+        )}
+      </div>
+      <EditPackModal pack={editingPack} onClose={() => setEditingPack(null)} onSaved={handlePackSaved} onDeleted={handlePackDeleted} />
+    </div>
+  );
+}

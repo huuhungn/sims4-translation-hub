@@ -30,5 +30,14 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "test_ws.ts",
+    "test_ws2.ts",
+    "test_ws3.ts",
+    "proxy.ts",
+    "run-worker.ts",
+    "scratch",
+    "scripts"
+  ]
 }

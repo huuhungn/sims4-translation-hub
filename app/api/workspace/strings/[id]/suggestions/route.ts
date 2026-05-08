@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
 import {
   createTranslationSuggestion,
-  listTranslationSuggestions,
+  listWorkspaceOptions,
+  toSuggestionOption,
 } from '@/services/translation-suggestions.service';
 import { ensureWorkspaceTargetForRowId } from '@/services/workspace.service';
 import { TRANSLATION_SUGGESTION_SOURCES } from '@/types';
@@ -32,8 +33,12 @@ export async function GET(
   try {
     const params = paramsSchema.parse(await context.params);
     const parsedId = Number(params.id.startsWith('target:') ? params.id.slice('target:'.length) : params.id);
-    const suggestions = Number.isInteger(parsedId) && parsedId > 0 ? await listTranslationSuggestions(parsedId) : [];
-    return ok(suggestions);
+
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+      return ok([]);
+    }
+
+    return ok(await listWorkspaceOptions(parsedId));
   } catch (error) {
     return fail(error);
   }
@@ -58,7 +63,17 @@ export async function POST(
       createdBy: getEditorId(request),
     });
 
-    return ok(result);
+    return ok({
+      ...result,
+      suggestion: {
+        ...toSuggestionOption(result.suggestion),
+        score: result.suggestion.score,
+        scorePercent: result.suggestion.scorePercent,
+        scoreReasoning: result.suggestion.scoreReasoning,
+        scoreRank: result.suggestion.scoreRank,
+        isRecommended: result.suggestion.isRecommended,
+      },
+    });
   } catch (error) {
     return fail(error);
   }

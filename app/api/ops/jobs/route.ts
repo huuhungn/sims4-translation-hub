@@ -7,7 +7,13 @@ export const dynamic = 'force-dynamic';
 
 const querySchema = z.object({
   status: z.enum(['waiting', 'active', 'delayed', 'completed', 'failed', 'paused']).optional(),
-  kind: z.enum(['evaluation', 'batch_translate', 'semantic_index']).optional(),
+  kind: z.enum([
+    'evaluation',
+    'batch_translate',
+    'single_ai_generation',
+    'semantic_index',
+    'dictionary_reference_index',
+  ]).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 

@@ -53,31 +53,31 @@ export function WorkspaceScopeSelect(props: {
         className={cn(
           'flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-200',
           props.disabled
-            ? 'cursor-not-allowed border-zinc-800 bg-zinc-950/50 text-zinc-500 opacity-70'
-            : 'border-zinc-800 bg-zinc-950 text-zinc-100 hover:-translate-y-0.5 hover:border-zinc-700 hover:bg-zinc-900'
+            ? 'cursor-not-allowed border-border bg-background/50 text-muted-foreground opacity-70'
+            : 'border-border bg-background text-foreground hover:-translate-y-0.5 hover:border-border hover:bg-secondary'
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/80 text-zinc-300">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground/70">
             {selectedOption?.icon ?? props.leadingIcon}
           </div>
           <div className="min-w-0">
-            <div className={cn('truncate text-sm font-semibold', !selectedOption && 'text-zinc-400')}>
+            <div className={cn('truncate text-sm font-semibold', !selectedOption && 'text-muted-foreground')}>
               {selectedOption?.label ?? props.placeholder}
             </div>
-            <div className="truncate text-xs text-zinc-500">
+            <div className="truncate text-xs text-muted-foreground">
               {selectedOption?.description ?? 'Select workspace scope'}
             </div>
           </div>
         </div>
-        <ChevronDown className={cn('h-4 w-4 shrink-0 text-zinc-500 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
 
       {open ? (
-        <div className="absolute left-0 right-0 z-40 mt-2 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40">
+        <div className="absolute left-0 right-0 z-40 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
           <div className="max-h-80 overflow-y-auto p-2">
             {props.options.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-800 px-3 py-4 text-sm text-zinc-500">
+              <div className="rounded-xl border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
                 No options available.
               </div>
             ) : (
@@ -94,19 +94,19 @@ export function WorkspaceScopeSelect(props: {
                     }}
                     className={cn(
                       'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-all duration-150',
-                      isSelected ? 'bg-blue-500/12 text-blue-100' : 'text-zinc-200 hover:bg-zinc-900'
+                      isSelected ? 'bg-blue-500/12 text-blue-700' : 'text-foreground/80 hover:bg-secondary'
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-300">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground/70">
                         {option.icon ?? props.leadingIcon}
                       </div>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold">{option.label}</div>
-                        <div className="truncate text-xs text-zinc-500">{option.description ?? 'Workspace option'}</div>
+                        <div className="truncate text-xs text-muted-foreground">{option.description ?? 'Workspace option'}</div>
                       </div>
                     </div>
-                    {isSelected ? <Check className="h-4 w-4 shrink-0 text-blue-300" /> : null}
+                    {isSelected ? <Check className="h-4 w-4 shrink-0 text-blue-700" /> : null}
                   </button>
                 );
               })

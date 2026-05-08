@@ -4,10 +4,8 @@ import { PromptTemplate } from '@langchain/core/prompts';
 import { RunnableSequence } from '@langchain/core/runnables';
 import { getChatModel } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
-import { buildPronounAdvisoryContext } from './pronoun.service';
-import { formatGlossaryForPrompt, getGlossaryMatchesForText } from './glossary.service';
-import { getSemanticTranslationMatches } from './semantic-memory.service';
 import { generateFallbackTranslation } from './generation.service';
+import { buildAiContextPack } from './ai-context-pack.service';
 import type { TranslationForBatchTranslation } from './translation.service';
 
 const batchTranslationSchema = z.object({
@@ -23,21 +21,6 @@ export interface BatchTranslationResultItem {
   translationId: number;
   text: string;
   reasoning: string;
-}
-
-function formatSemanticContext(
-  matches: Awaited<ReturnType<typeof getSemanticTranslationMatches>>
-): string {
-  if (matches.length === 0) {
-    return 'None';
-  }
-
-  return matches
-    .map(
-      (match, index) =>
-        `${index + 1}. [${match.dlcTag ?? 'BASE_GAME'} | ${(1 - match.distance).toFixed(2)}] ${match.englishText} => ${match.vietnameseText}`
-    )
-    .join('\n');
 }
 
 export async function generateBatchTranslations(
@@ -57,22 +40,24 @@ export async function generateBatchTranslations(
 
   const items = await Promise.all(
     translations.map(async (translation) => {
-      const glossaryMatches = await getGlossaryMatchesForText(translation.projectId, translation.englishText, 10);
-      const semanticMatches = await getSemanticTranslationMatches(translation.englishText, {
-        dlcTag: translation.dlcTag,
-        limit: 3,
-        excludeTranslationId: translation.id,
+      const contextPack = await buildAiContextPack(translation, {
+        action: 'batch_translation',
+        persistTrace: true,
       });
-      const pronounContext = await buildPronounAdvisoryContext(translation.englishText);
 
       return {
         translationId: translation.id,
         instanceId: translation.instanceId,
         dlcTag: translation.dlcTag,
         englishText: translation.englishText,
-        glossaryText: formatGlossaryForPrompt(glossaryMatches),
-        semanticText: formatSemanticContext(semanticMatches),
-        pronounContext,
+        sourceMeta: contextPack.sourceMeta,
+        formatRules: contextPack.formatRules,
+        glossaryText: contextPack.glossaryText,
+        approvedMemory: contextPack.approvedMemory,
+        crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
+        dictionaryContext: contextPack.dictionaryContext,
+        candidateMemory: contextPack.candidateMemory,
+        pronounContext: contextPack.pronounContext,
       };
     })
   );
@@ -87,7 +72,9 @@ Rules:
 - Translate every item.
 - Preserve all game tags exactly, including placeholders like {{0.SimName}}, XML tags, and formatting tokens.
 - Keep tone consistent across the whole batch.
-- Use semantic matches and glossary entries only when they are clearly relevant and improve consistency.
+- Use approved memory and glossary entries only when they are clearly relevant and improve consistency.
+- Treat same-instance cross-locale references and dictionary references as context clues only; they are not approved Vietnamese memory.
+- Cross-locale references can help tone, Simlish, and meaning, but they must not be copied or used as approval evidence by themselves.
 - If Context Matches look unrelated, weak, or noisy, ignore them and translate naturally.
 - Return one result per input item and preserve the same order.
 
@@ -112,9 +99,19 @@ translationId: ${item.translationId}
 instanceId: ${item.instanceId}
 dlcTag: ${item.dlcTag}
 englishText: ${item.englishText}
+sourceMeta:
+${item.sourceMeta}
+formatRules:
+${item.formatRules}
 glossary: ${item.glossaryText}
-semanticMatches:
-${item.semanticText}
+approvedMemory:
+${item.approvedMemory}
+crossLocaleExactReferences:
+${item.crossLocaleExactReferences}
+dictionaryContext:
+${item.dictionaryContext}
+candidateMemory:
+${item.candidateMemory}
 pronounGuidance: ${item.pronounContext}
 `.trim()
     )
@@ -155,6 +152,9 @@ export async function generateBatchTranslationsWithFallback(
             instanceId: translation.instanceId,
             projectId: translation.projectId,
             fileId: translation.fileId,
+            sourceScopeKind: translation.sourceScopeKind,
+            sourceScopeKey: translation.sourceScopeKey,
+            sourceLabel: translation.sourceLabel,
             dlcTag: translation.dlcTag,
             categoryTag: translation.categoryTag,
             englishText: translation.englishText,

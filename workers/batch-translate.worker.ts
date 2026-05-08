@@ -10,17 +10,43 @@ import {
   listTranslationsForBatchTranslation,
   markBatchTranslationFailure,
 } from '@/services/translation.service';
+import {
+  assertJobNotCancelled,
+  clearJobCancellation,
+  isJobCancellationError,
+} from '@/lib/job-cancellation';
+
+async function updateBatchTranslateProgress(
+  job: Job<WorkspaceBatchTranslateJobData>,
+  progress: Record<string, unknown>
+) {
+  try {
+    await job.updateProgress(progress);
+  } catch (error) {
+    console.warn(`[BatchTranslateWorker] Job ${job.id}: failed to update progress.`, error);
+  }
+}
 
 export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
   WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME,
   async (job: Job<WorkspaceBatchTranslateJobData>) => {
     const { translationIds } = job.data;
+    const jobId = String(job.id ?? '');
+    const startedAtMs = Date.now();
     console.log(
       `[BatchTranslateWorker] Processing job ${job.id} for translations: ${translationIds.join(', ')}`
     );
 
+    await updateBatchTranslateProgress(job, {
+      stage: 'loading_translations',
+      completed: 0,
+      total: translationIds.length,
+      elapsedMs: Date.now() - startedAtMs,
+    });
+
     const translations = await listTranslationsForBatchTranslation(translationIds);
     if (translations.length === 0) {
+      await clearJobCancellation(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
       return {
         skipped: true,
         reason: 'No eligible translations found for this chunk.',
@@ -28,14 +54,37 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
     }
 
     try {
+      await assertJobNotCancelled(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
+      await updateBatchTranslateProgress(job, {
+        stage: 'generating_batch',
+        completed: 0,
+        total: translations.length,
+        elapsedMs: Date.now() - startedAtMs,
+      });
       const results = await generateBatchTranslationsWithFallback(translations);
 
-      for (const result of results) {
+      for (const [index, result] of results.entries()) {
+        await assertJobNotCancelled(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
         await applyBatchGeneratedSuggestion(result.translationId, {
           aiSuggestion: result.text,
           evaluationReason: result.reasoning,
         });
+        await updateBatchTranslateProgress(job, {
+          stage: 'applying_results',
+          completed: index + 1,
+          total: results.length,
+          translationId: result.translationId,
+          elapsedMs: Date.now() - startedAtMs,
+        });
       }
+
+      await updateBatchTranslateProgress(job, {
+        stage: 'completed',
+        completed: results.length,
+        total: results.length,
+        elapsedMs: Date.now() - startedAtMs,
+      });
+      await clearJobCancellation(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
 
       return {
         processed: results.length,
@@ -43,6 +92,27 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
     } catch (error) {
       const reason =
         error instanceof Error ? error.message : 'Unknown batch translation failure.';
+      if (isJobCancellationError(error)) {
+        await updateBatchTranslateProgress(job, {
+          stage: 'stopped',
+          completed: 0,
+          total: translations.length,
+          message: reason,
+          elapsedMs: Date.now() - startedAtMs,
+        });
+        await Promise.all(
+          translations.map((translation) =>
+            markBatchTranslationFailure(
+              translation.id,
+              reason
+            )
+          )
+        );
+        job.discard();
+        await clearJobCancellation(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
+        throw error;
+      }
+
       console.error(
         `[BatchTranslateWorker] Job ${job.id} failed for translations ${translationIds.join(', ')}.`,
         error

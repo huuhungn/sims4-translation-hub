@@ -10,7 +10,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { translations } from './translations';
-import { vector1024 } from './vectorType';
+import { vector4096 } from './vectorType';
 import { projects, projectFiles, projectKindEnum, sourceScopeKindEnum } from './projects';
 
 export const semanticTranslationMemory = pgTable(
@@ -31,7 +31,7 @@ export const semanticTranslationMemory = pgTable(
     sourceScopeKey: text('source_scope_key').notNull().default('BASE_GAME'),
     sourceLabel: text('source_label'),
     categoryTag: text('category_tag'),
-    embedding: vector1024('embedding'),
+    embedding: vector4096('embedding'),
     embeddingModel: text('embedding_model').notNull(),
     sourceHash: text('source_hash').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

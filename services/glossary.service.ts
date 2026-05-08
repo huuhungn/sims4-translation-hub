@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { glossary } from '@/db/schema';
-import { and, count, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { ensureDefaultProject, ensureProjectById } from './project.service';
 
@@ -26,6 +26,59 @@ export interface GlossaryPromptEntry {
   vietnameseTerm: string;
   rulesContext: string | null;
 }
+
+const RECOMMENDED_SIMS_GLOSSARY_SEED = [
+  {
+    englishTerm: 'WooHoo',
+    vietnameseTerm: 'WooHoo',
+    rulesContext: 'Simlish/game-specific interaction. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Sim',
+    vietnameseTerm: 'Sim',
+    rulesContext: 'Game identity/proper term. Keep unchanged unless user glossary says otherwise.',
+  },
+  {
+    englishTerm: 'Sims',
+    vietnameseTerm: 'Sims',
+    rulesContext: 'Plural game identity/proper term. Keep unchanged unless user glossary says otherwise.',
+  },
+  {
+    englishTerm: 'Simoleon',
+    vietnameseTerm: 'Simoleon',
+    rulesContext: 'The Sims currency. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Simoleons',
+    vietnameseTerm: 'Simoleons',
+    rulesContext: 'The Sims currency. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Plumbob',
+    vietnameseTerm: 'Plumbob',
+    rulesContext: 'The Sims icon/object name. Keep unchanged.',
+  },
+  {
+    englishTerm: 'The Sims 4',
+    vietnameseTerm: 'The Sims 4',
+    rulesContext: 'Game title. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Willow Creek',
+    vietnameseTerm: 'Willow Creek',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Oasis Springs',
+    vietnameseTerm: 'Oasis Springs',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Newcrest',
+    vietnameseTerm: 'Newcrest',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+] as const;
 
 export async function resolveProjectId(projectId?: string): Promise<string> {
   try {
@@ -138,6 +191,61 @@ export async function createGlossaryEntry(
     return row;
   } catch (error) {
     throw new DatabaseError('Failed to create glossary entry', error);
+  }
+}
+
+export async function seedRecommendedSimsGlossary(
+  projectIdInput?: string,
+  createdBy: string = 'recommended-glossary-seed'
+): Promise<{
+  projectId: string;
+  createdCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  entries: Array<typeof glossary.$inferSelect>;
+}> {
+  const projectId = await resolveProjectId(projectIdInput);
+  const englishTerms = RECOMMENDED_SIMS_GLOSSARY_SEED.map((entry) => entry.englishTerm);
+
+  try {
+    const existing = await db
+      .select({
+        englishTerm: glossary.englishTerm,
+      })
+      .from(glossary)
+      .where(and(eq(glossary.projectId, projectId), inArray(glossary.englishTerm, englishTerms)));
+    const existingTerms = new Set(existing.map((row) => row.englishTerm));
+    const missing = RECOMMENDED_SIMS_GLOSSARY_SEED.filter((entry) => !existingTerms.has(entry.englishTerm));
+
+    const created =
+      missing.length === 0
+        ? []
+        : await db
+            .insert(glossary)
+            .values(
+              missing.map((entry) => ({
+                projectId,
+                englishTerm: entry.englishTerm,
+                vietnameseTerm: entry.vietnameseTerm,
+                rulesContext: entry.rulesContext,
+                isLocked: true,
+                createdBy,
+              }))
+            )
+            .onConflictDoNothing({
+              target: [glossary.projectId, glossary.englishTerm],
+            })
+            .returning();
+
+    return {
+      projectId,
+      createdCount: created.length,
+      updatedCount: 0,
+      skippedCount: RECOMMENDED_SIMS_GLOSSARY_SEED.length - created.length,
+      entries: created,
+    };
+  } catch (error) {
+    throw new DatabaseError('Failed to seed recommended Sims glossary terms', error);
   }
 }
 

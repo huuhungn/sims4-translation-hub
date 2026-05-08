@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { RefreshCcw, XCircle } from 'lucide-react';
+import { Database, RefreshCcw, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type WorkerJobRow = {
@@ -29,6 +29,42 @@ export function WorkerJobsTable({ initialJobs }: { initialJobs: WorkerJobRow[] }
     setJobs(payload.data.jobs);
   };
 
+  const clearHistory = async () => {
+    const confirmed = window.confirm(
+      'Clear completed and failed AI job history? Running and queued jobs will stay untouched.'
+    );
+    if (!confirmed) return;
+
+    setBusyId('clear-history');
+    setMessage(null);
+    try {
+      const response = await fetch('/api/ops/jobs/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ statuses: ['completed', 'failed'], limit: 50000 }),
+      });
+      const payload = (await response.json()) as {
+        success: boolean;
+        data?: { totalRemoved: number };
+        error?: { message?: string };
+      };
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(payload.error?.message ?? 'Failed to clear worker job history.');
+      }
+
+      await refresh();
+      setMessage(
+        payload.data.totalRemoved > 0
+          ? `Cleared ${payload.data.totalRemoved.toLocaleString()} completed/failed worker job history item(s).`
+          : 'No completed/failed worker job history needed cleanup.'
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Failed to clear worker job history.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const actOnJob = async (jobId: string, action: 'retry' | 'cancel') => {
     setBusyId(jobId);
     setMessage(null);
@@ -50,25 +86,36 @@ export function WorkerJobsTable({ initialJobs }: { initialJobs: WorkerJobRow[] }
   };
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-zinc-100 px-5 py-4 md:flex-row md:items-center md:justify-between">
+    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="flex flex-col gap-3 border-b border-border px-5 py-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">AI Worker Jobs</div>
-          <p className="mt-1 text-sm text-zinc-500">Monitor queue status, failures, and retry/cancel eligible background work.</p>
+          <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">AI Worker Jobs</div>
+          <p className="mt-1 text-sm text-muted-foreground">Monitor queue status, failures, and retry/cancel eligible background work.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2 text-sm font-bold text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-        >
-          <RefreshCcw className="h-4 w-4" />
-          Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-secondary px-4 py-2 text-sm font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <RefreshCcw className="h-4 w-4" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={() => void clearHistory()}
+            disabled={busyId === 'clear-history'}
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-700 transition hover:bg-amber-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Database className="h-4 w-4" />
+            Clear history
+          </button>
+        </div>
       </div>
-      {message ? <div className="border-b border-zinc-100 px-5 py-3 text-sm font-semibold text-zinc-600">{message}</div> : null}
+      {message ? <div className="border-b border-border px-5 py-3 text-sm font-semibold text-muted-foreground">{message}</div> : null}
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-zinc-100 text-sm">
-          <thead className="bg-zinc-50 text-left text-xs uppercase tracking-[0.16em] text-zinc-500">
+        <table className="min-w-full divide-y divide-border text-sm">
+          <thead className="bg-muted/50 text-left text-xs uppercase tracking-[0.16em] text-muted-foreground">
             <tr>
               <th className="px-4 py-3">Job</th>
               <th className="px-4 py-3">Kind</th>
@@ -78,37 +125,37 @@ export function WorkerJobsTable({ initialJobs }: { initialJobs: WorkerJobRow[] }
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-border">
             {jobs.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                   No recent queue jobs.
                 </td>
               </tr>
             ) : (
               jobs.map((job) => (
-                <tr key={`${job.queueName}:${job.id}`} className="align-top">
+                <tr key={`${job.queueName}:${job.id}`} className="align-top transition-colors hover:bg-accent/50">
                   <td className="max-w-[260px] px-4 py-3">
-                    <div className="truncate font-mono text-xs text-zinc-700">{job.id}</div>
-                    {job.failedReason ? <div className="mt-1 line-clamp-2 text-xs text-rose-600">{job.failedReason}</div> : null}
+                    <div className="truncate font-mono text-xs text-foreground/70">{job.id}</div>
+                    {job.failedReason ? <div className="mt-1 line-clamp-2 text-xs text-rose-500">{job.failedReason}</div> : null}
                   </td>
-                  <td className="px-4 py-3 text-zinc-700">{job.kind}</td>
+                  <td className="px-4 py-3 text-card-foreground">{job.kind}</td>
                   <td className="px-4 py-3">
                     <span
                       className={cn(
                         'rounded-full border px-2 py-1 text-xs font-bold',
                         job.status === 'failed'
-                          ? 'border-rose-200 bg-rose-50 text-rose-700'
+                          ? 'border-rose-500/30 bg-rose-500/10 text-rose-500'
                           : job.status === 'completed'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            : 'border-blue-200 bg-blue-50 text-blue-700'
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                            : 'border-blue-500/30 bg-blue-500/10 text-blue-500'
                       )}
                     >
                       {job.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-zinc-600">{job.attemptsMade}</td>
-                  <td className="px-4 py-3 text-zinc-500">{job.createdAt ? new Date(job.createdAt).toLocaleString() : '-'}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{job.attemptsMade}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{job.createdAt ? new Date(job.createdAt).toLocaleString() : '-'}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
                       {job.status === 'failed' ? (
@@ -116,7 +163,7 @@ export function WorkerJobsTable({ initialJobs }: { initialJobs: WorkerJobRow[] }
                           type="button"
                           disabled={busyId === job.id}
                           onClick={() => void actOnJob(job.id, 'retry')}
-                          className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-500 transition hover:bg-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <RefreshCcw className="h-3.5 w-3.5" />
                           Retry
@@ -127,7 +174,7 @@ export function WorkerJobsTable({ initialJobs }: { initialJobs: WorkerJobRow[] }
                           type="button"
                           disabled={busyId === job.id}
                           onClick={() => void actOnJob(job.id, 'cancel')}
-                          className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-500 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Cancel

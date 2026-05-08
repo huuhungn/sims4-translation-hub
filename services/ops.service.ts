@@ -1,15 +1,45 @@
 import { AppError, DatabaseError } from '@/lib/errors';
+import { db } from '@/db';
+import { translations } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import {
   EVALUATION_QUEUE_NAME,
   SEMANTIC_INDEX_QUEUE_NAME,
   WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME,
+  WORKSPACE_AI_GENERATION_QUEUE_NAME,
+  DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
+  getDictionaryReferenceReindexRunId,
+  getDictionaryReferenceIndexQueue,
   getEvaluationQueue,
   getSemanticIndexQueue,
+  getWorkspaceAiGenerationQueue,
   getWorkspaceBatchTranslateQueue,
+  type DictionaryReferenceIndexJobData,
 } from '@/lib/queue';
+import {
+  clearJobCancellation,
+  getJobCancellationRequest,
+  requestJobCancellation,
+  type JobCancellationRequest,
+} from '@/lib/job-cancellation';
+import { collectTranslationIdsFromJob, getWorkspaceAiSuggestionIdFromJob } from '@/lib/workspace-queue-utils';
+import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
+import {
+  getDictionaryReferenceIndexStatus,
+  getDictionaryReferenceIndexOperationalStatus,
+  requestDictionaryReferenceReindexRunStop,
+  type DictionaryReferenceIndexStatus,
+} from './dictionary-reference-memory.service';
+import { listWorkspaceOptions, type WorkspaceOptionDto } from './translation-suggestions.service';
+import type { CandidateScore, SourceScopeKind } from '@/types';
 
 export type OpsJobStatus = 'waiting' | 'active' | 'delayed' | 'completed' | 'failed' | 'paused';
-export type OpsJobKind = 'evaluation' | 'batch_translate' | 'semantic_index';
+export type OpsJobKind =
+  | 'evaluation'
+  | 'batch_translate'
+  | 'single_ai_generation'
+  | 'semantic_index'
+  | 'dictionary_reference_index';
 
 export type OpsJobRow = {
   id: string;
@@ -24,6 +54,94 @@ export type OpsJobRow = {
   createdAt: string | null;
   processedAt: string | null;
   finishedAt: string | null;
+  translationIds: number[];
+  suggestionId: number | null;
+  ageMs: number | null;
+  durationMs: number | null;
+  isLongRunning: boolean;
+  previousAttemptError: string | null;
+  cancelRequested: boolean;
+  cancelRequest: JobCancellationRequest | null;
+  canCancel: boolean;
+  canRequestStop: boolean;
+  dictionaryReindexRunId?: string | null;
+  canStopDictionaryReindexRun?: boolean;
+  canRetry: boolean;
+};
+
+export type OpsJobDetail = {
+  job: OpsJobRow & {
+    returnValue: unknown;
+    stacktrace: string[];
+  };
+  translation: {
+    id: number;
+    instanceId: string;
+    projectId: string | null;
+    fileId: string | null;
+    sourceScopeKind: string;
+    sourceScopeKey: string;
+    sourceLabel: string | null;
+    dlcTag: string | null;
+    categoryTag: string | null;
+    englishText: string;
+    vietnameseText: string;
+    aiSuggestion: string | null;
+    status: string;
+    confidenceScore: number | null;
+    evaluationReason: string | null;
+    evaluatedAt: string | null;
+    candidateScores: CandidateScore[];
+  } | null;
+  options: WorkspaceOptionDto[];
+  scores: Array<{
+    optionKey: string | null;
+    kind: WorkspaceOptionDto['kind'] | null;
+    source: WorkspaceOptionDto['source'] | null;
+    sourceLabel: string | null;
+    text: string;
+    score: number;
+    scorePercent: number | null;
+    rank: number;
+    reasoning: string;
+    rubric: CandidateScore['rubric'];
+    riskFlags: CandidateScore['riskFlags'];
+    languageStatus: CandidateScore['languageStatus'];
+    formatStatus: CandidateScore['formatStatus'];
+    isRecommended: boolean;
+    autoApproveEligible: boolean;
+    autoApproveBlockedReason: string | null;
+  }>;
+  rag: {
+    contextPack: AiContextPack | null;
+    dictionaryIndex: DictionaryReferenceIndexStatus | null;
+    dictionaryOperations: Awaited<ReturnType<typeof import('./dictionary-reference-memory.service').getDictionaryReferenceIndexOperationalStatus>> | null;
+  };
+  debugBundle: {
+    job: {
+      id: string;
+      queueName: string;
+      kind: OpsJobKind;
+      status: string;
+      createdAt: string | null;
+      processedAt: string | null;
+      finishedAt: string | null;
+      durationMs: number | null;
+      previousAttemptError: string | null;
+    };
+    translation: OpsJobDetail['translation'];
+    options: OpsJobDetail['scores'];
+    ragContext: AiContextPack | null;
+    dictionaryIndex: DictionaryReferenceIndexStatus | null;
+    dictionaryOperations: OpsJobDetail['rag']['dictionaryOperations'];
+    rawJob: {
+      data: unknown;
+      progress: unknown;
+      returnValue: unknown;
+      failedReason: string | null;
+      stacktrace: string[];
+    };
+  };
 };
 
 export type ListOpsJobsInput = {
@@ -38,7 +156,9 @@ type QueueJobLike = {
   data?: unknown;
   attemptsMade?: number;
   progress?: unknown;
+  returnvalue?: unknown;
   failedReason?: string;
+  stacktrace?: string[];
   timestamp?: number;
   processedOn?: number;
   finishedOn?: number;
@@ -48,11 +168,26 @@ type QueueJobLike = {
 };
 
 type QueueLikeForOps = {
-  getJobs: (types?: string[]) => Promise<QueueJobLike[]>;
+  getJobs: (types?: string[], start?: number, end?: number, asc?: boolean) => Promise<QueueJobLike[]>;
   getJob: (jobId: string) => Promise<QueueJobLike | null | undefined>;
+  getJobCounts?: (...types: string[]) => Promise<Record<string, number>>;
+  clean?: (grace: number, limit: number, type?: string) => Promise<string[]>;
+  drain?: (delayed?: boolean) => Promise<void>;
 };
 
 const DEFAULT_STATUSES: OpsJobStatus[] = ['waiting', 'active', 'delayed', 'failed', 'completed'];
+const CLEARABLE_JOB_STATUSES = ['completed', 'failed', 'waiting', 'delayed'] as const;
+type ClearableJobStatus = (typeof CLEARABLE_JOB_STATUSES)[number];
+const LONG_RUNNING_WARNING_MS = 5 * 60 * 1000;
+const DEFAULT_CLEAR_LIMIT = 50000;
+
+type OpsQueueCounts = {
+  active: number;
+  waiting: number;
+  delayed: number;
+  failed: number;
+  completed: number;
+};
 
 function normalizeLimit(limit?: number): number {
   if (!limit || Number.isNaN(limit) || limit < 1) {
@@ -61,8 +196,68 @@ function normalizeLimit(limit?: number): number {
   return Math.min(Math.floor(limit), 200);
 }
 
+function normalizeClearLimit(limit?: number): number {
+  if (!limit || Number.isNaN(limit) || limit < 1) {
+    return DEFAULT_CLEAR_LIMIT;
+  }
+  return Math.min(Math.floor(limit), DEFAULT_CLEAR_LIMIT);
+}
+
+function getStatusFetchLimit(limit: number, statuses: OpsJobStatus[]): number {
+  if (statuses.length === 1) {
+    return limit;
+  }
+
+  return Math.min(Math.max(limit, 20), 50);
+}
+
+async function getStoppableDictionaryReindexRunIds(): Promise<Set<string>> {
+  try {
+    const queue = getDictionaryReferenceIndexQueue();
+    const jobs = await queue.getJobs(['active', 'waiting', 'delayed'], 0, 199, false);
+    const runIds = new Set<string>();
+
+    for (const job of jobs) {
+      const data =
+        job.data && typeof job.data === 'object'
+          ? (job.data as Partial<DictionaryReferenceIndexJobData>)
+          : null;
+      if (data?.action !== 'reindex_all') {
+        continue;
+      }
+
+      const runId = getDictionaryReferenceReindexRunId({
+        data,
+        jobId: job.id === null || job.id === undefined ? null : String(job.id),
+      });
+      if (runId) {
+        runIds.add(runId);
+      }
+    }
+
+    return runIds;
+  } catch (error) {
+    console.warn('[Ops] Failed to inspect live dictionary reindex jobs.', error);
+  }
+
+  return new Set();
+}
+
 function toIso(value?: number): string | null {
   return value ? new Date(value).toISOString() : null;
+}
+
+function getFinishedJobDurationMs(job: QueueJobLike): number | null {
+  if (typeof job.finishedOn !== 'number') {
+    return null;
+  }
+
+  const startedAt = typeof job.processedOn === 'number' ? job.processedOn : job.timestamp;
+  if (typeof startedAt !== 'number') {
+    return null;
+  }
+
+  return Math.max(0, job.finishedOn - startedAt);
 }
 
 function queueEntries() {
@@ -78,11 +273,82 @@ function queueEntries() {
       queue: getWorkspaceBatchTranslateQueue() as QueueLikeForOps,
     },
     {
+      kind: 'single_ai_generation' as const,
+      queueName: WORKSPACE_AI_GENERATION_QUEUE_NAME,
+      queue: getWorkspaceAiGenerationQueue() as QueueLikeForOps,
+    },
+    {
       kind: 'semantic_index' as const,
       queueName: SEMANTIC_INDEX_QUEUE_NAME,
       queue: getSemanticIndexQueue() as QueueLikeForOps,
     },
+    {
+      kind: 'dictionary_reference_index' as const,
+      queueName: DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
+      queue: getDictionaryReferenceIndexQueue() as QueueLikeForOps,
+    },
   ];
+}
+
+async function buildOpsJobRow(
+  entry: ReturnType<typeof queueEntries>[number],
+  job: QueueJobLike,
+  now = Date.now(),
+  stoppableDictionaryReindexRunIds: Set<string> = new Set()
+): Promise<OpsJobRow> {
+  const status = job.getState ? await job.getState() : 'unknown';
+  const jobId = String(job.id ?? '');
+  const rawFailedReason = job.failedReason ?? null;
+  const dictionaryReindexRunId =
+    entry.queueName === DICTIONARY_REFERENCE_INDEX_QUEUE_NAME &&
+    job.data &&
+    typeof job.data === 'object' &&
+    (job.data as Partial<DictionaryReferenceIndexJobData>).action === 'reindex_all'
+      ? getDictionaryReferenceReindexRunId({
+          data: job.data as Partial<DictionaryReferenceIndexJobData>,
+          jobId,
+        })
+      : null;
+  const cancelRequest =
+    jobId && status === 'active'
+      ? await getJobCancellationRequest(entry.queueName, jobId)
+      : null;
+  const ageMs =
+    status === 'active' && typeof job.processedOn === 'number'
+      ? Math.max(0, now - job.processedOn)
+      : status === 'waiting' || status === 'delayed'
+        ? typeof job.timestamp === 'number'
+          ? Math.max(0, now - job.timestamp)
+          : null
+        : null;
+
+  return {
+    id: jobId,
+    queueName: entry.queueName,
+    kind: entry.kind,
+    name: job.name ?? entry.kind,
+    status,
+    attemptsMade: job.attemptsMade ?? 0,
+    progress: job.progress ?? null,
+    data: job.data ?? null,
+    failedReason: status === 'failed' ? rawFailedReason : null,
+    previousAttemptError: status !== 'failed' ? rawFailedReason : null,
+    createdAt: toIso(job.timestamp),
+    processedAt: toIso(job.processedOn),
+    finishedAt: toIso(job.finishedOn),
+    translationIds: collectTranslationIdsFromJob(job),
+    suggestionId: getWorkspaceAiSuggestionIdFromJob(job),
+    ageMs,
+    durationMs: getFinishedJobDurationMs(job),
+    isLongRunning: ageMs !== null && status === 'active' && ageMs >= LONG_RUNNING_WARNING_MS,
+    cancelRequested: Boolean(cancelRequest),
+    cancelRequest,
+    canCancel: status === 'waiting' || status === 'delayed',
+    canRequestStop: status === 'active' && !cancelRequest,
+    dictionaryReindexRunId,
+    canStopDictionaryReindexRun: Boolean(dictionaryReindexRunId && stoppableDictionaryReindexRunIds.has(dictionaryReindexRunId)),
+    canRetry: status === 'failed',
+  };
 }
 
 export async function listOpsJobs(input: ListOpsJobsInput = {}) {
@@ -91,42 +357,261 @@ export async function listOpsJobs(input: ListOpsJobsInput = {}) {
 
   try {
     const rows: OpsJobRow[] = [];
+    const now = Date.now();
+    const statusFetchLimit = getStatusFetchLimit(limit, statuses);
+    const seen = new Set<string>();
+    const stoppableDictionaryReindexRunIds = await getStoppableDictionaryReindexRunIds();
 
     for (const entry of queueEntries()) {
       if (input.kind && input.kind !== entry.kind) {
         continue;
       }
 
-      const jobs = await entry.queue.getJobs(statuses);
-      for (const job of jobs) {
-        const status = job.getState ? await job.getState() : 'unknown';
-        rows.push({
-          id: String(job.id ?? ''),
-          queueName: entry.queueName,
-          kind: entry.kind,
-          name: job.name ?? entry.kind,
-          status,
-          attemptsMade: job.attemptsMade ?? 0,
-          progress: job.progress ?? null,
-          data: job.data ?? null,
-          failedReason: job.failedReason ?? null,
-          createdAt: toIso(job.timestamp),
-          processedAt: toIso(job.processedOn),
-          finishedAt: toIso(job.finishedOn),
-        });
+      for (const status of statuses) {
+        const jobs = await entry.queue.getJobs([status], 0, statusFetchLimit - 1, false);
+        for (const job of jobs) {
+          const key = `${entry.queueName}:${String(job.id ?? '')}`;
+          if (seen.has(key)) {
+            continue;
+          }
+
+          seen.add(key);
+          rows.push(await buildOpsJobRow(entry, job, now, stoppableDictionaryReindexRunIds));
+        }
       }
     }
 
     rows.sort((left, right) => String(right.createdAt ?? '').localeCompare(String(left.createdAt ?? '')));
+    const counts = await collectQueueCounts(input.kind);
 
     return {
       jobs: rows.slice(0, limit),
-      total: rows.length,
+      total: getTotalCountForStatuses(counts, statuses),
       limit,
-      queueHealth: summarizeQueueHealth(rows),
+      longRunningWarningMs: LONG_RUNNING_WARNING_MS,
+      queueHealth: summarizeQueueHealth(counts),
     };
   } catch (error) {
     throw new DatabaseError('Failed to list AI worker jobs', error);
+  }
+}
+
+export async function clearOpsJobHistory(input: {
+  statuses?: ClearableJobStatus[];
+  kind?: OpsJobKind;
+  graceMs?: number;
+  limit?: number;
+} = {}) {
+  const statuses =
+    input.statuses?.filter((status): status is ClearableJobStatus =>
+      CLEARABLE_JOB_STATUSES.includes(status as ClearableJobStatus)
+    ) ?? [];
+  const selectedStatuses = statuses.length > 0 ? statuses : [...CLEARABLE_JOB_STATUSES];
+  const graceMs = Math.max(0, Math.floor(input.graceMs ?? 0));
+  const limit = normalizeClearLimit(input.limit);
+  const results: Array<{
+    queueName: string;
+    kind: OpsJobKind;
+    status: ClearableJobStatus;
+    removedCount: number;
+  }> = [];
+
+  try {
+    for (const entry of queueEntries()) {
+      if (input.kind && input.kind !== entry.kind) {
+        continue;
+      }
+
+      if (!entry.queue.clean) {
+        continue;
+      }
+
+      if (
+        entry.queue.drain &&
+        selectedStatuses.includes('waiting') &&
+        selectedStatuses.includes('delayed')
+      ) {
+        const before = entry.queue.getJobCounts
+          ? await entry.queue.getJobCounts('waiting', 'delayed')
+          : { waiting: 0, delayed: 0 };
+        await entry.queue.drain(true);
+        const after = entry.queue.getJobCounts
+          ? await entry.queue.getJobCounts('waiting', 'delayed')
+          : { waiting: 0, delayed: 0 };
+        const removedWaiting = Math.max(0, Number(before.waiting ?? 0) - Number(after.waiting ?? 0));
+        const removedDelayed = Math.max(0, Number(before.delayed ?? 0) - Number(after.delayed ?? 0));
+
+        results.push({
+          queueName: entry.queueName,
+          kind: entry.kind,
+          status: 'waiting',
+          removedCount: removedWaiting,
+        });
+        results.push({
+          queueName: entry.queueName,
+          kind: entry.kind,
+          status: 'delayed',
+          removedCount: removedDelayed,
+        });
+      }
+
+      for (const status of selectedStatuses) {
+        if (status === 'waiting' || status === 'delayed') {
+          if (selectedStatuses.includes('waiting') && selectedStatuses.includes('delayed') && entry.queue.drain) {
+            continue;
+          }
+        }
+
+        const removedIds = await entry.queue.clean(graceMs, limit, getBullMqCleanStatus(status));
+        results.push({
+          queueName: entry.queueName,
+          kind: entry.kind,
+          status,
+          removedCount: removedIds.length,
+        });
+      }
+    }
+
+    return {
+      statuses: selectedStatuses,
+      graceMs,
+      limitPerQueueStatus: limit,
+      totalRemoved: results.reduce((sum, row) => sum + row.removedCount, 0),
+      results,
+      queueHealth: summarizeQueueHealth(await collectQueueCounts(input.kind)),
+    };
+  } catch (error) {
+    throw new DatabaseError('Failed to clear AI job history', error);
+  }
+}
+
+function getBullMqCleanStatus(status: ClearableJobStatus): string {
+  return status === 'waiting' ? 'wait' : status;
+}
+
+export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
+  const found = await findJob(jobId);
+  if (!found) {
+    throw new AppError(`Job '${jobId}' was not found.`, 404, 'JOB_NOT_FOUND');
+  }
+
+  try {
+    const row = await buildOpsJobRow(found.entry, found.job);
+    const returnValue = found.job.returnvalue ?? null;
+    const stacktrace = Array.isArray(found.job.stacktrace) ? found.job.stacktrace : [];
+    const translationId = row.translationIds[0] ?? null;
+    const translation = translationId ? await getOpsJobTranslationDetail(translationId) : null;
+    const options = translationId ? await listWorkspaceOptions(translationId) : [];
+    const optionByScoreId = new Map(options.map((option) => [getOptionScoreId(option), option]));
+    const scores = (translation?.candidateScores ?? []).map((score) => {
+      const option = optionByScoreId.get(score.id) ?? findOptionByScoreText(options, score.text);
+      return {
+        optionKey: option?.optionKey ?? null,
+        kind: option?.kind ?? null,
+        source: option?.source ?? null,
+        sourceLabel: option?.sourceLabel ?? null,
+        text: score.text,
+        score: score.score,
+        scorePercent: typeof score.scorePercent === 'number' ? score.scorePercent : null,
+        rank: score.rank,
+        reasoning: score.reasoning,
+        rubric: score.rubric ?? null,
+        riskFlags: score.riskFlags ?? [],
+        languageStatus: score.languageStatus,
+        formatStatus: score.formatStatus,
+        isRecommended: Boolean(score.autoApproveEligible),
+        autoApproveEligible: Boolean(score.autoApproveEligible),
+        autoApproveBlockedReason: score.autoApproveBlockedReason ?? null,
+      };
+    });
+
+    const [contextPack, dictionaryIndex, dictionaryOperations, stoppableDictionaryReindexRunIds] = await Promise.all([
+      translation
+        ? buildAiContextPack({
+            id: translation.id,
+            instanceId: translation.instanceId,
+            projectId: translation.projectId,
+            fileId: translation.fileId,
+            sourceScopeKind: translation.sourceScopeKind as SourceScopeKind,
+            sourceScopeKey: translation.sourceScopeKey,
+            sourceLabel: translation.sourceLabel,
+            dlcTag: translation.dlcTag,
+            categoryTag: translation.categoryTag,
+            englishText: translation.englishText,
+            vietnameseText: translation.vietnameseText,
+            aiSuggestion: translation.aiSuggestion,
+            candidates: options.map((option) => option.suggestedText),
+          }).catch((error) => {
+            console.warn(`[Ops] Failed to build AI context pack for job ${jobId}.`, error);
+            return null;
+          })
+        : Promise.resolve(null),
+      getDictionaryReferenceIndexStatus().catch((error) => {
+        console.warn(`[Ops] Failed to read dictionary reference index status for job ${jobId}.`, error);
+        return null;
+      }),
+      getDictionaryReferenceIndexOperationalStatus().catch((error) => {
+        console.warn(`[Ops] Failed to read dictionary reference run status for job ${jobId}.`, error);
+        return null;
+      }),
+      getStoppableDictionaryReindexRunIds(),
+    ]);
+
+    const canStopDictionaryReindexRun = Boolean(
+      row.dictionaryReindexRunId &&
+        stoppableDictionaryReindexRunIds.has(row.dictionaryReindexRunId) &&
+        dictionaryOperations?.currentRun?.runId === row.dictionaryReindexRunId &&
+        ['queued', 'running', 'stopping'].includes(dictionaryOperations.currentRun.status)
+    );
+
+    const detailJob = {
+      ...row,
+      canStopDictionaryReindexRun,
+      returnValue,
+      stacktrace,
+    };
+
+    const rawJob = {
+      data: row.data,
+      progress: row.progress,
+      returnValue,
+      failedReason: row.failedReason,
+      stacktrace,
+    };
+
+    return {
+      job: detailJob,
+      translation,
+      options,
+      scores,
+      rag: {
+        contextPack,
+        dictionaryIndex,
+        dictionaryOperations,
+      },
+      debugBundle: {
+        job: {
+          id: row.id,
+          queueName: row.queueName,
+          kind: row.kind,
+          status: row.status,
+          createdAt: row.createdAt,
+          processedAt: row.processedAt,
+          finishedAt: row.finishedAt,
+          durationMs: row.durationMs,
+          previousAttemptError: row.previousAttemptError,
+        },
+        translation,
+        options: scores,
+        ragContext: contextPack,
+        dictionaryIndex,
+        dictionaryOperations,
+        rawJob,
+      },
+    };
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new DatabaseError(`Failed to load AI job detail for '${jobId}'`, error);
   }
 }
 
@@ -142,34 +627,219 @@ export async function retryOpsJob(jobId: string) {
 
 export async function cancelOpsJob(jobId: string) {
   const found = await findJob(jobId);
-  if (!found?.job.remove) {
+  if (!found) {
     throw new AppError(`Job '${jobId}' cannot be canceled or was not found.`, 404, 'JOB_NOT_CANCELABLE');
   }
 
-  await found.job.remove();
-  return { jobId, queueName: found.queueName, canceled: true };
+  const status = found.job.getState ? await found.job.getState() : 'unknown';
+  if ((status === 'waiting' || status === 'delayed') && found.job.remove) {
+    await found.job.remove();
+    await clearJobCancellation(found.queueName, jobId);
+    return {
+      jobId,
+      queueName: found.queueName,
+      status,
+      canceled: true,
+      cancellationRequested: false,
+    };
+  }
+
+  if (status === 'active' && found.queueName === DICTIONARY_REFERENCE_INDEX_QUEUE_NAME) {
+    const data =
+      found.job.data && typeof found.job.data === 'object'
+        ? (found.job.data as Partial<DictionaryReferenceIndexJobData>)
+        : null;
+    const reindexRunId =
+      data?.action === 'reindex_all'
+        ? getDictionaryReferenceReindexRunId({
+            data,
+            jobId,
+          })
+        : null;
+
+    if (reindexRunId) {
+      const runStop = await requestDictionaryReferenceReindexRunStop(reindexRunId);
+      return {
+        jobId,
+        queueName: found.queueName,
+        status,
+        canceled: false,
+        cancellationRequested: runStop.activeJobsSignaled > 0,
+        cancelRequest: runStop.cancelRequest,
+        reindexRunStop: runStop,
+      };
+    }
+  }
+
+  if (status === 'active') {
+    const cancelRequest = await requestJobCancellation({
+      jobId,
+      queueName: found.queueName,
+      reason: 'AI job stopped by user.',
+    });
+
+    return {
+      jobId,
+      queueName: found.queueName,
+      status,
+      canceled: false,
+      cancellationRequested: true,
+      cancelRequest,
+    };
+  }
+
+  if (found.queueName === DICTIONARY_REFERENCE_INDEX_QUEUE_NAME) {
+    const data =
+      found.job.data && typeof found.job.data === 'object'
+        ? (found.job.data as Partial<DictionaryReferenceIndexJobData>)
+        : null;
+    const reindexRunId =
+      data?.action === 'reindex_all'
+        ? getDictionaryReferenceReindexRunId({
+            data,
+            jobId,
+          })
+        : null;
+
+    if (reindexRunId && (await getStoppableDictionaryReindexRunIds()).has(reindexRunId)) {
+      const runStop = await requestDictionaryReferenceReindexRunStop(reindexRunId);
+      return {
+        jobId,
+        queueName: found.queueName,
+        status,
+        canceled: false,
+        cancellationRequested: runStop.activeJobsSignaled > 0,
+        reindexRunStop: runStop,
+      };
+    }
+  }
+
+  throw new AppError(
+    `Job '${jobId}' is ${status} and cannot be stopped. Only queued jobs can be canceled immediately; running jobs can receive a stop request.`,
+    409,
+    'JOB_NOT_CANCELABLE'
+  );
 }
 
-function summarizeQueueHealth(rows: OpsJobRow[]) {
-  return rows.reduce(
-    (summary, row) => {
-      if (row.status === 'active') summary.active += 1;
-      if (row.status === 'waiting' || row.status === 'delayed') summary.waiting += 1;
-      if (row.status === 'failed') summary.failed += 1;
-      if (row.status === 'completed') summary.completed += 1;
-      return summary;
-    },
-    { active: 0, waiting: 0, failed: 0, completed: 0 }
-  );
+async function collectQueueCounts(kind?: OpsJobKind): Promise<OpsQueueCounts> {
+  const counts: OpsQueueCounts = {
+    active: 0,
+    waiting: 0,
+    delayed: 0,
+    failed: 0,
+    completed: 0,
+  };
+
+  for (const entry of queueEntries()) {
+    if (kind && kind !== entry.kind) {
+      continue;
+    }
+
+    if (!entry.queue.getJobCounts) {
+      const jobs = await entry.queue.getJobs(DEFAULT_STATUSES, 0, 199, false);
+      for (const job of jobs) {
+        const status = job.getState ? await job.getState() : 'unknown';
+        if (status === 'active') counts.active += 1;
+        if (status === 'waiting') counts.waiting += 1;
+        if (status === 'delayed') counts.delayed += 1;
+        if (status === 'failed') counts.failed += 1;
+        if (status === 'completed') counts.completed += 1;
+      }
+      continue;
+    }
+
+    const queueCounts = await entry.queue.getJobCounts('active', 'waiting', 'delayed', 'failed', 'completed');
+    counts.active += Number(queueCounts.active ?? 0);
+    counts.waiting += Number(queueCounts.waiting ?? 0);
+    counts.delayed += Number(queueCounts.delayed ?? 0);
+    counts.failed += Number(queueCounts.failed ?? 0);
+    counts.completed += Number(queueCounts.completed ?? 0);
+  }
+
+  return counts;
+}
+
+function getTotalCountForStatuses(counts: OpsQueueCounts, statuses: OpsJobStatus[]): number {
+  return statuses.reduce((sum, status) => {
+    if (status === 'paused') {
+      return sum;
+    }
+    return sum + counts[status];
+  }, 0);
+}
+
+function summarizeQueueHealth(counts: OpsQueueCounts) {
+  return {
+    active: counts.active,
+    waiting: counts.waiting + counts.delayed,
+    failed: counts.failed,
+    completed: counts.completed,
+  };
 }
 
 async function findJob(jobId: string) {
   for (const entry of queueEntries()) {
     const job = await entry.queue.getJob(jobId);
     if (job) {
-      return { job, queueName: entry.queueName };
+      return { job, queueName: entry.queueName, entry };
     }
   }
 
   return null;
+}
+
+function normalizeCandidateScores(value: unknown): CandidateScore[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((candidate): candidate is CandidateScore => {
+    if (!candidate || typeof candidate !== 'object') return false;
+    const record = candidate as Partial<CandidateScore>;
+    return typeof record.text === 'string' && typeof record.score === 'number';
+  });
+}
+
+function normalizeTextKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
+function getOptionScoreId(option: WorkspaceOptionDto): string {
+  return option.kind === 'history' ? `HIST-${option.rawId}` : `SUG-${option.rawId}`;
+}
+
+function findOptionByScoreText(options: WorkspaceOptionDto[], text: string): WorkspaceOptionDto | undefined {
+  const textKey = normalizeTextKey(text);
+  return options.find((option) => normalizeTextKey(option.suggestedText) === textKey);
+}
+
+async function getOpsJobTranslationDetail(translationId: number): Promise<OpsJobDetail['translation']> {
+  const [row] = await db
+    .select({
+      id: translations.id,
+      instanceId: translations.instanceId,
+      projectId: translations.projectId,
+      fileId: translations.fileId,
+      sourceScopeKind: translations.sourceScopeKind,
+      sourceScopeKey: translations.sourceScopeKey,
+      sourceLabel: translations.sourceLabel,
+      dlcTag: translations.dlcTag,
+      categoryTag: translations.categoryTag,
+      englishText: translations.englishText,
+      vietnameseText: translations.vietnameseText,
+      aiSuggestion: translations.aiSuggestion,
+      status: translations.status,
+      confidenceScore: translations.confidenceScore,
+      evaluationReason: translations.evaluationReason,
+      evaluatedAt: translations.evaluatedAt,
+      candidateScores: translations.candidateScores,
+    })
+    .from(translations)
+    .where(eq(translations.id, translationId))
+    .limit(1);
+
+  if (!row) return null;
+
+  return {
+    ...row,
+    evaluatedAt: row.evaluatedAt ? row.evaluatedAt.toISOString() : null,
+    candidateScores: normalizeCandidateScores(row.candidateScores),
+  };
 }

@@ -10,8 +10,10 @@ import {
   TableProperties,
   UploadCloud,
 } from 'lucide-react';
+import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminStatCard } from '@/components/admin/AdminStatCard';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
+import { AdminWorkflowSteps, type AdminWorkflowStep } from '@/components/admin/AdminWorkflowSteps';
 import { cn } from '@/lib/utils';
 import {
   buildIngestPayloadFromMappedRows,
@@ -126,6 +128,28 @@ export default function CsvUploadPage({
 
   const previewRows = useMemo(() => sheet?.rows.slice(0, 5) ?? [], [sheet]);
   const isBusy = phase === 'parsing' || phase === 'grouping' || phase === 'lookup' || phase === 'uploading';
+  const uploadWorkflowSteps: AdminWorkflowStep[] = [
+    {
+      label: 'Parse',
+      description: selectedFileName ?? 'Choose CSV or XLSX',
+      state: sheet ? 'done' : phase === 'parsing' ? 'current' : 'current',
+    },
+    {
+      label: 'Map',
+      description: preview ? 'Columns detected' : 'Match required fields',
+      state: !sheet ? 'pending' : preview?.missingColumns.length ? 'current' : 'done',
+    },
+    {
+      label: 'Validate',
+      description: preview?.missingColumns.length ? 'Missing required mapping' : 'Deduplicate and group',
+      state: !preview ? 'pending' : preview.missingColumns.length ? 'blocked' : phase === 'lookup' ? 'current' : 'done',
+    },
+    {
+      label: 'Upload',
+      description: uploadSummary ? 'Workspace updated' : 'Write grouped strings',
+      state: uploadSummary ? 'done' : phase === 'uploading' || phase === 'lookup' ? 'current' : 'pending',
+    },
+  ];
 
   useEffect(() => {
     if (phase !== 'lookup' && phase !== 'uploading') {
@@ -357,7 +381,13 @@ export default function CsvUploadPage({
         description="Upload community translation spreadsheets, map columns, validate payloads, and ship clean grouped strings into the ingestion pipeline."
       />
 
-      <div className="bg-white p-8 rounded-3xl border border-zinc-200/80 shadow-sm space-y-8">
+      <AdminWorkflowSteps steps={uploadWorkflowSteps} />
+
+      <AdminInfoCallout title="Sims-safe text handling" tone="slate">
+        Upload stores normalized source rows and candidate text for the Workspace. HTML entities are decoded for review; STBL XML escaping is handled later by export/converter tools, so Sims tags and placeholders should remain visible in previews.
+      </AdminInfoCallout>
+
+      <div className="bg-card p-8 rounded-3xl border border-border shadow-sm space-y-8">
         <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-4">
             <label
@@ -380,30 +410,30 @@ export default function CsvUploadPage({
               className={cn(
                 'flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-8 py-12 text-center transition',
                 dragActive
-                  ? 'border-blue-400 bg-blue-50/70'
-                  : 'border-zinc-200 bg-zinc-50/80 hover:border-blue-300 hover:bg-blue-50/40'
+                  ? 'border-badge-blue-foreground bg-badge-blue'
+                  : 'border-border bg-muted/80 hover:border-badge-blue-border hover:bg-badge-blue/30'
               )}
             >
-              <FileSpreadsheet className="h-10 w-10 text-zinc-400" />
-              <span className="mt-4 text-lg font-bold text-zinc-900">Select a CSV or XLSX file</span>
-              <span className="mt-2 text-sm text-zinc-500">
+              <FileSpreadsheet className="h-10 w-10 text-muted-foreground" />
+              <span className="mt-4 text-lg font-bold text-foreground">Select a CSV or XLSX file</span>
+              <span className="mt-2 text-sm text-muted-foreground">
                 UTF-8 CSV and XLSX are supported. HTML entities like <code>&amp;quot;</code> will be decoded automatically.
               </span>
-              <span className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
+              <span className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 {dragActive ? 'Drop file to parse now' : 'Drag and drop a file here'}
               </span>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-500">
-                <span className="font-semibold uppercase tracking-[0.12em] text-zinc-500">Dictionary Explorer Template</span>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                <span className="font-semibold uppercase tracking-[0.12em] text-muted-foreground">Dictionary Explorer Template</span>
                 <a
                   href="/api/dictionary/template?format=csv"
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-zinc-700 transition hover:border-zinc-300 hover:text-zinc-900"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground/70 transition hover:border-border hover:text-foreground"
                 >
                   <Download className="h-3.5 w-3.5" />
                   CSV
                 </a>
                 <a
                   href="/api/dictionary/template?format=xlsx"
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-zinc-700 transition hover:border-zinc-300 hover:text-zinc-900"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground/70 transition hover:border-border hover:text-foreground"
                 >
                   <Download className="h-3.5 w-3.5" />
                   XLSX
@@ -411,19 +441,19 @@ export default function CsvUploadPage({
               </div>
               <input
                 type="file"
-                accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="mt-6 block text-sm"
                 onChange={handleFileSelected}
               />
             </label>
 
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
+            <div className="rounded-2xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
               <label className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Fallback Pack</span>
+                <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Fallback Pack</span>
                 <select
                   value={fallbackPackTag}
                   onChange={(event) => setFallbackPackTag(event.target.value)}
-                  className="mt-2 w-full rounded-xl border border-zinc-200 bg-white px-3 py-3 text-sm font-medium text-zinc-900"
+                  className="mt-2 w-full rounded-xl border border-border bg-card px-3 py-3 text-sm font-medium text-foreground"
                 >
                   {PACK_OPTIONS.map((option) => (
                     <option key={option.tag} value={option.tag}>
@@ -431,17 +461,17 @@ export default function CsvUploadPage({
                     </option>
                   ))}
                 </select>
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-muted-foreground">
                   Used whenever the spreadsheet does not provide a Pack/DLC column.
                 </div>
               </label>
             </div>
 
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600">
-              <span className="font-semibold text-zinc-800">Status:</span>{' '}
+            <div className="rounded-2xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground/90">Status:</span>{' '}
               {getPhaseLabel(phase, lookupProgress, uploadProgress)}
-              {selectedFileName ? <span className="ml-2 text-zinc-500">({selectedFileName})</span> : null}
-              {sheet ? <span className="ml-2 text-zinc-500">[{sheet.sourceType.toUpperCase()} / {sheet.sheetName}]</span> : null}
+              {selectedFileName ? <span className="ml-2 text-muted-foreground">({selectedFileName})</span> : null}
+              {sheet ? <span className="ml-2 text-muted-foreground">[{sheet.sourceType.toUpperCase()} / {sheet.sheetName}]</span> : null}
             </div>
           </div>
 
@@ -450,39 +480,39 @@ export default function CsvUploadPage({
               <AdminStatCard title="Rows Parsed" value={sheet?.rowCount ?? 0} icon={FileSpreadsheet} />
               <AdminStatCard title="Unique Strings" value={preview?.groupedCount ?? 0} icon={TableProperties} />
             </div>
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-              <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-500">Upload Summary</h2>
+            <div className="rounded-2xl border border-border bg-muted p-5">
+              <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Upload Summary</h2>
               <div className="mt-4 space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-zinc-500">Total candidates</span>
-                  <span className="font-semibold text-zinc-900">{preview?.dedupedCandidateCount ?? 0}</span>
+                  <span className="text-muted-foreground">Total candidates</span>
+                  <span className="font-semibold text-foreground">{preview?.dedupedCandidateCount ?? 0}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-zinc-500">Current phase</span>
-                  <span className="font-semibold text-zinc-900">{getPhaseLabel(phase, lookupProgress, uploadProgress)}</span>
+                  <span className="text-muted-foreground">Current phase</span>
+                  <span className="font-semibold text-foreground">{getPhaseLabel(phase, lookupProgress, uploadProgress)}</span>
                 </div>
                 {uploadSummary ? (
                   <>
                     <div className="flex justify-between">
-                      <span className="text-zinc-500">Skipped</span>
-                      <span className="font-semibold text-zinc-900">{uploadSummary.skippedCount}</span>
+                      <span className="text-muted-foreground">Skipped</span>
+                      <span className="font-semibold text-foreground">{uploadSummary.skippedCount}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-zinc-500">Inserted</span>
-                      <span className="font-semibold text-zinc-900">{uploadSummary.insertedCount}</span>
+                      <span className="text-muted-foreground">Inserted</span>
+                      <span className="font-semibold text-foreground">{uploadSummary.insertedCount}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-zinc-500">Updated</span>
-                      <span className="font-semibold text-zinc-900">{uploadSummary.updatedCount}</span>
+                      <span className="text-muted-foreground">Updated</span>
+                      <span className="font-semibold text-foreground">{uploadSummary.updatedCount}</span>
                     </div>
                   </>
                 ) : null}
               </div>
 
               {preview ? (
-                <div className="mt-6 space-y-2 text-xs text-zinc-500">
+                <div className="mt-6 space-y-2 text-xs text-muted-foreground">
                   <div>
-                    <span className="font-bold uppercase tracking-wide text-zinc-600">Mapping:</span>{' '}
+                    <span className="font-bold uppercase tracking-wide text-muted-foreground">Mapping:</span>{' '}
                     <span>instanceId={preview.mapping.instanceId ?? 'unset'}</span>,{' '}
                     <span>englishText={preview.mapping.englishText ?? 'unset'}</span>,{' '}
                     <span>translation={preview.mapping.translation ?? 'unset'}</span>,{' '}
@@ -504,8 +534,8 @@ export default function CsvUploadPage({
             className={cn(
               'flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold',
               message.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                : 'border-rose-200 bg-rose-50 text-rose-700'
+                ? 'border-badge-emerald-border bg-badge-emerald text-badge-emerald-foreground'
+                : 'border-badge-rose-border bg-badge-rose text-badge-rose-foreground'
             )}
           >
             {message.type === 'success' ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
@@ -515,10 +545,10 @@ export default function CsvUploadPage({
 
         {sheet ? (
           <div className="space-y-6">
-            <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm">
-              <div className="border-b border-zinc-100 px-5 py-4 flex items-center gap-2">
-                <TableProperties className="h-4 w-4 text-zinc-400" />
-                <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-500">Column Mapping</h2>
+            <div className="rounded-2xl border border-border bg-card shadow-sm">
+              <div className="border-b border-border px-5 py-4 flex items-center gap-2">
+                <TableProperties className="h-4 w-4 text-muted-foreground" />
+                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Column Mapping</h2>
               </div>
               <div className="grid gap-4 px-5 py-5 md:grid-cols-3">
                 {([
@@ -528,7 +558,7 @@ export default function CsvUploadPage({
                   ['pack', 'Pack / DLC'],
                 ] as const).map(([key, label]) => (
                   <label key={key} className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">{label}</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
                     <select
                       value={mapping[key] ?? ''}
                       onChange={(event) =>
@@ -537,7 +567,7 @@ export default function CsvUploadPage({
                           [key]: event.target.value || null,
                         }))
                       }
-                      className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-sm font-medium text-zinc-900"
+                      className="w-full rounded-xl border border-border bg-muted px-3 py-3 text-sm font-medium text-foreground"
                     >
                       <option value="">Select column</option>
                       {sheet.headers.map((header) => (
@@ -551,13 +581,13 @@ export default function CsvUploadPage({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
-              <div className="border-b border-zinc-100 px-5 py-4">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-500">First 5 Rows Preview</h2>
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="border-b border-border px-5 py-4">
+                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">First 5 Rows Preview</h2>
               </div>
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-zinc-100 text-sm">
-                  <thead className="bg-zinc-50 text-left text-xs uppercase tracking-[0.18em] text-zinc-500">
+                <table className="min-w-full divide-y divide-border text-sm">
+                  <thead className="bg-muted text-left text-xs uppercase tracking-[0.18em] text-muted-foreground">
                     <tr>
                       {sheet.headers.map((header) => (
                         <th key={header} className="px-4 py-3">
@@ -566,11 +596,11 @@ export default function CsvUploadPage({
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-100 bg-white">
+                  <tbody className="divide-y divide-border bg-card">
                     {previewRows.map((row, rowIndex) => (
                       <tr key={`preview-row-${rowIndex}`}>
                         {sheet.headers.map((header) => (
-                          <td key={`${rowIndex}-${header}`} className="px-4 py-3 text-zinc-700 max-w-[260px]">
+                          <td key={`${rowIndex}-${header}`} className="px-4 py-3 text-foreground/70 max-w-[260px]">
                             <div className="line-clamp-2 whitespace-pre-wrap">{row[header] || '-'}</div>
                           </td>
                         ))}
@@ -581,24 +611,24 @@ export default function CsvUploadPage({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
-              <div className="border-b border-zinc-100 px-5 py-4">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-zinc-500">Grouped Payload Preview</h2>
+            <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+              <div className="border-b border-border px-5 py-4">
+                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Grouped Payload Preview</h2>
               </div>
-              <div className="max-h-[360px] overflow-y-auto divide-y divide-zinc-100">
+              <div className="max-h-[360px] overflow-y-auto divide-y divide-border">
                 {preview?.payload.length ? (
                   preview.payload.slice(0, 20).map((item) => (
                     <div key={item.instanceId} className="px-5 py-4">
                       <div className="flex items-center justify-between gap-4">
-                        <span className="font-mono text-xs text-zinc-500">{item.instanceId}</span>
-                        <span className="text-xs font-semibold text-zinc-400">{item.options.length} candidates</span>
+                        <span className="font-mono text-xs text-muted-foreground">{item.instanceId}</span>
+                        <span className="text-xs font-semibold text-muted-foreground">{item.options.length} candidates</span>
                       </div>
-                      <p className="mt-2 text-sm font-medium text-zinc-900">{item.englishText}</p>
+                      <p className="mt-2 text-sm font-medium text-foreground">{item.englishText}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {item.options.map((option) => (
                           <span
                             key={`${item.instanceId}-${option}`}
-                            className="inline-flex rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700"
+                            className="inline-flex rounded-full bg-muted px-3 py-1 text-xs font-medium text-foreground/70"
                           >
                             {option}
                           </span>
@@ -607,7 +637,7 @@ export default function CsvUploadPage({
                     </div>
                   ))
                 ) : (
-                  <div className="px-5 py-12 text-center text-sm text-zinc-500">
+                  <div className="px-5 py-12 text-center text-sm text-muted-foreground">
                     Complete the column mapping to preview the grouped ingestion payload.
                   </div>
                 )}
@@ -617,7 +647,7 @@ export default function CsvUploadPage({
         ) : null}
 
         <div className="flex items-center justify-between pt-2">
-          <div className="text-sm text-zinc-500">
+          <div className="text-sm text-muted-foreground">
             {preview?.payload.length
               ? `Ready to upload ${preview.payload.length} grouped strings.`
               : 'No grouped payload ready yet.'}
@@ -625,7 +655,7 @@ export default function CsvUploadPage({
           <button
             onClick={handleUpload}
             disabled={isBusy || !preview || preview.payload.length === 0 || preview.missingColumns.length > 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-8 py-3.5 text-sm font-bold text-white hover:bg-black shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
             {phase === 'lookup'

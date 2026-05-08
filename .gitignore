@@ -13,6 +13,10 @@
 # testing
 /coverage
 
+# local MCP package outputs
+mcp/**/node_modules/
+mcp/**/dist/
+
 # next.js
 /.next/
 /out/
@@ -25,6 +29,9 @@
 postgres_data/
 redis_data/
 
+# user uploads (binary assets)
+/public/uploads/
+
 # misc
 .DS_Store
 *.pem
@@ -34,6 +41,33 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# local agent/tool runtime and caches
+.playwright-mcp/
+.codex-run/
+.agentMemory/
+.waylog/
+.lot51-browser-profile/
+.understand-anything/
+.omx/
+.mcp.json
+.npmrc
+.clinerules/
+.kilocode/
+.roo/
+design-system/
+session_analysis_report.md
+.omx/logs/
+.omx/state/
+.omx/metrics.json
+scratch/
+fix.py
+fix2.py
+fix3.py
+test-xml-builder.js
+test_ws*.ts
+__pycache__/
+*.pyc
 
 # env files
 .env

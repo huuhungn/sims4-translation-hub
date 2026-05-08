@@ -28,16 +28,59 @@ export interface EvaluationResult {
   fallbackGenerated: boolean;
 }
 
+export type EvaluationRiskFlag =
+  | 'source_copy'
+  | 'english_dominant'
+  | 'mixed_language'
+  | 'format_mismatch'
+  | 'empty_translation'
+  | 'close_tie';
+
+export type EvaluationLanguageStatus = 'vietnamese' | 'mixed' | 'english' | 'source_copy' | 'unknown';
+export type EvaluationFormatStatus = 'pass' | 'mismatch';
+
+export interface CandidateEvaluationRubric {
+  meaningAccuracy: number;
+  vietnameseNaturalness: number;
+  terminologyConsistency: number;
+  simsTone: number;
+  formatIntegrity: number;
+  contextFit: number;
+}
+
 export interface CandidateScore {
   id: string;
   text: string;
   score: number;
+  scorePercent?: number | null;
   reasoning: string;
   rank: number;
+  rubric?: CandidateEvaluationRubric | null;
+  riskFlags?: EvaluationRiskFlag[];
+  languageStatus?: EvaluationLanguageStatus;
+  formatStatus?: EvaluationFormatStatus;
+  autoApproveEligible?: boolean;
+  autoApproveBlockedReason?: string | null;
+  evaluationVersion?: string;
+  promptHash?: string | null;
+  modelName?: string | null;
+  contextPackHash?: string | null;
+  evaluatedAt?: string | null;
+  ragTrustLevel?: 'critical' | 'high' | 'medium' | 'reference' | 'candidate';
+  ragEvidenceSummary?: string;
+  evidenceWarnings?: string[];
+  rerankUsed?: boolean;
+  retrievalVersion?: string;
 }
 
 export const TRANSLATION_SUGGESTION_SOURCES = ['human', 'ai', 'tm'] as const;
 export type TranslationSuggestionSource = (typeof TRANSLATION_SUGGESTION_SOURCES)[number];
+
+// Extended source type that includes client-only virtual sources (not persisted to DB)
+export type TranslationSuggestionSourceExtended = TranslationSuggestionSource | 'history';
+
+export const TRANSLATION_SUGGESTION_STATUSES = ['ready', 'processing', 'failed'] as const;
+export type TranslationSuggestionStatus = (typeof TRANSLATION_SUGGESTION_STATUSES)[number];
 
 export const PROJECT_KINDS = ['vanilla', 'mod'] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];

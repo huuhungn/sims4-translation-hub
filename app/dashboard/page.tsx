@@ -1,5 +1,8 @@
 import { Activity, AlertTriangle, BarChart3, CheckCircle2, Database, FolderKanban, UploadCloud } from 'lucide-react';
+import Link from 'next/link';
+import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { AdminStatCard } from '@/components/admin/AdminStatCard';
+import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { WorkerJobsTable } from '@/components/dashboard/WorkerJobsTable';
 import { getDashboardMetrics } from '@/services/dashboard.service';
 
@@ -7,16 +10,64 @@ export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
   const metrics = await getDashboardMetrics();
+  const nextActions = [
+    {
+      title: 'Failed jobs',
+      description: `${metrics.queueHealth.failed.toLocaleString()} failed job${metrics.queueHealth.failed === 1 ? '' : 's'} need retry or debug review.`,
+      href: '/ai-tasks?tab=failed',
+      tone: 'border-rose-500/25 bg-rose-500/10 text-rose-700',
+      active: metrics.queueHealth.failed > 0,
+    },
+    {
+      title: 'Stale translations',
+      description: `${metrics.staleTranslations.toLocaleString()} translation${metrics.staleTranslations === 1 ? '' : 's'} may need Workspace review or fresh evaluation.`,
+      href: '/workspace',
+      tone: 'border-amber-500/25 bg-amber-500/10 text-amber-800',
+      active: metrics.staleTranslations > 0,
+    },
+    {
+      title: 'Queue health',
+      description: `${(metrics.queueHealth.active + metrics.queueHealth.waiting).toLocaleString()} active or waiting background job${metrics.queueHealth.active + metrics.queueHealth.waiting === 1 ? '' : 's'}.`,
+      href: '/ai-tasks',
+      tone: 'border-blue-500/25 bg-blue-500/10 text-blue-700',
+      active: metrics.queueHealth.active + metrics.queueHealth.waiting > 0,
+    },
+    {
+      title: 'Vector health',
+      description: 'Check dictionary reindex coverage, preflight, and memory backfill readiness.',
+      href: '/prompts',
+      tone: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
+      active: true,
+    },
+  ].filter((item) => item.active);
 
   return (
-    <div className="p-10 mx-auto max-w-7xl space-y-8">
-      <div className="rounded-2xl border border-zinc-200/80 bg-white px-6 py-6 shadow-sm">
-        <div className="text-xs font-bold uppercase tracking-[0.24em] text-zinc-500">Dashboard</div>
-        <h1 className="mt-2 text-3xl font-black tracking-tight text-zinc-900">Localization Command Center</h1>
-        <p className="mt-2 max-w-3xl text-sm text-zinc-500">
-          Track translation throughput, active mod portfolio, and vector memory health from one operational surface.
-        </p>
+    <AdminPageShell>
+      <AdminToolbar
+        eyebrow="Dashboard"
+        title="Localization Command Center"
+        description="Read-only health overview for translation throughput, active projects, queues, and vector memory."
+      />
+
+      <div className="rounded-2xl border border-blue-500/20 bg-blue-500/10 px-5 py-4 text-sm leading-6 text-blue-800">
+        Operational actions stay on their owning pages: queue controls in AI Tasks, dictionary vector controls in Prompt Settings, and memory cleanup in Memory.
       </div>
+
+      <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+        <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Recommended Next Actions</div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {nextActions.map((action) => (
+            <Link
+              key={action.title}
+              href={action.href}
+              className={`rounded-xl border px-4 py-3 text-sm transition hover:-translate-y-0.5 hover:shadow-lg ${action.tone}`}
+            >
+              <div className="font-black">{action.title}</div>
+              <p className="mt-2 text-xs font-medium leading-5 text-current/75">{action.description}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <AdminStatCard title="Active Projects" value={metrics.activeProjects} icon={FolderKanban} accentClassName="text-blue-600" />
@@ -33,48 +84,48 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <div className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Translation Throughput</div>
+        <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Translation Throughput</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Total</div>
-              <div className="mt-2 text-2xl font-black text-zinc-900">{metrics.totalTranslations.toLocaleString()}</div>
+            <div className="rounded-xl border border-border bg-muted p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Total</div>
+              <div className="mt-2 text-2xl font-black text-foreground">{metrics.totalTranslations.toLocaleString()}</div>
             </div>
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Approved</div>
-              <div className="mt-2 text-2xl font-black text-zinc-900">{metrics.approvedTranslations.toLocaleString()}</div>
+            <div className="rounded-xl border border-border bg-muted p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Approved</div>
+              <div className="mt-2 text-2xl font-black text-foreground">{metrics.approvedTranslations.toLocaleString()}</div>
             </div>
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Translated</div>
-              <div className="mt-2 text-2xl font-black text-zinc-900">{metrics.translatedStrings.toLocaleString()}</div>
+            <div className="rounded-xl border border-border bg-muted p-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Translated</div>
+              <div className="mt-2 text-2xl font-black text-foreground">{metrics.translatedStrings.toLocaleString()}</div>
             </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-zinc-900 bg-gradient-to-br from-zinc-900 to-black p-6 text-white shadow-xl shadow-zinc-900/20">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-300">Vector Memory Health</div>
-          <h2 className="mt-3 text-2xl font-black tracking-tight">{metrics.totalVectorMemories.toLocaleString()} stored embeddings</h2>
-          <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-            Use the Memory manager to inspect semantic recall quality, search noisy embeddings, and clean low-value context at scale.
+        <div className="rounded-2xl border border-blue-500/20 bg-card p-6 shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-700">Vector Memory Health</div>
+          <h2 className="mt-3 text-2xl font-black tracking-tight text-foreground">{metrics.totalVectorMemories.toLocaleString()} stored embeddings</h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            These are approved semantic translation memories. Dictionary vector index coverage is managed separately in Prompt Settings.
           </p>
         </div>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Recent Upload Runs</div>
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Recent Upload Runs</div>
           <div className="mt-4 space-y-3">
             {metrics.recentUploadRuns.length === 0 ? (
-              <p className="text-sm text-zinc-500">No recent import runs found.</p>
+              <p className="text-sm text-muted-foreground">No recent import runs found.</p>
             ) : (
               metrics.recentUploadRuns.map((run) => (
-                <div key={run.id} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+                <div key={run.id} className="rounded-xl border border-border bg-muted p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold text-zinc-900">{run.status}</span>
-                    <span className="text-xs text-zinc-500">{new Date(run.startedAt).toLocaleString()}</span>
+                    <span className="text-sm font-bold text-foreground">{run.status}</span>
+                    <span className="text-xs text-muted-foreground">{new Date(run.startedAt).toLocaleString()}</span>
                   </div>
-                  <div className="mt-2 text-xs text-zinc-500">
-                    Inserted {run.insertedCount.toLocaleString()} · Updated {run.updatedCount.toLocaleString()} · Failed jobs {run.failedJobs.toLocaleString()}
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    Inserted {run.insertedCount.toLocaleString()} | Updated {run.updatedCount.toLocaleString()} | Failed jobs {run.failedJobs.toLocaleString()}
                   </div>
                 </div>
               ))
@@ -82,22 +133,22 @@ export default async function DashboardPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Project Progress</div>
+        <section className="rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Project Progress</div>
           <div className="mt-4 space-y-3">
             {metrics.projectProgress.length === 0 ? (
-              <p className="text-sm text-zinc-500">No active mod project translation progress yet.</p>
+              <p className="text-sm text-muted-foreground">No active mod project translation progress yet.</p>
             ) : (
               metrics.projectProgress.map((project) => (
-                <div key={project.projectId} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+                <div key={project.projectId} className="rounded-xl border border-border bg-muted p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-sm font-bold text-zinc-900">{project.projectName}</span>
-                    <span className="text-xs font-bold text-zinc-600">{project.progressPercent}%</span>
+                    <span className="text-sm font-bold text-foreground">{project.projectName}</span>
+                    <span className="text-xs font-bold text-muted-foreground">{project.progressPercent}%</span>
                   </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200">
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
                     <div className="h-full rounded-full bg-blue-500" style={{ width: `${project.progressPercent}%` }} />
                   </div>
-                  <div className="mt-2 text-xs text-zinc-500">
+                  <div className="mt-2 text-xs text-muted-foreground">
                     {project.approved.toLocaleString()} approved of {project.total.toLocaleString()} target rows
                   </div>
                 </div>
@@ -108,6 +159,6 @@ export default async function DashboardPage() {
       </div>
 
       <WorkerJobsTable initialJobs={metrics.recentJobs} />
-    </div>
+    </AdminPageShell>
   );
 }

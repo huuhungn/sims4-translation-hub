@@ -170,7 +170,7 @@ export function TokenProvider({
         }}
         disabled={disabled}
         className={cn(
-          'w-full rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-4 font-mono text-base leading-relaxed text-zinc-100 outline-none transition focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/20',
+          'w-full rounded-2xl border border-border bg-background px-4 py-4 font-mono text-base leading-relaxed text-foreground outline-none transition focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/20',
           minHeightClassName,
           className
         )}

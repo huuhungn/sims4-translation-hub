@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listTranslationsForEvaluation } from '@/services/translation.service';
+import { clearWorkspaceEvaluationScores, listWorkspaceOptions } from '@/services/translation-suggestions.service';
 import { formatErrorResponse } from '@/lib/errors';
+import { getEvaluationJobId } from '@/lib/workspace-queue-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +20,7 @@ type EvaluationQueueLike = {
 };
 
 async function enqueueEvaluationJob(evaluationQueue: EvaluationQueueLike, translationId: number): Promise<boolean> {
-  const jobId = `eval:translation:${translationId}`;
+  const jobId = getEvaluationJobId(translationId);
   const existingJob = await evaluationQueue.getJob(jobId);
 
   if (!existingJob) {
@@ -36,6 +38,10 @@ async function enqueueEvaluationJob(evaluationQueue: EvaluationQueueLike, transl
   return false;
 }
 
+function getEditorId(request: NextRequest): string {
+  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
+}
+
 export async function POST(request: NextRequest) {
   try {
     const parsed = requestSchema.parse(await request.json());
@@ -43,10 +49,36 @@ export async function POST(request: NextRequest) {
     const { getEvaluationQueue } = await import('@/lib/queue');
     const evaluationQueue = getEvaluationQueue();
 
-    const eligibleTranslations = await listTranslationsForEvaluation(uniqueIds);
+    const legacyEligibleTranslations = await listTranslationsForEvaluation(uniqueIds);
+    const legacyEligibleIds = new Set(legacyEligibleTranslations.map((translation) => translation.id));
+    const optionEligibleIds = new Set<number>();
+
+    await Promise.all(
+      uniqueIds.map(async (translationId) => {
+        try {
+          const options = await listWorkspaceOptions(translationId);
+          if (options.some((option) => option.status === 'ready' && option.suggestedText.trim().length > 0)) {
+            optionEligibleIds.add(translationId);
+          }
+        } catch {
+          // Keep bulk evaluation resilient; invalid/deleted rows are simply not eligible.
+        }
+      })
+    );
+
+    const eligibleTranslations = [...new Set([...legacyEligibleIds, ...optionEligibleIds])].map((id) => ({ id }));
     let queuedCount = 0;
+    let clearedEvaluationCount = 0;
 
     for (const translation of eligibleTranslations) {
+      if (optionEligibleIds.has(translation.id)) {
+        const cleared = await clearWorkspaceEvaluationScores({
+          translationId: translation.id,
+          clearedBy: getEditorId(request),
+        });
+        clearedEvaluationCount += cleared.clearedCount;
+      }
+
       const queued = await enqueueEvaluationJob(evaluationQueue, translation.id);
       if (queued) {
         queuedCount += 1;
@@ -61,6 +93,7 @@ export async function POST(request: NextRequest) {
         eligibleCount: eligibleTranslations.length,
         queuedCount,
         skippedCount: uniqueIds.length - queuedCount,
+        clearedEvaluationCount,
       },
     });
   } catch (error) {

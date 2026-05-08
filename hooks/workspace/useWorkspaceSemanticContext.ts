@@ -1,0 +1,99 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { WorkspaceDetailHook } from './useWorkspaceDetail';
+
+export type WorkspaceSemanticContextHook = Pick<
+  WorkspaceDetailHook,
+  'vectorContext' | 'glossaryMatches' | 'translationMemory'
+>;
+
+type WorkspaceSemanticContextResponse = {
+  success: boolean;
+  data?: WorkspaceSemanticContextHook;
+  error?: { message?: string };
+};
+
+const EMPTY_CONTEXT: WorkspaceSemanticContextHook = {
+  vectorContext: [],
+  glossaryMatches: [],
+  translationMemory: [],
+};
+
+export function useWorkspaceSemanticContext(input: {
+  selectedId: string | null;
+  projectId?: string | null;
+  fileId?: string | null;
+  refreshToken?: number;
+}) {
+  const [semanticContext, setSemanticContext] = useState<WorkspaceSemanticContextHook>(EMPTY_CONTEXT);
+  const [semanticContextLoading, setSemanticContextLoading] = useState(false);
+  const [semanticContextError, setSemanticContextError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const selectedId = input.selectedId;
+    if (!selectedId) {
+      abortRef.current?.abort();
+      return;
+    }
+
+    let cancelled = false;
+    const load = async () => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      setSemanticContext(EMPTY_CONTEXT);
+      setSemanticContextLoading(true);
+      setSemanticContextError(null);
+
+      try {
+        const params = new URLSearchParams();
+        if (input.projectId) params.set('projectId', input.projectId);
+        if (input.fileId) params.set('fileId', input.fileId);
+        const query = params.toString();
+        const response = await fetch(
+          `/api/workspace/strings/${encodeURIComponent(selectedId)}/semantic-context${query ? `?${query}` : ''}`,
+          {
+            cache: 'no-store',
+            signal: controller.signal,
+          }
+        );
+        const payload = (await response.json()) as WorkspaceSemanticContextResponse;
+        if (!response.ok || !payload.success || !payload.data) {
+          throw new Error(payload.error?.message || 'Failed to load AI context.');
+        }
+
+        if (!cancelled) {
+          setSemanticContext(payload.data);
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
+          return;
+        }
+
+        if (!cancelled) {
+          setSemanticContextError(error instanceof Error ? error.message : 'Failed to load AI context.');
+        }
+      } finally {
+        if (!cancelled) {
+          setSemanticContextLoading(false);
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+      abortRef.current?.abort();
+    };
+  }, [input.fileId, input.projectId, input.refreshToken, input.selectedId, retryToken]);
+
+  return {
+    semanticContext: useMemo(() => (input.selectedId ? semanticContext : EMPTY_CONTEXT), [input.selectedId, semanticContext]),
+    semanticContextLoading: input.selectedId ? semanticContextLoading : false,
+    semanticContextError: input.selectedId ? semanticContextError : null,
+    retry: () => setRetryToken((current) => current + 1),
+    setSemanticContext,
+  };
+}

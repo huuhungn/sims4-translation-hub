@@ -8,7 +8,9 @@ import {
   index,
   integer,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { translations } from './translations';
+import type { TranslationSuggestionStatus } from '@/types';
 
 export const translationSuggestionSourceEnum = pgEnum('translation_suggestion_source', [
   'human',
@@ -25,15 +27,21 @@ export const translationSuggestions = pgTable(
       .references(() => translations.id, { onDelete: 'cascade' }),
     suggestedText: text('suggested_text').notNull(),
     source: translationSuggestionSourceEnum('source').notNull(),
+    status: text('status').$type<TranslationSuggestionStatus>().notNull().default('ready'),
+    errorMessage: text('error_message'),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    createdBy: text('created_by').notNull().default('system'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex('uq_translation_suggestions_unique_source_text').on(
+    uniqueIndex('uq_translation_suggestions_human_draft_user').on(
       table.translationId,
-      table.suggestedText,
-      table.source
-    ),
+      table.source,
+      table.createdBy
+    ).where(sql`${table.source} = 'human'`),
     index('idx_translation_suggestions_translation_id').on(table.translationId),
+    index('idx_translation_suggestions_status_translation').on(table.status, table.translationId),
     index('idx_translation_suggestions_created_at').on(table.createdAt),
   ]
 );

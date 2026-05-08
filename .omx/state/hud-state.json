@@ -1,6 +1,0 @@
-{
-  "last_turn_at": "2026-04-23T17:52:09.535Z",
-  "turn_count": 30,
-  "last_progress_at": "2026-04-23T17:52:09.535Z",
-  "last_agent_output": "Implemented Phase 11.\n\n**What changed**\n- Tightened vector retrieval:\n  - [semantic-memory.service.t"
-}

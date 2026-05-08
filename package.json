@@ -14,12 +14,16 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test:evaluation-guards": "tsx scripts/test-evaluation-guards.ts",
+    "test:dictionary-reindex": "tsx scripts/test-dictionary-reindex-classification.ts",
+    "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50"
   },
   "dependencies": {
     "@langchain/community": "^1.1.27",
     "@langchain/core": "^1.1.40",
     "@langchain/ollama": "^1.2.6",
+    "@langchain/openai": "^1.4.4",
     "@types/papaparse": "^5.5.2",
     "bullmq": "^5.74.2",
     "clsx": "^2.1.1",
@@ -37,7 +41,7 @@
     "react-dom": "19.2.4",
     "react-virtuoso": "^4.18.5",
     "tailwind-merge": "^3.5.0",
-    "xlsx": "^0.18.5",
+    "tsx": "^4.21.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
@@ -50,7 +54,11 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
     "tailwindcss": "^4",
-    "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.14"
+    }
   }
 }

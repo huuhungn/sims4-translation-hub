@@ -1,12 +1,44 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
-import { Copy, Loader2 } from 'lucide-react';
+import { AlertTriangle, Copy, Hourglass, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { TranslationStatus } from '@/types';
 import { StatusIcon } from './StatusIcon';
+
+type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
+export type WorkspaceAiQueueState = 'idle' | 'queued' | 'generating' | 'evaluating' | 'failed';
+type WorkspaceAiTaskKind = 'generation' | 'evaluation' | 'batch_translate';
+
+const displayStatusLabels: Record<WorkspaceDisplayStatus, string> = {
+  not_translated: 'Not Translated',
+  draft: 'Draft',
+  ai_suggested: 'AI Suggested',
+  needs_review: 'Needs Review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+
+const displayStatusPillClassNames: Record<WorkspaceDisplayStatus, string> = {
+  not_translated: 'border-slate-500/35 bg-slate-500/10 text-slate-700',
+  draft: 'border-amber-400/40 bg-amber-500/15 text-amber-800',
+  ai_suggested: 'border-indigo-400/40 bg-indigo-500/15 text-indigo-700',
+  needs_review: 'border-orange-400/40 bg-orange-500/15 text-orange-800',
+  approved: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-700',
+  rejected: 'border-rose-400/45 bg-rose-500/15 text-rose-700',
+};
+
+function normalizeDisplayStatus(status: unknown): WorkspaceDisplayStatus {
+  return status === 'not_translated' ||
+    status === 'draft' ||
+    status === 'ai_suggested' ||
+    status === 'needs_review' ||
+    status === 'approved' ||
+    status === 'rejected'
+    ? status
+    : 'not_translated';
+}
 
 type WorkspaceRowItem = {
   id: string;
@@ -20,6 +52,8 @@ type WorkspaceRowItem = {
   vietnameseText: string;
   aiSuggestion: string | null;
   status: TranslationStatus;
+  displayStatus: WorkspaceDisplayStatus;
+  hasSuggestions: boolean;
   version: number;
 };
 
@@ -29,6 +63,9 @@ type WorkspaceListRowProps = {
   isActive: boolean;
   isSelected: boolean;
   isProcessing: boolean;
+  aiQueueState?: WorkspaceAiQueueState;
+  aiTaskKind?: WorkspaceAiTaskKind;
+  aiQueueError?: string | null;
   hasSuggestions: boolean;
   isUnsaved: boolean;
   onRowSelect: (event: React.MouseEvent<HTMLElement>, id: string, index: number) => void;
@@ -43,6 +80,9 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     isActive,
     isSelected,
     isProcessing,
+    aiQueueState = isProcessing ? 'generating' : 'idle',
+    aiTaskKind,
+    aiQueueError,
     hasSuggestions,
     isUnsaved,
     onRowSelect,
@@ -50,58 +90,65 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     onCopyInstanceId,
   } = props;
   const packLabel = getPackDisplayName(item.dlcTag) || item.dlcTag || 'BASE_GAME';
+  const displayStatus = normalizeDisplayStatus(item.displayStatus);
+  const isQueued = aiQueueState === 'queued';
+  const isGenerating = aiQueueState === 'generating' || aiQueueState === 'evaluating';
+  const isFailed = aiQueueState === 'failed';
+  const isQueueBusy = isQueued || isGenerating || isProcessing;
+  const busyLabel =
+    aiQueueState === 'evaluating' || aiTaskKind === 'evaluation'
+      ? 'Evaluating'
+      : aiTaskKind === 'batch_translate'
+        ? 'Translating'
+        : 'Generating';
   const accentClassName =
-    item.status === 'approved'
+    displayStatus === 'approved'
       ? 'bg-emerald-300'
-      : isProcessing
+      : isFailed
+        ? 'bg-rose-300'
+      : isQueueBusy
         ? 'bg-fuchsia-300'
-        : hasSuggestions || item.status === 'ai_translated'
+        : displayStatus === 'ai_suggested'
           ? 'bg-sky-300'
-          : item.status === 'human_edited'
+          : displayStatus === 'draft'
             ? 'bg-amber-300'
-            : 'bg-zinc-600';
+            : 'bg-muted-foreground';
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.18, ease: 'easeOut' }}
-    >
-      <motion.button
-        layout
-        type="button"
-        onClick={(event) => onRowSelect(event, item.id, index)}
+    <div>
+      <div
         className={cn(
-          'relative w-full overflow-hidden rounded-2xl border px-3 py-3 text-left transition-all duration-200',
+          'group/row relative w-full overflow-hidden rounded-2xl border px-3 py-3 text-left transition-all duration-200',
           isActive
             ? 'border-blue-400/60 bg-blue-500/16 shadow-xl shadow-blue-500/15 ring-1 ring-blue-400/35'
-            : 'border-zinc-800 bg-zinc-950/80 hover:border-zinc-700 hover:bg-zinc-900',
-          isProcessing && 'opacity-85'
+            : 'border-border bg-card hover:border-border hover:bg-secondary',
+          isQueueBusy && 'opacity-85',
+          isFailed && 'border-rose-500/35'
         )}
       >
+        <button
+          type="button"
+          onClick={(event) => onRowSelect(event, item.id, index)}
+          className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          aria-label={`Open workspace row ${item.stringKey || item.instanceId}`}
+        />
         <span
           className={cn(
-            'absolute inset-y-1 left-0 w-1 rounded-r-full transition-all duration-200',
+            'pointer-events-none absolute inset-y-1 left-0 z-10 w-1 rounded-r-full transition-all duration-200',
             isActive ? 'bg-blue-300/90' : accentClassName
           )}
         />
 
-        {isProcessing ? (
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-white/5">
-            <motion.div
-              className="h-full bg-gradient-to-r from-fuchsia-400 via-sky-400 to-emerald-400"
-              animate={{ x: ['-110%', '110%'] }}
-              transition={{ duration: 1.4, repeat: Infinity, ease: 'linear' }}
-            />
+        {isQueueBusy ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 overflow-hidden bg-white/5">
+            <div className="h-full bg-gradient-to-r from-fuchsia-400 via-sky-400 to-emerald-400 opacity-80" />
           </div>
         ) : null}
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="pointer-events-none relative z-20 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <label
-              className={cn('mt-1', isProcessing && 'cursor-not-allowed opacity-60')}
+              className={cn('pointer-events-auto mt-1', isQueueBusy && 'cursor-not-allowed opacity-60')}
               onClick={(event) => {
                 event.stopPropagation();
               }}
@@ -109,16 +156,16 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
               <input
                 type="checkbox"
                 checked={isSelected}
-                disabled={isProcessing}
+                disabled={isQueueBusy}
                 onChange={() => onRowToggleSelect(item.id, index)}
-                className="h-4 w-4 cursor-pointer rounded border-zinc-700 bg-zinc-900 text-blue-400 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-60"
+                className="h-4 w-4 cursor-pointer rounded border-border bg-secondary text-blue-700 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-60"
               />
             </label>
-            <StatusIcon status={item.status ?? 'pending'} className="mt-0.5 shrink-0" />
+            <StatusIcon status={displayStatus} className="mt-0.5 shrink-0" />
             <div className="min-w-0">
-              <div className="group/instance flex items-center gap-2 truncate font-mono text-xs text-zinc-500">
+              <div className="group/instance flex items-center gap-2 truncate font-mono text-xs text-muted-foreground">
                 <span className="truncate">{item.stringKey || item.instanceId}</span>
-                <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-zinc-300">
+                <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground/70">
                   {packLabel}
                 </span>
                 <button
@@ -128,51 +175,70 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                     event.stopPropagation();
                     onCopyInstanceId(item.instanceId);
                   }}
-                  className="copy-trigger opacity-0 transition-opacity group-hover/instance:opacity-100 text-zinc-400 hover:text-zinc-100"
+                  className="copy-trigger pointer-events-auto opacity-0 transition-opacity group-hover/instance:opacity-100 text-muted-foreground hover:text-foreground focus-visible:opacity-100"
                   aria-label={`Copy instance id ${item.instanceId}`}
                   title="Copy Instance ID"
                 >
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="mt-1 line-clamp-2 text-sm font-semibold text-zinc-100">
+              <div className="mt-1 line-clamp-2 text-sm font-semibold text-foreground">
                 {item.sourceText || item.englishText || ''}
               </div>
             </div>
           </div>
-          <motion.span
-            layout
-            className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-zinc-300"
-          >
-            {isProcessing ? (
-              <motion.span
-                className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-fuchsia-300/15 px-2 py-0.5 text-[10px] text-fuchsia-100"
-                animate={{ scale: [1, 1.08, 1] }}
-                transition={{ duration: 1.35, repeat: Infinity, ease: 'easeInOut' }}
+          <span className="flex max-w-[46%] flex-wrap items-center justify-end gap-2">
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wide',
+                displayStatusPillClassNames[displayStatus]
+              )}
+            >
+              {displayStatusLabels[displayStatus]}
+            </span>
+            {isQueued ? (
+              <span
+                className="inline-flex animate-pulse items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800"
+                title="AI job is waiting in the queue."
+              >
+                <Hourglass className="h-3 w-3" />
+                Queued
+              </span>
+            ) : null}
+            {isGenerating || (isProcessing && aiQueueState === 'idle') ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300/40 bg-fuchsia-300/15 px-2 py-0.5 text-[10px] text-fuchsia-700"
               >
                 <Loader2 className="h-3 w-3 animate-spin" />
-                Translating...
-              </motion.span>
+                {busyLabel}
+              </span>
             ) : null}
-            {!isProcessing && hasSuggestions ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-300/15 px-2 py-0.5 text-[10px] text-sky-100">
+            {isFailed ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-300/15 px-2 py-0.5 text-[10px] text-rose-700"
+                title={aiQueueError || 'AI generation failed.'}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                Failed
+              </span>
+            ) : null}
+            {!isQueueBusy && !isFailed && hasSuggestions ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-300/15 px-2 py-0.5 text-[10px] text-sky-700">
                 Has Suggestions
               </span>
             ) : null}
             {isUnsaved ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-100">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800">
                 Unsaved
               </span>
             ) : null}
-            {item.status || 'pending'}
-          </motion.span>
+          </span>
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-zinc-500">
+        <div className="pointer-events-none relative z-20 mt-3 flex items-center gap-3 text-xs text-muted-foreground">
           <span className="truncate">{item.translatedText || item.vietnameseText || item.aiSuggestion || 'No translation yet'}</span>
-          <span>v{item.version}</span>
         </div>
-      </motion.button>
-    </motion.div>
+      </div>
+    </div>
   );
 });

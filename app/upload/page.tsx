@@ -1,5 +1,5 @@
-import ExtractorCsvUploadPage from '@/components/ExtractorCsvUploadPage';
+import UploadCenterPage from '@/components/UploadCenterPage';
 
 export default function UploadPage() {
-  return <ExtractorCsvUploadPage />;
+  return <UploadCenterPage />;
 }

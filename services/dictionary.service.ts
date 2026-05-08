@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, count, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { auditLog, lot51StringSources, projectFiles, projects, translations } from '@/db/schema';
+import { auditLog, lot51StringSources, projectFiles, projects, translations, translationVersions, translationSuggestions } from '@/db/schema';
 import { DatabaseError, ValidationError } from '@/lib/errors';
 import {
   DEFAULT_LOCALE_NAME,
@@ -13,14 +13,25 @@ import {
   normalizePackTag,
   PACK_OPTIONS,
 } from '@/lib/sims-reference';
+import { decodeSimsText } from '@/lib/textUtils';
+import { env } from '@/lib/env';
 import { scheduleSemanticRemoval } from './semantic-memory.service';
+import {
+  scheduleDictionaryReferenceSync,
+  shouldVectorIndexDictionaryReferenceLocale,
+} from './dictionary-reference-memory.service';
 import { DEFAULT_PROJECT_KEY, ensureDefaultWorkspaceAssignment } from './project.service';
 
 const DICTIONARY_UPLOAD_CHUNK_SIZE = 1_000;
 const ROOT_ARRAY_KEYS = ['items', 'data', 'strings', 'results'] as const;
 const TARGET_LOCALE_NAME = 'Vietnamese';
 
+function shouldAutoIndexDictionaryReferencesOnUpload(): boolean {
+  return env.DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD === '1';
+}
+
 type UnknownRecord = Record<string, unknown>;
+type TranslationInsert = typeof translations.$inferInsert;
 
 export interface DictionaryUploadOptions {
   fallbackLocale?: string;
@@ -105,6 +116,37 @@ function normalizeText(value: unknown): string {
   return String(value ?? '').replace(/\r\n/g, '\n').trim();
 }
 
+function normalizeSuggestionTextKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
+export function normalizeImportedVietnameseText(value: unknown): string {
+  return normalizeText(decodeSimsText(String(value ?? '')));
+}
+
+export type ImportSuggestionCreatedBySource = 'vietnamese-simple-import' | 'dictionary-import';
+
+export function getImportSuggestionCreatedBy(
+  text: string,
+  importSource: ImportSuggestionCreatedBySource = 'vietnamese-simple-import'
+): string {
+  return `${importSource}:${computeContentHash(text).slice(0, 16)}`;
+}
+
+function mergeUniqueTexts(target: string[], texts: string[]) {
+  const seen = new Set(target.map((value) => normalizeSuggestionTextKey(value)));
+
+  for (const text of texts) {
+    const key = normalizeSuggestionTextKey(text);
+    if (!key || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    target.push(text);
+  }
+}
+
 function toHexShort(value: string): string {
   const normalized = value.trim().toUpperCase();
   const withoutPrefix = normalized.startsWith('0X') ? normalized.slice(2) : normalized;
@@ -131,8 +173,30 @@ function computeContentHash(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function isEnglishLocale(value: string): boolean {
-  return normalizeLocaleName(value) === DEFAULT_LOCALE_NAME;
+function getEnglishSourcePriority(lang: string): number {
+  if (lang === DEFAULT_LOCALE_NAME) {
+    return 0;
+  }
+
+  return normalizeLocaleName(lang) === DEFAULT_LOCALE_NAME ? 1 : 2;
+}
+
+function getInstancePackKey(instanceId: string, pack: string): string {
+  return `${instanceId}|${normalizePackTag(pack) || pack}`;
+}
+
+function dedupeEnglishSourceRows<T extends { instanceId: string; pack: string; lang: string }>(rows: T[]): T[] {
+  const byInstancePack = new Map<string, T>();
+
+  for (const row of rows) {
+    const key = getInstancePackKey(row.instanceId, row.pack);
+    const existing = byInstancePack.get(key);
+    if (!existing || getEnglishSourcePriority(row.lang) < getEnglishSourcePriority(existing.lang)) {
+      byInstancePack.set(key, row);
+    }
+  }
+
+  return [...byInstancePack.values()];
 }
 
 function isVietnameseLocale(value: string): boolean {
@@ -309,13 +373,16 @@ function parseInputRecord(
     return { error: 'Missing instance_id.' };
   }
 
-  if (!rawText) {
-    return { error: 'Missing text.' };
-  }
-
   const resolvedPack = normalizePackTag(rawPack || options.fallbackPackTag) || DEFAULT_PACK_TAG;
   const resolvedLocale = normalizeLocaleName(rawLocale || options.fallbackLocale) || DEFAULT_LOCALE_NAME;
+  const resolvedText = isVietnameseLocale(resolvedLocale)
+    ? normalizeImportedVietnameseText(rawText)
+    : rawText;
   const instanceIdShort = providedShort ? toHexShort(providedShort) : toHexShort(rawInstanceId);
+
+  if (!resolvedText) {
+    return { error: 'Missing text.' };
+  }
 
   if (!instanceIdShort) {
     return { error: 'Unable to derive instance_id_short.' };
@@ -329,10 +396,10 @@ function parseInputRecord(
     record: {
       instanceId: toHexDisplay(rawInstanceId),
       instanceIdShort,
-      value: rawText,
+      value: resolvedText,
       pack: resolvedPack,
       lang: resolvedLocale,
-      contentHash: computeContentHash(rawText),
+      contentHash: computeContentHash(resolvedText),
       sourceHash: '',
     },
   };
@@ -342,7 +409,11 @@ function dedupeByNaturalKey(records: DictionaryUploadRecord[]): DictionaryUpload
   const byKey = new Map<string, DictionaryUploadRecord>();
 
   for (const record of records) {
-    byKey.set(`${record.instanceId}|${record.pack}|${record.lang}`, record);
+    const baseKey = `${record.instanceId}|${record.pack}|${record.lang}`;
+    const dedupeKey = isVietnameseLocale(record.lang)
+      ? `${baseKey}|${normalizeSuggestionTextKey(record.value)}`
+      : baseKey;
+    byKey.set(dedupeKey, record);
   }
 
   return [...byKey.values()];
@@ -588,25 +659,13 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
   const changedRecords: DictionaryUploadRecord[] = [];
 
   try {
-    const sourceRecords = records.filter((record) => isEnglishLocale(record.lang));
+    const sourceRecords = records.filter((record) => !isVietnameseLocale(record.lang));
     const targetRecords = records.filter((record) => isVietnameseLocale(record.lang));
-    const unsupportedRecords = records.filter(
-      (record) => !isEnglishLocale(record.lang) && !isVietnameseLocale(record.lang)
-    );
-
-    for (const [index, record] of unsupportedRecords.entries()) {
-      if (errorsSample.length < 20) {
-        errorsSample.push({
-          index,
-          reason: `Unsupported locale "${record.lang}". Only English source rows and Vietnamese target rows are accepted.`,
-        });
-      }
-    }
-
     const chunks = chunkArray(sourceRecords, DICTIONARY_UPLOAD_CHUNK_SIZE);
 
     for (const chunk of chunks) {
       const uniqueInstanceIds = [...new Set(chunk.map((record) => record.instanceId))];
+      const sourceRowsToIndex: Array<Pick<DictionaryUploadRecord, 'instanceId' | 'pack' | 'lang'>> = [];
 
       const existingRows = await db
         .select({
@@ -631,9 +690,11 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
           sourceUpdatedCount += 1;
           if (existing.contentHash !== record.contentHash) {
             changedRecords.push(record);
+            sourceRowsToIndex.push(record);
           }
         } else {
           sourceInsertedCount += 1;
+          sourceRowsToIndex.push(record);
         }
 
         return {
@@ -665,6 +726,40 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
             lastSyncRunId: null,
           },
         });
+
+      if (shouldAutoIndexDictionaryReferencesOnUpload()) {
+        const indexKeys = new Set(sourceRowsToIndex.map((record) => `${record.instanceId}|${record.pack}|${record.lang}`));
+        const rowsToIndex = indexKeys.size > 0
+          ? await db
+              .select({
+                id: lot51StringSources.id,
+                instanceId: lot51StringSources.instanceId,
+                pack: lot51StringSources.pack,
+                lang: lot51StringSources.lang,
+              })
+              .from(lot51StringSources)
+              .where(inArray(lot51StringSources.instanceId, [...new Set(chunk.map((record) => record.instanceId))]))
+          : [];
+
+        const indexableRows = rowsToIndex.filter(
+          (row) =>
+            indexKeys.has(`${row.instanceId}|${row.pack}|${row.lang}`) &&
+            shouldVectorIndexDictionaryReferenceLocale(row.lang)
+        );
+        const cappedRowsToIndex = indexableRows.slice(
+          0,
+          env.DICTIONARY_REFERENCE_AUTO_INDEX_MAX_JOBS_PER_CHUNK
+        );
+
+        if (indexableRows.length > cappedRowsToIndex.length) {
+          console.info(
+            `[Dictionary] Auto-index on upload capped at ${cappedRowsToIndex.length}/${indexableRows.length} ` +
+              'dictionary reference jobs for this chunk. Use Queue Reindex for full vector coverage.'
+          );
+        }
+
+        await Promise.all(cappedRowsToIndex.map((row) => scheduleDictionaryReferenceSync(row.id)));
+      }
     }
 
     staleMarkedCount = await markTranslationsStaleForChangedSources(changedRecords);
@@ -722,7 +817,12 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
         const fileByPack = new Map(fileRows.map((row) => [row.sourceScopeKey, row]));
 
         const now = new Date();
-        const upsertTargets = [];
+        const upsertTargetsByKey = new Map<
+          string,
+          TranslationInsert & {
+            allTexts: string[];
+          }
+        >();
 
         for (const record of chunk) {
           const source = sourceByKey.get(`${record.instanceId}|${record.pack}`);
@@ -739,7 +839,19 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
             continue;
           }
 
-          upsertTargets.push({
+          const targetKey = `${source.id}|${file.id}|${TARGET_LOCALE_NAME}`;
+          const normalizedVietnameseText = normalizeImportedVietnameseText(record.value);
+
+          const existingTarget = upsertTargetsByKey.get(targetKey);
+          if (existingTarget) {
+            existingTarget.vietnameseText = normalizedVietnameseText;
+            existingTarget.lastEditedAt = now;
+            existingTarget.updatedAt = now;
+            mergeUniqueTexts(existingTarget.allTexts, [normalizedVietnameseText]);
+            continue;
+          }
+
+          upsertTargetsByKey.set(targetKey, {
             sourceId: source.id,
             entryKey: source.instanceId,
             entryPack: source.pack,
@@ -755,68 +867,183 @@ export async function upsertDictionaryRecords(records: DictionaryUploadRecord[])
             categoryTag: null,
             stringKey: source.instanceId,
             englishText: source.value,
-            vietnameseText: record.value,
-            status: 'human_edited' as const,
+            vietnameseText: normalizedVietnameseText,
+            status: 'needs_review' as const,
             version: 1,
             lastEditedBy: 'dictionary-import',
             lastEditedAt: now,
             updatedAt: now,
+            allTexts: [normalizedVietnameseText],
           });
         }
 
+        const upsertTargets = [...upsertTargetsByKey.values()];
         if (upsertTargets.length === 0) {
           continue;
         }
 
-        const existingTargets = await db
-          .select({
-            sourceId: translations.sourceId,
-            fileId: translations.fileId,
-            targetLocale: translations.targetLocale,
-          })
-          .from(translations)
-          .where(
-            and(
-              inArray(translations.sourceId, upsertTargets.map((row) => row.sourceId)),
-              inArray(translations.fileId, upsertTargets.map((row) => row.fileId)),
-              eq(translations.targetLocale, TARGET_LOCALE_NAME)
-            )
+        const upsertSourceIds = upsertTargets
+          .map((row) => row.sourceId)
+          .filter((value): value is string => typeof value === 'string');
+        const upsertFileIds = upsertTargets
+          .map((row) => row.fileId)
+          .filter((value): value is string => typeof value === 'string');
+
+        await db.transaction(async (tx) => {
+          const existingTargets = await tx
+            .select({
+              id: translations.id,
+              sourceId: translations.sourceId,
+              fileId: translations.fileId,
+              targetLocale: translations.targetLocale,
+              status: translations.status,
+            })
+            .from(translations)
+            .where(
+              and(
+                inArray(translations.sourceId, upsertSourceIds),
+                inArray(translations.fileId, upsertFileIds),
+                eq(translations.targetLocale, TARGET_LOCALE_NAME)
+              )
+            );
+          const existingTargetMap = new Map(
+            existingTargets.map((row) => [`${row.sourceId}|${row.fileId}|${row.targetLocale}`, row])
           );
-        const existingTargetKeys = new Set(
-          existingTargets.map((row) => `${row.sourceId}|${row.fileId}|${row.targetLocale}`)
-        );
 
-        for (const row of upsertTargets) {
-          if (existingTargetKeys.has(`${row.sourceId}|${row.fileId}|${row.targetLocale}`)) {
-            targetUpdatedCount += 1;
-          } else {
-            targetInsertedCount += 1;
+          const finalUpsertTargets: TranslationInsert[] = [];
+          const suggestionsByTranslation = new Map<number, string[]>();
+
+          for (const row of upsertTargets) {
+            const targetKey = `${row.sourceId}|${row.fileId}|${row.targetLocale}`;
+            const existing = existingTargetMap.get(targetKey);
+            const candidateTexts = row.allTexts;
+
+            if (existing && candidateTexts.length > 0) {
+              const texts = suggestionsByTranslation.get(existing.id) ?? [];
+              mergeUniqueTexts(texts, candidateTexts);
+              suggestionsByTranslation.set(existing.id, texts);
+            }
+
+            if (existing?.status === 'approved') {
+              continue;
+            }
+
+            if (existing) {
+              targetUpdatedCount += 1;
+            } else {
+              targetInsertedCount += 1;
+            }
+
+            const dbRow = { ...row };
+            delete (dbRow as { allTexts?: string[] }).allTexts;
+            finalUpsertTargets.push(dbRow);
           }
-        }
 
-        await db
-          .insert(translations)
-          .values(upsertTargets)
-          .onConflictDoUpdate({
-            target: [translations.sourceId, translations.fileId, translations.targetLocale],
-            set: {
-              entryKey: sql`excluded.entry_key`,
-              entryPack: sql`excluded.entry_pack`,
-              instanceId: sql`excluded.instance_id`,
-              dlcTag: sql`excluded.dlc_tag`,
-              sourceScopeKind: sql`excluded.source_scope_kind`,
-              sourceScopeKey: sql`excluded.source_scope_key`,
-              sourceLabel: sql`excluded.source_label`,
-              stringKey: sql`excluded.string_key`,
-              englishText: sql`excluded.english_text`,
-              vietnameseText: sql`excluded.vietnamese_text`,
-              sourceContentHashAtLastEdit: sql`excluded.source_content_hash_at_last_edit`,
-              status: sql`case when ${translations.status} = 'approved' then ${translations.status} else 'human_edited' end`,
-              lastEditedBy: 'dictionary-import',
-              lastEditedAt: sql`excluded.last_edited_at`,
-              updatedAt: sql`excluded.updated_at`,
-            },
-          });
+          const savedTargets = finalUpsertTargets.length > 0
+            ? await tx
+                .insert(translations)
+                .values(finalUpsertTargets)
+                .onConflictDoUpdate({
+                  target: [translations.sourceId, translations.fileId, translations.targetLocale],
+                  set: {
+                    entryKey: sql`excluded.entry_key`,
+                    entryPack: sql`excluded.entry_pack`,
+                    instanceId: sql`excluded.instance_id`,
+                    dlcTag: sql`excluded.dlc_tag`,
+                    sourceScopeKind: sql`excluded.source_scope_kind`,
+                    sourceScopeKey: sql`excluded.source_scope_key`,
+                    sourceLabel: sql`excluded.source_label`,
+                    stringKey: sql`excluded.string_key`,
+                    englishText: sql`excluded.english_text`,
+                    vietnameseText: sql`excluded.vietnamese_text`,
+                    sourceContentHashAtLastEdit: sql`excluded.source_content_hash_at_last_edit`,
+                    status: 'needs_review',
+                    version: sql`${translations.version} + 1`,
+                    lastEditedBy: 'dictionary-import',
+                    lastEditedAt: sql`excluded.last_edited_at`,
+                    updatedAt: sql`excluded.updated_at`,
+                  },
+                })
+                .returning({
+                  id: translations.id,
+                  sourceId: translations.sourceId,
+                  fileId: translations.fileId,
+                  version: translations.version,
+                  vietnameseText: translations.vietnameseText,
+                })
+            : [];
+
+          if (savedTargets.length > 0) {
+            await tx
+              .insert(translationVersions)
+              .values(
+                savedTargets.map((target) => ({
+                  translationId: target.id,
+                  version: target.version,
+                  vietnameseText: target.vietnameseText,
+                  editedBy: 'dictionary-import',
+                  editSource: 'dictionary_import',
+                  createdAt: now,
+                }))
+              )
+              .onConflictDoNothing();
+
+            for (const target of savedTargets) {
+              const targetKey = `${target.sourceId}|${target.fileId}|${TARGET_LOCALE_NAME}`;
+              const targetConfig = upsertTargetsByKey.get(targetKey);
+
+              if (targetConfig?.allTexts.length) {
+                const texts = suggestionsByTranslation.get(target.id) ?? [];
+                mergeUniqueTexts(texts, targetConfig.allTexts);
+                suggestionsByTranslation.set(target.id, texts);
+              }
+            }
+          }
+
+          const suggestionsToInsert = [...suggestionsByTranslation.entries()].flatMap(([translationId, suggestedTexts]) =>
+            suggestedTexts.map((suggestedText) => ({
+              translationId,
+              suggestedText,
+              source: 'human' as const,
+              status: 'ready' as const,
+              errorMessage: null,
+              completedAt: now,
+              createdBy: getImportSuggestionCreatedBy(suggestedText, 'dictionary-import'),
+              createdAt: now,
+              updatedAt: now,
+            }))
+          );
+
+          if (suggestionsToInsert.length > 0) {
+            const existingSuggestions = await tx
+              .select({
+                translationId: translationSuggestions.translationId,
+                suggestedText: translationSuggestions.suggestedText,
+              })
+              .from(translationSuggestions)
+              .where(
+                and(
+                  inArray(translationSuggestions.translationId, suggestionsToInsert.map((suggestion) => suggestion.translationId)),
+                    eq(translationSuggestions.source, 'human')
+                )
+              );
+            const existingKeys = new Set(
+              existingSuggestions.map(
+                (suggestion) =>
+                  `${suggestion.translationId}|${normalizeSuggestionTextKey(suggestion.suggestedText)}`
+              )
+            );
+            const newSuggestions = suggestionsToInsert.filter(
+              (suggestion) => !existingKeys.has(
+                `${suggestion.translationId}|${normalizeSuggestionTextKey(suggestion.suggestedText)}`
+              )
+            );
+
+            if (newSuggestions.length > 0) {
+              await tx.insert(translationSuggestions).values(newSuggestions).onConflictDoNothing();
+            }
+          }
+        });
       }
     }
 
@@ -909,13 +1136,13 @@ export async function ingestSourceDictionaryPayload(
     throw new ValidationError(parsed.errorsSample[0]?.reason ?? 'Invalid source upload payload.');
   }
 
-  const sourceRecords = parsed.records.filter((record) => isEnglishLocale(record.lang));
+  const sourceRecords = parsed.records.filter((record) => !isVietnameseLocale(record.lang));
   const upsert = await upsertDictionaryRecords(sourceRecords);
 
   return buildLocaleSpecificUploadResult(
     parsed,
     sourceRecords,
-    'Skipped non-English row for source ingest',
+    'Skipped Vietnamese target row for source ingest',
     upsert
   );
 }
@@ -1049,4 +1276,531 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
 
 export function formatHexDictionaryKey(value: string): string {
   return toHexDisplay(value);
+}
+
+export interface SimpleVietnameseUploadRow {
+  Key: string;
+  'Translated Text': string;
+}
+
+export interface SimpleVietnameseUploadResult {
+  receivedCount: number;
+  processedCount: number;
+  targetInsertedCount: number;
+  targetUpdatedCount: number;
+  matchedSourceCount: number;
+  orphanCount: number;
+  invalidCount: number;
+  errorsSample: Array<{ index: number; reason: string }>;
+}
+
+type ParsedSimpleVietnameseRow = {
+  index: number;
+  instanceId: string;
+  instanceIdShort: string;
+  text: string;
+};
+
+function parseSimpleVietnameseRows(rows: SimpleVietnameseUploadRow[]): {
+  receivedCount: number;
+  invalidCount: number;
+  errorsSample: Array<{ index: number; reason: string }>;
+  records: ParsedSimpleVietnameseRow[];
+} {
+  const errorsSample: Array<{ index: number; reason: string }> = [];
+  const validRows: ParsedSimpleVietnameseRow[] = [];
+
+  rows.forEach((row, index) => {
+    const key = normalizeString(row.Key);
+    const text = normalizeImportedVietnameseText(row['Translated Text']);
+    const instanceIdShort = toHexShort(key);
+
+    if (!key || !instanceIdShort) {
+      if (errorsSample.length < 20) {
+        errorsSample.push({ index, reason: 'Key is required.' });
+      }
+      return;
+    }
+
+    if (!text) {
+      if (errorsSample.length < 20) {
+        errorsSample.push({ index, reason: 'Translated Text is required.' });
+      }
+      return;
+    }
+
+    validRows.push({
+      index,
+      instanceId: toHexDisplay(instanceIdShort),
+      instanceIdShort,
+      text,
+    });
+  });
+
+  const dedupedByKey = new Map<string, ParsedSimpleVietnameseRow>();
+  for (const row of validRows) {
+    dedupedByKey.set(row.instanceId + '|' + row.text, row);
+  }
+
+  return {
+    receivedCount: rows.length,
+    invalidCount: rows.length - validRows.length,
+    errorsSample,
+    records: [...dedupedByKey.values()],
+  };
+}
+
+export async function ingestSimpleVietnameseTranslations(
+  rows: SimpleVietnameseUploadRow[]
+): Promise<SimpleVietnameseUploadResult> {
+  const parsed = parseSimpleVietnameseRows(rows);
+
+  if (parsed.receivedCount === 0 || (parsed.records.length === 0 && parsed.invalidCount > 0)) {
+    return {
+      receivedCount: parsed.receivedCount,
+      processedCount: 0,
+      targetInsertedCount: 0,
+      targetUpdatedCount: 0,
+      matchedSourceCount: 0,
+      orphanCount: parsed.records.length,
+      invalidCount: parsed.invalidCount,
+      errorsSample: parsed.errorsSample,
+    };
+  }
+
+  if (parsed.records.length === 0) {
+    return {
+      receivedCount: parsed.receivedCount,
+      processedCount: 0,
+      targetInsertedCount: 0,
+      targetUpdatedCount: 0,
+      matchedSourceCount: 0,
+      orphanCount: 0,
+      invalidCount: parsed.invalidCount,
+      errorsSample: parsed.errorsSample,
+    };
+  }
+
+  let targetInsertedCount = 0;
+  let targetUpdatedCount = 0;
+  let matchedSourceCount = 0;
+  let orphanCount = 0;
+  const errorsSample = [...parsed.errorsSample];
+
+  try {
+    const recordsByInstanceId = new Map<string, ParsedSimpleVietnameseRow[]>();
+    for (const record of parsed.records) {
+      const arr = recordsByInstanceId.get(record.instanceId) ?? [];
+      arr.push(record);
+      recordsByInstanceId.set(record.instanceId, arr);
+    }
+
+    const instanceIds = [...recordsByInstanceId.keys()];
+
+    const sourceRows = await db
+      .select({
+        id: lot51StringSources.id,
+        instanceId: lot51StringSources.instanceId,
+        instanceIdShort: lot51StringSources.instanceIdShort,
+        pack: lot51StringSources.pack,
+        lang: lot51StringSources.lang,
+        value: lot51StringSources.value,
+        contentHash: lot51StringSources.contentHash,
+      })
+      .from(lot51StringSources)
+      .where(
+        and(
+          inArray(lot51StringSources.instanceId, instanceIds),
+          inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME))
+        )
+      );
+    const canonicalSourceRows = dedupeEnglishSourceRows(sourceRows);
+
+    await ensureDefaultWorkspaceAssignment();
+    const [vanillaProject] = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.key, DEFAULT_PROJECT_KEY))
+      .limit(1);
+
+    if (!vanillaProject) {
+      throw new DatabaseError('Default vanilla workspace project was not found.');
+    }
+
+    const sourceRowsByKey = new Map<string, typeof sourceRows>();
+    for (const source of canonicalSourceRows) {
+      const bucket = sourceRowsByKey.get(source.instanceId) ?? [];
+      bucket.push(source);
+      sourceRowsByKey.set(source.instanceId, bucket);
+    }
+
+    const sourcePacks = [...new Set(canonicalSourceRows.map((row) => normalizePackTag(row.pack)).filter(Boolean))];
+    const fileRows = sourcePacks.length > 0
+      ? await db
+          .select({
+            id: projectFiles.id,
+            title: projectFiles.title,
+            sourceScopeKey: projectFiles.sourceScopeKey,
+          })
+          .from(projectFiles)
+          .where(
+            and(
+              eq(projectFiles.projectId, vanillaProject.id),
+              eq(projectFiles.sourceScopeKind, 'pack'),
+              inArray(projectFiles.sourceScopeKey, sourcePacks)
+            )
+          )
+      : [];
+    const fileByPack = new Map(fileRows.map((row) => [row.sourceScopeKey, row]));
+
+    const now = new Date();
+    const upsertTargets: Array<TranslationInsert & { allRecords: ParsedSimpleVietnameseRow[] }> = [];
+
+    for (const [instanceId, records] of recordsByInstanceId.entries()) {
+      const matches = sourceRowsByKey.get(instanceId) ?? [];
+
+      if (matches.length === 0) {
+        orphanCount += 1;
+        if (errorsSample.length < 20) {
+          errorsSample.push({
+            index: records[0].index,
+            reason: `No English source row found for key ${instanceId}.`,
+          });
+        }
+        continue;
+      }
+
+      for (const source of matches) {
+        const pack = normalizePackTag(source.pack) || source.pack;
+        const file = fileByPack.get(pack);
+
+        if (!file) {
+          orphanCount += 1;
+          if (errorsSample.length < 20) {
+            errorsSample.push({
+              index: records[0].index,
+              reason: `No vanilla workspace file exists for ${instanceId}/${pack}.`,
+            });
+          }
+          continue;
+        }
+
+        matchedSourceCount += 1;
+        const lastRecord = records[records.length - 1];
+        upsertTargets.push({
+          sourceId: source.id,
+          entryKey: source.instanceId,
+          entryPack: pack,
+          targetLocale: TARGET_LOCALE_NAME,
+          sourceContentHashAtLastEdit: source.contentHash,
+          instanceId: source.instanceId,
+          projectId: vanillaProject.id,
+          fileId: file.id,
+          dlcTag: pack,
+          sourceScopeKind: 'pack' as const,
+          sourceScopeKey: pack,
+          sourceLabel: file.title,
+          categoryTag: null,
+          stringKey: source.instanceId,
+          englishText: source.value,
+          vietnameseText: lastRecord.text,
+          status: 'needs_review' as const,
+          version: 1,
+          lastEditedBy: 'vietnamese-simple-import',
+          lastEditedAt: now,
+          updatedAt: now,
+          allRecords: records,
+        });
+      }
+    }
+
+    if (upsertTargets.length === 0) {
+      return {
+        receivedCount: parsed.receivedCount,
+        processedCount: parsed.records.length,
+        targetInsertedCount,
+        targetUpdatedCount,
+        matchedSourceCount,
+        orphanCount,
+        invalidCount: parsed.invalidCount,
+        errorsSample,
+      };
+    }
+
+    const upsertSourceIds = upsertTargets
+      .map((row) => row.sourceId)
+      .filter((value): value is string => typeof value === 'string');
+    const upsertFileIds = upsertTargets
+      .map((row) => row.fileId)
+      .filter((value): value is string => typeof value === 'string');
+    const upsertInstanceIds = [...new Set(upsertTargets.map((row) => row.instanceId))];
+    const upsertScopeKeys = [
+      ...new Set(upsertTargets.map((row) => row.sourceScopeKey).filter((value): value is string => typeof value === 'string')),
+    ];
+
+    await db.transaction(async (tx) => {
+      const existingTargets = await tx
+        .select({
+          id: translations.id,
+          sourceId: translations.sourceId,
+          fileId: translations.fileId,
+          targetLocale: translations.targetLocale,
+          instanceId: translations.instanceId,
+          sourceScopeKind: translations.sourceScopeKind,
+          sourceScopeKey: translations.sourceScopeKey,
+          vietnameseText: translations.vietnameseText,
+          status: translations.status,
+        })
+        .from(translations)
+        .where(
+          and(
+            eq(translations.targetLocale, TARGET_LOCALE_NAME),
+            inArray(translations.fileId, upsertFileIds),
+            or(
+              inArray(translations.sourceId, upsertSourceIds),
+              and(
+                inArray(translations.instanceId, upsertInstanceIds),
+                eq(translations.sourceScopeKind, 'pack'),
+                inArray(translations.sourceScopeKey, upsertScopeKeys)
+              )!
+            )!
+          )
+        );
+      const existingTargetBySourceKey = new Map(
+        existingTargets.map((row) => [`${row.sourceId}|${row.fileId}|${row.targetLocale}`, row])
+      );
+      const existingTargetByWorkspaceKey = new Map(
+        existingTargets.map((row) => [
+          `${row.instanceId}|${row.sourceScopeKind}|${row.sourceScopeKey}|${row.fileId}|${row.targetLocale}`,
+          row,
+        ])
+      );
+
+      const finalUpsertTargets: TranslationInsert[] = [];
+      const updatedExistingTargets: Array<{
+        id: number;
+        sourceId: string | null;
+        fileId: string | null;
+        version: number;
+        vietnameseText: string;
+      }> = [];
+      const suggestionRecordsByTargetKey = new Map<string, ParsedSimpleVietnameseRow[]>();
+      const suggestionRecordsByTranslationId = new Map<number, ParsedSimpleVietnameseRow[]>();
+
+      for (const row of upsertTargets) {
+        const targetKey = `${row.sourceId}|${row.fileId}|${row.targetLocale}`;
+        const workspaceKey = `${row.instanceId}|${row.sourceScopeKind}|${row.sourceScopeKey}|${row.fileId}|${row.targetLocale}`;
+        const existing = existingTargetBySourceKey.get(targetKey) ?? existingTargetByWorkspaceKey.get(workspaceKey);
+
+        if (existing) {
+          suggestionRecordsByTranslationId.set(existing.id, row.allRecords);
+
+          if (existing.status === 'approved') {
+            continue;
+          }
+
+          targetUpdatedCount += 1;
+          const [updatedTarget] = await tx
+            .update(translations)
+            .set({
+              sourceId: row.sourceId,
+              entryKey: row.entryKey,
+              entryPack: row.entryPack,
+              targetLocale: row.targetLocale,
+              sourceContentHashAtLastEdit: row.sourceContentHashAtLastEdit,
+              projectId: row.projectId,
+              fileId: row.fileId,
+              dlcTag: row.dlcTag,
+              sourceScopeKind: row.sourceScopeKind,
+              sourceScopeKey: row.sourceScopeKey,
+              sourceLabel: row.sourceLabel,
+              categoryTag: row.categoryTag,
+              stringKey: row.stringKey,
+              englishText: row.englishText,
+              vietnameseText: row.vietnameseText,
+              status: 'needs_review',
+              version: sql`${translations.version} + 1`,
+              lastEditedBy: 'vietnamese-simple-import',
+              lastEditedAt: now,
+              updatedAt: now,
+            })
+            .where(eq(translations.id, existing.id))
+            .returning({
+              id: translations.id,
+              sourceId: translations.sourceId,
+              fileId: translations.fileId,
+              version: translations.version,
+              vietnameseText: translations.vietnameseText,
+            });
+
+          if (updatedTarget) {
+            updatedExistingTargets.push(updatedTarget);
+            suggestionRecordsByTranslationId.set(updatedTarget.id, row.allRecords);
+          }
+        } else {
+          targetInsertedCount += 1;
+          const dbRow = { ...row };
+          delete (dbRow as { allRecords?: unknown }).allRecords;
+          finalUpsertTargets.push(dbRow);
+          suggestionRecordsByTargetKey.set(targetKey, row.allRecords);
+        }
+      }
+
+      const insertedTargets =
+        finalUpsertTargets.length > 0
+          ? await tx
+              .insert(translations)
+              .values(finalUpsertTargets)
+              .onConflictDoUpdate({
+                target: [
+                  translations.instanceId,
+                  translations.sourceScopeKind,
+                  translations.sourceScopeKey,
+                  translations.fileId,
+                ],
+                set: {
+                  sourceId: sql`excluded.source_id`,
+                  entryKey: sql`excluded.entry_key`,
+                  entryPack: sql`excluded.entry_pack`,
+                  targetLocale: sql`excluded.target_locale`,
+                  instanceId: sql`excluded.instance_id`,
+                  dlcTag: sql`excluded.dlc_tag`,
+                  sourceScopeKind: sql`excluded.source_scope_kind`,
+                  sourceScopeKey: sql`excluded.source_scope_key`,
+                  sourceLabel: sql`excluded.source_label`,
+                  stringKey: sql`excluded.string_key`,
+                  englishText: sql`excluded.english_text`,
+                  vietnameseText: sql`excluded.vietnamese_text`,
+                  sourceContentHashAtLastEdit: sql`excluded.source_content_hash_at_last_edit`,
+                  status: 'needs_review',
+                  version: sql`${translations.version} + 1`,
+                  lastEditedBy: 'vietnamese-simple-import',
+                  lastEditedAt: sql`excluded.last_edited_at`,
+                  updatedAt: sql`excluded.updated_at`,
+                },
+              })
+              .returning({
+                id: translations.id,
+                sourceId: translations.sourceId,
+                fileId: translations.fileId,
+                version: translations.version,
+                vietnameseText: translations.vietnameseText,
+              })
+          : [];
+      const translationsForVersions = [...updatedExistingTargets, ...insertedTargets];
+
+      if (translationsForVersions.length > 0) {
+        await tx
+          .insert(translationVersions)
+          .values(
+            translationsForVersions.map((target) => ({
+              translationId: target.id,
+              version: target.version,
+              vietnameseText: target.vietnameseText,
+              editedBy: 'vietnamese-simple-import',
+              editSource: 'vietnamese_simple_import',
+              createdAt: now,
+            }))
+          )
+          .onConflictDoNothing();
+
+        for (const target of translationsForVersions) {
+          const records = suggestionRecordsByTargetKey.get(
+            `${target.sourceId}|${target.fileId}|${TARGET_LOCALE_NAME}`
+          );
+
+          if (records) {
+            suggestionRecordsByTranslationId.set(target.id, records);
+          }
+        }
+      }
+
+      const suggestionsToInsert: Array<{
+        translationId: number;
+        suggestedText: string;
+        source: 'human';
+        status: 'ready';
+        errorMessage: null;
+        completedAt: Date;
+        createdBy: string;
+        createdAt: Date;
+        updatedAt: Date;
+      }> = [];
+
+      for (const [translationId, records] of suggestionRecordsByTranslationId.entries()) {
+        const seenSuggestionTexts = new Set<string>();
+
+        for (const record of records) {
+          const normalizedTextKey = normalizeSuggestionTextKey(record.text);
+          if (!normalizedTextKey || seenSuggestionTexts.has(normalizedTextKey)) {
+            continue;
+          }
+
+          seenSuggestionTexts.add(normalizedTextKey);
+          suggestionsToInsert.push({
+            translationId,
+            suggestedText: record.text,
+            source: 'human' as const,
+            status: 'ready' as const,
+            errorMessage: null,
+            completedAt: now,
+            createdBy: getImportSuggestionCreatedBy(record.text, 'vietnamese-simple-import'),
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+      }
+
+      if (suggestionsToInsert.length > 0) {
+        const translationIds = [...new Set(suggestionsToInsert.map((suggestion) => suggestion.translationId))];
+        const existingSuggestions = await tx
+          .select({
+            translationId: translationSuggestions.translationId,
+            suggestedText: translationSuggestions.suggestedText,
+          })
+          .from(translationSuggestions)
+          .where(
+            and(
+              inArray(translationSuggestions.translationId, translationIds),
+              eq(translationSuggestions.source, 'human')
+            )
+          );
+        const existingKeys = new Set(
+          existingSuggestions.map(
+            (suggestion) =>
+              `${suggestion.translationId}|${normalizeSuggestionTextKey(suggestion.suggestedText)}`
+          )
+        );
+        const newSuggestions = suggestionsToInsert.filter(
+          (suggestion) =>
+            !existingKeys.has(
+              `${suggestion.translationId}|${normalizeSuggestionTextKey(suggestion.suggestedText)}`
+            )
+        );
+
+        if (newSuggestions.length > 0) {
+          const chunks = [];
+          for (let i = 0; i < newSuggestions.length; i += 500) {
+            chunks.push(newSuggestions.slice(i, i + 500));
+          }
+          for (const chunk of chunks) {
+            await tx.insert(translationSuggestions).values(chunk).onConflictDoNothing();
+          }
+        }
+      }
+    });
+
+    return {
+      receivedCount: parsed.receivedCount,
+      processedCount: parsed.records.length,
+      targetInsertedCount,
+      targetUpdatedCount,
+      matchedSourceCount,
+      orphanCount,
+      invalidCount: parsed.invalidCount,
+      errorsSample,
+    };
+  } catch (error) {
+    throw new DatabaseError('Failed to ingest simple Vietnamese translations', error);
+  }
 }

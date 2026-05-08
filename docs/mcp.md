@@ -1,0 +1,170 @@
+# MCP and Agent Memory
+
+This repo uses MCP for local developer/admin workflows around the Sims 4 Translation Hub.
+
+## Servers
+
+- `next-devtools`: official Next.js development MCP server, used for runtime logs, route metadata, and framework diagnostics.
+- `sims4-hub`: local stdio MCP server in `mcp/sims4-hub-mcp-server`. It calls the existing Next.js API over HTTP.
+- `agent-memory`: project-specific long-term agent memory server installed under `.agent/skills/agent-memory`.
+
+The canonical config is the root `.mcp.json`. `.agent/mcp_config.json` mirrors the same strict JSON for clients that read the Antigravity-style path.
+
+## Sims 4 Hub MCP Server
+
+Install and build:
+
+```powershell
+Set-Location C:\Users\VET\sims4-translation-hub\mcp\sims4-hub-mcp-server
+npm install
+npm run build
+```
+
+Run locally:
+
+```powershell
+$env:SIMS4_HUB_BASE_URL = "http://127.0.0.1:3000"
+$env:SIMS4_MCP_EDITOR_ID = "admin@sims4.local"
+$env:SIMS4_MCP_ENABLE_WRITES = "1"
+$env:SIMS4_MCP_TIMEOUT_MS = "30000"
+npm run start
+```
+
+Environment:
+
+- `SIMS4_HUB_BASE_URL`: Next.js app URL. Defaults to `http://127.0.0.1:3000`.
+- `SIMS4_MCP_EDITOR_ID`: value sent as `x-editor-id`. Defaults to `admin@sims4.local`.
+- `SIMS4_MCP_ENABLE_WRITES`: defaults to `1` in this project's Codex configs so admin workflow tools can queue/evaluate/approve/cancel through the app API. Set it to `0` for read-only review sessions.
+- `SIMS4_MCP_TIMEOUT_MS`: HTTP timeout for app API calls. Defaults to `30000`.
+- `SIMS4_MCP_ADMIN_PASSWORD`: optional. If present, the MCP client sends Basic Auth as `admin:<password>` for protected admin API routes. If omitted, the server falls back to `ADMIN_PASSWORD` from the process env or the repo `.env`.
+
+Read-only tools:
+
+- `sims4_health_check`
+- `sims4_mcp_runtime_info`
+- `sims4_rag_health_check`
+- `sims4_ai_runtime_diagnose`
+- `sims4_ai_context_preview`
+- `sims4_workspace_search_strings`
+- `sims4_workspace_get_string`
+- `sims4_workspace_get_queue_status`
+- `sims4_dictionary_search`
+- `sims4_dictionary_reference_status`
+- `sims4_memory_search_semantic`
+- `sims4_ops_list_jobs`
+- `sims4_ops_get_job_detail`
+- `sims4_project_list`
+- `sims4_glossary_search`
+- `sims4_glossary_get`
+
+Write-gated tools:
+
+- `sims4_workspace_queue_ai_suggestion`
+- `sims4_workspace_queue_evaluation`
+- `sims4_workspace_evaluate_single`
+- `sims4_workspace_create_suggestion`
+- `sims4_workspace_update_suggestion`
+- `sims4_workspace_delete_suggestion`
+- `sims4_workspace_approve_suggestion`
+- `sims4_workspace_approve_string`
+- `sims4_workspace_bulk_approve_strings`
+- `sims4_workspace_bulk_unapprove_strings`
+- `sims4_queue_cancel_queued`
+- `sims4_ops_cancel_job`
+- `sims4_ops_retry_job`
+- `sims4_glossary_create`
+- `sims4_glossary_update`
+- `sims4_glossary_delete`
+- `sims4_glossary_seed_recommended`
+- `sims4_dictionary_reference_reindex`
+
+Write tools are enabled in this repo's default Codex MCP config because this project is an admin/developer workflow. For safer read-only audits, set `SIMS4_MCP_ENABLE_WRITES=0` and restart the MCP client.
+
+Useful workflows:
+
+- `sims4_mcp_runtime_info`: confirm whether Codex loaded the MCP server and whether writes are enabled.
+- `sims4_rag_health_check`: check Ollama, Docker dictionary worker heartbeat, dictionary vector coverage, semantic memory, glossary, and queue blockers in one report.
+- `sims4_ai_runtime_diagnose`: inspect active/waiting/delayed/failed AI jobs before deciding to cancel or retry anything.
+- `sims4_ops_get_job_detail`: copy the same AI Tasks detail bundle shown in the web UI, including source/options, scores, RAG context, and raw job JSON.
+- `sims4_glossary_search` / `sims4_glossary_create`: maintain strict Sims 4 terminology for AI prompt context.
+- `sims4_glossary_seed_recommended`: seed conservative protected Sims 4 terms once per project; existing terms are skipped rather than overwritten.
+- `sims4_workspace_evaluate_single`: reproduce evaluator decisions for one option without opening the Workspace UI.
+- `sims4_workspace_approve_string`: approve a currently active draft by translation ID.
+
+## Agent Memory
+
+Install:
+
+```powershell
+Set-Location C:\Users\VET\sims4-translation-hub
+git clone --depth 1 https://github.com/webzler/agentMemory.git .agent\skills\agent-memory
+Set-Location .agent\skills\agent-memory
+npm install
+npm run compile
+```
+
+Start:
+
+```powershell
+Set-Location C:\Users\VET\sims4-translation-hub\.agent\skills\agent-memory
+npm run start-server sims4-translation-hub C:\Users\VET\sims4-translation-hub
+```
+
+Dashboard:
+
+```powershell
+npm run start-dashboard C:\Users\VET\sims4-translation-hub
+```
+
+Dashboard URL: `http://localhost:3333`.
+
+Memory taxonomy:
+
+- `architecture`: stable service boundaries, schema ownership, queue flow.
+- `decision`: choices such as Normalize First/Encode Later, safe auto-approve rules, write-gated MCP tools.
+- `bug`: root causes and verified fixes for workspace crashes, AI queue stuck states, ingest failures.
+- `runbook`: commands for Docker, build, worker startup, MCP smoke checks.
+- `prompt`: durable AI evaluator/generator prompt policy and Sims 4 terminology rules.
+
+Do not store secrets, full database dumps, raw upload files, or large generated logs in agent memory.
+
+## Smoke Checks
+
+Validate config:
+
+```powershell
+Get-Content C:\Users\VET\sims4-translation-hub\.mcp.json -Raw | ConvertFrom-Json | Out-Null
+```
+
+Run MCP Inspector from the repo root:
+
+```powershell
+npx @modelcontextprotocol/inspector node C:\Users\VET\sims4-translation-hub\mcp\sims4-hub-mcp-server\dist\index.js
+```
+
+Minimum tool checks:
+
+- `sims4_health_check`
+- `sims4_mcp_runtime_info`
+- `sims4_rag_health_check`
+- `sims4_ai_runtime_diagnose` with `limit: 5`
+- `sims4_workspace_search_strings` with `limit: 5`
+- `sims4_workspace_get_queue_status`
+- `sims4_dictionary_search` with a small query
+- `sims4_dictionary_reference_status`
+- `sims4_memory_search_semantic` with `pageSize: 5`
+- `sims4_ops_list_jobs` with `limit: 10`
+- `sims4_ops_get_job_detail` with a known job ID from `sims4_ops_list_jobs`
+- `sims4_glossary_search` with `pageSize: 5`
+
+Safety check:
+
+- Temporarily set `SIMS4_MCP_ENABLE_WRITES=0`, restart the MCP client, then run any write-gated tool.
+- Expected result: a `WRITES_DISABLED` error with no app-side mutation.
+
+## References
+
+- MCP spec: https://modelcontextprotocol.io/specification/2025-06-18
+- MCP tools spec: https://modelcontextprotocol.io/specification/2025-06-18/server/tools
+- TypeScript SDK: https://github.com/modelcontextprotocol/typescript-sdk
+- Local Next.js MCP guide: `node_modules/next/dist/docs/01-app/02-guides/mcp.md`

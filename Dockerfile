@@ -1,22 +1,62 @@
+# syntax=docker/dockerfile:1.7
+
 FROM node:20-alpine AS base
 WORKDIR /app
 
-# Install dependencies using legacy-peer-deps (for LangChain/Zod compatibility)
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# libc6-compat covers native/transitive packages that expect glibc symbols.
+RUN apk add --no-cache libc6-compat
+
+FROM base AS deps
 COPY package.json package-lock.json ./
 RUN npm ci --legacy-peer-deps
 
-# Copy application source
+FROM base AS builder
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN mkdir -p public
 
-# Build Next.js
-ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 ENV SKIP_ENV_VALIDATION=1
 RUN npm run build
 
-# Expose Next.js port
+FROM base AS runner
+
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+
+RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+
+# Install production dependencies for worker execution. `tsx` is a production
+# dependency because the worker entrypoint is TypeScript.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force
+
+# Next standalone output for the web process.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+
+# Source files needed by `npm run worker` / `tsx run-worker.ts`.
+COPY --from=builder --chown=nextjs:nodejs /app/app ./app
+COPY --from=builder --chown=nextjs:nodejs /app/components ./components
+COPY --from=builder --chown=nextjs:nodejs /app/data ./data
+COPY --from=builder --chown=nextjs:nodejs /app/db ./db
+COPY --from=builder --chown=nextjs:nodejs /app/hooks ./hooks
+COPY --from=builder --chown=nextjs:nodejs /app/lib ./lib
+COPY --from=builder --chown=nextjs:nodejs /app/services ./services
+COPY --from=builder --chown=nextjs:nodejs /app/types ./types
+COPY --from=builder --chown=nextjs:nodejs /app/workers ./workers
+COPY --from=builder --chown=nextjs:nodejs /app/run-worker.ts ./run-worker.ts
+COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
+
+RUN chown -R nextjs:nodejs /app
+
+USER nextjs
+
 EXPOSE 3000
 
-# Default command starts the web server. 
-# The worker container will override this via docker-compose.
-CMD ["npm", "start"]
+# Compose overrides this for the worker with `npm run worker`.
+CMD ["node", "server.js"]

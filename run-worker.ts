@@ -1,10 +1,12 @@
 import type { Job, Worker } from 'bullmq';
+import { existsSync } from 'node:fs';
 import { loadLocalEnvFile } from './lib/load-local-env';
 
 type UnknownJob = Job<unknown, unknown, string>;
-type ProcessQueue = 'eval' | 'semantic' | 'batch';
+type ProcessQueue = 'eval' | 'semantic' | 'dictionary' | 'batch' | 'ai';
 
-const ALL_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'batch'];
+const ALL_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'dictionary', 'batch', 'ai'];
+const LOCAL_SAFE_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'batch', 'ai'];
 
 function formatDurationMs(startedAt: number): string {
   const elapsedMs = Math.max(0, Date.now() - startedAt);
@@ -23,11 +25,19 @@ function describeJob(workerLabel: string, job: UnknownJob): string {
     return `translation=${String(payload.translationId ?? 'unknown')} action=${String(payload.action ?? 'unknown')}`;
   }
 
+  if (workerLabel === 'Dictionary Reference Worker' && payload) {
+    return `source=${String(payload.sourceId ?? payload.cursor ?? 'all')} action=${String(payload.action ?? 'unknown')}`;
+  }
+
   if (workerLabel === 'Batch Translate Worker' && payload) {
     const translationIds = Array.isArray(payload.translationIds)
       ? payload.translationIds.map((value) => String(value)).join(',')
       : 'unknown';
     return `translations=${translationIds}`;
+  }
+
+  if (workerLabel === 'Workspace AI Worker' && payload) {
+    return `translation=${String(payload.translationId ?? 'unknown')} suggestion=${String(payload.suggestionId ?? 'unknown')}`;
   }
 
   return JSON.stringify(job.data);
@@ -41,7 +51,15 @@ function summarizeResult(result: unknown): string {
   const payload = result as Record<string, unknown>;
 
   if (typeof payload.fetched === 'number') {
-    return `fetched ${payload.fetched} strings`;
+    const details = [
+      `fetched ${payload.fetched} strings`,
+      typeof payload.indexed === 'number' ? `indexed=${payload.indexed}` : null,
+      typeof payload.skipped === 'number' ? `skipped=${payload.skipped}` : null,
+      typeof payload.failed === 'number' ? `failed=${payload.failed}` : null,
+      payload.stoppedEarly === true ? 'stoppedEarly=true' : null,
+      typeof payload.done === 'boolean' ? `done=${payload.done}` : null,
+    ].filter(Boolean);
+    return details.join(' ');
   }
 
   if (payload.skipped === true && typeof payload.reason === 'string') {
@@ -90,18 +108,37 @@ function attachWorkerLogging<T>(workerLabel: string, worker: Worker<T, unknown, 
   });
 }
 
+function isDockerRuntime(): boolean {
+  return process.env.RUNNING_IN_DOCKER === '1' || existsSync('/.dockerenv');
+}
+
 function parseProcessQueues(rawValue: string | undefined): {
   requested: string;
   activeQueues: ProcessQueue[];
   unknownQueues: string[];
+  dictionaryExcludedForLocalSafety: boolean;
 } {
   const normalized = rawValue?.trim().toLowerCase();
+  const shouldUseLocalSafeDefault =
+    !isDockerRuntime() &&
+    process.env.ALLOW_LOCAL_DICTIONARY_WORKER !== '1' &&
+    (!normalized || normalized === 'all');
+
+  if (shouldUseLocalSafeDefault) {
+    return {
+      requested: rawValue?.trim() || 'local-safe-default',
+      activeQueues: [...LOCAL_SAFE_PROCESS_QUEUES],
+      unknownQueues: [],
+      dictionaryExcludedForLocalSafety: true,
+    };
+  }
 
   if (!normalized || normalized === 'all') {
     return {
       requested: rawValue?.trim() || 'all',
       activeQueues: [...ALL_PROCESS_QUEUES],
       unknownQueues: [],
+      dictionaryExcludedForLocalSafety: false,
     };
   }
 
@@ -134,6 +171,7 @@ function parseProcessQueues(rawValue: string | undefined): {
     requested: rawValue ?? '',
     activeQueues,
     unknownQueues,
+    dictionaryExcludedForLocalSafety: false,
   };
 }
 
@@ -157,6 +195,13 @@ async function main() {
   if (queueSelection.unknownQueues.length > 0) {
     console.warn(
       `[Worker Bootstrap] Ignoring unknown queue selectors: ${queueSelection.unknownQueues.join(', ')}`
+    );
+  }
+
+  if (queueSelection.dictionaryExcludedForLocalSafety) {
+    console.warn(
+      '[Worker Bootstrap] Local worker skipped the dictionary queue by default. ' +
+        'Use PROCESS_QUEUES=dictionary or ALLOW_LOCAL_DICTIONARY_WORKER=1 only when Docker worker is stopped.'
     );
   }
 
@@ -185,6 +230,16 @@ async function main() {
     console.log('[Worker Bootstrap] Registered semantic index worker.');
   }
 
+  if (queueSelection.activeQueues.includes('dictionary')) {
+    const { dictionaryReferenceIndexWorker } = await import('./workers/dictionary-reference-index.worker');
+    attachWorkerLogging('Dictionary Reference Worker', dictionaryReferenceIndexWorker);
+    startedWorkers.push({
+      label: 'dictionary reference index',
+      worker: dictionaryReferenceIndexWorker as Worker<unknown, unknown, string>,
+    });
+    console.log('[Worker Bootstrap] Registered dictionary reference index worker.');
+  }
+
   if (queueSelection.activeQueues.includes('batch')) {
     const { batchTranslateWorker } = await import('./workers/batch-translate.worker');
     attachWorkerLogging('Batch Translate Worker', batchTranslateWorker);
@@ -193,6 +248,16 @@ async function main() {
       worker: batchTranslateWorker as Worker<unknown, unknown, string>,
     });
     console.log('[Worker Bootstrap] Registered batch translate worker.');
+  }
+
+  if (queueSelection.activeQueues.includes('ai')) {
+    const { workspaceAiGenerationWorker } = await import('./workers/workspace-ai-generation.worker');
+    attachWorkerLogging('Workspace AI Worker', workspaceAiGenerationWorker);
+    startedWorkers.push({
+      label: 'workspace AI generation',
+      worker: workspaceAiGenerationWorker as Worker<unknown, unknown, string>,
+    });
+    console.log('[Worker Bootstrap] Registered workspace AI generation worker.');
   }
 
   const gracefulShutdown = async () => {

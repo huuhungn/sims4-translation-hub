@@ -12,9 +12,11 @@ import {
 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
+import { AdminWorkflowSteps, type AdminWorkflowStep } from '@/components/admin/AdminWorkflowSteps';
 import { cn } from '@/lib/utils';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import type { ProjectKind, ProjectSourceFormat, SourceScopeKind } from '@/types';
@@ -194,6 +196,29 @@ export default function ProjectsPage() {
     () => (effectiveSelectedProjectId ? filesByProject[effectiveSelectedProjectId] ?? [] : []),
     [effectiveSelectedProjectId, filesByProject]
   );
+  const confirmProjectFileCount = confirmDialog ? filesByProject[confirmDialog.projectId]?.length ?? 0 : 0;
+  const projectWorkflowSteps: AdminWorkflowStep[] = [
+    {
+      label: 'Select',
+      description: selectedProject ? selectedProject.name : 'Choose or create a mod',
+      state: selectedProject || mode === 'create' ? 'done' : 'current',
+    },
+    {
+      label: 'Import',
+      description: selectedProjectFiles.length > 0 ? `${selectedProjectFiles.length} source file${selectedProjectFiles.length === 1 ? '' : 's'}` : 'Upload source strings',
+      state: !selectedProject ? 'pending' : importing ? 'current' : selectedProjectFiles.length > 0 ? 'done' : 'current',
+    },
+    {
+      label: 'Translate',
+      description: 'Work rows in Workspace',
+      state: selectedProjectFiles.length > 0 ? 'current' : 'pending',
+    },
+    {
+      label: 'Maintain',
+      description: 'Edit metadata or delete scope',
+      state: selectedProject ? 'current' : 'pending',
+    },
+  ];
   const effectiveImportFileId = useMemo(
     () =>
       selectedExistingFileId && selectedProjectFiles.some((file) => file.id === selectedExistingFileId)
@@ -532,7 +557,7 @@ export default function ProjectsPage() {
                 setMessage(null);
                 setIdentifierRequestError(null);
               }}
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/15 px-4 py-3 text-sm font-bold text-blue-100 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-500/20"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-blue-border bg-badge-blue px-4 py-3 text-sm font-bold text-badge-blue-foreground transition-colors duration-200 hover:bg-badge-blue/20"
             >
               <Plus className="h-4 w-4" />
               Add New Mod
@@ -545,18 +570,24 @@ export default function ProjectsPage() {
             className={cn(
               'rounded-2xl border px-4 py-3 text-sm',
               message.type === 'success'
-                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-100'
-                : 'border-rose-500/25 bg-rose-500/10 text-rose-100'
+                ? 'border-badge-emerald-border bg-badge-emerald text-badge-emerald-foreground'
+                : 'border-badge-rose-border bg-badge-rose text-badge-rose-foreground'
             )}
           >
             {message.text}
           </div>
         ) : null}
 
+        <AdminWorkflowSteps steps={projectWorkflowSteps} />
+
+        <AdminInfoCallout title="Project lifecycle and delete scope" tone="slate">
+          Projects own imported mod files, source strings, and project translations. Deleting a project removes only that project-owned data; global Dictionary Explorer rows, glossary terms, semantic memory from other scopes, and dictionary vector index operations remain on their own pages.
+        </AdminInfoCallout>
+
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
           title="Delete this mod project?"
-          description="Deleting this project will permanently remove all associated files, source strings, and translations. This cannot be undone."
+          description={`Deleting ${confirmDialog?.projectName ?? 'this project'} will permanently remove ${confirmProjectFileCount.toLocaleString()} imported source file${confirmProjectFileCount === 1 ? '' : 's'}, plus all source strings and translations owned by the project. This cannot be undone.`}
           confirmLabel="Delete Project"
           confirming={deletingProjectId !== null}
           tone="danger"
@@ -569,44 +600,44 @@ export default function ProjectsPage() {
         />
 
         {editingProjectId ? (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 px-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40">
-              <div className="border-b border-zinc-800 px-5 py-4">
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Edit Project</div>
-                <div className="mt-1 text-lg font-bold text-white">Update mod metadata safely</div>
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/45 px-4">
+            <div className="w-full max-w-2xl rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
+              <div className="border-b border-border px-5 py-4">
+                <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Edit Project</div>
+                <div className="mt-1 text-lg font-bold text-foreground">Update mod metadata safely</div>
               </div>
               <form onSubmit={(event) => void handleUpdateProject(event)} className="space-y-4 px-5 py-5">
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Mod Name</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod Name</span>
                     <input
                       value={editForm.name}
                       onChange={(event) => setEditForm((current) => ({ ...current, name: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100"
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Creator / Author</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Creator / Author</span>
                     <input
                       value={editForm.author}
                       onChange={(event) => setEditForm((current) => ({ ...current, author: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100"
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Mod ID</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod ID</span>
                     <input
                       value={editForm.key}
                       onChange={(event) => setEditForm((current) => ({ ...current, key: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 font-mono text-sm text-zinc-100"
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Mod Prefix</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod Prefix</span>
                     <input
                       value={editForm.namespace}
                       onChange={(event) => setEditForm((current) => ({ ...current, namespace: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 font-mono text-sm text-zinc-100"
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
                     />
                   </label>
                 </div>
@@ -614,13 +645,13 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => setEditingProjectId(null)}
-                    className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-300"
+                    className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-5 py-3 text-sm font-bold text-emerald-100"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground"
                   >
                     <PencilLine className="h-4 w-4" />
                     Save Changes
@@ -636,12 +667,12 @@ export default function ProjectsPage() {
           description="This project manager section hit a rendering error. The app shell and navigation should remain usable."
         >
         <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <aside className="rounded-2xl border border-zinc-800 bg-zinc-900/80 shadow-2xl shadow-black/20">
-            <div className="border-b border-zinc-800 px-5 py-4">
+          <aside className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
+            <div className="border-b border-border px-5 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Your Mods</div>
-                  <div className="mt-1 text-sm font-semibold text-zinc-200">
+                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Your Mods</div>
+                  <div className="mt-1 text-sm font-semibold text-foreground/80">
                     {projects.length} {projects.length === 1 ? 'project' : 'projects'}
                   </div>
                 </div>
@@ -651,7 +682,7 @@ export default function ProjectsPage() {
 
             <div className="max-h-[calc(100vh-16rem)] overflow-y-auto p-3">
               {loading ? (
-                <div className="flex h-48 items-center justify-center text-sm text-zinc-400">
+                <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Loading your mod projects...
                 </div>
@@ -680,7 +711,7 @@ export default function ProjectsPage() {
                           'rounded-2xl border transition-all duration-200',
                           isActive
                             ? 'border-blue-400/50 bg-blue-500/15 shadow-lg shadow-blue-950/20'
-                            : 'border-zinc-800 bg-zinc-950/80 hover:border-zinc-700 hover:bg-zinc-900'
+                            : 'border-border bg-card hover:border-border hover:bg-secondary'
                         )}
                       >
                         <div className="flex items-start gap-2 p-2">
@@ -695,23 +726,23 @@ export default function ProjectsPage() {
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <div className="truncate text-sm font-bold text-zinc-100">{project.name}</div>
-                                <div className="mt-1 font-mono text-xs text-zinc-500">{project.key}</div>
+                                <div className="truncate text-sm font-bold text-foreground">{project.name}</div>
+                                <div className="mt-1 font-mono text-xs text-muted-foreground">{project.key}</div>
                               </div>
                               {isActive ? (
-                                <span className="rounded-full border border-blue-400/30 bg-blue-500/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-100">
+                                <span className="rounded-full border border-badge-blue-border bg-badge-blue px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-badge-blue-foreground">
                                   Selected
                                 </span>
                               ) : null}
                             </div>
 
-                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                               {project.author ? (
-                                <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1">
+                                <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
                                   {project.author}
                                 </span>
                               ) : null}
-                              <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1">
+                              <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
                                 {fileCount} {fileCount === 1 ? 'source file' : 'source files'}
                               </span>
                             </div>
@@ -724,7 +755,7 @@ export default function ProjectsPage() {
                                 event.stopPropagation();
                                 openEditProject(project);
                               }}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200 transition-all duration-200 hover:bg-zinc-800"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/80 transition-all duration-200 hover:bg-accent"
                               aria-label={`Edit ${project.name}`}
                               title="Edit project"
                             >
@@ -739,7 +770,7 @@ export default function ProjectsPage() {
                                   projectName: project.name,
                                 });
                               }}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/25 bg-rose-500/10 text-rose-200 transition-all duration-200 hover:bg-rose-500/20"
+                              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-badge-rose-border bg-badge-rose text-badge-rose-foreground transition-all duration-200 hover:bg-badge-rose/20"
                               aria-label={`Delete ${project.name}`}
                               title="Delete project"
                             >
@@ -755,14 +786,14 @@ export default function ProjectsPage() {
             </div>
           </aside>
 
-          <section className="rounded-2xl border border-zinc-800 bg-zinc-900/80 shadow-2xl shadow-black/20">
+          <section className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
             {mode === 'create' ? (
               <form className="p-6" onSubmit={(event) => void handleCreateProjectSubmit(event)}>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Step 1</div>
-                    <h2 className="mt-1 text-2xl font-black tracking-tight text-white">Create a New Mod Project</h2>
-                    <p className="mt-2 max-w-2xl text-sm text-zinc-400">
+                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Step 1</div>
+                    <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">Create a New Mod Project</h2>
+                    <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
                       Start by naming the mod. We&apos;ll automatically suggest a unique Mod ID and Mod Prefix so you
                       don&apos;t collide with existing projects.
                     </p>
@@ -770,7 +801,7 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => setMode('browse')}
-                      className="rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-2 text-sm font-semibold text-zinc-200 transition-all duration-200 hover:border-zinc-600 hover:bg-zinc-900"
+                      className="rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground/80 transition-all duration-200 hover:border-ring/30 hover:bg-secondary"
                   >
                     Back to Mods
                   </button>
@@ -778,45 +809,45 @@ export default function ProjectsPage() {
 
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Mod Name</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod Name</span>
                     <input
                       value={projectForm.name}
                       onChange={(event) =>
                         setProjectForm((current) => ({ ...current, name: event.target.value }))
                       }
                       placeholder="Basemental Drugs"
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
+                      className="min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
                     />
                   </label>
 
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Creator / Author</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Creator / Author</span>
                     <input
                       value={projectForm.author}
                       onChange={(event) =>
                         setProjectForm((current) => ({ ...current, author: event.target.value }))
                       }
                       placeholder="Basemental"
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
+                      className="min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
                     />
                   </label>
                 </div>
 
-                <div className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5">
+                <div className="mt-6 rounded-2xl border border-border bg-background/70 p-5">
                   <button
                     type="button"
                     onClick={() => setShowAdvancedSettings((current) => !current)}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-3 text-left transition-all duration-200 hover:border-zinc-700"
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-secondary/70 px-4 py-3 text-left transition-all duration-200 hover:border-border"
                   >
                     <div>
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                         ⚙️ Advanced Settings
                       </div>
-                      <div className="mt-1 text-sm font-semibold text-zinc-200">Translation Memory Scoping</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground/80">Translation Memory Scoping</div>
                     </div>
                     <ChevronDown
                       className={cn(
-                        'h-4 w-4 text-zinc-400 transition-transform duration-200',
+                        'h-4 w-4 text-muted-foreground transition-transform duration-200',
                         showAdvancedSettings && 'rotate-180'
                       )}
                     />
@@ -825,19 +856,19 @@ export default function ProjectsPage() {
                   {showAdvancedSettings ? (
                     <div className="mt-4 space-y-4">
                       <label className="block space-y-2">
-                        <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Mod ID</span>
+                        <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod ID</span>
                         <input
                           value={projectForm.key}
                           onChange={(event) =>
                             setProjectForm((current) => ({ ...current, key: event.target.value }))
                           }
                           placeholder="basemental_drugs"
-                          className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 font-mono text-sm text-zinc-100 outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
+                          className="min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-sm text-foreground outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
                         />
                       </label>
 
                       <label className="block space-y-2">
-                        <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                        <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                           Mod Prefix / Namespace
                         </span>
                         <input
@@ -846,18 +877,18 @@ export default function ProjectsPage() {
                             setProjectForm((current) => ({ ...current, namespace: event.target.value }))
                           }
                           placeholder="BASEMENTAL"
-                          className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 font-mono text-sm text-zinc-100 outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
+                          className="min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 font-mono text-sm text-foreground outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
                         />
                       </label>
 
-                      <div className="text-xs text-zinc-500">
+                      <div className="text-xs text-muted-foreground">
                         Leave these blank to let AI auto-generate them.
                       </div>
                     </div>
                   ) : null}
 
                   {identifierRequestError ? (
-                    <div className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                    <div className="mt-3 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
                       {identifierRequestError}
                     </div>
                   ) : null}
@@ -867,14 +898,14 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => setMode('browse')}
-                    className="rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm font-semibold text-zinc-300 transition-all duration-200 hover:border-zinc-600 hover:text-zinc-100"
+                    className="rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground/70 transition-all duration-200 hover:border-ring/30 hover:text-foreground"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={createSubmitPhase !== 'idle'}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/15 px-5 py-3 text-sm font-bold text-blue-100 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-500/20 disabled:opacity-50"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/15 px-5 py-3 text-sm font-bold text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-500/20 disabled:opacity-50"
                   >
                     {createSubmitPhase !== 'idle' ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -891,16 +922,16 @@ export default function ProjectsPage() {
               </form>
             ) : !selectedProject ? (
               <div className="flex min-h-[560px] flex-col items-center justify-center gap-4 px-6 text-center">
-                <FolderKanban className="h-12 w-12 text-zinc-700" />
-                <div className="text-2xl font-black tracking-tight text-white">Select a Mod to Continue</div>
-                <p className="max-w-xl text-sm leading-relaxed text-zinc-400">
+                <FolderKanban className="h-12 w-12 text-foreground/70" />
+                <div className="text-2xl font-black tracking-tight text-foreground">Select a Mod to Continue</div>
+                <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
                   Choose an existing mod from the left, or create a new one. Once a mod is selected, you can upload a
                   source file and send its strings into the translation Workspace.
                 </p>
                 <button
                   type="button"
                   onClick={() => setMode('create')}
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/15 px-5 py-3 text-sm font-bold text-blue-100 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-500/20"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-blue-border bg-badge-blue px-5 py-3 text-sm font-bold text-badge-blue-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-badge-blue/20"
                 >
                   <Plus className="h-4 w-4" />
                   Add New Mod
@@ -910,34 +941,34 @@ export default function ProjectsPage() {
               <div className="p-6">
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                   <div className="space-y-6">
-                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Step 1</div>
-                      <h2 className="mt-1 text-2xl font-black tracking-tight text-white">{selectedProject.name}</h2>
-                      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                        <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 font-mono">
+                    <div className="rounded-2xl border border-border bg-background/70 p-5">
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Step 1</div>
+                      <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">{selectedProject.name}</h2>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-mono">
                           Mod ID: {selectedProject.key}
                         </span>
                         {selectedProject.namespace ? (
-                          <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1">
+                          <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
                             Namespace: {selectedProject.namespace}
                           </span>
                         ) : null}
                         {selectedProject.author ? (
-                          <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1">
+                          <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
                             Creator: {selectedProject.author}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-4 text-sm leading-relaxed text-zinc-400">
+                      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
                         This is the active mod project. Upload a new source file below, or choose an existing imported
                         file if you want to replace/update its source strings.
                       </p>
                     </div>
 
-                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Step 2</div>
-                      <h3 className="mt-1 text-xl font-black tracking-tight text-white">Upload Source Strings</h3>
-                      <p className="mt-2 text-sm text-zinc-400">
+                    <div className="rounded-2xl border border-border bg-background/70 p-5">
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Step 2</div>
+                      <h3 className="mt-1 text-xl font-black tracking-tight text-foreground">Upload Source Strings</h3>
+                      <p className="mt-2 text-sm text-muted-foreground">
                         Upload a JSON, CSV, or Excel file. If you leave the selector below on “Create a new imported
                         source file”, we’ll automatically create the internal file record for you using the uploaded
                         file’s name.
@@ -945,13 +976,13 @@ export default function ProjectsPage() {
 
                       <form onSubmit={handleImport} className="mt-5 space-y-4">
                         <label className="space-y-2">
-                          <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">
+                          <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                             Import Target
                           </span>
                           <select
                             value={effectiveImportFileId}
                             onChange={(event) => setSelectedExistingFileId(event.target.value)}
-                            className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
+                            className="min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
                           >
                             <option value="">Create a new imported source file automatically</option>
                             {selectedProjectFiles.map((file) => (
@@ -962,17 +993,17 @@ export default function ProjectsPage() {
                           </select>
                         </label>
 
-                        <label className="flex min-h-[148px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-zinc-800 bg-zinc-900/60 px-6 py-8 text-center transition-all duration-200 hover:border-blue-500/35 hover:bg-blue-500/5">
-                          <UploadCloud className="h-8 w-8 text-zinc-500" />
-                          <span className="mt-3 text-base font-bold text-zinc-100">Choose a source file</span>
-                          <span className="mt-2 text-sm text-zinc-400">
-                            JSON, CSV, XLS, and XLSX are supported.
+                        <label className="flex min-h-[148px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-secondary/60 px-6 py-8 text-center transition-all duration-200 hover:border-blue-500/35 hover:bg-blue-500/5">
+                          <UploadCloud className="h-8 w-8 text-muted-foreground" />
+                          <span className="mt-3 text-base font-bold text-foreground">Choose a source file</span>
+                          <span className="mt-2 text-sm text-muted-foreground">
+                          JSON, CSV, and XLSX are supported.
                           </span>
                           <input
                             name="source-file"
                             type="file"
-                            accept=".json,.csv,.xls,.xlsx"
-                            className="mt-4 block text-sm text-zinc-300"
+                            accept=".json,.csv,.xlsx"
+                            className="mt-4 block text-sm text-foreground/70"
                           />
                         </label>
 
@@ -980,7 +1011,7 @@ export default function ProjectsPage() {
                           <button
                             type="submit"
                             disabled={importing}
-                            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-5 py-3 text-sm font-bold text-emerald-100 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-500/20 disabled:opacity-50"
+                            className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-badge-emerald/20 disabled:opacity-50"
                           >
                             {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
                             {importing ? 'Importing Strings...' : 'Import Into Workspace'}
@@ -990,40 +1021,40 @@ export default function ProjectsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5">
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">Imported Source Files</div>
-                    <div className="mt-1 text-sm font-semibold text-zinc-200">
+                  <div className="rounded-2xl border border-border bg-background/70 p-5">
+                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Imported Source Files</div>
+                    <div className="mt-1 text-sm font-semibold text-foreground/80">
                       {selectedProjectFiles.length} {selectedProjectFiles.length === 1 ? 'file' : 'files'}
                     </div>
 
                     <div className="mt-4 space-y-3">
                       {selectedProjectFiles.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-zinc-800 px-4 py-5 text-sm text-zinc-500">
+                        <div className="rounded-2xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
                           No source files have been imported for this mod yet.
                         </div>
                       ) : (
                         selectedProjectFiles.map((file) => (
                           <div
                             key={file.id}
-                            className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 transition-all duration-200 hover:border-zinc-700"
+                            className="rounded-2xl border border-border bg-secondary/70 p-4 transition-all duration-200 hover:border-border"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <div className="font-semibold text-zinc-100">{file.title}</div>
-                                <div className="mt-1 text-xs text-zinc-500">{formatImportedAt(file.importedAt)}</div>
+                                <div className="font-semibold text-foreground">{file.title}</div>
+                                <div className="mt-1 text-xs text-muted-foreground">{formatImportedAt(file.importedAt)}</div>
                               </div>
                               {effectiveImportFileId === file.id ? (
-                                <span className="rounded-full border border-blue-400/30 bg-blue-500/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-100">
+                                <span className="rounded-full border border-badge-blue-border bg-badge-blue px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-badge-blue-foreground">
                                   Selected
                                 </span>
                               ) : null}
                             </div>
 
-                            <div className="mt-3 flex flex-wrap gap-2 text-xs text-zinc-400">
-                              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1">
+                            <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                              <span className="rounded-full border border-border bg-background px-2.5 py-1">
                                 {formatFileFormat(file.sourceFormat)}
                               </span>
-                              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1">
+                              <span className="rounded-full border border-border bg-background px-2.5 py-1">
                                 {file.sourceScopeKind === 'mod_file' ? 'Mod Source File' : file.sourceScopeKind}
                               </span>
                             </div>

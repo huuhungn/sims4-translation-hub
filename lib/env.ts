@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_OLLAMA_EMBED_MODEL } from './embedding-config';
 
 /**
  * Zod schema for all environment variables.
@@ -10,20 +11,40 @@ const envSchema = z.object({
   DB_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
 
   // Redis
-  REDIS_URL: z.string().default('redis://localhost:6379'),
+  REDIS_URL: z.string().default('redis://127.0.0.1:6379'),
 
   // Ollama
   OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
+  OLLAMA_FALLBACK_BASE_URLS: z.string().default('http://127.0.0.1:11434,http://localhost:11434,http://host.docker.internal:11434'),
   OLLAMA_CHAT_MODEL: z.string().default('gemma4:latest'),
-  OLLAMA_EMBED_MODEL: z.string().default('bge-m3:latest'),
+  OLLAMA_EMBED_MODEL: z.string().default(DEFAULT_OLLAMA_EMBED_MODEL),
+  OLLAMA_EMBED_KEEP_ALIVE: z.string().default('30m'),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(5000).default(120_000),
+  DICTIONARY_REFERENCE_VECTOR_LOCALES: z.string().default('English'),
+  DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS: z.coerce.number().int().min(5000).default(30_000),
+  DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(25),
+  DICTIONARY_REFERENCE_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(3).default(1),
+  DICTIONARY_REFERENCE_JOB_ATTEMPTS: z.coerce.number().int().min(1).max(3).default(1),
+  DICTIONARY_REFERENCE_JOB_LOCK_DURATION_MS: z.coerce.number().int().min(30_000).default(180_000),
+  DICTIONARY_REFERENCE_STALLED_INTERVAL_MS: z.coerce.number().int().min(30_000).default(60_000),
+  DICTIONARY_REFERENCE_WORKER_HEARTBEAT_INTERVAL_MS: z.coerce.number().int().min(5_000).default(15_000),
+  DICTIONARY_REFERENCE_WORKER_HEARTBEAT_TTL_MS: z.coerce.number().int().min(30_000).default(90_000),
+  DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD: z.enum(['0', '1']).default('0'),
+  DICTIONARY_REFERENCE_AUTO_INDEX_MAX_JOBS_PER_CHUNK: z.coerce.number().int().min(0).max(500).default(50),
 
   // AI Evaluation
   AI_CONFIDENCE_THRESHOLD: z.coerce.number().int().min(1).max(10).default(7),
   AUTO_APPROVE_THRESHOLD: z.coerce.number().int().min(1).max(10).default(8),
+  AUTO_APPROVE_MIN_SCORE_PERCENT: z.coerce.number().int().min(1).max(100).default(95),
   EVALUATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(10),
   EVALUATION_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).default(5),
+  RAG_SOURCE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(8_000),
+  RAG_TRACE_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
+  RAG_TRUST_MIN_MEMORY_ROWS: z.coerce.number().int().nonnegative().default(50),
+  RAG_TRUST_MIN_EVAL_CASES: z.coerce.number().int().nonnegative().default(50),
+  RAG_TRUST_MIN_RECALL_AT_SELECTED: z.coerce.number().min(0).max(1).default(0.6),
+  RAG_TRUST_MAX_WARNING_RATE: z.coerce.number().min(0).max(1).default(0.5),
 
   // App
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -59,4 +80,3 @@ function validateEnv(): Env {
 }
 
 export const env = validateEnv();
-

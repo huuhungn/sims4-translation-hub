@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Save, AlertCircle, Cpu, FileJson, Info, Server } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw, Eye, Database, Play, ExternalLink, Loader2, XCircle, BookOpen, Ban, Trash2, Clipboard, X } from 'lucide-react';
+import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
-import { DEFAULT_EVALUATION_PROMPT, DEFAULT_FALLBACK_PROMPT } from '@/lib/prompt-defaults';
+import { DEFAULT_EVALUATION_PROMPT, DEFAULT_FALLBACK_PROMPT, PROMPT_RECOMMENDED_VERSION } from '@/lib/prompt-defaults';
 
 type PromptTemplate = {
   id: string;
@@ -11,6 +12,341 @@ type PromptTemplate = {
   evaluationPrompt: string;
   fallbackPrompt: string;
   updatedAt: string;
+};
+
+type RagEvidencePreview = {
+  id: string;
+  kind: string;
+  trustLevel: string;
+  sourceLabel: string;
+  referenceText: string;
+  vietnameseText?: string | null;
+  fusionScore?: number;
+  rationale?: string;
+};
+
+type ContextPreview = {
+  translation?: {
+    id: number;
+    instanceId: string;
+    dlcTag?: string | null;
+    englishText: string;
+  };
+  contextPack?: {
+    sourceMeta: string;
+    formatRules: string;
+    glossaryText: string;
+    approvedMemory: string;
+    crossLocaleExactReferences: string;
+    dictionaryContext: string;
+    candidateMemory: string;
+    pronounContext: string;
+    selectedEvidence?: RagEvidencePreview[];
+    evidenceWarnings?: string[];
+    rerankUsed?: boolean;
+    retrievalTrace?: {
+      retrievalVersion: string;
+      latencyMs: number;
+      rerank: {
+        used: boolean;
+        reason: string | null;
+        warning: string | null;
+        latencyMs: number;
+      };
+    };
+  };
+  renderedFallbackPrompt?: string;
+};
+
+type DictionaryIndexStatus = {
+  totalDictionaryRows?: number;
+  dictionaryRows: number;
+  embeddingRows: number;
+  indexedSources: number;
+  missingSources: number;
+  coveragePercent: number;
+  embeddingModel: string;
+  vectorLocales?: string[];
+  isAllLocaleVectorIndex?: boolean;
+  isVectorReady: boolean;
+  embeddingInputVersion?: string;
+  currentIndexedSources?: number;
+  staleSources?: number;
+  byVersion?: DictionaryIndexVersionBreakdown[];
+  sanitizerSummary?: {
+    currentVersion: string;
+    currentIndexedSources: number;
+    currentEmbeddingRows: number;
+    staleSources: number;
+    staleEmbeddingRows: number;
+    legacyEmbeddingRows: number;
+    currentCoveragePercent: number;
+  };
+  byLocale?: DictionaryIndexBreakdown[];
+  byPack?: DictionaryIndexBreakdown[];
+  queueStatus?: DictionaryIndexQueueStatus;
+  preflight?: RagHealthReport;
+  operationalStatus?: DictionaryIndexOperationalStatus;
+  currentRun?: DictionaryIndexRunSummary | null;
+  latestRun?: DictionaryIndexRunSummary | null;
+  resumableRun?: DictionaryIndexRunSummary | null;
+  effectiveProgress?: DictionaryEffectiveProgress;
+  resetAvailability?: DictionaryResetAvailability;
+};
+
+type DictionaryIndexRunSummary = {
+  runId: string;
+  status: 'queued' | 'running' | 'stopping' | 'completed' | 'paused' | 'failed' | 'stopped';
+  mode: string;
+  localeScope: string;
+  packScope: string | null;
+  cursor: string | null;
+  currentSourceId: string | null;
+  batchSize: number;
+  totalSources: number;
+  fetched: number;
+  processed: number;
+  indexed: number;
+  skipped: number;
+  removed: number;
+  failed: number;
+  progressPercent: number;
+  lastError: string | null;
+  stoppedReason: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type DictionaryEffectiveProgress = {
+  totalIndexableSources: number;
+  indexedSources: number;
+  quarantinedSources: number;
+  retryableFailureSources: number;
+  lowInformationSources: number;
+  skippedRunSources: number;
+  removedRunSources: number;
+  failedRunSources: number;
+  processedEffective: number;
+  pendingSources: number;
+  coveragePercent: number;
+  effectiveProcessedPercent: number;
+};
+
+type DictionaryResetAvailability = {
+  canReset: boolean;
+  blockers: string[];
+  activeJobs: number;
+  queuedJobs: number;
+  staleActiveJobs?: number;
+  stopRequestedActiveJobs?: number;
+};
+
+type DictionaryResetScope = 'all' | 'model';
+
+type DictionaryMetricTone = 'emerald' | 'amber' | 'rose' | 'blue' | 'sky' | 'slate';
+
+type ActionTone = 'neutral' | 'blue' | 'emerald' | 'amber' | 'rose' | 'purple' | 'cyan' | 'orange';
+
+type PreflightChecklistItem = {
+  label: string;
+  ok: boolean;
+  detail: string;
+  description?: string;
+};
+
+type DictionaryIndexFailureSummary = {
+  totalFailures: number;
+  retryableFailures: number;
+  quarantinedFailures: number;
+  recentFailures: Array<{
+    sourceId: string;
+    runId: string;
+    locale: string;
+    pack: string;
+    errorCode: string;
+    errorMessage: string;
+    retryable: boolean;
+    attempts: number;
+    lastSeenAt: string;
+    sourceTextPreview?: string | null;
+    embeddingTextPreview?: string | null;
+    embeddingInputVersion?: string | null;
+    sanitizerWarnings?: string[];
+  }>;
+  byErrorCode: Array<{
+    errorCode: string;
+    count: number;
+  }>;
+};
+
+type DictionaryIndexOperationalStatus = {
+  latestRun: DictionaryIndexRunSummary | null;
+  currentRun: DictionaryIndexRunSummary | null;
+  resumableRun: DictionaryIndexRunSummary | null;
+  recentRuns: DictionaryIndexRunSummary[];
+  failureSummary: DictionaryIndexFailureSummary;
+  effectiveProgress?: DictionaryEffectiveProgress;
+  resetAvailability?: DictionaryResetAvailability;
+};
+
+type DictionaryIndexBreakdown = {
+  key: string;
+  dictionaryRows: number;
+  embeddingRows: number;
+  indexedSources: number;
+  missingSources: number;
+  coveragePercent: number;
+};
+
+type DictionaryIndexVersionBreakdown = {
+  key: string;
+  embeddingRows: number;
+  indexedSources: number;
+  isCurrent: boolean;
+};
+
+type DictionaryIndexQueueStatus = {
+  jobs: Array<{
+    id: string;
+    status: string;
+    attemptsMade?: number;
+    progress: unknown;
+    failedReason?: string | null;
+    previousAttemptError?: string | null;
+    cancelRequested?: boolean;
+    createdAt: string | null;
+    processedAt: string | null;
+    finishedAt: string | null;
+    ageMs?: number | null;
+    durationMs?: number | null;
+  }>;
+  total: number;
+  limit: number;
+  queueHealth: {
+    active: number;
+    waiting: number;
+    delayed?: number;
+    failed: number;
+    completed: number;
+  };
+};
+
+type DictionaryReindexResponse = {
+  success: boolean;
+  data?: {
+    queued: boolean;
+    queue: string;
+    job: {
+      id: string | null;
+      name: string;
+    } | null;
+    batchLimit: number;
+    preflight?: RagHealthReport;
+    run?: DictionaryIndexRunSummary;
+    status: DictionaryIndexStatus;
+  };
+  error?: {
+    message?: string;
+  };
+};
+
+type RagHealthReport = {
+  checkedAt: string;
+  canQueueDictionaryReindex: boolean;
+  blockers: string[];
+  warnings: string[];
+  memoryTrustState: 'bootstrap' | 'trusted';
+  memoryTrustReasons: string[];
+  recommendedNextActions: string[];
+  ollama: {
+    ok: boolean;
+    baseUrl: string;
+    embeddingModel: string;
+    expectedEmbeddingDimensions?: number;
+    observedEmbeddingDimensions?: number | null;
+    modelExists: boolean;
+    embeddingSmokeTest?: boolean;
+    error: string | null;
+  };
+  dictionaryWorker: {
+    ok: boolean;
+    lastSeenAt: string | null;
+    ageMs: number | null;
+    staleAfterMs: number;
+    error: string | null;
+  };
+  dictionaryIndex: DictionaryIndexStatus;
+  dictionaryIndexRuns?: DictionaryIndexOperationalStatus;
+  failureSummary?: DictionaryIndexFailureSummary;
+  dictionaryQueue: {
+    queueHealth: {
+      active: number;
+      waiting: number;
+      delayed?: number;
+      failed: number;
+      completed: number;
+    };
+  };
+  semanticMemory: {
+    semanticMemoryRows: number;
+    approvedTranslations: number;
+    missingApprovedMemory: number;
+    queueHealth: {
+      active: number;
+      waiting: number;
+      failed: number;
+      completed: number;
+    };
+  };
+  semanticBackfill?: {
+    recommended: boolean;
+    missingApprovedMemory: number;
+    suggestedLimit: number;
+  };
+  glossary: {
+    totalEntries: number;
+    lockedEntries: number;
+  };
+  scoreFreshness?: {
+    evaluationVersion: string;
+    promptHash: string | null;
+    modelName: string;
+    translationsWithScores: number;
+    candidateScores: number;
+    staleCandidateScores: number;
+    staleTranslationsEstimate: number;
+  };
+  ragQuality?: {
+    retrievalVersion: string;
+    rerank: {
+      enabled: boolean;
+      strategy: string;
+      timeoutMs: number;
+      modelName: string;
+    };
+    traces: {
+      total: number;
+      latestAt: string | null;
+      warningTraces: number;
+      rerankUsed: number;
+      rerankFallbacks?: number;
+      averageLatencyMs: number | null;
+    };
+    evaluationCases: {
+      total: number;
+      latestUpdatedAt: string | null;
+    };
+    latestMetrics: {
+      runId: number;
+      createdAt: string;
+      retrievalVersion: string;
+      evaluatedCases: number;
+      metrics: Record<string, unknown>;
+    } | null;
+  };
+  recommendations: string[];
 };
 
 export default function PromptsPage() {
@@ -21,10 +357,44 @@ export default function PromptsPage() {
   const [evalPrompt, setEvalPrompt] = useState('');
   const [fallbackPrompt, setFallbackPrompt] = useState('');
   const [saving, setSaving] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [indexLoading, setIndexLoading] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
+  const [ragHealthLoading, setRagHealthLoading] = useState(false);
+  const [runningQualityEval, setRunningQualityEval] = useState(false);
+  const [seedingGlossary, setSeedingGlossary] = useState(false);
+  const [backfillingSemantic, setBackfillingSemantic] = useState(false);
+  const [stoppingRun, setStoppingRun] = useState(false);
+  const [resettingDictionary, setResettingDictionary] = useState(false);
+  const [retryingDictionaryFailures, setRetryingDictionaryFailures] = useState(false);
+  const [resetDialogScope, setResetDialogScope] = useState<DictionaryResetScope | null>(null);
+  const [resetConfirmationText, setResetConfirmationText] = useState('');
+  const [contextPreview, setContextPreview] = useState<ContextPreview | null>(null);
+  const [dictionaryIndex, setDictionaryIndex] = useState<DictionaryIndexStatus | null>(null);
+  const [ragHealth, setRagHealth] = useState<RagHealthReport | null>(null);
+  const [lastReindexJob, setLastReindexJob] = useState<{
+    id: string | null;
+    batchLimit: number;
+    queuedAt: string;
+  } | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const evaluationRef = useRef<HTMLTextAreaElement | null>(null);
   const fallbackRef = useRef<HTMLTextAreaElement | null>(null);
-  const promptVariables = ['{context}', '{englishText}', '{contextText}', '{glossaryText}', '{pronounContext}', '{format_instructions}'];
+  const resetConfirmationInputRef = useRef<HTMLInputElement | null>(null);
+  const promptVariables = [
+    '{englishText}',
+    '{sourceMeta}',
+    '{formatRules}',
+    '{glossaryText}',
+    '{approvedMemory}',
+    '{crossLocaleExactReferences}',
+    '{dictionaryContext}',
+    '{candidateMemory}',
+    '{pronounContext}',
+    '{context}',
+    '{contextText}',
+    '{format_instructions}',
+  ];
 
   const selectModel = (p: PromptTemplate) => {
     setSelectedModel(p.modelName);
@@ -32,6 +402,15 @@ export default function PromptsPage() {
     setFallbackPrompt(p.fallbackPrompt);
     setMessage(null);
   };
+
+  const refreshPrompts = useCallback(async () => {
+    const response = await fetch('/api/prompts');
+    const data = await response.json();
+    if (data.success) {
+      setPrompts(data.data);
+    }
+    return data;
+  }, []);
 
   useEffect(() => {
     Promise.all([
@@ -62,6 +441,151 @@ export default function PromptsPage() {
       });
   }, []);
 
+  const loadDictionaryIndexStatus = useCallback(async (options: { silent?: boolean } = {}) => {
+    if (!options.silent) {
+      setIndexLoading(true);
+    }
+
+    try {
+      const response = await fetch('/api/dictionary/reference-reindex');
+      const data = await response.json();
+      if (data.success) {
+        setDictionaryIndex(data.data);
+        if (data.data?.preflight) {
+          setRagHealth(data.data.preflight);
+        }
+      }
+    } catch {
+      // Status is diagnostic; prompt editing should remain usable if it fails.
+    } finally {
+      if (!options.silent) {
+        setIndexLoading(false);
+      }
+    }
+  }, []);
+
+  const loadRagHealth = useCallback(async (options: { silent?: boolean } = {}) => {
+    if (!options.silent) {
+      setRagHealthLoading(true);
+    }
+
+    try {
+      const response = await fetch('/api/ai/rag-health');
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load RAG health.' });
+        return null;
+      }
+
+      setRagHealth(data.data);
+      setDictionaryIndex((current) => ({
+        ...(current ?? data.data.dictionaryIndex),
+        ...data.data.dictionaryIndex,
+        operationalStatus: data.data.dictionaryIndexRuns,
+      }));
+      if (!options.silent) {
+        setMessage({
+          type: data.data.canQueueDictionaryReindex ? 'success' : 'error',
+          text: data.data.canQueueDictionaryReindex
+            ? 'Preflight passed. Dictionary reindex can be queued safely.'
+            : `Preflight blocked: ${data.data.blockers?.join(' | ') || 'one or more checks failed.'}`,
+        });
+      }
+      return data.data as RagHealthReport;
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to load RAG health.' });
+      return null;
+    } finally {
+      if (!options.silent) {
+        setRagHealthLoading(false);
+      }
+    }
+  }, []);
+
+  const runRagQualityEval = async () => {
+    setRunningQualityEval(true);
+    try {
+      const response = await fetch('/api/ai/rag-quality', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: 50, persist: true }),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to run RAG quality evaluation.' });
+        return;
+      }
+
+      const evaluatedCases = Number(data.data?.evaluatedCases ?? 0);
+      const seededCases = Number(data.data?.seededCases ?? 0);
+      const latestRunId = data.data?.latestRun?.id;
+      setMessage({
+        type: evaluatedCases > 0 ? 'success' : 'error',
+        text: evaluatedCases > 0
+          ? `RAG quality eval completed: ${evaluatedCases.toLocaleString()} case(s), ${seededCases.toLocaleString()} seeded${latestRunId ? `, run #${latestRunId}` : ''}.`
+          : 'RAG quality eval completed, but no eval cases were available. Approve translations and backfill approved memory, then run quality eval again.',
+      });
+      void loadRagHealth({ silent: true });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to run RAG quality evaluation.' });
+    } finally {
+      setRunningQualityEval(false);
+    }
+  };
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void loadDictionaryIndexStatus();
+    }, 0);
+
+    return () => window.clearTimeout(timeout);
+  }, [loadDictionaryIndexStatus]);
+
+  const dictionaryQueueActive = dictionaryIndex?.queueStatus?.queueHealth.active ?? 0;
+  const dictionaryQueueWaiting = dictionaryIndex?.queueStatus?.queueHealth.waiting ?? 0;
+  const dictionaryQueueDelayed = dictionaryIndex?.queueStatus?.queueHealth.delayed ?? 0;
+
+  useEffect(() => {
+    if (dictionaryQueueActive + dictionaryQueueWaiting + dictionaryQueueDelayed <= 0) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      void loadDictionaryIndexStatus({ silent: true });
+    }, 4000);
+
+    return () => window.clearInterval(interval);
+  }, [
+    dictionaryQueueActive,
+    dictionaryQueueDelayed,
+    dictionaryQueueWaiting,
+    loadDictionaryIndexStatus,
+  ]);
+
+  useEffect(() => {
+    if (!resetDialogScope) {
+      return;
+    }
+
+    const focusTimer = window.setTimeout(() => {
+      resetConfirmationInputRef.current?.focus();
+    }, 0);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (!resettingDictionary) {
+          setResetDialogScope(null);
+          setResetConfirmationText('');
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [resetDialogScope, resettingDictionary]);
+
   const handleSave = async () => {
     if (!selectedModel) {
       setMessage({ type: 'error', text: 'Model name is required.' });
@@ -82,10 +606,8 @@ export default function PromptsPage() {
       const data = await res.json();
       if (data.success) {
         setMessage({ type: 'success', text: 'Prompts saved securely. Pipeline will reflect changes immediately.' });
-        // Refresh prompts list if new model added
-        if (!prompts.find(p => p.modelName === selectedModel)) {
-           fetch('/api/prompts').then(r=>r.json()).then(d=> { if(d.success) setPrompts(d.data); });
-        }
+        void refreshPrompts();
+        void loadRagHealth({ silent: true });
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to save.' });
       }
@@ -97,8 +619,305 @@ export default function PromptsPage() {
     }
   };
 
+  const resetToRecommendedPrompt = () => {
+    setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+    setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+    setMessage({ type: 'success', text: `Loaded Recommended ${PROMPT_RECOMMENDED_VERSION}. Save to apply it to this model.` });
+  };
+
+  const applyRecommendedPromptVersion = async () => {
+    if (!selectedModel) {
+      setMessage({ type: 'error', text: 'Model name is required before applying the recommended prompt.' });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelName: selectedModel,
+          evaluationPrompt: DEFAULT_EVALUATION_PROMPT,
+          fallbackPrompt: DEFAULT_FALLBACK_PROMPT,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error || `Failed to apply Recommended ${PROMPT_RECOMMENDED_VERSION}.` });
+        return;
+      }
+
+      setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+      setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+      await refreshPrompts();
+      await loadRagHealth({ silent: true });
+      setMessage({
+        type: 'success',
+        text: `Applied Recommended ${PROMPT_RECOMMENDED_VERSION}. Existing scores may now be stale; re-run Evaluate before trusting Recommended or auto-approve.`,
+      });
+    } catch {
+      setMessage({ type: 'error', text: `Failed to apply Recommended ${PROMPT_RECOMMENDED_VERSION}.` });
+    } finally {
+      setSaving(false);
+      setTimeout(() => setMessage(null), 7000);
+    }
+  };
+
+  const loadContextPreview = async () => {
+    setPreviewLoading(true);
+    try {
+      const response = await fetch('/api/ai/context-preview');
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load context preview.' });
+        return;
+      }
+
+      setContextPreview(data.data);
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to load context preview.' });
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const queueDictionaryReindex = async (mode: 'new' | 'resume' | 'stale' = 'new', runId?: string) => {
+    setReindexing(true);
+    try {
+      const preflight = await loadRagHealth({ silent: true });
+      if (!preflight?.canQueueDictionaryReindex) {
+        setMessage({
+          type: 'error',
+          text: preflight?.blockers?.length
+            ? `Reindex blocked: ${preflight.blockers.join(' | ')}`
+            : 'Reindex blocked: RAG preflight did not pass.',
+        });
+        return;
+      }
+
+      const response = await fetch('/api/dictionary/reference-reindex', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, runId }),
+      });
+      const data = (await response.json()) as DictionaryReindexResponse;
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue dictionary reindex.' });
+        return;
+      }
+
+      if (data.data?.status) {
+        setDictionaryIndex(data.data.status);
+      }
+      if (data.data?.preflight) {
+        setRagHealth(data.data.preflight);
+      }
+      setLastReindexJob({
+        id: data.data?.job?.id ?? null,
+        batchLimit: data.data?.batchLimit ?? 25,
+        queuedAt: new Date().toISOString(),
+      });
+      setMessage({
+        type: 'success',
+        text:
+          mode === 'resume'
+            ? 'Dictionary vector reindex resume queued. This panel will auto-refresh while jobs are running.'
+            : 'Dictionary vector reindex queued. This panel will auto-refresh while jobs are running.',
+      });
+      void loadDictionaryIndexStatus({ silent: true });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to queue dictionary reindex.' });
+    } finally {
+      setReindexing(false);
+    }
+  };
+
+  const stopDictionaryRun = async (runId: string) => {
+    setStoppingRun(true);
+    try {
+      const response = await fetch(`/api/dictionary/reference-reindex/runs/${encodeURIComponent(runId)}/stop`, {
+        method: 'POST',
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to stop dictionary reindex run.' });
+        return;
+      }
+
+      setMessage({
+        type: 'success',
+        text: `Dictionary reindex stop requested: ${Number(data.data?.activeJobsSignaled ?? 0).toLocaleString()} active batch(es) signaled, ${Number(data.data?.queuedJobsRemoved ?? 0).toLocaleString()} queued batch(es) removed.`,
+      });
+      void loadDictionaryIndexStatus({ silent: true });
+      void loadRagHealth({ silent: true });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to stop dictionary reindex run.' });
+    } finally {
+      setStoppingRun(false);
+    }
+  };
+
+  const copyDictionaryFailureIds = async () => {
+    const failures = dictionaryOperations?.failureSummary?.recentFailures ?? ragHealth?.failureSummary?.recentFailures ?? [];
+    try {
+      await navigator.clipboard.writeText(failures.map((failure) => failure.sourceId).join('\n'));
+      setMessage({ type: 'success', text: `Copied ${failures.length.toLocaleString()} recent failure source ID(s).` });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to copy failure source IDs.' });
+    }
+  };
+
+  const copyDictionaryFailureJson = async () => {
+    const failures = dictionaryOperations?.failureSummary?.recentFailures ?? ragHealth?.failureSummary?.recentFailures ?? [];
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(failures, null, 2));
+      setMessage({ type: 'success', text: `Copied ${failures.length.toLocaleString()} recent failure record(s) as JSON.` });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to copy failure JSON.' });
+    }
+  };
+
+  const retryDictionaryNanFailures = async () => {
+    setRetryingDictionaryFailures(true);
+    try {
+      const response = await fetch('/api/dictionary/reference-reindex/failures/retry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          errorCode: 'embedding_non_finite',
+          retryable: false,
+          limit: 100,
+        }),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to retry quarantined dictionary sources.' });
+        return;
+      }
+
+      setMessage({
+        type: 'success',
+        text: `Retry queued for ${Number(data.data?.queuedCount ?? 0).toLocaleString()} quarantined NaN source(s).`,
+      });
+      void loadDictionaryIndexStatus({ silent: true });
+      void loadRagHealth({ silent: true });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to retry quarantined dictionary sources.' });
+    } finally {
+      setRetryingDictionaryFailures(false);
+    }
+  };
+
+  const openDictionaryResetDialog = (scope: DictionaryResetScope) => {
+    setResetConfirmationText('');
+    setResetDialogScope(scope);
+    setMessage(null);
+  };
+
+  const closeDictionaryResetDialog = () => {
+    if (resettingDictionary) return;
+    setResetDialogScope(null);
+    setResetConfirmationText('');
+  };
+
+  const resetDictionaryVectorIndex = async (scope: DictionaryResetScope, confirmation: string) => {
+    const expectedConfirmation = scope === 'all'
+      ? 'RESET_DICTIONARY_VECTOR_INDEX'
+      : (dictionaryIndex?.embeddingModel ?? '');
+    if (confirmation !== expectedConfirmation) return;
+
+    setResettingDictionary(true);
+    try {
+      const response = await fetch('/api/dictionary/reference-reindex/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scope,
+          model: dictionaryIndex?.embeddingModel,
+          confirmation,
+        }),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to reset dictionary vector data.' });
+        return;
+      }
+
+      setMessage({
+        type: 'success',
+        text: `Dictionary vector reset complete: ${Number(data.data?.embeddingsDeleted ?? 0).toLocaleString()} embeddings, ${Number(data.data?.failuresDeleted ?? 0).toLocaleString()} failures, ${Number(data.data?.runsDeleted ?? 0).toLocaleString()} runs deleted.`,
+      });
+      void loadDictionaryIndexStatus({ silent: true });
+      void loadRagHealth({ silent: true });
+      setResetDialogScope(null);
+      setResetConfirmationText('');
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to reset dictionary vector data.' });
+    } finally {
+      setResettingDictionary(false);
+    }
+  };
+
+  const seedRecommendedGlossary = async () => {
+    setSeedingGlossary(true);
+    try {
+      const response = await fetch('/api/glossary/seed-recommended', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-editor-id': 'admin@sims4.local',
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to seed glossary.' });
+        return;
+      }
+
+      setMessage({
+        type: 'success',
+        text: `Glossary seed finished: ${data.data.createdCount} created, ${data.data.updatedCount} updated, ${data.data.skippedCount} skipped.`,
+      });
+      void loadRagHealth({ silent: true });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to seed glossary.' });
+    } finally {
+      setSeedingGlossary(false);
+    }
+  };
+
+  const backfillApprovedSemanticMemory = async () => {
+    setBackfillingSemantic(true);
+    try {
+      const currentPreflight = ragHealth ?? dictionaryIndex?.preflight ?? null;
+      const suggestedLimit = currentPreflight?.semanticBackfill?.suggestedLimit ?? 100;
+      const response = await fetch('/api/semantic-memory/backfill-approved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: suggestedLimit }),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue semantic memory backfill.' });
+        return;
+      }
+
+      setMessage({
+        type: 'success',
+        text: `Semantic memory backfill queued: ${Number(data.data?.queuedCount ?? 0).toLocaleString()} job(s).`,
+      });
+      void loadRagHealth({ silent: true });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to queue semantic memory backfill.' });
+    } finally {
+      setBackfillingSemantic(false);
+    }
+  };
+
   const tooltipClassName =
-    'absolute left-0 top-full z-20 mt-2 hidden w-80 rounded-2xl border border-zinc-200 bg-white/95 p-4 text-xs font-medium normal-case tracking-normal text-zinc-600 shadow-xl backdrop-blur group-hover:block group-focus-within:block';
+    'absolute left-0 top-full z-20 mt-2 hidden w-80 rounded-2xl border border-border bg-white/95 p-4 text-xs font-medium normal-case tracking-normal text-muted-foreground shadow-xl backdrop-blur group-hover:block group-focus-within:block';
 
   const insertVariable = (variable: string) => {
     const targetField = activeField === 'evaluation' ? evaluationRef.current : fallbackRef.current;
@@ -122,50 +941,523 @@ export default function PromptsPage() {
     });
   };
 
+  const dictionaryQueueHealth = dictionaryIndex?.queueStatus?.queueHealth ?? {
+    active: 0,
+    waiting: 0,
+    delayed: 0,
+    failed: 0,
+    completed: 0,
+  };
+  const dictionaryQueueJobs = dictionaryIndex?.queueStatus?.jobs ?? [];
+  const dictionaryDelayedJobs = dictionaryQueueHealth.delayed ?? 0;
+  const latestDictionaryJob = dictionaryQueueJobs[0] ?? null;
+  const dictionaryOperations = dictionaryIndex?.operationalStatus ?? ragHealth?.dictionaryIndexRuns ?? null;
+  const currentDictionaryRun = dictionaryOperations?.currentRun ?? null;
+  const latestDictionaryRun = dictionaryOperations?.latestRun ?? null;
+  const displayDictionaryRun = currentDictionaryRun ?? latestDictionaryRun;
+  const resumableDictionaryRun = dictionaryOperations?.resumableRun ?? null;
+  const dictionaryFailureSummary = dictionaryOperations?.failureSummary ?? ragHealth?.failureSummary ?? null;
+  const dictionaryEffectiveProgress =
+    dictionaryIndex?.effectiveProgress ??
+    dictionaryOperations?.effectiveProgress ??
+    ragHealth?.dictionaryIndexRuns?.effectiveProgress ??
+    null;
+  const sanitizerSummary = dictionaryIndex?.sanitizerSummary ?? ragHealth?.dictionaryIndex?.sanitizerSummary ?? null;
+  const currentIndexedSources =
+    dictionaryIndex?.currentIndexedSources ??
+    sanitizerSummary?.currentIndexedSources ??
+    dictionaryEffectiveProgress?.indexedSources ??
+    dictionaryIndex?.indexedSources ??
+    0;
+  const staleIndexedSources =
+    dictionaryIndex?.staleSources ??
+    sanitizerSummary?.staleSources ??
+    0;
+  const currentSanitizerVersion =
+    dictionaryIndex?.embeddingInputVersion ??
+    sanitizerSummary?.currentVersion ??
+    ragHealth?.dictionaryIndex?.embeddingInputVersion ??
+    'dictionary-embedding-text-hygiene-v5';
+  const dictionaryResetAvailability =
+    dictionaryIndex?.resetAvailability ??
+    dictionaryOperations?.resetAvailability ??
+    ragHealth?.dictionaryIndexRuns?.resetAvailability ??
+    null;
+  const stopRequestedActiveDictionaryJobs = dictionaryQueueJobs.filter(
+    (job) => job.status === 'active' && job.cancelRequested
+  ).length;
+  const staleStopRequestedActiveJobs = Math.max(
+    dictionaryResetAvailability?.staleActiveJobs ?? 0,
+    currentDictionaryRun ? 0 : stopRequestedActiveDictionaryJobs
+  );
+  const blockingActiveDictionaryJobs = Math.max(0, dictionaryQueueHealth.active - staleStopRequestedActiveJobs);
+  const hasDictionaryIndexWork =
+    blockingActiveDictionaryJobs + dictionaryQueueHealth.waiting + dictionaryDelayedJobs > 0;
+  const latestDictionaryProgress =
+    latestDictionaryJob?.progress && typeof latestDictionaryJob.progress === 'object'
+      ? latestDictionaryJob.progress as {
+          processed?: number;
+          fetched?: number;
+          indexed?: number;
+          skipped?: number;
+          failed?: number;
+          currentSourceId?: string | null;
+          stoppedEarly?: boolean;
+          stoppedReason?: string;
+        }
+      : null;
+  const retryableDictionaryFailures = dictionaryFailureSummary?.retryableFailures ?? 0;
+  const quarantinedDictionaryFailures = dictionaryFailureSummary?.quarantinedFailures ?? 0;
+  const latestDictionaryJobCompletedWithQuarantines =
+    latestDictionaryJob?.status === 'completed' &&
+    ((latestDictionaryProgress?.failed ?? 0) > 0 || quarantinedDictionaryFailures > 0);
+  const dictionaryFailurePanelTone = retryableDictionaryFailures > 0 ? 'rose' : 'amber';
+  const dictionaryFailurePanelClass =
+    dictionaryFailurePanelTone === 'rose'
+      ? 'border-rose-200 bg-rose-50 text-rose-900'
+      : 'border-amber-200 bg-amber-50 text-amber-900';
+  const dictionaryFailureHeadingClass =
+    dictionaryFailurePanelTone === 'rose' ? 'text-rose-700' : 'text-amber-700';
+  const dictionaryFailureButtonClass =
+    dictionaryFailurePanelTone === 'rose'
+      ? 'border-rose-200 text-rose-700 hover:bg-rose-100'
+      : 'border-amber-200 text-amber-700 hover:bg-amber-100';
+  const preflight = ragHealth ?? dictionaryIndex?.preflight ?? null;
+  const scoreFreshness = preflight?.scoreFreshness ?? null;
+  const staleScoreCount = scoreFreshness?.staleCandidateScores ?? 0;
+  const scoredCandidateCount = scoreFreshness?.candidateScores ?? 0;
+  const scoreFreshnessDetail = staleScoreCount > 0
+    ? `${staleScoreCount.toLocaleString()} scored candidates need re-evaluation`
+    : `${scoredCandidateCount.toLocaleString()} scored candidates are current`;
+  const scoreFreshnessDescription = staleScoreCount > 0
+    ? 'Scores were created with an older evaluation prompt, version, or model. This does not affect dictionary vectors/RAG, but re-run Evaluate Options before trusting Recommended or auto-approve.'
+    : 'Scores match the current evaluation prompt, evaluator version, and chat model.';
+  const ragQuality = preflight?.ragQuality ?? null;
+  const ragQualityEvalActionText = ragQuality
+    ? ragQuality.evaluationCases.total > 0
+      ? 'Runs bounded evidence quality metrics and persists the latest eval run/traces for RAG Health.'
+      : 'Approve translations and backfill approved memory, then run quality eval.'
+    : 'Run Preflight first to load RAG quality status.';
+  const memoryTrustState = preflight?.memoryTrustState ?? 'bootstrap';
+  const memoryTrustReasons = preflight?.memoryTrustReasons ?? [];
+  const recommendedNextActions = preflight?.recommendedNextActions ?? [];
+  const latestRagMetrics = ragQuality?.latestMetrics?.metrics ?? null;
+  const recallAtSelected = latestRagMetrics ? getMetricNumber(latestRagMetrics, 'recallAtSelected') : null;
+  const warningRate = latestRagMetrics ? getMetricNumber(latestRagMetrics, 'warningRate') : null;
+  const preflightItems: PreflightChecklistItem[] = preflight
+    ? [
+        {
+          label: 'Ollama embeddings',
+          ok: preflight.ollama.ok,
+          detail: preflight.ollama.ok
+            ? `${preflight.ollama.embeddingModel} available${
+                preflight.ollama.observedEmbeddingDimensions
+                  ? ` (${preflight.ollama.observedEmbeddingDimensions.toLocaleString()}d)`
+                  : ''
+              }${preflight.ollama.embeddingSmokeTest === false ? ', smoke test failed' : ''}`
+            : preflight.ollama.error ?? 'Embedding model is not ready',
+          description: preflight.ollama.expectedEmbeddingDimensions
+            ? `Expected vector dimension: ${preflight.ollama.expectedEmbeddingDimensions.toLocaleString()}.`
+            : undefined,
+        },
+        {
+          label: 'Docker dictionary worker',
+          ok: preflight.dictionaryWorker.ok,
+          detail: preflight.dictionaryWorker.ok
+            ? `Heartbeat ${formatAge(preflight.dictionaryWorker.ageMs)} ago`
+            : preflight.dictionaryWorker.error ?? 'Worker heartbeat missing',
+        },
+        {
+          label: 'Dictionary queue idle',
+          ok:
+            Math.max(
+              0,
+              preflight.dictionaryQueue.queueHealth.active -
+                (preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ?? 0)
+            ) +
+              preflight.dictionaryQueue.queueHealth.waiting +
+              (preflight.dictionaryQueue.queueHealth.delayed ?? 0) ===
+            0,
+          detail:
+            `${Math.max(
+              0,
+              preflight.dictionaryQueue.queueHealth.active -
+                (preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ?? 0)
+            )} blocking active, ` +
+            `${(preflight.dictionaryQueue.queueHealth.waiting + (preflight.dictionaryQueue.queueHealth.delayed ?? 0)).toLocaleString()} queued` +
+            `${preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ? `, ${preflight.dictionaryIndexRuns.resetAvailability.staleActiveJobs.toLocaleString()} stale stop record(s)` : ''}`,
+          description: preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs
+            ? 'Stop-requested active BullMQ rows with no durable current run are ignored for Resume/Reindex.'
+            : undefined,
+        },
+        {
+          label: 'Glossary',
+          ok: preflight.glossary.totalEntries > 0,
+          detail: `${preflight.glossary.totalEntries.toLocaleString()} terms, ${preflight.glossary.lockedEntries.toLocaleString()} locked`,
+        },
+        {
+          label: 'Approved memory',
+          ok: preflight.semanticMemory.semanticMemoryRows > 0 || preflight.semanticMemory.approvedTranslations === 0,
+          detail: `${preflight.semanticMemory.semanticMemoryRows.toLocaleString()} memory rows, ${preflight.semanticMemory.approvedTranslations.toLocaleString()} approved strings`,
+        },
+        {
+          label: 'Memory trust',
+          ok: memoryTrustState === 'trusted',
+          detail:
+            memoryTrustState === 'trusted'
+              ? 'Trusted RAG gate active'
+              : 'Bootstrap mode: score-based auto-approve is audited, strict evidence gate is not active yet',
+          description:
+            memoryTrustState === 'trusted'
+              ? 'Auto-approve requires strong approved-memory evidence.'
+              : memoryTrustReasons[0] ?? 'Approve translations, backfill memory, then run quality eval.',
+        },
+        {
+          label: 'Score freshness',
+          ok: staleScoreCount === 0,
+          detail: scoreFreshnessDetail,
+          description: scoreFreshnessDescription,
+        },
+        {
+          label: 'RAG quality',
+          ok: (ragQuality?.evaluationCases.total ?? 0) > 0,
+          detail: ragQuality
+            ? ragQuality.latestMetrics
+              ? `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} traces | ${ragQuality.evaluationCases.total.toLocaleString()} eval cases | latest run #${ragQuality.latestMetrics.runId}`
+              : `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} traces | ${ragQuality.evaluationCases.total.toLocaleString()} eval cases | no persisted eval run`
+            : 'RAG quality telemetry unavailable',
+          description: ragQuality
+            ? ragQuality.latestMetrics
+              ? `Metrics saved ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}. Warnings ${ragQuality.traces.warningTraces.toLocaleString()}, rerank fallbacks ${(ragQuality.traces.rerankFallbacks ?? 0).toLocaleString()}.`
+              : `No eval cases/run yet is an action item. Rerank: ${ragQuality.rerank.strategy}, ${ragQuality.rerank.timeoutMs.toLocaleString()}ms timeout.`
+            : undefined,
+        },
+      ]
+    : [];
+  const canQueueByPreflight = preflight?.canQueueDictionaryReindex !== false;
+  const ollamaUnavailableReason = preflight?.ollama.ok === false
+    ? `Ollama embedding model is not ready: ${preflight.ollama.error ?? 'embedding smoke test failed.'}`
+    : null;
+  const preflightBlockedReason = preflight?.blockers?.length
+    ? `Preflight blocked: ${preflight.blockers.join(' | ')}`
+    : null;
+  const dictionaryQueueDisabledReason = ollamaUnavailableReason ?? (
+    preflight && !preflight.canQueueDictionaryReindex
+      ? preflightBlockedReason ?? 'Preflight is blocking dictionary queue actions.'
+      : null
+  );
+  const qualityEvalDisabledReason = !preflight
+    ? 'Run Preflight first to load RAG quality status.'
+    : ollamaUnavailableReason;
+  const resetRequiredPhrase = resetDialogScope === 'all'
+    ? 'RESET_DICTIONARY_VECTOR_INDEX'
+    : (dictionaryIndex?.embeddingModel ?? '');
+  const resetConfirmationMatches = Boolean(resetDialogScope && resetConfirmationText.trim() === resetRequiredPhrase);
+  const resetDialogTone = resetDialogScope === 'all' ? 'rose' : 'orange';
+  const resetDialogCopy = resetDialogScope === 'all'
+    ? {
+        label: 'Full vector reset',
+        title: 'Full Dictionary Vector Reset',
+        eyebrow: 'Deletes vector data, not source dictionary rows',
+        description:
+          'Use this when the embedding schema, sanitizer version, or queue/run state needs a clean rebuild from zero.',
+        confirmLabel: 'Full Reset',
+        scopeRows: [
+          'Deletes all dictionary reference embeddings.',
+          'Deletes durable reindex runs and source-level failure records.',
+          'Cleans waiting, delayed, completed, and failed dictionary reindex jobs.',
+          'Preserves imported dictionary source rows and translation data.',
+        ],
+      }
+    : {
+        label: 'Model scoped reset',
+        title: 'Reset Current Embedding Model',
+        eyebrow: dictionaryIndex?.embeddingModel ?? 'Current model',
+        description:
+          'Use this when only the current embedding model output should be rebuilt while keeping run history intact.',
+        confirmLabel: 'Reset Model',
+        scopeRows: [
+          `Deletes embeddings for ${dictionaryIndex?.embeddingModel ?? 'the selected model'}.`,
+          'Deletes failure records for that embedding model.',
+          'Preserves durable reindex runs and queue history.',
+          'Preserves imported dictionary source rows and translation data.',
+        ],
+      };
+  const resetDialogBlocked = Boolean(dictionaryResetAvailability && !dictionaryResetAvailability.canReset);
+  const semanticBackfill = preflight?.semanticBackfill ?? null;
+  const semanticBackfillRecommended = Boolean(semanticBackfill?.recommended);
+  const semanticBackfillMissing = semanticBackfill?.missingApprovedMemory ?? 0;
+  const semanticBackfillLimit = semanticBackfill?.suggestedLimit ?? 0;
+  const semanticBackfillHelper = semanticBackfill
+    ? semanticBackfillRecommended
+      ? `${semanticBackfillMissing.toLocaleString()} approved translation(s) need semantic memory. Queues up to ${semanticBackfillLimit.toLocaleString()} at a time.`
+      : 'Approved semantic memory is current; no backfill job is needed right now.'
+    : 'Run Preflight to check approved translation memory gaps.';
+  const dictionaryPendingSources = dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex?.missingSources ?? 0;
+  const dictionaryQuarantinedSources = dictionaryEffectiveProgress?.quarantinedSources ?? quarantinedDictionaryFailures;
+  const dictionaryLowInformationSources = dictionaryEffectiveProgress?.lowInformationSources ?? 0;
+  const dictionaryRunSkippedSources = dictionaryEffectiveProgress?.skippedRunSources ?? 0;
+  const dictionarySkippedSources = dictionaryLowInformationSources + dictionaryRunSkippedSources;
+  const dictionarySkipDescription =
+    dictionaryQuarantinedSources > 0
+      ? 'Bad vectors blocked before insert'
+      : dictionarySkippedSources > 0
+        ? 'Low-info or already-safe rows'
+        : 'No vector exceptions';
+  const dictionaryQueueState = blockingActiveDictionaryJobs > 0
+    ? 'running'
+    : dictionaryQueueHealth.waiting + dictionaryDelayedJobs > 0
+      ? 'queued'
+      : staleStopRequestedActiveJobs > 0
+        ? 'stop cleanup'
+      : dictionaryQueueHealth.failed > 0
+        ? 'needs review'
+        : 'idle';
+  const dictionaryQueueTone: DictionaryMetricTone = blockingActiveDictionaryJobs > 0
+    ? 'blue'
+    : dictionaryQueueHealth.waiting + dictionaryDelayedJobs > 0
+      ? 'amber'
+      : staleStopRequestedActiveJobs > 0
+        ? 'amber'
+      : dictionaryQueueHealth.failed > 0
+        ? 'rose'
+        : 'emerald';
+  const hasStoppableDictionaryRun = Boolean(
+    currentDictionaryRun &&
+      hasDictionaryIndexWork &&
+      ['queued', 'running', 'stopping'].includes(currentDictionaryRun.status)
+  );
+  const dictionaryRunState = currentDictionaryRun
+    ? currentDictionaryRun.status
+    : resumableDictionaryRun
+      ? 'stopped'
+      : latestDictionaryRun?.status ?? 'none';
+  const dictionaryRunTone: DictionaryMetricTone = currentDictionaryRun
+    ? 'blue'
+    : dictionaryRunState === 'completed'
+      ? 'emerald'
+      : dictionaryRunState === 'failed'
+        ? 'rose'
+        : dictionaryRunState === 'stopped' || dictionaryRunState === 'stopping' || dictionaryRunState === 'paused'
+          ? 'amber'
+          : 'slate';
+  const dictionaryDiagnosticsShouldOpen = Boolean(
+    dictionaryFailureSummary?.totalFailures ||
+    latestDictionaryJob?.status === 'failed' ||
+    latestDictionaryProgress?.stoppedEarly
+  );
+  const describeDictionaryFailure = (errorCode: string): string => {
+    if (errorCode === 'embedding_non_finite') {
+      return 'Ollama/model returned NaN after all fallback inputs; the source is quarantined and no vector is written.';
+    }
+    if (errorCode === 'skipped_low_information') {
+      return 'This source only contains tags, placeholders, or format tokens, so it is intentionally skipped for vector search.';
+    }
+    return 'This source is tracked separately so the reindex run can continue without poisoning vector data.';
+  };
+
   return (
-    <div className="p-10 max-w-5xl mx-auto space-y-8 relative z-10">
-      <header className="border-b border-zinc-200/80 pb-6 flex justify-between items-end">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900">Prompt Engineering</h1>
-          <p className="text-zinc-500 mt-2 text-sm max-w-xl font-medium">Fine-tune evaluation logic and fallback constraints dynamically without redeploying the worker.</p>
+    <div className="p-10 max-w-6xl mx-auto space-y-8 relative z-10">
+      {resetDialogScope ? (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-foreground/55 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dictionary-reset-title"
+          aria-describedby="dictionary-reset-description"
+        >
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/30">
+            <div className={cn('border-b px-5 py-4', resetDialogTone === 'rose' ? 'border-rose-200 bg-rose-50' : 'border-orange-200 bg-orange-50')}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className={cn('mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border', resetDialogTone === 'rose' ? 'border-rose-200 bg-white text-rose-700' : 'border-orange-200 bg-white text-orange-700')}>
+                    <Trash2 className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className={cn('text-[11px] font-black uppercase tracking-[0.18em]', resetDialogTone === 'rose' ? 'text-rose-700' : 'text-orange-700')}>
+                      {resetDialogCopy.label}
+                    </div>
+                    <h2 id="dictionary-reset-title" className="mt-1 text-xl font-black tracking-tight text-foreground">
+                      {resetDialogCopy.title}
+                    </h2>
+                    <p id="dictionary-reset-description" className="mt-2 max-w-xl text-sm font-semibold leading-6 text-muted-foreground">
+                      {resetDialogCopy.description}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeDictionaryResetDialog}
+                  disabled={resettingDictionary}
+                  aria-label="Close dictionary reset confirmation"
+                  className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition hover:border-ring/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4 px-5 py-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Embeddings</div>
+                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryIndex?.embeddingRows ?? 0).toLocaleString()}</div>
+                </div>
+                <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Failures</div>
+                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryFailureSummary?.totalFailures ?? 0).toLocaleString()}</div>
+                </div>
+                <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Queue</div>
+                  <div className="mt-1 text-lg font-black text-foreground">
+                    {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString()} active / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString()} queued
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/40 px-4 py-3">
+                <div className="text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">{resetDialogCopy.eyebrow}</div>
+                <div className="mt-3 grid gap-2 text-sm font-semibold leading-6 text-foreground sm:grid-cols-2">
+                  {resetDialogCopy.scopeRows.map((row) => (
+                    <div key={row} className="flex gap-2">
+                      <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>{row}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {resetDialogBlocked ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
+                  <div className="font-black">Reset is blocked until the dictionary queue is idle.</div>
+                  <div className="mt-1 space-y-1 text-xs">
+                    {(dictionaryResetAvailability?.blockers ?? []).map((blocker) => (
+                      <div key={blocker}>{blocker}</div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div>
+                <label htmlFor="dictionary-reset-confirmation" className="text-sm font-black text-foreground">
+                  Type this confirmation phrase
+                </label>
+                <div className="mt-2 rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm font-bold text-foreground">
+                  {resetRequiredPhrase}
+                </div>
+                <input
+                  ref={resetConfirmationInputRef}
+                  id="dictionary-reset-confirmation"
+                  value={resetConfirmationText}
+                  onChange={(event) => setResetConfirmationText(event.target.value)}
+                  disabled={resettingDictionary || resetDialogBlocked}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={cn(
+                    'mt-3 w-full rounded-xl border bg-background px-4 py-3 font-mono text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-60',
+                    resetConfirmationText.length > 0 && !resetConfirmationMatches ? 'border-rose-300' : 'border-border'
+                  )}
+                  placeholder={resetDialogScope === 'all' ? 'RESET_DICTIONARY_VECTOR_INDEX' : dictionaryIndex?.embeddingModel}
+                />
+                {resetConfirmationText.length > 0 && !resetConfirmationMatches ? (
+                  <div className="mt-2 text-xs font-semibold text-rose-700">Confirmation does not match exactly.</div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-border bg-muted/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-end">
+              <button
+                type="button"
+                onClick={closeDictionaryResetDialog}
+                disabled={resettingDictionary}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setResetConfirmationText(resetRequiredPhrase);
+                  window.setTimeout(() => resetConfirmationInputRef.current?.focus(), 0);
+                }}
+                disabled={resettingDictionary || resetDialogBlocked || !resetRequiredPhrase}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-ring/40 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Clipboard className="h-4 w-4" />
+                Fill confirmation
+              </button>
+              <button
+                type="button"
+                onClick={() => void resetDictionaryVectorIndex(resetDialogScope, resetConfirmationText.trim())}
+                disabled={resettingDictionary || resetDialogBlocked || !resetConfirmationMatches}
+                className={cn(
+                  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-black text-primary-foreground shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50',
+                  resetDialogTone === 'rose'
+                    ? 'border-rose-700 bg-rose-700 hover:bg-rose-800'
+                    : 'border-orange-700 bg-orange-700 hover:bg-orange-800'
+                )}
+              >
+                {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                {resettingDictionary ? 'Resetting...' : resetDialogCopy.confirmLabel}
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-blue-50/50 rounded-lg border border-blue-200 shadow-sm text-sm font-semibold text-blue-700">
+      ) : null}
+      <header className="border-b border-border pb-6 flex justify-between items-end">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Prompt Engineering</h1>
+          <p className="text-muted-foreground mt-2 text-sm max-w-xl font-medium">Fine-tune evaluation logic and fallback constraints dynamically without redeploying the worker.</p>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-badge-blue border border-badge-blue-border shadow-sm text-sm font-semibold text-badge-blue-foreground rounded-lg">
           <Server className="w-4 h-4" />
           Provider: Ollama
         </div>
       </header>
 
-      <div className="flex items-start gap-4 p-5 bg-blue-50/80 border border-blue-200/60 rounded-2xl text-blue-900 text-sm shadow-sm">
-        <AlertCircle className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-        <div className="font-medium">
-          <p className="font-bold mb-1">Prompt Variables</p>
-          <p className="text-blue-800/80">Fallback generation supports <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{context}"}</code> as the short alias, plus legacy placeholders like <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{englishText}"}</code>, <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{contextText}"}</code>, <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{glossaryText}"}</code>, and <code className="bg-white/60 px-1.5 py-0.5 rounded border border-blue-200">{"{pronounContext}"}</code>. Evaluation prompts remain guidance-only and keep using the existing 1-10 scoring pipeline.</p>
-        </div>
-      </div>
+      <details className="rounded-2xl border border-badge-blue-border bg-badge-blue p-5 text-sm text-badge-blue-foreground shadow-sm">
+        <summary className="flex cursor-pointer items-center gap-3 font-bold outline-none transition hover:text-badge-blue-foreground/80 focus-visible:ring-4 focus-visible:ring-ring/15">
+          <AlertCircle className="h-5 w-5 text-badge-blue-foreground/70" />
+          Prompt Variables Reference
+          <span className="text-xs font-semibold text-badge-blue-foreground/70">Open when editing prompt context tokens</span>
+        </summary>
+        <p className="mt-3 pl-8 text-badge-blue-foreground/90 opacity-90">Recommended {PROMPT_RECOMMENDED_VERSION} separates trust levels: <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{approvedMemory}"}</code> is high-confidence approved Vietnamese memory, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{crossLocaleExactReferences}"}</code> is same-instance reference-only tone/context from other locales, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{dictionaryContext}"}</code> is semantic Dictionary Explorer context, and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{candidateMemory}"}</code> is unapproved upload/history context. Legacy <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{context}"}</code> and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{contextText}"}</code> still work.</p>
+      </details>
 
-      <div className="bg-white p-8 rounded-3xl border border-zinc-200/80 shadow-sm space-y-8">
-        <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-5">
-          <div className="text-xs font-bold uppercase tracking-[0.18em] text-zinc-500">Interactive Prompt Variables</div>
+      <div className="bg-card p-8 rounded-3xl border border-border shadow-sm space-y-8">
+        <div className="flex flex-col gap-2 border-b border-border pb-5">
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Prompt Configuration</div>
+          <div className="text-sm font-semibold text-muted-foreground">
+            Configure model, prompt variables, and context preview. Dictionary vector operations are grouped separately below.
+          </div>
+        </div>
+
+        <AdminInfoCallout title="AI context order" tone="slate">
+          Workspace and prompts use trust levels in order: locked glossary terms, approved semantic memory, exact references, dictionary vector context, then candidate/history context. Dictionary/cross-locale and unapproved uploads are reference-only; trusted auto-approve requires strong approved-memory evidence.
+        </AdminInfoCallout>
+
+        <div className="rounded-2xl border border-border bg-muted/80 p-5">
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Interactive Prompt Variables</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {promptVariables.map((variable) => (
               <button
                 key={variable}
                 type="button"
                 onClick={() => insertVariable(variable)}
-                className="inline-flex items-center rounded-full border border-blue-200 bg-white px-3 py-1.5 text-xs font-bold tracking-wide text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50"
+                className="inline-flex items-center rounded-full border border-blue-200 bg-card px-3 py-1.5 text-xs font-bold tracking-wide text-blue-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50"
               >
                 {variable}
               </button>
             ))}
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-xs text-muted-foreground">
             Variables are inserted into the currently focused textarea, or appended to the active prompt if no caret is available.
           </p>
         </div>
 
         <div>
-          <label className="flex items-center gap-2 text-sm font-bold text-zinc-900 mb-3 uppercase tracking-widest">
-            <Cpu className="w-4 h-4 text-zinc-400" /> Target Model
+          <label className="flex items-center gap-2 text-sm font-bold text-foreground mb-3 uppercase tracking-widest">
+            <Cpu className="w-4 h-4 text-muted-foreground" /> Target Model
           </label>
           <div className="flex flex-col sm:flex-row gap-4">
             <select
@@ -181,7 +1473,7 @@ export default function PromptsPage() {
                    setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
                  }
               }}
-              className="flex-1 rounded-xl border-zinc-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-base p-3.5 font-mono bg-zinc-50 font-semibold text-zinc-800 cursor-pointer appearance-none"
+              className="flex-1 rounded-xl border-border shadow-sm focus:border-blue-500 focus:ring-blue-500 text-base p-3.5 font-mono bg-muted font-semibold text-foreground cursor-pointer appearance-none"
               style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em', paddingRight: '2.5rem' }}
             >
               <option value="" disabled>Select an Ollama model...</option>
@@ -195,13 +1487,13 @@ export default function PromptsPage() {
             </select>
             
             <div className="flex gap-2 flex-wrap items-center">
-              <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest mr-2">Configured:</span>
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest mr-2">Configured:</span>
               {prompts.map(p => (
                 <button 
                   key={p.id} 
                   onClick={() => selectModel(p)}
                   className={cn("px-4 py-3 border rounded-xl text-xs font-bold transition-colors shadow-sm", 
-                    selectedModel === p.modelName ? "bg-zinc-900 text-white border-zinc-900" : "bg-white text-zinc-600 hover:bg-zinc-50 border-zinc-200"
+                    selectedModel === p.modelName ? "bg-secondary text-foreground border-foreground/30" : "bg-card text-muted-foreground hover:bg-muted border-border"
                   )}
                 >
                   {p.modelName}
@@ -210,6 +1502,621 @@ export default function PromptsPage() {
             </div>
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted/70 p-4">
+          <button
+            type="button"
+            onClick={resetToRecommendedPrompt}
+            className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-foreground shadow-sm transition hover:bg-muted"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Reset to Recommended {PROMPT_RECOMMENDED_VERSION}
+          </button>
+          <button
+            type="button"
+            onClick={() => void applyRecommendedPromptVersion()}
+            disabled={saving || !selectedModel}
+            className={actionButtonClass('emerald')}
+            title={`Save Recommended ${PROMPT_RECOMMENDED_VERSION} to the selected model without overwriting other models.`}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Apply Recommended {PROMPT_RECOMMENDED_VERSION}
+          </button>
+          <button
+            type="button"
+            onClick={loadContextPreview}
+            disabled={previewLoading}
+            className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-blue-700 shadow-sm transition hover:bg-blue-100 disabled:opacity-60"
+          >
+            <Eye className="h-4 w-4" />
+            {previewLoading ? 'Loading Preview...' : 'Load Context Preview'}
+          </button>
+          <span className="text-xs font-medium text-muted-foreground">
+            Reset only changes the editor text. It does not overwrite saved prompts until you deploy configuration.
+          </span>
+        </div>
+
+        <section className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                {hasDictionaryIndexWork ? <Loader2 className="h-5 w-5 animate-spin" /> : <Database className="h-5 w-5" />}
+              </div>
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Dictionary Vector Index</div>
+                <div className="mt-1 text-sm font-bold text-foreground">
+                  {indexLoading || !dictionaryIndex
+                    ? 'Checking index status...'
+                    : `${currentIndexedSources.toLocaleString()} current embeddings | ${staleIndexedSources.toLocaleString()} stale | ${(dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex.missingSources).toLocaleString()} pending`}
+                </div>
+                {dictionaryIndex && (
+                  <div className="mt-1 text-xs font-medium text-muted-foreground">
+                    {dictionaryIndex.coveragePercent.toFixed(2)}% current vector coverage | {dictionaryIndex.embeddingModel} | {currentSanitizerVersion} | Vector locales: {(dictionaryIndex.vectorLocales ?? ['English']).join(', ')}
+                  </div>
+                )}
+                <p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">
+                  Reindex builds vector embeddings for selected Dictionary Explorer locales so Generate/Evaluate can retrieve semantic reference context. Exact same-instance dictionary references still use all dictionary rows without needing vector embeddings.
+                  {dictionaryIndex?.totalDictionaryRows && dictionaryIndex.totalDictionaryRows !== dictionaryIndex.dictionaryRows
+                    ? ` ${dictionaryIndex.dictionaryRows.toLocaleString()} of ${dictionaryIndex.totalDictionaryRows.toLocaleString()} dictionary rows are vector-indexable by the current locale scope.`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loadDictionaryIndexStatus()}
+                disabled={indexLoading}
+                className={actionButtonClass('neutral')}
+              >
+                <RotateCcw className="h-4 w-4" />
+                Refresh Status
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadRagHealth()}
+                disabled={ragHealthLoading}
+                className={actionButtonClass('blue')}
+              >
+                {ragHealthLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                Preflight
+              </button>
+              <button
+                type="button"
+                onClick={() => void queueDictionaryReindex('new')}
+                disabled={
+                  reindexing ||
+                  hasDictionaryIndexWork ||
+                  !dictionaryIndex ||
+                  dictionaryIndex.dictionaryRows === 0 ||
+                  !canQueueByPreflight ||
+                  Boolean(dictionaryQueueDisabledReason)
+                }
+                title={dictionaryQueueDisabledReason ?? 'Queue a durable dictionary vector reindex job.'}
+                className={actionButtonClass('emerald')}
+              >
+                {reindexing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                {hasDictionaryIndexWork ? 'Reindex Running' : reindexing ? 'Queueing...' : 'Queue Dictionary Reindex'}
+              </button>
+              {resumableDictionaryRun ? (
+                <button
+                  type="button"
+                  onClick={() => void queueDictionaryReindex('resume', resumableDictionaryRun.runId)}
+                  disabled={reindexing || hasDictionaryIndexWork || !canQueueByPreflight || Boolean(dictionaryQueueDisabledReason)}
+                  title={dictionaryQueueDisabledReason ?? 'Resume the stopped durable dictionary reindex run.'}
+                  className={actionButtonClass('amber')}
+                >
+                  {reindexing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+                  Resume
+                </button>
+              ) : null}
+              {dictionaryIndex && staleIndexedSources > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => void queueDictionaryReindex('stale')}
+                  disabled={reindexing || hasDictionaryIndexWork || !canQueueByPreflight || Boolean(dictionaryQueueDisabledReason)}
+                  title={dictionaryQueueDisabledReason ?? 'Refresh only stale dictionary vectors.'}
+                  className={actionButtonClass('blue')}
+                >
+                  {reindexing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+                  Refresh Stale Only
+                </button>
+              ) : null}
+              {hasStoppableDictionaryRun && currentDictionaryRun ? (
+                <button
+                  type="button"
+                  onClick={() => void stopDictionaryRun(currentDictionaryRun.runId)}
+                  disabled={stoppingRun || currentDictionaryRun.status === 'stopping'}
+                  className={actionButtonClass('rose')}
+                >
+                  {stoppingRun ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ban className="h-4 w-4" />}
+                  Stop Run
+                </button>
+              ) : null}
+              <a
+                href={latestDictionaryJob?.id ? `/ai-tasks?kind=dictionary_reference_index&jobId=${encodeURIComponent(latestDictionaryJob.id)}` : '/ai-tasks?kind=dictionary_reference_index'}
+                className={actionButtonClass('blue')}
+              >
+                <ExternalLink className="h-4 w-4" />
+                AI Tasks
+              </a>
+            </div>
+          </div>
+          <div className="mt-3 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
+            Use Resume when a durable run was stopped or stalled: it continues from the saved cursor and avoids rebuilding vectors that already exist. Queue Dictionary Reindex starts a fresh durable run for remaining source rows without requiring Full Reset.
+          </div>
+          {staleStopRequestedActiveJobs > 0 ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
+              {staleStopRequestedActiveJobs.toLocaleString()} stop-requested BullMQ active job record(s) remain, but the durable dictionary run is already stopped. Resume/Reindex is no longer blocked; the old job still carries its cancellation key and should clear after worker recovery or stall reconciliation.
+            </div>
+          ) : null}
+          {dictionaryQueueDisabledReason ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
+              {dictionaryQueueDisabledReason}
+            </div>
+          ) : null}
+          {dictionaryIndex && (
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
+              <div
+                className={cn(
+                  'h-full rounded-full transition-all duration-500',
+                  dictionaryIndex.isVectorReady ? 'bg-emerald-500' : 'bg-amber-500'
+                )}
+                style={{ width: `${Math.max(0, Math.min(100, dictionaryIndex.coveragePercent))}%` }}
+              />
+            </div>
+          )}
+          <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            <DictionaryMetricTile
+              label="Current embeddings"
+              value={indexLoading || !dictionaryIndex ? 'Checking...' : currentIndexedSources.toLocaleString()}
+              description={dictionaryIndex ? `${dictionaryIndex.coveragePercent.toFixed(2)}% coverage` : 'Loading index status'}
+              tone="emerald"
+            />
+            <DictionaryMetricTile
+              label="Pending"
+              value={dictionaryPendingSources.toLocaleString()}
+              description="Not vector-indexed yet"
+              tone={dictionaryPendingSources > 0 ? 'amber' : 'emerald'}
+            />
+            <DictionaryMetricTile
+              label="Queue"
+              value={dictionaryQueueState}
+              description={`${blockingActiveDictionaryJobs.toLocaleString()} blocking active / ${(dictionaryQueueHealth.waiting + dictionaryDelayedJobs).toLocaleString()} queued${staleStopRequestedActiveJobs > 0 ? ` / ${staleStopRequestedActiveJobs.toLocaleString()} stale stop` : ''}`}
+              tone={dictionaryQueueTone}
+            />
+            <DictionaryMetricTile
+              label="Run"
+              value={dictionaryRunState}
+              description={displayDictionaryRun ? `Updated ${new Date(displayDictionaryRun.updatedAt).toLocaleString()}` : 'No durable run yet'}
+              tone={dictionaryRunTone}
+            />
+            <DictionaryMetricTile
+              label="Non-vector rows"
+              value={`${dictionaryQuarantinedSources.toLocaleString()} quarantined / ${dictionarySkippedSources.toLocaleString()} skipped`}
+              description={dictionarySkipDescription}
+              tone={dictionaryQuarantinedSources > 0 ? 'rose' : 'slate'}
+            />
+          </div>
+          {dictionarySkippedSources > 0 || dictionaryQuarantinedSources > 0 ? (
+            <div className="mt-3 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
+              Non-vector rows are tracked outside retrieval vectors. Quarantined rows failed vector validation and are not inserted; skipped rows are intentionally bypassed, usually because they are placeholder/tag-only or already handled by the run.
+            </div>
+          ) : null}
+
+          <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,0.45fr)]">
+            <div className="rounded-2xl border border-border bg-muted/30 p-4">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Operations</div>
+                  <div className="mt-1 text-sm font-bold text-foreground">Queue, refresh, and maintenance actions</div>
+                </div>
+                <span className={cn('rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.12em]', metricToneTextClass(dictionaryQueueTone), 'border-border bg-background')}>
+                  {dictionaryQueueState}
+                </span>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={seedRecommendedGlossary}
+                  disabled={seedingGlossary}
+                  className={actionButtonClass('purple')}
+                >
+                  {seedingGlossary ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}
+                  Seed Sims Terms
+                </button>
+                <button
+                  type="button"
+                  onClick={backfillApprovedSemanticMemory}
+                  disabled={backfillingSemantic || !semanticBackfillRecommended}
+                  aria-label="Backfill approved semantic translation memory"
+                  title={semanticBackfillHelper}
+                  className={actionButtonClass('cyan')}
+                >
+                  {backfillingSemantic ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+                  {backfillingSemantic ? 'Queueing Memory...' : 'Backfill Memory'}
+                </button>
+              </div>
+              <p className="mt-3 text-xs font-medium leading-5 text-muted-foreground">
+                These actions prepare context quality. They do not delete vectors or source dictionary rows.
+              </p>
+              <p className={cn('mt-2 text-xs font-semibold leading-5', semanticBackfillRecommended ? 'text-cyan-700' : 'text-muted-foreground')}>
+                {semanticBackfillHelper}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-rose-200/70 bg-rose-500/5 p-4">
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-rose-700">Danger Zone</div>
+              <div className="mt-1 text-sm font-bold text-foreground">Vector reset tools</div>
+              <p className="mt-2 text-xs font-medium leading-5 text-muted-foreground">
+                Reset actions require exact confirmation and are blocked while the dictionary queue is active.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => openDictionaryResetDialog('model')}
+                  disabled={resettingDictionary || !dictionaryIndex || !dictionaryResetAvailability?.canReset}
+                  aria-label="Open reset current embedding model confirmation"
+                  title="Delete vectors for the current embedding model after exact confirmation"
+                  className={actionButtonClass('orange')}
+                >
+                  {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Reset Model
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openDictionaryResetDialog('all')}
+                  disabled={resettingDictionary || !dictionaryResetAvailability?.canReset}
+                  aria-label="Open full dictionary vector reset confirmation"
+                  title="Delete all dictionary vector cache, runs, failures, and queued index jobs after exact confirmation"
+                  className={actionButtonClass('rose')}
+                >
+                  {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Full Reset
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-blue-700">RAG Quality</div>
+                <div className="mt-1 text-sm font-bold text-foreground">
+                  Eval metrics are separate from Preflight
+                </div>
+                <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
+                  {ragQualityEvalActionText}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void runRagQualityEval()}
+                disabled={runningQualityEval || Boolean(qualityEvalDisabledReason)}
+                aria-label="Run RAG quality evaluation"
+                title={qualityEvalDisabledReason ?? 'Runs POST /api/ai/rag-quality with limit 50 and persists the eval run plus traces.'}
+                className={actionButtonClass('blue')}
+              >
+                {runningQualityEval ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                {runningQualityEval ? 'Running Eval...' : 'Run Quality Eval'}
+              </button>
+            </div>
+            {qualityEvalDisabledReason ? (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
+                {qualityEvalDisabledReason}
+              </div>
+            ) : null}
+            {preflight ? (
+              <div className="mt-4 grid gap-3 md:grid-cols-4">
+                <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Memory Trust</div>
+                  <div
+                    className={cn(
+                      'mt-1 text-sm font-black uppercase tracking-[0.12em]',
+                      memoryTrustState === 'trusted' ? 'text-emerald-700' : 'text-amber-700'
+                    )}
+                  >
+                    {memoryTrustState}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Approved Memory</div>
+                  <div className="mt-1 text-sm font-bold text-foreground">
+                    {preflight.semanticMemory.semanticMemoryRows.toLocaleString()} / {preflight.semanticMemory.approvedTranslations.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Eval Cases</div>
+                  <div className="mt-1 text-sm font-bold text-foreground">
+                    {(ragQuality?.evaluationCases.total ?? 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Latest Metrics</div>
+                  <div className="mt-1 text-sm font-bold text-foreground">
+                    R {formatMetricPercent(recallAtSelected)} / W {formatMetricPercent(warningRate)}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            {memoryTrustState === 'bootstrap' && (memoryTrustReasons.length > 0 || recommendedNextActions.length > 0) ? (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
+                <div className="font-black uppercase tracking-[0.14em]">Bootstrap readiness</div>
+                {memoryTrustReasons.slice(0, 3).map((reason) => (
+                  <div key={reason} className="mt-1">{reason}</div>
+                ))}
+                {recommendedNextActions.slice(0, 3).map((action) => (
+                  <div key={action} className="mt-1 text-amber-800">Next: {action}</div>
+                ))}
+              </div>
+            ) : null}
+            {ragQuality?.latestMetrics ? (
+              <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-800">
+                Latest run #{ragQuality.latestMetrics.runId}: {ragQuality.latestMetrics.evaluatedCases.toLocaleString()} case(s), saved {new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}.
+              </div>
+            ) : null}
+          </div>
+          {(preflight || dictionaryEffectiveProgress || displayDictionaryRun || dictionaryFailureSummary || dictionaryIndex?.byVersion?.length || dictionaryIndex?.byLocale?.length || dictionaryIndex?.byPack?.length) ? (
+            <details
+              className="mt-5 rounded-2xl border border-border bg-muted/20 p-4"
+              open={dictionaryDiagnosticsShouldOpen}
+            >
+              <summary className="cursor-pointer list-none text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground outline-none transition hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/15">
+                Diagnostics
+                <span className="ml-3 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-muted-foreground">
+                  preflight, failures, coverage, versions
+                </span>
+              </summary>
+              <div className="mt-4 space-y-4">
+          {preflight ? (
+            <PreflightChecklist
+              checkedAt={preflight.checkedAt}
+              canQueue={preflight.canQueueDictionaryReindex}
+              blockers={preflight.blockers}
+              recommendations={preflight.recommendations}
+              items={preflightItems}
+            />
+          ) : null}
+          {dictionaryResetAvailability && !dictionaryResetAvailability.canReset ? (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">
+              {dictionaryResetAvailability.blockers.map((blocker) => (
+                <div key={blocker}>{blocker}</div>
+              ))}
+            </div>
+          ) : null}
+          <div className="mt-4 grid gap-2 sm:grid-cols-4">
+            {[
+              ['Running', dictionaryQueueHealth.active, 'text-blue-700 bg-blue-50 border-blue-200'],
+              ['Queued', dictionaryQueueHealth.waiting + dictionaryDelayedJobs, 'text-amber-700 bg-amber-50 border-amber-200'],
+              ['Completed', dictionaryQueueHealth.completed, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
+              ['Failed', dictionaryQueueHealth.failed, 'text-rose-700 bg-rose-50 border-rose-200'],
+            ].map(([label, value, className]) => (
+              <div key={String(label)} className={cn('rounded-xl border px-3 py-2', String(className))}>
+                <div className="text-[11px] font-black uppercase tracking-[0.14em]">{label}</div>
+                <div className="mt-1 text-lg font-black">{Number(value).toLocaleString()}</div>
+              </div>
+            ))}
+          </div>
+          {dictionaryEffectiveProgress ? (
+            <div className="mt-4 grid gap-2 sm:grid-cols-6">
+              {[
+                ['Current embeddings', currentIndexedSources, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
+                ['Stale embeddings', staleIndexedSources, 'text-sky-700 bg-sky-50 border-sky-200'],
+                ['Quarantined', dictionaryEffectiveProgress.quarantinedSources, 'text-rose-700 bg-rose-50 border-rose-200'],
+                ['Skipped rows', dictionaryEffectiveProgress.lowInformationSources + dictionaryEffectiveProgress.skippedRunSources, 'text-slate-700 bg-slate-50 border-slate-200'],
+                ['Pending', dictionaryEffectiveProgress.pendingSources, 'text-amber-700 bg-amber-50 border-amber-200'],
+                ['Processed effective', dictionaryEffectiveProgress.processedEffective, 'text-blue-700 bg-blue-50 border-blue-200'],
+              ].map(([label, value, className]) => (
+                <div key={String(label)} className={cn('rounded-xl border px-3 py-2', String(className))}>
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em]">{label}</div>
+                  <div className="mt-1 text-lg font-black">{Number(value).toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {displayDictionaryRun ? (
+            <div className="mt-4 rounded-2xl border border-border bg-muted/50 p-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+                    Durable Reindex Run
+                  </div>
+                  <div className="mt-1 text-sm font-black text-foreground">
+                    {currentDictionaryRun ? 'Current run' : 'Latest run'}: {displayDictionaryRun.status.toUpperCase()}
+                  </div>
+                </div>
+                <span className="font-mono text-xs font-semibold text-muted-foreground">{displayDictionaryRun.runId}</span>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-background">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all duration-500',
+                    displayDictionaryRun.status === 'completed'
+                      ? 'bg-emerald-500'
+                      : displayDictionaryRun.status === 'paused' || displayDictionaryRun.status === 'stopping'
+                        ? 'bg-amber-500'
+                        : displayDictionaryRun.status === 'failed'
+                          ? 'bg-rose-500'
+                          : 'bg-blue-500'
+                  )}
+                  style={{ width: `${Math.max(0, Math.min(100, displayDictionaryRun.progressPercent))}%` }}
+                />
+              </div>
+              <div className="mt-3 grid gap-2 text-xs font-semibold text-muted-foreground sm:grid-cols-3">
+                <div>Locale scope: {displayDictionaryRun.localeScope}</div>
+                <div>Processed: {displayDictionaryRun.processed.toLocaleString()} / {displayDictionaryRun.totalSources.toLocaleString()}</div>
+                <div>Indexed: {displayDictionaryRun.indexed.toLocaleString()} | Skipped: {displayDictionaryRun.skipped.toLocaleString()} | Failed: {displayDictionaryRun.failed.toLocaleString()}</div>
+                <div>Cursor: <span className="font-mono">{displayDictionaryRun.cursor ?? 'none'}</span></div>
+                <div>Updated: {new Date(displayDictionaryRun.updatedAt).toLocaleString()}</div>
+                <div>Batch size: {displayDictionaryRun.batchSize.toLocaleString()}</div>
+              </div>
+              {displayDictionaryRun.skipped > 0 ? (
+                <div className="mt-3 rounded-xl border border-border bg-background px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
+                  Skipped rows are not failed translations. They are tracked separately from vector inserts, commonly because the source is low-information, non-indexable for semantic search, or already safe to bypass in the current run.
+                </div>
+              ) : null}
+              {displayDictionaryRun.stoppedReason ? (
+                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">
+                  {displayDictionaryRun.stoppedReason}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {dictionaryFailureSummary && dictionaryFailureSummary.totalFailures > 0 ? (
+            <div className={cn('mt-4 rounded-2xl border p-4 text-xs font-semibold', dictionaryFailurePanelClass)}>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className={cn('text-[11px] font-black uppercase tracking-[0.18em]', dictionaryFailureHeadingClass)}>
+                  Quarantined Source Samples
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void retryDictionaryNanFailures()}
+                    disabled={retryingDictionaryFailures || dictionaryFailureSummary.quarantinedFailures === 0}
+                    className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50', dictionaryFailureButtonClass)}
+                  >
+                    {retryingDictionaryFailures ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                    Retry NaN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copyDictionaryFailureIds}
+                    className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] shadow-sm transition', dictionaryFailureButtonClass)}
+                  >
+                    <Clipboard className="h-3.5 w-3.5" />
+                    Copy source IDs
+                  </button>
+                  <button
+                    type="button"
+                    onClick={copyDictionaryFailureJson}
+                    className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] shadow-sm transition', dictionaryFailureButtonClass)}
+                  >
+                    <Clipboard className="h-3.5 w-3.5" />
+                    Copy failure JSON
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 leading-5">
+                {dictionaryFailureSummary.totalFailures.toLocaleString()} tracked source-level failures, {dictionaryFailureSummary.quarantinedFailures.toLocaleString()} quarantined non-retryable sources.
+                {' '}
+                A reindex batch can be completed while these rows are skipped; this keeps the run moving instead of failing the whole queue.
+              </div>
+              <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-900">
+                These samples do not dirty the vector database. Embeddings are written only after a finite vector passes validation, so NaN failures are quarantined and low-information rows are intentionally skipped.
+              </div>
+              <div className="mt-3 space-y-2">
+                {dictionaryFailureSummary.recentFailures.slice(0, 5).map((failure) => (
+                  <div key={`${failure.sourceId}-${failure.lastSeenAt}`} className="rounded-xl border border-rose-200 bg-background px-3 py-2">
+                    <div className="font-mono text-[11px] text-foreground">{failure.sourceId}</div>
+                    <div className="mt-1">
+                      {failure.errorCode} | {failure.locale} | {failure.pack} | attempts {failure.attempts}
+                    </div>
+                    <div className="mt-1 text-muted-foreground">{describeDictionaryFailure(failure.errorCode)}</div>
+                    <div className="mt-1 text-rose-700">Version: {failure.embeddingInputVersion ?? 'legacy/unknown'}</div>
+                    {failure.embeddingTextPreview ? (
+                      <div className="mt-1 text-rose-700">Embedding input: {failure.embeddingTextPreview}</div>
+                    ) : null}
+                    {failure.sourceTextPreview ? (
+                      <div className="mt-1 text-muted-foreground">Raw source: {failure.sourceTextPreview}</div>
+                    ) : null}
+                    {failure.sanitizerWarnings?.length ? (
+                      <div className="mt-1 text-muted-foreground">Sanitizer: {failure.sanitizerWarnings.join(', ')}</div>
+                    ) : null}
+                    <div className="mt-1 text-rose-700">{failure.errorMessage}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {dictionaryIndex?.byVersion?.length ? (
+            <div className="mt-4 rounded-2xl border border-border bg-muted/50 p-4">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Embedding Input Versions</div>
+                <div className="font-mono text-[11px] font-semibold text-muted-foreground">{currentSanitizerVersion}</div>
+              </div>
+              <div className="mt-3 space-y-2">
+                {dictionaryIndex.byVersion.slice(0, 6).map((row) => (
+                  <div key={row.key} className="flex items-center justify-between gap-3 text-xs">
+                    <span className={cn('min-w-0 truncate font-bold', row.isCurrent ? 'text-emerald-700' : 'text-sky-700')}>
+                      {row.isCurrent ? 'Current' : 'Stale'}: {row.key}
+                    </span>
+                    <span className="shrink-0 font-mono font-semibold text-muted-foreground">
+                      {row.indexedSources.toLocaleString()} sources / {row.embeddingRows.toLocaleString()} rows
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {dictionaryIndex?.byLocale?.length || dictionaryIndex?.byPack?.length ? (
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              <div className="rounded-2xl border border-border bg-muted/50 p-4">
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Coverage by Locale</div>
+                <div className="mt-3 space-y-2">
+                  {(dictionaryIndex.byLocale ?? []).slice(0, 8).map((row) => (
+                    <CoverageRow key={row.key} row={row} />
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-2xl border border-border bg-muted/50 p-4">
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Coverage by Pack</div>
+                <div className="mt-3 space-y-2">
+                  {(dictionaryIndex.byPack ?? []).slice(0, 8).map((row) => (
+                    <CoverageRow key={row.key} row={row} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
+              </div>
+            </details>
+          ) : null}
+          {lastReindexJob ? (
+            <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
+              Reindex request queued at {new Date(lastReindexJob.queuedAt).toLocaleString()}
+              {lastReindexJob.id ? ` | Job: ${lastReindexJob.id}` : ''}
+              {' | '}
+              Batch size: {lastReindexJob.batchLimit.toLocaleString()}
+            </div>
+          ) : null}
+          {latestDictionaryJob ? (
+            <div className="mt-3 rounded-xl border border-border bg-muted px-4 py-3 text-xs font-semibold text-muted-foreground">
+              Latest index job: <span className="font-mono text-foreground">{latestDictionaryJob.id}</span> | Status: {latestDictionaryJobCompletedWithQuarantines ? 'completed with quarantines' : latestDictionaryJob.status}
+              {latestDictionaryJob.attemptsMade !== undefined ? ` | Attempts: ${latestDictionaryJob.attemptsMade}` : ''}
+              {latestDictionaryProgress?.fetched !== undefined
+                ? ` | Batch: ${(latestDictionaryProgress.processed ?? 0).toLocaleString()} / ${latestDictionaryProgress.fetched.toLocaleString()} processed`
+                : ''}
+              {latestDictionaryProgress?.failed ? ` | Failed in batch: ${latestDictionaryProgress.failed.toLocaleString()}` : ''}
+              {latestDictionaryProgress?.stoppedEarly ? ' | Paused early' : ''}
+              {latestDictionaryProgress?.currentSourceId ? ` | Current source: ${latestDictionaryProgress.currentSourceId}` : ''}
+            </div>
+          ) : null}
+          {latestDictionaryJobCompletedWithQuarantines ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">
+              This task is marked completed because the batch finished and quarantined bad source-level embedding rows instead of stopping the whole reindex. Review the quarantined samples below, then clear/retry them only after changing the embedding model or sanitizer.
+            </div>
+          ) : null}
+          {latestDictionaryProgress?.stoppedEarly ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">
+              Reindex paused: {latestDictionaryProgress.stoppedReason ?? 'A batch hit repeated embedding failures.'}
+            </div>
+          ) : null}
+          {latestDictionaryJob?.status === 'failed' ? (
+            <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold leading-5 text-rose-800">
+              Last reindex failed: {latestDictionaryJob.failedReason ?? latestDictionaryJob.previousAttemptError ?? 'No failure detail was reported.'}
+            </div>
+          ) : null}
+          {dictionaryIndex && dictionaryIndex.missingSources > 0 && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+              {dictionaryIndex.missingSources.toLocaleString()} indexable dictionary rows are not vector-indexed yet. Run this only when Ollama embeddings are available and the queue is not already running.
+            </div>
+          )}
+          {dictionaryIndex && dictionaryIndex.missingSources === 0 && dictionaryIndex.dictionaryRows > 0 && !hasDictionaryIndexWork ? (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+              Dictionary vector index is up to date. Generate/Evaluate can use vector dictionary references automatically.
+            </div>
+          ) : null}
+        </section>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           <div>
@@ -239,7 +2146,7 @@ export default function PromptsPage() {
               value={evalPrompt}
               onChange={(e) => setEvalPrompt(e.target.value)}
               onFocus={() => setActiveField('evaluation')}
-              className="w-full rounded-2xl border-zinc-200 shadow-inner focus:border-indigo-500 focus:ring-indigo-500 p-5 font-mono text-[13px] leading-relaxed bg-zinc-950 text-emerald-400 font-medium resize-none"
+              className="w-full rounded-2xl border-border bg-card p-5 font-mono text-[13px] font-medium leading-relaxed text-emerald-800 shadow-inner resize-none focus:border-indigo-500 focus:ring-indigo-500"
               spellCheck={false}
             />
           </div>
@@ -271,13 +2178,91 @@ export default function PromptsPage() {
               value={fallbackPrompt}
               onChange={(e) => setFallbackPrompt(e.target.value)}
               onFocus={() => setActiveField('fallback')}
-              className="w-full rounded-2xl border-zinc-200 shadow-inner focus:border-emerald-500 focus:ring-emerald-500 p-5 font-mono text-[13px] leading-relaxed bg-zinc-950 text-blue-400 font-medium resize-none"
+              className="w-full rounded-2xl border-border bg-card p-5 font-mono text-[13px] font-medium leading-relaxed text-blue-800 shadow-inner resize-none focus:border-emerald-500 focus:ring-emerald-500"
               spellCheck={false}
             />
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-6 border-t border-zinc-100">
+        {contextPreview?.contextPack && (
+          <section className="rounded-2xl border border-border bg-muted/60 p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">AI Context Pack Preview</div>
+                <div className="mt-1 text-sm font-bold text-foreground">
+                  #{contextPreview.translation?.id} {contextPreview.translation?.instanceId}
+                </div>
+              </div>
+              <span className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-muted-foreground">
+                {contextPreview.translation?.dlcTag ?? 'BASE_GAME'}
+              </span>
+            </div>
+            <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-500/10 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.16em] text-blue-700">Selected RAG Evidence</div>
+                  <div className="mt-1 text-xs font-semibold text-blue-900">
+                    {contextPreview.contextPack.retrievalTrace?.retrievalVersion ?? 'sims4-rag-v1'} |{' '}
+                    {contextPreview.contextPack.retrievalTrace?.latencyMs?.toLocaleString() ?? '0'}ms |{' '}
+                    {contextPreview.contextPack.rerankUsed || contextPreview.contextPack.retrievalTrace?.rerank?.used ? 'LLM rerank used' : 'Hybrid fusion'}
+                  </div>
+                </div>
+                {contextPreview.contextPack.evidenceWarnings?.length ? (
+                  <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-black uppercase tracking-[0.12em] text-amber-800">
+                    {contextPreview.contextPack.evidenceWarnings.length} warning(s)
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-[11px] font-black uppercase tracking-[0.12em] text-emerald-800">
+                    Evidence clean
+                  </span>
+                )}
+              </div>
+              {contextPreview.contextPack.selectedEvidence?.length ? (
+                <div className="mt-3 grid gap-2 md:grid-cols-2">
+                  {contextPreview.contextPack.selectedEvidence.slice(0, 6).map((item) => (
+                    <div key={item.id} className="rounded-lg border border-border bg-background px-3 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-black uppercase tracking-[0.12em] text-muted-foreground">
+                        <span>{item.kind} / {item.trustLevel}</span>
+                        {typeof item.fusionScore === 'number' ? <span>{Math.round(item.fusionScore * 100)}%</span> : null}
+                      </div>
+                      <div className="mt-1 text-xs font-bold text-foreground">{item.sourceLabel}</div>
+                      <div className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                        {item.vietnameseText ?? item.referenceText}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2 text-xs text-muted-foreground">
+                  No structured evidence was selected for this preview.
+                </div>
+              )}
+              {contextPreview.contextPack.evidenceWarnings?.length ? (
+                <div className="mt-3 text-xs font-semibold text-amber-800">
+                  Warnings: {contextPreview.contextPack.evidenceWarnings.join(', ')}
+                </div>
+              ) : null}
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
+              {[
+                ['Source metadata', contextPreview.contextPack.sourceMeta],
+                ['Format rules', contextPreview.contextPack.formatRules],
+                ['Glossary', contextPreview.contextPack.glossaryText],
+                ['Approved memory', contextPreview.contextPack.approvedMemory],
+                ['Cross-locale exact references', contextPreview.contextPack.crossLocaleExactReferences],
+                ['Semantic dictionary context', contextPreview.contextPack.dictionaryContext],
+                ['Candidate memory', contextPreview.contextPack.candidateMemory],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-border bg-background p-3">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
+                  <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap text-xs leading-relaxed text-foreground">{value}</pre>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="flex items-center justify-between pt-6 border-t border-border">
           <div className="h-6">
             {message && (
               <span className={cn("text-sm font-bold px-4 py-2 rounded-lg", 
@@ -290,11 +2275,179 @@ export default function PromptsPage() {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-8 py-3.5 text-sm font-bold text-white hover:bg-blue-700 shadow-[0_2px_15px_rgba(37,99,235,0.4)] disabled:opacity-50 transition-all duration-200 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 text-sm font-bold text-primary-foreground shadow-[0_2px_15px_rgb(var(--primary)/0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 disabled:opacity-50"
           >
             <Save className="h-4 w-4" /> {saving ? 'Committing...' : 'Deploy Configuration'}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function metricToneTextClass(tone: DictionaryMetricTone): string {
+  switch (tone) {
+    case 'emerald':
+      return 'text-emerald-600';
+    case 'amber':
+      return 'text-amber-600';
+    case 'rose':
+      return 'text-rose-600';
+    case 'blue':
+      return 'text-blue-600';
+    case 'sky':
+      return 'text-sky-600';
+    case 'slate':
+    default:
+      return 'text-muted-foreground';
+  }
+}
+
+function actionButtonClass(tone: ActionTone = 'neutral'): string {
+  const base =
+    'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-black uppercase tracking-[0.12em] shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50';
+
+  switch (tone) {
+    case 'blue':
+      return cn(base, 'border-blue-500/30 bg-blue-500/10 text-blue-700 hover:bg-blue-500/15');
+    case 'emerald':
+      return cn(base, 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700');
+    case 'amber':
+      return cn(base, 'border-amber-500/30 bg-amber-500/10 text-amber-800 hover:bg-amber-500/15');
+    case 'rose':
+      return cn(base, 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700');
+    case 'purple':
+      return cn(base, 'border-purple-500/30 bg-purple-500/10 text-purple-700 hover:bg-purple-500/15');
+    case 'cyan':
+      return cn(base, 'border-cyan-500/30 bg-cyan-500/10 text-cyan-800 hover:bg-cyan-500/15');
+    case 'orange':
+      return cn(base, 'border-orange-500/30 bg-orange-500/10 text-orange-800 hover:bg-orange-500/15');
+    case 'neutral':
+    default:
+      return cn(base, 'border-border bg-card text-foreground hover:bg-muted');
+  }
+}
+
+function DictionaryMetricTile({
+  label,
+  value,
+  description,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  description: string;
+  tone: DictionaryMetricTone;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-muted/25 px-3 py-3">
+      <div className={cn('text-[10px] font-black uppercase tracking-[0.14em]', metricToneTextClass(tone))}>
+        {label}
+      </div>
+      <div className="mt-1 truncate text-lg font-black text-foreground">{value}</div>
+      <div className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{description}</div>
+    </div>
+  );
+}
+
+function PreflightChecklist({
+  checkedAt,
+  canQueue,
+  blockers,
+  recommendations,
+  items,
+}: {
+  checkedAt: string;
+  canQueue: boolean;
+  blockers: string[];
+  recommendations: string[];
+  items: PreflightChecklistItem[];
+}) {
+  return (
+    <section className="rounded-2xl border border-border bg-background p-4">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Reindex Preflight</div>
+          <div className="mt-1 text-sm font-bold text-foreground">
+            {canQueue ? 'Ready to queue safely' : 'Blocked until prerequisites pass'}
+          </div>
+        </div>
+        <span className="text-xs font-semibold text-muted-foreground">
+          Checked {new Date(checkedAt).toLocaleString()}
+        </span>
+      </div>
+      <div className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-muted/20">
+        {items.map((item) => (
+          <div key={item.label} className="grid gap-2 px-3 py-2.5 text-xs sm:grid-cols-[minmax(12rem,0.35fr)_minmax(0,1fr)]">
+            <div className={cn('flex items-center gap-2 font-black uppercase tracking-[0.12em]', item.ok ? 'text-emerald-600' : 'text-rose-600')}>
+              {item.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+              {item.label}
+            </div>
+            <div className="font-semibold leading-5 text-muted-foreground">
+              <span className="text-foreground">{item.detail}</span>
+              {item.description ? <span className="ml-2">{item.description}</span> : null}
+            </div>
+          </div>
+        ))}
+      </div>
+      {blockers.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold leading-5 text-rose-800">
+          {blockers.map((blocker) => (
+            <div key={blocker}>{blocker}</div>
+          ))}
+        </div>
+      ) : null}
+      {recommendations.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-800">
+          {recommendations.map((recommendation) => (
+            <div key={recommendation}>{recommendation}</div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function getMetricNumber(metrics: Record<string, unknown>, key: string): number | null {
+  const value = metrics[key];
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function formatMetricPercent(value: number | null): string {
+  if (value === null) return 'n/a';
+  return `${Math.round(value * 100)}%`;
+}
+
+function formatAge(ageMs: number | null | undefined): string {
+  if (ageMs === null || ageMs === undefined || Number.isNaN(ageMs)) {
+    return 'unknown';
+  }
+
+  if (ageMs < 1000) return 'just now';
+  if (ageMs < 60_000) return `${Math.round(ageMs / 1000)}s`;
+  if (ageMs < 3_600_000) return `${Math.round(ageMs / 60_000)}m`;
+  return `${Math.round(ageMs / 3_600_000)}h`;
+}
+
+function CoverageRow({ row }: { row: DictionaryIndexBreakdown }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="min-w-0 truncate font-bold text-foreground">{row.key}</span>
+        <span className="shrink-0 font-mono font-semibold text-muted-foreground">
+          {row.indexedSources.toLocaleString()} / {row.dictionaryRows.toLocaleString()} ({row.coveragePercent.toFixed(2)}%)
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-background">
+        <div
+          className={cn('h-full rounded-full', row.missingSources === 0 ? 'bg-emerald-500' : 'bg-amber-500')}
+          style={{ width: `${Math.max(0, Math.min(100, row.coveragePercent))}%` }}
+        />
       </div>
     </div>
   );

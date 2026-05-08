@@ -7,7 +7,7 @@ import {
   translationVersions,
   auditLog,
 } from '@/db/schema';
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type {
   CandidateScore,
@@ -19,8 +19,13 @@ import type {
 } from '@/types';
 import { getGlossaryMatchesForText } from '@/services/glossary.service';
 import { ensureDefaultWorkspaceAssignment } from '@/services/project.service';
-import { scheduleSemanticRemoval, scheduleSemanticSync } from '@/services/semantic-memory.service';
-import { getSemanticTranslationMatches } from '@/services/semantic-memory.service';
+import {
+  getSemanticTranslationMatches,
+  scheduleSemanticRemoval,
+  scheduleSemanticSync,
+  type SemanticScheduleResult,
+} from '@/services/semantic-memory.service';
+import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/translation-suggestions.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 
@@ -28,7 +33,8 @@ export interface WorkspaceListOptions {
   projectId?: string;
   fileId?: string;
   packs?: string[];
-  status?: TranslationStatus;
+  status?: WorkspaceStatusFilter;
+  editorId?: string;
   search?: string;
   cursor?: string;
   page?: number;
@@ -38,9 +44,21 @@ export interface WorkspaceListOptions {
 
 interface WorkspaceFilterScope {
   resolvedScope: ResolvedWorkspaceScope;
-  status?: TranslationStatus;
+  status?: WorkspaceStatusFilter;
   search?: string;
 }
+
+export const WORKSPACE_DISPLAY_STATUSES = [
+  'not_translated',
+  'draft',
+  'ai_suggested',
+  'needs_review',
+  'approved',
+  'rejected',
+] as const;
+
+export type WorkspaceDisplayStatus = (typeof WORKSPACE_DISPLAY_STATUSES)[number];
+export type WorkspaceStatusFilter = TranslationStatus | WorkspaceDisplayStatus;
 
 export interface WorkspaceListItem {
   id: string;
@@ -60,6 +78,13 @@ export interface WorkspaceListItem {
   vietnameseText: string;
   aiSuggestion: string | null;
   status: TranslationStatus;
+  displayStatus: WorkspaceDisplayStatus;
+  hasSuggestions: boolean;
+  aiProcessing: boolean;
+  aiProcessingSuggestionId: number | null;
+  humanDraftSuggestionId: number | null;
+  humanDraftText: string | null;
+  suggestionCount: number;
   confidenceScore: number | null;
   version: number;
   lastEditedBy: string;
@@ -94,6 +119,7 @@ export interface WorkspaceDetail extends WorkspaceListItem {
     editSource: string;
     createdAt: Date;
   }>;
+  options: WorkspaceOptionDto[];
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;
@@ -116,6 +142,7 @@ interface WorkspaceStatusMutationResult {
   status: TranslationStatus;
   version: number;
   updatedAt: Date;
+  semanticMemory?: SemanticScheduleResult;
 }
 
 interface WorkspaceBulkApproveResult {
@@ -124,6 +151,7 @@ interface WorkspaceBulkApproveResult {
   skippedCount: number;
   approvedIds: number[];
   updated: WorkspaceStatusMutationResult[];
+  semanticMemory?: SemanticBatchScheduleSummary;
 }
 
 interface WorkspaceBulkUnapproveResult {
@@ -132,6 +160,13 @@ interface WorkspaceBulkUnapproveResult {
   skippedCount: number;
   unapprovedIds: number[];
   updated: WorkspaceStatusMutationResult[];
+  semanticMemory?: SemanticBatchScheduleSummary;
+}
+
+interface SemanticBatchScheduleSummary {
+  queuedCount: number;
+  failedCount: number;
+  results: SemanticScheduleResult[];
 }
 
 export interface WorkspaceStblExportResult {
@@ -268,12 +303,76 @@ export function buildWorkspaceScopeWhere(scope: ResolvedWorkspaceScope) {
   );
 }
 
+function anySuggestionExistsSql() {
+  return sql`exists (
+    select 1
+    from "translation_suggestions" ts
+    where ts."translation_id" = ${translations.id}
+      and coalesce(ts."status", 'ready') = 'ready'
+  )`;
+}
+
+function manualSuggestionExistsSql() {
+  return sql`exists (
+    select 1
+    from "translation_suggestions" ts
+    where ts."translation_id" = ${translations.id}
+      and ts."source" = 'human'
+      and coalesce(ts."status", 'ready') = 'ready'
+      and ts."created_by" not like 'vietnamese-simple-import:%'
+      and ts."created_by" not like 'dictionary-import:%'
+  )`;
+}
+
+function aiProcessingExistsSql() {
+  return sql`exists (
+    select 1
+    from "translation_suggestions" ts
+    where ts."translation_id" = ${translations.id}
+      and ts."source" = 'ai'
+      and ts."status" = 'processing'
+  )`;
+}
+
+function buildDisplayStatusSql() {
+  const hasTargetText = sql`coalesce(${translations.vietnameseText}, '') <> ''`;
+  const hasAiSuggestion = sql`coalesce(${translations.aiSuggestion}, '') <> ''`;
+
+  return sql<WorkspaceDisplayStatus>`case
+    when ${translations.id} is null then 'not_translated'
+    when coalesce(${translations.vietnameseText}, '') = ''
+      and coalesce(${translations.aiSuggestion}, '') = ''
+      and not (${anySuggestionExistsSql()}) then 'not_translated'
+    when ${translations.status} = 'approved' and ${hasTargetText} then 'approved'
+    when ${translations.status} = 'needs_review' and ${hasTargetText} then 'needs_review'
+    when ${translations.status} = 'human_edited' and ${hasTargetText} then 'draft'
+    when ${manualSuggestionExistsSql()} then 'draft'
+    when ${translations.status} = 'rejected' and ${hasTargetText} then 'rejected'
+    when ${translations.status} = 'ai_translated' or ${hasAiSuggestion} then 'ai_suggested'
+    else 'not_translated'
+  end`;
+}
+
+function normalizeDisplayStatusFilter(status: WorkspaceStatusFilter): WorkspaceDisplayStatus {
+  if (status === 'pending') return 'not_translated';
+  if (status === 'human_edited') return 'draft';
+  if (status === 'ai_translated') return 'ai_suggested';
+  return status;
+}
+
+function buildDisplayStatusWhere(status: WorkspaceStatusFilter) {
+  return sql`${buildDisplayStatusSql()} = ${normalizeDisplayStatusFilter(status)}`;
+}
+
 function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   const whereClauses = [];
   whereClauses.push(buildWorkspaceScopeWhere(scope.resolvedScope));
 
   if (scope.status) {
-    whereClauses.push(eq(translations.status, scope.status));
+    const statusWhere = buildDisplayStatusWhere(scope.status);
+    if (statusWhere) {
+      whereClauses.push(statusWhere);
+    }
   }
 
   const trimmedSearch = scope.search?.trim();
@@ -307,11 +406,10 @@ function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: s
   }
 
   if (scope.status) {
-    whereClauses.push(
-      scope.status === 'pending'
-        ? or(eq(translations.status, 'pending'), isNull(translations.id))!
-        : eq(translations.status, scope.status)
-    );
+    const statusWhere = buildDisplayStatusWhere(scope.status);
+    if (statusWhere) {
+      whereClauses.push(statusWhere);
+    }
   }
 
   const trimmedSearch = scope.search?.trim();
@@ -410,6 +508,95 @@ function buildWorkspaceSourceCursorWhere(cursor: WorkspaceSourceCursor | null) {
   );
 }
 
+function buildSuggestionSelects(editorId = 'admin@sims4.local') {
+  return {
+    displayStatus: buildDisplayStatusSql(),
+    suggestionCount: sql<number>`coalesce((
+      select count(*)::int
+      from "translation_suggestions" ts
+      where ts."translation_id" = ${translations.id}
+        and coalesce(ts."status", 'ready') = 'ready'
+    ), 0)`,
+    aiProcessing: sql<boolean>`${aiProcessingExistsSql()}`,
+    aiProcessingSuggestionId: sql<number | null>`(
+      select ts."id"
+      from "translation_suggestions" ts
+      where ts."translation_id" = ${translations.id}
+        and ts."source" = 'ai'
+        and ts."status" = 'processing'
+      order by ts."updated_at" desc, ts."id" desc
+      limit 1
+    )`,
+    humanDraftSuggestionId: sql<number | null>`(
+      select ts."id"
+      from "translation_suggestions" ts
+      where ts."translation_id" = ${translations.id}
+        and ts."source" = 'human'
+        and coalesce(ts."status", 'ready') = 'ready'
+        and ts."created_by" = ${editorId}
+      order by ts."updated_at" desc, ts."id" desc
+      limit 1
+    )`,
+    humanDraftText: sql<string | null>`(
+      select ts."suggested_text"
+      from "translation_suggestions" ts
+      where ts."translation_id" = ${translations.id}
+        and ts."source" = 'human'
+        and coalesce(ts."status", 'ready') = 'ready'
+        and ts."created_by" = ${editorId}
+      order by ts."updated_at" desc, ts."id" desc
+      limit 1
+    )`,
+  };
+}
+
+function deriveWorkspaceDisplayStatus(input: {
+  translationId: number | null;
+  status: TranslationStatus | null;
+  translatedText: string;
+  aiSuggestion: string | null;
+  suggestionCount: number;
+  humanDraftSuggestionId: number | null;
+  displayStatus?: WorkspaceDisplayStatus | null;
+}): WorkspaceDisplayStatus {
+  if (
+    input.displayStatus === 'not_translated' ||
+    input.displayStatus === 'draft' ||
+    input.displayStatus === 'ai_suggested' ||
+    input.displayStatus === 'needs_review' ||
+    input.displayStatus === 'approved' ||
+    input.displayStatus === 'rejected'
+  ) {
+    return input.displayStatus;
+  }
+
+  if (!input.translationId) {
+    return 'not_translated';
+  }
+
+  if (!input.translatedText.trim() && !input.aiSuggestion?.trim() && input.suggestionCount === 0) {
+    return 'not_translated';
+  }
+
+  if (input.status === 'approved' && input.translatedText.trim()) return 'approved';
+  if (input.status === 'needs_review' && input.translatedText.trim()) return 'needs_review';
+
+  if (
+    input.humanDraftSuggestionId !== null ||
+    (input.status === 'human_edited' && input.translatedText.trim().length > 0)
+  ) {
+    return 'draft';
+  }
+
+  if (input.status === 'rejected' && input.translatedText.trim()) return 'rejected';
+
+  if (input.status === 'ai_translated' || input.aiSuggestion?.trim()) {
+    return 'ai_suggested';
+  }
+
+  return 'not_translated';
+}
+
 function toWorkspaceListItem(row: {
   id: number | null;
   sourceId?: string | null;
@@ -429,6 +616,12 @@ function toWorkspaceListItem(row: {
   vietnameseText: string | null;
   aiSuggestion: string | null;
   status: TranslationStatus | null;
+  displayStatus?: WorkspaceDisplayStatus | null;
+  suggestionCount?: number | null;
+  aiProcessing?: boolean | null;
+  aiProcessingSuggestionId?: number | null;
+  humanDraftSuggestionId?: number | null;
+  humanDraftText?: string | null;
   confidenceScore: number | null;
   version: number | null;
   lastEditedBy: string | null;
@@ -443,6 +636,18 @@ function toWorkspaceListItem(row: {
   const dlcTag = row.dlcTag ?? row.sourcePack ?? row.entryPack ?? 'BASE_GAME';
   const sourceText = row.sourceText ?? row.englishText ?? '';
   const translatedText = row.vietnameseText ?? '';
+  const suggestionCount = Number(row.suggestionCount ?? 0);
+  const aiProcessing = Boolean(row.aiProcessing);
+  const humanDraftSuggestionId = row.humanDraftSuggestionId ?? null;
+  const displayStatus = deriveWorkspaceDisplayStatus({
+    translationId,
+    status: row.status,
+    translatedText,
+    aiSuggestion: row.aiSuggestion ?? null,
+    suggestionCount,
+    humanDraftSuggestionId,
+    displayStatus: row.displayStatus ?? null,
+  });
 
   return {
     id: translationId ? makeTargetRowId(translationId) : makeSourceRowId(sourceId ?? instanceId),
@@ -462,6 +667,13 @@ function toWorkspaceListItem(row: {
     vietnameseText: translatedText,
     aiSuggestion: row.aiSuggestion ?? null,
     status: row.status ?? 'pending',
+    displayStatus,
+    hasSuggestions: suggestionCount > 0,
+    aiProcessing,
+    aiProcessingSuggestionId: row.aiProcessingSuggestionId ?? null,
+    humanDraftSuggestionId,
+    humanDraftText: row.humanDraftText ?? null,
+    suggestionCount,
     confidenceScore: row.confidenceScore ?? null,
     version: row.version ?? 1,
     lastEditedBy: row.lastEditedBy ?? 'system',
@@ -482,6 +694,14 @@ async function scheduleSemanticRemovalBatch(ids: number[]) {
     const chunk = ids.slice(offset, offset + chunkSize);
     await Promise.all(chunk.map((translationId) => scheduleSemanticRemoval(translationId)));
   }
+}
+
+function summarizeSemanticScheduleResults(results: SemanticScheduleResult[]): SemanticBatchScheduleSummary {
+  return {
+    queuedCount: results.filter((result) => result.status === 'queued').length,
+    failedCount: results.filter((result) => result.status === 'failed').length,
+    results,
+  };
 }
 
 export async function syncWorkspaceFromDictionary(fileId?: string): Promise<WorkspaceDictionarySyncResult> {
@@ -631,11 +851,12 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
   const pageSize = getPageSize(options.limit ?? options.pageSize);
   const offset = (page - 1) * pageSize;
 
-  try {
-    const resolvedScope = await resolveWorkspaceAssignment({
-      projectId: options.projectId,
-      fileId: options.fileId,
-    });
+	  try {
+	    const resolvedScope = await resolveWorkspaceAssignment({
+	      projectId: options.projectId,
+	      fileId: options.fileId,
+	    });
+    const suggestionSelects = buildSuggestionSelects(options.editorId);
 
     if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
       const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
@@ -670,6 +891,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
             vietnameseText: translations.vietnameseText,
             aiSuggestion: translations.aiSuggestion,
             status: translations.status,
+            ...suggestionSelects,
             confidenceScore: translations.confidenceScore,
             version: translations.version,
             lastEditedBy: translations.lastEditedBy,
@@ -764,6 +986,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           vietnameseText: translations.vietnameseText,
           aiSuggestion: translations.aiSuggestion,
           status: translations.status,
+          ...suggestionSelects,
           confidenceScore: translations.confidenceScore,
           version: translations.version,
           lastEditedBy: translations.lastEditedBy,
@@ -822,10 +1045,12 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 
 export async function getWorkspaceStringById(
   id: string | number,
-  options: { projectId?: string; fileId?: string } = {}
+  options: { projectId?: string; fileId?: string; editorId?: string; includeSemanticContext?: boolean } = {}
 ): Promise<WorkspaceDetail> {
   try {
     const rowId = parseWorkspaceRowId(id);
+    const suggestionSelects = buildSuggestionSelects(options.editorId);
+    const includeSemanticContext = options.includeSemanticContext === true;
 
     if (rowId.kind === 'source') {
       const resolvedScope = await resolveWorkspaceAssignment(options);
@@ -888,15 +1113,19 @@ export async function getWorkspaceStringById(
         }
       }
 
-      const translationMemory = await getSemanticTranslationMatches(sourceRow.value, {
-        projectId: resolvedScope.projectId,
-        projectKind: resolvedScope.workspaceKind,
-        dlcTag: sourceRow.pack,
-        sourceScopeKind: detailScope.sourceScopeKind,
-        sourceScopeKey: detailScope.sourceScopeKey,
-        limit: 6,
-      });
-      const glossaryMatches = await getGlossaryMatchesForText(resolvedScope.projectId, sourceRow.value, 12);
+      const translationMemory = includeSemanticContext
+        ? await getSemanticTranslationMatches(sourceRow.value, {
+            projectId: resolvedScope.projectId,
+            projectKind: resolvedScope.workspaceKind,
+            dlcTag: sourceRow.pack,
+            sourceScopeKind: detailScope.sourceScopeKind,
+            sourceScopeKey: detailScope.sourceScopeKey,
+            limit: 6,
+          })
+        : [];
+      const glossaryMatches = includeSemanticContext
+        ? await getGlossaryMatchesForText(resolvedScope.projectId, sourceRow.value, 12)
+        : [];
       const vectorContext = translationMemory.slice(0, 4).map((match) => ({
         memoryId: match.memoryId as number,
         englishText: match.englishText,
@@ -942,6 +1171,7 @@ export async function getWorkspaceStringById(
         candidateScores: null,
         vectorContext: vectorContext ?? [],
         history: [],
+        options: [],
         glossaryMatches,
         translationMemory:
           (translationMemory ?? []).map((match) => ({
@@ -971,6 +1201,7 @@ export async function getWorkspaceStringById(
         vietnameseText: translations.vietnameseText,
         aiSuggestion: translations.aiSuggestion,
         status: translations.status,
+        ...suggestionSelects,
         confidenceScore: translations.confidenceScore,
         version: translations.version,
         lastEditedBy: translations.lastEditedBy,
@@ -1013,18 +1244,23 @@ export async function getWorkspaceStringById(
       .where(eq(translationVersions.translationId, rowId.id))
       .orderBy(desc(translationVersions.version), desc(translationVersions.createdAt))
       .limit(100);
+    const workspaceOptions = await listWorkspaceOptions(rowId.id);
 
     const sourceText = row.sourceText ?? row.englishText;
-    const translationMemory = await getSemanticTranslationMatches(sourceText, {
-      projectId: row.projectId,
-      projectKind: row.projectKind ?? undefined,
-      dlcTag: row.dlcTag,
-      sourceScopeKind: row.sourceScopeKind,
-      sourceScopeKey: row.sourceScopeKey,
-      limit: 6,
-      excludeTranslationId: rowId.id,
-    });
-    const glossaryMatches = await getGlossaryMatchesForText(row.projectId, sourceText, 12);
+    const translationMemory = includeSemanticContext
+      ? await getSemanticTranslationMatches(sourceText, {
+          projectId: row.projectId,
+          projectKind: row.projectKind ?? undefined,
+          dlcTag: row.dlcTag,
+          sourceScopeKind: row.sourceScopeKind,
+          sourceScopeKey: row.sourceScopeKey,
+          limit: 6,
+          excludeTranslationId: rowId.id,
+        })
+      : [];
+    const glossaryMatches = includeSemanticContext
+      ? await getGlossaryMatchesForText(row.projectId, sourceText, 12)
+      : [];
     const vectorContext = translationMemory.slice(0, 4).map((match) => ({
       memoryId: match.memoryId as number,
       englishText: match.englishText,
@@ -1048,6 +1284,7 @@ export async function getWorkspaceStringById(
       candidateScores: (row.candidateScores as CandidateScore[] | null) ?? null,
       vectorContext: vectorContext ?? [],
       history: history ?? [],
+      options: workspaceOptions,
       glossaryMatches: glossaryMatches ?? [],
       translationMemory:
         (translationMemory ?? []).map((match) => ({
@@ -1315,7 +1552,7 @@ export async function autosaveWorkspaceString(
 export async function approveWorkspaceString(
   id: number,
   editedBy: string
-): Promise<{ id: number; status: TranslationStatus; version: number; updatedAt: Date }> {
+): Promise<WorkspaceStatusMutationResult> {
   try {
     const result: WorkspaceStatusMutationResult = await db.transaction(async (tx) => {
       const [existing] = await tx
@@ -1384,11 +1621,9 @@ export async function approveWorkspaceString(
       };
     });
 
-    if (result.status === 'approved') {
-      await scheduleSemanticSync(result.id);
-    }
+    const semanticMemory = result.status === 'approved' ? await scheduleSemanticSync(result.id) : undefined;
 
-    return result;
+    return semanticMemory ? { ...result, semanticMemory } : result;
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
     throw new DatabaseError(`Failed to approve workspace string #${id}`, error);
@@ -1461,8 +1696,8 @@ export async function unapproveWorkspaceString(
       };
     });
 
-    await scheduleSemanticRemoval(result.id);
-    return result;
+    const semanticMemory = await scheduleSemanticRemoval(result.id);
+    return { ...result, semanticMemory };
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
     throw new DatabaseError(`Failed to unapprove workspace string #${id}`, error);
@@ -1472,13 +1707,14 @@ export async function unapproveWorkspaceString(
 export async function deleteWorkspaceString(
   id: number,
   editedBy: string
-): Promise<{ id: number }> {
+): Promise<{ id: number; replacement: WorkspaceDetail | null }> {
   try {
     const result = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select({
           id: translations.id,
           instanceId: translations.instanceId,
+          sourceId: translations.sourceId,
           fileId: translations.fileId,
           projectId: translations.projectId,
         })
@@ -1504,11 +1740,27 @@ export async function deleteWorkspaceString(
         performedBy: editedBy,
       });
 
-      return { id };
+      return {
+        id,
+        sourceId: existing.sourceId,
+        fileId: existing.fileId,
+        projectId: existing.projectId,
+      };
     });
 
     await scheduleSemanticRemoval(result.id);
-    return result;
+    const replacement = result.sourceId
+      ? await getWorkspaceStringById(makeSourceRowId(result.sourceId), {
+          projectId: result.projectId ?? undefined,
+          fileId: result.fileId ?? undefined,
+          editorId: editedBy,
+        }).catch(() => null)
+      : null;
+
+    return {
+      id: result.id,
+      replacement,
+    };
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
     throw new DatabaseError(`Failed to delete workspace string #${id}`, error);
@@ -1724,8 +1976,10 @@ export async function bulkApproveTranslations(
       };
     });
 
-    await Promise.all(result.approvedIds.map((translationId) => scheduleSemanticSync(translationId)));
-    return result;
+    const semanticMemory = summarizeSemanticScheduleResults(
+      await Promise.all(result.approvedIds.map((translationId) => scheduleSemanticSync(translationId)))
+    );
+    return { ...result, semanticMemory };
   } catch (error) {
     throw new DatabaseError('Failed to bulk approve workspace strings', error);
   }
@@ -1827,8 +2081,10 @@ export async function bulkUnapproveTranslations(
       };
     });
 
-    await Promise.all(result.unapprovedIds.map((translationId) => scheduleSemanticRemoval(translationId)));
-    return result;
+    const semanticMemory = summarizeSemanticScheduleResults(
+      await Promise.all(result.unapprovedIds.map((translationId) => scheduleSemanticRemoval(translationId)))
+    );
+    return { ...result, semanticMemory };
   } catch (error) {
     throw new DatabaseError('Failed to bulk unapprove workspace strings', error);
   }

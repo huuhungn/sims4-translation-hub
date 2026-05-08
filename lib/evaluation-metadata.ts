@@ -1,0 +1,156 @@
+import { createHash } from 'node:crypto';
+import { env } from '@/lib/env';
+import type { CandidateScore } from '@/types';
+
+export const EVALUATION_VERSION = 'sims4-eval-v3.0';
+
+export type EvaluationFreshnessContext = {
+  evaluationVersion: string;
+  promptHash: string;
+  modelName: string;
+};
+
+export function stableHash(value: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(value))
+    .digest('hex');
+}
+
+export function buildEvaluationPromptHash(evaluationPrompt: string): string {
+  return stableHash({
+    evaluationVersion: EVALUATION_VERSION,
+    evaluationPrompt,
+  });
+}
+
+export function buildEvaluationContextPackHash(value: unknown): string {
+  return stableHash({
+    evaluationVersion: EVALUATION_VERSION,
+    context: value,
+  });
+}
+
+export function buildEvaluationMetadata(input: {
+  evaluationPrompt: string;
+  contextPack: unknown;
+}): Pick<
+  CandidateScore,
+  | 'evaluationVersion'
+  | 'promptHash'
+  | 'modelName'
+  | 'contextPackHash'
+  | 'evaluatedAt'
+  | 'ragTrustLevel'
+  | 'ragEvidenceSummary'
+  | 'evidenceWarnings'
+  | 'rerankUsed'
+  | 'retrievalVersion'
+> {
+  const ragMetadata = extractRagMetadata(input.contextPack);
+  return {
+    evaluationVersion: EVALUATION_VERSION,
+    promptHash: buildEvaluationPromptHash(input.evaluationPrompt),
+    modelName: env.OLLAMA_CHAT_MODEL,
+    contextPackHash: buildEvaluationContextPackHash(input.contextPack),
+    evaluatedAt: new Date().toISOString(),
+    ...ragMetadata,
+  };
+}
+
+function extractRagMetadata(contextPack: unknown): Pick<
+  CandidateScore,
+  'ragTrustLevel' | 'ragEvidenceSummary' | 'evidenceWarnings' | 'rerankUsed' | 'retrievalVersion'
+> {
+  if (!contextPack || typeof contextPack !== 'object') return {};
+  const record = contextPack as {
+    selectedEvidence?: Array<{
+      kind?: unknown;
+      trustLevel?: unknown;
+      distance?: unknown;
+      fusionScore?: unknown;
+      lexicalOverlap?: unknown;
+    }>;
+    evidenceWarnings?: unknown;
+    rerankUsed?: unknown;
+    retrievalTrace?: { retrievalVersion?: unknown };
+  };
+  const selectedEvidence = Array.isArray(record.selectedEvidence) ? record.selectedEvidence : [];
+  const evidenceWarnings = Array.isArray(record.evidenceWarnings)
+    ? record.evidenceWarnings.filter((warning): warning is string => typeof warning === 'string')
+    : [];
+  const hasCriticalEvidence = selectedEvidence.some((item) => item.trustLevel === 'critical');
+  const hasStrongApprovedMemory = selectedEvidence.some(isStrongApprovedMemoryEvidence);
+  const hasApprovedMemory = selectedEvidence.some((item) => item.kind === 'approved_memory');
+  const hasReferenceEvidence = selectedEvidence.some((item) => (
+    item.kind === 'dictionary' ||
+    item.kind === 'exact_reference'
+  ));
+  const hasCandidateEvidence = selectedEvidence.some((item) => item.kind === 'candidate');
+  const ragTrustLevel: CandidateScore['ragTrustLevel'] | undefined = hasCriticalEvidence
+    ? 'critical'
+    : hasStrongApprovedMemory
+      ? 'high'
+      : hasApprovedMemory
+        ? 'medium'
+        : hasReferenceEvidence
+          ? 'reference'
+          : hasCandidateEvidence
+            ? 'candidate'
+            : undefined;
+  const counts = selectedEvidence.reduce<Record<string, number>>((acc, item) => {
+    const kind = typeof item.kind === 'string' ? item.kind : 'unknown';
+    acc[kind] = (acc[kind] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  return {
+    ragTrustLevel,
+    ragEvidenceSummary: Object.entries(counts).map(([kind, count]) => `${kind}:${count}`).join(' | ') || undefined,
+    evidenceWarnings,
+    rerankUsed: typeof record.rerankUsed === 'boolean' ? record.rerankUsed : undefined,
+    retrievalVersion:
+      typeof record.retrievalTrace?.retrievalVersion === 'string'
+        ? record.retrievalTrace.retrievalVersion
+        : undefined,
+  };
+}
+
+function isStrongApprovedMemoryEvidence(item: {
+  kind?: unknown;
+  distance?: unknown;
+  fusionScore?: unknown;
+  lexicalOverlap?: unknown;
+}): boolean {
+  if (item.kind !== 'approved_memory') return false;
+  const distance = asNumber(item.distance);
+  const fusionScore = asNumber(item.fusionScore);
+  const lexicalOverlap = asNumber(item.lexicalOverlap);
+  if (distance !== null && distance <= 0.08) return true;
+  return (
+    fusionScore !== null &&
+    lexicalOverlap !== null &&
+    fusionScore >= 0.78 &&
+    lexicalOverlap >= 0.55
+  );
+}
+
+function asNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+export function isCandidateScoreStale(
+  candidate: CandidateScore | null | undefined,
+  freshness: EvaluationFreshnessContext | null
+): boolean {
+  if (!candidate) return false;
+  if (!candidate.evaluationVersion || candidate.evaluationVersion !== EVALUATION_VERSION) return true;
+  if (!freshness) return false;
+  if (!candidate.promptHash || candidate.promptHash !== freshness.promptHash) return true;
+  if (!candidate.modelName || candidate.modelName !== freshness.modelName) return true;
+  return false;
+}

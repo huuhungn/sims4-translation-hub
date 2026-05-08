@@ -112,10 +112,9 @@ async function parseMultipartUpload(request: Request) {
     }
   } else if (
     normalizedName.endsWith('.csv') ||
-    normalizedName.endsWith('.xls') ||
     normalizedName.endsWith('.xlsx')
   ) {
-    const sheet = parseTabularArrayBuffer({
+    const sheet = await parseTabularArrayBuffer({
       buffer: await file.arrayBuffer(),
       filename: file.name,
     });
@@ -147,7 +146,7 @@ async function parseMultipartUpload(request: Request) {
 
     payload = buildDictionaryPayloadFromRows(sheet.rows, mapping);
   } else {
-    throw new ValidationError('Unsupported file type. Use .json, .csv, .xls, or .xlsx.');
+    throw new ValidationError('Unsupported file type. Use .json, .csv, or .xlsx. Legacy .xls is not supported.');
   }
 
   return {

@@ -1,12 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { formatErrorResponse } from '@/lib/errors';
+import { fail, ok } from '@/lib/api-response';
 import { approveTranslationSuggestion } from '@/services/translation-suggestions.service';
+import { getWorkspaceStringById } from '@/services/workspace.service';
 
 export const dynamic = 'force-dynamic';
 
 const paramsSchema = z.object({
-  id: z.coerce.number().int().positive(),
+  id: z.coerce.number().int(),
 });
 
 function getEditorId(request: NextRequest): string {
@@ -23,10 +24,12 @@ export async function POST(
       suggestionId: params.id,
       approvedBy: getEditorId(request),
     });
+    const workspaceRow = await getWorkspaceStringById(`target:${result.translationId}`, {
+      editorId: getEditorId(request),
+    });
 
-    return NextResponse.json({ success: true, data: result });
+    return ok({ ...result, workspaceRow });
   } catch (error) {
-    const formatted = formatErrorResponse(error);
-    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+    return fail(error);
   }
 }

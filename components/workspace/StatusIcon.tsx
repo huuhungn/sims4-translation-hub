@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Clock3, PencilLine, Sparkles, XCircle } from
 import type { ComponentType } from 'react';
 import type { TranslationStatus } from '@/types';
 
-type WorkspaceLikeStatus = TranslationStatus | 'ai_suggested';
+type WorkspaceLikeStatus = TranslationStatus | 'ai_suggested' | 'not_translated' | 'draft';
 
 type StatusIconProps = {
   status: WorkspaceLikeStatus;
@@ -19,16 +19,16 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
   if (status === 'approved') {
     return {
       icon: CheckCircle2,
-      className: 'text-emerald-300',
+      className: 'text-emerald-700',
       label: 'Approved',
     };
   }
 
-  if (status === 'human_edited') {
+  if (status === 'draft' || status === 'human_edited') {
     return {
       icon: PencilLine,
-      className: 'text-blue-300',
-      label: 'Human Edited',
+      className: 'text-amber-800',
+      label: 'Draft',
     };
   }
 
@@ -43,7 +43,7 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
   if (status === 'rejected') {
     return {
       icon: XCircle,
-      className: 'text-rose-300',
+      className: 'text-rose-700',
       label: 'Rejected',
     };
   }
@@ -51,14 +51,14 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
   if (status === 'needs_review') {
     return {
       icon: AlertCircle,
-      className: 'text-amber-300',
+      className: 'text-amber-800',
       label: 'Needs Review',
     };
   }
 
   return {
     icon: Clock3,
-    className: 'text-zinc-400',
+    className: 'text-muted-foreground',
     label: 'Pending',
   };
 }
@@ -70,7 +70,7 @@ export function StatusIcon(props: StatusIconProps) {
 
   return (
     <span
-      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/70 ${meta.className} ${className ?? ''}`}
+      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-secondary/70 ${meta.className} ${className ?? ''}`}
       title={meta.label}
       aria-label={meta.label}
     >

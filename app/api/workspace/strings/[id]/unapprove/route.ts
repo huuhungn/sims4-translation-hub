@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { unapproveWorkspaceString } from '@/services/workspace.service';
-import { formatErrorResponse } from '@/lib/errors';
+import { getWorkspaceStringById, unapproveWorkspaceString } from '@/services/workspace.service';
+import { fail, ok } from '@/lib/api-response';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +20,11 @@ export async function POST(
   try {
     const params = paramsSchema.parse(await context.params);
     const updated = await unapproveWorkspaceString(params.id, getEditorId(request));
-    return NextResponse.json({ success: true, data: updated });
+    const workspaceRow = await getWorkspaceStringById(`target:${updated.id}`, {
+      editorId: getEditorId(request),
+    });
+    return ok({ ...updated, workspaceRow });
   } catch (error) {
-    const formatted = formatErrorResponse(error);
-    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+    return fail(error);
   }
 }

@@ -5,6 +5,7 @@ import { BookOpen, Loader2, PencilLine, Plus, ShieldCheck, Trash2, X } from 'luc
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminPagination } from '@/components/admin/AdminPagination';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
@@ -195,18 +196,18 @@ export default function GlossaryPage() {
     {
       key: 'english',
       header: 'English',
-      render: (entry) => <span className="font-semibold text-zinc-100">{entry.englishTerm}</span>,
+      render: (entry) => <span className="font-semibold text-foreground">{entry.englishTerm}</span>,
     },
     {
       key: 'vietnamese',
       header: 'Vietnamese',
-      render: (entry) => <span className="text-emerald-200">{entry.vietnameseTerm}</span>,
+      render: (entry) => <span className="text-emerald-700">{entry.vietnameseTerm}</span>,
     },
     {
       key: 'rules',
       header: 'Rules',
       className: 'max-w-[320px] px-5 py-4',
-      render: (entry) => entry.rulesContext || <span className="text-zinc-600">No extra rules</span>,
+      render: (entry) => entry.rulesContext || <span className="text-muted-foreground">No extra rules</span>,
     },
     {
       key: 'lock',
@@ -216,8 +217,8 @@ export default function GlossaryPage() {
           className={cn(
             'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
             entry.isLocked
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border-zinc-700 bg-zinc-800 text-zinc-400'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+              : 'border-border bg-muted text-muted-foreground'
           )}
         >
           {entry.isLocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
@@ -228,7 +229,7 @@ export default function GlossaryPage() {
     {
       key: 'updated',
       header: 'Updated',
-      render: (entry) => <span className="text-xs text-zinc-500">{new Date(entry.updatedAt).toLocaleString()}</span>,
+      render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString()}</span>,
     },
     {
       key: 'actions',
@@ -238,7 +239,7 @@ export default function GlossaryPage() {
           <button
             type="button"
             onClick={() => openEditModal(entry)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-950"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground/80 transition hover:bg-background"
           >
             <PencilLine className="h-3.5 w-3.5" />
             Edit
@@ -246,7 +247,7 @@ export default function GlossaryPage() {
           <button
             type="button"
             onClick={() => setDeletingId(entry.id)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/10"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -280,7 +281,7 @@ export default function GlossaryPage() {
                   setLockedFilter(event.target.value as typeof lockedFilter);
                   setPage(1);
                 }}
-                className="min-h-12 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold text-zinc-100"
+                className="min-h-12 rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground"
               >
                 <option value="all">All terms</option>
                 <option value="locked">Locked only</option>
@@ -289,7 +290,7 @@ export default function GlossaryPage() {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-100"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-700"
               >
                 <Plus className="h-4 w-4" />
                 Quick Add
@@ -298,13 +299,21 @@ export default function GlossaryPage() {
           }
         />
 
+        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-5 py-4 text-sm leading-6 text-emerald-700">
+          Locked terms are prompt constraints: they are injected into evaluation and generation prompts, so locked glossary edits can change recommendations and auto-approve behavior.
+        </div>
+
+        <AdminInfoCallout title="Lock states and bulk seeding" tone="slate">
+          Locked terms are treated as canonical terminology. Use Prompt Settings to seed the recommended Sims baseline in bulk; this table is for precise search, edit, lock/unlock, and delete review of individual terms.
+        </AdminInfoCallout>
+
         {message ? (
           <div
             className={cn(
               'rounded-2xl border px-4 py-3 text-sm',
               message.type === 'success'
-                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-                : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+                : 'border-rose-500/30 bg-rose-500/10 text-rose-700'
             )}
           >
             {message.text}
@@ -314,7 +323,7 @@ export default function GlossaryPage() {
         <WorkspaceConfirmDialog
           isOpen={deletingId !== null}
           title="Delete glossary term?"
-          description="This will permanently remove the selected glossary term."
+          description="This will permanently remove the selected glossary term. If it is locked, future AI prompts will no longer receive that terminology constraint."
           confirmLabel="Delete Term"
           confirming={false}
           tone="danger"
@@ -323,61 +332,61 @@ export default function GlossaryPage() {
         />
 
         {modalOpen ? (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 px-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/40">
-              <div className="border-b border-zinc-800 px-5 py-4">
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/45 px-4">
+            <div className="w-full max-w-2xl rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
+              <div className="border-b border-border px-5 py-4">
+                <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                   {editingId ? 'Edit Term' : 'New Term'}
                 </div>
-                <div className="mt-1 text-lg font-bold text-white">
+                <div className="mt-1 text-lg font-bold text-foreground">
                   {editingId ? 'Update terminology guidance' : 'Create a new glossary term'}
                 </div>
               </div>
               <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4 px-5 py-5">
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">English Term</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">English Term</span>
                     <input
                       value={form.englishTerm}
                       onChange={(event) => setForm((current) => ({ ...current, englishTerm: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100"
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Vietnamese Term</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Vietnamese Term</span>
                     <input
                       value={form.vietnameseTerm}
                       onChange={(event) => setForm((current) => ({ ...current, vietnameseTerm: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100"
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                     />
                   </label>
                 </div>
                 <label className="space-y-2 block">
-                  <span className="text-xs font-bold uppercase tracking-wide text-zinc-500">Rules / Context</span>
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Rules / Context</span>
                   <textarea
                     value={form.rulesContext}
                     onChange={(event) => setForm((current) => ({ ...current, rulesContext: event.target.value }))}
-                    className="min-h-[180px] w-full rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-100"
+                    className="min-h-[180px] w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                   />
                 </label>
-                <label className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm text-zinc-200">
+                <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
                   <input
                     type="checkbox"
                     checked={form.isLocked}
                     onChange={(event) => setForm((current) => ({ ...current, isLocked: event.target.checked }))}
-                    className="h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-emerald-400"
+                    className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
                   />
                   Lock this term for prompt injection
                 </label>
                 <div className="flex justify-end gap-3">
-                  <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-zinc-300">
+                  <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70">
                     <X className="mr-2 inline h-4 w-4" />
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={saving}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-zinc-950 disabled:opacity-50"
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-emerald-950 disabled:opacity-50"
                   >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <PencilLine className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                     {editingId ? 'Update Term' : 'Create Term'}

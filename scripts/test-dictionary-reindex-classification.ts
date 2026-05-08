@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+
+process.env.SKIP_ENV_VALIDATION = '1';
+
+async function main() {
+  const {
+    buildDictionaryEmbeddingAttempts,
+    buildDictionaryEmbeddingInput,
+    classifyDictionaryReferenceIndexError,
+    DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+    validateDictionaryEmbeddingVector,
+  } = await import('../services/dictionary-reference-memory.service');
+  const { EMBEDDING_VECTOR_DIMENSIONS } = await import('../lib/embedding-config');
+
+  const nan = classifyDictionaryReferenceIndexError(
+    new Error('Failed to embed text with Ollama: {"error":"failed to encode response: json: unsupported value: NaN"}')
+  );
+  assert.equal(nan.code, 'embedding_non_finite');
+  assert.equal(nan.retryable, false);
+  assert.equal(nan.infrastructure, false);
+
+  const nanAfterFallback = classifyDictionaryReferenceIndexError(
+    new Error('Dictionary embedding failed after full, source_only, raw_preserve, sentence_anchor, compact, keyword_anchor input fallback attempts. Last error: Failed to embed text with Ollama: {"error":"failed to encode response: json: unsupported value: NaN"}')
+  );
+  assert.equal(nanAfterFallback.code, 'embedding_non_finite');
+  assert.equal(nanAfterFallback.retryable, false);
+  assert.equal(nanAfterFallback.infrastructure, false);
+
+  const nanAfterEndpointFallback = classifyDictionaryReferenceIndexError(
+    new Error('Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. Primary error: Failed to embed text with Ollama: {"error":"failed to encode response: json: unsupported value: NaN"}. Last error: Failed to embed text with Ollama legacy endpoint: 404 page not found')
+  );
+  assert.equal(nanAfterEndpointFallback.code, 'embedding_non_finite');
+  assert.equal(nanAfterEndpointFallback.retryable, false);
+  assert.equal(nanAfterEndpointFallback.infrastructure, false);
+
+  const lowInformation = classifyDictionaryReferenceIndexError(
+    new Error('Skipped low-information dictionary reference before embedding.')
+  );
+  assert.equal(lowInformation.code, 'skipped_low_information');
+  assert.equal(lowInformation.retryable, false);
+  assert.equal(lowInformation.infrastructure, false);
+
+  const fetchFailed = classifyDictionaryReferenceIndexError(new Error('fetch failed'));
+  assert.equal(fetchFailed.code, 'embedding_provider_unavailable');
+  assert.equal(fetchFailed.retryable, true);
+  assert.equal(fetchFailed.infrastructure, true);
+
+  const database = classifyDictionaryReferenceIndexError(new Error('postgres relation does not exist'));
+  assert.equal(database.code, 'database_error');
+  assert.equal(database.retryable, true);
+  assert.equal(database.infrastructure, true);
+
+  const raw = 'He   lloo!';
+  const input = buildDictionaryEmbeddingInput({ value: raw, pack: 'BASE_GAME', lang: 'English' });
+  assert.equal(input.rawText, raw);
+  assert.match(input.embeddingText, /He lloo!/);
+  assert.doesNotMatch(input.embeddingText, /Helloo!/);
+  assert.equal(input.embeddingInputVersion, DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION);
+  assert.equal(input.lowInformation, false);
+  assert.equal(DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION, 'dictionary-embedding-text-hygiene-v8-qwen3-4096');
+
+  assert.doesNotThrow(() =>
+    validateDictionaryEmbeddingVector('valid-qwen3-vector', Array.from({ length: EMBEDDING_VECTOR_DIMENSIONS }, () => 0))
+  );
+  assert.throws(
+    () => validateDictionaryEmbeddingVector('old-bge-vector', Array.from({ length: 1024 }, () => 0)),
+    /expected 4096/
+  );
+  assert.throws(
+    () => validateDictionaryEmbeddingVector('nan-qwen3-vector', Array.from({ length: EMBEDDING_VECTOR_DIMENSIONS }, (_, index) => index === 7 ? Number.NaN : 0)),
+    /non-finite/
+  );
+
+  const formatted = buildDictionaryEmbeddingInput({
+    value: '<b>{0.String}</b> [Not a token phrase] [SIM_FIRST_NAME]',
+    pack: 'EP01',
+    lang: 'English',
+  });
+  assert.equal(formatted.rawText, '<b>{0.String}</b> [Not a token phrase] [SIM_FIRST_NAME]');
+  assert.match(formatted.embeddingText, /SIM_TAG/);
+  assert.match(formatted.embeddingText, /SIM_PLACEHOLDER/);
+  assert.match(formatted.embeddingText, /Not a token phrase/);
+  assert.match(formatted.embeddingText, /SIM_TOKEN/);
+
+  const lowInfo = buildDictionaryEmbeddingInput({ value: '<b>{0.String}</b> [SIM_FIRST_NAME]', pack: 'BASE_GAME', lang: 'English' });
+  assert.equal(lowInfo.lowInformation, true);
+
+  const problematicLongText = buildDictionaryEmbeddingInput({
+    value:
+      "On the <b>My Bio</b> page you will see information about your Sim. Included is their <b>Sexual Orientation</b> and options for selecting which age group of Sims they are looking to meet. You will be able to select two traits from your Sim to highlight to other Sims and take a selfie that shows off your Sim. Selfies are a great way to display some personality for your Sim, but you might need to work on your <b>Photography Skill</b> if your pictures aren't turning out good.",
+    pack: 'EP16',
+    lang: 'English',
+  });
+  const attempts = buildDictionaryEmbeddingAttempts(problematicLongText);
+  assert.deepEqual(
+    attempts.map((attempt) => attempt.label),
+    ['full', 'source_only', 'raw_preserve', 'sentence_anchor', 'compact', 'keyword_anchor', 'semantic_anchor']
+  );
+  const sentenceAnchor = attempts.find((attempt) => attempt.label === 'sentence_anchor');
+  const keywordAnchor = attempts.find((attempt) => attempt.label === 'keyword_anchor');
+  assert.ok(sentenceAnchor);
+  assert.ok(keywordAnchor);
+  assert.ok(sentenceAnchor.text.length <= 260);
+  assert.match(keywordAnchor.text, /Sexual|Orientation|Photography/);
+
+  const spongeBobText = buildDictionaryEmbeddingInput({
+    value:
+      "Perfect for storing treasures or bedtime essentials, this nightstand features eye-catching patterns reminiscent of the lively sea life in Bikini Bottom. Whether it's a place for jellyfishing gear or a cozy spot for a bedtime story, this nightstand is ready to bring a splash of joy and imagination to your little one's space.",
+    pack: 'SP70',
+    lang: 'English',
+  });
+  const spongeBobSemanticAnchor = buildDictionaryEmbeddingAttempts(spongeBobText).find((attempt) => attempt.label === 'semantic_anchor');
+  assert.ok(spongeBobSemanticAnchor);
+  assert.doesNotMatch(spongeBobSemanticAnchor.text, /\bPerfect\b/i);
+  assert.match(spongeBobSemanticAnchor.text, /nightstand|Bikini|jellyfishing/);
+
+  console.log('dictionary reindex classification tests passed');
+}
+
+void main();

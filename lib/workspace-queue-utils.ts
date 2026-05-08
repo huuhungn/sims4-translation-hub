@@ -5,8 +5,50 @@ type QueueJobLike = {
   getState?: () => Promise<string>;
 };
 
-const EVALUATION_JOB_ID_PATTERN = /^eval:translation:(\d+)$/;
-const BATCH_JOB_ID_PATTERN = /^batch-translate:chunk:/;
+export type WorkspaceQueueTaskKind = 'generation' | 'evaluation' | 'batch_translate';
+
+const EVALUATION_JOB_ID_PATTERN = /^(?:eval:translation:|eval-translation-)(\d+)$/;
+const WORKSPACE_AI_JOB_ID_PATTERN = /^(?:workspace-ai:suggestion:|workspace-ai-suggestion-)(\d+)$/;
+const BATCH_JOB_ID_PATTERN = /^(?:batch-translate:chunk:|batch-translate-chunk-)/;
+
+export function getEvaluationJobId(translationId: number): string {
+  return `eval-translation-${translationId}`;
+}
+
+export function getWorkspaceAiSuggestionJobId(suggestionId: number): string {
+  return `workspace-ai-suggestion-${suggestionId}`;
+}
+
+export function getBatchTranslateJobId(index: number, translationIds: number[]): string {
+  return `batch-translate-chunk-${Date.now()}-${index}-${translationIds.join('-')}`;
+}
+
+export function getWorkspaceQueueTaskKind(job: QueueJobLike): WorkspaceQueueTaskKind | null {
+  const rawJobId = typeof job.id === 'string' ? job.id : String(job.id ?? '');
+  const payload = job.data && typeof job.data === 'object' ? (job.data as Record<string, unknown>) : null;
+
+  if (EVALUATION_JOB_ID_PATTERN.test(rawJobId)) return 'evaluation';
+  if (WORKSPACE_AI_JOB_ID_PATTERN.test(rawJobId) || typeof payload?.suggestionId === 'number') return 'generation';
+  if (BATCH_JOB_ID_PATTERN.test(rawJobId) || Array.isArray(payload?.translationIds)) return 'batch_translate';
+
+  return null;
+}
+
+export function getWorkspaceAiSuggestionIdFromJob(job: QueueJobLike): number | null {
+  const rawJobId = typeof job.id === 'string' ? job.id : String(job.id ?? '');
+  const payload = job.data && typeof job.data === 'object' ? (job.data as Record<string, unknown>) : null;
+  const payloadSuggestionId = Number(payload?.suggestionId);
+
+  if (Number.isInteger(payloadSuggestionId) && payloadSuggestionId > 0) {
+    return payloadSuggestionId;
+  }
+
+  const jobIdMatch = rawJobId.match(WORKSPACE_AI_JOB_ID_PATTERN);
+  if (!jobIdMatch) return null;
+
+  const parsed = Number.parseInt(jobIdMatch[1], 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 export function collectTranslationIdsFromJob(job: QueueJobLike): number[] {
   const payload = job.data && typeof job.data === 'object' ? (job.data as Record<string, unknown>) : null;
@@ -40,6 +82,7 @@ export function isWorkspaceQueueJob(job: QueueJobLike): boolean {
 
   return (
     EVALUATION_JOB_ID_PATTERN.test(rawJobId) ||
+    WORKSPACE_AI_JOB_ID_PATTERN.test(rawJobId) ||
     BATCH_JOB_ID_PATTERN.test(rawJobId) ||
     typeof payload?.translationId === 'number' ||
     Array.isArray(payload?.translationIds)

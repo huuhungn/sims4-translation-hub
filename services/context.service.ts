@@ -2,10 +2,9 @@ import { db } from '@/db';
 import { translationContexts } from '@/db/schema';
 import { env } from '@/lib/env';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
-import { verifyModelExists } from './ollama.service';
-import { OllamaEmbeddings } from '@langchain/ollama';
 import { sql, eq } from 'drizzle-orm';
-import { DatabaseError } from '@/lib/errors';
+import { DatabaseError, OllamaError } from '@/lib/errors';
+import { createOllamaFetch } from './ollama.service';
 
 /**
  * Generates embeddings for the provided text and saves it to the database
@@ -24,8 +23,7 @@ export async function saveTranslationContext(
 
   if (existing.length > 0) return;
 
-  const embeddings = await getEmbeddingsModel();
-  const queryVector = await embeddings.embedQuery(englishText);
+  const queryVector = await embedTextWithOllama(englishText);
 
   await db.insert(translationContexts).values({
     instanceId,
@@ -35,18 +33,125 @@ export async function saveTranslationContext(
   });
 }
 
-/**
- * Creates and returns a configured LangChain OllamaEmbeddings instance.
- * Ensures the embedding model exists locally.
- */
-export async function getEmbeddingsModel(): Promise<OllamaEmbeddings> {
-  await verifyModelExists(env.OLLAMA_EMBED_MODEL);
+export async function embedTextWithOllama(
+  text: string,
+  timeoutMs = env.OLLAMA_TIMEOUT_MS,
+  options: { signal?: AbortSignal } = {}
+): Promise<number[]> {
+  try {
+    return await embedTextWithOllamaEmbedEndpoint(text, timeoutMs, options);
+  } catch (error) {
+    if (!isOllamaNonFiniteEmbeddingError(error)) {
+      throw error;
+    }
 
-  return new OllamaEmbeddings({
-    baseUrl: env.OLLAMA_BASE_URL,
-    model: env.OLLAMA_EMBED_MODEL,
-    maxRetries: 2,
+    try {
+      return await embedTextWithOllamaLegacyEmbeddingsEndpoint(text, timeoutMs, options);
+    } catch (fallbackError) {
+      throw new OllamaError(
+        `Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. ` +
+          `Primary error: ${getErrorMessage(error)}. Last error: ${getErrorMessage(fallbackError)}`,
+        fallbackError
+      );
+    }
+  }
+}
+
+async function embedTextWithOllamaEmbedEndpoint(
+  text: string,
+  timeoutMs = env.OLLAMA_TIMEOUT_MS,
+  options: { signal?: AbortSignal } = {}
+): Promise<number[]> {
+  const ollamaFetch = createOllamaFetch(timeoutMs);
+  const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/embed`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal: options.signal,
+    body: JSON.stringify({
+      model: env.OLLAMA_EMBED_MODEL,
+      input: text,
+      keep_alive: env.OLLAMA_EMBED_KEEP_ALIVE,
+    }),
   });
+
+  if (!response.ok) {
+    const message = await response.text().catch(() => response.statusText);
+    throw new OllamaError(`Failed to embed text with Ollama: ${message}`);
+  }
+
+  const data = await response.json() as {
+    embeddings?: unknown;
+    embedding?: unknown;
+  };
+  const embedding = Array.isArray(data.embeddings) ? data.embeddings[0] : data.embedding;
+
+  if (!Array.isArray(embedding)) {
+    throw new OllamaError('Ollama embedding response did not contain an embedding vector.');
+  }
+
+  const vector = embedding.map((value) => Number(value));
+  const invalidIndex = vector.findIndex((value) => !Number.isFinite(value));
+  if (invalidIndex >= 0) {
+    throw new OllamaError(`Ollama embedding response contains a non-finite value at index ${invalidIndex}.`);
+  }
+
+  return vector;
+}
+
+async function embedTextWithOllamaLegacyEmbeddingsEndpoint(
+  text: string,
+  timeoutMs = env.OLLAMA_TIMEOUT_MS,
+  options: { signal?: AbortSignal } = {}
+): Promise<number[]> {
+  const ollamaFetch = createOllamaFetch(timeoutMs);
+  const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/embeddings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal: options.signal,
+    body: JSON.stringify({
+      model: env.OLLAMA_EMBED_MODEL,
+      prompt: text,
+      keep_alive: env.OLLAMA_EMBED_KEEP_ALIVE,
+    }),
+  });
+
+  if (!response.ok) {
+    const message = await response.text().catch(() => response.statusText);
+    throw new OllamaError(`Failed to embed text with Ollama legacy endpoint: ${message}`);
+  }
+
+  const data = await response.json() as {
+    embedding?: unknown;
+  };
+  const embedding = data.embedding;
+
+  if (!Array.isArray(embedding)) {
+    throw new OllamaError('Ollama legacy embedding response did not contain an embedding vector.');
+  }
+
+  const vector = embedding.map((value) => Number(value));
+  const invalidIndex = vector.findIndex((value) => !Number.isFinite(value));
+  if (invalidIndex >= 0) {
+    throw new OllamaError(`Ollama legacy embedding response contains a non-finite value at index ${invalidIndex}.`);
+  }
+
+  return vector;
+}
+
+function isOllamaNonFiniteEmbeddingError(error: unknown): boolean {
+  return /unsupported value:\s*NaN|non-finite value|contains NaN|contains a non-finite value/i.test(getErrorMessage(error));
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return String(error);
 }
 
 export interface ContextResult {
@@ -67,8 +172,7 @@ export async function getTranslationContext(
   limit: number = 3
 ): Promise<ContextResult[]> {
   try {
-    const embeddings = await getEmbeddingsModel();
-    const queryVector = await embeddings.embedQuery(englishText);
+    const queryVector = await embedTextWithOllama(englishText);
     
     // Format vector for postgres driver: '[1.1, 2.2, ...]'
     const vectorString = `[${queryVector.join(',')}]`;
@@ -79,10 +183,10 @@ export async function getTranslationContext(
       .select({
         englishText: translationContexts.englishText,
         // Drizzle trick for distance: sql\`${column} <=> ${vectorString}\`
-        distance: sql<number>`${translationContexts.embedding} <=> ${vectorString}::vector(1024)`,
+        distance: sql<number>`${translationContexts.embedding} <=> ${vectorString}::vector(4096)`,
       })
       .from(translationContexts)
-      .orderBy(sql`${translationContexts.embedding} <=> ${vectorString}::vector(1024)`)
+      .orderBy(sql`${translationContexts.embedding} <=> ${vectorString}::vector(4096)`)
       .limit(limit);
 
     return results.filter((result) => isRelevantVectorDistance(result.distance));

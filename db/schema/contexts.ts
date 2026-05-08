@@ -6,7 +6,7 @@ import {
   jsonb,
   index,
 } from 'drizzle-orm/pg-core';
-import { vector1024 } from './vectorType';
+import { vector4096 } from './vectorType';
 
 /**
  * Translation context table with pgvector embeddings.
@@ -27,8 +27,8 @@ export const translationContexts = pgTable(
     /** The English source text that was embedded */
     englishText: text('english_text').notNull(),
 
-    /** bge-m3 embedding vector (1024 dimensions) */
-    embedding: vector1024('embedding'),
+    /** Active Ollama embedding vector */
+    embedding: vector4096('embedding'),
 
     /** Flexible metadata (game pack, category, etc.) */
     metadata: jsonb('metadata').$type<Record<string, unknown>>(),

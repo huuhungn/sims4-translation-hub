@@ -7,19 +7,19 @@ export function AdminSearchInput(props: {
   className?: string;
 }) {
   return (
-    <label className={props.className ?? 'flex min-w-[320px] items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-300'}>
-      <Search className="h-4 w-4 text-zinc-500" />
+    <label className={props.className ?? 'flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground'}>
+      <Search className="h-4 w-4 text-muted-foreground" />
       <input
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
         placeholder={props.placeholder}
-        className="w-full bg-transparent text-sm font-semibold text-zinc-100 outline-none placeholder:text-zinc-600"
+        className="w-full bg-transparent text-sm font-semibold text-foreground outline-none placeholder:text-muted-foreground"
       />
       {props.value ? (
         <button
           type="button"
           onClick={() => props.onChange('')}
-          className="cursor-pointer rounded-lg p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+          className="cursor-pointer rounded-lg p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           aria-label="Clear search"
         >
           <X className="h-4 w-4" />

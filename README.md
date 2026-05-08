@@ -3,7 +3,7 @@
 A monolithic Next.js application that orchestrates AI translation, evaluation, and Human-in-the-Loop (HITL) review for The Sims 4 localization.
 
 ## Features
-- **Vector Data Ingestion:** Generates and stores semantic embeddings using `bge-m3`.
+- **Vector Data Ingestion:** Generates and stores semantic embeddings using `qwen3-embedding:8b`.
 - **AI Evaluation & Fallback:** Evaluates Vietnamese translation candidates or translates missing text using `gemma4:latest`.
 - **Background Jobs:** Utilizes BullMQ for concurrent background processing.
 - **HITL Dashboard:** A Next.js App Router-based UI for reviewing AI translations and fine-tuning prompts.
@@ -16,7 +16,7 @@ A monolithic Next.js application that orchestrates AI translation, evaluation, a
 - Ollama installed locally with the required models:
   ```bash
   ollama pull gemma4:latest
-  ollama pull bge-m3:latest
+  ollama pull qwen3-embedding:8b
   ```
 
 ### 2. Environment Setup
@@ -33,8 +33,12 @@ REDIS_URL=redis://localhost:6379
 # Ollama LLM Service
 OLLAMA_BASE_URL=http://host.docker.internal:11434
 OLLAMA_CHAT_MODEL=gemma4:latest
-OLLAMA_EMBED_MODEL=bge-m3:latest
+OLLAMA_EMBED_MODEL=qwen3-embedding:8b
+OLLAMA_EMBED_KEEP_ALIVE=30m
 OLLAMA_TIMEOUT_MS=120000
+DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS=30000
+DICTIONARY_REFERENCE_JOB_LOCK_DURATION_MS=180000
+DICTIONARY_REFERENCE_STALLED_INTERVAL_MS=60000
 
 # AI Evaluation Settings
 AI_CONFIDENCE_THRESHOLD=7

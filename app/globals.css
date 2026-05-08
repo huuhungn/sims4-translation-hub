@@ -1,26 +1,179 @@
 @import "tailwindcss";
 
+/*
+ * Sims-inspired single theme.
+ * Fixed light operational palette: soft sky/mint surfaces, Sims-blue primary,
+ * plumbob-green accent, amber warnings, and rose danger.
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surface */
+  --background: 244 250 249;       /* #F4FAF9 */
+  --foreground: 23 34 49;          /* #172231 */
+  --card: 255 255 255;             /* #FFFFFF */
+  --card-foreground: 23 34 49;
+  --popover: 255 255 255;
+  --popover-foreground: 23 34 49;
+
+  /* Muted */
+  --muted: 226 242 241;            /* #E2F2F1 */
+  --muted-foreground: 82 99 117;   /* #526375 */
+
+  /* Border & Input */
+  --border: 188 218 224;           /* #BCDAE0 */
+  --input: 188 218 224;
+  --ring: 47 125 225;              /* Sims-blue */
+
+  /* Primary */
+  --primary: 47 125 225;           /* #2F7DE1 */
+  --primary-foreground: 255 255 255;
+
+  /* Secondary */
+  --secondary: 231 247 246;        /* #E7F7F6 */
+  --secondary-foreground: 20 78 91;
+
+  /* Destructive */
+  --destructive: 214 69 91;        /* #D6455B */
+  --destructive-foreground: 255 255 255;
+
+  /* Accent */
+  --accent: 214 245 236;           /* #D6F5EC */
+  --accent-foreground: 17 93 85;
+
+  /* Sims-inspired brand anchors */
+  --sims-sky: 47 125 225;
+  --sims-sky-soft: 217 236 255;
+  --sims-plumbob: 22 185 129;
+  --sims-plumbob-soft: 209 250 229;
+  --sims-sun: 244 162 97;
+
+  /* Semantic Status Colors */
+  --blue-badge: 47 125 225 / 0.12;
+  --blue-badge-foreground: 29 91 183;
+  --blue-badge-border: 47 125 225 / 0.28;
+
+  --emerald-badge: 22 185 129 / 0.14;
+  --emerald-badge-foreground: 4 120 87;
+  --emerald-badge-border: 22 185 129 / 0.30;
+
+  --amber-badge: 245 158 11 / 0.16;
+  --amber-badge-foreground: 146 64 14;
+  --amber-badge-border: 245 158 11 / 0.34;
+
+  --rose-badge: 214 69 91 / 0.13;
+  --rose-badge-foreground: 190 18 60;
+  --rose-badge-border: 214 69 91 / 0.30;
+
+  --slate-badge: 82 99 117 / 0.12;
+  --slate-badge-foreground: 51 65 85;
+  --slate-badge-border: 82 99 117 / 0.24;
+
+  --indigo-badge: 79 70 229 / 0.12;
+  --indigo-badge-foreground: 67 56 202;
+  --indigo-badge-border: 79 70 229 / 0.25;
+
+  --fuchsia-badge: 192 38 211 / 0.12;
+  --fuchsia-badge-foreground: 162 28 175;
+  --fuchsia-badge-border: 192 38 211 / 0.25;
+
+  --teal-badge: 13 148 136 / 0.13;
+  --teal-badge-foreground: 15 118 110;
+  --teal-badge-border: 13 148 136 / 0.28;
+
+  /* Misc */
+  --radius: 0.75rem;
+  --sidebar: 18 67 79;             /* #12434F */
+  --sidebar-foreground: 229 249 247;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: rgb(var(--background));
+  --color-foreground: rgb(var(--foreground));
+  --color-card: rgb(var(--card));
+  --color-card-foreground: rgb(var(--card-foreground));
+  --color-popover: rgb(var(--popover));
+  --color-popover-foreground: rgb(var(--popover-foreground));
+  --color-muted: rgb(var(--muted));
+  --color-muted-foreground: rgb(var(--muted-foreground));
+  --color-border: rgb(var(--border));
+  --color-input: rgb(var(--input));
+  --color-ring: rgb(var(--ring));
+  --color-primary: rgb(var(--primary));
+  --color-primary-foreground: rgb(var(--primary-foreground));
+  --color-secondary: rgb(var(--secondary));
+  --color-secondary-foreground: rgb(var(--secondary-foreground));
+  --color-destructive: rgb(var(--destructive));
+  --color-destructive-foreground: rgb(var(--destructive-foreground));
+  --color-accent: rgb(var(--accent));
+  --color-accent-foreground: rgb(var(--accent-foreground));
+  --color-sidebar: rgb(var(--sidebar));
+  --color-sidebar-foreground: rgb(var(--sidebar-foreground));
+  --color-sims-sky: rgb(var(--sims-sky));
+  --color-sims-sky-soft: rgb(var(--sims-sky-soft));
+  --color-sims-plumbob: rgb(var(--sims-plumbob));
+  --color-sims-plumbob-soft: rgb(var(--sims-plumbob-soft));
+  --color-sims-sun: rgb(var(--sims-sun));
+
+  --color-badge-blue: rgb(var(--blue-badge));
+  --color-badge-blue-foreground: rgb(var(--blue-badge-foreground));
+  --color-badge-blue-border: rgb(var(--blue-badge-border));
+  --color-badge-emerald: rgb(var(--emerald-badge));
+  --color-badge-emerald-foreground: rgb(var(--emerald-badge-foreground));
+  --color-badge-emerald-border: rgb(var(--emerald-badge-border));
+  --color-badge-amber: rgb(var(--amber-badge));
+  --color-badge-amber-foreground: rgb(var(--amber-badge-foreground));
+  --color-badge-amber-border: rgb(var(--amber-badge-border));
+  --color-badge-rose: rgb(var(--rose-badge));
+  --color-badge-rose-foreground: rgb(var(--rose-badge-foreground));
+  --color-badge-rose-border: rgb(var(--rose-badge-border));
+  --color-badge-slate: rgb(var(--slate-badge));
+  --color-badge-slate-foreground: rgb(var(--slate-badge-foreground));
+  --color-badge-slate-border: rgb(var(--slate-badge-border));
+  --color-badge-indigo: rgb(var(--indigo-badge));
+  --color-badge-indigo-foreground: rgb(var(--indigo-badge-foreground));
+  --color-badge-indigo-border: rgb(var(--indigo-badge-border));
+  --color-badge-fuchsia: rgb(var(--fuchsia-badge));
+  --color-badge-fuchsia-foreground: rgb(var(--fuchsia-badge-foreground));
+  --color-badge-fuchsia-border: rgb(var(--fuchsia-badge-border));
+  --color-badge-teal: rgb(var(--teal-badge));
+  --color-badge-teal-foreground: rgb(var(--teal-badge-foreground));
+  --color-badge-teal-border: rgb(var(--teal-badge-border));
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius: var(--radius);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: rgb(var(--background));
+  color: rgb(var(--foreground));
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--muted-foreground) / 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--muted-foreground) / 0.45);
+}
+
+::selection {
+  background: rgb(var(--sims-sky) / 0.22);
+  color: rgb(var(--foreground));
 }

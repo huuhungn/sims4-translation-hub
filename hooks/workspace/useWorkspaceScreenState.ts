@@ -24,10 +24,13 @@ export function useWorkspaceScreenState(input: {
   syncingWorkspace: boolean;
   listState: WorkspaceListState;
   emptyReason: WorkspaceEmptyReason;
+  hasLoadedWorkspace: boolean;
 }) {
   return useMemo<WorkspaceScreenState>(() => {
+    const hasLoadedWorkspace = input.hasLoadedWorkspace;
+
     if (input.optionsLoading) {
-      return 'options_loading';
+      return hasLoadedWorkspace ? 'ready' : 'loading';
     }
 
     if (input.isEmptyModScope) {
@@ -35,7 +38,7 @@ export function useWorkspaceScreenState(input: {
     }
 
     if (!input.selectedProjectId || !input.selectedFileId) {
-      return 'scope_unresolved';
+      return hasLoadedWorkspace ? 'ready' : 'scope_unresolved';
     }
 
     if (input.syncingWorkspace) {
@@ -43,21 +46,21 @@ export function useWorkspaceScreenState(input: {
     }
 
     if (input.optionsError || input.listError || input.listState.kind === 'error') {
-      return 'error';
+      return hasLoadedWorkspace ? 'ready' : 'error';
     }
 
-    if (input.listState.kind === 'idle' || input.listState.kind === 'loading' || input.listState.kind === 'refetching') {
-      return 'loading';
+    if (input.listState.kind === 'idle' || input.listState.kind === 'loading') {
+      return hasLoadedWorkspace ? 'ready' : 'loading';
     }
 
-    if (input.listState.kind === 'ready') {
+    if (input.listState.kind === 'ready' || input.listState.kind === 'refetching') {
       return 'ready';
     }
 
     if (input.listState.kind === 'empty') {
       switch (input.emptyReason) {
         case 'filtered':
-          return 'empty_filtered';
+          return 'ready';
         case 'unsynced':
           return 'empty_unsynced';
         case 'truly_empty':
@@ -69,6 +72,7 @@ export function useWorkspaceScreenState(input: {
     return 'loading';
   }, [
     input.emptyReason,
+    input.hasLoadedWorkspace,
     input.isEmptyModScope,
     input.listError,
     input.listState.kind,

@@ -7,6 +7,7 @@ type SelectableItem = {
 export function useWorkspaceSelection<T extends SelectableItem>(input: {
   items: T[];
   processingIds: string[];
+  preserveMissingSelectedId?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -27,14 +28,19 @@ export function useWorkspaceSelection<T extends SelectableItem>(input: {
   useEffect(() => {
     if (input.items.length === 0) {
       startTransition(() => {
-        setSelectedId(null);
+        if (!input.preserveMissingSelectedId) {
+          setSelectedId(null);
+        }
         setSelectedIds([]);
         setLastSelectedIndex(0);
       });
       return;
     }
 
-    if (selectedId === null || !input.items.some((item) => item.id === selectedId)) {
+    if (
+      selectedId === null ||
+      (!input.preserveMissingSelectedId && !input.items.some((item) => item.id === selectedId))
+    ) {
       const nextSelected = input.items[0]?.id ?? null;
       const nextSelectedIndex = nextSelected === null ? 0 : input.items.findIndex((item) => item.id === nextSelected);
       startTransition(() => {
@@ -42,7 +48,7 @@ export function useWorkspaceSelection<T extends SelectableItem>(input: {
         setLastSelectedIndex(nextSelectedIndex >= 0 ? nextSelectedIndex : 0);
       });
     }
-  }, [input.items, selectedId]);
+  }, [input.items, input.preserveMissingSelectedId, selectedId]);
 
   useEffect(() => {
     const itemIdSet = new Set(input.items.map((item) => item.id));

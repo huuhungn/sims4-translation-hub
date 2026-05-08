@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, projects, semanticTranslationMemory, translations } from '@/db/schema';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { getSemanticIndexQueue } from '@/lib/queue';
-import { getEmbeddingsModel } from './context.service';
+import { embedTextWithOllama } from './context.service';
+import { getPackDisplayName } from '@/lib/sims-reference';
 import type { ProjectKind, SemanticTranslationMatch, SourceScopeKind } from '@/types';
 
 export interface SemanticMemoryListOptions {
@@ -15,6 +16,7 @@ export interface SemanticMemoryListOptions {
   projectId?: string;
   sourceScopeKind?: SourceScopeKind;
   sourceScopeKey?: string;
+  scopePrefix?: string;
   page?: number;
   pageSize?: number;
   sort?: 'updatedAt' | 'englishText' | 'vietnameseText';
@@ -22,6 +24,22 @@ export interface SemanticMemoryListOptions {
 }
 
 export type SemanticIndexJobAction = 'sync' | 'remove';
+
+export type SemanticScheduleResult =
+  | {
+      status: 'queued';
+      queued: true;
+      translationId: number;
+      action: SemanticIndexJobAction;
+      jobId: string | null;
+    }
+  | {
+      status: 'failed';
+      queued: false;
+      translationId: number;
+      action: SemanticIndexJobAction;
+      error: string;
+    };
 
 function buildSourceHash(input: {
   englishText: string;
@@ -53,27 +71,103 @@ function buildSourceHash(input: {
     .digest('hex');
 }
 
-async function queueSemanticJob(translationId: number, action: SemanticIndexJobAction): Promise<void> {
+async function queueSemanticJob(translationId: number, action: SemanticIndexJobAction): Promise<SemanticScheduleResult> {
   try {
     const semanticIndexQueue = getSemanticIndexQueue();
-    await semanticIndexQueue.add(
+    const job = await semanticIndexQueue.add(
       'semantic-index',
       { translationId, action },
       {
         jobId: `semantic-${action}-${translationId}-${Date.now()}`,
       }
     );
+    const jobId =
+      job && typeof job === 'object' && 'id' in job && job.id !== undefined && job.id !== null
+        ? String(job.id)
+        : null;
+    return { status: 'queued', queued: true, translationId, action, jobId };
   } catch (error) {
     console.error(`[SemanticMemory] Failed to queue ${action} job for translation ${translationId}`, error);
+    return {
+      status: 'failed',
+      queued: false,
+      translationId,
+      action,
+      error: getErrorMessage(error),
+    };
   }
 }
 
-export async function scheduleSemanticSync(translationId: number): Promise<void> {
-  await queueSemanticJob(translationId, 'sync');
+export async function scheduleSemanticSync(translationId: number): Promise<SemanticScheduleResult> {
+  return await queueSemanticJob(translationId, 'sync');
 }
 
-export async function scheduleSemanticRemoval(translationId: number): Promise<void> {
-  await queueSemanticJob(translationId, 'remove');
+export async function scheduleSemanticRemoval(translationId: number): Promise<SemanticScheduleResult> {
+  return await queueSemanticJob(translationId, 'remove');
+}
+
+export async function scheduleSemanticBackfillForApprovedTranslations(input: {
+  limit?: number;
+} = {}): Promise<{
+  requestedLimit: number;
+  foundMissing: number;
+  queuedCount: number;
+  failedCount: number;
+  results: SemanticScheduleResult[];
+}> {
+  const requestedLimit =
+    input.limit && Number.isFinite(input.limit) && input.limit > 0
+      ? Math.min(Math.floor(input.limit), 500)
+      : 100;
+
+  try {
+    const rows = await db
+      .select({ id: translations.id })
+      .from(translations)
+      .leftJoin(
+        semanticTranslationMemory,
+        eq(semanticTranslationMemory.translationId, translations.id)
+      )
+      .where(and(eq(translations.status, 'approved'), isNull(semanticTranslationMemory.id)))
+      .orderBy(asc(translations.id))
+      .limit(requestedLimit);
+
+    const results: SemanticScheduleResult[] = [];
+    for (const row of rows) {
+      results.push(await scheduleSemanticSync(row.id));
+    }
+
+    return {
+      requestedLimit,
+      foundMissing: rows.length,
+      queuedCount: results.filter((result) => result.status === 'queued').length,
+      failedCount: results.filter((result) => result.status === 'failed').length,
+      results,
+    };
+  } catch (error) {
+    throw new DatabaseError('Failed to queue approved semantic memory backfill', error);
+  }
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return String(error);
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
+function scopePrefixWhere(prefix: string) {
+  const pattern = `${escapeLikePattern(prefix.trim())}%`;
+  return or(
+    sql`${projects.name} ILIKE ${pattern} ESCAPE '\\'`,
+    sql`${semanticTranslationMemory.sourceScopeKey} ILIKE ${pattern} ESCAPE '\\'`,
+    sql`${semanticTranslationMemory.sourceLabel} ILIKE ${pattern} ESCAPE '\\'`
+  )!;
 }
 
 export async function removeSemanticMemoryByTranslationId(translationId: number): Promise<void> {
@@ -147,8 +241,8 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
       return { action: 'skipped' };
     }
 
-    const embeddings = await getEmbeddingsModel();
-    const embedding = await embeddings.embedQuery(trimmedEnglish);
+    const packContext = translation.dlcTag && translation.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(translation.dlcTag)}] ` : '';
+    const embedding = await embedTextWithOllama(packContext + trimmedEnglish);
     const now = new Date();
 
     await db
@@ -199,7 +293,7 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
 }
 
 function buildSelect(vectorString: string) {
-  const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(1024)`;
+  const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;
 
   return db
     .select({
@@ -236,10 +330,10 @@ export async function getSemanticTranslationMatches(
   try {
     const limit = Math.max(1, options?.limit ?? 5);
     const candidateLimit = Math.max(limit * 3, limit + 5);
-    const embeddings = await getEmbeddingsModel();
-    const queryVector = await embeddings.embedQuery(englishText);
+    const packContext = options?.dlcTag && options.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(options.dlcTag)}] ` : '';
+    const queryVector = await embedTextWithOllama(packContext + englishText);
     const vectorString = `[${queryVector.join(',')}]`;
-    const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(1024)`;
+    const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;
 
     const baseWhere =
       options?.excludeTranslationId !== undefined
@@ -344,7 +438,8 @@ export async function getSemanticTranslationMatches(
     appendRows(fallbackRows);
     return results;
   } catch (error) {
-    throw new DatabaseError('Failed to retrieve semantic translation matches', error);
+    console.warn('[SemanticMemory] Failed to retrieve semantic matches (Ollama down or DB error). Returning empty context.', error instanceof Error ? error.message : String(error));
+    return [];
   }
 }
 
@@ -433,6 +528,10 @@ export async function listSemanticMemoryRecords(options: SemanticMemoryListOptio
       whereClauses.push(eq(semanticTranslationMemory.sourceScopeKey, options.sourceScopeKey));
     }
 
+    if (options.scopePrefix?.trim()) {
+      whereClauses.push(scopePrefixWhere(options.scopePrefix));
+    }
+
     const whereExpr = whereClauses.length > 0 ? and(...whereClauses) : undefined;
     const sortColumn =
       options.sort === 'englishText'
@@ -465,7 +564,11 @@ export async function listSemanticMemoryRecords(options: SemanticMemoryListOptio
         .orderBy(sortDirection(sortColumn), desc(semanticTranslationMemory.id))
         .limit(pageSize)
         .offset(offset),
-      db.select({ total: count() }).from(semanticTranslationMemory).where(whereExpr),
+      db
+        .select({ total: count() })
+        .from(semanticTranslationMemory)
+        .leftJoin(projects, eq(semanticTranslationMemory.projectId, projects.id))
+        .where(whereExpr),
     ]);
 
     return {
@@ -526,5 +629,59 @@ export async function bulkDeleteSemanticMemoryRecords(input: {
     });
   } catch (error) {
     throw new DatabaseError('Failed to bulk delete semantic memory records', error);
+  }
+}
+
+export async function bulkDeleteSemanticMemoryByTestScopePrefix(input: {
+  scopePrefix: 'E2E_';
+  deletedBy: string;
+}) {
+  try {
+    return await db.transaction(async (tx) => {
+      const rows = await tx
+        .select({
+          id: semanticTranslationMemory.id,
+          translationId: semanticTranslationMemory.translationId,
+          sourceScopeKey: semanticTranslationMemory.sourceScopeKey,
+          projectName: projects.name,
+        })
+        .from(semanticTranslationMemory)
+        .leftJoin(projects, eq(semanticTranslationMemory.projectId, projects.id))
+        .where(scopePrefixWhere(input.scopePrefix));
+
+      if (rows.length === 0) {
+        return {
+          deletedIds: [],
+          deletedCount: 0,
+          scopePrefix: input.scopePrefix,
+        };
+      }
+
+      const deletedIds = rows.map((row) => row.id);
+      await tx.delete(semanticTranslationMemory).where(inArray(semanticTranslationMemory.id, deletedIds));
+
+      await tx.insert(auditLog).values({
+        action: 'workspace.memory.bulk_delete_test_scope',
+        entityType: 'semantic_translation_memory',
+        entityId: null,
+        details: {
+          deletedIds,
+          deletedCount: deletedIds.length,
+          scopePrefix: input.scopePrefix,
+          translationIds: rows.map((row) => row.translationId),
+          projectNames: [...new Set(rows.map((row) => row.projectName).filter(Boolean))],
+          sourceScopeKeys: [...new Set(rows.map((row) => row.sourceScopeKey))],
+        },
+        performedBy: input.deletedBy,
+      });
+
+      return {
+        deletedIds,
+        deletedCount: deletedIds.length,
+        scopePrefix: input.scopePrefix,
+      };
+    });
+  } catch (error) {
+    throw new DatabaseError(`Failed to bulk delete semantic memory records for ${input.scopePrefix} test scope`, error);
   }
 }

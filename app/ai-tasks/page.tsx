@@ -1,0 +1,1660 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  Ban,
+  Bot,
+  CheckCircle2,
+  Clock3,
+  Clipboard,
+  Code2,
+  Database,
+  ExternalLink,
+  Eye,
+  FileJson,
+  Info,
+  Layers,
+  Loader2,
+  PauseCircle,
+  RefreshCcw,
+  RotateCcw,
+  Search,
+  TimerReset,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
+import { cn } from '@/lib/utils';
+
+type OpsJobKind =
+  | 'evaluation'
+  | 'batch_translate'
+  | 'single_ai_generation'
+  | 'semantic_index'
+  | 'dictionary_reference_index';
+type JobTab = 'all' | 'active' | 'queued' | 'completed' | 'failed';
+
+type OpsJobRow = {
+  id: string;
+  queueName: string;
+  kind: OpsJobKind;
+  name: string;
+  status: string;
+  attemptsMade: number;
+  progress: unknown;
+  data: unknown;
+  failedReason: string | null;
+  createdAt: string | null;
+  processedAt: string | null;
+  finishedAt: string | null;
+  translationIds?: number[];
+  suggestionId?: number | null;
+  ageMs?: number | null;
+  durationMs?: number | null;
+  isLongRunning?: boolean;
+  previousAttemptError?: string | null;
+  cancelRequested?: boolean;
+  cancelRequest?: {
+    jobId: string;
+    queueName: string;
+    reason: string;
+    requestedAt: string;
+  } | null;
+  canCancel?: boolean;
+  canRequestStop?: boolean;
+  dictionaryReindexRunId?: string | null;
+  canStopDictionaryReindexRun?: boolean;
+  canRetry?: boolean;
+};
+
+type DetailTab = 'summary' | 'scores' | 'rag' | 'raw';
+
+type OpsJobDetail = {
+  job: OpsJobRow & {
+    returnValue: unknown;
+    stacktrace: string[];
+  };
+  translation: {
+    id: number;
+    instanceId: string;
+    projectId: string | null;
+    fileId: string | null;
+    sourceScopeKind: string;
+    sourceScopeKey: string;
+    sourceLabel: string | null;
+    dlcTag: string | null;
+    categoryTag: string | null;
+    englishText: string;
+    vietnameseText: string;
+    aiSuggestion: string | null;
+    status: string;
+    confidenceScore: number | null;
+    evaluationReason: string | null;
+    evaluatedAt: string | null;
+    candidateScores: unknown[];
+  } | null;
+  options: Array<{
+    optionKey: string;
+    kind: 'suggestion' | 'history';
+    source: string;
+    sourceLabel: string;
+    suggestedText: string;
+    score?: number | null;
+    scorePercent?: number | null;
+    scoreReasoning?: string | null;
+    scoreRank?: number | null;
+    isRecommended?: boolean;
+    riskFlags?: string[];
+    languageStatus?: string;
+    formatStatus?: string;
+    autoApproveEligible?: boolean;
+    autoApproveBlockedReason?: string | null;
+  }>;
+  scores: Array<{
+    optionKey: string | null;
+    kind: 'suggestion' | 'history' | null;
+    source: string | null;
+    sourceLabel: string | null;
+    text: string;
+    score: number;
+    scorePercent: number | null;
+    rank: number;
+    reasoning: string;
+    rubric: unknown;
+    riskFlags?: string[];
+    languageStatus?: string;
+    formatStatus?: string;
+    isRecommended: boolean;
+    autoApproveEligible: boolean;
+    autoApproveBlockedReason: string | null;
+  }>;
+  rag: {
+    contextPack: unknown | null;
+    dictionaryIndex: {
+      dictionaryRows: number;
+      embeddingRows: number;
+      indexedSources: number;
+      missingSources: number;
+      coveragePercent: number;
+      embeddingModel: string;
+      isVectorReady: boolean;
+    } | null;
+    dictionaryOperations?: unknown;
+  };
+  debugBundle: unknown;
+};
+
+type OpsJobDetailResponse = {
+  success: boolean;
+  data?: OpsJobDetail;
+  error?: { message?: string };
+};
+
+type OpsJobsResponse = {
+  success: boolean;
+  data?: {
+    jobs: OpsJobRow[];
+    total: number;
+    limit: number;
+    longRunningWarningMs?: number;
+    queueHealth: {
+      active: number;
+      waiting: number;
+      failed: number;
+      completed: number;
+    };
+  };
+  error?: { message?: string };
+};
+
+type QueueCancelResponse = {
+  success: boolean;
+  data?: {
+    cancelledQueuedCount?: number;
+    cancelledCount: number;
+    activeUntouchedCount?: number;
+    failedSuggestionCount?: number;
+  };
+  error?: { message?: string };
+};
+
+type ClearJobsResponse = {
+  success: boolean;
+  data?: {
+    totalRemoved: number;
+    limitPerQueueStatus: number;
+  };
+  error?: { message?: string };
+};
+
+const POLL_INTERVAL_MS = 3000;
+
+const KIND_OPTIONS: Array<{ value: 'all' | OpsJobKind; label: string }> = [
+  { value: 'all', label: 'All AI queues' },
+  { value: 'evaluation', label: 'Evaluate options' },
+  { value: 'single_ai_generation', label: 'AI suggestions' },
+  { value: 'batch_translate', label: 'Batch translate' },
+  { value: 'semantic_index', label: 'Semantic index' },
+  { value: 'dictionary_reference_index', label: 'Dictionary index' },
+];
+
+const TABS: Array<{ value: JobTab; label: string; icon: typeof Activity }> = [
+  { value: 'all', label: 'All', icon: Bot },
+  { value: 'active', label: 'Running', icon: Activity },
+  { value: 'queued', label: 'Queued', icon: Clock3 },
+  { value: 'completed', label: 'Completed', icon: CheckCircle2 },
+  { value: 'failed', label: 'Failed', icon: AlertTriangle },
+];
+
+function getKindLabel(kind: string): string {
+  if (kind === 'evaluation') return 'Evaluate options';
+  if (kind === 'single_ai_generation') return 'AI suggestion';
+  if (kind === 'batch_translate') return 'Batch translate';
+  if (kind === 'semantic_index') return 'Semantic index';
+  if (kind === 'dictionary_reference_index') return 'Dictionary index';
+  return kind;
+}
+
+function getStatusLabel(status: string): string {
+  if (status === 'active') return 'Running';
+  if (status === 'waiting') return 'Queued';
+  if (status === 'delayed') return 'Delayed';
+  if (status === 'completed') return 'Completed';
+  if (status === 'failed') return 'Failed';
+  if (status === 'paused') return 'Paused';
+  return status || 'Unknown';
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return '-';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '-';
+  return parsed.toLocaleString();
+}
+
+function formatDuration(value: number | null | undefined): string {
+  if (!Number.isFinite(value) || !value || value < 0) return '-';
+  const totalSeconds = Math.max(1, Math.floor(value / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  if (minutes <= 0) return `${seconds}s`;
+  if (minutes < 60) return `${minutes}m ${seconds}s`;
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return `${hours}h ${remainingMinutes}m`;
+}
+
+function readProgressNumber(value: unknown, key: string): number | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const parsed = Number((value as Record<string, unknown>)[key]);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function formatJobProgress(job: OpsJobRow): string {
+  if (isStoppedJob(job)) {
+    return 'Stopped by user';
+  }
+
+  if (job.cancelRequested) {
+    return 'Stop requested. Waiting for the worker checkpoint.';
+  }
+
+  if (job.status === 'completed') {
+    return 'Done';
+  }
+
+  if (job.status === 'failed') {
+    return job.failedReason ? 'Failed' : 'Stopped with error';
+  }
+
+  if (typeof job.progress === 'number' && Number.isFinite(job.progress)) {
+    return `${Math.round(Math.max(0, Math.min(100, job.progress)))}%`;
+  }
+
+  if (!job.progress || typeof job.progress !== 'object' || Array.isArray(job.progress)) return '-';
+  const record = job.progress as Record<string, unknown>;
+  const completed = readProgressNumber(job.progress, 'completed');
+  const total = readProgressNumber(job.progress, 'total');
+  const stage = typeof record.stage === 'string' ? record.stage.replace(/_/g, ' ') : null;
+
+  if (completed !== null && total !== null && total > 0) {
+    return stage ? `${stage} (${completed}/${total})` : `${completed}/${total}`;
+  }
+
+  if (typeof record.message === 'string' && record.message.trim()) {
+    return record.message.trim();
+  }
+
+  return stage ?? '-';
+}
+
+function jobProgressPercent(job: OpsJobRow): number | null {
+  if (isStoppedJob(job) || job.cancelRequested) {
+    return null;
+  }
+
+  if (job.status === 'completed') {
+    return 100;
+  }
+
+  if (job.status === 'failed') {
+    return null;
+  }
+
+  if (typeof job.progress === 'number' && Number.isFinite(job.progress)) {
+    return Math.max(0, Math.min(100, job.progress));
+  }
+
+  const completed = readProgressNumber(job.progress, 'completed');
+  const total = readProgressNumber(job.progress, 'total');
+  if (completed === null || total === null || total <= 0) return null;
+
+  return Math.max(0, Math.min(100, (completed / total) * 100));
+}
+
+function matchesTab(job: OpsJobRow, tab: JobTab): boolean {
+  if (tab === 'all') return true;
+  if (tab === 'queued') return job.status === 'waiting' || job.status === 'delayed';
+  return job.status === tab;
+}
+
+function statusClassName(job: OpsJobRow): string {
+  if (isStoppedJob(job)) return 'border-badge-slate-border bg-badge-slate text-badge-slate-foreground';
+  if (job.cancelRequested) return 'border-orange-500/30 bg-orange-500/10 text-orange-700';
+  if (job.status === 'failed') return 'border-rose-500/30 bg-rose-500/10 text-rose-700';
+  if (job.status === 'completed') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700';
+  if (job.status === 'waiting' || job.status === 'delayed') return 'border-amber-500/30 bg-amber-500/10 text-amber-800';
+  if (job.isLongRunning) return 'border-orange-500/30 bg-orange-500/10 text-orange-700';
+  if (job.status === 'active') return 'border-blue-500/30 bg-blue-500/10 text-blue-700';
+  return 'border-border bg-card text-muted-foreground';
+}
+
+function getErrorMessage(payload: { error?: { message?: string } }, fallback: string): string {
+  return payload.error?.message || fallback;
+}
+
+function isStoppedJob(job: OpsJobRow): boolean {
+  return job.status === 'failed' && /stopped by user|stop requested by user|cancelled by user|canceled by user/i.test(job.failedReason ?? '');
+}
+
+function getJobStatusLabel(job: OpsJobRow): string {
+  if (isStoppedJob(job)) return 'Stopped';
+  if (job.cancelRequested) return 'Stop requested';
+  if (job.isLongRunning) return 'Slow running';
+  return getStatusLabel(job.status);
+}
+
+function isMutableQueueStatus(status: string): boolean {
+  return status === 'active' || status === 'waiting' || status === 'delayed';
+}
+
+function isActionableQueueJob(job: Pick<OpsJobRow, 'status' | 'cancelRequested'>): boolean {
+  return !job.cancelRequested && isMutableQueueStatus(job.status);
+}
+
+function canShowJobStopRequest(job: OpsJobRow): boolean {
+  return Boolean(job.canRequestStop && isActionableQueueJob(job));
+}
+
+function canShowDictionaryRunStop(job: OpsJobRow): boolean {
+  return Boolean(
+    job.kind === 'dictionary_reference_index' &&
+      job.dictionaryReindexRunId &&
+      job.canStopDictionaryReindexRun &&
+      isActionableQueueJob(job)
+  );
+}
+
+function formatDetailValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '-';
+  if (typeof value === 'string') return value;
+
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+async function writeClipboardText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', 'true');
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  try {
+    const copied = document.execCommand('copy');
+    if (!copied) {
+      throw new Error('Browser clipboard fallback failed.');
+    }
+  } finally {
+    document.body.removeChild(textarea);
+  }
+}
+
+const DETAIL_TABS: Array<{ value: DetailTab; label: string; icon: typeof Info }> = [
+  { value: 'summary', label: 'Summary', icon: Info },
+  { value: 'scores', label: 'Scores', icon: Layers },
+  { value: 'rag', label: 'RAG Context', icon: Database },
+  { value: 'raw', label: 'Raw JSON', icon: FileJson },
+];
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function getFailureSourceIds(failureSummary: Record<string, unknown> | null): string[] {
+  const failures = failureSummary?.recentFailures;
+  if (!Array.isArray(failures)) return [];
+
+  return failures
+    .map((failure) => asRecord(failure)?.sourceId)
+    .filter((sourceId): sourceId is string => typeof sourceId === 'string' && sourceId.length > 0);
+}
+
+function buildSourceOptionsBundle(detail: OpsJobDetail | null) {
+  if (!detail) return null;
+
+  return {
+    translation: detail.translation
+      ? {
+          id: detail.translation.id,
+          instanceId: detail.translation.instanceId,
+          pack: detail.translation.dlcTag ?? detail.translation.sourceScopeKey,
+          sourceScope: `${detail.translation.sourceScopeKind}:${detail.translation.sourceScopeKey}`,
+          englishText: detail.translation.englishText,
+        }
+      : null,
+    options: detail.options.map((option) => ({
+      optionKey: option.optionKey,
+      source: option.sourceLabel,
+      vietnameseText: option.suggestedText,
+      scorePercent: option.scorePercent ?? null,
+      score: option.score ?? null,
+      reasoning: option.scoreReasoning ?? null,
+      riskFlags: option.riskFlags ?? [],
+      languageStatus: option.languageStatus ?? null,
+      formatStatus: option.formatStatus ?? null,
+      autoApproveEligible: Boolean(option.autoApproveEligible),
+      autoApproveBlockedReason: option.autoApproveBlockedReason ?? null,
+    })),
+  };
+}
+
+function getDictionaryReindexRunIdFromDetail(detail: OpsJobDetail | null): string | null {
+  if (!detail || detail.job.kind !== 'dictionary_reference_index') return null;
+  if (detail.job.dictionaryReindexRunId) return detail.job.dictionaryReindexRunId;
+  const data = asRecord(detail.job.data);
+  const runId = data?.runId;
+  if (typeof runId === 'string' && runId.trim().length > 0) return runId;
+
+  const id = detail.job.id;
+  const rootPrefix = 'dictionary-reference-index-reindex_all-';
+  if (id.startsWith(rootPrefix) && id.endsWith('-root')) {
+    return id.slice(rootPrefix.length, -'-root'.length) || null;
+  }
+
+  const batchPrefix = 'dictionary-reference-index-reindex-';
+  const uuidSuffix = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (id.startsWith(batchPrefix) && uuidSuffix.test(id)) {
+    return id.slice(batchPrefix.length).replace(uuidSuffix, '') || null;
+  }
+
+  return null;
+}
+
+function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
+  if (!detail) return 'No AI task detail loaded.';
+
+  const translation = detail.translation;
+  const dictionaryOperations = asRecord(detail.rag.dictionaryOperations ?? null);
+  const dictionaryRunId = getDictionaryReindexRunIdFromDetail(detail);
+  const scoreLines = detail.scores.length > 0
+    ? detail.scores
+        .map((score) => {
+          const risks = (score.riskFlags ?? []).length > 0 ? (score.riskFlags ?? []).join(', ') : 'none';
+          const blocked = score.autoApproveBlockedReason ? `\nBlocked: ${score.autoApproveBlockedReason}` : '';
+          return [
+            `### Option ${score.optionKey ?? `rank-${score.rank}`} | Rank ${score.rank} | Score ${score.scorePercent ?? score.score * 10}/100`,
+            `Source: ${score.sourceLabel ?? score.source ?? 'unknown'}`,
+            `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Risks: ${risks}`,
+            `Auto-approve eligible: ${score.autoApproveEligible ? 'yes' : 'no'}${blocked}`,
+            'Vietnamese:',
+            score.text,
+            'Reasoning:',
+            score.reasoning || 'No reasoning recorded.',
+            'Rubric JSON:',
+            formatDetailValue(score.rubric),
+          ].join('\n');
+        })
+        .join('\n\n')
+    : detail.options
+        .map((option) => [
+          `### Option ${option.optionKey} | ${option.sourceLabel}`,
+          option.suggestedText,
+          option.scorePercent != null ? `Score: ${option.scorePercent}/100` : 'Score: not evaluated',
+          option.scoreReasoning ? `Reasoning: ${option.scoreReasoning}` : null,
+        ].filter(Boolean).join('\n'))
+        .join('\n\n');
+
+  return [
+    '# Sims 4 Translation Hub AI Task Debug Bundle',
+    '',
+    '## Job',
+    `Job ID: ${detail.job.id}`,
+    `Queue: ${detail.job.queueName}`,
+    `Kind: ${detail.job.kind}`,
+    `Status: ${getJobStatusLabel(detail.job)}`,
+    `Runtime: ${formatDuration(detail.job.durationMs ?? detail.job.ageMs)}`,
+    detail.job.failedReason ? `Failed reason: ${detail.job.failedReason}` : null,
+    detail.job.previousAttemptError ? `Previous attempt warning: ${detail.job.previousAttemptError}` : null,
+    dictionaryRunId ? `Dictionary reindex run ID: ${dictionaryRunId}` : null,
+    '',
+    '## Source',
+    translation
+      ? [
+          `Translation ID: ${translation.id}`,
+          `Instance ID: ${translation.instanceId}`,
+          `Scope: ${translation.sourceScopeKind}:${translation.sourceScopeKey}`,
+          `Pack: ${translation.dlcTag ?? translation.sourceScopeKey}`,
+          'English:',
+          translation.englishText,
+        ].join('\n')
+      : 'No translation source was found for this job.',
+    '',
+    '## Candidate Scores / Options',
+    scoreLines || 'No options were recorded.',
+    '',
+    '## RAG Context JSON',
+    formatDetailValue(detail.rag.contextPack ?? null),
+    '',
+    '## Dictionary Reindex Run JSON',
+    formatDetailValue(dictionaryOperations ?? null),
+    '',
+    '## Raw Debug JSON',
+    formatDetailValue(detail.debugBundle ?? detail),
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+}
+
+function getDetailTabPayload(detail: OpsJobDetail | null, tab: DetailTab): unknown {
+  if (!detail) return null;
+  if (tab === 'summary') {
+    return {
+      job: detail.job,
+      translation: detail.translation,
+      dictionaryIndex: detail.rag.dictionaryIndex,
+    };
+  }
+  if (tab === 'scores') {
+    return {
+      translation: detail.translation
+        ? {
+            id: detail.translation.id,
+            instanceId: detail.translation.instanceId,
+            englishText: detail.translation.englishText,
+          }
+        : null,
+      scores: detail.scores,
+      options: detail.options,
+    };
+  }
+  if (tab === 'rag') return detail.rag;
+  return detail;
+}
+
+export default function AiTasksPage() {
+  const [jobs, setJobs] = useState<OpsJobRow[]>([]);
+  const [queueHealth, setQueueHealth] = useState({ active: 0, waiting: 0, failed: 0, completed: 0 });
+  const [longRunningWarningMs, setLongRunningWarningMs] = useState(5 * 60 * 1000);
+  const [activeTab, setActiveTab] = useState<JobTab>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | OpsJobKind>('all');
+  const [query, setQuery] = useState('');
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [jobDetail, setJobDetail] = useState<OpsJobDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<DetailTab>('summary');
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [clearHistoryArmed, setClearHistoryArmed] = useState(false);
+  const [clearIndexQueueArmed, setClearIndexQueueArmed] = useState(false);
+
+  const loadJobs = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/ops/jobs?limit=200', { cache: 'no-store', signal });
+      const payload = (await response.json()) as OpsJobsResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to load AI task jobs.'));
+      }
+
+      setJobs(payload.data.jobs);
+      setQueueHealth(payload.data.queueHealth);
+      setLongRunningWarningMs(payload.data.longRunningWarningMs ?? 5 * 60 * 1000);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to load AI task jobs.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const kickoff = window.setTimeout(() => {
+      void loadJobs(controller.signal);
+    }, 0);
+    return () => {
+      window.clearTimeout(kickoff);
+      controller.abort();
+    };
+  }, [loadJobs]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const interval = window.setInterval(() => {
+      void loadJobs();
+    }, POLL_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [autoRefresh, loadJobs]);
+
+  const loadJobDetail = useCallback(async (jobId: string, signal?: AbortSignal) => {
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const response = await fetch(`/api/ops/jobs/${encodeURIComponent(jobId)}`, {
+        cache: 'no-store',
+        signal,
+      });
+      const payload = (await response.json()) as OpsJobDetailResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to load AI task detail.'));
+      }
+
+      setJobDetail(payload.data);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setDetailError(error instanceof Error ? error.message : 'Failed to load AI task detail.');
+    } finally {
+      setDetailLoading(false);
+    }
+  }, []);
+
+  const openJobDetail = useCallback((job: OpsJobRow) => {
+    setSelectedJobId(job.id);
+    setJobDetail(null);
+    setDetailError(null);
+    setDetailTab('summary');
+    void loadJobDetail(job.id);
+  }, [loadJobDetail]);
+
+  const closeJobDetail = useCallback(() => {
+    setSelectedJobId(null);
+    setJobDetail(null);
+    setDetailError(null);
+  }, []);
+
+  const copyDetailPayload = useCallback(async (label: string, value: unknown) => {
+    try {
+      const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      await writeClipboardText(text);
+      setMessage({ type: 'success', text: `${label} copied to clipboard.` });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : `Failed to copy ${label}.`,
+      });
+    }
+  }, []);
+
+  const counts = useMemo(() => {
+    const queued = jobs.filter((job) => job.status === 'waiting' || job.status === 'delayed').length;
+    return {
+      all: jobs.length,
+      active: jobs.filter((job) => job.status === 'active').length,
+      queued,
+      completed: jobs.filter((job) => job.status === 'completed').length,
+      failed: jobs.filter((job) => job.status === 'failed').length,
+      longRunning: jobs.filter((job) => job.isLongRunning).length,
+    };
+  }, [jobs]);
+
+  const filteredJobs = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return jobs.filter((job) => {
+      if (!matchesTab(job, activeTab)) return false;
+      if (kindFilter !== 'all' && job.kind !== kindFilter) return false;
+      if (!search) return true;
+
+      const searchable = [
+        job.id,
+        job.queueName,
+        job.kind,
+        job.status,
+        job.name,
+        job.failedReason,
+        ...(job.translationIds ?? []).map(String),
+        job.suggestionId ? String(job.suggestionId) : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+      return searchable.includes(search);
+    });
+  }, [activeTab, jobs, kindFilter, query]);
+
+  const actOnJob = async (job: OpsJobRow, action: 'retry' | 'cancel') => {
+    setBusyAction(`${action}:${job.id}`);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/ops/jobs/${encodeURIComponent(job.id)}/${action}`, {
+        method: 'POST',
+      });
+      const payload = (await response.json()) as {
+        success: boolean;
+        data?: {
+          canceled?: boolean;
+          cancellationRequested?: boolean;
+          status?: string;
+        };
+        error?: { message?: string };
+      };
+      if (!response.ok || !payload.success) {
+        throw new Error(getErrorMessage(payload, `Failed to ${action} job.`));
+      }
+
+      await loadJobs();
+      const text =
+        action === 'retry'
+          ? 'Failed job was queued for retry.'
+          : payload.data?.cancellationRequested
+            ? 'Stop requested. The worker will stop before the next safe write.'
+            : payload.data?.canceled
+              ? 'Queued job was canceled.'
+              : `No direct change was needed for this ${payload.data?.status ?? 'job'} job.`;
+      setMessage({ type: 'success', text });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : `Failed to ${action} job.`,
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const stopDictionaryRun = async (runId: string) => {
+    setBusyAction(`stop-run:${runId}`);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/dictionary/reference-reindex/runs/${encodeURIComponent(runId)}/stop`, {
+        method: 'POST',
+      });
+      const payload = (await response.json()) as {
+        success: boolean;
+        data?: { activeJobsSignaled?: number; queuedJobsRemoved?: number; status?: string };
+        error?: { message?: string };
+      };
+      if (!response.ok || !payload.success) {
+        throw new Error(getErrorMessage(payload, 'Failed to stop dictionary reindex run.'));
+      }
+
+      await loadJobs();
+      if (selectedJobId) {
+        await loadJobDetail(selectedJobId);
+      }
+      setMessage({
+        type: 'success',
+        text: `Dictionary reindex run stop requested: ${payload.data?.activeJobsSignaled ?? 0} active batch(es) signaled, ${payload.data?.queuedJobsRemoved ?? 0} queued batch(es) removed.`,
+      });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to stop dictionary reindex run.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const stopQueuedJobs = async () => {
+    setBusyAction('stop-queued');
+    setMessage(null);
+    try {
+      const response = await fetch('/api/workspace/queue-cancel', { method: 'POST' });
+      const payload = (await response.json()) as QueueCancelResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to stop queued jobs.'));
+      }
+
+      await loadJobs();
+      const stopped = payload.data.cancelledQueuedCount ?? payload.data.cancelledCount;
+      const active = payload.data.activeUntouchedCount ?? 0;
+      setMessage({
+        type: 'success',
+        text:
+          stopped > 0
+            ? `Stopped ${stopped} queued job${stopped === 1 ? '' : 's'}. ${active} running job${active === 1 ? ' was' : 's were'} left running.`
+            : `No queued jobs were found. ${active} running job${active === 1 ? ' was' : 's were'} left running.`,
+      });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to stop queued jobs.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const clearJobHistory = async () => {
+    if (!clearHistoryArmed) {
+      setClearHistoryArmed(true);
+      setMessage({ type: 'error', text: 'Press Clear history again to remove completed and failed AI task history. Running and queued jobs stay untouched.' });
+      return;
+    }
+
+    setBusyAction('clear-history');
+    setClearHistoryArmed(false);
+    setMessage(null);
+    try {
+      const response = await fetch('/api/ops/jobs/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ statuses: ['completed', 'failed'], limit: 50000 }),
+      });
+      const payload = (await response.json()) as ClearJobsResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to clear AI task history.'));
+      }
+
+      await loadJobs();
+      setMessage({
+        type: 'success',
+        text:
+          payload.data.totalRemoved > 0
+            ? `Cleared ${payload.data.totalRemoved.toLocaleString()} completed/failed AI task history item(s).`
+            : 'No completed/failed AI task history needed cleanup.',
+      });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to clear AI task history.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const clearDictionaryIndexQueue = async () => {
+    if (!clearIndexQueueArmed) {
+      setClearIndexQueueArmed(true);
+      setMessage({ type: 'error', text: 'Press Clear index queue again to remove waiting/delayed dictionary reindex jobs. Running jobs stay untouched.' });
+      return;
+    }
+
+    setBusyAction('clear-dictionary-index-queue');
+    setClearIndexQueueArmed(false);
+    setMessage(null);
+    try {
+      const response = await fetch('/api/ops/jobs/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          statuses: ['waiting', 'delayed'],
+          kind: 'dictionary_reference_index',
+        }),
+      });
+      const payload = (await response.json()) as ClearJobsResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to clear dictionary index queue.'));
+      }
+
+      await loadJobs();
+      setMessage({
+        type: 'success',
+        text:
+          payload.data.totalRemoved > 0
+            ? `Cleared ${payload.data.totalRemoved.toLocaleString()} queued/delayed dictionary index job(s).`
+            : 'No queued/delayed dictionary index jobs needed cleanup.',
+      });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to clear dictionary index queue.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const queuedCount = counts.queued;
+  const warningMinutes = Math.max(1, Math.round(longRunningWarningMs / 60000));
+
+  return (
+    <div className="min-h-screen bg-background px-4 py-5 text-foreground md:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1800px] flex-col gap-5">
+        <section className="rounded-xl border border-border bg-card px-5 py-5 shadow-sm">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-blue-700">
+                <Bot className="h-4 w-4" />
+                AI Operations
+              </div>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">AI Task Manager</h1>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+                Monitor queued, running, completed, and failed AI jobs without covering the Workspace editor.
+              </p>
+              <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
+                Stop actions are only shown for active, waiting, or delayed work. Completed and failed history rows keep Retry, Details, and debug actions only.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAutoRefresh((current) => !current)}
+                className={cn(
+                  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  autoRefresh
+                    ? 'border-blue-500/30 bg-blue-500/10 text-blue-700 hover:bg-blue-500/15'
+                    : 'border-border bg-secondary text-secondary-foreground hover:bg-accent'
+                )}
+              >
+                {autoRefresh ? <Activity className="h-4 w-4" /> : <PauseCircle className="h-4 w-4" />}
+                {autoRefresh ? 'Live polling' : 'Polling paused'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadJobs()}
+                disabled={loading}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RefreshCcw className={cn('h-4 w-4', loading ? 'animate-spin' : '')} />
+                Refresh
+              </button>
+              <button
+                type="button"
+                onClick={() => void stopQueuedJobs()}
+                disabled={queuedCount === 0 || busyAction === 'stop-queued'}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {busyAction === 'stop-queued' ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                Stop queued
+              </button>
+              <button
+                type="button"
+                onClick={() => void clearJobHistory()}
+                disabled={busyAction === 'clear-history'}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-bold text-amber-800 transition hover:bg-amber-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {busyAction === 'clear-history' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+                {clearHistoryArmed ? 'Confirm clear history' : 'Clear history'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void clearDictionaryIndexQueue()}
+                disabled={busyAction === 'clear-dictionary-index-queue'}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-sm font-bold text-orange-800 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {busyAction === 'clear-dictionary-index-queue' ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
+                {clearIndexQueueArmed ? 'Confirm clear queue' : 'Clear index queue'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <SummaryTile title="Running" value={queueHealth.active} icon={Activity} tone="blue" />
+          <SummaryTile title="Queued" value={queueHealth.waiting} icon={Clock3} tone="amber" />
+          <SummaryTile title="Completed" value={queueHealth.completed} icon={CheckCircle2} tone="emerald" />
+          <SummaryTile title="Failed" value={queueHealth.failed} icon={AlertTriangle} tone="rose" />
+          <SummaryTile title="Slow warnings" value={counts.longRunning} icon={TimerReset} tone="orange" />
+        </section>
+
+        {message ? (
+          <div
+            className={cn(
+              'rounded-lg border px-4 py-3 text-sm font-semibold',
+              message.type === 'error'
+                ? 'border-rose-500/30 bg-rose-500/10 text-rose-700'
+                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+            )}
+          >
+            {message.text}
+          </div>
+        ) : null}
+
+        {counts.longRunning > 0 ? (
+          <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 px-4 py-3 text-sm text-orange-800">
+            {counts.longRunning} running task{counts.longRunning === 1 ? '' : 's'} over {warningMinutes} minutes. This is a warning only; active jobs are not killed automatically.
+          </div>
+        ) : null}
+
+        <AdminInfoCallout title="Queue action policy" tone="slate">
+          Stop and cancel controls are shown only for active, waiting, or delayed queue work. Completed and failed history rows keep Details, debug copy, and Retry when the backend marks the job retryable.
+        </AdminInfoCallout>
+
+        <section className="rounded-xl border border-border bg-card shadow-sm">
+          <div className="border-b border-border px-4 py-4">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap gap-2">
+                {TABS.map((tab) => {
+                  const Icon = tab.icon;
+                  const count = counts[tab.value];
+                  const isActive = activeTab === tab.value;
+                  return (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      onClick={() => setActiveTab(tab.value)}
+                      className={cn(
+                        'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        isActive
+                          ? 'border-blue-500/35 bg-blue-500/15 text-blue-700'
+                          : 'border-border bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground'
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {tab.label}
+                      <span className="rounded-full border border-current/20 px-2 py-0.5 text-xs">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="relative block min-w-0 sm:w-80">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <span className="sr-only">Search jobs</span>
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search job, translation, suggestion..."
+                    className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </label>
+                <label className="sr-only" htmlFor="ai-task-kind-filter">
+                  Queue kind
+                </label>
+                <select
+                  id="ai-task-kind-filter"
+                  value={kindFilter}
+                  onChange={(event) => setKindFilter(event.target.value as 'all' | OpsJobKind)}
+                  className="min-h-11 rounded-lg border border-border bg-background px-3 text-sm font-semibold text-foreground outline-none transition focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20"
+                >
+                  {KIND_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="min-w-[1120px] w-full divide-y divide-border text-sm">
+              <thead className="bg-muted/40 text-left text-xs uppercase tracking-[0.16em] text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Job</th>
+                  <th className="px-4 py-3">Kind</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Progress</th>
+                  <th className="px-4 py-3">Runtime</th>
+                  <th className="px-4 py-3">Timestamps</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {loading && jobs.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                      <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-blue-700" />
+                      Loading AI task history...
+                    </td>
+                  </tr>
+                ) : filteredJobs.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                      No jobs match this tab or filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredJobs.map((job) => {
+                    const percent = jobProgressPercent(job);
+                    const translationIds = job.translationIds ?? [];
+                    const runtimeMs = job.durationMs ?? job.ageMs;
+                    const rowKey = `${job.queueName}:${job.id}`;
+                    const canShowSoftStop = canShowJobStopRequest(job);
+                    const canShowDictionaryStop = canShowDictionaryRunStop(job);
+                    const canCancelJob = Boolean(job.canCancel && isActionableQueueJob(job));
+                    const canShowStopRequested = Boolean(job.cancelRequested && isMutableQueueStatus(job.status));
+                    return (
+                      <tr key={rowKey} className="align-top transition-colors hover:bg-accent/35">
+                          <td className="max-w-[300px] px-4 py-3">
+                            <div className="truncate font-mono text-xs font-semibold text-foreground/80">{job.id}</div>
+                            <div className="mt-1 text-xs text-muted-foreground">{job.queueName}</div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {translationIds.slice(0, 4).map((translationId) => (
+                                <span key={translationId} className="rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                                  #{translationId}
+                                </span>
+                              ))}
+                              {translationIds.length > 4 ? (
+                                <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
+                                  +{translationIds.length - 4}
+                                </span>
+                              ) : null}
+                              {job.suggestionId ? (
+                                <span className="rounded-full border border-purple-500/25 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-700">
+                                  Suggestion #{job.suggestionId}
+                                </span>
+                              ) : null}
+                            </div>
+                            {job.failedReason ? <div className="mt-2 line-clamp-2 text-xs text-rose-700">{job.failedReason}</div> : null}
+                            {job.previousAttemptError ? (
+                              <div className="mt-2 line-clamp-2 text-xs text-amber-800">
+                                Previous attempt warning: {job.previousAttemptError}
+                              </div>
+                            ) : null}
+                            {job.cancelRequest ? (
+                              <div className="mt-2 line-clamp-2 text-xs text-orange-700">
+                                Stop requested {formatDate(job.cancelRequest.requestedAt)}
+                              </div>
+                            ) : null}
+                            {job.kind === 'dictionary_reference_index' && job.cancelRequested ? (
+                              <div className="mt-1 line-clamp-2 text-xs text-amber-800">
+                                If the durable run is already stopped, Prompt Settings can resume/reindex while this stale active row clears.
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-card-foreground">{getKindLabel(job.kind)}</td>
+                          <td className="px-4 py-3">
+                            <span className={cn('inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-black uppercase tracking-wide', statusClassName(job))}>
+                              {getJobStatusLabel(job)}
+                            </span>
+                          </td>
+                          <td className="max-w-[240px] px-4 py-3">
+                            <div className="line-clamp-2 text-xs font-semibold text-foreground/85">{formatJobProgress(job)}</div>
+                            {percent !== null ? (
+                              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className={cn(
+                                    'h-full rounded-full transition-all',
+                                    job.status === 'completed'
+                                      ? 'bg-emerald-400'
+                                      : job.isLongRunning
+                                        ? 'bg-orange-400'
+                                        : 'bg-blue-400'
+                                  )}
+                                  style={{ width: `${percent}%` }}
+                                />
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            <div className="font-semibold text-foreground/80">{formatDuration(runtimeMs)}</div>
+                            {job.status === 'completed' && job.durationMs !== null && job.durationMs !== undefined ? (
+                              <div className="mt-1 text-xs text-muted-foreground">Completed duration</div>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-muted-foreground">
+                            <div>Created {formatDate(job.createdAt)}</div>
+                            <div>Started {formatDate(job.processedAt)}</div>
+                            <div>Finished {formatDate(job.finishedAt)}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap justify-end gap-2">
+                              {translationIds[0] ? (
+                                <Link
+                                  href={`/workspace?translationId=${translationIds[0]}`}
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  Workspace
+                                </Link>
+                              ) : null}
+                              {job.canRetry ? (
+                                <button
+                                  type="button"
+                                  disabled={busyAction === `retry:${job.id}`}
+                                  onClick={() => void actOnJob(job, 'retry')}
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  {busyAction === `retry:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                                  Retry
+                                </button>
+                              ) : null}
+                              {canCancelJob ? (
+                                <button
+                                  type="button"
+                                  disabled={busyAction === `cancel:${job.id}`}
+                                  onClick={() => void actOnJob(job, 'cancel')}
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  {busyAction === `cancel:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+                                  Cancel active job
+                                </button>
+                              ) : null}
+                              {canShowSoftStop ? (
+                                <button
+                                  type="button"
+                                  disabled={busyAction === `cancel:${job.id}`}
+                                  onClick={() => void actOnJob(job, 'cancel')}
+                                  aria-label={`Request stop for ${job.id}`}
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  {busyAction === `cancel:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+                                  Stop
+                                </button>
+                              ) : null}
+                              {canShowStopRequested ? (
+                                <span className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700">
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  Stop requested
+                                </span>
+                              ) : null}
+                              {canShowDictionaryStop ? (
+                                <button
+                                  type="button"
+                                  disabled={busyAction === `stop-run:${job.dictionaryReindexRunId}`}
+                                  onClick={() => void stopDictionaryRun(job.dictionaryReindexRunId as string)}
+                                  aria-label={`Stop active dictionary reindex run ${job.dictionaryReindexRunId}`}
+                                  title="Stops the active durable dictionary reindex run, not a completed history row."
+                                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  {busyAction === `stop-run:${job.dictionaryReindexRunId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+                                  Stop current run
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() => openJobDetail(job)}
+                                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                Details
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <JobDetailDrawer
+        jobId={selectedJobId}
+        detail={jobDetail}
+        activeTab={detailTab}
+        loading={detailLoading}
+        error={detailError}
+        onTabChange={setDetailTab}
+        onClose={closeJobDetail}
+        onRefresh={() => selectedJobId ? void loadJobDetail(selectedJobId) : undefined}
+        onCopy={copyDetailPayload}
+        onStopDictionaryRun={(runId) => void stopDictionaryRun(runId)}
+        busyAction={busyAction}
+      />
+    </div>
+  );
+}
+
+function JobDetailDrawer(props: {
+  jobId: string | null;
+  detail: OpsJobDetail | null;
+  activeTab: DetailTab;
+  loading: boolean;
+  error: string | null;
+  onTabChange: (tab: DetailTab) => void;
+  onClose: () => void;
+  onRefresh: () => void | undefined;
+  onCopy: (label: string, value: unknown) => void;
+  onStopDictionaryRun: (runId: string) => void;
+  busyAction: string | null;
+}) {
+  if (!props.jobId) return null;
+
+  const selectedTabPayload = getDetailTabPayload(props.detail, props.activeTab);
+  const sourceOptionsBundle = buildSourceOptionsBundle(props.detail);
+  const contextPack = asRecord(props.detail?.rag.contextPack ?? null);
+  const dictionaryIndex = props.detail?.rag.dictionaryIndex ?? null;
+  const dictionaryRunId = getDictionaryReindexRunIdFromDetail(props.detail);
+  const dictionaryOperations = asRecord(props.detail?.rag.dictionaryOperations ?? null);
+  const failureSummary = asRecord(dictionaryOperations?.failureSummary ?? null);
+  const failureSourceIds = getFailureSourceIds(failureSummary);
+  const canStopDictionaryRun = Boolean(
+    dictionaryRunId &&
+      props.detail &&
+      canShowDictionaryRunStop(props.detail.job)
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <button
+        type="button"
+        aria-label="Close AI task details"
+        className="absolute inset-0 cursor-default bg-black/55"
+        onClick={props.onClose}
+      />
+      <aside className="relative flex h-full w-full max-w-[980px] flex-col border-l border-border bg-background shadow-2xl">
+        <header className="border-b border-border px-4 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-blue-700">
+                <Code2 className="h-4 w-4" />
+                AI Task Details
+              </div>
+              <h2 className="mt-2 truncate font-mono text-lg font-black text-foreground">{props.jobId}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Copyable debug bundle for LLM analysis, evaluation scoring, RAG context, and raw queue state.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={props.onClose}
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-secondary text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={props.onRefresh}
+              disabled={props.loading}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <RefreshCcw className={cn('h-3.5 w-3.5', props.loading ? 'animate-spin' : '')} />
+              Refresh
+            </button>
+            <button
+              type="button"
+              onClick={() => props.onCopy('Selected tab JSON', selectedTabPayload)}
+              disabled={!props.detail}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Clipboard className="h-3.5 w-3.5" />
+              Copy tab JSON
+            </button>
+            <button
+              type="button"
+              onClick={() => props.onCopy('LLM debug bundle', buildLlmDebugBundle(props.detail))}
+              disabled={!props.detail}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Clipboard className="h-3.5 w-3.5" />
+              Copy LLM bundle
+            </button>
+            <button
+              type="button"
+              onClick={() => props.onCopy('Source and options', sourceOptionsBundle)}
+              disabled={!props.detail}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs font-bold text-purple-700 transition hover:bg-purple-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Clipboard className="h-3.5 w-3.5" />
+              Copy source/options
+            </button>
+            {dictionaryRunId ? (
+              <>
+                {canStopDictionaryRun ? (
+                  <button
+                    type="button"
+                    onClick={() => props.onStopDictionaryRun(dictionaryRunId)}
+                    disabled={props.busyAction === `stop-run:${dictionaryRunId}`}
+                    aria-label={`Stop active dictionary reindex run ${dictionaryRunId}`}
+                    title="Stops the active durable dictionary reindex run, not a completed history row."
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {props.busyAction === `stop-run:${dictionaryRunId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+                    Stop current run
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => props.onCopy('Dictionary failure summary', failureSummary)}
+                  disabled={!failureSummary}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Clipboard className="h-3.5 w-3.5" />
+                  Copy failures
+                </button>
+                <button
+                  type="button"
+                  onClick={() => props.onCopy('Dictionary failure source IDs', failureSourceIds.join('\n'))}
+                  disabled={failureSourceIds.length === 0}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Clipboard className="h-3.5 w-3.5" />
+                  Copy failure IDs
+                </button>
+              </>
+            ) : null}
+          </div>
+        </header>
+
+        <div className="border-b border-border px-4 py-3">
+          <div className="flex flex-wrap gap-2">
+            {DETAIL_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = props.activeTab === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => props.onTabChange(tab.value)}
+                  className={cn(
+                    'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    isActive
+                      ? 'border-blue-500/35 bg-blue-500/15 text-blue-700'
+                      : 'border-border bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground'
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {props.loading && !props.detail ? (
+            <div className="flex min-h-60 flex-col items-center justify-center text-muted-foreground">
+              <Loader2 className="mb-3 h-6 w-6 animate-spin text-blue-700" />
+              Loading detailed AI task data...
+            </div>
+          ) : props.error ? (
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700">
+              {props.error}
+            </div>
+          ) : !props.detail ? (
+            <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+              No job detail loaded.
+            </div>
+          ) : props.activeTab === 'summary' ? (
+            <div className="grid gap-3 lg:grid-cols-2">
+              <DetailField label="Status" value={getJobStatusLabel(props.detail.job)} />
+              <DetailField label="Kind" value={getKindLabel(props.detail.job.kind)} />
+              <DetailField label="Runtime" value={formatDuration(props.detail.job.durationMs ?? props.detail.job.ageMs)} />
+              <DetailField label="Attempts" value={String(props.detail.job.attemptsMade)} />
+              {dictionaryRunId ? <DetailField label="Dictionary run" value={dictionaryRunId} /> : null}
+              <DetailField label="Created" value={formatDate(props.detail.job.createdAt)} />
+              <DetailField label="Finished" value={formatDate(props.detail.job.finishedAt)} />
+              <DetailField label="Translation" value={props.detail.translation ? `#${props.detail.translation.id} ${props.detail.translation.instanceId}` : '-'} />
+              <DetailField
+                label="Dictionary vector index"
+                value={
+                  dictionaryIndex
+                    ? `${dictionaryIndex.coveragePercent.toFixed(2)}% (${dictionaryIndex.indexedSources}/${dictionaryIndex.dictionaryRows}) ${dictionaryIndex.embeddingModel}`
+                    : '-'
+                }
+              />
+              {props.detail.job.previousAttemptError ? (
+                <div className="lg:col-span-2">
+                  <JobDetailPanel title="Previous Attempt Warning" value={props.detail.job.previousAttemptError} />
+                </div>
+              ) : null}
+              <div className="lg:col-span-2">
+                <JobDetailPanel title="English Source" value={props.detail.translation?.englishText ?? 'No translation source was found for this job.'} />
+              </div>
+            </div>
+          ) : props.activeTab === 'scores' ? (
+            <ScoresDetail scores={props.detail.scores} options={props.detail.options} />
+          ) : props.activeTab === 'rag' ? (
+            <div className="grid gap-3 lg:grid-cols-2">
+              <JobDetailPanel title="Dictionary Index" value={dictionaryIndex ?? 'Dictionary index status unavailable.'} />
+              <JobDetailPanel title="Source Meta" value={contextPack?.sourceMeta ?? 'None'} />
+              <JobDetailPanel title="Format Rules" value={contextPack?.formatRules ?? 'None'} />
+              <JobDetailPanel title="Locked Glossary" value={contextPack?.glossaryText ?? 'None'} />
+              <JobDetailPanel title="Approved Memory" value={contextPack?.approvedMemory ?? 'None'} />
+              <JobDetailPanel title="Dictionary Context" value={contextPack?.dictionaryContext ?? 'None'} />
+              <JobDetailPanel title="Candidate Memory" value={contextPack?.candidateMemory ?? 'None'} />
+              <JobDetailPanel title="Pronoun Context" value={contextPack?.pronounContext ?? 'None'} />
+            </div>
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2">
+              <JobDetailPanel title="Job" value={props.detail.job} />
+              <JobDetailPanel title="Payload" value={props.detail.job.data} />
+              <JobDetailPanel title="Progress" value={props.detail.job.progress} />
+              <JobDetailPanel title="Return Value" value={props.detail.job.returnValue} />
+              <div className="lg:col-span-2">
+                <JobDetailPanel title="Full Detail JSON" value={props.detail} />
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function ScoresDetail(props: {
+  scores: OpsJobDetail['scores'];
+  options: OpsJobDetail['options'];
+}) {
+  if (props.scores.length === 0) {
+    return (
+      <div className="grid gap-3">
+        <div className="rounded-lg border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
+          No stored AI scores were found for this job. The options below can still be copied as source context.
+        </div>
+        {props.options.map((option) => (
+          <JobDetailPanel
+            key={option.optionKey}
+            title={`${option.optionKey} - ${option.sourceLabel}`}
+            value={option.suggestedText}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {props.scores.map((score) => (
+        <div key={`${score.optionKey ?? score.text}:${score.rank}`} className="rounded-lg border border-border bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-black text-muted-foreground">
+                Rank #{score.rank}
+              </span>
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-black text-emerald-700">
+                AI Score {score.scorePercent ?? score.score * 10}/100
+              </span>
+              {score.isRecommended ? (
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-black text-amber-800">
+                  Recommended
+                </span>
+              ) : null}
+              {score.optionKey ? (
+                <span className="rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-xs font-black text-blue-700">
+                  {score.optionKey}
+                </span>
+              ) : null}
+            </div>
+            <div className="text-xs font-semibold text-muted-foreground">{score.sourceLabel ?? score.source ?? 'Unknown source'}</div>
+          </div>
+
+          <div className="mt-3 whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-sm font-semibold text-foreground">
+            {score.text}
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {(score.riskFlags ?? []).length > 0 ? (
+              (score.riskFlags ?? []).map((flag) => <RiskBadge key={flag} label={flag} />)
+            ) : (
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-700">
+                no risk flags
+              </span>
+            )}
+            {score.languageStatus ? <RiskBadge label={`language:${score.languageStatus}`} /> : null}
+            {score.formatStatus ? <RiskBadge label={`format:${score.formatStatus}`} /> : null}
+          </div>
+
+          {score.autoApproveBlockedReason ? (
+            <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800">
+              {score.autoApproveBlockedReason}
+            </div>
+          ) : null}
+
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <JobDetailPanel title="Reasoning" value={score.reasoning} />
+            <JobDetailPanel title="Rubric" value={score.rubric ?? 'No rubric recorded.'} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailField(props: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-3">
+      <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">{props.label}</div>
+      <div className="mt-2 break-words text-sm font-semibold text-foreground">{props.value}</div>
+    </div>
+  );
+}
+
+function RiskBadge(props: { label: string }) {
+  const risky = !props.label.includes('pass') && !props.label.includes('vietnamese');
+  return (
+    <span
+      className={cn(
+        'rounded-full border px-2 py-0.5 text-xs font-bold',
+        risky
+          ? 'border-amber-500/25 bg-amber-500/10 text-amber-800'
+          : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700'
+      )}
+    >
+      {props.label}
+    </span>
+  );
+}
+
+function SummaryTile(props: {
+  title: string;
+  value: number;
+  icon: typeof Activity;
+  tone: 'blue' | 'amber' | 'emerald' | 'rose' | 'orange';
+}) {
+  const Icon = props.icon;
+  const toneClassName = {
+    blue: 'border-blue-500/25 bg-blue-500/10 text-blue-700',
+    amber: 'border-amber-500/25 bg-amber-500/10 text-amber-800',
+    emerald: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
+    rose: 'border-rose-500/25 bg-rose-500/10 text-rose-700',
+    orange: 'border-orange-500/25 bg-orange-500/10 text-orange-700',
+  }[props.tone];
+
+  return (
+    <div className="rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">{props.title}</div>
+          <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{props.value.toLocaleString()}</div>
+        </div>
+        <div className={cn('flex h-10 w-10 items-center justify-center rounded-lg border', toneClassName)}>
+          <Icon className="h-5 w-5" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JobDetailPanel(props: { title: string; value: unknown }) {
+  return (
+    <div className="rounded-lg border border-border bg-background p-3">
+      <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">{props.title}</div>
+      <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words text-xs leading-5 text-foreground/80">
+        {formatDetailValue(props.value)}
+      </pre>
+    </div>
+  );
+}

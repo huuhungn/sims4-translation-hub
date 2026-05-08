@@ -1,9 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { formatErrorResponse } from '@/lib/errors';
-import { generateFallbackTranslation } from '@/services/generation.service';
-import { listTranslationsForBatchTranslation } from '@/services/translation.service';
-import { createTranslationSuggestion } from '@/services/translation-suggestions.service';
+import { fail, ok } from '@/lib/api-response';
+import { getWorkspaceAiGenerationQueue } from '@/lib/queue';
+import { getWorkspaceAiSuggestionJobId } from '@/lib/workspace-queue-utils';
+import {
+  createProcessingAiSuggestion,
+  failProcessingAiSuggestion,
+} from '@/services/translation-suggestions.service';
 import { ensureWorkspaceTargetForRowId } from '@/services/workspace.service';
 
 export const dynamic = 'force-dynamic';
@@ -22,55 +25,50 @@ export async function POST(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
+    const editorId = getEditorId(request);
     const translationId = await ensureWorkspaceTargetForRowId(params.id, {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,
       fileId: request.nextUrl.searchParams.get('fileId') || undefined,
-      editedBy: getEditorId(request),
+      editedBy: editorId,
     });
-    const [translation] = await listTranslationsForBatchTranslation([translationId]);
+    const result = await createProcessingAiSuggestion({
+      translationId,
+      createdBy: editorId,
+    });
+    const queueEditorId = result.suggestion.createdBy || editorId;
 
-    if (!translation) {
-      return NextResponse.json(
+    try {
+      const queue = getWorkspaceAiGenerationQueue();
+      await queue.add(
+        'generate-ai-suggestion',
         {
-          success: false,
-          error: {
-            message: `Translation ${translationId} was not found.`,
-          },
+          translationId,
+          suggestionId: result.suggestion.id,
+          editorId: queueEditorId,
         },
-        { status: 404 }
+        {
+          jobId: getWorkspaceAiSuggestionJobId(result.suggestion.id),
+        }
       );
+    } catch (queueError) {
+      await failProcessingAiSuggestion({
+        suggestionId: result.suggestion.id,
+        reason: queueError instanceof Error ? queueError.message : 'Failed to enqueue AI suggestion.',
+        failedBy: queueEditorId,
+      }).catch(() => undefined);
+      throw queueError;
     }
 
-    const suggestedText = await generateFallbackTranslation({
-      id: translation.id,
-      instanceId: translation.instanceId,
-      projectId: translation.projectId,
-      fileId: translation.fileId,
-      dlcTag: translation.dlcTag,
-      categoryTag: translation.categoryTag,
-      englishText: translation.englishText,
-      vietnameseText: translation.vietnameseText,
-      aiSuggestion: translation.aiSuggestion,
-      status: translation.status,
-      candidates: [],
-      candidateScores: null,
-    });
-
-    const result = await createTranslationSuggestion({
-      translationId: translation.id,
-      suggestedText,
-      source: 'ai',
-      createdBy: getEditorId(request),
-      evaluationReason: 'Single-row AI suggestion generated.',
-    });
-
-    return NextResponse.json({
-      success: true,
-      data: result,
-    });
+    return ok(
+      {
+        ...result,
+        queued: true,
+        translationId,
+      },
+      { status: 202 }
+    );
   } catch (error) {
     console.error('[API /workspace/strings/[id]/generate-ai-suggestion POST]', error);
-    const formatted = formatErrorResponse(error);
-    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+    return fail(error);
   }
 }

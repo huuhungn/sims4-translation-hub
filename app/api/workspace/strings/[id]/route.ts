@@ -35,6 +35,7 @@ export async function GET(
     const item = await getWorkspaceStringById(params.id, {
       projectId: _request.nextUrl.searchParams.get('projectId') || undefined,
       fileId: _request.nextUrl.searchParams.get('fileId') || undefined,
+      editorId: getEditorId(_request),
     });
     return ok(item);
   } catch (error) {

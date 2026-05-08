@@ -3,7 +3,15 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ProjectKind, ResolvedWorkspaceScope, TranslationStatus } from '@/types';
 import { DEFAULT_PACK_TAG, getPackDisplayName } from '@/lib/sims-reference';
 
-export type WorkspaceFilter = 'all' | TranslationStatus;
+export type WorkspaceDisplayStatus =
+  | 'not_translated'
+  | 'draft'
+  | 'ai_suggested'
+  | 'needs_review'
+  | 'approved'
+  | 'rejected';
+
+export type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
 
 export interface WorkspaceOptionProject {
   id: string;
@@ -40,6 +48,9 @@ function normalizeWorkspaceKind(value: string | null): ProjectKind | null {
 function normalizeStatusFilter(value: string | null): WorkspaceFilter {
   if (
     value === 'pending' ||
+    value === 'not_translated' ||
+    value === 'draft' ||
+    value === 'ai_suggested' ||
     value === 'ai_translated' ||
     value === 'human_edited' ||
     value === 'approved' ||
@@ -64,12 +75,19 @@ export function useWorkspaceScope() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const searchParamsKey = searchParams.toString();
+  const kindParam = searchParams.get('kind');
+  const projectIdParam = searchParams.get('projectId');
+  const fileIdParam = searchParams.get('fileId');
+  const packsParam = searchParams.get('packs');
+  const statusParam = searchParams.get('status');
+  const queryParam = searchParams.get('q');
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [defaults, setDefaults] = useState<ResolvedWorkspaceScope | null>(null);
   const [projects, setProjects] = useState<WorkspaceOptionProject[]>([]);
   const [filesByProject, setFilesByProject] = useState<Record<string, WorkspaceOptionFile[]>>({});
-  const appliedSearchQuery = searchParams.get('q')?.trim() ?? '';
+  const appliedSearchQuery = queryParam?.trim() ?? '';
   const [searchQuery, setSearchQuery] = useState(appliedSearchQuery);
   const searchSyncTimeoutRef = useRef<number | null>(null);
 
@@ -124,19 +142,19 @@ export function useWorkspaceScope() {
 
   const updateSearchParams = useCallback(
     (mutate: (params: URLSearchParams) => void) => {
-      const nextParams = new URLSearchParams(searchParams.toString());
+      const nextParams = new URLSearchParams(searchParamsKey);
       mutate(nextParams);
       const nextQuery = nextParams.toString();
       const nextHref = nextQuery ? `${pathname}?${nextQuery}` : pathname;
       router.replace(nextHref, { scroll: false });
     },
-    [pathname, router, searchParams]
+    [pathname, router, searchParamsKey]
   );
 
   const workspaceKind = useMemo<ProjectKind>(() => {
-    const urlKind = normalizeWorkspaceKind(searchParams.get('kind'));
+    const urlKind = normalizeWorkspaceKind(kindParam);
     return urlKind ?? defaults?.workspaceKind ?? 'vanilla';
-  }, [defaults?.workspaceKind, searchParams]);
+  }, [defaults?.workspaceKind, kindParam]);
 
   const visibleProjects = useMemo(
     () => projects.filter((project) => project.kind === workspaceKind),
@@ -144,7 +162,7 @@ export function useWorkspaceScope() {
   );
 
   const selectedProjectId = useMemo(() => {
-    const requestedProjectId = searchParams.get('projectId');
+    const requestedProjectId = projectIdParam;
     if (requestedProjectId && visibleProjects.some((project) => project.id === requestedProjectId)) {
       return requestedProjectId;
     }
@@ -158,7 +176,7 @@ export function useWorkspaceScope() {
     }
 
     return visibleProjects[0]?.id ?? null;
-  }, [defaults, searchParams, visibleProjects, workspaceKind]);
+  }, [defaults, projectIdParam, visibleProjects, workspaceKind]);
 
   const availableFiles = useMemo(
     () => {
@@ -174,20 +192,19 @@ export function useWorkspaceScope() {
     }
 
     const availablePackKeys = availableFiles.map((file) => file.sourceScopeKey);
-    const packParam = searchParams.get('packs');
-    if (packParam === null) {
+    if (packsParam === null) {
       return availablePackKeys;
     }
 
-    const requested = packParam
+    const requested = packsParam
       .split(',')
       .map((pack) => pack.trim())
       .filter(Boolean);
     return requested.filter((pack) => availablePackKeys.includes(pack));
-  }, [availableFiles, searchParams, workspaceKind]);
+  }, [availableFiles, packsParam, workspaceKind]);
 
   const selectedFileId = useMemo(() => {
-    const requestedFileId = searchParams.get('fileId');
+    const requestedFileId = fileIdParam;
     if (requestedFileId && availableFiles.some((file) => file.id === requestedFileId)) {
       return requestedFileId;
     }
@@ -202,11 +219,11 @@ export function useWorkspaceScope() {
     }
 
     return availableFiles[0]?.id ?? null;
-  }, [availableFiles, defaults, searchParams, selectedProjectId, workspaceKind]);
+  }, [availableFiles, defaults, fileIdParam, selectedProjectId, workspaceKind]);
 
   const statusFilter = useMemo<WorkspaceFilter>(
-    () => normalizeStatusFilter(searchParams.get('status')),
-    [searchParams]
+    () => normalizeStatusFilter(statusParam),
+    [statusParam]
   );
 
   useEffect(() => {
@@ -227,7 +244,7 @@ export function useWorkspaceScope() {
           params.delete('q');
         }
       });
-    }, 250);
+    }, 500);
 
     return () => {
       if (searchSyncTimeoutRef.current !== null) {

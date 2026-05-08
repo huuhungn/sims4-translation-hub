@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listWorkspaceStrings } from '@/services/workspace.service';
-import { TRANSLATION_STATUSES } from '@/types';
 import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
+
+const WORKSPACE_STATUS_FILTERS = [
+  'pending',
+  'ai_translated',
+  'human_edited',
+  'approved',
+  'rejected',
+  'needs_review',
+  'not_translated',
+  'draft',
+  'ai_suggested',
+] as const;
 
 const searchSchema = z.object({
   projectId: z.string().uuid().optional(),
   fileId: z.string().uuid().optional(),
   packs: z.string().trim().optional(),
-  status: z.enum(TRANSLATION_STATUSES).optional(),
+  status: z.enum(WORKSPACE_STATUS_FILTERS).optional(),
   search: z.string().trim().max(300).optional(),
   cursor: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional(),
@@ -39,6 +50,7 @@ export async function GET(request: NextRequest) {
         ? parsed.packs.split(',').map((pack) => pack.trim()).filter(Boolean)
         : undefined,
       status: parsed.status,
+      editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
       search: parsed.search,
       cursor: parsed.cursor,
       page: parsed.page,

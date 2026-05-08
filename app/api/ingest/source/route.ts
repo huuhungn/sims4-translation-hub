@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { fail, parseJson } from '@/lib/api-response';
+import { fail } from '@/lib/api-response';
+import { AppError } from '@/lib/errors';
 import { ingestSourceDictionaryPayload } from '@/services/dictionary.service';
 
 export const dynamic = 'force-dynamic';
@@ -20,9 +21,43 @@ const sourceChunkSchema = z.object({
   totalChunks: z.number().int().min(1).optional(),
 });
 
+type SourceRowsPayload = {
+  rows: Array<Record<string, unknown>>;
+};
+
+function hasSourceRowsPayload(value: unknown): value is SourceRowsPayload {
+  return typeof value === 'object' && value !== null && Array.isArray((value as SourceRowsPayload).rows);
+}
+
 export async function POST(request: Request) {
   try {
-    const body = await parseJson(request, sourceChunkSchema);
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      throw new AppError('Request body must be valid JSON.', 400, 'INVALID_JSON');
+    }
+
+    if (hasSourceRowsPayload(rawBody)) {
+      const filteredRows = rawBody.rows.filter((row) => {
+        const text = row['Source Text'];
+        const key = row['Key'];
+        const isTextEmpty = text === undefined || text === null || String(text).trim() === '';
+        const isKeyEmpty = key === undefined || key === null || String(key).trim() === '';
+        return !isTextEmpty && !isKeyEmpty;
+      });
+
+      rawBody = {
+        ...rawBody,
+        rows: filteredRows,
+      };
+
+      if (filteredRows.length === 0) {
+        throw new AppError('No valid data rows found in the uploaded file.', 400, 'EMPTY_FILE');
+      }
+    }
+
+    const body = sourceChunkSchema.parse(rawBody);
     const payloadRows = body.rows.map((row) => ({
       instanceId: row.Key,
       pack: row.Pack,

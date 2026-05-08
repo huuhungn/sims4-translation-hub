@@ -47,10 +47,9 @@ export async function POST(
       records = buildProjectSourceRecordsFromJson(JSON.parse(rawJson));
     } else if (
       normalizedName.endsWith('.csv') ||
-      normalizedName.endsWith('.xls') ||
       normalizedName.endsWith('.xlsx')
     ) {
-      const sheet = parseTabularArrayBuffer({
+      const sheet = await parseTabularArrayBuffer({
         buffer: await file.arrayBuffer(),
         filename: file.name,
       });
@@ -60,7 +59,7 @@ export async function POST(
         : undefined;
       records = buildProjectSourceRecordsFromSheet(sheet, parsedMapping).records;
     } else {
-      throw new ValidationError('Unsupported file type. Use .json, .csv, .xls, or .xlsx.');
+      throw new ValidationError('Unsupported file type. Use .json, .csv, or .xlsx. Legacy .xls is not supported.');
     }
 
     const resolvedFile =

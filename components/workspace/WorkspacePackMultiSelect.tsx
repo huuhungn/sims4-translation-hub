@@ -78,42 +78,42 @@ export function WorkspacePackMultiSelect(props: {
         className={cn(
           'flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60',
           props.disabled
-            ? 'cursor-not-allowed border-zinc-800 bg-zinc-950/50 text-zinc-500 opacity-70'
-            : 'border-zinc-800 bg-zinc-950 text-zinc-100 hover:border-blue-500/40 hover:bg-zinc-900'
+            ? 'cursor-not-allowed border-border bg-background/50 text-muted-foreground opacity-70'
+            : 'border-border bg-background text-foreground hover:border-blue-500/40 hover:bg-secondary'
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/20 bg-blue-500/10 text-blue-200">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/20 bg-blue-500/10 text-blue-700">
             {props.leadingIcon}
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">{summary}</div>
-            <div className="truncate text-xs text-zinc-500">
+            <div className="truncate text-xs text-muted-foreground">
               {allSelected ? 'Source: Dictionary English, all pack scopes' : `${props.values.length}/${props.options.length} active`}
             </div>
           </div>
         </div>
-        <ChevronDown className={cn('h-4 w-4 shrink-0 text-zinc-500 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
 
       {open ? (
-        <div className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl shadow-black/50">
-          <div className="border-b border-zinc-800 p-3">
+        <div className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-black/50">
+          <div className="border-b border-border p-3">
             <label className="relative block">
               <span className="sr-only">Search packs</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search packs..."
-                className="min-h-11 w-full rounded-xl border border-zinc-800 bg-zinc-900 px-9 py-2 text-sm text-zinc-100 outline-none transition-colors duration-200 placeholder:text-zinc-500 focus:border-blue-500/50"
+                className="min-h-11 w-full rounded-xl border border-border bg-secondary px-9 py-2 text-sm text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground focus:border-blue-500/50"
                 autoFocus
               />
               {query ? (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                  className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   aria-label="Clear pack search"
                 >
                   <X className="h-4 w-4" />
@@ -125,14 +125,14 @@ export function WorkspacePackMultiSelect(props: {
               <button
                 type="button"
                 onClick={() => props.onChange(props.options.map((option) => option.id))}
-                className="min-h-10 flex-1 cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/12 px-3 py-2 text-xs font-bold uppercase tracking-wide text-blue-100 transition-colors hover:bg-blue-500/20"
+                className="min-h-10 flex-1 cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/12 px-3 py-2 text-xs font-bold uppercase tracking-wide text-blue-700 transition-colors hover:bg-blue-500/20"
               >
                 Select All
               </button>
               <button
                 type="button"
                 onClick={() => props.onChange([])}
-                className="min-h-10 flex-1 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-bold uppercase tracking-wide text-zinc-200 transition-colors hover:bg-zinc-800"
+                className="min-h-10 flex-1 cursor-pointer rounded-xl border border-border bg-secondary px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground/80 transition-colors hover:bg-accent"
               >
                 Clear All
               </button>
@@ -141,7 +141,7 @@ export function WorkspacePackMultiSelect(props: {
 
           <div className="max-h-80 overflow-y-auto p-2">
             {filteredOptions.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-800 px-3 py-5 text-center text-sm text-zinc-500">
+              <div className="rounded-xl border border-dashed border-border px-3 py-5 text-center text-sm text-muted-foreground">
                 No packs match this search.
               </div>
             ) : (
@@ -155,22 +155,22 @@ export function WorkspacePackMultiSelect(props: {
                     onClick={() => toggleValue(option.id)}
                     className={cn(
                       'flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60',
-                      isSelected ? 'bg-blue-500/12 text-blue-100' : 'text-zinc-200 hover:bg-zinc-900'
+                      isSelected ? 'bg-blue-500/12 text-blue-700' : 'text-foreground/80 hover:bg-secondary'
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/80 text-zinc-300">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground/70">
                         {option.icon}
                       </div>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold">{option.label}</div>
-                        <div className="truncate text-xs text-zinc-500">{option.description ?? option.id}</div>
+                        <div className="truncate text-xs text-muted-foreground">{option.description ?? option.id}</div>
                       </div>
                     </div>
                     <span
                       className={cn(
                         'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border',
-                        isSelected ? 'border-blue-300 bg-blue-400 text-zinc-950' : 'border-zinc-700 bg-zinc-950'
+                        isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'
                       )}
                     >
                       {isSelected ? <Check className="h-3.5 w-3.5" /> : null}

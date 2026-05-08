@@ -14,15 +14,15 @@ export function AdminTableShell(props: {
   footer?: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-zinc-800 bg-zinc-900/80 shadow-2xl shadow-black/20">
-      <div className="border-b border-zinc-800 px-5 py-4">
+    <section className="rounded-2xl border border-border bg-card shadow-sm">
+      <div className="border-b border-border px-5 py-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-bold uppercase tracking-[0.22em] text-zinc-500">{props.title}</div>
-            {props.subtitle ? <div className="mt-1 text-sm font-semibold text-zinc-200">{props.subtitle}</div> : null}
+            <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">{props.title}</div>
+            {props.subtitle ? <div className="mt-1 text-sm font-semibold text-card-foreground">{props.subtitle}</div> : null}
           </div>
           {props.countLabel ? (
-            <div className="rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs font-semibold text-zinc-400">
+            <div className="rounded-full border border-border bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
               {props.countValue} {props.countLabel}
             </div>
           ) : null}
@@ -30,7 +30,7 @@ export function AdminTableShell(props: {
       </div>
 
       {props.loading ? (
-        <div className="px-5 py-10 text-center text-zinc-400">
+        <div className="px-5 py-10 text-center text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading...

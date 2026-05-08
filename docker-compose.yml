@@ -1,46 +1,26 @@
 services:
-  # ── Web Application (Next.js) ──────────────────────────────
-  web:
-    build: .
-    container_name: sims4-web
+  redis:
+    image: redis:7-alpine
+    container_name: sims4-redis
     restart: unless-stopped
     ports:
-      - '3000:3000'
-    env_file: .env
-    environment:
-      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/sims4_translation_hub
-      - REDIS_URL=redis://redis:6379
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
-  # ── Background Worker (BullMQ) ─────────────────────────────
-  worker:
-    build: .
-    container_name: sims4-worker
-    restart: unless-stopped
-    command: npm run worker
-    env_file: .env
-    environment:
-      - DATABASE_URL=postgres://postgres:postgres@postgres:5432/sims4_translation_hub
-      - REDIS_URL=redis://redis:6379
-      - WORKER_CONCURRENCY=5
-      - PROCESS_QUEUES=eval,semantic,batch
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-
-  # ── PostgreSQL with pgvector extension ─────────────────────
-  postgres:
+  db:
+    # The app enables pgvector during migration, so use the pgvector Postgres image.
     image: pgvector/pgvector:pg16
-    container_name: sims4-postgres
+    container_name: sims4-db
     restart: unless-stopped
     ports:
-      - '5432:5432'
+      - "5433:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -48,35 +28,117 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d sims4_translation_hub" ]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
-  # ── Redis for BullMQ job queue ─────────────────────────────
-  redis:
-    image: redis:alpine
-    container_name: sims4-redis
-    restart: unless-stopped
-    ports:
-      - '6379:6379'
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  # ── Cloudflare Tunnel ──────────────────────────────────────
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: sims4-cloudflared
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
-    env_file: .env
+  init-db:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sims4-translation-hub:local
+    container_name: sims4-init-db
+    command: [ "npm", "run", "db:setup" ]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/sims4_translation_hub
     depends_on:
-      - web
+      db:
+        condition: service_healthy
+
+  web:
+    image: sims4-translation-hub:local
+    pull_policy: never
+    container_name: sims4-web
+    restart: unless-stopped
+    command: [ "node", "server.js" ]
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      RUNNING_IN_DOCKER: "1"
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgres://postgres:postgres@db:5432/sims4_translation_hub
+      REDIS_URL: redis://redis:6379
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_FALLBACK_BASE_URLS: ${OLLAMA_FALLBACK_BASE_URLS:-http://127.0.0.1:11434,http://localhost:11434,http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-gemma4:latest}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:8b}
+      OLLAMA_EMBED_KEEP_ALIVE: ${OLLAMA_EMBED_KEEP_ALIVE:-30m}
+      OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-120000}
+      DICTIONARY_REFERENCE_VECTOR_LOCALES: ${DICTIONARY_REFERENCE_VECTOR_LOCALES:-English}
+      DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS: ${DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS:-30000}
+      DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE: ${DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE:-25}
+      DICTIONARY_REFERENCE_WORKER_HEARTBEAT_INTERVAL_MS: ${DICTIONARY_REFERENCE_WORKER_HEARTBEAT_INTERVAL_MS:-15000}
+      DICTIONARY_REFERENCE_WORKER_HEARTBEAT_TTL_MS: ${DICTIONARY_REFERENCE_WORKER_HEARTBEAT_TTL_MS:-90000}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      init-db:
+        condition: service_completed_successfully
+
+  worker:
+    image: sims4-translation-hub:local
+    pull_policy: never
+    container_name: sims4-worker
+    restart: unless-stopped
+    command: [ "npm", "run", "worker" ]
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      RUNNING_IN_DOCKER: "1"
+      DATABASE_URL: postgres://postgres:postgres@db:5432/sims4_translation_hub
+      REDIS_URL: redis://redis:6379
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      EVALUATION_CONCURRENCY: ${EVALUATION_CONCURRENCY:-2}
+      PROCESS_QUEUES: ${PROCESS_QUEUES:-all}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_FALLBACK_BASE_URLS: ${OLLAMA_FALLBACK_BASE_URLS:-http://127.0.0.1:11434,http://localhost:11434,http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-gemma4:latest}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-qwen3-embedding:8b}
+      OLLAMA_EMBED_KEEP_ALIVE: ${OLLAMA_EMBED_KEEP_ALIVE:-30m}
+      OLLAMA_TIMEOUT_MS: ${OLLAMA_TIMEOUT_MS:-120000}
+      DICTIONARY_REFERENCE_VECTOR_LOCALES: ${DICTIONARY_REFERENCE_VECTOR_LOCALES:-English}
+      DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS: ${DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS:-30000}
+      DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE: ${DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE:-25}
+      DICTIONARY_REFERENCE_WORKER_CONCURRENCY: ${DICTIONARY_REFERENCE_WORKER_CONCURRENCY:-1}
+      DICTIONARY_REFERENCE_JOB_ATTEMPTS: ${DICTIONARY_REFERENCE_JOB_ATTEMPTS:-1}
+      DICTIONARY_REFERENCE_JOB_LOCK_DURATION_MS: ${DICTIONARY_REFERENCE_JOB_LOCK_DURATION_MS:-180000}
+      DICTIONARY_REFERENCE_STALLED_INTERVAL_MS: ${DICTIONARY_REFERENCE_STALLED_INTERVAL_MS:-60000}
+      DICTIONARY_REFERENCE_WORKER_HEARTBEAT_INTERVAL_MS: ${DICTIONARY_REFERENCE_WORKER_HEARTBEAT_INTERVAL_MS:-15000}
+      DICTIONARY_REFERENCE_WORKER_HEARTBEAT_TTL_MS: ${DICTIONARY_REFERENCE_WORKER_HEARTBEAT_TTL_MS:-90000}
+      DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD: ${DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD:-0}
+      DICTIONARY_REFERENCE_AUTO_INDEX_MAX_JOBS_PER_CHUNK: ${DICTIONARY_REFERENCE_AUTO_INDEX_MAX_JOBS_PER_CHUNK:-50}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      init-db:
+        condition: service_completed_successfully
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: sims4-tunnel
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      web:
+        condition: service_started
 
 volumes:
   postgres_data:

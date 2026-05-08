@@ -2,7 +2,7 @@ import { and, count, eq, inArray, or, sql } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/db';
-import { lot51StringSources } from '@/db/schema';
+import { lot51StringSources, translations } from '@/db/schema';
 import { formatErrorResponse, ValidationError } from '@/lib/errors';
 import { normalizeLocaleName, normalizePackTag } from '@/lib/sims-reference';
 
@@ -30,7 +30,20 @@ export async function DELETE(request: NextRequest) {
 
     if ('deleteAll' in parsed && parsed.deleteAll) {
       const [{ total }] = await db.select({ total: count() }).from(lot51StringSources);
-      await db.execute(sql`TRUNCATE TABLE lot51_string_sources`);
+      const now = new Date();
+
+      await db.transaction(async (tx) => {
+        await tx
+          .update(translations)
+          .set({
+            sourceId: null,
+            sourceContentHashAtLastEdit: null,
+            updatedAt: now,
+          })
+          .where(sql`${translations.sourceId} is not null`);
+
+        await tx.delete(lot51StringSources);
+      });
 
       return NextResponse.json({
         success: true,
@@ -71,7 +84,19 @@ export async function DELETE(request: NextRequest) {
 
     const deleteIds = rowsToDelete.map((row) => row.id);
     if (deleteIds.length > 0) {
-      await db.delete(lot51StringSources).where(inArray(lot51StringSources.id, deleteIds));
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        await tx
+          .update(translations)
+          .set({
+            sourceId: null,
+            sourceContentHashAtLastEdit: null,
+            updatedAt: now,
+          })
+          .where(inArray(translations.sourceId, deleteIds));
+
+        await tx.delete(lot51StringSources).where(inArray(lot51StringSources.id, deleteIds));
+      });
     }
 
     return NextResponse.json({

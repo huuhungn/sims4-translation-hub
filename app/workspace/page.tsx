@@ -4953,9 +4953,9 @@ function WorkspacePageContent() {
 	                              className={cn(
 	                                'rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20',
 	                                isApprovedSuggestion
-	                                  ? 'border-emerald-500/35 shadow-[0_0_0_1px_rgba(16,185,129,0.12)]'
+	                                  ? 'border-emerald-500/35 bg-emerald-50/60 shadow-[0_0_0_1px_rgba(16,185,129,0.12)]'
 	                                  : isRecommendedSuggestion
-	                                    ? 'border-amber-300/50 bg-gradient-to-br from-amber-500/12 via-zinc-900/90 to-zinc-900/80 shadow-[0_0_0_1px_rgba(251,191,36,0.16)]'
+	                                    ? 'border-amber-300/70 bg-gradient-to-br from-amber-50 via-white to-emerald-50/60 shadow-[0_0_0_1px_rgba(251,191,36,0.18)]'
 	                                    : 'border-border bg-card'
 	                              )}
 	                            >

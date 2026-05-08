@@ -370,7 +370,7 @@ function EditPackModalForm({
                 <button
                   type="button"
                   onClick={() => updateField('headerImage', '')}
-                  className="absolute right-2 top-2 rounded-full border border-white/20 bg-black/50 p-1.5 text-white backdrop-blur transition hover:bg-black/70"
+                  className="absolute right-2 top-2 rounded-full border border-slate-900/10 bg-white/90 p-1.5 text-slate-800 shadow-sm backdrop-blur transition hover:bg-white"
                   aria-label="Remove image"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -493,7 +493,7 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
               href={storeHref}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white backdrop-blur transition hover:border-white/30 hover:bg-black/45"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white/90 text-slate-800 shadow-sm backdrop-blur transition hover:border-slate-900/20 hover:bg-white"
               aria-label={`Open ${pack.name} on Steam`}
               title={pack.customStoreUrl ? 'Open custom store link' : 'Open Steam store page'}
             >
@@ -503,7 +503,7 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
           <button
             type="button"
             onClick={() => onEdit(pack)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white backdrop-blur transition hover:border-white/30 hover:bg-black/45"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white/90 text-slate-800 shadow-sm backdrop-blur transition hover:border-slate-900/20 hover:bg-white"
             aria-label={`Edit ${pack.name}`}
             title="Edit pack metadata and artwork"
           >
@@ -728,17 +728,17 @@ export function PacksExplorer({
             </div>
             <div className="border-t border-sidebar-foreground/15 bg-sidebar p-6 text-sidebar-foreground lg:border-l lg:border-t-0 lg:p-10">
               <div className="grid h-full content-center gap-4 sm:grid-cols-3 lg:grid-cols-1">
-                <div className="rounded-2xl border border-border bg-card/10 p-5">
+                <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
                   <div className="text-3xl font-black">{packs.length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Known Packs</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Known Packs</div>
                 </div>
-                <div className="rounded-2xl border border-border bg-card/10 p-5">
+                <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
                   <div className="text-3xl font-black">{typeOptions.length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Pack Types</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Pack Types</div>
                 </div>
-                <div className="rounded-2xl border border-border bg-card/10 p-5">
+                <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
                   <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam')).length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Steam Enriched</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Steam Enriched</div>
                 </div>
               </div>
             </div>

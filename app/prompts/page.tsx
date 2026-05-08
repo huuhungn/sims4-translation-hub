@@ -1141,14 +1141,21 @@ export default function PromptsPage() {
   const preflightBlockedReason = preflight?.blockers?.length
     ? `Preflight blocked: ${preflight.blockers.join(' | ')}`
     : null;
-  const dictionaryQueueDisabledReason = ollamaUnavailableReason ?? (
+  const promptDiagnosticsBusyReason = ragHealthLoading
+    ? 'Preflight is already running. Wait for it to finish before starting another diagnostics action.'
+    : previewLoading
+      ? 'Context Preview is loading. Wait for it to finish before running Preflight or queueing vector work.'
+      : indexLoading
+        ? 'Refresh Status is loading. Wait for it to finish before running Preflight or queueing vector work.'
+        : null;
+  const dictionaryQueueDisabledReason = promptDiagnosticsBusyReason ?? ollamaUnavailableReason ?? (
     preflight && !preflight.canQueueDictionaryReindex
       ? preflightBlockedReason ?? 'Preflight is blocking dictionary queue actions.'
       : null
   );
   const qualityEvalDisabledReason = !preflight
     ? 'Run Preflight first to load RAG quality status.'
-    : ollamaUnavailableReason;
+    : promptDiagnosticsBusyReason ?? ollamaUnavailableReason;
   const resetRequiredPhrase = resetDialogScope === 'all'
     ? 'RESET_DICTIONARY_VECTOR_INDEX'
     : (dictionaryIndex?.embeddingModel ?? '');
@@ -1525,7 +1532,12 @@ export default function PromptsPage() {
           <button
             type="button"
             onClick={loadContextPreview}
-            disabled={previewLoading}
+            disabled={previewLoading || ragHealthLoading}
+            title={
+              ragHealthLoading
+                ? 'Preflight is running. Wait for it to finish before loading a context preview.'
+                : 'Load a sample AI context pack preview.'
+            }
             className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-blue-700 shadow-sm transition hover:bg-blue-100 disabled:opacity-60"
           >
             <Eye className="h-4 w-4" />
@@ -1566,7 +1578,12 @@ export default function PromptsPage() {
               <button
                 type="button"
                 onClick={() => void loadDictionaryIndexStatus()}
-                disabled={indexLoading}
+                disabled={indexLoading || ragHealthLoading}
+                title={
+                  ragHealthLoading
+                    ? 'Preflight is running. Wait for it to finish before refreshing status.'
+                    : 'Refresh dictionary vector index status.'
+                }
                 className={actionButtonClass('neutral')}
               >
                 <RotateCcw className="h-4 w-4" />
@@ -1575,11 +1592,12 @@ export default function PromptsPage() {
               <button
                 type="button"
                 onClick={() => void loadRagHealth()}
-                disabled={ragHealthLoading}
+                disabled={Boolean(promptDiagnosticsBusyReason)}
+                title={promptDiagnosticsBusyReason ?? 'Run a preflight check for Ollama, queues, dictionary vectors, RAG quality, and memory readiness.'}
                 className={actionButtonClass('blue')}
               >
                 {ragHealthLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                Preflight
+                {ragHealthLoading ? 'Preflight Running...' : 'Preflight'}
               </button>
               <button
                 type="button"

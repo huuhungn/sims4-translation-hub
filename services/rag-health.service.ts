@@ -32,6 +32,10 @@ import { getActivePrompts } from './prompt.service';
 import { RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.service';
 
 const HEALTH_CHECK_OLLAMA_TIMEOUT_MS = 5_000;
+const OLLAMA_EMBEDDING_WARMUP_ATTEMPTS = 4;
+const OLLAMA_EMBEDDING_WARMUP_DELAYS_MS = [900, 1_500, 2_500];
+
+let ollamaEmbeddingHealthCheckPromise: Promise<RagHealthReport['ollama']> | null = null;
 
 type QueueHealth = {
   active: number;
@@ -527,6 +531,28 @@ function dedupeStrings(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
+function isTransientOllamaWarmupError(error: unknown): boolean {
+  const message = getErrorMessage(error).toLowerCase();
+  return [
+    'loading model',
+    'llm server loading model',
+    'unexpected server status',
+    'fetch failed',
+    'econnrefused',
+    'econnreset',
+    'etimedout',
+    'timed out',
+    'aborterror',
+    'terminated',
+  ].some((pattern) => message.includes(pattern));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 export async function assertDictionaryReferenceReindexPreflight(): Promise<RagHealthReport> {
   const health = await getRagHealthReport();
   if (!health.canQueueDictionaryReindex) {
@@ -541,58 +567,89 @@ export async function assertDictionaryReferenceReindexPreflight(): Promise<RagHe
 }
 
 async function checkOllamaEmbeddingModel(): Promise<RagHealthReport['ollama']> {
+  if (ollamaEmbeddingHealthCheckPromise) {
+    return ollamaEmbeddingHealthCheckPromise;
+  }
+
+  ollamaEmbeddingHealthCheckPromise = checkOllamaEmbeddingModelWithWarmup().finally(() => {
+    ollamaEmbeddingHealthCheckPromise = null;
+  });
+
+  return ollamaEmbeddingHealthCheckPromise;
+}
+
+async function checkOllamaEmbeddingModelWithWarmup(): Promise<RagHealthReport['ollama']> {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= OLLAMA_EMBEDDING_WARMUP_ATTEMPTS; attempt += 1) {
+    try {
+      return await checkOllamaEmbeddingModelOnce();
+    } catch (error) {
+      lastError = error;
+      if (!isTransientOllamaWarmupError(error) || attempt === OLLAMA_EMBEDDING_WARMUP_ATTEMPTS) {
+        break;
+      }
+
+      await sleep(OLLAMA_EMBEDDING_WARMUP_DELAYS_MS[attempt - 1] ?? 2_500);
+    }
+  }
+
+  const lastMessage = getErrorMessage(lastError);
+  return {
+    ok: false,
+    baseUrl: env.OLLAMA_BASE_URL,
+    embeddingModel: env.OLLAMA_EMBED_MODEL,
+    expectedEmbeddingDimensions: EMBEDDING_VECTOR_DIMENSIONS,
+    observedEmbeddingDimensions: null,
+    modelExists: false,
+    embeddingSmokeTest: false,
+    error: isTransientOllamaWarmupError(lastError)
+      ? `Ollama embedding model is still loading or temporarily unreachable. Wait a few seconds and run Preflight again. Last error: ${lastMessage}`
+      : lastMessage,
+  };
+}
+
+async function checkOllamaEmbeddingModelOnce(): Promise<RagHealthReport['ollama']> {
   let modelExists = false;
   let embeddingSmokeTest = false;
   let observedEmbeddingDimensions: number | null = null;
-  try {
-    const response = await createOllamaFetch(HEALTH_CHECK_OLLAMA_TIMEOUT_MS)(`${env.OLLAMA_BASE_URL}/api/tags`);
-    if (!response.ok) {
-      throw new Error(`Ollama tags endpoint returned ${response.status} ${response.statusText}`);
-    }
 
-    const data = (await response.json()) as { models?: Array<{ name?: string }> };
-    modelExists = Array.isArray(data.models)
-      ? data.models.some((model) => model.name === env.OLLAMA_EMBED_MODEL)
-      : false;
-
-    if (modelExists) {
-      const smokeVector = await embedTextWithOllama(
-        'The Sims 4 dictionary reference reindex health check.',
-        HEALTH_CHECK_OLLAMA_TIMEOUT_MS
-      );
-      observedEmbeddingDimensions = smokeVector.length;
-      embeddingSmokeTest =
-        smokeVector.length === EMBEDDING_VECTOR_DIMENSIONS &&
-        smokeVector.every((value) => Number.isFinite(value));
-      if (!embeddingSmokeTest) {
-        throw new Error(
-          `Embedding smoke test returned ${smokeVector.length} dimensions; expected ${EMBEDDING_VECTOR_DIMENSIONS}, or non-finite values.`
-        );
-      }
-    }
-
-    return {
-      ok: modelExists && embeddingSmokeTest,
-      baseUrl: env.OLLAMA_BASE_URL,
-      embeddingModel: env.OLLAMA_EMBED_MODEL,
-      expectedEmbeddingDimensions: EMBEDDING_VECTOR_DIMENSIONS,
-      observedEmbeddingDimensions,
-      modelExists,
-      embeddingSmokeTest,
-      error: modelExists ? null : `Model '${env.OLLAMA_EMBED_MODEL}' is not available locally.`,
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      baseUrl: env.OLLAMA_BASE_URL,
-      embeddingModel: env.OLLAMA_EMBED_MODEL,
-      expectedEmbeddingDimensions: EMBEDDING_VECTOR_DIMENSIONS,
-      observedEmbeddingDimensions,
-      modelExists,
-      embeddingSmokeTest,
-      error: getErrorMessage(error),
-    };
+  const response = await createOllamaFetch(HEALTH_CHECK_OLLAMA_TIMEOUT_MS)(`${env.OLLAMA_BASE_URL}/api/tags`);
+  if (!response.ok) {
+    throw new Error(`Ollama tags endpoint returned ${response.status} ${response.statusText}`);
   }
+
+  const data = (await response.json()) as { models?: Array<{ name?: string }> };
+  modelExists = Array.isArray(data.models)
+    ? data.models.some((model) => model.name === env.OLLAMA_EMBED_MODEL)
+    : false;
+
+  if (modelExists) {
+    const smokeVector = await embedTextWithOllama(
+      'The Sims 4 dictionary reference reindex health check.',
+      HEALTH_CHECK_OLLAMA_TIMEOUT_MS
+    );
+    observedEmbeddingDimensions = smokeVector.length;
+    embeddingSmokeTest =
+      smokeVector.length === EMBEDDING_VECTOR_DIMENSIONS &&
+      smokeVector.every((value) => Number.isFinite(value));
+    if (!embeddingSmokeTest) {
+      throw new Error(
+        `Embedding smoke test returned ${smokeVector.length} dimensions; expected ${EMBEDDING_VECTOR_DIMENSIONS}, or non-finite values.`
+      );
+    }
+  }
+
+  return {
+    ok: modelExists && embeddingSmokeTest,
+    baseUrl: env.OLLAMA_BASE_URL,
+    embeddingModel: env.OLLAMA_EMBED_MODEL,
+    expectedEmbeddingDimensions: EMBEDDING_VECTOR_DIMENSIONS,
+    observedEmbeddingDimensions,
+    modelExists,
+    embeddingSmokeTest,
+    error: modelExists ? null : `Model '${env.OLLAMA_EMBED_MODEL}' is not available locally.`,
+  };
 }
 
 async function readDictionaryWorkerHeartbeat(): Promise<RagHealthReport['dictionaryWorker']> {

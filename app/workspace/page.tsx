@@ -4510,22 +4510,22 @@ function WorkspacePageContent() {
                     </div>
                   ) : null}
 
-                  <div className="rounded-2xl border border-blue-500/20 bg-gradient-to-br from-slate-900 via-blue-950/50 to-zinc-950 p-5 shadow-xl shadow-blue-950/20">
+                  <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-blue-50/70 to-emerald-50/55 p-5 shadow-sm shadow-blue-900/10">
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-700">Source Text</div>
+                        <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-800">Source Text</div>
                         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono">
+                          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-2.5 py-1 font-mono text-slate-700">
                             {detail.instanceId}
                           </span>
-                          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono">
+                          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-2.5 py-1 font-mono text-slate-700">
                             {formatPackLabel(detail.dlcTag)}
                           </span>
                         </div>
                       </div>
                       <button
                         type="button"
-                    onClick={() => void handleCopySourceText(detail.sourceText ?? '')}
+                        onClick={() => void handleCopySourceText(detail.sourceText ?? '')}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-all duration-200 hover:border-blue-400/50 hover:text-blue-700"
                         aria-label="Copy source text"
                         title="Copy Source Text"

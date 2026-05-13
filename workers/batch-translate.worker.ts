@@ -15,6 +15,7 @@ import {
   clearJobCancellation,
   isJobCancellationError,
 } from '@/lib/job-cancellation';
+import { env } from '@/lib/env';
 
 async function updateBatchTranslateProgress(
   job: Job<WorkspaceBatchTranslateJobData>,
@@ -68,6 +69,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
         await applyBatchGeneratedSuggestion(result.translationId, {
           aiSuggestion: result.text,
           evaluationReason: result.reasoning,
+          validation: result.validation,
         });
         await updateBatchTranslateProgress(job, {
           stage: 'applying_results',
@@ -132,7 +134,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
   },
   {
     connection: getRedisConnection(),
-    concurrency: Math.max(1, Math.floor((Number(process.env.WORKER_CONCURRENCY) || 5) / 2)),
+    concurrency: Math.max(1, env.WORKER_CONCURRENCY),
   }
 );
 

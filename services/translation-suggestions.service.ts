@@ -2,6 +2,52 @@ import { and, desc, eq, sql, count, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions, semanticTranslationMemory } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+
+export async function deleteTranslationHistory(input: {
+  historyId: number;
+  deletedBy: string;
+}): Promise<{ deletedId: number; translationId: number }> {
+  const realId = Math.abs(input.historyId);
+  try {
+    return await db.transaction(async (tx) => {
+      const [version] = await tx
+        .select({
+          id: translationVersions.id,
+          translationId: translationVersions.translationId,
+          editSource: translationVersions.editSource,
+        })
+        .from(translationVersions)
+        .where(eq(translationVersions.id, realId))
+        .limit(1);
+
+      if (!version) {
+        throw new NotFoundError('Translation version', realId);
+      }
+
+      await tx.delete(translationVersions).where(eq(translationVersions.id, realId));
+
+      await tx.insert(auditLog).values({
+        action: 'translation.history_deleted',
+        entityType: 'translation_versions',
+        entityId: realId,
+        details: {
+          translationId: version.translationId,
+          editSource: version.editSource,
+        },
+        performedBy: input.deletedBy,
+        createdAt: new Date(),
+      });
+
+      return {
+        deletedId: input.historyId,
+        translationId: version.translationId,
+      };
+    });
+  } catch (error) {
+    if (error instanceof NotFoundError) throw error;
+    throw new DatabaseError(`Failed to delete history entry #${realId}`, error);
+  }
+}
 import { scheduleSemanticSync, type SemanticScheduleResult } from './semantic-memory.service';
 import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { env } from '@/lib/env';
@@ -13,6 +59,7 @@ import {
 } from '@/lib/evaluation-metadata';
 import { getActivePrompts } from './prompt.service';
 import { getRagMemoryTrustReport, type RagMemoryTrustReport } from './rag-health.service';
+import { resolveTieWithLlmJudge } from './evaluation.service';
 import type {
   CandidateEvaluationRubric,
   CandidateScore,
@@ -56,8 +103,11 @@ export interface TranslationSuggestionDto {
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
   evidenceWarnings?: string[];
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
   rerankUsed?: boolean;
   retrievalVersion?: string;
+  contextCompleteness?: CandidateScore['contextCompleteness'];
 }
 
 export type WorkspaceOptionKind = 'suggestion' | 'history';
@@ -101,8 +151,11 @@ export interface WorkspaceOptionDto {
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
   evidenceWarnings?: string[];
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
   rerankUsed?: boolean;
   retrievalVersion?: string;
+  contextCompleteness?: CandidateScore['contextCompleteness'];
 }
 
 const AI_PROCESSING_PLACEHOLDER = 'AI generation in progress...';
@@ -128,8 +181,11 @@ type BaseSuggestionRow = Omit<
   | 'ragTrustLevel'
   | 'ragEvidenceSummary'
   | 'evidenceWarnings'
+  | 'qualityWarnings'
+  | 'operationalWarnings'
   | 'rerankUsed'
   | 'retrievalVersion'
+  | 'contextCompleteness'
 >;
 type BaseWorkspaceOptionRow = Omit<
   WorkspaceOptionDto,
@@ -153,8 +209,11 @@ type BaseWorkspaceOptionRow = Omit<
   | 'ragTrustLevel'
   | 'ragEvidenceSummary'
   | 'evidenceWarnings'
+  | 'qualityWarnings'
+  | 'operationalWarnings'
   | 'rerankUsed'
   | 'retrievalVersion'
+  | 'contextCompleteness'
 >;
 
 const suggestionSelect = {
@@ -182,8 +241,7 @@ async function getEvaluationFreshnessContext(): Promise<EvaluationFreshnessConte
       promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
       modelName: env.OLLAMA_CHAT_MODEL,
     };
-  } catch (error) {
-    console.warn('[TranslationSuggestions] Failed to load evaluation freshness context.', error);
+  } catch {
     return null;
   }
 }
@@ -210,8 +268,11 @@ type WorkspaceOptionScoreFields = Pick<
   | 'ragTrustLevel'
   | 'ragEvidenceSummary'
   | 'evidenceWarnings'
+  | 'qualityWarnings'
+  | 'operationalWarnings'
   | 'rerankUsed'
   | 'retrievalVersion'
+  | 'contextCompleteness'
 >;
 
 function normalizeScorePercent(score: number | null | undefined): number | null {
@@ -237,6 +298,7 @@ function hasTrustedRagAutoApproveEvidence(candidate: CandidateScore): boolean {
   const warnings = candidate.evidenceWarnings ?? [];
   return (
     candidate.ragTrustLevel === 'high' &&
+    candidate.contextCompleteness !== 'degraded_review_required' &&
     evidenceSummary.includes('approved_memory') &&
     !warnings.includes('reference_only_context') &&
     !warnings.includes('no_approved_memory_evidence') &&
@@ -375,8 +437,11 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     ragTrustLevel: matchedScore?.ragTrustLevel,
     ragEvidenceSummary: matchedScore?.ragEvidenceSummary,
     evidenceWarnings: matchedScore?.evidenceWarnings ?? [],
+    qualityWarnings: matchedScore?.qualityWarnings ?? [],
+    operationalWarnings: matchedScore?.operationalWarnings ?? [],
     rerankUsed: matchedScore?.rerankUsed,
     retrievalVersion: matchedScore?.retrievalVersion,
+    contextCompleteness: matchedScore?.contextCompleteness,
   };
 }
 
@@ -423,8 +488,11 @@ function attachSuggestionScore(
     ragTrustLevel: scored.ragTrustLevel,
     ragEvidenceSummary: scored.ragEvidenceSummary,
     evidenceWarnings: scored.evidenceWarnings,
+    qualityWarnings: scored.qualityWarnings,
+    operationalWarnings: scored.operationalWarnings,
     rerankUsed: scored.rerankUsed,
     retrievalVersion: scored.retrievalVersion,
+    contextCompleteness: scored.contextCompleteness,
   };
 }
 
@@ -811,8 +879,11 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
   evidenceWarnings?: string[];
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
   rerankUsed?: boolean;
   retrievalVersion?: string;
+  contextCompleteness?: CandidateScore['contextCompleteness'];
   evaluatedBy: string;
 }): Promise<WorkspaceOptionDto> {
   const suggestedText = input.suggestedText.trim();
@@ -903,8 +974,11 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         ragTrustLevel: input.ragTrustLevel,
         ragEvidenceSummary: input.ragEvidenceSummary,
         evidenceWarnings: input.evidenceWarnings ?? [],
+        qualityWarnings: input.qualityWarnings ?? [],
+        operationalWarnings: input.operationalWarnings ?? [],
         rerankUsed: input.rerankUsed,
         retrievalVersion: input.retrievalVersion,
+        contextCompleteness: input.contextCompleteness,
       };
       const sorted = rankCandidateScores([
         ...candidateScores.filter(
@@ -944,6 +1018,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
           scorePercent: input.scorePercent ?? normalizeScorePercent(input.score),
           riskFlags: input.riskFlags ?? [],
           autoApproveEligible: input.autoApproveEligible ?? false,
+          contextCompleteness: input.contextCompleteness ?? null,
         },
         performedBy: input.evaluatedBy,
         createdAt: now,
@@ -971,8 +1046,11 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         ragTrustLevel: rankedCurrent.ragTrustLevel,
         ragEvidenceSummary: rankedCurrent.ragEvidenceSummary,
         evidenceWarnings: rankedCurrent.evidenceWarnings ?? [],
+        qualityWarnings: rankedCurrent.qualityWarnings ?? [],
+        operationalWarnings: rankedCurrent.operationalWarnings ?? [],
         rerankUsed: rankedCurrent.rerankUsed,
         retrievalVersion: rankedCurrent.retrievalVersion,
+        contextCompleteness: rankedCurrent.contextCompleteness,
       };
     });
   } catch (error) {
@@ -1184,12 +1262,11 @@ export async function clearWorkspaceEvaluationScores(input: {
 function getCandidateBlockedReason(candidate: CandidateScore): string | null {
   const flags = candidate.riskFlags ?? [];
   if (flags.includes('empty_translation')) return 'Translation is empty.';
-  if (flags.includes('source_copy')) return 'Candidate copies the English source instead of providing Vietnamese.';
   if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, or line breaks.';
-  if (flags.includes('english_dominant')) return 'Candidate is still mostly English.';
-  if (flags.includes('mixed_language')) return 'Candidate mixes too much English with Vietnamese.';
   if (flags.includes('close_tie')) return 'Multiple high-scoring options are too close; manual review is required.';
-  if (candidate.languageStatus && candidate.languageStatus !== 'vietnamese') return 'Candidate is not clearly Vietnamese.';
+  if (candidate.contextCompleteness === 'degraded_review_required') {
+    return 'RAG context is degraded and requires manual review before auto-approve.';
+  }
   if (candidate.formatStatus && candidate.formatStatus !== 'pass') return 'Candidate formatting needs manual review.';
   return null;
 }
@@ -1300,6 +1377,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     const [translation] = await db
       .select({
         candidateScores: translations.candidateScores,
+        englishText: translations.englishText,
       })
       .from(translations)
       .where(eq(translations.id, input.translationId))
@@ -1341,14 +1419,43 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       Boolean(topSafe && secondSafe) &&
       topScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
       topScorePercent - secondScorePercent < AUTO_APPROVE_MARGIN_PERCENT;
-    const recommendedScoreId = topSafe && !closeTie ? topSafe.id : null;
+
+    // LLM Judge tie-breaker: when close tie is detected and autoApprove is
+    // requested, invoke a lightweight LLM prompt to pick the winner.
+    // Falls back to manual review (null) if the judge call fails.
+    let llmJudgeResult: { winnerId: string; reasoning: string } | null = null;
+    if (closeTie && input.autoApprove) {
+      const tiedCandidates = safeRanked
+        .filter((c) => (candidateScorePercent(c) ?? 0) >= env.AUTO_APPROVE_MIN_SCORE_PERCENT)
+        .map((c) => ({
+          id: c.id,
+          text: c.text,
+          scorePercent: candidateScorePercent(c) ?? 0,
+          reasoning: c.reasoning,
+        }));
+
+      if (tiedCandidates.length >= 2) {
+        llmJudgeResult = await resolveTieWithLlmJudge({
+          englishText: translation.englishText,
+          candidates: tiedCandidates,
+        }).catch((error) => {
+          console.warn('[Finalization] LLM Judge failed, falling back to manual review.', error);
+          return null;
+        });
+      }
+    }
+
+    const recommendedScoreId = closeTie
+      ? (llmJudgeResult?.winnerId ?? null)
+      : (topSafe ? topSafe.id : null);
     const recommendedOption = recommendedScoreId ? optionByScoreId.get(recommendedScoreId) ?? null : null;
+    const unresolvedCloseTie = closeTie && llmJudgeResult === null;
 
     const finalizedWorkspaceScores = ranked.map((candidate) => {
       const baseFlags = withoutCloseTie(candidate.riskFlags);
       const isRecommended = candidate.id === recommendedScoreId;
       const isCloseTieCandidate =
-        closeTie &&
+        unresolvedCloseTie &&
         isSafeAutoApprovalCandidate(candidate, autoApprovePolicy) &&
         (candidateScorePercent(candidate) ?? 0) >= env.AUTO_APPROVE_MIN_SCORE_PERCENT;
       const riskFlags = isCloseTieCandidate ? withCloseTie(baseFlags) : baseFlags;
@@ -1390,7 +1497,9 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       entityId: input.translationId,
       details: {
         recommendedOptionKey: recommendedOption ? getWorkspaceOptionKey(recommendedOption) : null,
-        closeTie,
+        closeTie: unresolvedCloseTie,
+        llmJudgeResolved: closeTie && llmJudgeResult !== null,
+        llmJudgeReasoning: llmJudgeResult?.reasoning ?? null,
         autoApprove: input.autoApprove === true && Boolean(recommendedOption),
         autoApprovePolicy,
         memoryTrustState: memoryTrust.memoryTrustState,
@@ -1410,7 +1519,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       translationId: input.translationId,
       recommendedOptionKey: recommendedOption ? getWorkspaceOptionKey(recommendedOption) : null,
       autoApprovedOptionKey,
-      closeTie,
+      closeTie: unresolvedCloseTie,
     };
   } catch (error) {
     if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
@@ -2036,7 +2145,11 @@ export async function deleteTranslationSuggestion(input: {
   deletedBy: string;
 }): Promise<{ deletedId: number; translationId: number }> {
   if (input.suggestionId < 0) {
-    throw new ValidationError('History entries are audit-only and cannot be deleted.');
+    return deleteTranslationHistory({
+      historyId: input.suggestionId,
+      deletedBy: input.deletedBy,
+    });
+
   }
 
   try {
@@ -2121,4 +2234,90 @@ export async function getMemorySuggestionsForString(
     console.error(`[TranslationSuggestions] Failed to get TM suggestions for translation #${translationId}`, error);
     return [];
   }
+}
+export async function bulkApproveHighestScoredTranslations(
+  translationIds: number[],
+  approvedBy: string
+): Promise<{
+  requestedCount: number;
+  approvedCount: number;
+  skippedCount: number;
+  approvedIds: number[];
+  updated: Array<{
+    id: number;
+    status: TranslationStatus;
+    version: number;
+    updatedAt: Date;
+  }>;
+}> {
+  const uniqueIds = [...new Set(translationIds.filter(id => Number.isInteger(id) && id > 0))];
+  if (uniqueIds.length === 0) {
+    return { requestedCount: 0, approvedCount: 0, skippedCount: 0, approvedIds: [], updated: [] };
+  }
+
+  let approvedCount = 0;
+  const approvedIds: number[] = [];
+  const updated: Array<{
+    id: number;
+    status: TranslationStatus;
+    version: number;
+    updatedAt: Date;
+  }> = [];
+
+  for (const id of uniqueIds) {
+    const [t] = await db
+      .select({ status: translations.status, candidateScores: translations.candidateScores })
+      .from(translations)
+      .where(eq(translations.id, id))
+      .limit(1);
+
+    if (!t || t.status === 'approved') continue;
+
+    const scores = t.candidateScores as CandidateScore[] | null;
+    if (!scores || !Array.isArray(scores)) continue;
+
+    const bestCandidate = scores.find((c) => c.rank === 1);
+    if (!bestCandidate || bestCandidate.autoApproveEligible !== true) continue;
+
+    const parts = bestCandidate.id.split(':');
+
+    try {
+      let result;
+      if (parts[0] === 'suggestion') {
+        const suggestionId = parseInt(parts[1], 10);
+        if (!isNaN(suggestionId)) {
+          result = await approveTranslationSuggestion({ suggestionId, approvedBy });
+          approvedCount++;
+          approvedIds.push(id);
+        }
+      } else if (parts[0] === 'history') {
+        const options = await listWorkspaceOptions(id);
+        const historyOpt = options.find((o) => getOptionScoreId(o) === bestCandidate.id);
+        if (historyOpt) {
+          result = await autoApproveWorkspaceOption(historyOpt, approvedBy, 'trusted_rag_evidence');
+          approvedCount++;
+          approvedIds.push(id);
+        }
+      }
+
+      if (result) {
+        updated.push({
+          id: result.translationId,
+          status: result.status,
+          version: result.version,
+          updatedAt: result.updatedAt,
+        });
+      }
+    } catch (error) {
+      console.error(`Failed to bulk auto-approve translation ${id} best option ${bestCandidate.id}`, error);
+    }
+  }
+
+  return {
+    requestedCount: uniqueIds.length,
+    approvedCount,
+    skippedCount: uniqueIds.length - approvedCount,
+    approvedIds,
+    updated,
+  };
 }

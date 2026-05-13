@@ -178,6 +178,23 @@ function normalizeQueueProgress(value: unknown): unknown | null {
   return null;
 }
 
+function normalizeQueueProgressForState(
+  state: QueueStatusItem['state'],
+  value: unknown
+): unknown | null {
+  const progress = normalizeQueueProgress(value);
+  if (state !== 'queued' || !progress || typeof progress !== 'object' || Array.isArray(progress)) {
+    return progress;
+  }
+
+  const stage = (progress as { stage?: unknown }).stage;
+  if (stage === 'failed' || stage === 'completed' || stage === 'stopped') {
+    return null;
+  }
+
+  return progress;
+}
+
 function normalizeQueueSuggestion(
   value: unknown,
   fallbackTranslationId: number
@@ -275,7 +292,7 @@ function normalizeQueueStatusItem(item: unknown): QueueStatusItem | null {
     processedOn: typeof record.processedOn === 'string' ? record.processedOn : null,
     ageMs: normalizeNonNegativeInteger(record.ageMs),
     isLongRunning: normalizeBoolean(record.isLongRunning),
-    progress: normalizeQueueProgress(record.progress),
+    progress: normalizeQueueProgressForState(state, record.progress),
   };
 }
 

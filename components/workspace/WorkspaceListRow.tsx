@@ -57,6 +57,7 @@ type WorkspaceRowItem = {
   version: number;
   sourceLifecycle?: 'active' | 'missing';
   sourceContentChanged?: boolean;
+  confidenceScore: number | null;
 };
 
 type WorkspaceListRowProps = {
@@ -247,6 +248,19 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                 title="The English source changed after the last saved translation score."
               >
                 Source Changed
+              </span>
+            ) : null}
+            {item.confidenceScore !== null ? (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                  item.confidenceScore >= 8
+                    ? 'border-emerald-300/40 bg-emerald-300/15 text-emerald-700'
+                    : 'border-fuchsia-300/40 bg-fuchsia-300/15 text-fuchsia-700'
+                )}
+                title={`AI Confidence Score: ${item.confidenceScore}/10`}
+              >
+                AI Score: {item.confidenceScore}
               </span>
             ) : null}
           </span>

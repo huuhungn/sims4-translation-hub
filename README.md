@@ -3,21 +3,26 @@
 A monolithic Next.js application that orchestrates AI translation, evaluation, and Human-in-the-Loop (HITL) review for The Sims 4 localization.
 
 ## Features
+
 - **Vector Data Ingestion:** Generates and stores semantic embeddings using `qwen3-embedding:8b`.
 - **AI Evaluation & Fallback:** Evaluates Vietnamese translation candidates or translates missing text using `gemma4:latest`.
 - **Background Jobs:** Utilizes BullMQ for concurrent background processing.
 - **HITL Dashboard:** A Next.js App Router-based UI for reviewing AI translations and fine-tuning prompts.
 
+
 ## Local Setup
 
 ### 1. Prerequisites
+
 - Docker and Docker Compose
 - Node.js 20+
 - Ollama installed locally with the required models:
+
   ```bash
   ollama pull gemma4:latest
   ollama pull qwen3-embedding:8b
   ```
+
 
 ### 2. Environment Setup
 Create a `.env` file in the root directory based on `.env.example`:
@@ -55,23 +60,31 @@ CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token
 ```
 
 ### 3. Database Initialization
+
 Initialize extensions and apply migrations:
+
 ```bash
 npm run db:setup
 ```
 
+
 ### 4. Running the Application
+
 Spin up the entire stack (Next.js web, Background Worker, Postgres, Redis) using Docker Compose:
+
 ```bash
 docker-compose up -d
 ```
 
+
 ### 5. Useful Commands
+
 - **Generate Migration:** `npm run db:generate`
 - **Apply Migrations:** `npm run db:migrate`
 - **Setup DB:** `npm run db:setup`
 - **View Web Logs:** `docker logs -f sims4-web`
 - **View Worker Logs:** `docker logs -f sims4-worker`
+
 
 ## Dictionary Ingestion (Manual STBL Flow)
 

@@ -8,7 +8,7 @@ import {
   translationVersions,
   auditLog,
 } from '@/db/schema';
-import { and, asc, count, desc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type {
   CandidateScore,
@@ -30,6 +30,10 @@ import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/transl
 import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
+import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
+
+export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
+export type WorkspaceContentFilter = 'all' | 'empty' | 'has_content';
 
 export interface WorkspaceListOptions {
   projectId?: string;
@@ -37,6 +41,8 @@ export interface WorkspaceListOptions {
   packs?: string[];
   status?: WorkspaceStatusFilter;
   sourceState?: WorkspaceSourceStateFilter;
+  aiScore?: WorkspaceAiScoreFilter;
+  content?: WorkspaceContentFilter;
   editorId?: string;
   search?: string;
   cursor?: string;
@@ -49,6 +55,8 @@ interface WorkspaceFilterScope {
   resolvedScope: ResolvedWorkspaceScope;
   status?: WorkspaceStatusFilter;
   sourceState?: WorkspaceSourceStateFilter;
+  aiScore?: WorkspaceAiScoreFilter;
+  content?: WorkspaceContentFilter;
   search?: string;
 }
 
@@ -404,6 +412,52 @@ function buildWorkspaceSourceStateWhere(sourceState: WorkspaceSourceStateFilter)
   return sql`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active') = ${sourceState}`;
 }
 
+function buildAiScoreWhere(aiScore: WorkspaceAiScoreFilter) {
+  const hasScore = sql`(
+    ${translations.confidenceScore} is not null
+    or jsonb_array_length(coalesce(${translations.candidateScores}, '[]'::jsonb)) > 0
+  )`;
+  const scorePercent = sql<number | null>`coalesce(
+    (
+      select max(
+        case
+          when score_item.value ? 'scorePercent'
+            then nullif(score_item.value ->> 'scorePercent', '')::numeric
+          when score_item.value ? 'score'
+            then nullif(score_item.value ->> 'score', '')::numeric * 10
+          else null
+        end
+      )
+      from jsonb_array_elements(coalesce(${translations.candidateScores}, '[]'::jsonb)) as score_item(value)
+    ),
+    ${translations.confidenceScore} * 10
+  )`;
+
+  if (aiScore === 'evaluated') {
+    return hasScore;
+  }
+  if (aiScore === 'pending') {
+    return or(isNull(translations.id), sql`not (${hasScore})`);
+  }
+  if (aiScore === 'high_confidence') {
+    return and(hasScore, sql`${scorePercent} >= 85`);
+  }
+  if (aiScore === 'low_confidence') {
+    return and(hasScore, sql`${scorePercent} < 85`);
+  }
+  return undefined;
+}
+
+function buildContentWhere(content: WorkspaceContentFilter) {
+  if (content === 'empty') {
+    return or(isNull(translations.id), isNull(translations.vietnameseText), eq(translations.vietnameseText, ''));
+  }
+  if (content === 'has_content') {
+    return and(isNotNull(translations.vietnameseText), ne(translations.vietnameseText, ''));
+  }
+  return undefined;
+}
+
 function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   const whereClauses = [];
   whereClauses.push(buildWorkspaceScopeWhere(scope.resolvedScope));
@@ -417,6 +471,16 @@ function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
 
   if (scope.sourceState) {
     whereClauses.push(buildWorkspaceSourceStateWhere(scope.sourceState));
+  }
+
+  if (scope.aiScore) {
+    const aiWhere = buildAiScoreWhere(scope.aiScore);
+    if (aiWhere) whereClauses.push(aiWhere);
+  }
+
+  if (scope.content) {
+    const contentWhere = buildContentWhere(scope.content);
+    if (contentWhere) whereClauses.push(contentWhere);
   }
 
   const trimmedSearch = scope.search?.trim();
@@ -458,6 +522,16 @@ function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: s
 
   if (scope.sourceState) {
     whereClauses.push(buildDictionarySourceStateWhere(scope.sourceState));
+  }
+
+  if (scope.aiScore) {
+    const aiWhere = buildAiScoreWhere(scope.aiScore);
+    if (aiWhere) whereClauses.push(aiWhere);
+  }
+
+  if (scope.content) {
+    const contentWhere = buildContentWhere(scope.content);
+    if (contentWhere) whereClauses.push(contentWhere);
   }
 
   const trimmedSearch = scope.search?.trim();
@@ -953,6 +1027,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         packs: options.packs,
         status: options.status,
         sourceState: options.sourceState,
+        aiScore: options.aiScore,
+        content: options.content,
         search: options.search,
       });
       const decodedCursor = decodeWorkspaceSourceCursor(options.cursor);
@@ -1002,7 +1078,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
           .where(visibleWithCursor)
           .orderBy(sql`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`, asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
-          .limit(pageSize + 1),
+          .limit(pageSize + 1)
+          .offset(decodedCursor ? 0 : offset),
         db
           .select({ total: count() })
           .from(lot51StringSources)
@@ -1030,7 +1107,12 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
             sourceId: lastRow.dictionarySourceId,
           })
         : null;
-      const hasFilters = Boolean(options.status) || Boolean(options.sourceState) || Boolean(options.search?.trim());
+      const hasFilters =
+        Boolean(options.status) ||
+        Boolean(options.sourceState) ||
+        Boolean(options.aiScore && options.aiScore !== 'all') ||
+        Boolean(options.content && options.content !== 'all') ||
+        Boolean(options.search?.trim());
       const emptyReason: WorkspaceEmptyReason =
         filteredTotal > 0
           ? 'none'
@@ -1051,7 +1133,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         scopeTotal,
         filteredTotal,
         emptyReason,
-        totalPages: Math.ceil(total / pageSize),
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
       };
     }
 
@@ -1060,6 +1142,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       resolvedScope,
       status: options.status,
       sourceState: options.sourceState,
+      aiScore: options.aiScore,
+      content: options.content,
       search: options.search,
     });
 
@@ -1141,7 +1225,12 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     const hasMore = nextOffset < filteredTotal;
     const trimmedRows = rows;
     const nextCursor = hasMore ? String(nextOffset) : null;
-    const hasFilters = Boolean(options.status) || Boolean(options.sourceState) || Boolean(options.search?.trim());
+    const hasFilters =
+      Boolean(options.status) ||
+      Boolean(options.sourceState) ||
+      Boolean(options.aiScore && options.aiScore !== 'all') ||
+      Boolean(options.content && options.content !== 'all') ||
+      Boolean(options.search?.trim());
     const emptyReason: WorkspaceEmptyReason =
       filteredTotal > 0
         ? 'none'
@@ -1164,7 +1253,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       scopeTotal,
       filteredTotal,
       emptyReason,
-      totalPages: Math.ceil(total / pageSize),
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
     };
   } catch (error) {
     throw new DatabaseError('Failed to list workspace strings', error);
@@ -1777,6 +1866,41 @@ export async function approveWorkspaceString(
 
     const semanticMemory = result.status === 'approved' ? await scheduleSemanticSync(result.id) : undefined;
 
+    // Fire-and-forget: Record feedback for RAG continuous learning
+    if (result.status === 'approved') {
+      const [translationData] = await db
+        .select({
+          instanceId: translations.instanceId,
+          englishText: translations.englishText,
+          vietnameseText: translations.vietnameseText,
+          aiSuggestion: translations.aiSuggestion,
+          projectId: translations.projectId,
+          sourceScopeKind: translations.sourceScopeKind,
+          sourceScopeKey: translations.sourceScopeKey,
+          dlcTag: translations.dlcTag,
+        })
+        .from(translations)
+        .where(eq(translations.id, result.id))
+        .limit(1);
+
+      if (translationData?.projectId) {
+        const wasAiGenerated = Boolean(translationData.aiSuggestion);
+        recordApprovalFeedback({
+          translationId: result.id,
+          englishText: translationData.englishText,
+          approvedVietnameseText: translationData.vietnameseText,
+          projectId: translationData.projectId,
+          instanceId: translationData.instanceId,
+          sourceScopeKind: translationData.sourceScopeKind,
+          sourceScopeKey: translationData.sourceScopeKey,
+          dlcTag: translationData.dlcTag,
+          approvedBy: editedBy,
+          wasAiGenerated,
+          wasUserEdited: wasAiGenerated && translationData.vietnameseText !== translationData.aiSuggestion,
+        }).catch(() => {}); // Never block
+      }
+    }
+
     return semanticMemory ? { ...result, semanticMemory } : result;
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
@@ -2134,6 +2258,20 @@ export async function bulkApproveTranslations(
     const semanticMemory = summarizeSemanticScheduleResults(
       await Promise.all(result.approvedIds.map((translationId) => scheduleSemanticSync(translationId)))
     );
+
+    // Fire-and-forget: Record bulk feedback for RAG continuous learning
+    if (result.approvedIds.length > 0) {
+      const [firstRow] = await db
+        .select({ projectId: translations.projectId })
+        .from(translations)
+        .where(eq(translations.id, result.approvedIds[0]))
+        .limit(1);
+
+      if (firstRow?.projectId) {
+        recordBulkApprovalFeedback(result.approvedIds, editedBy, firstRow.projectId).catch(() => {});
+      }
+    }
+
     return { ...result, semanticMemory };
   } catch (error) {
     throw new DatabaseError('Failed to bulk approve workspace strings', error);

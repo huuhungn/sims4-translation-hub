@@ -1,4 +1,5 @@
 import { AppError, DatabaseError } from '@/lib/errors';
+import { env } from '@/lib/env';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -59,6 +60,8 @@ export type OpsJobRow = {
   ageMs: number | null;
   durationMs: number | null;
   isLongRunning: boolean;
+  isStaleActive: boolean;
+  staleReason: string | null;
   previousAttemptError: string | null;
   cancelRequested: boolean;
   cancelRequest: JobCancellationRequest | null;
@@ -69,49 +72,65 @@ export type OpsJobRow = {
   canRetry: boolean;
 };
 
+export type OpsJobTranslationDetail = {
+  id: number;
+  instanceId: string;
+  projectId: string | null;
+  fileId: string | null;
+  sourceScopeKind: string;
+  sourceScopeKey: string;
+  sourceLabel: string | null;
+  dlcTag: string | null;
+  categoryTag: string | null;
+  englishText: string;
+  vietnameseText: string;
+  aiSuggestion: string | null;
+  status: string;
+  confidenceScore: number | null;
+  evaluationReason: string | null;
+  evaluatedAt: string | null;
+  candidateScores: CandidateScore[];
+};
+
+export type OpsJobScoreDetail = {
+  optionKey: string | null;
+  kind: WorkspaceOptionDto['kind'] | null;
+  source: WorkspaceOptionDto['source'] | null;
+  sourceLabel: string | null;
+  text: string;
+  score: number;
+  scorePercent: number | null;
+  rank: number;
+  reasoning: string;
+  rubric: CandidateScore['rubric'];
+  riskFlags: CandidateScore['riskFlags'];
+  languageStatus: CandidateScore['languageStatus'];
+  formatStatus: CandidateScore['formatStatus'];
+  isRecommended: boolean;
+  autoApproveEligible: boolean;
+  autoApproveBlockedReason: string | null;
+  contextCompleteness?: CandidateScore['contextCompleteness'];
+};
+
+export type OpsJobBatchTranslationDetail = {
+  translationId: number;
+  workspaceHref: string;
+  translation: OpsJobTranslationDetail | null;
+  options: WorkspaceOptionDto[];
+  scores: OpsJobScoreDetail[];
+  generatedText: string | null;
+  validationWarnings: string[];
+};
+
 export type OpsJobDetail = {
   job: OpsJobRow & {
     returnValue: unknown;
     stacktrace: string[];
   };
-  translation: {
-    id: number;
-    instanceId: string;
-    projectId: string | null;
-    fileId: string | null;
-    sourceScopeKind: string;
-    sourceScopeKey: string;
-    sourceLabel: string | null;
-    dlcTag: string | null;
-    categoryTag: string | null;
-    englishText: string;
-    vietnameseText: string;
-    aiSuggestion: string | null;
-    status: string;
-    confidenceScore: number | null;
-    evaluationReason: string | null;
-    evaluatedAt: string | null;
-    candidateScores: CandidateScore[];
-  } | null;
+  translation: OpsJobTranslationDetail | null;
+  batchTranslations: OpsJobBatchTranslationDetail[];
   options: WorkspaceOptionDto[];
-  scores: Array<{
-    optionKey: string | null;
-    kind: WorkspaceOptionDto['kind'] | null;
-    source: WorkspaceOptionDto['source'] | null;
-    sourceLabel: string | null;
-    text: string;
-    score: number;
-    scorePercent: number | null;
-    rank: number;
-    reasoning: string;
-    rubric: CandidateScore['rubric'];
-    riskFlags: CandidateScore['riskFlags'];
-    languageStatus: CandidateScore['languageStatus'];
-    formatStatus: CandidateScore['formatStatus'];
-    isRecommended: boolean;
-    autoApproveEligible: boolean;
-    autoApproveBlockedReason: string | null;
-  }>;
+  scores: OpsJobScoreDetail[];
   rag: {
     contextPack: AiContextPack | null;
     dictionaryIndex: DictionaryReferenceIndexStatus | null;
@@ -130,6 +149,7 @@ export type OpsJobDetail = {
       previousAttemptError: string | null;
     };
     translation: OpsJobDetail['translation'];
+    batchTranslations: OpsJobBatchTranslationDetail[];
     options: OpsJobDetail['scores'];
     ragContext: AiContextPack | null;
     dictionaryIndex: DictionaryReferenceIndexStatus | null;
@@ -180,6 +200,7 @@ const CLEARABLE_JOB_STATUSES = ['completed', 'failed', 'waiting', 'delayed'] as 
 type ClearableJobStatus = (typeof CLEARABLE_JOB_STATUSES)[number];
 const LONG_RUNNING_WARNING_MS = 5 * 60 * 1000;
 const DEFAULT_CLEAR_LIMIT = 50000;
+const STALE_PROGRESS_STAGES = new Set(['failed', 'stopped', 'cancelled', 'completed']);
 
 type OpsQueueCounts = {
   active: number;
@@ -188,6 +209,52 @@ type OpsQueueCounts = {
   failed: number;
   completed: number;
 };
+
+function normalizeProgressValue(value: unknown): unknown | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return value;
+  }
+
+  return null;
+}
+
+export function sanitizeOpsJobProgressForState(progress: unknown, status: string): unknown | null {
+  const normalized = normalizeProgressValue(progress);
+  if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) {
+    return normalized;
+  }
+
+  const record = normalized as Record<string, unknown>;
+  const stage = typeof record.stage === 'string' ? record.stage : null;
+  if ((status === 'waiting' || status === 'delayed') && stage && STALE_PROGRESS_STAGES.has(stage)) {
+    const previousMessage = typeof record.message === 'string' ? record.message : null;
+    const total = Number(record.total);
+    return {
+      ...record,
+      stage: 'queued',
+      completed: 0,
+      total: Number.isFinite(total) && total > 0 ? total : 1,
+      message: stage === 'failed' ? 'Queued for retry after a failed attempt.' : 'Queued for retry.',
+      previousStage: stage,
+      previousMessage,
+    };
+  }
+
+  return normalized;
+}
+
+function getStaleProgressMessage(progress: unknown): string | null {
+  if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
+    return null;
+  }
+  const record = progress as Record<string, unknown>;
+  const previousMessage = typeof record.previousMessage === 'string' ? record.previousMessage : null;
+  return previousMessage && previousMessage.trim().length > 0 ? previousMessage : null;
+}
 
 function normalizeLimit(limit?: number): number {
   if (!limit || Number.isNaN(limit) || limit < 1) {
@@ -310,7 +377,7 @@ async function buildOpsJobRow(
         })
       : null;
   const cancelRequest =
-    jobId && status === 'active'
+    jobId && (status === 'active' || status === 'waiting' || status === 'delayed')
       ? await getJobCancellationRequest(entry.queueName, jobId)
       : null;
   const ageMs =
@@ -321,6 +388,15 @@ async function buildOpsJobRow(
           ? Math.max(0, now - job.timestamp)
           : null
         : null;
+  const progress = sanitizeOpsJobProgressForState(job.progress, status);
+  const previousAttemptError = status !== 'failed'
+    ? rawFailedReason ?? getStaleProgressMessage(progress)
+    : null;
+  const isStaleActive =
+    entry.kind === 'evaluation' &&
+    ageMs !== null &&
+    status === 'active' &&
+    ageMs >= env.EVALUATION_STALE_ACTIVE_MS;
 
   return {
     id: jobId,
@@ -329,10 +405,10 @@ async function buildOpsJobRow(
     name: job.name ?? entry.kind,
     status,
     attemptsMade: job.attemptsMade ?? 0,
-    progress: job.progress ?? null,
+    progress,
     data: job.data ?? null,
     failedReason: status === 'failed' ? rawFailedReason : null,
-    previousAttemptError: status !== 'failed' ? rawFailedReason : null,
+    previousAttemptError,
     createdAt: toIso(job.timestamp),
     processedAt: toIso(job.processedOn),
     finishedAt: toIso(job.finishedOn),
@@ -340,7 +416,11 @@ async function buildOpsJobRow(
     suggestionId: getWorkspaceAiSuggestionIdFromJob(job),
     ageMs,
     durationMs: getFinishedJobDurationMs(job),
-    isLongRunning: ageMs !== null && status === 'active' && ageMs >= LONG_RUNNING_WARNING_MS,
+    isLongRunning: ageMs !== null && status === 'active' && (ageMs >= LONG_RUNNING_WARNING_MS || isStaleActive),
+    isStaleActive,
+    staleReason: isStaleActive
+      ? `Evaluation job has been active longer than ${Math.round(env.EVALUATION_STALE_ACTIVE_MS / 1000)} seconds without finishing.`
+      : null,
     cancelRequested: Boolean(cancelRequest),
     cancelRequest,
     canCancel: status === 'waiting' || status === 'delayed',
@@ -502,28 +582,11 @@ export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
     const translationId = row.translationIds[0] ?? null;
     const translation = translationId ? await getOpsJobTranslationDetail(translationId) : null;
     const options = translationId ? await listWorkspaceOptions(translationId) : [];
-    const optionByScoreId = new Map(options.map((option) => [getOptionScoreId(option), option]));
-    const scores = (translation?.candidateScores ?? []).map((score) => {
-      const option = optionByScoreId.get(score.id) ?? findOptionByScoreText(options, score.text);
-      return {
-        optionKey: option?.optionKey ?? null,
-        kind: option?.kind ?? null,
-        source: option?.source ?? null,
-        sourceLabel: option?.sourceLabel ?? null,
-        text: score.text,
-        score: score.score,
-        scorePercent: typeof score.scorePercent === 'number' ? score.scorePercent : null,
-        rank: score.rank,
-        reasoning: score.reasoning,
-        rubric: score.rubric ?? null,
-        riskFlags: score.riskFlags ?? [],
-        languageStatus: score.languageStatus,
-        formatStatus: score.formatStatus,
-        isRecommended: Boolean(score.autoApproveEligible),
-        autoApproveEligible: Boolean(score.autoApproveEligible),
-        autoApproveBlockedReason: score.autoApproveBlockedReason ?? null,
-      };
-    });
+    const scores = buildOpsScoreDetails(translation, options);
+    const batchTranslations =
+      row.kind === 'batch_translate'
+        ? await Promise.all(row.translationIds.map((id) => buildOpsBatchTranslationDetail(id)))
+        : [];
 
     const [contextPack, dictionaryIndex, dictionaryOperations, stoppableDictionaryReindexRunIds] = await Promise.all([
       translation
@@ -582,6 +645,7 @@ export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
     return {
       job: detailJob,
       translation,
+      batchTranslations,
       options,
       scores,
       rag: {
@@ -602,6 +666,7 @@ export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
           previousAttemptError: row.previousAttemptError,
         },
         translation,
+        batchTranslations,
         options: scores,
         ragContext: contextPack,
         dictionaryIndex,
@@ -632,6 +697,23 @@ export async function cancelOpsJob(jobId: string) {
   }
 
   const status = found.job.getState ? await found.job.getState() : 'unknown';
+  if ((status === 'waiting' || status === 'delayed') && found.queueName === EVALUATION_QUEUE_NAME) {
+    const cancelRequest = await requestJobCancellation({
+      jobId,
+      queueName: found.queueName,
+      reason: 'AI evaluation stopped by user before it started.',
+    });
+
+    return {
+      jobId,
+      queueName: found.queueName,
+      status,
+      canceled: false,
+      cancellationRequested: true,
+      cancelRequest,
+    };
+  }
+
   if ((status === 'waiting' || status === 'delayed') && found.job.remove) {
     await found.job.remove();
     await clearJobCancellation(found.queueName, jobId);
@@ -777,6 +859,11 @@ function summarizeQueueHealth(counts: OpsQueueCounts) {
   };
 }
 
+export async function getOpsQueueHealth(kind?: OpsJobKind) {
+  const counts = await collectQueueCounts(kind);
+  return summarizeQueueHealth(counts);
+}
+
 async function findJob(jobId: string) {
   for (const entry of queueEntries()) {
     const job = await entry.queue.getJob(jobId);
@@ -810,7 +897,70 @@ function findOptionByScoreText(options: WorkspaceOptionDto[], text: string): Wor
   return options.find((option) => normalizeTextKey(option.suggestedText) === textKey);
 }
 
-async function getOpsJobTranslationDetail(translationId: number): Promise<OpsJobDetail['translation']> {
+function buildOpsScoreDetails(
+  translation: OpsJobTranslationDetail | null,
+  options: WorkspaceOptionDto[]
+): OpsJobScoreDetail[] {
+  const optionByScoreId = new Map(options.map((option) => [getOptionScoreId(option), option]));
+  return (translation?.candidateScores ?? []).map((score) => {
+    const option = optionByScoreId.get(score.id) ?? findOptionByScoreText(options, score.text);
+    return {
+      optionKey: option?.optionKey ?? null,
+      kind: option?.kind ?? null,
+      source: option?.source ?? null,
+      sourceLabel: option?.sourceLabel ?? null,
+      text: score.text,
+      score: score.score,
+      scorePercent: typeof score.scorePercent === 'number' ? score.scorePercent : null,
+      rank: score.rank,
+      reasoning: score.reasoning,
+      rubric: score.rubric ?? null,
+      riskFlags: score.riskFlags ?? [],
+      languageStatus: score.languageStatus,
+      formatStatus: score.formatStatus,
+      isRecommended: Boolean(score.autoApproveEligible),
+      autoApproveEligible: Boolean(score.autoApproveEligible),
+      autoApproveBlockedReason: score.autoApproveBlockedReason ?? null,
+      contextCompleteness: score.contextCompleteness,
+    };
+  });
+}
+
+function collectValidationWarnings(scores: OpsJobScoreDetail[]): string[] {
+  const warnings = new Set<string>();
+  for (const score of scores) {
+    for (const flag of score.riskFlags ?? []) {
+      warnings.add(flag);
+    }
+    if (score.languageStatus && score.languageStatus !== 'vietnamese') {
+      warnings.add(`language:${score.languageStatus}`);
+    }
+    if (score.formatStatus && score.formatStatus !== 'pass') {
+      warnings.add(`format:${score.formatStatus}`);
+    }
+    if (score.autoApproveBlockedReason) {
+      warnings.add(score.autoApproveBlockedReason);
+    }
+  }
+  return [...warnings];
+}
+
+async function buildOpsBatchTranslationDetail(translationId: number): Promise<OpsJobBatchTranslationDetail> {
+  const translation = await getOpsJobTranslationDetail(translationId);
+  const options = translation ? await listWorkspaceOptions(translationId) : [];
+  const scores = buildOpsScoreDetails(translation, options);
+  return {
+    translationId,
+    workspaceHref: `/workspace?translationId=${translationId}`,
+    translation,
+    options,
+    scores,
+    generatedText: translation?.aiSuggestion ?? null,
+    validationWarnings: collectValidationWarnings(scores),
+  };
+}
+
+async function getOpsJobTranslationDetail(translationId: number): Promise<OpsJobTranslationDetail | null> {
   const [row] = await db
     .select({
       id: translations.id,

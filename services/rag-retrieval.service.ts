@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { StructuredOutputParser } from '@langchain/core/output_parsers';
-import { PromptTemplate } from '@langchain/core/prompts';
-import { RunnableSequence } from '@langchain/core/runnables';
+
+
 import { db } from '@/db';
 import {
   glossary,
@@ -16,7 +14,7 @@ import {
 import { env } from '@/lib/env';
 import { decodeSimsText } from '@/lib/textUtils';
 import { toSimilarityScore } from '@/lib/vector-thresholds';
-import { getChatModel } from './ollama.service';
+import { rerankWithCrossEncoder } from './ollama.service';
 import {
   getDictionaryReferenceMatches,
   getExactDictionaryReferences,
@@ -27,7 +25,7 @@ import { getSemanticTranslationMatches } from './semantic-memory.service';
 import type { AiContextTranslationInput } from './ai-context-pack.service';
 import type { SemanticTranslationMatch } from '@/types';
 
-export const RAG_RETRIEVAL_VERSION = 'sims4-rag-v1';
+export const RAG_RETRIEVAL_VERSION = 'sims4-rag-v2';
 export const RAG_RERANK_TIMEOUT_MS = 6_000;
 
 export type RagEvidenceKind =
@@ -38,6 +36,22 @@ export type RagEvidenceKind =
   | 'candidate';
 
 export type RagTrustLevel = 'critical' | 'high' | 'medium' | 'reference' | 'candidate';
+export type RagSourceTier = 'critical' | 'optional';
+export type RagContextCompleteness = 'complete' | 'degraded_safe' | 'degraded_review_required';
+
+export interface RagTimedOutSource {
+  label: string;
+  sourceTier: RagSourceTier;
+  sourceTimeoutMs: number;
+  warning: string;
+}
+
+export interface RagSourceDiagnostic {
+  label: string;
+  sourceTier: RagSourceTier;
+  sourceTimeoutMs: number;
+  warning: string | null;
+}
 
 export interface RagEvidenceItem {
   id: string;
@@ -67,6 +81,7 @@ export interface RagEvidenceItem {
 }
 
 export interface RagRerankResult {
+  requested: boolean;
   used: boolean;
   reason: string | null;
   selectedIds: string[];
@@ -83,6 +98,10 @@ export interface RagRetrievalResult {
   evidence: RagEvidenceItem[];
   selectedEvidence: RagEvidenceItem[];
   evidenceWarnings: string[];
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+  timedOutSources: RagTimedOutSource[];
+  contextCompleteness: RagContextCompleteness;
   rerank: RagRerankResult;
   glossaryMatches: GlossaryPromptEntry[];
   approvedMemoryMatches: SemanticTranslationMatch[];
@@ -102,8 +121,11 @@ export interface RagQualityReport {
     approvedEvidenceCoverage: number;
     dictionaryOnlyAutoApproveBlockRate: number;
     averageSelectedEvidence: number;
+    rerankRequestedRate: number;
     rerankUsageRate: number;
     rerankFallbackRate: number;
+    qualityWarningRate: number;
+    operationalWarningRate: number;
     warningRate: number;
     latencyP50Ms: number;
     latencyP95Ms: number;
@@ -129,11 +151,6 @@ export interface RagQualityReport {
 }
 
 const MAX_SELECTED_EVIDENCE = 12;
-
-const rerankSchema = z.object({
-  selectedIds: z.array(z.string()).max(MAX_SELECTED_EVIDENCE),
-  reason: z.string(),
-});
 
 function stableHash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -305,6 +322,95 @@ function buildEvidence(input: {
   };
 }
 
+export function isOperationalRagWarning(warning: string): boolean {
+  return (
+    warning === 'llm_rerank_fallback' ||
+    warning.startsWith('source_timeout:') ||
+    warning.startsWith('source_failed:')
+  );
+}
+
+export function splitRagWarnings(warnings: string[]): {
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+};
+export function splitRagWarnings(warnings: string[], options: {
+  selectedEvidence?: RagEvidenceItem[];
+  sourceDiagnostics?: RagSourceDiagnostic[];
+}): {
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+};
+export function splitRagWarnings(warnings: string[], options: {
+  selectedEvidence?: RagEvidenceItem[];
+  sourceDiagnostics?: RagSourceDiagnostic[];
+} = {}): {
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+} {
+  const qualityWarnings: string[] = [];
+  const operationalWarnings: string[] = [];
+  const sourceDiagnosticByWarning = new Map(
+    (options.sourceDiagnostics ?? [])
+      .filter((source) => source.warning)
+      .map((source) => [source.warning as string, source])
+  );
+  const hasApprovedReplacement = hasStrongApprovedEvidence(options.selectedEvidence ?? []);
+
+  for (const warning of warnings) {
+    const sourceDiagnostic = sourceDiagnosticByWarning.get(warning);
+    if (
+      sourceDiagnostic?.sourceTier === 'critical' &&
+      !hasApprovedReplacement
+    ) {
+      qualityWarnings.push(warning);
+    } else if (isOperationalRagWarning(warning)) {
+      operationalWarnings.push(warning);
+    } else {
+      qualityWarnings.push(warning);
+    }
+  }
+
+  return { qualityWarnings, operationalWarnings };
+}
+
+function getSourceTimeouts(baseTimeoutMs: number): Record<RagSourceTier, number> {
+  return {
+    critical: Math.max(baseTimeoutMs, 10_000),
+    optional: Math.min(Math.max(baseTimeoutMs, 6_000), 8_000),
+  };
+}
+
+function getTimedOutSources(sourceDiagnostics: RagSourceDiagnostic[]): RagTimedOutSource[] {
+  return sourceDiagnostics
+    .filter((source): source is RagSourceDiagnostic & { warning: string } =>
+      Boolean(source.warning?.startsWith('source_timeout:'))
+    )
+    .map((source) => ({
+      label: source.label,
+      sourceTier: source.sourceTier,
+      sourceTimeoutMs: source.sourceTimeoutMs,
+      warning: source.warning,
+    }));
+}
+
+export function getRagContextCompleteness(input: {
+  selectedEvidence: RagEvidenceItem[];
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+}): RagContextCompleteness {
+  if (input.qualityWarnings.length > 0) {
+    return 'degraded_review_required';
+  }
+  if (input.operationalWarnings.length > 0) {
+    return 'degraded_safe';
+  }
+  if (input.selectedEvidence.length === 0) {
+    return 'degraded_review_required';
+  }
+  return 'complete';
+}
+
 function dedupeAndSelect(evidence: RagEvidenceItem[]): RagEvidenceItem[] {
   const byKey = new Map<string, RagEvidenceItem>();
   for (const item of evidence) {
@@ -339,20 +445,44 @@ function dedupeAndSelect(evidence: RagEvidenceItem[]): RagEvidenceItem[] {
   return selected;
 }
 
-function shouldUseLlmRerank(selected: RagEvidenceItem[], warnings: string[]): { use: boolean; reason: string | null } {
-  if (selected.length > 9) return { use: true, reason: 'context has more than 9 selected evidence items' };
-  const [first, second] = selected;
-  if (first && second && first.fusionScore - second.fusionScore < 0.04) {
-    return { use: true, reason: 'top evidence scores are close' };
+function shouldUseLlmRerank(
+  selected: RagEvidenceItem[],
+  warnings: string[],
+  action?: string
+): { use: boolean; reason: string | null } {
+  if (selected.length <= 1) {
+    return { use: false, reason: 'Too few candidates for cross-encoder reranking' };
   }
-  const bestApproved = selected.find((item) => item.kind === 'approved_memory');
-  if (bestApproved?.distance !== undefined && bestApproved.distance !== null && bestApproved.distance > 0.01 && bestApproved.distance <= 0.08) {
-    return { use: true, reason: 'approved memory is near-exact but not exact' };
+  if (action === 'stream_generation') {
+    return { use: false, reason: 'Skipping rerank to keep realtime streaming responsive' };
   }
-  if (warnings.length > 0 && selected.length > 4) {
-    return { use: true, reason: 'warnings exist and multiple evidence sources were selected' };
+
+  const ranked = [...selected].sort((left, right) => right.fusionScore - left.fusionScore);
+  const top = ranked[0];
+  const runnerUp = ranked[1];
+  const topGap = top && runnerUp ? top.fusionScore - runnerUp.fusionScore : Number.POSITIVE_INFINITY;
+  const kinds = new Set(selected.map((item) => item.kind));
+  const hasCompetingEvidenceKinds = kinds.size > 1;
+  const lacksApprovedMemory = warnings.includes('no_approved_memory_evidence');
+
+  if (action === 'rag_quality') {
+    const hasQualityAmbiguity = warnings.some((warning) => !isOperationalRagWarning(warning));
+    if (!hasQualityAmbiguity || topGap >= 0.04) {
+      return { use: false, reason: 'Skipping rerank for RAG quality unless selected evidence is genuinely ambiguous' };
+    }
   }
-  return { use: false, reason: null };
+
+  if (selected.length >= 3 && topGap < 0.08) {
+    return { use: true, reason: 'Reranking close evidence candidates for precision scoring' };
+  }
+  if (selected.length >= 3 && hasCompetingEvidenceKinds && topGap < 0.12) {
+    return { use: true, reason: 'Reranking mixed evidence sources with close fusion scores' };
+  }
+  if (action === 'candidate_evaluation' && selected.length >= 4 && lacksApprovedMemory) {
+    return { use: true, reason: 'Reranking reference-heavy evaluation evidence before scoring' };
+  }
+
+  return { use: false, reason: 'Fusion ranking is decisive enough to skip cross-encoder reranking' };
 }
 
 function asPositiveTimeout(value: unknown, fallback: number): number {
@@ -379,14 +509,20 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label = 'R
 
 async function runRetrievalSource<T>(
   label: string,
+  sourceTier: RagSourceTier,
   fallback: T,
   timeoutMs: number,
   task: () => Promise<T>
-): Promise<{ value: T; warning: string | null }> {
+): Promise<{ value: T; diagnostic: RagSourceDiagnostic }> {
   try {
     return {
       value: await withTimeout(task(), timeoutMs, `RAG source ${label}`),
-      warning: null,
+      diagnostic: {
+        label,
+        sourceTier,
+        sourceTimeoutMs: timeoutMs,
+        warning: null,
+      },
     };
   } catch (error) {
     const message = getErrorMessage(error);
@@ -396,69 +532,63 @@ async function runRetrievalSource<T>(
     console.warn(`[RAGRetrieval] ${label} source failed; using fallback.`, error);
     return {
       value: fallback,
-      warning: warningCode,
+      diagnostic: {
+        label,
+        sourceTier,
+        sourceTimeoutMs: timeoutMs,
+        warning: warningCode,
+      },
     };
   }
 }
 
-async function rerankEvidenceWithLlm(input: {
+async function rerankEvidenceWithCrossEncoder(input: {
   translation: AiContextTranslationInput;
   selected: RagEvidenceItem[];
   reason: string;
 }): Promise<{ selected: RagEvidenceItem[]; rerank: RagRerankResult }> {
   const startedAt = Date.now();
   try {
-    const llm = await getChatModel();
-    const parser = StructuredOutputParser.fromZodSchema(rerankSchema);
-    const prompt = PromptTemplate.fromTemplate(`
-You are reranking retrieval evidence for a Sims 4 Vietnamese localization task.
+    // Build passage texts for each candidate
+    const passages = input.selected.map((item) => {
+      const refText = item.englishText || item.referenceText;
+      const viText = item.vietnameseText ?? '';
+      return `[${item.kind}] EN/REF: ${refText}${viText ? `\nVI: ${viText}` : ''}`;
+    });
 
-English source:
-{englishText}
+    const { scores } = await rerankWithCrossEncoder({
+      query: input.translation.englishText,
+      passages,
+      timeoutMs: RAG_RERANK_TIMEOUT_MS,
+    });
 
-Evidence candidates:
-{evidenceText}
+    // Pair scores with items and sort descending
+    const scoredCandidates = input.selected.map((item, index) => ({
+      item,
+      score: scores[index] ?? 0.5,
+    }));
+    scoredCandidates.sort((a, b) => b.score - a.score);
 
-Select the most useful evidence IDs for translation/evaluation.
-Rules:
-- Prefer locked glossary and approved Vietnamese memory.
-- Use dictionary and cross-locale references only as reference-only context.
-- Keep evidence that preserves Sims tokens, tags, and pack/source meaning.
-- Return at most 8 IDs, in priority order.
-
-{format_instructions}
-`);
-    const chain = RunnableSequence.from([prompt, llm, parser]);
-    const parsed = await withTimeout(
-      chain.invoke({
-        englishText: input.translation.englishText,
-        evidenceText: input.selected
-          .map((item) => `[${item.id}] ${item.kind} ${item.rationale}\nEN/REF: ${item.englishText || item.referenceText}\nVI: ${item.vietnameseText ?? 'n/a'}`)
-          .join('\n\n'),
-        format_instructions: parser.getFormatInstructions(),
-      }),
-      RAG_RERANK_TIMEOUT_MS,
-      'RAG rerank'
-    );
-    const selectedIds = parsed.selectedIds.filter((id) => input.selected.some((item) => item.id === id));
-    const selected = selectedIds.length > 0
-      ? selectedIds.map((id) => input.selected.find((item) => item.id === id)!).slice(0, 8)
-      : input.selected;
+    // Select top 8
+    const selected = scoredCandidates.slice(0, 8).map((sc) => sc.item);
 
     return {
       selected,
       rerank: {
+        requested: true,
         used: true,
-        reason: `${input.reason}: ${parsed.reason}`,
+        reason: `${input.reason}: Cross-encoder batch scoring applied`,
         selectedIds: selected.map((item) => item.id),
         warning: null,
         latencyMs: Date.now() - startedAt,
       },
     };
   } catch (error) {
+    console.warn('[RAGRetrieval] Cross-encoder rerank failed, using original order.', error);
     return {
       selected: input.selected,
       rerank: {
+        requested: true,
         used: false,
         reason: input.reason,
         selectedIds: input.selected.map((item) => item.id),
@@ -495,11 +625,13 @@ export async function retrieveRagEvidence(
     action?: string;
     persistTrace?: boolean;
     vectorTimeoutMs?: number;
+    includeSelfMemory?: boolean;
   } = {}
 ): Promise<RagRetrievalResult> {
   const startedAt = Date.now();
   const defaultSourceTimeoutMs = asPositiveTimeout(env.RAG_SOURCE_TIMEOUT_MS, 8_000);
   const sourceTimeoutMs = asPositiveTimeout(options.vectorTimeoutMs, defaultSourceTimeoutMs);
+  const sourceTimeouts = getSourceTimeouts(sourceTimeoutMs);
   const [
     glossaryResult,
     approvedMemoryResult,
@@ -508,14 +640,16 @@ export async function retrieveRagEvidence(
   ] = await Promise.all([
     runRetrievalSource(
       'glossary',
+      'critical',
       [] as GlossaryPromptEntry[],
-      sourceTimeoutMs,
+      sourceTimeouts.critical,
       () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText)
     ),
     runRetrievalSource(
       'approved_memory',
+      'critical',
       [] as SemanticTranslationMatch[],
-      sourceTimeoutMs,
+      sourceTimeouts.critical,
       () => getSemanticTranslationMatches(translation.englishText, {
         projectId: translation.projectId,
         projectKind: undefined,
@@ -523,13 +657,14 @@ export async function retrieveRagEvidence(
         sourceScopeKind: translation.sourceScopeKind ?? undefined,
         sourceScopeKey: translation.sourceScopeKey,
         limit: 8,
-        excludeTranslationId: translation.id,
+        excludeTranslationId: options.includeSelfMemory ? undefined : translation.id,
       })
     ),
     runRetrievalSource(
       'exact_reference',
+      'critical',
       [] as DictionaryReferenceMatch[],
-      sourceTimeoutMs,
+      sourceTimeouts.critical,
       () => getExactDictionaryReferences({
         instanceId: translation.instanceId,
         pack: translation.dlcTag ?? translation.sourceScopeKey,
@@ -538,8 +673,9 @@ export async function retrieveRagEvidence(
     ),
     runRetrievalSource(
       'dictionary_vector_lexical',
+      'optional',
       [] as DictionaryReferenceMatch[],
-      sourceTimeoutMs,
+      sourceTimeouts.optional,
       () => getDictionaryReferenceMatches({
         englishText: translation.englishText,
         pack: translation.dlcTag ?? translation.sourceScopeKey,
@@ -552,11 +688,17 @@ export async function retrieveRagEvidence(
   const exactDictionaryReferences = exactDictionaryResult.value;
   const vectorDictionaryReferences = vectorDictionaryResult.value;
   const sourceWarnings = [
-    glossaryResult.warning,
-    approvedMemoryResult.warning,
-    exactDictionaryResult.warning,
-    vectorDictionaryResult.warning,
+    glossaryResult.diagnostic.warning,
+    approvedMemoryResult.diagnostic.warning,
+    exactDictionaryResult.diagnostic.warning,
+    vectorDictionaryResult.diagnostic.warning,
   ].filter((warning): warning is string => Boolean(warning));
+  const sourceDiagnostics = [
+    glossaryResult.diagnostic,
+    approvedMemoryResult.diagnostic,
+    exactDictionaryResult.diagnostic,
+    vectorDictionaryResult.diagnostic,
+  ];
 
   const candidateTexts = [
     ...(translation.candidates ?? []),
@@ -642,8 +784,9 @@ export async function retrieveRagEvidence(
     ...buildWarnings({ selected: selectedEvidence, glossaryMatches }),
     ...sourceWarnings,
   ];
-  const rerankDecision = shouldUseLlmRerank(selectedEvidence, evidenceWarnings);
+  const rerankDecision = shouldUseLlmRerank(selectedEvidence, evidenceWarnings, options.action);
   let rerank: RagRerankResult = {
+    requested: rerankDecision.use,
     used: false,
     reason: rerankDecision.reason,
     selectedIds: selectedEvidence.map((item) => item.id),
@@ -652,7 +795,7 @@ export async function retrieveRagEvidence(
   };
 
   if (rerankDecision.use && selectedEvidence.length > 1) {
-    const reranked = await rerankEvidenceWithLlm({
+    const reranked = await rerankEvidenceWithCrossEncoder({
       translation,
       selected: selectedEvidence,
       reason: rerankDecision.reason ?? 'hybrid rerank requested',
@@ -666,6 +809,16 @@ export async function retrieveRagEvidence(
     if (rerank.warning) evidenceWarnings.push('llm_rerank_fallback');
   }
 
+  const warningSplit = splitRagWarnings(evidenceWarnings, {
+    selectedEvidence,
+    sourceDiagnostics,
+  });
+  const timedOutSources = getTimedOutSources(sourceDiagnostics);
+  const contextCompleteness = getRagContextCompleteness({
+    selectedEvidence,
+    qualityWarnings: warningSplit.qualityWarnings,
+    operationalWarnings: warningSplit.operationalWarnings,
+  });
   const latencyMs = Date.now() - startedAt;
   const result: RagRetrievalResult = {
     retrievalVersion: RAG_RETRIEVAL_VERSION,
@@ -686,6 +839,10 @@ export async function retrieveRagEvidence(
     })),
     selectedEvidence,
     evidenceWarnings,
+    qualityWarnings: warningSplit.qualityWarnings,
+    operationalWarnings: warningSplit.operationalWarnings,
+    timedOutSources,
+    contextCompleteness,
     rerank,
     glossaryMatches,
     approvedMemoryMatches: approvedMemoryMatches.filter((match) =>
@@ -727,6 +884,10 @@ export async function recordRagRetrievalTrace(input: {
     selectedEvidence: input.result.selectedEvidence.map(serializeEvidenceForTrace),
     rerankResult: {
       ...input.result.rerank,
+      contextCompleteness: input.result.contextCompleteness,
+      qualityWarnings: input.result.qualityWarnings,
+      operationalWarnings: input.result.operationalWarnings,
+      timedOutSources: input.result.timedOutSources,
     },
     latencyMs: input.result.latencyMs,
     warnings: input.result.evidenceWarnings,
@@ -750,6 +911,7 @@ function serializeEvidenceForTrace(item: RagEvidenceItem): Record<string, unknow
     exactSourceScore: item.exactSourceScore,
     protectedSyntaxScore: item.protectedSyntaxScore,
     rationale: item.rationale,
+    sourceTier: item.trustLevel === 'critical' || item.kind === 'approved_memory' ? 'critical' : 'optional',
     preview: textPreview(item.vietnameseText ?? item.referenceText),
   };
 }
@@ -960,6 +1122,7 @@ async function getLatestRagEvaluationRun(): Promise<RagQualityReport['latestRun'
   const [latestRun] = await db
     .select()
     .from(ragEvaluationRuns)
+    .where(eq(ragEvaluationRuns.retrievalVersion, RAG_RETRIEVAL_VERSION))
     .orderBy(desc(ragEvaluationRuns.createdAt), desc(ragEvaluationRuns.id))
     .limit(1);
   return serializeLatestRun(latestRun);
@@ -982,9 +1145,12 @@ export async function runRagQualityEvaluation(input: {
   let hitCount = 0;
   let approvedEvidenceCount = 0;
   let selectedEvidenceTotal = 0;
+  let rerankRequestedCount = 0;
   let rerankUsedCount = 0;
   let rerankFallbackCount = 0;
   let warningCount = 0;
+  let qualityWarningCount = 0;
+  let operationalWarningCount = 0;
   let referenceOnlyContextCount = 0;
   let referenceOnlyBlockedCount = 0;
   const latencies: number[] = [];
@@ -1004,15 +1170,19 @@ export async function runRagQualityEvaluation(input: {
     }, {
       action: 'rag_quality',
       persistTrace: Boolean(input.persist),
+      includeSelfMemory: true,
     });
     if (input.persist) persistedTraces += 1;
 
     const hit = matchesExpectedEvidence(item.expectedVietnameseText, result.selectedEvidence);
     if (hit) hitCount += 1;
     if (result.selectedEvidence.some((evidence) => evidence.kind === 'approved_memory')) approvedEvidenceCount += 1;
+    if (result.rerank.requested) rerankRequestedCount += 1;
     if (result.rerank.used) rerankUsedCount += 1;
     if (result.evidenceWarnings.includes('llm_rerank_fallback')) rerankFallbackCount += 1;
     if (result.evidenceWarnings.length > 0) warningCount += 1;
+    if (result.qualityWarnings.length > 0) qualityWarningCount += 1;
+    if (result.operationalWarnings.length > 0) operationalWarningCount += 1;
     if (
       result.selectedEvidence.length > 0 &&
       result.selectedEvidence.every((evidence) => evidence.kind === 'dictionary' || evidence.kind === 'exact_reference')
@@ -1054,8 +1224,11 @@ export async function runRagQualityEvaluation(input: {
         ? referenceOnlyBlockedCount / referenceOnlyContextCount
         : 0,
       averageSelectedEvidence: selectedEvidenceTotal / divisor,
+      rerankRequestedRate: rerankRequestedCount / divisor,
       rerankUsageRate: rerankUsedCount / divisor,
       rerankFallbackRate: rerankFallbackCount / divisor,
+      qualityWarningRate: qualityWarningCount / divisor,
+      operationalWarningRate: operationalWarningCount / divisor,
       warningRate: warningCount / divisor,
       latencyP50Ms: percentile(latencies, 50),
       latencyP95Ms: percentile(latencies, 95),

@@ -3,12 +3,14 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { translationSuggestions } from '@/db/schema';
 import { formatErrorResponse } from '@/lib/errors';
+import { env } from '@/lib/env';
 import {
   collectTranslationIdsFromJob,
   getWorkspaceAiSuggestionIdFromJob,
   type WorkspaceQueueTaskKind,
 } from '@/lib/workspace-queue-utils';
 import { failProcessingAiSuggestion } from '@/services/translation-suggestions.service';
+import { sanitizeOpsJobProgressForState } from '@/services/ops.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +66,6 @@ const STATE_PRIORITY: Record<AiQueueState, number> = {
   completed: 1,
 };
 const ORPHANED_PROCESSING_GRACE_MS = 2 * 60 * 1000;
-const LONG_RUNNING_QUEUE_JOB_WARNING_MS = 5 * 60 * 1000;
 const ORPHANED_PROCESSING_FAILURE_REASON =
   'AI generation was marked failed because no live queue job was found for this processing placeholder.';
 
@@ -90,18 +91,6 @@ function toIso(value?: number): string | null {
   return value ? new Date(value).toISOString() : null;
 }
 
-function normalizeJobProgress(value: unknown): unknown | null {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : null;
-  }
-
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return value;
-  }
-
-  return null;
-}
-
 function getQueueJobDiagnostics(job: QueueJobLike, state: AiQueueState, now: number) {
   const processedOn = toIso(job.processedOn);
   const startedAtMs = job.processedOn ?? job.timestamp;
@@ -113,8 +102,11 @@ function getQueueJobDiagnostics(job: QueueJobLike, state: AiQueueState, now: num
   return {
     processedOn,
     ageMs,
-    isLongRunning: ageMs !== null && ageMs >= LONG_RUNNING_QUEUE_JOB_WARNING_MS,
-    progress: normalizeJobProgress(job.progress),
+    isLongRunning: ageMs !== null && ageMs >= env.EVALUATION_STALE_ACTIVE_MS,
+    progress: sanitizeOpsJobProgressForState(
+      job.progress,
+      state === 'queued' ? 'waiting' : state === 'generating' ? 'active' : state
+    ),
   };
 }
 
@@ -457,7 +449,7 @@ export async function GET(request: NextRequest) {
         activeIds,
         activeCount: processingCount,
         longRunningCount,
-        longRunningWarningMs: LONG_RUNNING_QUEUE_JOB_WARNING_MS,
+        longRunningWarningMs: env.EVALUATION_STALE_ACTIVE_MS,
         totalActive: processingCount,
         totalWaiting: queuedCount,
         processingCount,
@@ -471,7 +463,7 @@ export async function GET(request: NextRequest) {
           failedCount,
           activeCount: processingCount,
           longRunningCount,
-          longRunningWarningMs: LONG_RUNNING_QUEUE_JOB_WARNING_MS,
+          longRunningWarningMs: env.EVALUATION_STALE_ACTIVE_MS,
           totalActive: processingCount + queuedCount,
           orphanedProcessingCount,
         },

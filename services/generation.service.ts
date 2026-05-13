@@ -1,4 +1,4 @@
-import { getChatModel } from './ollama.service';
+import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { renderFallbackPromptTemplate } from '@/lib/prompt-defaults';
 import { aiContextPackToPromptValues, buildAiContextPack } from './ai-context-pack.service';
@@ -57,7 +57,10 @@ Context usage rule:
 - Before returning, verify every protected syntax item from the source appears exactly in the translation.
 - Never replace the Sims § symbol with ?, S, $, or another symbol.`.trim();
 
-  const response = await llm.invoke(guardedPrompt);
+  const response = await runWithOllamaChatSlot(
+    () => llm.invoke(guardedPrompt),
+    { label: `Fallback generation for translation ${translation.id}` }
+  );
   const text = extractTextContent(response.content);
 
   if (!text) {

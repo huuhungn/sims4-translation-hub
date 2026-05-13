@@ -60,6 +60,9 @@ type WorkspaceListResponse = {
   total?: number;
   filteredTotal?: number;
   scopeTotal?: number;
+  page?: number;
+  pageSize?: number;
+  totalPages?: number;
   nextCursor?: string | null;
   hasMore?: boolean;
   emptyReason?: WorkspaceEmptyReason;
@@ -76,6 +79,14 @@ export type WorkspaceListState =
   | { kind: 'error'; message: string };
 
 const WORKSPACE_LIST_TIMEOUT_MS = 15000;
+const DEFAULT_WORKSPACE_PAGE_SIZE = 50;
+const MIN_WORKSPACE_PAGE_SIZE = 10;
+const MAX_WORKSPACE_PAGE_SIZE = 500;
+
+function clampWorkspacePageSize(value: number | undefined): number {
+  if (!value || !Number.isFinite(value)) return DEFAULT_WORKSPACE_PAGE_SIZE;
+  return Math.min(MAX_WORKSPACE_PAGE_SIZE, Math.max(MIN_WORKSPACE_PAGE_SIZE, Math.floor(value)));
+}
 
 export function useWorkspaceList(input: {
   projectId: string | null;
@@ -83,19 +94,26 @@ export function useWorkspaceList(input: {
   packs?: string[];
   status?: string;
   sourceState?: 'active' | 'missing' | 'changed';
+  aiScore?: string;
+  content?: string;
   search?: string;
   refreshToken?: number;
   limit?: number;
+  pageSize?: number;
 }) {
-  const limit = input.limit ?? 100;
+  const [page, setPageState] = useState(1);
+  const [pageSize, setPageSizeState] = useState(() => clampWorkspacePageSize(input.pageSize ?? input.limit));
   const packsKey = input.packs === undefined ? 'all-packs' : input.packs.join(',');
   const hasPacksParam = input.packs !== undefined;
   const searchKey = input.search?.trim() ?? '';
   const statusKey = input.status ?? 'all';
   const sourceStateKey = input.sourceState ?? 'all';
+  const aiScoreKey = input.aiScore ?? 'all';
+  const contentKey = input.content ?? 'all';
   const [items, setItems] = useState<WorkspaceListItemHook[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [scopeTotal, setScopeTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [emptyReason, setEmptyReason] = useState<WorkspaceEmptyReason>('none');
   const [resolvedScope, setResolvedScope] = useState<ResolvedWorkspaceScope | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -105,15 +123,16 @@ export function useWorkspaceList(input: {
   const [optimisticProcessingIds, setOptimisticProcessingIds] = useState<string[]>([]);
   const requestAbortRef = useRef<AbortController | null>(null);
   const requestSequenceRef = useRef(0);
-  const loadingMoreRef = useRef(false);
   const itemsRef = useRef<WorkspaceListItemHook[]>([]);
   const emptyReasonRef = useRef<WorkspaceEmptyReason>('none');
   const hasMountedRefreshRef = useRef(false);
   const lastRefreshScopeKeyRef = useRef<string | null>(null);
-  const scopeKey =
+  const lastLoadedBaseScopeKeyRef = useRef<string | null>(null);
+  const baseScopeKey =
     input.projectId && input.fileId
-      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${searchKey}`
+      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${searchKey}`
       : null;
+  const scopeKey = baseScopeKey ? `${baseScopeKey}:page=${page}:size=${pageSize}` : null;
 
   useEffect(() => {
     itemsRef.current = items;
@@ -124,14 +143,16 @@ export function useWorkspaceList(input: {
   }, [emptyReason]);
 
   const loadPage = useCallback(
-    async (cursor: string | null, append: boolean, reason: 'scope' | 'refresh' | 'append') => {
+    async (reason: 'scope' | 'refresh') => {
       if (!input.projectId || !input.fileId) {
         requestSequenceRef.current += 1;
         requestAbortRef.current?.abort();
+        lastLoadedBaseScopeKeyRef.current = null;
         startTransition(() => {
           setItems([]);
           setTotalItems(0);
           setScopeTotal(0);
+          setTotalPages(1);
           setNextCursor(null);
           setHasMore(false);
           setEmptyReason('none');
@@ -140,6 +161,14 @@ export function useWorkspaceList(input: {
           setHasLoadedOnce(false);
         });
         return;
+      }
+
+      if (reason === 'scope' && lastLoadedBaseScopeKeyRef.current !== baseScopeKey) {
+        lastLoadedBaseScopeKeyRef.current = baseScopeKey;
+        if (page !== 1) {
+          setPageState(1);
+          return;
+        }
       }
 
       const requestId = requestSequenceRef.current + 1;
@@ -153,9 +182,7 @@ export function useWorkspaceList(input: {
         controller.abort();
       }, WORKSPACE_LIST_TIMEOUT_MS);
 
-      if (reason === 'append') {
-        loadingMoreRef.current = true;
-      } else if ((reason === 'refresh' || reason === 'scope') && (itemsRef.current.length > 0 || emptyReasonRef.current !== 'none')) {
+      if ((reason === 'refresh' || reason === 'scope') && (itemsRef.current.length > 0 || emptyReasonRef.current !== 'none')) {
         setListState({ kind: 'refetching' });
       } else {
         setListState({ kind: 'loading' });
@@ -165,7 +192,9 @@ export function useWorkspaceList(input: {
         const params = new URLSearchParams({
           projectId: input.projectId,
           fileId: input.fileId,
-          limit: String(limit),
+          page: String(page),
+          pageSize: String(pageSize),
+          limit: String(pageSize),
         });
 
         if (statusKey !== 'all') {
@@ -180,12 +209,16 @@ export function useWorkspaceList(input: {
           params.set('packs', packsKey);
         }
 
-        if (searchKey) {
-          params.set('search', searchKey);
+        if (aiScoreKey !== 'all') {
+          params.set('aiScore', aiScoreKey);
         }
 
-        if (cursor) {
-          params.set('cursor', cursor);
+        if (contentKey !== 'all') {
+          params.set('content', contentKey);
+        }
+
+        if (searchKey) {
+          params.set('search', searchKey);
         }
 
         const response = await fetch(`/api/workspace/strings?${params.toString()}`, {
@@ -205,17 +238,24 @@ export function useWorkspaceList(input: {
         const nextItems = payload.data;
         const nextFilteredTotal = payload.filteredTotal ?? payload.total ?? nextItems.length;
         const nextScopeTotal = payload.scopeTotal ?? nextFilteredTotal;
+        const nextTotalPages = Math.max(1, payload.totalPages ?? (Math.ceil(nextFilteredTotal / pageSize) || 1));
         const nextEmptyReason =
           nextItems.length === 0 ? payload.emptyReason ?? (nextScopeTotal > 0 ? 'filtered' : 'truly_empty') : 'none';
 
+        if (page > nextTotalPages) {
+          setPageState(nextTotalPages);
+          return;
+        }
+
         startTransition(() => {
           if (requestSequenceRef.current !== requestId) return;
-          setItems((current) => (append ? [...current, ...nextItems] : nextItems));
+          setItems(nextItems);
           setTotalItems(nextFilteredTotal);
           setScopeTotal(nextScopeTotal);
+          setTotalPages(nextTotalPages);
           setResolvedScope(payload.resolvedScope ?? null);
           setNextCursor(payload.nextCursor ?? null);
-          setHasMore(Boolean(payload.hasMore));
+          setHasMore(page < nextTotalPages);
           setEmptyReason(nextEmptyReason);
           setHasLoadedOnce(true);
           setListState(
@@ -243,17 +283,14 @@ export function useWorkspaceList(input: {
         if (requestAbortRef.current === controller) {
           requestAbortRef.current = null;
         }
-        if (reason === 'append' && requestSequenceRef.current === requestId) {
-          loadingMoreRef.current = false;
-        }
       }
     },
-    [hasPacksParam, input.fileId, input.projectId, input.sourceState, limit, packsKey, searchKey, statusKey]
+    [baseScopeKey, hasPacksParam, input.fileId, input.projectId, input.sourceState, page, pageSize, packsKey, searchKey, statusKey, aiScoreKey, contentKey]
   );
 
   useEffect(() => {
     const kickoff = window.setTimeout(() => {
-      void loadPage(null, false, 'scope');
+      void loadPage('scope');
     }, 0);
 
     return () => {
@@ -280,7 +317,7 @@ export function useWorkspaceList(input: {
     }
 
     const kickoff = window.setTimeout(() => {
-      void loadPage(null, false, 'refresh');
+      void loadPage('refresh');
     }, 0);
 
     return () => {
@@ -288,13 +325,21 @@ export function useWorkspaceList(input: {
     };
   }, [input.refreshToken, loadPage, scopeKey]);
 
-  const loadMore = useCallback(async () => {
-    if (listState.kind !== 'ready' || !hasMore || !nextCursor || loadingMoreRef.current) {
-      return;
-    }
+  const setPage = useCallback((nextPage: number) => {
+    setPageState(Math.max(1, Math.floor(nextPage || 1)));
+  }, []);
 
-    await loadPage(nextCursor, true, 'append');
-  }, [hasMore, listState.kind, loadPage, nextCursor]);
+  const setPageSize = useCallback((nextPageSize: number) => {
+    setPageSizeState(clampWorkspacePageSize(nextPageSize));
+    setPageState(1);
+  }, []);
+
+  const refreshPage = useCallback(() => loadPage('refresh'), [loadPage]);
+
+  const loadMore = useCallback(async () => {
+    if (listState.kind !== 'ready' || !hasMore) return;
+    setPageState((current) => current + 1);
+  }, [hasMore, listState.kind]);
 
   const processingIds = useMemo(
     () => [
@@ -368,13 +413,16 @@ export function useWorkspaceList(input: {
       }),
     []
   );
-  const refresh = useCallback(() => loadPage(null, false, 'refresh'), [loadPage]);
+  const refresh = useCallback(() => loadPage('refresh'), [loadPage]);
 
   return {
     items,
     setItems,
     totalItems,
     scopeTotal,
+    page,
+    pageSize,
+    totalPages,
     emptyReason,
     resolvedScope,
     nextCursor,
@@ -387,6 +435,9 @@ export function useWorkspaceList(input: {
     optimisticProcessingIds,
     setOptimisticProcessingIds,
     loadMore,
+    setPage,
+    setPageSize,
+    refreshPage,
     removeItem,
     removeItems,
     markProcessing,

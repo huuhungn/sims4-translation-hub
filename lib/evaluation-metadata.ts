@@ -43,8 +43,11 @@ export function buildEvaluationMetadata(input: {
   | 'ragTrustLevel'
   | 'ragEvidenceSummary'
   | 'evidenceWarnings'
+  | 'qualityWarnings'
+  | 'operationalWarnings'
   | 'rerankUsed'
   | 'retrievalVersion'
+  | 'contextCompleteness'
 > {
   const ragMetadata = extractRagMetadata(input.contextPack);
   return {
@@ -59,7 +62,14 @@ export function buildEvaluationMetadata(input: {
 
 function extractRagMetadata(contextPack: unknown): Pick<
   CandidateScore,
-  'ragTrustLevel' | 'ragEvidenceSummary' | 'evidenceWarnings' | 'rerankUsed' | 'retrievalVersion'
+  | 'ragTrustLevel'
+  | 'ragEvidenceSummary'
+  | 'evidenceWarnings'
+  | 'qualityWarnings'
+  | 'operationalWarnings'
+  | 'rerankUsed'
+  | 'retrievalVersion'
+  | 'contextCompleteness'
 > {
   if (!contextPack || typeof contextPack !== 'object') return {};
   const record = contextPack as {
@@ -71,12 +81,21 @@ function extractRagMetadata(contextPack: unknown): Pick<
       lexicalOverlap?: unknown;
     }>;
     evidenceWarnings?: unknown;
+    qualityWarnings?: unknown;
+    operationalWarnings?: unknown;
     rerankUsed?: unknown;
+    contextCompleteness?: unknown;
     retrievalTrace?: { retrievalVersion?: unknown };
   };
   const selectedEvidence = Array.isArray(record.selectedEvidence) ? record.selectedEvidence : [];
   const evidenceWarnings = Array.isArray(record.evidenceWarnings)
     ? record.evidenceWarnings.filter((warning): warning is string => typeof warning === 'string')
+    : [];
+  const qualityWarnings = Array.isArray(record.qualityWarnings)
+    ? record.qualityWarnings.filter((warning): warning is string => typeof warning === 'string')
+    : [];
+  const operationalWarnings = Array.isArray(record.operationalWarnings)
+    ? record.operationalWarnings.filter((warning): warning is string => typeof warning === 'string')
     : [];
   const hasCriticalEvidence = selectedEvidence.some((item) => item.trustLevel === 'critical');
   const hasStrongApprovedMemory = selectedEvidence.some(isStrongApprovedMemoryEvidence);
@@ -107,7 +126,15 @@ function extractRagMetadata(contextPack: unknown): Pick<
     ragTrustLevel,
     ragEvidenceSummary: Object.entries(counts).map(([kind, count]) => `${kind}:${count}`).join(' | ') || undefined,
     evidenceWarnings,
+    qualityWarnings,
+    operationalWarnings,
     rerankUsed: typeof record.rerankUsed === 'boolean' ? record.rerankUsed : undefined,
+    contextCompleteness:
+      record.contextCompleteness === 'complete' ||
+      record.contextCompleteness === 'degraded_safe' ||
+      record.contextCompleteness === 'degraded_review_required'
+        ? record.contextCompleteness
+        : undefined,
     retrievalVersion:
       typeof record.retrievalTrace?.retrievalVersion === 'string'
         ? record.retrievalTrace.retrievalVersion

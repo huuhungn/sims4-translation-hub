@@ -6,6 +6,7 @@ import {
   text,
   timestamp,
   uuid,
+  foreignKey,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { projects, sourceScopeKindEnum } from './projects';
@@ -21,7 +22,7 @@ export const ragEvaluationCases = pgTable(
     instanceId: text('instance_id'),
     sourceId: uuid('source_id'),
     expectedTranslationId: integer('expected_translation_id').references(() => translations.id, { onDelete: 'set null' }),
-    expectedMemoryId: integer('expected_memory_id').references(() => semanticTranslationMemory.id, { onDelete: 'set null' }),
+    expectedMemoryId: integer('expected_memory_id'),
     expectedEvidenceTier: text('expected_evidence_tier').notNull().default('approved_memory'),
     caseType: text('case_type').notNull().default('approved_seed'),
     englishText: text('english_text').notNull(),
@@ -46,6 +47,11 @@ export const ragEvaluationCases = pgTable(
     index('idx_rag_evaluation_cases_expected_tier').on(table.expectedEvidenceTier),
     index('idx_rag_evaluation_cases_scope').on(table.sourceScopeKind, table.sourceScopeKey),
     index('idx_rag_evaluation_cases_created_at').on(table.createdAt),
+    foreignKey({
+      name: 'fk_rag_eval_cases_expected_memory',
+      columns: [table.expectedMemoryId],
+      foreignColumns: [semanticTranslationMemory.id],
+    }).onDelete('set null'),
   ]
 );
 

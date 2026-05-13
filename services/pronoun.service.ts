@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
 import { RunnableSequence } from '@langchain/core/runnables';
-import { getChatModel } from './ollama.service';
+import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import pronounReplacements from '@/data/pronoun-replacements.json';
 
@@ -51,11 +51,15 @@ Pronoun forms:
 `);
 
   const chain = RunnableSequence.from([prompt, llm, parser]);
-  return await chain.invoke({
-    englishContext,
-    pronouns: pronouns.join(', '),
-    format_instructions: parser.getFormatInstructions(),
-  });
+  return await runWithOllamaChatSlot(
+    () =>
+      chain.invoke({
+        englishContext,
+        pronouns: pronouns.join(', '),
+        format_instructions: parser.getFormatInstructions(),
+      }),
+    { label: 'Vietnamese pronoun prediction' }
+  );
 }
 
 export function previewPronounNormalization(text: string) {

@@ -102,3 +102,6 @@ export type { PromptTemplateRow, NewPromptTemplate } from './prompts';
 
 export { simsUnmappedDlcs } from './simsUnmappedDlcs';
 export type { SimsUnmappedDlc, NewSimsUnmappedDlc } from './simsUnmappedDlcs';
+
+export { gameKnowledgeBase } from './gameKnowledgeBase';
+export type { GameKnowledgeEntry, NewGameKnowledgeEntry } from './gameKnowledgeBase';

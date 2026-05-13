@@ -15,6 +15,10 @@ const paramsSchema = z.object({
   id: z.string().min(1),
 });
 
+const generateAiSuggestionSchema = z.object({
+  mode: z.enum(['queued', 'stream']).optional(),
+});
+
 function getEditorId(request: NextRequest): string {
   return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
 }
@@ -25,6 +29,8 @@ export async function POST(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
+    const body = generateAiSuggestionSchema.parse(await request.json().catch(() => ({})));
+    const mode = body.mode ?? 'queued';
     const editorId = getEditorId(request);
     const translationId = await ensureWorkspaceTargetForRowId(params.id, {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,
@@ -36,6 +42,23 @@ export async function POST(
       createdBy: editorId,
     });
     const queueEditorId = result.suggestion.createdBy || editorId;
+
+    if (mode === 'stream') {
+      const streamUrl = `/api/workspace/stream-suggestion?translationId=${encodeURIComponent(
+        String(translationId)
+      )}&suggestionId=${encodeURIComponent(String(result.suggestion.id))}`;
+
+      return ok(
+        {
+          ...result,
+          queued: false,
+          stream: true,
+          streamUrl,
+          translationId,
+        },
+        { status: 202 }
+      );
+    }
 
     try {
       const queue = getWorkspaceAiGenerationQueue();

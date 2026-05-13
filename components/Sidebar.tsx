@@ -14,9 +14,11 @@ import {
   BrainCircuit,
   PackageOpen,
   ArrowRightLeft,
+  BookOpenText,
   ListChecks,
   ChevronLeft,
   ChevronRight,
+  ServerCog,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +38,8 @@ export function Sidebar() {
     { name: 'Upload CSV', href: '/upload', icon: UploadCloud },
     { name: 'Converter', href: '/converter', icon: ArrowRightLeft },
     { name: 'Prompt Settings', href: '/prompts', icon: BotMessageSquare },
+    { name: 'Knowledge Base', href: '/knowledge-base', icon: ServerCog },
+    { name: 'Docs', href: '/docs', icon: BookOpenText },
   ];
 
   return (
@@ -66,7 +70,7 @@ export function Sidebar() {
         </div>
       </div>
 
-      <nav className="mt-4 flex-1 space-y-2 px-3">
+      <nav className="mt-4 flex-1 space-y-2 overflow-y-auto px-3 pb-2">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (

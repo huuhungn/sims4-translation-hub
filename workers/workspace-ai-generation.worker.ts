@@ -15,6 +15,7 @@ import {
   clearJobCancellation,
   isJobCancellationError,
 } from '@/lib/job-cancellation';
+import { env } from '@/lib/env';
 
 async function updateWorkspaceAiGenerationProgress(
   job: Job<WorkspaceAiGenerationJobData>,
@@ -152,7 +153,7 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
   },
   {
     connection: getRedisConnection(),
-    concurrency: Math.max(1, Math.floor((Number(process.env.WORKER_CONCURRENCY) || 5) / 2)),
+    concurrency: Math.max(1, env.WORKER_CONCURRENCY),
   }
 );
 

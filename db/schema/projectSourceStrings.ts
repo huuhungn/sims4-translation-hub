@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, timestamp, uniqueIndex, uuid, foreignKey } from 'drizzle-orm/pg-core';
 import { projectFiles, projects, sourceScopeKindEnum } from './projects';
 import { sourceImportRuns } from './sourceImportRuns';
 
@@ -21,7 +21,7 @@ export const projectSourceStrings = pgTable(
     sourceScopeKey: text('source_scope_key').notNull(),
     sourceLifecycle: text('source_lifecycle').default('active').notNull(),
     missingSince: timestamp('missing_since', { withTimezone: true }),
-    lastImportRunId: uuid('last_import_run_id').references(() => sourceImportRuns.id, { onDelete: 'set null' }),
+    lastImportRunId: uuid('last_import_run_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -38,6 +38,11 @@ export const projectSourceStrings = pgTable(
     index('idx_project_source_strings_locale').on(table.sourceLocale),
     index('idx_project_source_strings_lifecycle').on(table.sourceLifecycle),
     index('idx_project_source_strings_last_import_run_id').on(table.lastImportRunId),
+    foreignKey({
+      name: 'fk_proj_source_strings_last_import_run',
+      columns: [table.lastImportRunId],
+      foreignColumns: [sourceImportRuns.id],
+    }).onDelete('set null'),
   ]
 );
 

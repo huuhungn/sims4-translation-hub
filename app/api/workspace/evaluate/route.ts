@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { listTranslationsForEvaluation } from '@/services/translation.service';
 import { clearWorkspaceEvaluationScores, listWorkspaceOptions } from '@/services/translation-suggestions.service';
 import { formatErrorResponse } from '@/lib/errors';
-import { getEvaluationJobId } from '@/lib/workspace-queue-utils';
+import { collectTranslationIdsFromJob, getEvaluationRunJobId } from '@/lib/workspace-queue-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,30 +12,31 @@ const requestSchema = z.object({
 });
 
 type EvaluationQueueLike = {
-  getJob: (jobId: string) => Promise<{
-    getState: () => Promise<string>;
-    remove: () => Promise<void>;
-  } | null | undefined>;
+  getJobs?: (types?: string[], start?: number, end?: number, asc?: boolean) => Promise<Array<{
+    id?: string | number | null;
+    data?: unknown;
+    getState?: () => Promise<string>;
+  }>>;
   add: (name: string, data: { translationId: number }, options: { jobId: string }) => Promise<unknown>;
 };
 
-async function enqueueEvaluationJob(evaluationQueue: EvaluationQueueLike, translationId: number): Promise<boolean> {
-  const jobId = getEvaluationJobId(translationId);
-  const existingJob = await evaluationQueue.getJob(jobId);
+async function listLiveEvaluationTranslationIds(evaluationQueue: EvaluationQueueLike): Promise<Set<number>> {
+  const translationIds = new Set<number>();
+  const liveJobs = evaluationQueue.getJobs
+    ? await evaluationQueue.getJobs(['waiting', 'active', 'delayed', 'paused'], 0, 999, false)
+    : [];
 
-  if (!existingJob) {
-    await evaluationQueue.add('evaluate', { translationId }, { jobId });
-    return true;
+  for (const job of liveJobs) {
+    for (const translationId of collectTranslationIdsFromJob(job)) {
+      translationIds.add(translationId);
+    }
   }
 
-  const state = await existingJob.getState();
-  if (state === 'completed' || state === 'failed') {
-    await existingJob.remove().catch(() => undefined);
-    await evaluationQueue.add('evaluate', { translationId }, { jobId });
-    return true;
-  }
+  return translationIds;
+}
 
-  return false;
+async function enqueueEvaluationJob(evaluationQueue: EvaluationQueueLike, translationId: number): Promise<void> {
+  await evaluationQueue.add('evaluate', { translationId }, { jobId: getEvaluationRunJobId(translationId) });
 }
 
 function getEditorId(request: NextRequest): string {
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     const parsed = requestSchema.parse(await request.json());
     const uniqueIds = [...new Set(parsed.translationIds)];
     const { getEvaluationQueue } = await import('@/lib/queue');
-    const evaluationQueue = getEvaluationQueue();
+    const evaluationQueue = getEvaluationQueue() as unknown as EvaluationQueueLike;
 
     const legacyEligibleTranslations = await listTranslationsForEvaluation(uniqueIds);
     const legacyEligibleIds = new Set(legacyEligibleTranslations.map((translation) => translation.id));
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
       uniqueIds.map(async (translationId) => {
         try {
           const options = await listWorkspaceOptions(translationId);
-          if (options.some((option) => option.status === 'ready' && option.suggestedText.trim().length > 0)) {
+          if (options.some((option) => (option.status === 'ready' || option.status === 'failed') && option.suggestedText.trim().length > 0)) {
             optionEligibleIds.add(translationId);
           }
         } catch {
@@ -67,10 +68,15 @@ export async function POST(request: NextRequest) {
     );
 
     const eligibleTranslations = [...new Set([...legacyEligibleIds, ...optionEligibleIds])].map((id) => ({ id }));
+    const liveEvaluationIds = await listLiveEvaluationTranslationIds(evaluationQueue);
     let queuedCount = 0;
     let clearedEvaluationCount = 0;
 
     for (const translation of eligibleTranslations) {
+      if (liveEvaluationIds.has(translation.id)) {
+        continue;
+      }
+
       if (optionEligibleIds.has(translation.id)) {
         const cleared = await clearWorkspaceEvaluationScores({
           translationId: translation.id,
@@ -79,10 +85,9 @@ export async function POST(request: NextRequest) {
         clearedEvaluationCount += cleared.clearedCount;
       }
 
-      const queued = await enqueueEvaluationJob(evaluationQueue, translation.id);
-      if (queued) {
-        queuedCount += 1;
-      }
+      await enqueueEvaluationJob(evaluationQueue, translation.id);
+      liveEvaluationIds.add(translation.id);
+      queuedCount += 1;
     }
 
     return NextResponse.json({

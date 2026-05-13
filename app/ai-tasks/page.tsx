@@ -55,6 +55,8 @@ type OpsJobRow = {
   ageMs?: number | null;
   durationMs?: number | null;
   isLongRunning?: boolean;
+  isStaleActive?: boolean;
+  staleReason?: string | null;
   previousAttemptError?: string | null;
   cancelRequested?: boolean;
   cancelRequest?: {
@@ -72,65 +74,81 @@ type OpsJobRow = {
 
 type DetailTab = 'summary' | 'scores' | 'rag' | 'raw';
 
+type OpsJobTranslationDetail = {
+  id: number;
+  instanceId: string;
+  projectId: string | null;
+  fileId: string | null;
+  sourceScopeKind: string;
+  sourceScopeKey: string;
+  sourceLabel: string | null;
+  dlcTag: string | null;
+  categoryTag: string | null;
+  englishText: string;
+  vietnameseText: string;
+  aiSuggestion: string | null;
+  status: string;
+  confidenceScore: number | null;
+  evaluationReason: string | null;
+  evaluatedAt: string | null;
+  candidateScores: unknown[];
+};
+
+type OpsJobOptionDetail = {
+  optionKey: string;
+  kind: 'suggestion' | 'history';
+  source: string;
+  sourceLabel: string;
+  suggestedText: string;
+  score?: number | null;
+  scorePercent?: number | null;
+  scoreReasoning?: string | null;
+  scoreRank?: number | null;
+  isRecommended?: boolean;
+  riskFlags?: string[];
+  languageStatus?: string;
+  formatStatus?: string;
+  autoApproveEligible?: boolean;
+  autoApproveBlockedReason?: string | null;
+};
+
+type OpsJobScoreDetail = {
+  optionKey: string | null;
+  kind: 'suggestion' | 'history' | null;
+  source: string | null;
+  sourceLabel: string | null;
+  text: string;
+  score: number;
+  scorePercent: number | null;
+  rank: number;
+  reasoning: string;
+  rubric: unknown;
+  riskFlags?: string[];
+  languageStatus?: string;
+  formatStatus?: string;
+  isRecommended: boolean;
+  autoApproveEligible: boolean;
+  autoApproveBlockedReason: string | null;
+  contextCompleteness?: 'complete' | 'degraded_safe' | 'degraded_review_required';
+};
+
 type OpsJobDetail = {
   job: OpsJobRow & {
     returnValue: unknown;
     stacktrace: string[];
   };
-  translation: {
-    id: number;
-    instanceId: string;
-    projectId: string | null;
-    fileId: string | null;
-    sourceScopeKind: string;
-    sourceScopeKey: string;
-    sourceLabel: string | null;
-    dlcTag: string | null;
-    categoryTag: string | null;
-    englishText: string;
-    vietnameseText: string;
-    aiSuggestion: string | null;
-    status: string;
-    confidenceScore: number | null;
-    evaluationReason: string | null;
-    evaluatedAt: string | null;
-    candidateScores: unknown[];
-  } | null;
-  options: Array<{
-    optionKey: string;
-    kind: 'suggestion' | 'history';
-    source: string;
-    sourceLabel: string;
-    suggestedText: string;
-    score?: number | null;
-    scorePercent?: number | null;
-    scoreReasoning?: string | null;
-    scoreRank?: number | null;
-    isRecommended?: boolean;
-    riskFlags?: string[];
-    languageStatus?: string;
-    formatStatus?: string;
-    autoApproveEligible?: boolean;
-    autoApproveBlockedReason?: string | null;
+  translation: OpsJobTranslationDetail | null;
+  batchTranslations: Array<{
+    translationId: number;
+    workspaceHref: string;
+    translation: OpsJobTranslationDetail | null;
+    options: OpsJobOptionDetail[];
+    scores: OpsJobScoreDetail[];
+    generatedText: string | null;
+    validationWarnings: string[];
   }>;
-  scores: Array<{
-    optionKey: string | null;
-    kind: 'suggestion' | 'history' | null;
-    source: string | null;
-    sourceLabel: string | null;
-    text: string;
-    score: number;
-    scorePercent: number | null;
-    rank: number;
-    reasoning: string;
-    rubric: unknown;
-    riskFlags?: string[];
-    languageStatus?: string;
-    formatStatus?: string;
-    isRecommended: boolean;
-    autoApproveEligible: boolean;
-    autoApproveBlockedReason: string | null;
-  }>;
+  options: OpsJobOptionDetail[];
+  scores: OpsJobScoreDetail[];
   rag: {
     contextPack: unknown | null;
     dictionaryIndex: {
@@ -282,6 +300,37 @@ function formatJobProgress(job: OpsJobRow): string {
   const total = readProgressNumber(job.progress, 'total');
   const stage = typeof record.stage === 'string' ? record.stage.replace(/_/g, ' ') : null;
 
+  if (
+    job.kind === 'evaluation' &&
+    job.status === 'active' &&
+    record.stage === 'building_context' &&
+    completed === 0
+  ) {
+    return total && total > 0 ? `Building RAG context (0/${total})` : 'Building RAG context';
+  }
+
+  if (
+    job.kind === 'evaluation' &&
+    job.status === 'active' &&
+    record.stage === 'waiting_for_ollama_slot' &&
+    completed === 0
+  ) {
+    const timeoutMs = readProgressNumber(job.progress, 'expectedTimeoutMs');
+    const timeoutText = timeoutMs ? `; timeout ${formatDuration(timeoutMs)}` : '';
+    return `Waiting for Ollama slot${timeoutText}`;
+  }
+
+  if (
+    job.kind === 'evaluation' &&
+    job.status === 'active' &&
+    record.stage === 'evaluating_options_batch' &&
+    completed === 0
+  ) {
+    const timeoutMs = readProgressNumber(job.progress, 'expectedTimeoutMs');
+    const timeoutText = timeoutMs ? `; timeout ${formatDuration(timeoutMs)}` : '';
+    return `LLM batch running${timeoutText}`;
+  }
+
   if (completed !== null && total !== null && total > 0) {
     return stage ? `${stage} (${completed}/${total})` : `${completed}/${total}`;
   }
@@ -345,6 +394,7 @@ function isStoppedJob(job: OpsJobRow): boolean {
 function getJobStatusLabel(job: OpsJobRow): string {
   if (isStoppedJob(job)) return 'Stopped';
   if (job.cancelRequested) return 'Stop requested';
+  if (job.isStaleActive) return 'Stalled / Stop & Retry';
   if (job.isLongRunning) return 'Slow running';
   return getStatusLabel(job.status);
 }
@@ -427,6 +477,45 @@ function getFailureSourceIds(failureSummary: Record<string, unknown> | null): st
 
 function buildSourceOptionsBundle(detail: OpsJobDetail | null) {
   if (!detail) return null;
+  if (detail.batchTranslations.length > 0) {
+    return {
+      job: {
+        id: detail.job.id,
+        kind: detail.job.kind,
+        translationIds: detail.job.translationIds ?? [],
+      },
+      batchTranslations: detail.batchTranslations.map((item) => ({
+        translationId: item.translationId,
+        translation: item.translation
+          ? {
+              id: item.translation.id,
+              instanceId: item.translation.instanceId,
+              pack: item.translation.dlcTag ?? item.translation.sourceScopeKey,
+              sourceScope: `${item.translation.sourceScopeKind}:${item.translation.sourceScopeKey}`,
+              englishText: item.translation.englishText,
+              currentVietnameseText: item.translation.vietnameseText,
+              aiSuggestion: item.translation.aiSuggestion,
+              status: item.translation.status,
+            }
+          : null,
+        validationWarnings: item.validationWarnings,
+        options: item.options.map((option) => ({
+          optionKey: option.optionKey,
+          source: option.sourceLabel,
+          vietnameseText: option.suggestedText,
+          scorePercent: option.scorePercent ?? null,
+          score: option.score ?? null,
+          reasoning: option.scoreReasoning ?? null,
+          riskFlags: option.riskFlags ?? [],
+          languageStatus: option.languageStatus ?? null,
+          formatStatus: option.formatStatus ?? null,
+          autoApproveEligible: Boolean(option.autoApproveEligible),
+          autoApproveBlockedReason: option.autoApproveBlockedReason ?? null,
+        })),
+        scores: item.scores,
+      })),
+    };
+  }
 
   return {
     translation: detail.translation
@@ -481,8 +570,75 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
 
   const translation = detail.translation;
   const dictionaryOperations = asRecord(detail.rag.dictionaryOperations ?? null);
+  const contextPack = asRecord(detail.rag.contextPack ?? null);
+  const qualityWarnings = Array.isArray(contextPack?.qualityWarnings)
+    ? contextPack.qualityWarnings.filter((warning): warning is string => typeof warning === 'string')
+    : [];
+  const operationalWarnings = Array.isArray(contextPack?.operationalWarnings)
+    ? contextPack.operationalWarnings.filter((warning): warning is string => typeof warning === 'string')
+    : [];
+  const timedOutSources = Array.isArray(contextPack?.timedOutSources)
+    ? contextPack.timedOutSources
+        .map((source) => asRecord(source))
+        .filter((source): source is Record<string, unknown> => Boolean(source))
+        .map((source) => {
+          const label = typeof source.label === 'string' ? source.label : 'unknown';
+          const tier = typeof source.sourceTier === 'string' ? source.sourceTier : 'unknown';
+          const timeout = typeof source.sourceTimeoutMs === 'number' ? `${formatDuration(source.sourceTimeoutMs)}` : 'unknown timeout';
+          const warning = typeof source.warning === 'string' ? ` | ${source.warning}` : '';
+          return `${label} (${tier}, ${timeout})${warning}`;
+        })
+    : [];
+  const contextCompleteness =
+    typeof contextPack?.contextCompleteness === 'string' ? contextPack.contextCompleteness : 'unknown';
   const dictionaryRunId = getDictionaryReindexRunIdFromDetail(detail);
-  const scoreLines = detail.scores.length > 0
+  const batchSourceLines = detail.batchTranslations.length > 0
+    ? detail.batchTranslations
+        .map((item, index) => {
+          const t = item.translation;
+          return [
+            `### Batch item ${index + 1} | Translation ID ${item.translationId}`,
+            t ? `Instance ID: ${t.instanceId}` : 'Instance ID: unknown',
+            t ? `Scope: ${t.sourceScopeKind}:${t.sourceScopeKey}` : null,
+            t ? `Pack: ${t.dlcTag ?? t.sourceScopeKey}` : null,
+            item.validationWarnings.length > 0 ? `Validation warnings: ${item.validationWarnings.join('; ')}` : 'Validation warnings: none',
+            'English:',
+            t?.englishText ?? 'No translation source was found for this batch item.',
+            'AI suggestion:',
+            item.generatedText ?? t?.aiSuggestion ?? 'No generated text recorded.',
+          ].filter(Boolean).join('\n');
+        })
+        .join('\n\n')
+    : null;
+  const batchScoreLines = detail.batchTranslations.length > 0
+    ? detail.batchTranslations
+        .map((item, index) => {
+          const scored = item.scores.length > 0
+            ? item.scores.map((score) => {
+                const risks = (score.riskFlags ?? []).length > 0 ? (score.riskFlags ?? []).join(', ') : 'none';
+                return [
+                  `#### Score ${score.optionKey ?? `rank-${score.rank}`} | ${score.scorePercent ?? score.score * 10}/100`,
+                  `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Risks: ${risks}`,
+                  score.autoApproveBlockedReason ? `Blocked: ${score.autoApproveBlockedReason}` : null,
+                  'Vietnamese:',
+                  score.text,
+                  'Reasoning:',
+                  score.reasoning || 'No reasoning recorded.',
+                ].filter(Boolean).join('\n');
+              }).join('\n\n')
+            : item.options.map((option) => [
+                `#### Option ${option.optionKey} | ${option.sourceLabel}`,
+                option.suggestedText,
+                option.scorePercent != null ? `Score: ${option.scorePercent}/100` : 'Score: not evaluated',
+              ].join('\n')).join('\n\n');
+          return [
+            `### Batch item ${index + 1} | Translation ID ${item.translationId}`,
+            scored || 'No options were recorded.',
+          ].join('\n');
+        })
+        .join('\n\n')
+    : null;
+  const scoreLines = batchScoreLines ?? (detail.scores.length > 0
     ? detail.scores
         .map((score) => {
           const risks = (score.riskFlags ?? []).length > 0 ? (score.riskFlags ?? []).join(', ') : 'none';
@@ -490,7 +646,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
           return [
             `### Option ${score.optionKey ?? `rank-${score.rank}`} | Rank ${score.rank} | Score ${score.scorePercent ?? score.score * 10}/100`,
             `Source: ${score.sourceLabel ?? score.source ?? 'unknown'}`,
-            `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Risks: ${risks}`,
+            `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Context: ${score.contextCompleteness ?? 'unknown'} | Risks: ${risks}`,
             `Auto-approve eligible: ${score.autoApproveEligible ? 'yes' : 'no'}${blocked}`,
             'Vietnamese:',
             score.text,
@@ -508,7 +664,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
           option.scorePercent != null ? `Score: ${option.scorePercent}/100` : 'Score: not evaluated',
           option.scoreReasoning ? `Reasoning: ${option.scoreReasoning}` : null,
         ].filter(Boolean).join('\n'))
-        .join('\n\n');
+        .join('\n\n'));
 
   return [
     '# Sims 4 Translation Hub AI Task Debug Bundle',
@@ -518,13 +674,14 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
     `Queue: ${detail.job.queueName}`,
     `Kind: ${detail.job.kind}`,
     `Status: ${getJobStatusLabel(detail.job)}`,
-    `Runtime: ${formatDuration(detail.job.durationMs ?? detail.job.ageMs)}`,
+    `Runtime: ${formatDuration(detail.job.status === 'waiting' || detail.job.status === 'delayed' ? 0 : (detail.job.durationMs ?? detail.job.ageMs ?? 0))}`,
     detail.job.failedReason ? `Failed reason: ${detail.job.failedReason}` : null,
     detail.job.previousAttemptError ? `Previous attempt warning: ${detail.job.previousAttemptError}` : null,
     dictionaryRunId ? `Dictionary reindex run ID: ${dictionaryRunId}` : null,
     '',
     '## Source',
-    translation
+    batchSourceLines ??
+    (translation
       ? [
           `Translation ID: ${translation.id}`,
           `Instance ID: ${translation.instanceId}`,
@@ -533,10 +690,16 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
           'English:',
           translation.englishText,
         ].join('\n')
-      : 'No translation source was found for this job.',
+      : 'No translation source was found for this job.'),
     '',
     '## Candidate Scores / Options',
     scoreLines || 'No options were recorded.',
+    '',
+    '## RAG Reliability',
+    `Context completeness: ${contextCompleteness}`,
+    `Quality warnings: ${qualityWarnings.length > 0 ? qualityWarnings.join('; ') : 'none'}`,
+    `Operational warnings: ${operationalWarnings.length > 0 ? operationalWarnings.join('; ') : 'none'}`,
+    timedOutSources.length > 0 ? ['Timed out sources:', ...timedOutSources.map((source) => `- ${source}`)].join('\n') : 'Timed out sources: none',
     '',
     '## RAG Context JSON',
     formatDetailValue(detail.rag.contextPack ?? null),
@@ -557,6 +720,7 @@ function getDetailTabPayload(detail: OpsJobDetail | null, tab: DetailTab): unkno
     return {
       job: detail.job,
       translation: detail.translation,
+      batchTranslations: detail.batchTranslations,
       dictionaryIndex: detail.rag.dictionaryIndex,
     };
   }
@@ -571,6 +735,7 @@ function getDetailTabPayload(detail: OpsJobDetail | null, tab: DetailTab): unkno
         : null,
       scores: detail.scores,
       options: detail.options,
+      batchTranslations: detail.batchTranslations,
     };
   }
   if (tab === 'rag') return detail.rag;
@@ -593,8 +758,7 @@ export default function AiTasksPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<DetailTab>('summary');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [clearHistoryArmed, setClearHistoryArmed] = useState(false);
-  const [clearIndexQueueArmed, setClearIndexQueueArmed] = useState(false);
+  const [clearMaintenanceArmed, setClearMaintenanceArmed] = useState(false);
 
   const loadJobs = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -828,57 +992,31 @@ export default function AiTasksPage() {
     }
   };
 
-  const clearJobHistory = async () => {
-    if (!clearHistoryArmed) {
-      setClearHistoryArmed(true);
-      setMessage({ type: 'error', text: 'Press Clear history again to remove completed and failed AI task history. Running and queued jobs stay untouched.' });
+  const clearAiTaskMaintenance = async () => {
+    if (!clearMaintenanceArmed) {
+      setClearMaintenanceArmed(true);
+      setMessage({
+        type: 'error',
+        text: 'Press Clear AI task metadata again to remove completed/failed history and queued dictionary index jobs. Running jobs stay untouched.',
+      });
       return;
     }
 
-    setBusyAction('clear-history');
-    setClearHistoryArmed(false);
+    setBusyAction('clear-maintenance');
+    setClearMaintenanceArmed(false);
     setMessage(null);
     try {
-      const response = await fetch('/api/ops/jobs/clear', {
+      const historyResponse = await fetch('/api/ops/jobs/clear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ statuses: ['completed', 'failed'], limit: 50000 }),
       });
-      const payload = (await response.json()) as ClearJobsResponse;
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to clear AI task history.'));
+      const historyPayload = (await historyResponse.json()) as ClearJobsResponse;
+      if (!historyResponse.ok || !historyPayload.success || !historyPayload.data) {
+        throw new Error(getErrorMessage(historyPayload, 'Failed to clear AI task history.'));
       }
 
-      await loadJobs();
-      setMessage({
-        type: 'success',
-        text:
-          payload.data.totalRemoved > 0
-            ? `Cleared ${payload.data.totalRemoved.toLocaleString()} completed/failed AI task history item(s).`
-            : 'No completed/failed AI task history needed cleanup.',
-      });
-    } catch (error) {
-      setMessage({
-        type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to clear AI task history.',
-      });
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const clearDictionaryIndexQueue = async () => {
-    if (!clearIndexQueueArmed) {
-      setClearIndexQueueArmed(true);
-      setMessage({ type: 'error', text: 'Press Clear index queue again to remove waiting/delayed dictionary reindex jobs. Running jobs stay untouched.' });
-      return;
-    }
-
-    setBusyAction('clear-dictionary-index-queue');
-    setClearIndexQueueArmed(false);
-    setMessage(null);
-    try {
-      const response = await fetch('/api/ops/jobs/clear', {
+      const indexResponse = await fetch('/api/ops/jobs/clear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -886,23 +1024,24 @@ export default function AiTasksPage() {
           kind: 'dictionary_reference_index',
         }),
       });
-      const payload = (await response.json()) as ClearJobsResponse;
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to clear dictionary index queue.'));
+      const indexPayload = (await indexResponse.json()) as ClearJobsResponse;
+      if (!indexResponse.ok || !indexPayload.success || !indexPayload.data) {
+        throw new Error(getErrorMessage(indexPayload, 'Failed to clear dictionary index queue.'));
       }
 
       await loadJobs();
+      const totalRemoved = historyPayload.data.totalRemoved + indexPayload.data.totalRemoved;
       setMessage({
         type: 'success',
         text:
-          payload.data.totalRemoved > 0
-            ? `Cleared ${payload.data.totalRemoved.toLocaleString()} queued/delayed dictionary index job(s).`
-            : 'No queued/delayed dictionary index jobs needed cleanup.',
+          totalRemoved > 0
+            ? `Cleared ${totalRemoved.toLocaleString()} AI task metadata item(s): ${historyPayload.data.totalRemoved.toLocaleString()} completed/failed history row(s), ${indexPayload.data.totalRemoved.toLocaleString()} queued dictionary index job(s).`
+            : 'No completed/failed history or queued dictionary index jobs needed cleanup.',
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to clear dictionary index queue.',
+        text: error instanceof Error ? error.message : 'Failed to clear AI task metadata.',
       });
     } finally {
       setBusyAction(null);
@@ -964,21 +1103,12 @@ export default function AiTasksPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void clearJobHistory()}
-                disabled={busyAction === 'clear-history'}
+                onClick={() => void clearAiTaskMaintenance()}
+                disabled={busyAction === 'clear-maintenance'}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-bold text-amber-800 transition hover:bg-amber-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {busyAction === 'clear-history' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-                {clearHistoryArmed ? 'Confirm clear history' : 'Clear history'}
-              </button>
-              <button
-                type="button"
-                onClick={() => void clearDictionaryIndexQueue()}
-                disabled={busyAction === 'clear-dictionary-index-queue'}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-sm font-bold text-orange-800 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {busyAction === 'clear-dictionary-index-queue' ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
-                {clearIndexQueueArmed ? 'Confirm clear queue' : 'Clear index queue'}
+                {busyAction === 'clear-maintenance' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+                {clearMaintenanceArmed ? 'Confirm clear metadata' : 'Clear AI task metadata'}
               </button>
             </div>
           </div>
@@ -1104,7 +1234,8 @@ export default function AiTasksPage() {
                   filteredJobs.map((job) => {
                     const percent = jobProgressPercent(job);
                     const translationIds = job.translationIds ?? [];
-                    const runtimeMs = job.durationMs ?? job.ageMs;
+                    const isWaiting = job.status === 'waiting' || job.status === 'delayed';
+                    const runtimeMs = isWaiting ? 0 : (job.durationMs ?? job.ageMs ?? 0);
                     const rowKey = `${job.queueName}:${job.id}`;
                     const canShowSoftStop = canShowJobStopRequest(job);
                     const canShowDictionaryStop = canShowDictionaryRunStop(job);
@@ -1186,7 +1317,7 @@ export default function AiTasksPage() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap justify-end gap-2">
-                              {translationIds[0] ? (
+                              {translationIds[0] && job.kind !== 'batch_translate' ? (
                                 <Link
                                   href={`/workspace?translationId=${translationIds[0]}`}
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -1214,7 +1345,7 @@ export default function AiTasksPage() {
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {busyAction === `cancel:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
-                                  Cancel active job
+                                  {job.kind === 'evaluation' ? 'Request Stop' : 'Cancel queued job'}
                                 </button>
                               ) : null}
                               {canShowSoftStop ? (
@@ -1226,7 +1357,7 @@ export default function AiTasksPage() {
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {busyAction === `cancel:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
-                                  Stop
+                                  Request Stop
                                 </button>
                               ) : null}
                               {canShowStopRequested ? (
@@ -1254,7 +1385,7 @@ export default function AiTasksPage() {
                                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <Eye className="h-3.5 w-3.5" />
-                                Details
+                                {job.isStaleActive ? 'Open Debug Bundle' : 'Details'}
                               </button>
                             </div>
                           </td>
@@ -1461,12 +1592,21 @@ function JobDetailDrawer(props: {
             <div className="grid gap-3 lg:grid-cols-2">
               <DetailField label="Status" value={getJobStatusLabel(props.detail.job)} />
               <DetailField label="Kind" value={getKindLabel(props.detail.job.kind)} />
-              <DetailField label="Runtime" value={formatDuration(props.detail.job.durationMs ?? props.detail.job.ageMs)} />
+              <DetailField label="Runtime" value={formatDuration(props.detail.job.status === 'waiting' || props.detail.job.status === 'delayed' ? 0 : (props.detail.job.durationMs ?? props.detail.job.ageMs ?? 0))} />
               <DetailField label="Attempts" value={String(props.detail.job.attemptsMade)} />
               {dictionaryRunId ? <DetailField label="Dictionary run" value={dictionaryRunId} /> : null}
               <DetailField label="Created" value={formatDate(props.detail.job.createdAt)} />
               <DetailField label="Finished" value={formatDate(props.detail.job.finishedAt)} />
-              <DetailField label="Translation" value={props.detail.translation ? `#${props.detail.translation.id} ${props.detail.translation.instanceId}` : '-'} />
+              <DetailField
+                label="Translation"
+                value={
+                  props.detail.batchTranslations.length > 0
+                    ? `${props.detail.batchTranslations.length} batch rows`
+                    : props.detail.translation
+                      ? `#${props.detail.translation.id} ${props.detail.translation.instanceId}`
+                      : '-'
+                }
+              />
               <DetailField
                 label="Dictionary vector index"
                 value={
@@ -1480,9 +1620,20 @@ function JobDetailDrawer(props: {
                   <JobDetailPanel title="Previous Attempt Warning" value={props.detail.job.previousAttemptError} />
                 </div>
               ) : null}
-              <div className="lg:col-span-2">
-                <JobDetailPanel title="English Source" value={props.detail.translation?.englishText ?? 'No translation source was found for this job.'} />
-              </div>
+              {props.detail.job.staleReason ? (
+                <div className="lg:col-span-2">
+                  <JobDetailPanel title="Stale Active Warning" value={props.detail.job.staleReason} />
+                </div>
+              ) : null}
+              {props.detail.batchTranslations.length > 0 ? (
+                <div className="lg:col-span-2">
+                  <BatchTranslationsDetail items={props.detail.batchTranslations} />
+                </div>
+              ) : (
+                <div className="lg:col-span-2">
+                  <JobDetailPanel title="English Source" value={props.detail.translation?.englishText ?? 'No translation source was found for this job.'} />
+                </div>
+              )}
             </div>
           ) : props.activeTab === 'scores' ? (
             <ScoresDetail scores={props.detail.scores} options={props.detail.options} />
@@ -1510,6 +1661,59 @@ function JobDetailDrawer(props: {
           )}
         </div>
       </aside>
+    </div>
+  );
+}
+
+function BatchTranslationsDetail(props: {
+  items: OpsJobDetail['batchTranslations'];
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Batch rows</div>
+          <div className="mt-1 text-sm font-semibold text-foreground">
+            {props.items.length.toLocaleString()} translation{props.items.length === 1 ? '' : 's'} in this job
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 space-y-2">
+        {props.items.map((item) => (
+          <div key={item.translationId} className="rounded-lg border border-border bg-background p-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-mono text-xs font-black text-muted-foreground">#{item.translationId}</div>
+                <div className="mt-1 text-sm font-bold text-foreground">
+                  {item.translation?.instanceId ?? 'Unknown instance'}
+                </div>
+                <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                  {item.translation?.englishText ?? 'No source text found for this batch item.'}
+                </div>
+              </div>
+              <Link
+                href={item.workspaceHref}
+                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open
+              </Link>
+            </div>
+            {item.generatedText ? (
+              <div className="mt-2 line-clamp-3 whitespace-pre-wrap rounded-lg border border-border bg-card px-3 py-2 text-xs leading-5 text-foreground/80">
+                {item.generatedText}
+              </div>
+            ) : null}
+            {item.validationWarnings.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {item.validationWarnings.map((warning) => (
+                  <RiskBadge key={warning} label={warning} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

@@ -1,18 +1,25 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Loader2, Search, X } from 'lucide-react';
+import { AlertCircle, Loader2, RefreshCcw, Search, X } from 'lucide-react';
 
 type FindReplaceModalProps = {
   isOpen: boolean;
   findWhat: string;
   replaceWith: string;
   matchCase: boolean;
+  includeProtectedSyntax: boolean;
   replacing: boolean;
   previewMatches: number;
+  previewRows: number;
+  skippedProtectedMatches: number;
+  scopeLabel: string;
+  hasUnsavedReplacements: boolean;
   onFindWhatChange: (value: string) => void;
   onReplaceWithChange: (value: string) => void;
   onMatchCaseChange: (value: boolean) => void;
+  onIncludeProtectedSyntaxChange: (value: boolean) => void;
+  onClearUnsavedReplacements: () => void;
   onClose: () => void;
   onReplaceAll: () => void;
 };
@@ -23,11 +30,18 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
     findWhat,
     replaceWith,
     matchCase,
+    includeProtectedSyntax,
     replacing,
     previewMatches,
+    previewRows,
+    skippedProtectedMatches,
+    scopeLabel,
+    hasUnsavedReplacements,
     onFindWhatChange,
     onReplaceWithChange,
     onMatchCaseChange,
+    onIncludeProtectedSyntaxChange,
+    onClearUnsavedReplacements,
     onClose,
     onReplaceAll,
   } = props;
@@ -68,7 +82,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
               Find & Replace
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Replace text across currently loaded workspace rows. This action is tracked as one undo step.
+              Replace text in {scopeLabel}. Changes stay as local draft overrides and can be undone.
             </p>
           </div>
           <button
@@ -104,23 +118,61 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
             />
           </label>
 
-          <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm text-foreground/70">
-            <input
-              type="checkbox"
-              checked={matchCase}
-              onChange={(event) => onMatchCaseChange(event.target.checked)}
-              className="h-4 w-4 rounded border-border bg-secondary text-blue-700 focus:ring-blue-400"
-            />
-            Match case
-          </label>
+          <div className="flex flex-wrap gap-2">
+            <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm text-foreground/70">
+              <input
+                type="checkbox"
+                checked={matchCase}
+                onChange={(event) => onMatchCaseChange(event.target.checked)}
+                className="h-4 w-4 rounded border-border bg-secondary text-blue-700 focus:ring-blue-400"
+              />
+              Match case
+            </label>
+            <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm text-foreground/70">
+              <input
+                type="checkbox"
+                checked={includeProtectedSyntax}
+                onChange={(event) => onIncludeProtectedSyntaxChange(event.target.checked)}
+                className="h-4 w-4 rounded border-border bg-secondary text-blue-700 focus:ring-blue-400"
+              />
+              Include protected syntax
+            </label>
+          </div>
 
-          <div className="rounded-lg border border-border bg-background/70 px-3 py-2 text-xs text-muted-foreground">
-            {previewMatches > 0
-              ? `${previewMatches} match${previewMatches === 1 ? '' : 'es'} will be replaced in currently loaded rows.`
-              : 'No matches found in currently loaded rows.'}
+          <div className="space-y-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-blue-400/25 bg-blue-500/10 px-2 py-0.5 font-semibold text-blue-700">
+                {scopeLabel}
+              </span>
+              <span>
+                {previewMatches > 0
+                  ? `${previewMatches} match${previewMatches === 1 ? '' : 'es'} in ${previewRows} row${previewRows === 1 ? '' : 's'} will be replaced.`
+                  : `No matches found in ${scopeLabel}.`}
+              </span>
+            </div>
+            {skippedProtectedMatches > 0 && !includeProtectedSyntax ? (
+              <div className="inline-flex items-start gap-2 text-amber-800">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {skippedProtectedMatches} protected match{skippedProtectedMatches === 1 ? '' : 'es'} skipped.
+              </div>
+            ) : null}
+            <div>
+              Protected syntax includes Sims placeholders, tags, URLs, and § literals. Keep it skipped unless you are deliberately fixing syntax.
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2">
+            {hasUnsavedReplacements ? (
+              <button
+                type="button"
+                onClick={onClearUnsavedReplacements}
+                disabled={replacing}
+                className="mr-auto inline-flex items-center gap-2 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <RefreshCcw className="h-4 w-4" />
+                Clear unsaved replacements
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onClose}
@@ -136,7 +188,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
               className="inline-flex items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-400/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               {replacing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              {replacing ? 'Replacing...' : 'Replace All'}
+              {replacing ? 'Replacing...' : `Replace in ${scopeLabel}`}
             </button>
           </div>
         </div>

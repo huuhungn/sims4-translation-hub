@@ -2,7 +2,7 @@ import { and, count, desc, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { lot51SyncRuns, projects, semanticTranslationMemory, translations } from '@/db/schema';
 import { DatabaseError } from '@/lib/errors';
-import { listOpsJobs } from '@/services/ops.service';
+import { getOpsQueueHealth } from '@/services/ops.service';
 
 export async function getDashboardMetrics() {
   try {
@@ -15,7 +15,7 @@ export async function getDashboardMetrics() {
       [{ staleTranslations }],
       recentUploadRuns,
       projectProgressRows,
-      opsJobs,
+      queueHealth,
     ] = await Promise.all([
       db
         .select({ activeProjects: count() })
@@ -55,7 +55,7 @@ export async function getDashboardMetrics() {
         .groupBy(projects.id, projects.name)
         .orderBy(desc(sql<number>`count(${translations.id})`))
         .limit(5),
-      listOpsJobs({ limit: 20 }),
+      getOpsQueueHealth(),
     ]);
 
     const progressPercent =
@@ -69,9 +69,7 @@ export async function getDashboardMetrics() {
       totalVectorMemories,
       staleTranslations,
       progressPercent,
-      queueHealth: opsJobs.queueHealth,
-      recentJobs: opsJobs.jobs.slice(0, 20),
-      recentFailedJobs: opsJobs.jobs.filter((job) => job.status === 'failed').slice(0, 5),
+      queueHealth,
       recentUploadRuns,
       projectProgress: projectProgressRows.map((row) => ({
         projectId: row.projectId,

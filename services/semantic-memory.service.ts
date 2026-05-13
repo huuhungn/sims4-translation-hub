@@ -9,6 +9,7 @@ import { getSemanticIndexQueue } from '@/lib/queue';
 import { embedTextWithOllama } from './context.service';
 import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { getPackDisplayName } from '@/lib/sims-reference';
+import { generateGenderVariants } from '@/lib/pronoun-patterns';
 import type { ProjectKind, SemanticTranslationMatch, SourceScopeKind } from '@/types';
 
 export interface SemanticMemoryListOptions {
@@ -248,7 +249,17 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
     }
 
     const packContext = translation.dlcTag && translation.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(translation.dlcTag)}] ` : '';
-    const embedding = await embedTextWithOllama(packContext + trimmedEnglish);
+
+    // Check for gender variants
+    const genderVariants = generateGenderVariants(trimmedEnglish);
+    let textToEmbed = packContext + trimmedEnglish;
+
+    if (genderVariants) {
+      // Concatenate male and female variants so the embedding vector represents both contexts
+      textToEmbed = `${packContext}${genderVariants.male}\n---\n${packContext}${genderVariants.female}`;
+    }
+
+    const embedding = await embedTextWithOllama(textToEmbed);
     const now = new Date();
 
     await db

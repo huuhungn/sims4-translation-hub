@@ -54,8 +54,11 @@ export async function POST(request: NextRequest) {
             ragTrustLevel: result.ragTrustLevel,
             ragEvidenceSummary: result.ragEvidenceSummary,
             evidenceWarnings: result.evidenceWarnings,
+            qualityWarnings: result.qualityWarnings,
+            operationalWarnings: result.operationalWarnings,
             rerankUsed: result.rerankUsed,
             retrievalVersion: result.retrievalVersion,
+            contextCompleteness: result.contextCompleteness,
             evaluatedBy: getEditorId(request),
           })
         : null;

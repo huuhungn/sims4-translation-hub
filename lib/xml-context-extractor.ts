@@ -14,6 +14,69 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   object: ['object', 'furniture', 'build', 'buy', 'inventory'],
 };
 
+/** Maps common Sims 4 Instance ID prefixes to semantic categories */
+const INSTANCE_PREFIX_CATEGORIES: Record<string, string> = {
+  'buff_': 'emotion/buff',
+  'trait_': 'trait',
+  'career_': 'career',
+  'interaction_': 'interaction',
+  'aspiration_': 'aspiration',
+  'recipe_': 'cooking/recipe',
+  'object_': 'object/furniture',
+  'lot_': 'lot/venue',
+  'club_': 'club/group',
+  'death_': 'death/ghost',
+  'holiday_': 'holiday/event',
+  'spell_': 'magic/spell',
+  'vampire_': 'vampire',
+  'pet_': 'pet/animal',
+  'weather_': 'weather/season',
+  'situation_': 'situation/event',
+  'whim_': 'whim/desire',
+  'loot_': 'loot/reward',
+  'notification_': 'notification/ui',
+  'tutorial_': 'tutorial/guide',
+  'reward_': 'reward/achievement',
+  'storyline_': 'storyline/narrative',
+  'festival_': 'festival/event',
+  'drama_': 'drama/event',
+};
+
+/** Expands a category tag into a human-readable description for AI context */
+export function expandCategoryContext(tag: string): string {
+  const map: Record<string, string> = {
+    'emotion/buff': 'Sim emotional states, moodlets, buffs — use emotionally appropriate Vietnamese',
+    'trait': 'personality traits that define Sim behavior — translate as character descriptions',
+    'career': 'job descriptions, promotions, work events — use professional Vietnamese tone',
+    'interaction': 'social actions between Sims — use conversational Vietnamese',
+    'aspiration': 'life goals and milestones — use aspirational, motivational tone',
+    'cooking/recipe': 'food recipes and cooking actions — translate food names naturally',
+    'object/furniture': 'game objects and furniture — translate as product descriptions',
+    'lot/venue': 'lot types and venue descriptions — translate as location names',
+    'club/group': 'club activities and group dynamics — use social context',
+    'death/ghost': 'death types and ghost interactions — use dramatic Vietnamese',
+    'holiday/event': 'holiday celebrations and seasonal events — use festive language',
+    'magic/spell': 'magical spells and supernatural actions — use mystical vocabulary',
+    'vampire': 'vampire lore and abilities — use dark, dramatic vocabulary',
+    'pet/animal': 'pet interactions and animal behavior — use affectionate language',
+    'weather/season': 'weather conditions and seasonal changes — use descriptive language',
+    'situation/event': 'in-game situations and triggered events',
+    'whim/desire': 'Sim wishes and desires — use personal, emotional tone',
+    'loot/reward': 'rewards and loot from activities',
+    'notification/ui': 'UI notifications and system messages — keep concise',
+    'tutorial/guide': 'tutorial instructions and guidance — use clear, directive language',
+    'reward/achievement': 'achievement descriptions and reward unlocks',
+    'storyline/narrative': 'story progression and narrative events — use storytelling tone',
+    'festival/event': 'festival activities and community events',
+    'drama/event': 'dramatic events and story twists',
+    'relationship': 'relationship statuses and romantic interactions',
+    'skill': 'skill progression and mastery descriptions',
+    'object': 'game objects and items',
+    'emotion': 'emotional states and moods',
+  };
+  return map[tag] ?? tag;
+}
+
 export interface XmlContextExtractionResult {
   fileName: string;
   parserValidated: boolean;
@@ -129,6 +192,13 @@ export function extractXmlContext(fileName: string, xmlContent: string): XmlCont
   for (const [categoryTag, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
     if (keywords.some((keyword) => fileLower.includes(keyword))) {
       collector.categoryTags.add(categoryTag);
+    }
+  }
+
+  // Extract categories from Instance ID prefixes in filename
+  for (const [prefix, category] of Object.entries(INSTANCE_PREFIX_CATEGORIES)) {
+    if (fileLower.includes(prefix)) {
+      collector.categoryTags.add(category);
     }
   }
 

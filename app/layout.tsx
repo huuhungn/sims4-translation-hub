@@ -16,7 +16,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans flex h-screen antialiased overflow-hidden bg-background text-foreground`}>
         <Sidebar />
         <main className="relative isolate w-full flex-1 overflow-y-auto transition-all duration-300">

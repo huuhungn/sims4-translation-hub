@@ -2,7 +2,7 @@ import { Worker, Job } from 'bullmq';
 import { getRedisConnection, EVALUATION_QUEUE_NAME, EvaluationJobData } from '@/lib/queue';
 import { saveTranslationContext } from '@/services/context.service';
 import { evaluateTranslationCandidates } from '@/services/evaluation.service';
-import { evaluateSingleTranslationText } from '@/services/evaluation.service';
+import { evaluateWorkspaceOptionsBatch } from '@/services/evaluation.service';
 import { generateFallbackTranslation } from '@/services/generation.service';
 import {
   applyCandidateEvaluationResult,
@@ -32,6 +32,7 @@ type EvaluationProgress = {
   total: number;
   message?: string;
   optionKey?: string;
+  expectedTimeoutMs?: number;
   elapsedMs: number;
   startedAt: string;
 };
@@ -97,7 +98,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
       const workspaceOptions = await listWorkspaceOptions(translationId);
       const evaluableOptions = workspaceOptions.filter(
-        (option) => option.status === 'ready' && option.suggestedText.trim().length > 0
+        (option) => (option.status === 'ready' || option.status === 'failed') && option.suggestedText.trim().length > 0
       );
 
       if (evaluableOptions.length > 0) {
@@ -106,36 +107,52 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           `[Worker] Job ${job.id}: evaluating ${evaluableOptions.length} workspace option(s) for translation ${translationId}.`
         );
         await updateEvaluationProgress(job, startedAtMs, {
-          stage: 'evaluating_options',
+          stage: 'building_context',
           translationId,
           completed: 0,
           total: evaluableOptions.length,
-          message: 'Evaluating workspace options',
+          message: 'Building shared evaluation context',
         });
 
-        for (const [index, option] of evaluableOptions.entries()) {
+        await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
+        const batchResults = await evaluateWorkspaceOptionsBatch(optionTranslation, evaluableOptions, {
+          onLlmQueueWaitStart: async () => {
+            await updateEvaluationProgress(job, startedAtMs, {
+              stage: 'waiting_for_ollama_slot',
+              translationId,
+              completed: 0,
+              total: evaluableOptions.length,
+              message: 'Waiting for local Ollama slot',
+              expectedTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+            });
+          },
+          onLlmBatchStart: async () => {
+            await updateEvaluationProgress(job, startedAtMs, {
+              stage: 'evaluating_options_batch',
+              translationId,
+              completed: 0,
+              total: evaluableOptions.length,
+              message: `Evaluating ${evaluableOptions.length} options in one AI pass`,
+              expectedTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+            });
+          },
+        });
+
+        for (const [index, optionResult] of batchResults.entries()) {
           await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
+          const result = optionResult.result;
           await updateEvaluationProgress(job, startedAtMs, {
-            stage: 'evaluating_option',
+            stage: 'recording_scores',
             translationId,
             completed: index,
-            total: evaluableOptions.length,
-            optionKey: option.optionKey,
-            message: `Evaluating option ${index + 1} of ${evaluableOptions.length}`,
+            total: batchResults.length,
+            optionKey: optionResult.optionKey,
+            message: `Recording score ${index + 1} of ${batchResults.length}`,
           });
-          console.log(
-            `[Worker] Job ${job.id}: evaluating option ${option.optionKey} (${index + 1}/${evaluableOptions.length}) for translation ${translationId}.`
-          );
-          const result = await evaluateSingleTranslationText(
-            optionTranslation.projectId ?? '',
-            optionTranslation.englishText,
-            option.suggestedText
-          );
-          await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
           const scored = await recordWorkspaceOptionEvaluationScore({
             translationId,
-            optionKey: option.optionKey,
-            suggestedText: option.suggestedText,
+            optionKey: optionResult.optionKey,
+            suggestedText: optionResult.suggestedText,
             score: result.score,
             scorePercent: result.scorePercent,
             reasoning: result.reasoning,
@@ -143,13 +160,21 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             riskFlags: result.riskFlags,
             languageStatus: result.languageStatus,
             formatStatus: result.formatStatus,
-            autoApproveEligible: false,
+            autoApproveEligible: result.autoApproveEligible,
             autoApproveBlockedReason: result.autoApproveBlockedReason,
             evaluationVersion: result.evaluationVersion,
             promptHash: result.promptHash,
             modelName: result.modelName,
             contextPackHash: result.contextPackHash,
             evaluatedAt: result.evaluatedAt,
+            ragTrustLevel: result.ragTrustLevel,
+            ragEvidenceSummary: result.ragEvidenceSummary,
+            evidenceWarnings: result.evidenceWarnings,
+            qualityWarnings: result.qualityWarnings,
+            operationalWarnings: result.operationalWarnings,
+            rerankUsed: result.rerankUsed,
+            retrievalVersion: result.retrievalVersion,
+            contextCompleteness: result.contextCompleteness,
             evaluatedBy: 'system',
           });
           evaluated.push({
@@ -158,18 +183,25 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             scorePercent: scored.scorePercent,
           });
           await updateEvaluationProgress(job, startedAtMs, {
-            stage: 'recorded_option_score',
+            stage: 'recording_scores',
             translationId,
             completed: index + 1,
-            total: evaluableOptions.length,
-            optionKey: option.optionKey,
-            message: `Recorded option ${index + 1} of ${evaluableOptions.length}`,
+            total: batchResults.length,
+            optionKey: optionResult.optionKey,
+            message: `Recorded score ${index + 1} of ${batchResults.length}`,
           });
         }
 
         console.log(
           `[Worker] Job ${job.id}: completed option evaluation for translation ${translationId} in ${Date.now() - startedAtMs}ms.`
         );
+        await updateEvaluationProgress(job, startedAtMs, {
+          stage: 'finalizing',
+          translationId,
+          completed: evaluated.length,
+          total: evaluableOptions.length,
+          message: 'Finalizing recommendation and auto-approve checks',
+        });
         const finalization = await finalizeWorkspaceOptionEvaluations({
           translationId,
           evaluatedBy: 'system',
@@ -302,7 +334,6 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           total: 1,
           message: reason,
         });
-        await markCandidateEvaluationFailure(optionTranslation.id, reason);
         job.discard();
         await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
         throw error;

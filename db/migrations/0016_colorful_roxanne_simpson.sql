@@ -1,4 +1,4 @@
-CREATE TABLE "dictionary_reference_index_failures" (
+CREATE TABLE IF NOT EXISTS "dictionary_reference_index_failures" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"run_id" text NOT NULL,
 	"source_id" uuid NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE "dictionary_reference_index_failures" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "dictionary_reference_index_runs" (
+CREATE TABLE IF NOT EXISTS "dictionary_reference_index_runs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"run_id" text NOT NULL,
 	"status" text DEFAULT 'queued' NOT NULL,
@@ -42,14 +42,15 @@ CREATE TABLE "dictionary_reference_index_runs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "dictionary_reference_index_failures" DROP CONSTRAINT IF EXISTS "dictionary_reference_index_failures_source_id_lot51_string_sources_id_fk";
 ALTER TABLE "dictionary_reference_index_failures" ADD CONSTRAINT "dictionary_reference_index_failures_source_id_lot51_string_sources_id_fk" FOREIGN KEY ("source_id") REFERENCES "public"."lot51_string_sources"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_dictionary_reference_index_failures_source_model_hash" ON "dictionary_reference_index_failures" USING btree ("source_id","embedding_model","source_hash");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_failures_run_id" ON "dictionary_reference_index_failures" USING btree ("run_id");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_failures_source_id" ON "dictionary_reference_index_failures" USING btree ("source_id");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_failures_locale_pack" ON "dictionary_reference_index_failures" USING btree ("locale","pack");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_failures_retryable" ON "dictionary_reference_index_failures" USING btree ("retryable");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_failures_last_seen_at" ON "dictionary_reference_index_failures" USING btree ("last_seen_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "uq_dictionary_reference_index_runs_run_id" ON "dictionary_reference_index_runs" USING btree ("run_id");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_runs_status" ON "dictionary_reference_index_runs" USING btree ("status");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_runs_created_at" ON "dictionary_reference_index_runs" USING btree ("created_at");--> statement-breakpoint
-CREATE INDEX "idx_dictionary_reference_index_runs_cursor" ON "dictionary_reference_index_runs" USING btree ("cursor");
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_dictionary_reference_index_failures_source_model_hash" ON "dictionary_reference_index_failures" USING btree ("source_id","embedding_model","source_hash");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_failures_run_id" ON "dictionary_reference_index_failures" USING btree ("run_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_failures_source_id" ON "dictionary_reference_index_failures" USING btree ("source_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_failures_locale_pack" ON "dictionary_reference_index_failures" USING btree ("locale","pack");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_failures_retryable" ON "dictionary_reference_index_failures" USING btree ("retryable");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_failures_last_seen_at" ON "dictionary_reference_index_failures" USING btree ("last_seen_at");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_dictionary_reference_index_runs_run_id" ON "dictionary_reference_index_runs" USING btree ("run_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_runs_status" ON "dictionary_reference_index_runs" USING btree ("status");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_runs_created_at" ON "dictionary_reference_index_runs" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_index_runs_cursor" ON "dictionary_reference_index_runs" USING btree ("cursor");

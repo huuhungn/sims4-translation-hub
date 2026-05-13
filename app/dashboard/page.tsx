@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { AdminStatCard } from '@/components/admin/AdminStatCard';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
-import { WorkerJobsTable } from '@/components/dashboard/WorkerJobsTable';
+
 import { getDashboardMetrics } from '@/services/dashboard.service';
 
 export const dynamic = 'force-dynamic';
@@ -158,7 +158,7 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      <WorkerJobsTable initialJobs={metrics.recentJobs} />
+
     </AdminPageShell>
   );
 }

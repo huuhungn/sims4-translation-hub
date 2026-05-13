@@ -2,10 +2,13 @@ import { z } from 'zod';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
 import { RunnableSequence } from '@langchain/core/runnables';
-import { getChatModel } from './ollama.service';
+import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { generateFallbackTranslation } from './generation.service';
 import { buildAiContextPack } from './ai-context-pack.service';
+import { finalizeCandidateEvaluation } from './evaluation.service';
+import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
+import type { CandidateScore } from '@/types';
 import type { TranslationForBatchTranslation } from './translation.service';
 
 const batchTranslationSchema = z.object({
@@ -21,6 +24,89 @@ export interface BatchTranslationResultItem {
   translationId: number;
   text: string;
   reasoning: string;
+  validation: BatchGeneratedSuggestionValidation | null;
+}
+
+export interface BatchGeneratedSuggestionValidation {
+  score: number;
+  scorePercent: number;
+  reasoning: string;
+  rubric: NonNullable<CandidateScore['rubric']>;
+  riskFlags: NonNullable<CandidateScore['riskFlags']>;
+  languageStatus: NonNullable<CandidateScore['languageStatus']>;
+  formatStatus: NonNullable<CandidateScore['formatStatus']>;
+  autoApproveBlockedReason: string;
+  evaluationVersion: string;
+}
+
+const BATCH_TRANSLATION_VALIDATION_VERSION = 'batch-translation-deterministic-v1';
+
+function buildBatchValidationRubric(scorePercent: number, formatStatus: CandidateScore['formatStatus']): NonNullable<CandidateScore['rubric']> {
+  const score = Math.max(0, Math.min(100, Math.round(scorePercent)));
+  return {
+    meaningAccuracy: score,
+    vietnameseNaturalness: score,
+    terminologyConsistency: score,
+    simsTone: score,
+    formatIntegrity: formatStatus === 'pass' ? score : Math.min(score, 40),
+    contextFit: score,
+  };
+}
+
+function getBatchBlockedReason(result: ReturnType<typeof finalizeCandidateEvaluation>): string {
+  const flags = result.riskFlags ?? [];
+  if (flags.includes('source_copy')) return 'Batch output copies the English source and needs manual review.';
+  if (flags.includes('english_dominant')) return 'Batch output is still mostly English and needs manual review.';
+  if (flags.includes('mixed_language')) return 'Batch output mixes English and Vietnamese heavily and needs manual review.';
+  if (flags.includes('format_mismatch')) return 'Batch output changes protected tags, placeholders, Sims literals, or line breaks.';
+  if (flags.includes('empty_translation')) return 'Batch output is empty and needs manual review.';
+  return 'Batch output failed deterministic safety validation.';
+}
+
+export function validateBatchTranslationResult(
+  translation: Pick<TranslationForBatchTranslation, 'englishText'>,
+  generatedText: string,
+  reasoning: string
+): { text: string; reasoning: string; validation: BatchGeneratedSuggestionValidation | null } {
+  const repaired = repairGeneratedProtectedSyntax(translation.englishText, generatedText);
+  const normalizedReasoning = repaired.changed
+    ? `Protected syntax was normalized after batch generation. ${reasoning}`.trim()
+    : reasoning;
+  const finalized = finalizeCandidateEvaluation(translation.englishText, repaired.text, {
+    score: 8,
+    rubric: buildBatchValidationRubric(80, repaired.comparison.matches ? 'pass' : 'mismatch'),
+    reasoning: normalizedReasoning,
+  });
+  const riskFlags = finalized.riskFlags ?? [];
+  const shouldPersistValidation =
+    riskFlags.length > 0 ||
+    finalized.languageStatus !== 'vietnamese' ||
+    finalized.formatStatus !== 'pass';
+
+  if (!shouldPersistValidation) {
+    return {
+      text: repaired.text,
+      reasoning: normalizedReasoning,
+      validation: null,
+    };
+  }
+
+  const scorePercent = Math.max(0, Math.min(100, Math.round(finalized.scorePercent ?? finalized.score * 10)));
+  return {
+    text: repaired.text,
+    reasoning: normalizedReasoning,
+    validation: {
+      score: finalized.score,
+      scorePercent,
+      reasoning: finalized.reasoning,
+      rubric: buildBatchValidationRubric(scorePercent, finalized.formatStatus ?? 'mismatch'),
+      riskFlags,
+      languageStatus: finalized.languageStatus ?? 'unknown',
+      formatStatus: finalized.formatStatus ?? 'mismatch',
+      autoApproveBlockedReason: finalized.autoApproveBlockedReason ?? getBatchBlockedReason(finalized),
+      evaluationVersion: BATCH_TRANSLATION_VALIDATION_VERSION,
+    },
+  };
 }
 
 export async function generateBatchTranslations(
@@ -71,6 +157,7 @@ Generation guidance:
 Rules:
 - Translate every item.
 - Preserve all game tags exactly, including placeholders like {{0.SimName}}, XML tags, and formatting tokens.
+- Preserve HTML attributes, URLs, CSS classes, Sims literals, line breaks, trademarks, pack/product names, and official-looking feature titles unless glossary context says otherwise.
 - Keep tone consistent across the whole batch.
 - Use approved memory and glossary entries only when they are clearly relevant and improve consistency.
 - Treat same-instance cross-locale references and dictionary references as context clues only; they are not approved Vietnamese memory.
@@ -117,11 +204,15 @@ pronounGuidance: ${item.pronounContext}
     )
     .join('\n\n');
 
-  const parsed = await chain.invoke({
-    customGuidance: prompts.fallbackPrompt,
-    itemsText,
-    format_instructions: parser.getFormatInstructions(),
-  });
+  const parsed = await runWithOllamaChatSlot(
+    () =>
+      chain.invoke({
+        customGuidance: prompts.fallbackPrompt,
+        itemsText,
+        format_instructions: parser.getFormatInstructions(),
+      }),
+    { label: 'Batch translation generation' }
+  );
 
   if (parsed.items.length !== translations.length) {
     throw new Error(
@@ -129,11 +220,21 @@ pronounGuidance: ${item.pronounContext}
     );
   }
 
-  return parsed.items.map((item, index) => ({
-    translationId: translations[index]?.id,
-    text: item.text.trim(),
-    reasoning: item.reasoning.trim(),
-  })).filter((item): item is BatchTranslationResultItem => Number.isInteger(item.translationId));
+  return parsed.items.map((item, index) => {
+    const translation = translations[index];
+    if (!translation) return null;
+    const validated = validateBatchTranslationResult(
+      translation,
+      item.text.trim(),
+      item.reasoning.trim()
+    );
+    return {
+      translationId: translation.id,
+      text: validated.text,
+      reasoning: validated.reasoning,
+      validation: validated.validation,
+    };
+  }).filter((item): item is BatchTranslationResultItem => Boolean(item));
 }
 
 export async function generateBatchTranslationsWithFallback(
@@ -165,10 +266,17 @@ export async function generateBatchTranslationsWithFallback(
             candidateScores: null,
           });
 
+          const validated = validateBatchTranslationResult(
+            translation,
+            text,
+            'Generated via per-row fallback after batch prompt failure.'
+          );
+
           return {
             translationId: translation.id,
-            text,
-            reasoning: 'Generated via per-row fallback after batch prompt failure.',
+            text: validated.text,
+            reasoning: validated.reasoning,
+            validation: validated.validation,
           };
         } catch (fallbackError) {
           console.error(

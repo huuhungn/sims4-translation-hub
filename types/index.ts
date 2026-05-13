@@ -29,15 +29,16 @@ export interface EvaluationResult {
 }
 
 export type EvaluationRiskFlag =
+  | 'format_mismatch'
+  | 'empty_translation'
   | 'source_copy'
   | 'english_dominant'
   | 'mixed_language'
-  | 'format_mismatch'
-  | 'empty_translation'
   | 'close_tie';
 
 export type EvaluationLanguageStatus = 'vietnamese' | 'mixed' | 'english' | 'source_copy' | 'unknown';
 export type EvaluationFormatStatus = 'pass' | 'mismatch';
+export type RagContextCompleteness = 'complete' | 'degraded_safe' | 'degraded_review_required';
 
 export interface CandidateEvaluationRubric {
   meaningAccuracy: number;
@@ -69,8 +70,11 @@ export interface CandidateScore {
   ragTrustLevel?: 'critical' | 'high' | 'medium' | 'reference' | 'candidate';
   ragEvidenceSummary?: string;
   evidenceWarnings?: string[];
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
   rerankUsed?: boolean;
   retrievalVersion?: string;
+  contextCompleteness?: RagContextCompleteness;
 }
 
 export const TRANSLATION_SUGGESTION_SOURCES = ['human', 'ai', 'tm'] as const;

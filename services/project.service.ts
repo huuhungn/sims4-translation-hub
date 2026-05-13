@@ -9,7 +9,7 @@ import type {
   SourceScopeKind,
 } from '@/types';
 import { DEFAULT_LOCALE_NAME, DEFAULT_PACK_TAG, getLocaleQueryValues, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
-import { getChatModel } from './ollama.service';
+import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
 
 export const DEFAULT_PROJECT_KEY = 'sims4-core';
 export const DEFAULT_PROJECT_NAME = 'The Sims 4 Core';
@@ -839,7 +839,10 @@ Author: ${author ?? 'Unknown'}`;
 
   try {
     const llm = await getChatModel();
-    const response = await llm.invoke(prompt);
+    const response = await runWithOllamaChatSlot(
+      () => llm.invoke(prompt),
+      { label: 'Project identifier generation' }
+    );
     aiResult = parseGeneratedIdentifierJson(getModelTextContent(response.content));
   } catch {
     usedFallback = true;

@@ -9,15 +9,25 @@ export interface PromptConfig {
   fallbackPrompt: string;
 }
 
+const PROMPT_CACHE_TTL_MS = 60_000;
+
+let promptCache: { config: PromptConfig; fetchedAt: number; modelName: string } | null = null;
+
 /**
  * Fetches the active prompt templates for the currently configured LLM model.
- * Demonstrates a Defensive Skill: If the database is unreachable or no tailored
- * prompt exists for the current model, it returns a robust, hardcoded fallback.
+ * Results are cached in memory for 60 seconds to avoid redundant DB queries
+ * during batch evaluation runs.
  */
 export async function getActivePrompts(): Promise<PromptConfig> {
   const modelName = env.OLLAMA_CHAT_MODEL;
+  const now = Date.now();
+
+  if (promptCache && promptCache.modelName === modelName && now - promptCache.fetchedAt < PROMPT_CACHE_TTL_MS) {
+    return promptCache.config;
+  }
+
   const defaults = getDefaultPromptConfig();
-  
+
   try {
     const rows = await db
       .select()
@@ -26,18 +36,22 @@ export async function getActivePrompts(): Promise<PromptConfig> {
       .limit(1);
 
     if (rows.length > 0) {
-      return {
+      const config: PromptConfig = {
         evaluationPrompt: rows[0].evaluationPrompt,
         fallbackPrompt: rows[0].fallbackPrompt,
       };
+      promptCache = { config, fetchedAt: now, modelName };
+      return config;
     }
     console.log(`[PromptService] No custom prompts found for ${modelName}. Using hardcoded defaults.`);
   } catch (error) {
     console.error(`[PromptService] Error fetching prompts for ${modelName}. Defaulting to hardcoded templates.`, error);
   }
 
-  return {
+  const fallbackConfig: PromptConfig = {
     evaluationPrompt: defaults.evaluationPrompt,
     fallbackPrompt: defaults.fallbackPrompt,
   };
+  promptCache = { config: fallbackConfig, fetchedAt: now, modelName };
+  return fallbackConfig;
 }

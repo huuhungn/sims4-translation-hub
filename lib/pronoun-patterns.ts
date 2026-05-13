@@ -92,3 +92,66 @@ export function normalizePronounTokens(input: string): {
 
   return { text, changes };
 }
+
+/**
+ * Parses Sims 4 gender branching tokens (e.g., {M0.he}{F0.she}) and generates
+ * two distinct text variants (male and female) for semantic embedding.
+ * Returns null if no gender branching patterns are detected.
+ */
+export function generateGenderVariants(input: string): { male: string; female: string } | null {
+  let hasGenderBranch = false;
+
+  for (const pattern of PRONOUN_PATTERNS) {
+    // Check if the input actually contains this pattern
+    if (pattern.regex.test(input)) {
+      hasGenderBranch = true;
+
+      // We need to use string.replace with the RegExp object.
+      // Since pattern.regex has the 'g' flag, we must reset lastIndex
+      pattern.regex.lastIndex = 0;
+
+      // To get male/female strings, we can look at the pattern source
+      // The regex captures male in the pattern definition, but to properly
+      // replace it, we can just replace the {M...}{F...} block with the respective match.
+      // Wait, pattern.regex matches the full block. The match groups in the pattern are complicated.
+      // Instead of parsing the regex, let's use a simpler regex for extracting M/F branches.
+    }
+  }
+
+  if (!hasGenderBranch) return null;
+
+  // Generic replacement for any {Mx.Text}{Fx.Text} or {Fx.Text}{Mx.Text}
+  // This is safer than relying on the PRONOUN_PATTERNS which only matches known seeds.
+  let maleTemp = input;
+  let femaleTemp = input;
+
+  const maleFirstRegex = /\{M(\d*)\.([^}]+)\}\{F\1\.([^}]+)\}/g;
+  const femaleFirstRegex = /\{F(\d*)\.([^}]+)\}\{M\1\.([^}]+)\}/g;
+
+  let match;
+  let actuallyReplaced = false;
+
+  // Process M first
+  while ((match = maleFirstRegex.exec(input)) !== null) {
+    actuallyReplaced = true;
+    const fullMatch = match[0];
+    const mText = match[2] ?? '';
+    const fText = match[3] ?? '';
+    maleTemp = maleTemp.replace(fullMatch, mText);
+    femaleTemp = femaleTemp.replace(fullMatch, fText);
+  }
+
+  // Process F first
+  while ((match = femaleFirstRegex.exec(input)) !== null) {
+    actuallyReplaced = true;
+    const fullMatch = match[0];
+    const fText = match[2] ?? '';
+    const mText = match[3] ?? '';
+    maleTemp = maleTemp.replace(fullMatch, mText);
+    femaleTemp = femaleTemp.replace(fullMatch, fText);
+  }
+
+  if (!actuallyReplaced) return null;
+
+  return { male: maleTemp, female: femaleTemp };
+}

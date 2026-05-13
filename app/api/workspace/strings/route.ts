@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { listWorkspaceStrings } from '@/services/workspace.service';
+import {
+  listWorkspaceStrings,
+  type WorkspaceAiScoreFilter,
+  type WorkspaceContentFilter,
+} from '@/services/workspace.service';
 import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +29,8 @@ const searchSchema = z.object({
   packs: z.string().trim().optional(),
   status: z.enum(WORKSPACE_STATUS_FILTERS).optional(),
   sourceState: z.enum(WORKSPACE_SOURCE_STATE_FILTERS).optional(),
+  aiScore: z.enum(['all', 'evaluated', 'pending', 'high_confidence', 'low_confidence']).optional(),
+  content: z.enum(['all', 'empty', 'has_content']).optional(),
   search: z.string().trim().max(300).optional(),
   cursor: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional(),
@@ -40,6 +46,8 @@ export async function GET(request: NextRequest) {
       packs: request.nextUrl.searchParams.get('packs') ?? undefined,
       status: request.nextUrl.searchParams.get('status') || undefined,
       sourceState: request.nextUrl.searchParams.get('sourceState') || undefined,
+      aiScore: request.nextUrl.searchParams.get('aiScore') || undefined,
+      content: request.nextUrl.searchParams.get('content') || undefined,
       search: request.nextUrl.searchParams.get('search') || undefined,
       cursor: request.nextUrl.searchParams.get('cursor') || undefined,
       page: request.nextUrl.searchParams.get('page') || undefined,
@@ -55,6 +63,8 @@ export async function GET(request: NextRequest) {
         : undefined,
       status: parsed.status,
       sourceState: parsed.sourceState,
+      aiScore: parsed.aiScore as WorkspaceAiScoreFilter | undefined,
+      content: parsed.content as WorkspaceContentFilter | undefined,
       editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
       search: parsed.search,
       cursor: parsed.cursor,

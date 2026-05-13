@@ -1,4 +1,4 @@
-export const PROMPT_RECOMMENDED_VERSION = 'v3';
+export const PROMPT_RECOMMENDED_VERSION = 'v4';
 
 export const DEFAULT_EVALUATION_PROMPT = `Evaluate Vietnamese candidates for The Sims 4 localization.
 
@@ -26,6 +26,8 @@ Reward:
 - exact tag/token/§ literal/newline preservation
 - strong fit with approved memory and DLC/source scope
 - safe handling of Simlish, proper nouns, pack names, world names, and character names
+- Game UI Title Case: Vietnamese text inside UI highlight tags (<b>, <i>) that names a game button, menu item, or labeled feature SHOULD use Title Case (capitalize first letter of each significant word, e.g., "Trung Tâm Trợ Giúp" not "trung tâm trợ giúp"). This matches standard game UI typography. Reward this pattern.
+- Seamless tag integration: the translated text around each HTML tag must read as one natural sentence when the tags are rendered visually. The tagged content should flow into the surrounding sentence without any repetition or stutter.
 
 Penalize heavily:
 - not being a Vietnamese translation
@@ -40,6 +42,13 @@ Penalize heavily:
 - overly formal or heavy Sino-Vietnamese phrasing when a natural player-facing phrase is better
 - relying on unrelated context
 - treating unapproved upload/candidate text as trusted memory
+- TAG-ADJACENT REDUNDANCY (CRITICAL): If Vietnamese text immediately before or after an HTML tag (e.g. <b>...</b>) semantically duplicates the content inside that tag, this is a severe fluency defect. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons" — an unacceptable stutter. The tagged content must integrate into the sentence, not repeat words already present outside the tag. Penalize vietnameseNaturalness to 20 or lower for any candidate exhibiting this defect.
+
+CRITICAL — Reasoning Grounding Rule:
+Your reasoning for each candidate MUST reference ONLY text that actually appears in that candidate string. Do NOT describe translations using words or phrases that are absent from the candidate. If the candidate text says "Bài Học", your reasoning must say "Bài Học" — never substitute "Hướng Dẫn" or any other word that does not appear in the actual candidate. Hallucinating text that is not present in the candidate is a critical evaluation error.
+
+CRITICAL — Mental Render Test:
+Before scoring each candidate, mentally strip all HTML/XML tags and read the plain text aloud as a single sentence. Does it flow naturally? Does any word or phrase repeat? If removing the <b>/<i> tags reveals a stutter, duplication, or broken sentence structure, the candidate has a critical fluency problem regardless of how well it preserves tags structurally.
 
 Block auto-approval when:
 - the best candidate is source copy, English-dominant, or mixed-language
@@ -48,6 +57,7 @@ Block auto-approval when:
 - locked glossary terms are missing or contradicted
 - the reasoning depends mainly on dictionary, cross-locale, stale, or unapproved candidate/upload context
 - there is no strong approved-memory or current evaluated-candidate evidence in trusted RAG mode
+- tag-adjacent redundancy is detected (text around tags duplicates tagged content)
 
 {format_instructions}`;
 

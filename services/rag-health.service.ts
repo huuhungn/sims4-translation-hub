@@ -31,7 +31,6 @@ import { embedTextWithOllama } from './context.service';
 import { getActivePrompts } from './prompt.service';
 import { RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.service';
 
-const HEALTH_CHECK_OLLAMA_TIMEOUT_MS = 5_000;
 const OLLAMA_EMBEDDING_WARMUP_ATTEMPTS = 4;
 const OLLAMA_EMBEDDING_WARMUP_DELAYS_MS = [900, 1_500, 2_500];
 
@@ -42,6 +41,15 @@ type QueueHealth = {
   waiting: number;
   failed: number;
   completed: number;
+};
+
+type RagHealthOptions = {
+  strictOllama?: boolean;
+};
+
+type WorkspaceAiQueueActivity = {
+  active: number;
+  waiting: number;
 };
 
 export type RagMemoryTrustState = 'bootstrap' | 'trusted';
@@ -199,9 +207,17 @@ export function startDictionaryReferenceWorkerHeartbeat(): NodeJS.Timeout | null
   return interval;
 }
 
-export async function getRagHealthReport(): Promise<RagHealthReport> {
+export async function getRagHealthReport(options: RagHealthOptions = {}): Promise<RagHealthReport> {
   try {
     const checkedAt = new Date().toISOString();
+    const workspaceAiQueueActivity = await getWorkspaceAiQueueActivity();
+    const workspaceAiQueueBusy =
+      workspaceAiQueueActivity.active > 0 || workspaceAiQueueActivity.waiting > 0;
+    const skipOllamaSmokeTest =
+      !options.strictOllama &&
+      env.OLLAMA_BUSY_HEALTH_MODE === 'warn' &&
+      workspaceAiQueueBusy;
+
     const [
       ollama,
       dictionaryWorker,
@@ -214,7 +230,7 @@ export async function getRagHealthReport(): Promise<RagHealthReport> {
       scoreFreshness,
       ragQuality,
     ] = await Promise.all([
-      checkOllamaEmbeddingModel(),
+      checkOllamaEmbeddingModel({ skipSmokeTest: skipOllamaSmokeTest }),
       readDictionaryWorkerHeartbeat(),
       getDictionaryReferenceIndexStatus(),
       getDictionaryReferenceIndexOperationalStatus(),
@@ -231,6 +247,12 @@ export async function getRagHealthReport(): Promise<RagHealthReport> {
 
     if (!ollama.ok) {
       blockers.push(`Ollama embedding model is not ready: ${ollama.error ?? 'unknown error'}`);
+    }
+
+    if (skipOllamaSmokeTest) {
+      warnings.push(
+        `Ollama busy due to AI Tasks: ${workspaceAiQueueActivity.active} active, ${workspaceAiQueueActivity.waiting} queued. Skipped the UI embedding smoke test; strict reindex preflight still checks embeddings.`
+      );
     }
 
     if (!dictionaryWorker.ok) {
@@ -374,6 +396,7 @@ async function getRagQualityHealth(): Promise<RagHealthReport['ragQuality']> {
     db
       .select()
       .from(ragEvaluationRuns)
+      .where(eq(ragEvaluationRuns.retrievalVersion, RAG_RETRIEVAL_VERSION))
       .orderBy(desc(ragEvaluationRuns.createdAt), desc(ragEvaluationRuns.id))
       .limit(1),
   ]);
@@ -437,7 +460,7 @@ export async function getRagMemoryTrustReport(): Promise<RagMemoryTrustReport> {
   );
 }
 
-function buildRagMemoryTrustReport(
+export function buildRagMemoryTrustReport(
   semanticMemory: Pick<
     RagHealthReport['semanticMemory'],
     'semanticMemoryRows' | 'approvedTranslations' | 'missingApprovedMemory'
@@ -448,7 +471,18 @@ function buildRagMemoryTrustReport(
   const actions: string[] = [];
   const latestMetrics = ragQuality.latestMetrics;
   const recallAtSelected = latestMetrics ? getNumericMetric(latestMetrics.metrics, 'recallAtSelected') : null;
+  const approvedEvidenceCoverage = latestMetrics ? getNumericMetric(latestMetrics.metrics, 'approvedEvidenceCoverage') : null;
   const warningRate = latestMetrics ? getNumericMetric(latestMetrics.metrics, 'warningRate') : null;
+  const rerankFallbackRate = latestMetrics ? getNumericMetric(latestMetrics.metrics, 'rerankFallbackRate') ?? 0 : null;
+  const operationalWarningRate = latestMetrics
+    ? getNumericMetric(latestMetrics.metrics, 'operationalWarningRate') ?? rerankFallbackRate ?? 0
+    : null;
+  const qualityWarningRate = latestMetrics
+    ? getNumericMetric(latestMetrics.metrics, 'qualityWarningRate') ??
+      (warningRate === null || operationalWarningRate === null
+        ? null
+        : Math.max(0, warningRate - operationalWarningRate))
+    : null;
 
   if (semanticMemory.approvedTranslations === 0) {
     reasons.push('No approved translations exist yet, so there is no trusted Vietnamese memory.');
@@ -492,11 +526,32 @@ function buildRagMemoryTrustReport(
       actions.push('Review selected evidence and approved memory coverage before enabling strict auto-approve trust.');
     }
 
-    if (warningRate === null || warningRate > env.RAG_TRUST_MAX_WARNING_RATE) {
+    if (
+      approvedEvidenceCoverage === null ||
+      approvedEvidenceCoverage < env.RAG_TRUST_MIN_APPROVED_EVIDENCE_COVERAGE
+    ) {
       reasons.push(
-        `RAG warning rate is ${formatMetricPercent(warningRate)}; maximum ${formatMetricPercent(env.RAG_TRUST_MAX_WARNING_RATE)}.`
+        `Approved evidence coverage is ${formatMetricPercent(approvedEvidenceCoverage)}; required ${formatMetricPercent(env.RAG_TRUST_MIN_APPROVED_EVIDENCE_COVERAGE)}.`
       );
-      actions.push('Inspect RAG warnings/fallbacks and rerun quality after fixes.');
+      actions.push('Approve and backfill more representative memory before enabling strict auto-approve trust.');
+    }
+
+    if (qualityWarningRate === null || qualityWarningRate > env.RAG_TRUST_MAX_WARNING_RATE) {
+      reasons.push(
+        `RAG quality warning rate is ${formatMetricPercent(qualityWarningRate)}; maximum ${formatMetricPercent(env.RAG_TRUST_MAX_WARNING_RATE)}.`
+      );
+      actions.push('Inspect quality warnings such as missing approved memory or reference-only context, then rerun quality after fixes.');
+    }
+
+    if (
+      operationalWarningRate !== null &&
+      operationalWarningRate > env.RAG_TRUST_MAX_WARNING_RATE &&
+      recallAtSelected !== null &&
+      recallAtSelected >= env.RAG_TRUST_MIN_RECALL_AT_SELECTED &&
+      approvedEvidenceCoverage !== null &&
+      approvedEvidenceCoverage >= env.RAG_TRUST_MIN_APPROVED_EVIDENCE_COVERAGE
+    ) {
+      actions.push('Rerank fallback is operational only right now: recall and approved memory coverage pass, so tune rerank timeout separately from trust gating.');
     }
   }
 
@@ -553,8 +608,30 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+async function getWorkspaceAiQueueActivity(): Promise<WorkspaceAiQueueActivity> {
+  const [evaluationQueue, batchTranslateQueue, generationQueue] = await Promise.all([
+    listOpsJobs({ kind: 'evaluation', limit: 1 }),
+    listOpsJobs({ kind: 'batch_translate', limit: 1 }),
+    listOpsJobs({ kind: 'single_ai_generation', limit: 1 }),
+  ]);
+
+  const queueHealth = [
+    evaluationQueue.queueHealth,
+    batchTranslateQueue.queueHealth,
+    generationQueue.queueHealth,
+  ];
+
+  return queueHealth.reduce(
+    (total, queue) => ({
+      active: total.active + queue.active,
+      waiting: total.waiting + queue.waiting,
+    }),
+    { active: 0, waiting: 0 }
+  );
+}
+
 export async function assertDictionaryReferenceReindexPreflight(): Promise<RagHealthReport> {
-  const health = await getRagHealthReport();
+  const health = await getRagHealthReport({ strictOllama: true });
   if (!health.canQueueDictionaryReindex) {
     throw new AppError(
       `Dictionary vector reindex preflight failed: ${health.blockers.join(' | ')}`,
@@ -566,7 +643,13 @@ export async function assertDictionaryReferenceReindexPreflight(): Promise<RagHe
   return health;
 }
 
-async function checkOllamaEmbeddingModel(): Promise<RagHealthReport['ollama']> {
+async function checkOllamaEmbeddingModel(
+  options: { skipSmokeTest?: boolean } = {}
+): Promise<RagHealthReport['ollama']> {
+  if (options.skipSmokeTest) {
+    return checkOllamaEmbeddingModelOnce(options);
+  }
+
   if (ollamaEmbeddingHealthCheckPromise) {
     return ollamaEmbeddingHealthCheckPromise;
   }
@@ -609,12 +692,14 @@ async function checkOllamaEmbeddingModelWithWarmup(): Promise<RagHealthReport['o
   };
 }
 
-async function checkOllamaEmbeddingModelOnce(): Promise<RagHealthReport['ollama']> {
+async function checkOllamaEmbeddingModelOnce(
+  options: { skipSmokeTest?: boolean } = {}
+): Promise<RagHealthReport['ollama']> {
   let modelExists = false;
   let embeddingSmokeTest = false;
   let observedEmbeddingDimensions: number | null = null;
 
-  const response = await createOllamaFetch(HEALTH_CHECK_OLLAMA_TIMEOUT_MS)(`${env.OLLAMA_BASE_URL}/api/tags`);
+  const response = await createOllamaFetch(env.OLLAMA_HEALTH_TIMEOUT_MS)(`${env.OLLAMA_BASE_URL}/api/tags`);
   if (!response.ok) {
     throw new Error(`Ollama tags endpoint returned ${response.status} ${response.statusText}`);
   }
@@ -624,10 +709,23 @@ async function checkOllamaEmbeddingModelOnce(): Promise<RagHealthReport['ollama'
     ? data.models.some((model) => model.name === env.OLLAMA_EMBED_MODEL)
     : false;
 
+  if (modelExists && options.skipSmokeTest) {
+    return {
+      ok: true,
+      baseUrl: env.OLLAMA_BASE_URL,
+      embeddingModel: env.OLLAMA_EMBED_MODEL,
+      expectedEmbeddingDimensions: EMBEDDING_VECTOR_DIMENSIONS,
+      observedEmbeddingDimensions: null,
+      modelExists,
+      embeddingSmokeTest: false,
+      error: null,
+    };
+  }
+
   if (modelExists) {
     const smokeVector = await embedTextWithOllama(
       'The Sims 4 dictionary reference reindex health check.',
-      HEALTH_CHECK_OLLAMA_TIMEOUT_MS
+      env.OLLAMA_EMBED_SMOKE_TIMEOUT_MS
     );
     observedEmbeddingDimensions = smokeVector.length;
     embeddingSmokeTest =

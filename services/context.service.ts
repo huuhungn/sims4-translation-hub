@@ -33,27 +33,122 @@ export async function saveTranslationContext(
   });
 }
 
+const EMBEDDING_CACHE_TTL_MS = 5 * 60 * 1000;
+const EMBEDDING_CACHE_MAX_SIZE = 512;
+
+type EmbeddingCacheEntry = {
+  vector: number[];
+  cachedAt: number;
+};
+
+const embeddingCache = new Map<string, EmbeddingCacheEntry>();
+const embeddingInFlight = new Map<string, Promise<number[]>>();
+
+function getEmbeddingCacheKey(text: string): string {
+  return `${env.OLLAMA_EMBED_MODEL}:${text.trim().slice(0, 512)}`;
+}
+
+function pruneEmbeddingCache(): void {
+  if (embeddingCache.size <= EMBEDDING_CACHE_MAX_SIZE) return;
+  const now = Date.now();
+  for (const [key, entry] of embeddingCache) {
+    if (now - entry.cachedAt > EMBEDDING_CACHE_TTL_MS || embeddingCache.size > EMBEDDING_CACHE_MAX_SIZE) {
+      embeddingCache.delete(key);
+    }
+  }
+}
+
+export async function embedBatchWithOllama(
+  texts: string[],
+  timeoutMs = env.OLLAMA_TIMEOUT_MS,
+  options: { signal?: AbortSignal } = {}
+): Promise<number[][]> {
+  const ollamaFetch = createOllamaFetch(timeoutMs);
+  const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/embed`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal: options.signal,
+    body: JSON.stringify({
+      model: env.OLLAMA_EMBED_MODEL,
+      input: texts,
+      keep_alive: env.OLLAMA_EMBED_KEEP_ALIVE,
+    }),
+  });
+
+  if (!response.ok) {
+    const message = await response.text().catch(() => response.statusText);
+    throw new OllamaError(`Failed to embed batch with Ollama: ${message}`);
+  }
+
+  const data = await response.json() as {
+    embeddings?: unknown;
+  };
+
+  if (!Array.isArray(data.embeddings)) {
+    throw new OllamaError('Ollama embedding response did not contain embeddings array.');
+  }
+
+  return data.embeddings as number[][];
+}
+
 export async function embedTextWithOllama(
   text: string,
   timeoutMs = env.OLLAMA_TIMEOUT_MS,
   options: { signal?: AbortSignal } = {}
 ): Promise<number[]> {
-  try {
-    return await embedTextWithOllamaEmbedEndpoint(text, timeoutMs, options);
-  } catch (error) {
-    if (!isOllamaNonFiniteEmbeddingError(error)) {
-      throw error;
-    }
+  const cacheKey = getEmbeddingCacheKey(text);
+  const cached = embeddingCache.get(cacheKey);
+  const now = Date.now();
 
+  if (cached && now - cached.cachedAt < EMBEDDING_CACHE_TTL_MS) {
+    return cached.vector;
+  }
+
+  const computeEmbedding = async () => {
     try {
-      return await embedTextWithOllamaLegacyEmbeddingsEndpoint(text, timeoutMs, options);
-    } catch (fallbackError) {
-      throw new OllamaError(
-        `Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. ` +
-          `Primary error: ${getErrorMessage(error)}. Last error: ${getErrorMessage(fallbackError)}`,
-        fallbackError
-      );
+      const vector = await embedTextWithOllamaEmbedEndpoint(text, timeoutMs, options);
+      embeddingCache.set(cacheKey, { vector, cachedAt: Date.now() });
+      pruneEmbeddingCache();
+      return vector;
+    } catch (error) {
+      if (!isOllamaNonFiniteEmbeddingError(error)) {
+        throw error;
+      }
+
+      try {
+        const vector = await embedTextWithOllamaLegacyEmbeddingsEndpoint(text, timeoutMs, options);
+        embeddingCache.set(cacheKey, { vector, cachedAt: Date.now() });
+        pruneEmbeddingCache();
+        return vector;
+      } catch (fallbackError) {
+        throw new OllamaError(
+          `Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. ` +
+            `Primary error: ${getErrorMessage(error)}. Last error: ${getErrorMessage(fallbackError)}`,
+          fallbackError
+        );
+      }
     }
+  };
+
+  if (!options.signal) {
+    const inFlight = embeddingInFlight.get(cacheKey);
+    if (inFlight) return inFlight;
+
+    const promise = computeEmbedding();
+    embeddingInFlight.set(cacheKey, promise);
+    try {
+      return await promise;
+    } finally {
+      embeddingInFlight.delete(cacheKey);
+    }
+  }
+
+  try {
+    return await computeEmbedding();
+  } catch (error) {
+    throw error;
   }
 }
 
@@ -162,7 +257,7 @@ export interface ContextResult {
 /**
  * Retrieves the most semantically similar context documents from the database
  * using pgvector cosine distance.
- * 
+ *
  * @param englishText The source text to embed and search for
  * @param limit The number of top results to return
  * @returns Array of matching context texts
@@ -173,7 +268,7 @@ export async function getTranslationContext(
 ): Promise<ContextResult[]> {
   try {
     const queryVector = await embedTextWithOllama(englishText);
-    
+
     // Format vector for postgres driver: '[1.1, 2.2, ...]'
     const vectorString = `[${queryVector.join(',')}]`;
 

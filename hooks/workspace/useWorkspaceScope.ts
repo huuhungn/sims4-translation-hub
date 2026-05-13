@@ -13,7 +13,8 @@ export type WorkspaceDisplayStatus =
 
 export type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
 export type WorkspaceSourceFilter = 'all' | 'active' | 'missing' | 'changed';
-
+export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
+export type WorkspaceContentFilter = 'all' | 'empty' | 'has_content';
 export interface WorkspaceOptionProject {
   id: string;
   key: string;
@@ -68,6 +69,17 @@ function normalizeSourceFilter(value: string | null): WorkspaceSourceFilter {
   return value === 'active' || value === 'missing' || value === 'changed' ? value : 'all';
 }
 
+function normalizeAiScoreFilter(value: string | null): WorkspaceAiScoreFilter {
+  if (value === 'evaluated' || value === 'pending' || value === 'high_confidence' || value === 'low_confidence') {
+    return value;
+  }
+  return 'all';
+}
+
+function normalizeContentFilter(value: string | null): WorkspaceContentFilter {
+  return value === 'empty' || value === 'has_content' ? value : 'all';
+}
+
 function sortPackFiles(files: WorkspaceOptionFile[]): WorkspaceOptionFile[] {
   return [...files].sort((left, right) => {
     if (left.sourceScopeKey === DEFAULT_PACK_TAG) return -1;
@@ -87,6 +99,8 @@ export function useWorkspaceScope() {
   const packsParam = searchParams.get('packs');
   const statusParam = searchParams.get('status');
   const sourceParam = searchParams.get('source');
+  const aiScoreParam = searchParams.get('aiScore');
+  const contentParam = searchParams.get('content');
   const queryParam = searchParams.get('q');
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
@@ -234,6 +248,14 @@ export function useWorkspaceScope() {
   const sourceFilter = useMemo<WorkspaceSourceFilter>(
     () => normalizeSourceFilter(sourceParam),
     [sourceParam]
+  );
+  const aiScoreFilter = useMemo<WorkspaceAiScoreFilter>(
+    () => normalizeAiScoreFilter(aiScoreParam),
+    [aiScoreParam]
+  );
+  const contentFilter = useMemo<WorkspaceContentFilter>(
+    () => normalizeContentFilter(contentParam),
+    [contentParam]
   );
 
   useEffect(() => {
@@ -399,11 +421,39 @@ export function useWorkspaceScope() {
     [updateSearchParams]
   );
 
+  const setAiScoreFilter = useCallback(
+    (nextScore: WorkspaceAiScoreFilter) => {
+      updateSearchParams((params) => {
+        if (nextScore === 'all') {
+          params.delete('aiScore');
+        } else {
+          params.set('aiScore', nextScore);
+        }
+      });
+    },
+    [updateSearchParams]
+  );
+
+  const setContentFilter = useCallback(
+    (nextContent: WorkspaceContentFilter) => {
+      updateSearchParams((params) => {
+        if (nextContent === 'all') {
+          params.delete('content');
+        } else {
+          params.set('content', nextContent);
+        }
+      });
+    },
+    [updateSearchParams]
+  );
+
   const clearFilters = useCallback(() => {
     setSearchQuery('');
     updateSearchParams((params) => {
       params.delete('status');
       params.delete('source');
+      params.delete('aiScore');
+      params.delete('content');
       params.delete('q');
       params.delete('packs');
     });
@@ -413,7 +463,7 @@ export function useWorkspaceScope() {
   const isEmptyModScope = workspaceKind === 'mod' && !optionsLoading && !optionsError && !hasProjectsForSelectedKind;
   const scopeKey =
     selectedProjectId && selectedFileId
-      ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${sourceFilter}:${appliedSearchQuery}`
+      ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${sourceFilter}:${aiScoreFilter}:${contentFilter}:${appliedSearchQuery}`
       : null;
 
   return {
@@ -433,6 +483,10 @@ export function useWorkspaceScope() {
     setStatusFilter,
     sourceFilter,
     setSourceFilter,
+    aiScoreFilter,
+    setAiScoreFilter,
+    contentFilter,
+    setContentFilter,
     clearFilters,
     searchQuery,
     setSearchQuery,

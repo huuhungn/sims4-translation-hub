@@ -7,12 +7,18 @@ type QueueJobLike = {
 
 export type WorkspaceQueueTaskKind = 'generation' | 'evaluation' | 'batch_translate';
 
-const EVALUATION_JOB_ID_PATTERN = /^(?:eval:translation:|eval-translation-)(\d+)$/;
+const EVALUATION_JOB_ID_PATTERN = /^(?:eval:translation:|eval-translation-)(\d+)(?:[-:][a-z0-9]+(?:[-:][a-z0-9]+)*)?$/i;
 const WORKSPACE_AI_JOB_ID_PATTERN = /^(?:workspace-ai:suggestion:|workspace-ai-suggestion-)(\d+)$/;
 const BATCH_JOB_ID_PATTERN = /^(?:batch-translate:chunk:|batch-translate-chunk-)/;
 
 export function getEvaluationJobId(translationId: number): string {
   return `eval-translation-${translationId}`;
+}
+
+export function getEvaluationRunJobId(translationId: number): string {
+  const timestamp = Date.now().toString(36);
+  const suffix = Math.random().toString(36).slice(2, 8);
+  return `${getEvaluationJobId(translationId)}-${timestamp}-${suffix}`;
 }
 
 export function getWorkspaceAiSuggestionJobId(suggestionId: number): string {
@@ -30,6 +36,7 @@ export function getWorkspaceQueueTaskKind(job: QueueJobLike): WorkspaceQueueTask
   if (EVALUATION_JOB_ID_PATTERN.test(rawJobId)) return 'evaluation';
   if (WORKSPACE_AI_JOB_ID_PATTERN.test(rawJobId) || typeof payload?.suggestionId === 'number') return 'generation';
   if (BATCH_JOB_ID_PATTERN.test(rawJobId) || Array.isArray(payload?.translationIds)) return 'batch_translate';
+  if (Number.isInteger(Number(payload?.translationId))) return 'evaluation';
 
   return null;
 }

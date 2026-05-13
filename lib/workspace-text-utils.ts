@@ -1,0 +1,129 @@
+export type WorkspaceProtectedRangeKind = 'placeholder' | 'tag' | 'sims_literal' | 'url' | 'line_break';
+
+export type WorkspaceTextRange = {
+  start: number;
+  end: number;
+};
+
+export type WorkspaceProtectedRange = WorkspaceTextRange & {
+  kind: WorkspaceProtectedRangeKind;
+};
+
+export type WorkspaceReplaceResult = {
+  text: string;
+  replacementCount: number;
+  skippedProtectedCount: number;
+};
+
+const WORKSPACE_PROTECTED_PATTERN =
+  /(\\n(?:\\n)*|(?:\r\n|\n|\r)+|\{[^}]+\}|<\/?[A-Za-z][^>]*>|(?:\u00A7|\u00C2\u00A7)[\w.,+\-]+|https?:\/\/[^\s<>"']+)/g;
+
+export function escapeWorkspaceRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getProtectedRangeKind(value: string): WorkspaceProtectedRangeKind {
+  if (/^(?:\\n)+$/.test(value) || /^(?:\r\n|\n|\r)+$/.test(value)) return 'line_break';
+  if (value.startsWith('{')) return 'placeholder';
+  if (value.startsWith('<')) return 'tag';
+  if (/^https?:\/\//i.test(value)) return 'url';
+  return 'sims_literal';
+}
+
+export function findWorkspaceProtectedRanges(text: string): WorkspaceProtectedRange[] {
+  const ranges: WorkspaceProtectedRange[] = [];
+  for (const match of text.matchAll(WORKSPACE_PROTECTED_PATTERN)) {
+    const value = match[0];
+    const start = match.index ?? 0;
+    ranges.push({
+      start,
+      end: start + value.length,
+      kind: getProtectedRangeKind(value),
+    });
+  }
+  return ranges;
+}
+
+export function workspaceRangesOverlap(start: number, end: number, ranges: WorkspaceTextRange[]): boolean {
+  return ranges.some((range) => start < range.end && end > range.start);
+}
+
+function isTermBoundary(value: string | undefined): boolean {
+  return value === undefined || !/[\p{L}\p{N}_]/u.test(value);
+}
+
+export function findWorkspaceTermRanges(
+  text: string,
+  term: string,
+  blockedRanges: WorkspaceTextRange[] = []
+): WorkspaceTextRange[] {
+  const normalizedTerm = term.trim();
+  if (!normalizedTerm) return [];
+
+  const ranges: WorkspaceTextRange[] = [];
+  const expression = new RegExp(escapeWorkspaceRegExp(normalizedTerm), 'giu');
+  const needsBoundary = /[\p{L}\p{N}]/u.test(normalizedTerm);
+
+  for (const match of text.matchAll(expression)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    if (workspaceRangesOverlap(start, end, blockedRanges)) continue;
+    if (needsBoundary && (!isTermBoundary(text[start - 1]) || !isTermBoundary(text[end]))) continue;
+    ranges.push({ start, end });
+  }
+
+  return ranges;
+}
+
+export function replaceWorkspaceText(input: {
+  text: string;
+  findWhat: string;
+  replaceWith: string;
+  matchCase?: boolean;
+  includeProtectedSyntax?: boolean;
+}): WorkspaceReplaceResult {
+  const needle = input.findWhat;
+  if (!needle) {
+    return {
+      text: input.text,
+      replacementCount: 0,
+      skippedProtectedCount: 0,
+    };
+  }
+
+  const expression = new RegExp(escapeWorkspaceRegExp(needle), input.matchCase ? 'g' : 'gi');
+  const protectedRanges = input.includeProtectedSyntax ? [] : findWorkspaceProtectedRanges(input.text);
+  let cursor = 0;
+  let replacementCount = 0;
+  let skippedProtectedCount = 0;
+  let nextText = '';
+
+  for (const match of input.text.matchAll(expression)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    if (workspaceRangesOverlap(start, end, protectedRanges)) {
+      skippedProtectedCount += 1;
+      continue;
+    }
+
+    nextText += input.text.slice(cursor, start);
+    nextText += input.replaceWith;
+    cursor = end;
+    replacementCount += 1;
+  }
+
+  if (replacementCount === 0) {
+    return {
+      text: input.text,
+      replacementCount,
+      skippedProtectedCount,
+    };
+  }
+
+  nextText += input.text.slice(cursor);
+  return {
+    text: nextText,
+    replacementCount,
+    skippedProtectedCount,
+  };
+}

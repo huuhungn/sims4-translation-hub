@@ -1,6 +1,6 @@
 {
   "name": "sims4-translation-hub",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -27,6 +27,7 @@
     "@types/papaparse": "^5.5.2",
     "bullmq": "^5.74.2",
     "clsx": "^2.1.1",
+    "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
     "exceljs": "^4.4.0",
     "fast-xml-parser": "^5.7.1",
@@ -40,6 +41,7 @@
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-virtuoso": "^4.18.5",
+    "sax": "^1.6.0",
     "tailwind-merge": "^3.5.0",
     "tsx": "^4.21.0",
     "zod": "^4.3.6"
@@ -49,7 +51,9 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/sax": "^1.2.7",
     "concurrently": "^9.2.1",
+    "csv-parse": "^6.2.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",

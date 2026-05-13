@@ -4,6 +4,7 @@ import { dlcCatalog, simsPacks, simsUnmappedDlcs, type NewSimsPack, type SimsPac
 import packOverridesJson from '@/data/pack-overrides.json';
 import { SIMS_PACK_REGISTRY, type SimsPackRegistryEntry } from '@/data/sims-packs.registry';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
+import { parseEaDlcUnlockerConfig } from '@/services/ea-dlc-unlocker';
 
 const SIMS_4_STEAM_APP_ID = 1222670;
 const EXCLUDED_STEAM_APP_IDS = [
@@ -288,9 +289,28 @@ function toPackDto(row: SimsPack): SimsPackDto {
   };
 }
 
-function buildAliasMap(): Map<string, SimsPackRegistryEntry> {
+function inferPackTypeFromCode(code: string): SimsPackType {
+  const prefix = code.substring(0, 2).toUpperCase();
+  if (prefix === 'EP') return 'expansion';
+  if (prefix === 'GP') return 'game_pack';
+  if (prefix === 'SP') return 'stuff_pack';
+  if (prefix === 'FP') return 'extra_content';
+  if (prefix === 'EC') return 'extra_content';
+  return 'unknown';
+}
+
+function getThemeColorFromCode(code: string): string {
+  const prefix = code.substring(0, 2).toUpperCase();
+  if (prefix === 'EP') return '#00b0ba';
+  if (prefix === 'GP') return '#444ce7';
+  if (prefix === 'SP') return '#12b76a';
+  if (prefix === 'FP' || prefix === 'EC') return '#f79009';
+  return '#667085';
+}
+
+function buildAliasMap(registry: SimsPackRegistryEntry[]): Map<string, SimsPackRegistryEntry> {
   const aliases = new Map<string, SimsPackRegistryEntry>();
-  for (const entry of SIMS_PACK_REGISTRY) {
+  for (const entry of registry) {
     for (const alias of entry.aliases) {
       const normalized = normalizePackMatchText(alias);
       if (normalized && !aliases.has(normalized)) {
@@ -425,9 +445,10 @@ async function fetchSteamDlcCatalog(): Promise<{
 
 function buildPackRows(
   detailsByAppId: Map<number, SteamAppDetails>,
-  syncedAt: Date
+  syncedAt: Date,
+  registry: SimsPackRegistryEntry[]
 ): { rows: NewSimsPack[]; unmappedSteamDlc: UnmappedSteamDlc[] } {
-  const aliasMap = buildAliasMap();
+  const aliasMap = buildAliasMap(registry);
   const { byCode: overrideByCode, bySteamAppId: overrideBySteamAppId } = buildOverrideMaps();
   const steamByRegistryCode = new Map<string, SteamAppDetails>();
   const matchedSteamAppIds = new Set<number>();
@@ -436,9 +457,9 @@ function buildPackRows(
   for (const [steamAppId, details] of detailsByAppId) {
     const overrideBySteam = overrideBySteamAppId.get(steamAppId);
     const seededByOverride = overrideBySteam
-      ? SIMS_PACK_REGISTRY.find((entry) => entry.packCode === overrideBySteam.packCode)
+      ? registry.find((entry) => entry.packCode === overrideBySteam.packCode)
       : undefined;
-    const seededByAppId = SIMS_PACK_REGISTRY.find((entry) => entry.steamAppId === steamAppId);
+    const seededByAppId = registry.find((entry) => entry.steamAppId === steamAppId);
     const seededByName = details.name ? aliasMap.get(normalizePackMatchText(details.name)) : undefined;
     const registryEntry = seededByOverride ?? seededByAppId ?? seededByName;
 
@@ -456,7 +477,7 @@ function buildPackRows(
     matchedSteamAppIds.add(steamAppId);
   }
 
-  const rows = SIMS_PACK_REGISTRY.map((entry) => {
+  const rows = registry.map((entry) => {
     const override = overrideByCode.get(entry.packCode);
     const steam = steamByRegistryCode.get(entry.packCode);
     const hasOverrideReleaseDate = override ? Object.prototype.hasOwnProperty.call(override, 'releaseDate') : false;
@@ -582,7 +603,23 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
     const steamResult = options.includeSteam === false
       ? { detailsByAppId: new Map<number, SteamAppDetails>(), failedFetches: [] as FailedSteamFetch[] }
       : await fetchSteamDlcCatalog();
-    const { rows, unmappedSteamDlc } = buildPackRows(steamResult.detailsByAppId, syncedAt);
+
+    const localPacks = await parseEaDlcUnlockerConfig();
+    const extendedRegistry = [...SIMS_PACK_REGISTRY];
+    for (const lp of localPacks) {
+      if (lp.packCode && !extendedRegistry.some(e => e.packCode === lp.packCode)) {
+        extendedRegistry.push({
+          packCode: lp.packCode,
+          name: lp.name.replace(/^The Sims[™®]? 4\s*/i, '').trim(),
+          slug: lp.packCode.toLowerCase(),
+          aliases: [lp.name],
+          packType: inferPackTypeFromCode(lp.packCode),
+          themeColor: getThemeColorFromCode(lp.packCode),
+        });
+      }
+    }
+
+    const { rows, unmappedSteamDlc } = buildPackRows(steamResult.detailsByAppId, syncedAt, extendedRegistry);
     const existingRows = await db.select().from(simsPacks);
     const existingByCode = new Map(existingRows.map((row) => [row.packCode, row]));
 

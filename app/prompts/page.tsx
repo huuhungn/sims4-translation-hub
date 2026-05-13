@@ -591,7 +591,7 @@ export default function PromptsPage() {
       setMessage({ type: 'error', text: 'Model name is required.' });
       return;
     }
-    
+
     setSaving(true);
     try {
       const res = await fetch('/api/prompts', {
@@ -1043,7 +1043,18 @@ export default function PromptsPage() {
   const recommendedNextActions = preflight?.recommendedNextActions ?? [];
   const latestRagMetrics = ragQuality?.latestMetrics?.metrics ?? null;
   const recallAtSelected = latestRagMetrics ? getMetricNumber(latestRagMetrics, 'recallAtSelected') : null;
+  const approvedEvidenceCoverage = latestRagMetrics ? getMetricNumber(latestRagMetrics, 'approvedEvidenceCoverage') : null;
   const warningRate = latestRagMetrics ? getMetricNumber(latestRagMetrics, 'warningRate') : null;
+  const qualityWarningRate = latestRagMetrics
+    ? getMetricNumber(latestRagMetrics, 'qualityWarningRate') ?? warningRate
+    : null;
+  const operationalWarningRate = latestRagMetrics
+    ? getMetricNumber(latestRagMetrics, 'operationalWarningRate') ?? getMetricNumber(latestRagMetrics, 'rerankFallbackRate')
+    : null;
+  const rerankFallbackRate = latestRagMetrics ? getMetricNumber(latestRagMetrics, 'rerankFallbackRate') : null;
+  const ollamaBusyWarning = preflight?.warnings?.find((warning) =>
+    warning.startsWith('Ollama busy due to AI Tasks')
+  );
   const preflightItems: PreflightChecklistItem[] = preflight
     ? [
         {
@@ -1054,7 +1065,7 @@ export default function PromptsPage() {
                 preflight.ollama.observedEmbeddingDimensions
                   ? ` (${preflight.ollama.observedEmbeddingDimensions.toLocaleString()}d)`
                   : ''
-              }${preflight.ollama.embeddingSmokeTest === false ? ', smoke test failed' : ''}`
+              }${preflight.ollama.embeddingSmokeTest === false ? (ollamaBusyWarning ? ', smoke skipped while AI Tasks are busy' : ', smoke test failed') : ''}`
             : preflight.ollama.error ?? 'Embedding model is not ready',
           description: preflight.ollama.expectedEmbeddingDimensions
             ? `Expected vector dimension: ${preflight.ollama.expectedEmbeddingDimensions.toLocaleString()}.`
@@ -1110,7 +1121,7 @@ export default function PromptsPage() {
           description:
             memoryTrustState === 'trusted'
               ? 'Auto-approve requires strong approved-memory evidence.'
-              : memoryTrustReasons[0] ?? 'Approve translations, backfill memory, then run quality eval.',
+              : memoryTrustReasons[0] ?? 'Evidence quality, approved memory coverage, or persisted quality metrics still need attention.',
         },
         {
           label: 'Score freshness',
@@ -1128,7 +1139,7 @@ export default function PromptsPage() {
             : 'RAG quality telemetry unavailable',
           description: ragQuality
             ? ragQuality.latestMetrics
-              ? `Metrics saved ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}. Warnings ${ragQuality.traces.warningTraces.toLocaleString()}, rerank fallbacks ${(ragQuality.traces.rerankFallbacks ?? 0).toLocaleString()}.`
+              ? `Metrics saved ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}. Quality warnings ${formatMetricPercent(qualityWarningRate)}, operational warnings ${formatMetricPercent(operationalWarningRate)}, rerank fallbacks ${formatMetricPercent(rerankFallbackRate)}.`
               : `No eval cases/run yet is an action item. Rerank: ${ragQuality.rerank.strategy}, ${ragQuality.rerank.timeoutMs.toLocaleString()}ms timeout.`
             : undefined,
         },
@@ -1492,14 +1503,14 @@ export default function PromptsPage() {
                 <option value={selectedModel || 'gemma4:latest'}>{selectedModel || 'gemma4:latest'}</option>
               )}
             </select>
-            
+
             <div className="flex gap-2 flex-wrap items-center">
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest mr-2">Configured:</span>
               {prompts.map(p => (
-                <button 
-                  key={p.id} 
+                <button
+                  key={p.id}
                   onClick={() => selectModel(p)}
-                  className={cn("px-4 py-3 border rounded-xl text-xs font-bold transition-colors shadow-sm", 
+                  className={cn("px-4 py-3 border rounded-xl text-xs font-bold transition-colors shadow-sm",
                     selectedModel === p.modelName ? "bg-secondary text-foreground border-foreground/30" : "bg-card text-muted-foreground hover:bg-muted border-border"
                   )}
                 >
@@ -1852,7 +1863,7 @@ export default function PromptsPage() {
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
                   <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Latest Metrics</div>
                   <div className="mt-1 text-sm font-bold text-foreground">
-                    R {formatMetricPercent(recallAtSelected)} / W {formatMetricPercent(warningRate)}
+                    R {formatMetricPercent(recallAtSelected)} / C {formatMetricPercent(approvedEvidenceCoverage)} / QW {formatMetricPercent(qualityWarningRate)} / OW {formatMetricPercent(operationalWarningRate)}
                   </div>
                 </div>
               </div>
@@ -2283,7 +2294,7 @@ export default function PromptsPage() {
         <div className="flex items-center justify-between pt-6 border-t border-border">
           <div className="h-6">
             {message && (
-              <span className={cn("text-sm font-bold px-4 py-2 rounded-lg", 
+              <span className={cn("text-sm font-bold px-4 py-2 rounded-lg",
                 message.type === 'success' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'
               )}>
                 {message.text}

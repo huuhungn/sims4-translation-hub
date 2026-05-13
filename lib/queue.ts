@@ -94,6 +94,11 @@ const DEFAULT_JOB_OPTIONS = {
   removeOnFail: 1000,
 };
 
+const EVALUATION_JOB_OPTIONS = {
+  ...DEFAULT_JOB_OPTIONS,
+  attempts: 1,
+};
+
 const WORKSPACE_AI_JOB_OPTIONS = {
   ...DEFAULT_JOB_OPTIONS,
   attempts: 2,
@@ -108,6 +113,15 @@ const DICTIONARY_REFERENCE_JOB_OPTIONS = {
   },
   removeOnComplete: 100,
   removeOnFail: 250,
+};
+
+const SEMANTIC_INDEX_JOB_OPTIONS = {
+  ...DEFAULT_JOB_OPTIONS,
+  attempts: 10,
+  backoff: {
+    type: 'exponential' as const,
+    delay: 15_000,
+  },
 };
 
 let redisConnectionInstance: IORedis | null = null;
@@ -182,7 +196,7 @@ export function getEvaluationQueue(): Queue<EvaluationJobData> | QueueLike<Evalu
 
   evaluationQueueInstance = new Queue<EvaluationJobData>(EVALUATION_QUEUE_NAME, {
     connection: getRedisConnection(),
-    defaultJobOptions: DEFAULT_JOB_OPTIONS,
+    defaultJobOptions: EVALUATION_JOB_OPTIONS,
   });
 
   return evaluationQueueInstance;
@@ -200,7 +214,7 @@ export function getSemanticIndexQueue(): Queue<SemanticIndexJobData> | QueueLike
 
   semanticIndexQueueInstance = new Queue<SemanticIndexJobData>(SEMANTIC_INDEX_QUEUE_NAME, {
     connection: getRedisConnection(),
-    defaultJobOptions: DEFAULT_JOB_OPTIONS,
+    defaultJobOptions: SEMANTIC_INDEX_JOB_OPTIONS,
   });
 
   return semanticIndexQueueInstance;

@@ -22,6 +22,10 @@ import { createTranslationSuggestion } from './translation-suggestions.service';
 import type {
   IngestTranslationPayloadItem,
   CandidateScore,
+  CandidateEvaluationRubric,
+  EvaluationFormatStatus,
+  EvaluationLanguageStatus,
+  EvaluationRiskFlag,
   TranslationStatus,
   TranslationGroup,
   TranslationOption,
@@ -72,6 +76,18 @@ export interface TranslationForBatchTranslation {
   vietnameseText: string;
   aiSuggestion: string | null;
   status: TranslationStatus;
+}
+
+export interface BatchGeneratedSuggestionValidationInput {
+  score: number;
+  scorePercent: number;
+  reasoning: string;
+  rubric: CandidateEvaluationRubric;
+  riskFlags: EvaluationRiskFlag[];
+  languageStatus: EvaluationLanguageStatus;
+  formatStatus: EvaluationFormatStatus;
+  autoApproveBlockedReason: string;
+  evaluationVersion: string;
 }
 
 export interface Lot51EnglishProjectionInput {
@@ -557,6 +573,21 @@ function normalizeCandidateList(value: unknown): string[] {
     .filter((candidate) => candidate.length > 0);
 }
 
+function rankCandidateScores(scores: CandidateScore[]): CandidateScore[] {
+  return [...scores]
+    .sort((left, right) => {
+      const leftScore = typeof left.scorePercent === 'number' ? left.scorePercent : left.score * 10;
+      const rightScore = typeof right.scorePercent === 'number' ? right.scorePercent : right.score * 10;
+      const scoreDelta = rightScore - leftScore;
+      if (scoreDelta !== 0) return scoreDelta;
+      return left.id.localeCompare(right.id);
+    })
+    .map((candidate, index) => ({
+      ...candidate,
+      rank: index + 1,
+    }));
+}
+
 export async function listTranslationsForEvaluation(ids: number[]): Promise<TranslationForEvaluation[]> {
   if (ids.length === 0) return [];
 
@@ -567,6 +598,9 @@ export async function listTranslationsForEvaluation(ids: number[]): Promise<Tran
         instanceId: translations.instanceId,
         projectId: translations.projectId,
         fileId: translations.fileId,
+        sourceScopeKind: translations.sourceScopeKind,
+        sourceScopeKey: translations.sourceScopeKey,
+        sourceLabel: translations.sourceLabel,
         dlcTag: translations.dlcTag,
         categoryTag: translations.categoryTag,
         englishText: translations.englishText,
@@ -629,6 +663,7 @@ export async function applyBatchGeneratedSuggestion(
   input: {
     aiSuggestion: string;
     evaluationReason: string;
+    validation?: BatchGeneratedSuggestionValidationInput | null;
   }
 ): Promise<{ id: number; status: TranslationStatus }> {
   try {
@@ -640,12 +675,49 @@ export async function applyBatchGeneratedSuggestion(
       createdBy: 'system',
       evaluationReason: input.evaluationReason,
     });
+    const [currentTranslation] = await db
+      .select({
+        candidateScores: translations.candidateScores,
+      })
+      .from(translations)
+      .where(eq(translations.id, translationId))
+      .limit(1);
+    const currentCandidateScores = (currentTranslation?.candidateScores as CandidateScore[] | null) ?? [];
+    const preservedCandidateScores = currentCandidateScores.filter(
+      (candidate) =>
+        candidate.id !== `SUG-${createdSuggestion.suggestion.id}` &&
+        candidate.text.trim() !== input.aiSuggestion.trim()
+    );
+    const nextCandidateScores = input.validation
+      ? rankCandidateScores([
+          ...preservedCandidateScores,
+          {
+            id: `SUG-${createdSuggestion.suggestion.id}`,
+            text: input.aiSuggestion,
+            score: input.validation.score,
+            scorePercent: input.validation.scorePercent,
+            reasoning: input.validation.reasoning,
+            rank: 0,
+            rubric: input.validation.rubric,
+            riskFlags: input.validation.riskFlags,
+            languageStatus: input.validation.languageStatus,
+            formatStatus: input.validation.formatStatus,
+            autoApproveEligible: false,
+            autoApproveBlockedReason: input.validation.autoApproveBlockedReason,
+            evaluationVersion: input.validation.evaluationVersion,
+            evaluatedAt: now.toISOString(),
+          },
+        ])
+      : preservedCandidateScores.length !== currentCandidateScores.length
+        ? rankCandidateScores(preservedCandidateScores)
+      : null;
 
     const [updated] = await db
       .update(translations)
       .set({
         aiSuggestion: input.aiSuggestion,
         aiSuggestedAt: now,
+        ...(nextCandidateScores ? { candidateScores: nextCandidateScores } : {}),
         status: sql`case
           when ${translations.status} in ('approved', 'human_edited')
             then ${translations.status}
@@ -668,6 +740,14 @@ export async function applyBatchGeneratedSuggestion(
       details: {
         status: updated.status,
         suggestionId: createdSuggestion.suggestion.id,
+        validation: input.validation
+          ? {
+              riskFlags: input.validation.riskFlags,
+              languageStatus: input.validation.languageStatus,
+              formatStatus: input.validation.formatStatus,
+              autoApproveBlockedReason: input.validation.autoApproveBlockedReason,
+            }
+          : null,
       },
       performedBy: 'system',
     });

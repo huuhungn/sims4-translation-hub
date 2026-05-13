@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, timestamp, uniqueIndex, uuid, foreignKey } from 'drizzle-orm/pg-core';
 import { lot51SyncRuns } from './lot51SyncRuns';
 import { sourceImportRuns } from './sourceImportRuns';
 
@@ -17,7 +17,7 @@ export const lot51StringSources = pgTable(
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
     sourceLifecycle: text('source_lifecycle').default('active').notNull(),
     missingSince: timestamp('missing_since', { withTimezone: true }),
-    lastImportRunId: uuid('last_import_run_id').references(() => sourceImportRuns.id, { onDelete: 'set null' }),
+    lastImportRunId: uuid('last_import_run_id'),
     lastSyncRunId: uuid('last_sync_run_id').references(() => lot51SyncRuns.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -31,6 +31,11 @@ export const lot51StringSources = pgTable(
     index('idx_lot51_string_sources_lifecycle').on(table.sourceLifecycle),
     index('idx_lot51_string_sources_last_import_run_id').on(table.lastImportRunId),
     index('idx_lot51_string_sources_last_sync_run_id').on(table.lastSyncRunId),
+    foreignKey({
+      name: 'fk_lot51_sources_last_import_run',
+      columns: [table.lastImportRunId],
+      foreignColumns: [sourceImportRuns.id],
+    }).onDelete('set null'),
   ]
 );
 

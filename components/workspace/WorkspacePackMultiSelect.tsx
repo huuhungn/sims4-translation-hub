@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -17,11 +18,19 @@ export function WorkspacePackMultiSelect(props: {
   placeholder: string;
   leadingIcon?: ReactNode;
   disabled?: boolean;
+  className?: string;
   onChange: (nextValues: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [menuGeometry, setMenuGeometry] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const selectedSet = useMemo(() => new Set(props.values), [props.values]);
   const allSelected = props.options.length > 0 && props.values.length === props.options.length;
   const filteredOptions = useMemo(() => {
@@ -33,20 +42,63 @@ export function WorkspacePackMultiSelect(props: {
     );
   }, [props.options, query]);
 
+  const updateMenuGeometry = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    const rect = root.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const gutter = 12;
+    const gap = 8;
+    const minHeight = 260;
+    const preferredMaxHeight = 520;
+    const desiredWidth = Math.max(rect.width, 360);
+    const width = Math.min(desiredWidth, Math.max(220, viewportWidth - gutter * 2));
+    const left = Math.min(Math.max(gutter, rect.left), Math.max(gutter, viewportWidth - width - gutter));
+    const spaceBelow = Math.max(0, viewportHeight - rect.bottom - gutter - gap);
+    const spaceAbove = Math.max(0, rect.top - gutter - gap);
+    const openUp = spaceBelow < minHeight && spaceAbove > spaceBelow;
+    const availableHeight = openUp ? spaceAbove : spaceBelow;
+    const maxHeight = Math.max(
+      Math.min(minHeight, Math.max(140, availableHeight)),
+      Math.min(preferredMaxHeight, availableHeight)
+    );
+    const top = openUp
+      ? Math.max(gutter, rect.top - maxHeight - gap)
+      : Math.min(rect.bottom + gap, viewportHeight - gutter - maxHeight);
+
+    setMenuGeometry({ top, left, width, maxHeight });
+  }, []);
+
   useEffect(() => {
     if (!open) return;
 
     const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    const handleViewportChange = () => updateMenuGeometry();
 
     document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('scroll', handleViewportChange, true);
+    updateMenuGeometry();
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('scroll', handleViewportChange, true);
     };
-  }, [open]);
+  }, [open, updateMenuGeometry]);
 
   const summary = useMemo(() => {
     if (props.values.length === 0) return 'No packs selected';
@@ -68,11 +120,14 @@ export function WorkspacePackMultiSelect(props: {
   };
 
   return (
-    <div ref={rootRef} className="relative min-w-[260px]">
+    <div ref={rootRef} className={cn('relative min-w-[260px]', props.className)}>
       <button
         type="button"
         onClick={() => {
-          if (!props.disabled) setOpen((current) => !current);
+          if (!props.disabled) {
+            updateMenuGeometry();
+            setOpen((current) => !current);
+          }
         }}
         disabled={props.disabled}
         className={cn(
@@ -96,8 +151,18 @@ export function WorkspacePackMultiSelect(props: {
         <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
 
-      {open ? (
-        <div className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-black/50">
+      {open && menuGeometry && typeof document !== 'undefined'
+        ? createPortal(
+        <div
+          ref={menuRef}
+          className="fixed z-[85] flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-black/50"
+          style={{
+            top: menuGeometry.top,
+            left: menuGeometry.left,
+            width: menuGeometry.width,
+            maxHeight: menuGeometry.maxHeight,
+          }}
+        >
           <div className="border-b border-border p-3">
             <label className="relative block">
               <span className="sr-only">Search packs</span>
@@ -139,7 +204,7 @@ export function WorkspacePackMultiSelect(props: {
             </div>
           </div>
 
-          <div className="max-h-80 overflow-y-auto p-2">
+          <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {filteredOptions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border px-3 py-5 text-center text-sm text-muted-foreground">
                 No packs match this search.
@@ -180,8 +245,10 @@ export function WorkspacePackMultiSelect(props: {
               })
             )}
           </div>
-        </div>
-      ) : null}
+        </div>,
+        document.body
+          )
+        : null}
     </div>
   );
 }

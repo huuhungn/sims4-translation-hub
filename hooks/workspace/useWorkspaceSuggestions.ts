@@ -41,8 +41,11 @@ export interface WorkspaceSuggestionHook {
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
   evidenceWarnings?: string[];
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
   rerankUsed?: boolean;
   retrievalVersion?: string;
+  contextCompleteness?: CandidateScore['contextCompleteness'];
 }
 
 type WorkspaceSuggestionListResponse = {

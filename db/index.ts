@@ -1,6 +1,13 @@
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from './schema';
+import dotenv from 'dotenv';
+
+// Load environment variables for scripts
+if (typeof process !== 'undefined' && !process.env.DATABASE_URL) {
+  dotenv.config();
+  dotenv.config({ path: '.env.local', override: true });
+}
 
 /**
  * Database connection singleton.

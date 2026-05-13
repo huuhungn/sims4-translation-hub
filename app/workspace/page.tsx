@@ -10,7 +10,12 @@ import {
   BookOpen,
   CheckCircle2,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   Clipboard,
+  Copy,
   Clock3,
   Download,
   Edit2,
@@ -20,6 +25,7 @@ import {
   Languages,
   Loader2,
   Play,
+  Plus,
   Puzzle,
   Redo2,
   RefreshCcw,
@@ -40,6 +46,12 @@ import type {
 } from '@/types';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import { getPackDisplayName } from '@/lib/sims-reference';
+import {
+  findWorkspaceProtectedRanges,
+  findWorkspaceTermRanges,
+  replaceWorkspaceText,
+  type WorkspaceTextRange,
+} from '@/lib/workspace-text-utils';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { FindReplaceModal } from '@/components/workspace/FindReplaceModal';
 import { WorkspaceEmptyState } from '@/components/workspace/WorkspaceEmptyState';
@@ -52,7 +64,14 @@ import { WorkspaceProgressOverlay } from '@/components/workspace/WorkspaceProgre
 import { WorkspaceScopeSelect, type WorkspaceScopeOption } from '@/components/workspace/WorkspaceScopeSelect';
 import { WorkspacePackMultiSelect, type WorkspacePackMultiSelectOption } from '@/components/workspace/WorkspacePackMultiSelect';
 import { WorkspaceQueueTracker } from '@/components/workspace/WorkspaceQueueTracker';
-import { useWorkspaceScope } from '@/hooks/workspace/useWorkspaceScope';
+import {
+  useWorkspaceScope,
+  type WorkspaceAiScoreFilter,
+  type WorkspaceContentFilter,
+  type WorkspaceDisplayStatus,
+  type WorkspaceFilter,
+  type WorkspaceSourceFilter,
+} from '@/hooks/workspace/useWorkspaceScope';
 import { useWorkspaceList, type WorkspaceListItemHook } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
@@ -61,9 +80,7 @@ import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestio
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
 
-type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
-type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
-type WorkspaceSourceFilter = 'all' | 'active' | 'missing' | 'changed';
+
 
 type WorkspaceListItem = {
   id: string;
@@ -291,6 +308,7 @@ type WorkspaceSuggestion = {
   text?: string;
   source: TranslationSuggestionSourceExtended;
   sourceLabel?: string;
+  originLabels?: string[];
   status: 'ready' | 'processing' | 'failed';
   errorMessage: string | null;
   completedAt: string | null;
@@ -320,8 +338,11 @@ type WorkspaceSuggestion = {
   ragTrustLevel?: CandidateScore['ragTrustLevel'];
   ragEvidenceSummary?: string;
   evidenceWarnings?: string[];
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
   rerankUsed?: boolean;
   retrievalVersion?: string;
+  contextCompleteness?: CandidateScore['contextCompleteness'];
   evaluationState?: 'queued' | 'evaluating' | 'failed' | 'completed';
   evaluationError?: string | null;
 };
@@ -332,6 +353,8 @@ type WorkspaceSuggestionCreateResponse = {
     suggestion: WorkspaceSuggestion;
     created: boolean;
     queued?: boolean;
+    stream?: boolean;
+    streamUrl?: string;
     translationId?: number;
   };
   error?: { message?: string };
@@ -371,8 +394,11 @@ type WorkspaceSingleEvaluationResponse = {
     ragTrustLevel?: CandidateScore['ragTrustLevel'];
     ragEvidenceSummary?: string;
     evidenceWarnings?: string[];
+    qualityWarnings?: string[];
+    operationalWarnings?: string[];
     rerankUsed?: boolean;
     retrievalVersion?: string;
+    contextCompleteness?: CandidateScore['contextCompleteness'];
     suggestion?: WorkspaceSuggestion | null;
   };
   error?: { message?: string };
@@ -472,6 +498,20 @@ type WorkspaceEditOperation = {
   changes: WorkspaceTextChange[];
 };
 
+type DraftSelectionRange = {
+  start: number;
+  end: number;
+};
+
+type DraftHistoryEntry = {
+  previous: string;
+  next: string;
+  previousSelection: DraftSelectionRange;
+  nextSelection: DraftSelectionRange;
+  reason: 'typing' | 'insert' | 'clear' | 'paste' | 'replace' | 'sync';
+  timestamp: number;
+};
+
 const EDITOR_ID = 'admin@sims4.local';
 const quickFilterOptions: WorkspaceFilter[] = ['all', 'not_translated', 'draft', 'ai_suggested', 'needs_review', 'approved'];
 const sourceFilterOptions: WorkspaceSourceFilter[] = ['all', 'changed', 'missing'];
@@ -481,6 +521,11 @@ const WORKSPACE_SELECTION_STORAGE_KEY = 'workspace:last-selection';
 const WORKSPACE_SELECTION_TTL_MS = 30 * 60 * 1000;
 const WORKSPACE_LIST_INCREASE_VIEWPORT_BY = { top: 600, bottom: 1200 };
 const WORKSPACE_LIST_OVERSCAN = { main: 600, reverse: 200 };
+const WORKSPACE_DEFAULT_PAGE_SIZE = 50;
+const WORKSPACE_MIN_PAGE_SIZE = 10;
+const WORKSPACE_MAX_PAGE_SIZE = 500;
+const DRAFT_HISTORY_LIMIT = 100;
+const DRAFT_TYPING_COALESCE_MS = 800;
 
 const actionButtonBase =
   'inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50';
@@ -500,6 +545,19 @@ const actionButtonVariants = {
   destructive:
     'border-rose-500/30 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20',
 } as const;
+
+function clampWorkspacePageSize(value: number): number {
+  if (!Number.isFinite(value)) return WORKSPACE_DEFAULT_PAGE_SIZE;
+  return Math.min(WORKSPACE_MAX_PAGE_SIZE, Math.max(WORKSPACE_MIN_PAGE_SIZE, Math.floor(value)));
+}
+
+function getPaginationWindow(page: number, totalPages: number): number[] {
+  const safeTotal = Math.max(1, totalPages);
+  const safePage = Math.min(Math.max(1, page), safeTotal);
+  const start = Math.max(1, Math.min(safePage - 2, safeTotal - 4));
+  const end = Math.min(safeTotal, start + 4);
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
 
 function getSuggestionScorePercent(suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent'>): number | null {
   if (typeof suggestion.scorePercent === 'number' && Number.isFinite(suggestion.scorePercent)) {
@@ -558,6 +616,68 @@ function getSuggestionScoreTitle(suggestion: WorkspaceSuggestion): string {
   return parts.join('\n') || 'AI evaluation score';
 }
 
+function isOperationalEvidenceWarning(warning: string): boolean {
+  return (
+    warning === 'llm_rerank_fallback' ||
+    warning.startsWith('source_timeout:') ||
+    warning.startsWith('source_failed:')
+  );
+}
+
+function splitSuggestionEvidenceWarnings(suggestion: WorkspaceSuggestion): {
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+} {
+  const explicitQualityWarnings = suggestion.qualityWarnings ?? [];
+  const explicitOperationalWarnings = suggestion.operationalWarnings ?? [];
+  if (explicitQualityWarnings.length > 0 || explicitOperationalWarnings.length > 0) {
+    return {
+      qualityWarnings: explicitQualityWarnings,
+      operationalWarnings: explicitOperationalWarnings,
+    };
+  }
+
+  const warnings = suggestion.evidenceWarnings ?? [];
+  return {
+    qualityWarnings: warnings.filter((warning) => !isOperationalEvidenceWarning(warning)),
+    operationalWarnings: warnings.filter(isOperationalEvidenceWarning),
+  };
+}
+
+function formatEvidenceWarning(warning: string): string {
+  if (warning === 'no_approved_memory_evidence') {
+    return 'Manual review required: no approved memory evidence.';
+  }
+  if (warning === 'reference_only_context') {
+    return 'Manual review required: selected RAG context is reference-only.';
+  }
+  if (warning === 'llm_rerank_fallback') {
+    return 'Rerank fallback: selected evidence was used without LLM reranking.';
+  }
+  if (warning.startsWith('source_timeout:')) {
+    const source = warning.split(':')[1]?.replaceAll('_', ' ') || 'RAG source';
+    return `Optional context timed out: ${source}.`;
+  }
+  if (warning.startsWith('source_failed:')) {
+    const source = warning.split(':')[1]?.replaceAll('_', ' ') || 'RAG source';
+    return `Optional context failed: ${source}.`;
+  }
+  return warning;
+}
+
+function getContextCompletenessLabel(value: WorkspaceSuggestion['contextCompleteness']): string | null {
+  switch (value) {
+    case 'complete':
+      return 'Context complete';
+    case 'degraded_safe':
+      return 'Context degraded but safe';
+    case 'degraded_review_required':
+      return 'Context degraded: review required';
+    default:
+      return null;
+  }
+}
+
 function getWorkspaceOptionKey(option: Pick<WorkspaceSuggestion, 'id' | 'optionKey' | 'kind' | 'rawId'>): string {
   if (option.optionKey) return option.optionKey;
   if (option.kind === 'history' || option.id < 0) return `history:${Math.abs(option.rawId ?? option.id)}`;
@@ -593,12 +713,101 @@ function getWorkspaceOptionOriginBadgeClass(label: string): string {
   return 'border border-amber-500/30 bg-amber-500/10 text-amber-800';
 }
 
+function getWorkspaceOptionTextKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
+function withWorkspaceOptionOriginLabels(options: WorkspaceSuggestion[]): WorkspaceSuggestion[] {
+  const labelsByText = new Map<string, string[]>();
+
+  for (const option of options) {
+    const textKey = getWorkspaceOptionTextKey(option.suggestedText ?? option.text ?? '');
+    if (!textKey) continue;
+    const labels = labelsByText.get(textKey) ?? [];
+    const primaryLabel = getWorkspaceOptionOriginLabel(option);
+    for (const label of [primaryLabel, ...(option.originLabels ?? [])]) {
+      if (label && !labels.includes(label)) {
+        labels.push(label);
+      }
+    }
+    labelsByText.set(textKey, labels);
+  }
+
+  return options.map((option) => {
+    const textKey = getWorkspaceOptionTextKey(option.suggestedText ?? option.text ?? '');
+    const labels = labelsByText.get(textKey);
+    return {
+      ...option,
+      originLabels: labels && labels.length > 0 ? labels : [getWorkspaceOptionOriginLabel(option)],
+    };
+  });
+}
+
 function getQueueCompletionRefreshKey(task: Pick<QueueCompletionTask, 'taskKind' | 'translationId' | 'suggestionId' | 'jobId'>): string {
   return `${task.taskKind}:${task.translationId}:${task.suggestionId ?? 'none'}:${task.jobId ?? 'no-job'}`;
 }
 
 function shouldRefreshOptionsForQueueTask(taskKind: QueueCompletionTask['taskKind']): boolean {
   return taskKind === 'generation' || taskKind === 'evaluation' || taskKind === 'batch_translate' || taskKind === 'unknown';
+}
+
+function isQueueItemBusy(item: QueueStatusItem | null | undefined): boolean {
+  return item?.state === 'queued' || item?.state === 'generating';
+}
+
+function isEvaluationQueueItemBusy(item: QueueStatusItem | null | undefined): boolean {
+  return item?.taskKind === 'evaluation' && isQueueItemBusy(item);
+}
+
+function isGenerationQueueItemBusy(item: QueueStatusItem | null | undefined): boolean {
+  return item?.taskKind === 'generation' && isQueueItemBusy(item);
+}
+
+function readQueueProgress(progress: unknown): { stage: string | null; completed: number | null; total: number | null } {
+  if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
+    return { stage: null, completed: null, total: null };
+  }
+
+  const record = progress as { stage?: unknown; completed?: unknown; total?: unknown };
+  const completed = Number(record.completed);
+  const total = Number(record.total);
+  return {
+    stage: typeof record.stage === 'string' ? record.stage : null,
+    completed: Number.isFinite(completed) ? completed : null,
+    total: Number.isFinite(total) ? total : null,
+  };
+}
+
+function getEvaluationQueueLabel(item: QueueStatusItem | null | undefined): string | null {
+  if (!item || item.taskKind !== 'evaluation') return null;
+  if (item.state === 'queued') return 'Evaluation Queued';
+  if (item.state !== 'generating') return null;
+
+  const progress = readQueueProgress(item.progress);
+  if (
+    progress.stage === 'recording_scores' &&
+    progress.completed !== null &&
+    progress.total !== null &&
+    progress.total > 0
+  ) {
+    return `Evaluating option ${Math.min(progress.completed + 1, progress.total)}/${progress.total}`;
+  }
+  if (progress.stage === 'evaluating_options_batch' && progress.total !== null && progress.total > 0) {
+    return `Evaluating ${progress.total} options`;
+  }
+  return 'Evaluating';
+}
+
+function getQueueStatusLabel(item: QueueStatusItem | null | undefined): string | null {
+  if (!item) return null;
+  if (item.taskKind === 'evaluation') return getEvaluationQueueLabel(item);
+  if (item.taskKind === 'batch_translate') {
+    return item.state === 'queued' ? 'Translation Queued' : item.state === 'generating' ? 'Translating' : null;
+  }
+  if (item.taskKind === 'generation') {
+    return item.state === 'queued' ? 'Generation Queued' : item.state === 'generating' ? 'Generating' : null;
+  }
+  return item.state === 'queued' ? 'Queued' : item.state === 'generating' ? 'Processing' : null;
 }
 
 function normalizeQueueSuggestionId(value: number | null | undefined): number | null {
@@ -624,6 +833,7 @@ function normalizeWorkspaceOption(option: WorkspaceSuggestion): WorkspaceSuggest
     source,
     kind,
   };
+  const sourceLabel = getWorkspaceOptionOriginLabel(normalizedOption);
   return {
     ...option,
     id: Number.isInteger(option.id) ? option.id : -Date.now(),
@@ -633,7 +843,8 @@ function normalizeWorkspaceOption(option: WorkspaceSuggestion): WorkspaceSuggest
     suggestedText,
     text: option.text ?? suggestedText,
     source,
-    sourceLabel: getWorkspaceOptionOriginLabel(normalizedOption),
+    sourceLabel,
+    originLabels: option.originLabels?.length ? option.originLabels : [sourceLabel],
     status: option.status ?? 'ready',
     errorMessage: option.errorMessage ?? null,
     completedAt: option.completedAt ?? null,
@@ -654,6 +865,7 @@ function areWorkspaceSuggestionsEquivalent(left: WorkspaceSuggestion, right: Wor
     left.text === right.text &&
     left.source === right.source &&
     left.sourceLabel === right.sourceLabel &&
+    JSON.stringify(left.originLabels ?? []) === JSON.stringify(right.originLabels ?? []) &&
     left.status === right.status &&
     left.errorMessage === right.errorMessage &&
     left.completedAt === right.completedAt &&
@@ -796,6 +1008,31 @@ function getSourceFilterLabel(sourceFilter: WorkspaceSourceFilter): string {
   return 'All Sources';
 }
 
+const aiScoreFilterOptions: WorkspaceAiScoreFilter[] = [
+  'all',
+  'evaluated',
+  'pending',
+  'high_confidence',
+  'low_confidence',
+];
+
+function getAiScoreFilterLabel(filter: WorkspaceAiScoreFilter): string {
+  switch (filter) {
+    case 'all':
+      return 'All AI Scores';
+    case 'evaluated':
+      return 'Evaluated (Has Score)';
+    case 'pending':
+      return 'Pending (No Score)';
+    case 'high_confidence':
+      return 'High Confidence (>= 85)';
+    case 'low_confidence':
+      return 'Low Confidence (< 85)';
+    default:
+      return filter;
+  }
+}
+
 function getDisplayStatusMeta(status: unknown) {
   return displayStatusMeta[normalizeDisplayStatus(status)];
 }
@@ -810,10 +1047,6 @@ function getErrorMessageFromPayload(payload: { error?: { message?: string } } | 
   return payload?.error?.message || fallback;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function formatPackLabel(value: string | null | undefined): string {
   return getPackDisplayName(value) || value || 'BASE_GAME';
 }
@@ -825,11 +1058,20 @@ type SourceGlossaryMatch = {
   rulesContext: string | null;
 };
 
+type GlossaryListResponse = {
+  success: boolean;
+  data?: SourceGlossaryMatch[];
+  error?: { message?: string };
+};
+
 type HighlightRange = {
   start: number;
   end: number;
-  kind: 'placeholder' | 'tag' | 'symbol' | 'glossary';
+  kind: 'placeholder' | 'tag' | 'sims_literal' | 'url' | 'line_break' | 'glossary';
   title?: string;
+  insertText: string;
+  displayText?: string;
+  ariaLabel: string;
 };
 
 type DiffPart = {
@@ -837,50 +1079,60 @@ type DiffPart = {
   text: string;
 };
 
-const SOURCE_PROTECTED_PATTERN = /(\{[^}]+\}|<\/?[A-Za-z][^>]*>|§[\w.,+-]+)/g;
-
-function getProtectedKind(value: string): HighlightRange['kind'] {
-  if (value.startsWith('{')) return 'placeholder';
-  if (value.startsWith('<')) return 'tag';
-  return 'symbol';
-}
-
-function rangesOverlap(start: number, end: number, ranges: HighlightRange[]): boolean {
-  return ranges.some((range) => start < range.end && end > range.start);
+function formatLineBreakChip(value: string): string {
+  if (/^(?:\\n)+$/.test(value)) return value;
+  const newlineCount = value.match(/\r\n|\n|\r/g)?.length ?? 1;
+  return '\\n'.repeat(newlineCount);
 }
 
 function buildSourceHighlightRanges(text: string, glossaryMatches: SourceGlossaryMatch[] = []): HighlightRange[] {
-  const ranges: HighlightRange[] = [];
-  for (const match of text.matchAll(SOURCE_PROTECTED_PATTERN)) {
-    const value = match[0];
-    const start = match.index ?? 0;
-    ranges.push({
-      start,
-      end: start + value.length,
-      kind: getProtectedKind(value),
-    });
-  }
+  const ranges: HighlightRange[] = findWorkspaceProtectedRanges(text).map((range) => {
+    const value = text.slice(range.start, range.end);
+    return {
+      ...range,
+      insertText: value,
+      displayText: range.kind === 'line_break' ? formatLineBreakChip(value) : undefined,
+      ariaLabel:
+        range.kind === 'line_break'
+          ? `Insert line break ${formatLineBreakChip(value)}`
+          : `Insert protected syntax ${value}`,
+    };
+  });
 
-  for (const match of glossaryMatches) {
+  const blockedRanges: WorkspaceTextRange[] = [...ranges];
+  const sortedGlossaryMatches = [...glossaryMatches].sort(
+    (left, right) => right.englishTerm.length - left.englishTerm.length
+  );
+  for (const match of sortedGlossaryMatches) {
     const term = match.englishTerm.trim();
     if (term.length < 2) continue;
 
-    const termPattern = new RegExp(escapeRegExp(term), 'gi');
-    for (const termMatch of text.matchAll(termPattern)) {
-      const start = termMatch.index ?? 0;
-      const end = start + termMatch[0].length;
-      if (rangesOverlap(start, end, ranges)) continue;
-
+    for (const termRange of findWorkspaceTermRanges(text, term, blockedRanges)) {
       ranges.push({
-        start,
-        end,
+        ...termRange,
         kind: 'glossary',
         title: `${match.englishTerm} -> ${match.vietnameseTerm}${match.rulesContext ? ` | ${match.rulesContext}` : ''}`,
+        insertText: match.vietnameseTerm,
+        ariaLabel: `Insert glossary term ${match.englishTerm} as ${match.vietnameseTerm}`,
       });
+      blockedRanges.push(termRange);
     }
   }
 
   return ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+function getMatchedGlossaryEntriesForText(
+  text: string,
+  glossaryMatches: SourceGlossaryMatch[] = []
+): SourceGlossaryMatch[] {
+  if (!text.trim() || glossaryMatches.length === 0) return [];
+  const protectedRanges = findWorkspaceProtectedRanges(text);
+  return glossaryMatches.filter((entry) => {
+    const term = entry.englishTerm?.trim();
+    if (!term || term.length <= 1) return false;
+    return findWorkspaceTermRanges(text, term, protectedRanges).length > 0;
+  });
 }
 
 function getSourceHighlightClassName(kind: HighlightRange['kind']): string {
@@ -890,13 +1142,20 @@ function getSourceHighlightClassName(kind: HighlightRange['kind']): string {
   if (kind === 'tag') {
     return 'border-violet-300 bg-violet-50 text-violet-800';
   }
-  if (kind === 'symbol') {
+  if (kind === 'sims_literal' || kind === 'url') {
     return 'border-amber-300 bg-amber-50 text-amber-900';
   }
-  return 'border-teal-300 bg-teal-50 text-teal-900';
+  if (kind === 'line_break') {
+    return 'border-sky-300 bg-sky-50 text-sky-900';
+  }
+  return 'border-emerald-300 bg-emerald-50 text-emerald-900 underline decoration-emerald-500/45 underline-offset-2';
 }
 
-function renderSourceText(text: string, glossaryMatches: SourceGlossaryMatch[] = []) {
+function renderSourceText(
+  text: string,
+  glossaryMatches: SourceGlossaryMatch[] = [],
+  onInsert?: (value: string) => void
+) {
   const ranges = buildSourceHighlightRanges(text, glossaryMatches);
   if (ranges.length === 0) return text;
 
@@ -908,17 +1167,33 @@ function renderSourceText(text: string, glossaryMatches: SourceGlossaryMatch[] =
       nodes.push(<span key={`source-text-${index}-${cursor}`}>{text.slice(cursor, range.start)}</span>);
     }
 
+    const highlightedText = range.displayText ?? text.slice(range.start, range.end);
+    const className = cn(
+      'inline-flex rounded-md border px-1.5 py-0.5 align-baseline font-mono text-[0.92em] font-semibold leading-snug',
+      onInsert ? 'cursor-copy transition hover:border-blue-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : '',
+      getSourceHighlightClassName(range.kind)
+    );
     nodes.push(
-      <span
-        key={`source-highlight-${index}-${range.start}`}
-        title={range.title}
-        className={cn(
-          'inline-flex rounded-md border px-1.5 py-0.5 align-baseline font-mono text-[0.92em] font-semibold leading-snug',
-          getSourceHighlightClassName(range.kind)
-        )}
-      >
-        {text.slice(range.start, range.end)}
-      </span>
+      onInsert ? (
+        <button
+          key={`source-highlight-${index}-${range.start}`}
+          type="button"
+          title={range.title ?? range.ariaLabel}
+          aria-label={range.ariaLabel}
+          className={className}
+          onClick={() => onInsert(range.insertText)}
+        >
+          {highlightedText}
+        </button>
+      ) : (
+        <span
+          key={`source-highlight-${index}-${range.start}`}
+          title={range.title}
+          className={className}
+        >
+          {highlightedText}
+        </span>
+      )
     );
     cursor = range.end;
   });
@@ -1012,47 +1287,28 @@ function buildTextDiff(previous: string, current: string): { previous: DiffPart[
   };
 }
 
-function renderDiffText(parts: DiffPart[], glossaryMatches: SourceGlossaryMatch[] = []) {
+function renderDiffText(
+  parts: DiffPart[],
+  glossaryMatches: SourceGlossaryMatch[] = [],
+  onInsert?: (value: string) => void
+) {
   return parts.map((part, index) => {
     if (part.kind === 'removed') {
       return (
         <span key={`diff-removed-${index}`} className="rounded-md bg-rose-100 px-1 text-rose-900 line-through decoration-rose-500/70">
-          {renderSourceText(part.text, glossaryMatches)}
+          {renderSourceText(part.text, glossaryMatches, onInsert)}
         </span>
       );
     }
     if (part.kind === 'added') {
       return (
         <span key={`diff-added-${index}`} className="rounded-md bg-emerald-100 px-1 text-emerald-950">
-          {renderSourceText(part.text, glossaryMatches)}
+          {renderSourceText(part.text, glossaryMatches, onInsert)}
         </span>
       );
     }
-    return <span key={`diff-same-${index}`}>{renderSourceText(part.text, glossaryMatches)}</span>;
+    return <span key={`diff-same-${index}`}>{renderSourceText(part.text, glossaryMatches, onInsert)}</span>;
   });
-}
-
-function getFilenameFromContentDisposition(headerValue: string | null, fallback: string): string {
-  if (!headerValue) {
-    return fallback;
-  }
-
-  const utf8Match = headerValue.match(/filename\*=UTF-8''([^;]+)/i);
-  if (utf8Match?.[1]) {
-    return decodeURIComponent(utf8Match[1]);
-  }
-
-  const quotedMatch = headerValue.match(/filename="([^"]+)"/i);
-  if (quotedMatch?.[1]) {
-    return quotedMatch[1];
-  }
-
-  const bareMatch = headerValue.match(/filename=([^;]+)/i);
-  if (bareMatch?.[1]) {
-    return bareMatch[1].trim();
-  }
-
-  return fallback;
 }
 
 async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
@@ -1107,6 +1363,10 @@ function WorkspacePageContent() {
     searchQuery,
     setSearchQuery,
     deferredSearchQuery,
+    aiScoreFilter,
+    setAiScoreFilter,
+    contentFilter,
+    setContentFilter,
     isEmptyModScope,
     scopeKey,
   } = useWorkspaceScope();
@@ -1115,15 +1375,18 @@ function WorkspacePageContent() {
     setItems,
     totalItems,
     scopeTotal,
+    page: workspacePage,
+    pageSize: workspacePageSize,
+    totalPages: workspaceTotalPages,
     emptyReason,
     resolvedScope,
-    hasMore,
     listLoading,
     listRefetching,
     listState,
     listError,
     hasLoadedOnce: hasLoadedList,
-    loadMore,
+    setPage: setWorkspacePage,
+    setPageSize: setWorkspacePageSize,
     removeItem,
     removeItems,
     markProcessing,
@@ -1136,9 +1399,11 @@ function WorkspacePageContent() {
     packs: workspaceKind === 'vanilla' ? selectedPackKeys : undefined,
     status: statusFilter,
     sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
+    aiScore: aiScoreFilter,
+    content: contentFilter,
     search: deferredSearchQuery,
     refreshToken: listRefreshToken,
-    limit: 100,
+    limit: WORKSPACE_DEFAULT_PAGE_SIZE,
   });
   const initialListLoading = listLoading && items.length === 0 && !hasLoadedList;
   const workspaceRefreshing = listRefetching || (listLoading && hasLoadedList);
@@ -1219,6 +1484,10 @@ function WorkspacePageContent() {
     refreshToken: detailRefreshToken,
   });
   const [draftText, setDraftText] = useState('');
+  const [draftUndoStack, setDraftUndoStack] = useState<DraftHistoryEntry[]>([]);
+  const [draftRedoStack, setDraftRedoStack] = useState<DraftHistoryEntry[]>([]);
+  const [pageJumpValue, setPageJumpValue] = useState('1');
+  const [pageSizeValue, setPageSizeValue] = useState(String(WORKSPACE_DEFAULT_PAGE_SIZE));
   const [pendingTextOverrides, setPendingTextOverrides] = useState<Record<string, string>>({});
   const [historyStack, setHistoryStack] = useState<WorkspaceEditOperation[]>([]);
   const [futureStack, setFutureStack] = useState<WorkspaceEditOperation[]>([]);
@@ -1226,6 +1495,7 @@ function WorkspacePageContent() {
   const [replaceFindWhat, setReplaceFindWhat] = useState('');
   const [replaceWithValue, setReplaceWithValue] = useState('');
   const [replaceMatchCase, setReplaceMatchCase] = useState(false);
+  const [replaceIncludeProtectedSyntax, setReplaceIncludeProtectedSyntax] = useState(false);
   const [replacingAll, setReplacingAll] = useState(false);
   const {
     suggestions,
@@ -1236,6 +1506,10 @@ function WorkspacePageContent() {
     selectedId,
     refreshToken: suggestionsRefreshToken,
   });
+  const displaySuggestions = useMemo(
+    () => withWorkspaceOptionOriginLabels((suggestions ?? []) as WorkspaceSuggestion[]),
+    [suggestions]
+  );
   const {
     semanticContext,
     semanticContextLoading,
@@ -1247,13 +1521,79 @@ function WorkspacePageContent() {
     fileId: selectedFileId,
     refreshToken: detailRefreshToken,
   });
+  const [lockedGlossaryCache, setLockedGlossaryCache] = useState<SourceGlossaryMatch[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const loadLockedGlossary = async () => {
+      try {
+        const params = new URLSearchParams({
+          isLocked: 'true',
+          pageSize: '200',
+        });
+        if (selectedProjectId) {
+          params.set('projectId', selectedProjectId);
+        }
+        const response = await fetch(`/api/glossary?${params.toString()}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const payload = (await response.json()) as GlossaryListResponse;
+        if (!response.ok || !payload.success || !Array.isArray(payload.data)) {
+          throw new Error(payload.error?.message || 'Failed to load glossary terms.');
+        }
+        if (!cancelled) {
+          setLockedGlossaryCache(payload.data);
+        }
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        if (!cancelled) {
+          setLockedGlossaryCache([]);
+        }
+      }
+    };
+
+    void loadLockedGlossary();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [selectedProjectId]);
+  const activeSourceTextForGlossary = detail?.sourceText ?? selectedPreview?.sourceText ?? '';
+  const cachedActiveGlossaryMatches = useMemo(
+    () => getMatchedGlossaryEntriesForText(activeSourceTextForGlossary, lockedGlossaryCache),
+    [activeSourceTextForGlossary, lockedGlossaryCache]
+  );
+  const activeGlossaryMatches = useMemo<SourceGlossaryMatch[]>(() => {
+    const merged = new Map<string, SourceGlossaryMatch>();
+    for (const entry of [
+      ...cachedActiveGlossaryMatches,
+      ...(detail?.glossaryMatches ?? []),
+      ...semanticContext.glossaryMatches,
+    ]) {
+      const englishTerm = entry.englishTerm?.trim();
+      const vietnameseTerm = entry.vietnameseTerm?.trim();
+      if (!englishTerm || !vietnameseTerm) continue;
+      const key = `${englishTerm.toLocaleLowerCase('en-US')}::${vietnameseTerm.toLocaleLowerCase('vi-VN')}`;
+      if (!merged.has(key)) {
+        merged.set(key, {
+          id: entry.id,
+          englishTerm,
+          vietnameseTerm,
+          rulesContext: entry.rulesContext ?? null,
+        });
+      }
+    }
+    return [...merged.values()];
+  }, [cachedActiveGlossaryMatches, detail?.glossaryMatches, semanticContext.glossaryMatches]);
   const glossarySuggestions = useMemo(
     () =>
-      semanticContext.glossaryMatches.map((entry) => ({
+      activeGlossaryMatches.map((entry) => ({
         ...entry,
         isLocked: true,
       })),
-    [semanticContext.glossaryMatches]
+    [activeGlossaryMatches]
   );
   const glossarySuggestionsError = semanticContextError;
   const vectorContext = semanticContext.vectorContext;
@@ -1261,7 +1601,6 @@ function WorkspacePageContent() {
   const [activeInsightTab, setActiveInsightTab] = useState<InsightTab>('glossary');
   const [unapproving, setUnapproving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [exportingStbl, setExportingStbl] = useState(false);
   const [singleEvaluating, setSingleEvaluating] = useState(false);
   const [bulkApproving, setBulkApproving] = useState(false);
   const [bulkEvaluating, setBulkEvaluating] = useState(false);
@@ -1278,6 +1617,8 @@ function WorkspacePageContent() {
   const [cancellingQueue, setCancellingQueue] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [streamingText, setStreamingText] = useState<string | null>(null);
+  const streamingEventSourceRef = useRef<EventSource | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
@@ -1294,6 +1635,12 @@ function WorkspacePageContent() {
   const historyStackRef = useRef<WorkspaceEditOperation[]>([]);
   const futureStackRef = useRef<WorkspaceEditOperation[]>([]);
   const pendingTextOverridesRef = useRef<Record<string, string>>({});
+  const draftTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftSelectionRef = useRef<DraftSelectionRange | null>(null);
+  const draftUndoStackRef = useRef<DraftHistoryEntry[]>([]);
+  const draftRedoStackRef = useRef<DraftHistoryEntry[]>([]);
+  const lastDraftHistoryRef = useRef<{ reason: DraftHistoryEntry['reason']; timestamp: number } | null>(null);
+  const initialDraftTextRef = useRef('');
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
   const selectedIdRef = useRef<string | null>(null);
@@ -1326,25 +1673,90 @@ function WorkspacePageContent() {
     },
     [refreshDetail, refreshList, refreshSuggestions]
   );
-  const activeFile = useMemo(
-    () => fileOptions.find((option) => option.id === selectedFileId) ?? null,
-    [fileOptions, selectedFileId]
-  );
-  const activeScopeLabel = useMemo(() => {
-    if (workspaceKind !== 'vanilla') {
-      return activeFile?.title ?? 'No active file';
+
+  const stopStreaming = useCallback(() => {
+    if (streamingEventSourceRef.current) {
+      streamingEventSourceRef.current.close();
+      streamingEventSourceRef.current = null;
     }
-    if (selectedPackKeys.length === 0) {
-      return 'No packs selected';
-    }
-    if (selectedPackKeys.length === fileOptions.length) {
-      return 'All Dictionary Packs';
-    }
-    if (selectedPackKeys.length === 1) {
-      return formatPackLabel(selectedPackKeys[0]);
-    }
-    return `${selectedPackKeys.length} Dictionary Packs`;
-  }, [activeFile?.title, fileOptions.length, selectedPackKeys, workspaceKind]);
+    setStreamingText(null);
+  }, []);
+
+  const startAiStream = useCallback((streamUrl: string) => {
+    stopStreaming();
+    setStreamingText('');
+
+    const eventSource = new EventSource(streamUrl);
+    streamingEventSourceRef.current = eventSource;
+
+    eventSource.addEventListener('token', (event) => {
+      try {
+        const data = JSON.parse(event.data) as { token?: unknown };
+        if (typeof data.token === 'string') {
+          setStreamingText((prev) => (prev ?? '') + data.token);
+        }
+      } catch (err) {
+        console.error('SSE Stream parse error:', err);
+        eventSource.close();
+        streamingEventSourceRef.current = null;
+        setStreamingText(null);
+        setErrorMessage(err instanceof Error ? err.message : 'Stream failed');
+      }
+    });
+
+    eventSource.addEventListener('done', (event) => {
+      try {
+        const data = JSON.parse(event.data) as { text?: unknown; valid?: unknown };
+        const text = typeof data.text === 'string' ? data.text : '';
+        initialDraftTextRef.current = text;
+        draftSyncStateRef.current.dirty = false;
+        setDraftText(text);
+        setDraftUndoStack([]);
+        setDraftRedoStack([]);
+        lastDraftHistoryRef.current = null;
+        setStreamingText(null);
+        setSuccessMessage(
+          data.valid === false
+            ? 'AI suggestion generated and saved, but protected syntax needs review.'
+            : 'AI suggestion generated and saved.'
+        );
+        refreshSuggestions();
+        refreshDetail();
+      } catch (err) {
+        console.error('SSE Stream parse error:', err);
+        setStreamingText(null);
+        setErrorMessage(err instanceof Error ? err.message : 'Stream failed');
+      } finally {
+        eventSource.close();
+        streamingEventSourceRef.current = null;
+      }
+    });
+
+    eventSource.addEventListener('error', (event) => {
+      if (event instanceof MessageEvent && event.data) {
+        try {
+          const data = JSON.parse(event.data) as { message?: unknown };
+          setErrorMessage(typeof data.message === 'string' ? data.message : 'Stream failed.');
+        } catch {
+          setErrorMessage('Stream failed.');
+        }
+      } else {
+        setErrorMessage('Stream disconnected before completion.');
+      }
+      eventSource.close();
+      streamingEventSourceRef.current = null;
+      setStreamingText(null);
+    });
+
+  }, [refreshDetail, refreshSuggestions, stopStreaming]);
+
+  useEffect(() => {
+    return () => {
+      if (streamingEventSourceRef.current) {
+        streamingEventSourceRef.current.close();
+      }
+    };
+  }, []);
   const selectionPersistenceScopeKey = useMemo(
     () =>
       selectedProjectId && selectedFileId
@@ -1418,6 +1830,176 @@ function WorkspacePageContent() {
     detail?.translationId !== null && detail?.translationId !== undefined
       ? queueItemsByTranslationId.get(detail.translationId) ?? null
       : null;
+  const detailQueueLabel = getQueueStatusLabel(detailQueueItem);
+  const detailAiBusy = isQueueItemBusy(detailQueueItem) || isDetailProcessing || streamingText !== null;
+  const detailEvaluationBusy = isEvaluationQueueItemBusy(detailQueueItem);
+  const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem) || streamingText !== null;
+  const detailMutationLocked = detailAiBusy;
+  const evaluateOptionsLabel =
+    evaluatingSuggestionId === -1
+      ? 'Queueing...'
+      : detailEvaluationBusy
+        ? detailQueueLabel ?? 'Evaluating'
+        : 'Evaluate Options';
+  const generateAiLabel =
+    singleEvaluating
+      ? 'Starting...'
+      : streamingText !== null
+        ? 'Generating...'
+      : detailGenerationBusy
+        ? detailQueueLabel ?? 'Generating...'
+        : detailEvaluationBusy
+          ? detailQueueLabel ?? 'Evaluation Queued'
+          : detailQueueItem?.taskKind === 'batch_translate' && isQueueItemBusy(detailQueueItem)
+            ? detailQueueLabel ?? 'Translating...'
+            : 'Generate AI Suggestion';
+  const rememberDraftSelection = useCallback((target: HTMLTextAreaElement | null) => {
+    if (!target) return;
+    draftSelectionRef.current = {
+      start: target.selectionStart,
+      end: target.selectionEnd,
+    };
+  }, []);
+  const resetDraftHistory = useCallback(() => {
+    setDraftUndoStack([]);
+    setDraftRedoStack([]);
+    draftUndoStackRef.current = [];
+    draftRedoStackRef.current = [];
+    lastDraftHistoryRef.current = null;
+  }, []);
+  const loadDraftBaseline = useCallback(
+    (nextText: string, options?: { focus?: boolean }) => {
+      const nextCaret = nextText.length;
+      initialDraftTextRef.current = nextText;
+      draftSelectionRef.current = { start: nextCaret, end: nextCaret };
+      draftSyncStateRef.current.dirty = false;
+      setDraftText(nextText);
+      setSaveState('idle');
+      resetDraftHistory();
+
+      if (options?.focus) {
+        window.requestAnimationFrame(() => {
+          draftTextareaRef.current?.focus();
+          draftTextareaRef.current?.setSelectionRange(nextCaret, nextCaret);
+        });
+      }
+    },
+    [resetDraftHistory]
+  );
+  const setDraftTextWithHistory = useCallback(
+    (
+      nextText: string,
+      nextSelection: DraftSelectionRange | null,
+      reason: DraftHistoryEntry['reason']
+    ) => {
+      const currentText = streamingText !== null ? streamingText : draftText;
+      if (nextText === currentText) return;
+
+      const now = Date.now();
+      const currentSelection = draftSelectionRef.current ?? {
+        start: currentText.length,
+        end: currentText.length,
+      };
+      const safeNextSelection = nextSelection ?? {
+        start: nextText.length,
+        end: nextText.length,
+      };
+
+      setDraftUndoStack((current) => {
+        const nextStack = [...current];
+        const last = nextStack.at(-1);
+        const lastMeta = lastDraftHistoryRef.current;
+        if (
+          reason === 'typing' &&
+          last &&
+          last.reason === 'typing' &&
+          lastMeta?.reason === 'typing' &&
+          now - lastMeta.timestamp <= DRAFT_TYPING_COALESCE_MS
+        ) {
+          nextStack[nextStack.length - 1] = {
+            ...last,
+            next: nextText,
+            nextSelection: safeNextSelection,
+            timestamp: now,
+          };
+        } else {
+          nextStack.push({
+            previous: currentText,
+            next: nextText,
+            previousSelection: currentSelection,
+            nextSelection: safeNextSelection,
+            reason,
+            timestamp: now,
+          });
+        }
+        lastDraftHistoryRef.current = { reason, timestamp: now };
+        return nextStack.slice(-DRAFT_HISTORY_LIMIT);
+      });
+      setDraftRedoStack([]);
+      draftSelectionRef.current = safeNextSelection;
+      draftSyncStateRef.current.dirty = true;
+      setDraftText(nextText);
+      setSaveState('idle');
+    },
+    [draftText, streamingText]
+  );
+  const restoreDraftSelection = useCallback((selection: DraftSelectionRange) => {
+    draftSelectionRef.current = selection;
+    window.requestAnimationFrame(() => {
+      draftTextareaRef.current?.focus();
+      draftTextareaRef.current?.setSelectionRange(selection.start, selection.end);
+    });
+  }, []);
+  const handleDraftUndo = useCallback(() => {
+    if (streamingText !== null || detailMutationLocked) return;
+    const entry = draftUndoStackRef.current.at(-1);
+    if (!entry) return;
+
+    setDraftUndoStack((current) => current.slice(0, -1));
+    setDraftRedoStack((current) => [...current, entry].slice(-DRAFT_HISTORY_LIMIT));
+    draftSyncStateRef.current.dirty = true;
+    setDraftText(entry.previous);
+    setSaveState('idle');
+    lastDraftHistoryRef.current = null;
+    restoreDraftSelection(entry.previousSelection);
+  }, [detailMutationLocked, restoreDraftSelection, streamingText]);
+  const handleDraftRedo = useCallback(() => {
+    if (streamingText !== null || detailMutationLocked) return;
+    const entry = draftRedoStackRef.current.at(-1);
+    if (!entry) return;
+
+    setDraftRedoStack((current) => current.slice(0, -1));
+    setDraftUndoStack((current) => [...current, entry].slice(-DRAFT_HISTORY_LIMIT));
+    draftSyncStateRef.current.dirty = true;
+    setDraftText(entry.next);
+    setSaveState('idle');
+    lastDraftHistoryRef.current = null;
+    restoreDraftSelection(entry.nextSelection);
+  }, [detailMutationLocked, restoreDraftSelection, streamingText]);
+  const handleResetDraftToInitial = useCallback(() => {
+    if (streamingText !== null || detailMutationLocked) return;
+    loadDraftBaseline(initialDraftTextRef.current, { focus: true });
+  }, [detailMutationLocked, loadDraftBaseline, streamingText]);
+  const insertIntoDraft = useCallback(
+    (value: string) => {
+      if (!value || streamingText !== null || detailMutationLocked) return;
+      const currentText = draftText;
+      const selection = draftSelectionRef.current;
+      const start = Math.max(0, Math.min(selection?.start ?? currentText.length, currentText.length));
+      const end = Math.max(start, Math.min(selection?.end ?? start, currentText.length));
+      const nextText = `${currentText.slice(0, start)}${value}${currentText.slice(end)}`;
+      const nextCaret = start + value.length;
+
+      draftSelectionRef.current = { start: nextCaret, end: nextCaret };
+      setDraftTextWithHistory(nextText, { start: nextCaret, end: nextCaret }, 'insert');
+
+      window.requestAnimationFrame(() => {
+        draftTextareaRef.current?.focus();
+        draftTextareaRef.current?.setSelectionRange(nextCaret, nextCaret);
+      });
+    },
+    [detailMutationLocked, draftText, setDraftTextWithHistory, streamingText]
+  );
   const selectedEvaluableIds = useMemo(
     () =>
       selectedRows
@@ -1453,22 +2035,57 @@ function WorkspacePageContent() {
   const selectedCount = allWorkspaceSelected ? totalItems : selectedIds.length;
   const canSelectAcrossWorkspace =
     sourceFilter === 'all' && allVisibleSelected && !allWorkspaceSelected && totalItems > selectableVisibleItemIds.length;
-  const visibleStart = totalItems === 0 ? 0 : 1;
-  const visibleEnd = items.length;
+  const visibleStart = totalItems === 0 ? 0 : (workspacePage - 1) * workspacePageSize + 1;
+  const visibleEnd = totalItems === 0 ? 0 : Math.min(totalItems, visibleStart + items.length - 1);
+  const paginationPages = useMemo(
+    () => getPaginationWindow(workspacePage, workspaceTotalPages),
+    [workspacePage, workspaceTotalPages]
+  );
   const canUndo = historyStack.length > 0;
   const canRedo = futureStack.length > 0;
-  const replacePreviewMatches = useMemo(() => {
-    const needle = replaceFindWhat.trim();
+  const canResetDraftToInitial =
+    streamingText === null && !detailMutationLocked && draftText !== initialDraftTextRef.current;
+  const replaceScopeRows = useMemo(() => {
+    const selectedVisibleRows = items.filter((item) => selectedIdSet.has(item.id));
+    return selectedVisibleRows.length > 0
+      ? { kind: 'selected' as const, rows: selectedVisibleRows }
+      : { kind: 'loaded' as const, rows: items };
+  }, [items, selectedIdSet]);
+  const replaceScopeLabel =
+    replaceScopeRows.kind === 'selected' ? 'selected loaded rows' : 'loaded rows';
+  const replacePreview = useMemo(() => {
+    const needle = replaceFindWhat;
     if (!needle) {
-      return 0;
+      return { matches: 0, rows: 0, skippedProtected: 0 };
     }
 
-    const expression = new RegExp(escapeRegExp(needle), replaceMatchCase ? 'g' : 'gi');
-    return items.reduce((totalMatches, item) => {
-      const matches = item.vietnameseText.match(expression);
-      return totalMatches + (matches?.length ?? 0);
-    }, 0);
-  }, [items, replaceFindWhat, replaceMatchCase]);
+    return replaceScopeRows.rows.reduce(
+      (preview, item) => {
+        const result = replaceWorkspaceText({
+          text: item.vietnameseText,
+          findWhat: needle,
+          replaceWith: replaceWithValue,
+          matchCase: replaceMatchCase,
+          includeProtectedSyntax: replaceIncludeProtectedSyntax,
+        });
+        if (result.replacementCount > 0) {
+          preview.rows += 1;
+          preview.matches += result.replacementCount;
+        }
+        preview.skippedProtected += result.skippedProtectedCount;
+        return preview;
+      },
+      { matches: 0, rows: 0, skippedProtected: 0 }
+    );
+  }, [
+    replaceFindWhat,
+    replaceIncludeProtectedSyntax,
+    replaceMatchCase,
+    replaceScopeRows,
+    replaceWithValue,
+  ]);
+  const hasUnsavedReplacements = Object.keys(pendingTextOverrides).length > 0;
+  const showReplaceHistoryControls = canUndo || canRedo || hasUnsavedReplacements;
 
   useEffect(() => {
     allWorkspaceSelectedRef.current = allWorkspaceSelected;
@@ -1481,6 +2098,22 @@ function WorkspacePageContent() {
   useEffect(() => {
     futureStackRef.current = futureStack;
   }, [futureStack]);
+
+  useEffect(() => {
+    draftUndoStackRef.current = draftUndoStack;
+  }, [draftUndoStack]);
+
+  useEffect(() => {
+    draftRedoStackRef.current = draftRedoStack;
+  }, [draftRedoStack]);
+
+  useEffect(() => {
+    setPageJumpValue(String(workspacePage));
+  }, [workspacePage]);
+
+  useEffect(() => {
+    setPageSizeValue(String(workspacePageSize));
+  }, [workspacePageSize]);
 
   useEffect(() => {
     pendingTextOverridesRef.current = pendingTextOverrides;
@@ -1581,7 +2214,9 @@ function WorkspacePageContent() {
   });
   useEffect(() => {
     if (!selectedId) {
+      initialDraftTextRef.current = '';
       draftSyncStateRef.current = { selectedId: null, sourceKey: null, dirty: false };
+      resetDraftHistory();
       return;
     }
 
@@ -1607,8 +2242,7 @@ function WorkspacePageContent() {
     const sourceChanged = syncState.sourceKey !== sourceKey;
 
     if (selectedChanged || (sourceChanged && (!syncState.dirty || draftText.trim().length === 0))) {
-      setDraftText(draftSource);
-      setSaveState('idle');
+      loadDraftBaseline(draftSource);
       draftSyncStateRef.current = {
         selectedId,
         sourceKey,
@@ -1624,7 +2258,7 @@ function WorkspacePageContent() {
         sourceKey,
       };
     }
-  }, [detail, draftText, selectedId]);
+  }, [detail, draftText, loadDraftBaseline, resetDraftHistory, selectedId]);
 
   useEffect(() => {
     listLoadingRef.current = initialListLoading;
@@ -2058,10 +2692,13 @@ function WorkspacePageContent() {
     const activeSelectedId = selectedIdRef.current;
     if (activeSelectedId !== null && nextTextById.has(activeSelectedId)) {
       const nextSelectedText = nextTextById.get(activeSelectedId) as string;
+      initialDraftTextRef.current = nextSelectedText;
       setDraftText(nextSelectedText);
       setSaveState('idle');
+      resetDraftHistory();
+      draftSyncStateRef.current.dirty = false;
     }
-  }, [setDetail, setItems]);
+  }, [resetDraftHistory, setDetail, setItems]);
 
   const pushEditOperation = useCallback((operation: WorkspaceEditOperation) => {
     if (operation.changes.length === 0) {
@@ -2115,8 +2752,10 @@ function WorkspacePageContent() {
   const clearEditorState = () => {
     setDetail(null);
     setSelectedId(null);
+    initialDraftTextRef.current = '';
     setDraftText('');
     setSaveState('idle');
+    resetDraftHistory();
     draftSyncStateRef.current = { selectedId: null, sourceKey: null, dirty: false };
     setDetailRefreshToken((current) => current + 1);
   };
@@ -2125,6 +2764,28 @@ function WorkspacePageContent() {
     setAllWorkspaceSelected(false);
     clearSelectionState();
   }, [clearSelectionState]);
+
+  const goToWorkspacePage = useCallback(
+    (nextPage: number) => {
+      const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
+      clearSelection();
+      setWorkspacePage(safePage);
+    },
+    [clearSelection, setWorkspacePage, workspaceTotalPages]
+  );
+
+  const applyPageJumpValue = useCallback(() => {
+    const parsed = Number(pageJumpValue);
+    goToWorkspacePage(Number.isFinite(parsed) ? parsed : workspacePage);
+  }, [goToWorkspacePage, pageJumpValue, workspacePage]);
+
+  const applyPageSizeValue = useCallback(() => {
+    const parsed = Number(pageSizeValue);
+    const nextPageSize = clampWorkspacePageSize(parsed);
+    clearSelection();
+    setWorkspacePageSize(nextPageSize);
+    setPageSizeValue(String(nextPageSize));
+  }, [clearSelection, pageSizeValue, setWorkspacePageSize]);
 
   const removeItemAndAdvance = (id: string) => {
     const currentIndex = items.findIndex((item) => item.id === id);
@@ -2388,7 +3049,7 @@ function WorkspacePageContent() {
   };
 
   const handleSaveSuggestion = async (): Promise<number | null> => {
-    if (!detail || !selectedId || savingSuggestion) return null;
+    if (!detail || !selectedId || savingSuggestion || detailMutationLocked) return null;
 
     const suggestedText = draftText.trim();
     if (!suggestedText) {
@@ -2422,6 +3083,8 @@ function WorkspacePageContent() {
         ...current.filter((suggestion) => suggestion.id !== savedOption.id),
       ]);
 	      setEditingSuggestionId(null);
+      initialDraftTextRef.current = savedSuggestion.suggestedText;
+      draftSyncStateRef.current.dirty = false;
 	      setDetail((current) =>
         current
           ? {
@@ -2440,6 +3103,7 @@ function WorkspacePageContent() {
           : current
       );
       setSaveState('saved');
+      resetDraftHistory();
       setSuccessMessage(result.created ? 'Suggestion saved.' : 'This suggestion already exists.');
       window.setTimeout(() => {
         setSaveState((current) => (current === 'saved' ? 'idle' : current));
@@ -2455,7 +3119,7 @@ function WorkspacePageContent() {
   };
 
   const handleEvaluateSingleSuggestion = async (suggestionId: number, textToEvaluate: string) => {
-    if (!detail || !selectedId || evaluatingSuggestionId !== null) return;
+    if (!detail || !selectedId || evaluatingSuggestionId !== null || detailMutationLocked) return;
 
     setEvaluatingSuggestionId(suggestionId);
     setErrorMessage(null);
@@ -2521,7 +3185,7 @@ function WorkspacePageContent() {
   };
 
   const handleClearEvaluationScores = async (option?: WorkspaceSuggestion) => {
-    if (!detail?.translationId || clearingEvaluationKey !== null) return;
+    if (!detail?.translationId || clearingEvaluationKey !== null || detailMutationLocked) return;
 
     const optionKey = option ? getWorkspaceOptionKey(option) : undefined;
     const clearKey = optionKey ?? 'all';
@@ -2593,7 +3257,7 @@ function WorkspacePageContent() {
   };
 
   const handleEvaluateActiveOptions = async () => {
-    if (!detail || !selectedId || evaluatingSuggestionId !== null) return;
+    if (!detail || !selectedId || evaluatingSuggestionId !== null || detailMutationLocked) return;
 
     setEvaluatingSuggestionId(-1);
     setErrorMessage(null);
@@ -2631,7 +3295,7 @@ function WorkspacePageContent() {
   };
 
   const handleApproveSuggestion = async (optionOrId: WorkspaceSuggestion | number) => {
-    if (!detail || !selectedId || approvingSuggestionId !== null) return;
+    if (!detail || !selectedId || approvingSuggestionId !== null || detailMutationLocked) return;
 
     const requestedOption =
       typeof optionOrId === 'number'
@@ -2694,7 +3358,7 @@ function WorkspacePageContent() {
   };
 
   const handleDeleteSuggestion = async (suggestionId: number) => {
-    if (!detail || deletingSuggestionId !== null) return;
+    if (!detail || deletingSuggestionId !== null || detailMutationLocked) return;
 
     setConfirmDialog({
       action: 'delete-suggestion',
@@ -2707,7 +3371,7 @@ function WorkspacePageContent() {
   };
 
   const handleUnapprove = async () => {
-    if (!detail || !selectedId || unapproving || normalizeDisplayStatus(detail.displayStatus) !== 'approved') return;
+    if (!detail || !selectedId || unapproving || detailMutationLocked || normalizeDisplayStatus(detail.displayStatus) !== 'approved') return;
     if (!detail.translationId) {
       setErrorMessage('This source row has no target translation to unapprove yet.');
       return;
@@ -2749,7 +3413,7 @@ function WorkspacePageContent() {
   };
 
   const handleDelete = async () => {
-    if (!detail || !selectedId || deleting || processingIdSet.has(selectedId)) return;
+    if (!detail || !selectedId || deleting || detailMutationLocked || processingIdSet.has(selectedId)) return;
     if (!detail.translationId) {
       setErrorMessage('This row only exists in the English source table; there is no Vietnamese target to delete.');
       return;
@@ -2805,56 +3469,6 @@ function WorkspacePageContent() {
     setSuccessMessage(`Selected all ${totalItems} strings in the current workspace scope.`);
   };
 
-  const handleExportStbl = async () => {
-    if (!selectedFileId || exportingStbl) {
-      return;
-    }
-
-    setExportingStbl(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const response = await fetch(`/api/workspace/export?file_id=${encodeURIComponent(selectedFileId)}`, {
-        method: 'GET',
-      });
-
-      if (!response.ok) {
-        const contentType = response.headers.get('content-type') ?? '';
-        if (contentType.toLowerCase().includes('application/json')) {
-          const payload = await readJsonResponse<{ error?: { message?: string } }>(
-            response,
-            '/api/workspace/export'
-          );
-          throw new Error(getErrorMessageFromPayload(payload, 'Failed to export STBL.'));
-        }
-
-        throw new Error('Failed to export STBL.');
-      }
-
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
-      const filename = getFilenameFromContentDisposition(
-        response.headers.get('content-disposition'),
-        `${activeFile?.slug ?? 'translated_strings'}.stbl`
-      );
-
-      const anchor = document.createElement('a');
-      anchor.href = downloadUrl;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.URL.revokeObjectURL(downloadUrl);
-
-      setSuccessMessage(`Exported STBL for ${activeFile?.title ?? 'current workspace file'}.`);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to export STBL.');
-    } finally {
-      setExportingStbl(false);
-    }
-  };
-
   const openFindReplaceModal = useCallback(() => {
     if (listLoadingRef.current) {
       return;
@@ -2869,30 +3483,53 @@ function WorkspacePageContent() {
     setReplaceModalOpen(false);
   }, [replacingAll]);
 
+  const handleClearUnsavedReplacements = useCallback(() => {
+    if (Object.keys(pendingTextOverridesRef.current).length === 0) {
+      return;
+    }
+    setPendingTextOverrides({});
+    setHistoryStack([]);
+    setFutureStack([]);
+    setSaveState('idle');
+    refreshWorkspaceData({ list: true, detail: true, suggestions: false });
+    setSuccessMessage('Cleared local replacement overrides and reloaded workspace rows.');
+  }, [refreshWorkspaceData]);
+
   const handleReplaceAll = () => {
-    const needle = replaceFindWhat.trim();
+    const needle = replaceFindWhat;
     if (!needle) {
       setErrorMessage('Enter text in "Find what" before running Replace All.');
       return;
     }
 
-    const expression = new RegExp(escapeRegExp(needle), replaceMatchCase ? 'g' : 'gi');
     const changes: WorkspaceTextChange[] = [];
+    let skippedProtectedMatches = 0;
 
-    for (const item of itemsRef.current) {
+    for (const item of replaceScopeRows.rows) {
       const currentText = item.vietnameseText;
-      const nextText = currentText.replace(expression, replaceWithValue);
-      if (nextText !== currentText) {
+      const result = replaceWorkspaceText({
+        text: currentText,
+        findWhat: needle,
+        replaceWith: replaceWithValue,
+        matchCase: replaceMatchCase,
+        includeProtectedSyntax: replaceIncludeProtectedSyntax,
+      });
+      skippedProtectedMatches += result.skippedProtectedCount;
+      if (result.text !== currentText) {
         changes.push({
           id: item.id,
           previous: currentText,
-          next: nextText,
+          next: result.text,
         });
       }
     }
 
     if (changes.length === 0) {
-      setErrorMessage('No matches found in the currently loaded rows.');
+      setErrorMessage(
+        skippedProtectedMatches > 0
+          ? 'Only protected syntax matches were found. Enable "Include protected syntax" only if you deliberately need to edit placeholders, tags, URLs, or § literals.'
+          : `No matches found in ${replaceScopeLabel}.`
+      );
       return;
     }
 
@@ -2908,7 +3545,10 @@ function WorkspacePageContent() {
       pushEditOperation(operation);
       applyTextChanges(operation.changes, 'redo');
       setSaveState('idle');
-      setSuccessMessage(`Replaced ${changes.length} row${changes.length === 1 ? '' : 's'} in the loaded workspace.`);
+      setSuccessMessage(
+        `Replaced ${replacePreview.matches} match${replacePreview.matches === 1 ? '' : 'es'} in ${changes.length} ${replaceScopeLabel}.` +
+          (skippedProtectedMatches > 0 ? ` Skipped ${skippedProtectedMatches} protected match${skippedProtectedMatches === 1 ? '' : 'es'}.` : '')
+      );
       setReplaceModalOpen(false);
     } finally {
       setReplacingAll(false);
@@ -2978,7 +3618,7 @@ function WorkspacePageContent() {
   };
 
   const handleRunSingleAiEvaluation = async () => {
-    if (!detail || !selectedId || singleEvaluating || isDetailProcessing) return;
+    if (!detail || !selectedId || singleEvaluating || detailMutationLocked) return;
 
     const originalSelectedId = selectedId;
     markProcessing([originalSelectedId]);
@@ -2994,10 +3634,12 @@ function WorkspacePageContent() {
       const response = await fetch(
         `/api/workspace/strings/${encodeURIComponent(selectedId)}/generate-ai-suggestion${generationQuery ? `?${generationQuery}` : ''}`,
         {
-        method: 'POST',
-        headers: {
-          'x-editor-id': EDITOR_ID,
-        },
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-editor-id': EDITOR_ID,
+          },
+          body: JSON.stringify({ mode: 'stream' }),
         }
       );
       const payload = await readJsonResponse<WorkspaceSuggestionCreateResponse>(
@@ -3051,10 +3693,14 @@ function WorkspacePageContent() {
       );
       trackTranslationIds([translationId]);
       resumeQueuePolling();
+      if (payload.data.stream && payload.data.streamUrl) {
+        startAiStream(payload.data.streamUrl);
+      }
+
       setSuccessMessage(
         payload.data.created
-          ? `Queued an AI suggestion for ${detail.stringKey || detail.instanceId}.`
-          : 'This AI suggestion is already queued for the current string.'
+          ? `Initiated AI suggestion for ${detail.stringKey || detail.instanceId}.`
+          : 'This AI suggestion is already in progress or exists.'
       );
     } catch (error) {
       clearProcessing([originalSelectedId]);
@@ -3211,7 +3857,7 @@ function WorkspacePageContent() {
   };
 
   const handleApplyTranslationMemory = async (text: string, sourceLabel: string) => {
-    if (!detail) return;
+    if (!detail || detailMutationLocked) return;
 
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -3517,6 +4163,7 @@ function WorkspacePageContent() {
         !!target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       const inFindReplaceModal = Boolean(target?.closest('[data-find-replace-modal="true"]'));
+      const inDraftTextarea = target === draftTextareaRef.current;
 
       if (key === 'escape' && replaceModalOpen && !replacingAll) {
         event.preventDefault();
@@ -3596,6 +4243,19 @@ function WorkspacePageContent() {
         return;
       }
 
+      if (isEditableTarget) {
+        if (inDraftTextarea && key === 'z' && !event.shiftKey) {
+          event.preventDefault();
+          handleDraftUndo();
+          return;
+        }
+        if (inDraftTextarea && (key === 'y' || (key === 'z' && event.shiftKey))) {
+          event.preventDefault();
+          handleDraftRedo();
+        }
+        return;
+      }
+
       if (key === 'z' && !event.shiftKey) {
         event.preventDefault();
         handleUndo();
@@ -3615,6 +4275,8 @@ function WorkspacePageContent() {
   }, [
     clearSelection,
     closeFindReplaceModal,
+    handleDraftRedo,
+    handleDraftUndo,
     handleRedo,
     handleUndo,
     openFindReplaceModal,
@@ -3700,11 +4362,6 @@ function WorkspacePageContent() {
     totalItems,
     workspaceScreenState,
   ]);
-  const handleWorkspaceListEndReached = useCallback(() => {
-    if (hasMore) {
-      void loadMore();
-    }
-  }, [hasMore, loadMore]);
   const computeWorkspaceItemKey = useCallback((_: number, item: WorkspaceListItemHook) => item.id, []);
   const renderWorkspaceListItem = useCallback(
     (index: number, item: WorkspaceListItemHook) => {
@@ -3754,27 +4411,28 @@ function WorkspacePageContent() {
   const sourceMissing = detail?.sourceLifecycle === 'missing' || Boolean(detail?.sourceChangeSummary?.missing);
 
   return (
-    <div className="min-h-screen bg-background px-4 py-4 text-foreground md:px-6">
-      <div className="mx-auto flex max-w-[1800px] flex-col gap-4">
-        <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-2xl shadow-black/20">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">
+      <div className="mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-3">
+        <div className="shrink-0 rounded-2xl border border-border bg-card px-5 py-3 shadow-2xl shadow-black/20">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-muted-foreground">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                 <CheckSquare className="h-4 w-4 text-blue-700" />
                 Translator Workspace
               </div>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">Sims 4 Localization Workspace</h1>
-              <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+              <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground">Sims 4 Localization Workspace</h1>
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
                 Review AI drafts, apply terminology rules, and approve strings for export-ready STBL generation.
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 md:flex-row">
+            <div className="flex flex-wrap items-center justify-end gap-3">
               <WorkspaceScopeSelect
                 value={workspaceKind}
                 options={workspaceKindOptions}
                 placeholder="Select workspace kind"
                 leadingIcon={<BookOpen className="h-4 w-4" />}
+                  className="min-w-[220px] lg:min-w-[300px]"
                 onChange={(nextValue) => {
                   if (!nextValue) return;
                   clearSelection();
@@ -3793,6 +4451,7 @@ function WorkspacePageContent() {
                   placeholder={optionsLoading ? 'Loading packs...' : 'Select packs'}
                   leadingIcon={<Gamepad2 className="h-4 w-4" />}
                   disabled={optionsLoading || vanillaPackOptions.length === 0}
+                  className="min-w-[260px] lg:min-w-[330px]"
                   onChange={(nextValues) => {
                     clearSelection();
                     setHistoryStack([]);
@@ -3803,13 +4462,14 @@ function WorkspacePageContent() {
                   }}
                 />
               ) : (
-                <>
+                <div className="flex items-center gap-2">
                   <WorkspaceScopeSelect
                     value={selectedProjectId}
                     options={modProjectOptions}
                     placeholder={optionsLoading ? 'Loading projects...' : 'Select project'}
                     leadingIcon={<Puzzle className="h-4 w-4" />}
                     disabled={optionsLoading || modProjectOptions.length === 0}
+                    className="min-w-[220px]"
                     onChange={(nextValue) => {
                       clearSelection();
                       setHistoryStack([]);
@@ -3826,6 +4486,7 @@ function WorkspacePageContent() {
                     placeholder="Select file"
                     leadingIcon={<FolderOpen className="h-4 w-4" />}
                     disabled={optionsLoading || modFileOptions.length === 0}
+                    className="min-w-[200px]"
                     onChange={(nextValue) => {
                       clearSelection();
                       setHistoryStack([]);
@@ -3835,54 +4496,93 @@ function WorkspacePageContent() {
                       setSelectedFileId(nextValue);
                     }}
                   />
-                </>
+                </div>
               )}
+            </div>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={!canUndo}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold text-foreground transition hover:-translate-y-0.5 hover:border-border hover:bg-card disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Undo (Ctrl+Z)"
-                >
-                  <Undo2 className="h-4 w-4" />
-                  Undo
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleRedo}
-                  disabled={!canRedo}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 py-3 text-sm font-bold text-foreground transition hover:-translate-y-0.5 hover:border-border hover:bg-card disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
-                >
-                  <Redo2 className="h-4 w-4" />
-                  Redo
-                </button>
-
-                <button
-                  type="button"
-                  onClick={openFindReplaceModal}
-                  disabled={initialListLoading || items.length === 0}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/12 px-3 py-3 text-sm font-bold text-blue-700 transition hover:-translate-y-0.5 hover:bg-blue-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Find & Replace (Ctrl+H or Ctrl+F)"
-                >
-                  <Search className="h-4 w-4" />
-                  Find & Replace
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void handleExportStbl()}
-                  disabled={!selectedFileId || exportingStbl || initialListLoading}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-4 py-3 text-sm font-bold text-emerald-700 transition hover:-translate-y-0.5 hover:bg-emerald-500/18 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Download approved translations as an STBL file"
-                >
-                  {exportingStbl ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  {exportingStbl ? 'Exporting STBL...' : 'Export STBL'}
-                </button>
+          <div className="mt-4 flex flex-col gap-3 border-t border-border/50 pt-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1 rounded-2xl border border-border bg-card/30 p-1 backdrop-blur-sm">
+                <WorkspaceScopeSelect
+                  key={`aiScore-${aiScoreFilter}`}
+                  value={aiScoreFilter}
+                  options={aiScoreFilterOptions.map((f) => ({
+                    id: f,
+                    label: getAiScoreFilterLabel(f),
+                    icon: <Sparkles className="h-4 w-4" />,
+                  }))}
+                  placeholder="AI Score"
+                  leadingIcon={<Sparkles className="h-4 w-4" />}
+                  className="h-9 border-none bg-transparent shadow-none"
+                  compact
+                  onChange={(nextValue) => {
+                    clearSelection();
+                    setAiScoreFilter(nextValue as WorkspaceAiScoreFilter);
+                  }}
+                />
+                <div className="h-4 w-px bg-border/50" />
+                <WorkspaceScopeSelect
+                  key={`content-${contentFilter}`}
+                  value={contentFilter}
+                  options={[
+                    { id: 'all', label: 'All Rows', icon: <CheckCircle2 className="h-4 w-4" /> },
+                    { id: 'empty', label: 'Empty Rows', icon: <X className="h-4 w-4" /> },
+                    { id: 'has_content', label: 'Translated Rows', icon: <FileText className="h-4 w-4" /> },
+                  ]}
+                  placeholder="Content Filter"
+                  leadingIcon={<FileText className="h-4 w-4" />}
+                  className="h-9 border-none bg-transparent shadow-none"
+                  compact
+                  onChange={(nextValue) => {
+                    clearSelection();
+                    setContentFilter(nextValue as WorkspaceContentFilter);
+                  }}
+                />
               </div>
+
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={openFindReplaceModal}
+                disabled={initialListLoading || items.length === 0}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                title="Find & Replace (Ctrl+H or Ctrl+F)"
+              >
+                <Search className="h-4 w-4" />
+                Find & Replace
+              </button>
+
+              {showReplaceHistoryControls ? (
+                <div
+                  className="flex items-center gap-1 rounded-xl border border-border bg-card/30 p-1"
+                  aria-label="Find and Replace history controls"
+                >
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    disabled={!canUndo}
+                    className="flex h-8 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
+                    title="Undo the last Find & Replace change"
+                    aria-label="Undo Find and Replace change"
+                  >
+                    <Undo2 className="h-4 w-4" />
+                  </button>
+                  <div className="h-4 w-px bg-border/50" />
+                  <button
+                    type="button"
+                    onClick={handleRedo}
+                    disabled={!canRedo}
+                    className="flex h-8 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
+                    title="Redo the last Find & Replace change"
+                    aria-label="Redo Find and Replace change"
+                  >
+                    <Redo2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -3892,11 +4592,18 @@ function WorkspacePageContent() {
           findWhat={replaceFindWhat}
           replaceWith={replaceWithValue}
           matchCase={replaceMatchCase}
+          includeProtectedSyntax={replaceIncludeProtectedSyntax}
           replacing={replacingAll}
-          previewMatches={replacePreviewMatches}
+          previewMatches={replacePreview.matches}
+          previewRows={replacePreview.rows}
+          skippedProtectedMatches={replacePreview.skippedProtected}
+          scopeLabel={replaceScopeLabel}
+          hasUnsavedReplacements={hasUnsavedReplacements}
           onFindWhatChange={setReplaceFindWhat}
           onReplaceWithChange={setReplaceWithValue}
           onMatchCaseChange={setReplaceMatchCase}
+          onIncludeProtectedSyntaxChange={setReplaceIncludeProtectedSyntax}
+          onClearUnsavedReplacements={handleClearUnsavedReplacements}
           onClose={closeFindReplaceModal}
           onReplaceAll={handleReplaceAll}
         />
@@ -4107,84 +4814,68 @@ function WorkspacePageContent() {
         ) : null}
 
         {workspaceScreenState === 'ready' ? (
-        <div className="flex flex-col gap-4 xl:flex-row">
-          <section className="flex h-[calc(100vh-10rem)] min-h-[560px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/20 xl:w-[420px] xl:min-w-[420px]">
-            <div className="border-b border-border px-4 py-4">
-              <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
+          <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/20 xl:w-[420px] xl:min-w-[420px]">
+            <div className="border-b border-border px-3 py-2.5">
+              <div className="flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">String List</div>
-                    <div className="mt-1 text-sm font-semibold text-foreground">{activeScopeLabel}</div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <label className="flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={allVisibleSelected}
-                        onChange={toggleSelectAllVisible}
-                        className="h-3.5 w-3.5 rounded border-border bg-card text-blue-700 focus:ring-blue-400"
-                      />
-                      Select All
-                    </label>
-                    <div className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">
-                      {items.length} visible / {totalItems} total
+                  <label className="flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleSelectAllVisible}
+                      className="h-3.5 w-3.5 rounded border-border bg-card text-blue-700 focus:ring-blue-400"
+                    />
+                    Select page
+                  </label>
+                  {workspaceRefreshing ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-700">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      Refreshing
                     </div>
-                    {workspaceRefreshing ? (
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-700">
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                        Refreshing
-                      </div>
-                    ) : null}
-                  </div>
+                  ) : null}
                 </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {quickFilterOptions.map((status) => {
-                      const active = statusFilter === status;
-                      return (
-                        <button
-                          key={status}
-                          type="button"
-                          onClick={() => {
-                            setAllWorkspaceSelected(false);
-                            setSelectedIds([]);
-                            setStatusFilter(status);
-                          }}
-                          className={cn(
-                            'rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition',
-                            active
-                              ? 'border-blue-500/40 bg-blue-500/15 text-blue-700 shadow-[0_0_0_1px_rgba(59,130,246,0.12)]'
-                              : 'border-border bg-background text-muted-foreground hover:border-border hover:text-foreground'
-                          )}
-                        >
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.16em] text-muted-foreground">
+                      Status
+                    </span>
+                    <select
+                      value={statusFilter}
+                      onChange={(event) => {
+                        setAllWorkspaceSelected(false);
+                        setSelectedIds([]);
+                        setStatusFilter(event.target.value as WorkspaceFilter);
+                      }}
+                      className="h-9 w-full rounded-lg border border-border bg-background px-2 text-xs font-bold text-foreground outline-none transition focus:border-blue-400"
+                    >
+                      {quickFilterOptions.map((status) => (
+                        <option key={status} value={status}>
                           {getStatusLabel(status)}
-                        </button>
-                      );
-                    })}
-                    <span className="hidden h-5 w-px bg-border sm:inline-block" aria-hidden="true" />
-                    {sourceFilterOptions.map((sourceOption) => {
-                      const active = sourceFilter === sourceOption;
-                      return (
-                        <button
-                          key={sourceOption}
-                          type="button"
-                          onClick={() => {
-                            setAllWorkspaceSelected(false);
-                            setSelectedIds([]);
-                            setSourceFilter(sourceOption);
-                          }}
-                          className={cn(
-                            'rounded-full border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition',
-                            active
-                              ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-800 shadow-[0_0_0_1px_rgba(6,182,212,0.12)]'
-                              : 'border-border bg-background text-muted-foreground hover:border-border hover:text-foreground'
-                          )}
-                        >
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.16em] text-muted-foreground">
+                      Source
+                    </span>
+                    <select
+                      value={sourceFilter}
+                      onChange={(event) => {
+                        setAllWorkspaceSelected(false);
+                        setSelectedIds([]);
+                        setSourceFilter(event.target.value as WorkspaceSourceFilter);
+                      }}
+                      className="h-9 w-full rounded-lg border border-border bg-background px-2 text-xs font-bold text-foreground outline-none transition focus:border-blue-400"
+                    >
+                      {sourceFilterOptions.map((sourceOption) => (
+                        <option key={sourceOption} value={sourceOption}>
                           {getSourceFilterLabel(sourceOption)}
-                        </button>
-                      );
-                    })}
-                  </div>
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -4200,26 +4891,26 @@ function WorkspacePageContent() {
                   />
                 </div>
                 {canSelectAcrossWorkspace ? (
-                  <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-700">
-                    All {selectableVisibleItemIds.length} items on this page are selected.
+                  <div className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-950 shadow-sm">
+                    All {selectableVisibleItemIds.length} rows on this page are selected.
                     <button
                       type="button"
                       onClick={selectAllAcrossWorkspace}
-                      className="ml-2 inline-flex items-center rounded-md border border-blue-300/40 bg-blue-400/20 px-2 py-1 font-semibold text-blue-50 transition hover:bg-blue-400/30"
+                      className="ml-2 inline-flex items-center rounded-md border border-blue-600 bg-blue-600 px-2.5 py-1 font-bold text-white transition hover:bg-blue-700"
                     >
-                      Select all {totalItems} items in Workspace
+                      Select all {totalItems} rows in current filters
                     </button>
                   </div>
                 ) : null}
                 {allWorkspaceSelected ? (
-                  <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-700">
-                    All {totalItems} items in this workspace scope are selected.
+                  <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
+                    All {totalItems} rows in the current filtered workspace are selected.
                   </div>
                 ) : null}
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 select-none">
+            <div className="order-3 min-h-0 flex-1 overflow-y-auto px-3 py-3 select-none">
               {initialListLoading ? (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -4235,7 +4926,6 @@ function WorkspacePageContent() {
                   className="h-full"
                   data={visibleItems}
                   computeItemKey={computeWorkspaceItemKey}
-                  endReached={handleWorkspaceListEndReached}
                   increaseViewportBy={WORKSPACE_LIST_INCREASE_VIEWPORT_BY}
                   overscan={WORKSPACE_LIST_OVERSCAN}
                   itemContent={renderWorkspaceListItem}
@@ -4247,21 +4937,21 @@ function WorkspacePageContent() {
               {showBulkBar ? (
                 <motion.div
                   key="bulk-bar"
-                  initial={{ opacity: 0, y: 24, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 24, scale: 0.98 }}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 12 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-                  className="pointer-events-none fixed bottom-8 left-1/2 z-[60] w-max max-w-[95vw] -translate-x-1/2 px-2 md:max-w-4xl"
+                  className="order-2 sticky top-0 z-10 shrink-0 border-y border-border bg-card/95 px-3 py-3 shadow-sm"
                 >
                   <motion.div
-                    className="pointer-events-auto rounded-2xl border border-border bg-card/95 px-5 py-4 shadow-2xl shadow-black/40 backdrop-blur-xl"
+                    className="rounded-xl border border-border bg-background/90 px-3 py-3"
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 8 }}
                     transition={{ duration: 0.18 }}
                   >
                     <motion.div className="w-full">
-                      <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
                         <motion.div
                           key={`selected-count-${selectedCount}-${allWorkspaceSelected ? 'workspace' : 'page'}`}
                           initial={{ opacity: 0.6, scale: 0.92 }}
@@ -4273,7 +4963,7 @@ function WorkspacePageContent() {
                           {allWorkspaceSelected ? `All ${selectedCount} selected` : `${selectedCount} selected`}
                         </motion.div>
                         <motion.div
-                          className="flex flex-wrap items-center justify-end gap-4"
+                          className="flex flex-wrap items-center justify-end gap-2"
                           initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: 8 }}
@@ -4327,7 +5017,7 @@ function WorkspacePageContent() {
                             layout
 		                            type="button"
 		                            onClick={() => void handleBatchAiTranslate()}
-		                            disabled={bulkBatchTranslating || selectedBatchTranslatableIds.length === 0}
+		                            disabled={allWorkspaceSelected || bulkBatchTranslating || selectedBatchTranslatableIds.length === 0}
 		                            className={cn(compactActionButtonBase, actionButtonVariants.ai, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
 		                            title="Batch AI Translate"
 		                          >
@@ -4353,15 +5043,107 @@ function WorkspacePageContent() {
               ) : null}
             </AnimatePresence>
 
-            <div className="shrink-0 border-t border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-              <div className="flex flex-wrap items-center gap-4">
+            <div className="order-4 shrink-0 border-t border-border bg-card px-3 py-2 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs text-muted-foreground">
                   Showing <span className="font-semibold text-foreground">{visibleStart}</span> to{' '}
                   <span className="font-semibold text-foreground">{visibleEnd}</span> of{' '}
                   <span className="font-semibold text-foreground">{totalItems}</span> results
-                  <span className="ml-2 rounded-full border border-border bg-background px-2 py-1 font-semibold text-foreground">
-                    {hasMore ? 'Scroll to load more' : 'All matching rows loaded'}
-                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(1)}
+                    disabled={workspacePage <= 1 || workspaceRefreshing}
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Go to first page"
+                    title="First page"
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(workspacePage - 1)}
+                    disabled={workspacePage <= 1 || workspaceRefreshing}
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Go to previous page"
+                    title="Previous page"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  {paginationPages.map((pageNumber) => (
+                    <button
+                      key={pageNumber}
+                      type="button"
+                      onClick={() => goToWorkspacePage(pageNumber)}
+                      disabled={workspaceRefreshing}
+                      className={cn(
+                        'inline-flex size-9 items-center justify-center rounded-lg border text-xs font-black tabular-nums transition disabled:cursor-not-allowed disabled:opacity-45',
+                        pageNumber === workspacePage
+                          ? 'border-blue-400 bg-blue-500 text-white'
+                          : 'border-border bg-background text-foreground hover:border-blue-300'
+                      )}
+                    >
+                      {pageNumber}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(workspacePage + 1)}
+                    disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Go to next page"
+                    title="Next page"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(workspaceTotalPages)}
+                    disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Go to last page"
+                    title="Last page"
+                  >
+                    <ChevronsRight className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <label className="flex items-center gap-2 font-semibold text-muted-foreground">
+                    Go to
+                    <input
+                      type="number"
+                      min={1}
+                      max={workspaceTotalPages}
+                      value={pageJumpValue}
+                      onChange={(event) => setPageJumpValue(event.target.value)}
+                      onBlur={applyPageJumpValue}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.currentTarget.blur();
+                        }
+                      }}
+                      className="h-9 w-16 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
+                    />
+                  </label>
+                  <span className="text-muted-foreground">of {workspaceTotalPages}</span>
+                  <label className="flex items-center gap-2 font-semibold text-muted-foreground">
+                    Rows
+                    <input
+                      type="number"
+                      min={WORKSPACE_MIN_PAGE_SIZE}
+                      max={WORKSPACE_MAX_PAGE_SIZE}
+                      value={pageSizeValue}
+                      onChange={(event) => setPageSizeValue(event.target.value)}
+                      onBlur={applyPageSizeValue}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.currentTarget.blur();
+                        }
+                      }}
+                      className="h-9 w-20 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
+                    />
+                  </label>
                 </div>
               </div>
             </div>
@@ -4420,7 +5202,7 @@ function WorkspacePageContent() {
                   <div className="space-y-2">
                     <h3 className="text-xl font-bold text-foreground">No String Selected</h3>
                     <p className="max-w-sm leading-relaxed">
-                      👈 Select a string from the list to start translating.
+                      Select a string from the list to start translating.
                     </p>
                   </div>
                 </div>
@@ -4513,14 +5295,14 @@ function WorkspacePageContent() {
                       Matched Glossary
                     </div>
                     <div className="mt-4 space-y-3">
-                      {detail.glossaryMatches.length === 0 ? (
+                      {activeGlossaryMatches.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
                           No locked glossary terms matched this string.
                         </div>
                       ) : (
-                        detail.glossaryMatches.map((entry) => (
+                        activeGlossaryMatches.map((entry) => (
                           <div
-                            key={entry.id}
+                            key={`${entry.id ?? 'semantic'}-${entry.englishTerm}-${entry.vietnameseTerm}`}
                             className="rounded-xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-lg hover:shadow-black/20"
                           >
                             <div className="flex items-center justify-between gap-3">
@@ -4568,7 +5350,7 @@ function WorkspacePageContent() {
             </div>
           </section>
 
-          <section className="flex h-[calc(100vh-10rem)] min-h-[560px] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/20">
+          <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/20">
             <div className="border-b border-border px-5 py-4">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
@@ -4583,23 +5365,20 @@ function WorkspacePageContent() {
                       >
                         {getDisplayStatusMeta(detail.displayStatus).label}
                       </span>
-                      {detailQueueItem?.state === 'queued' ? (
-                        <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-800">
-                          <Clock3 className="h-3.5 w-3.5" />
-                          {detailQueueItem.taskKind === 'evaluation'
-                            ? 'Evaluation Queued'
-                            : detailQueueItem.taskKind === 'batch_translate'
-                              ? 'Translation Queued'
-                              : 'Queued'}
-                        </span>
-                      ) : detailQueueItem?.state === 'generating' || isDetailProcessing ? (
+                      {streamingText !== null && detailQueueItem?.taskKind === 'generation' ? (
                         <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          {detailQueueItem?.taskKind === 'evaluation'
-                            ? 'Evaluating'
-                            : detailQueueItem?.taskKind === 'batch_translate'
-                              ? 'Translating'
-                              : 'Generating'}
+                          Generating...
+                        </span>
+                      ) : detailQueueItem?.state === 'queued' ? (
+                        <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-800">
+                          <Clock3 className="h-3.5 w-3.5" />
+                          {detailQueueLabel ?? 'Queued'}
+                        </span>
+                      ) : detailQueueItem?.state === 'generating' ? (
+                        <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          {detailQueueLabel ?? 'Generating'}
                         </span>
                       ) : detailQueueItem?.state === 'failed' ? (
                         <span
@@ -4616,7 +5395,7 @@ function WorkspacePageContent() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-4 text-sm text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
                   {isDetailProcessing ? (
                     <motion.span
                       className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-blue-700"
@@ -4645,38 +5424,29 @@ function WorkspacePageContent() {
                       Save failed
                     </span>
                   ) : null}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
 	                    type="button"
 	                    onClick={() => void handleEvaluateActiveOptions()}
-	                    disabled={!detail || evaluatingSuggestionId !== null || (!detail.translationId && !draftText.trim())}
+	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
 	                    className={cn(actionButtonBase, actionButtonVariants.secondary)}
 	                    title="Evaluate all Vietnamese options for this row"
 	                  >
-                    {evaluatingSuggestionId === -1 ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                    {evaluatingSuggestionId === -1 ? 'Queueing...' : 'Evaluate Options'}
+                    {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    {evaluatingSuggestionId === -1 ? 'Queueing...' : evaluateOptionsLabel}
                   </button>
                   <button
 	                    type="button"
 	                    onClick={() => void handleRunSingleAiEvaluation()}
-	                    disabled={!detail || singleEvaluating || isDetailProcessing}
+	                    disabled={!detail || singleEvaluating || detailMutationLocked}
 	                    className={cn(actionButtonBase, actionButtonVariants.ai)}
 	                    title="Generate an AI suggestion for this string"
 	                  >
-                    {singleEvaluating || isDetailProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                    {detailQueueItem?.state === 'queued'
-                      ? detailQueueItem.taskKind === 'evaluation'
-                        ? 'Evaluation Queued'
-                        : detailQueueItem.taskKind === 'batch_translate'
-                          ? 'Translation Queued'
-                          : 'Queued'
-                      : detailQueueItem?.state === 'generating' || isDetailProcessing
-                        ? detailQueueItem?.taskKind === 'evaluation'
-                          ? 'Evaluating...'
-                          : detailQueueItem?.taskKind === 'batch_translate'
-                            ? 'Translating...'
-                            : 'Generating...'
-                        : 'Generate AI Suggestion'}
+                    {singleEvaluating || detailGenerationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                    {generateAiLabel}
                   </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                   {editingSuggestionId !== null ? (
                     <button
                       type="button"
@@ -4687,6 +5457,7 @@ function WorkspacePageContent() {
                       }
                       disabled={
                         !detail ||
+                        detailMutationLocked ||
                         approvingSuggestionId !== null ||
                         deletingSuggestionId !== null ||
                         (editingOptionIsApproved && unapproving)
@@ -4707,10 +5478,12 @@ function WorkspacePageContent() {
                       {editingOptionIsApproved ? 'Unapprove Selected' : 'Approve Selected'}
                     </button>
                   ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
 	                    type="button"
 	                    onClick={() => void handleDelete()}
-	                    disabled={!detail || deleting}
+	                    disabled={!detail || deleting || detailMutationLocked}
 	                    className={cn(actionButtonBase, actionButtonVariants.destructive)}
 	                    title="Delete this string"
 	                  >
@@ -4721,7 +5494,7 @@ function WorkspacePageContent() {
                     <button
 	                      type="button"
 	                      onClick={() => void handleUnapprove()}
-	                      disabled={!detail || unapproving}
+	                      disabled={!detail || unapproving || detailMutationLocked}
 	                      className={cn(actionButtonBase, actionButtonVariants.warning)}
 	                      title="Unapprove this string"
 	                    >
@@ -4729,21 +5502,27 @@ function WorkspacePageContent() {
                       Unapprove
                     </button>
                   ) : null}
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-5">
               {!detail ? (
-                <div className="flex h-full flex-col items-center justify-center gap-5 text-center text-sm text-muted-foreground">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-border bg-card shadow-inner shadow-black/30">
-                    <ArrowLeft className="h-10 w-10 text-muted-foreground" />
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-xl font-bold text-foreground">No String Selected</h3>
-                    <p className="max-w-sm leading-relaxed">
-                      👈 Select a string from the list to start translating.
-                    </p>
+                <div className="flex h-full flex-col items-center justify-center text-center select-none">
+                  <div className="space-y-6">
+                    <div className="relative mx-auto flex h-32 w-32 items-center justify-center">
+                      <div className="absolute inset-0 animate-pulse rounded-full bg-blue-500/10 blur-3xl" />
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-[2rem] border border-border bg-card/50 shadow-2xl backdrop-blur-xl">
+                        <ArrowLeft className="h-10 w-10 text-blue-700/50" />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <h3 className="text-2xl font-black tracking-tight text-foreground">Ready to Translate</h3>
+                      <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+                        Select a string from the panel on the left to begin AI-assisted localization.
+                      </p>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -4755,33 +5534,31 @@ function WorkspacePageContent() {
                     </div>
                   ) : null}
 
-                  <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm shadow-blue-900/10">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-800">Source Text</div>
-                        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-2.5 py-1 font-mono text-slate-700">
-                            {detail.instanceId}
-                          </span>
-                          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white/80 px-2.5 py-1 font-mono text-slate-700">
-                            {formatPackLabel(detail.dlcTag)}
-                          </span>
-                        </div>
+                  <div className="sticky top-0 z-20 rounded-xl border border-border bg-card/95 p-4 shadow-lg shadow-black/10 backdrop-blur-xl">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Source Text</div>
+                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs text-muted-foreground">
+                          {detail.instanceId}
+                        </span>
+                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs text-muted-foreground">
+                          {detail.sourceLabel ?? formatPackLabel(detail.dlcTag)}
+                        </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCopySourceText(detail.sourceText ?? '')}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-all duration-200 hover:border-blue-400/50 hover:text-blue-700"
+                        className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:border-blue-400/50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label="Copy source text"
                         title="Copy Source Text"
                       >
-                        <Clipboard className="h-4 w-4" />
+                        <Copy className="h-4 w-4" />
                       </button>
                     </div>
 
                     {sourceDiff ? (
                       <div className="mt-4 space-y-4">
-                        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800">
                           <div className="flex items-start gap-2">
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                             <div>
@@ -4794,35 +5571,35 @@ function WorkspacePageContent() {
                         </div>
 
                         <div className="grid gap-3 xl:grid-cols-2">
-                          <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4">
+                          <div className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4">
                             <div className="mb-2 text-[0.68rem] font-black uppercase tracking-[0.22em] text-rose-700">
                               Previous source
                             </div>
                             <div className="whitespace-pre-wrap text-base font-semibold leading-7 text-slate-900">
-                              {renderDiffText(sourceDiff.previous, detail.glossaryMatches)}
+                              {renderDiffText(sourceDiff.previous, activeGlossaryMatches, insertIntoDraft)}
                             </div>
                           </div>
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                          <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-4">
                             <div className="mb-2 text-[0.68rem] font-black uppercase tracking-[0.22em] text-emerald-700">
                               Current source
                             </div>
                             <div className="whitespace-pre-wrap text-base font-semibold leading-7 text-slate-950">
-                              {renderDiffText(sourceDiff.current, detail.glossaryMatches)}
+                              {renderDiffText(sourceDiff.current, activeGlossaryMatches, insertIntoDraft)}
                             </div>
                           </div>
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-4">
-                        <div className="whitespace-pre-wrap text-[1.08rem] font-semibold leading-8 text-slate-950">
-                          {renderSourceText(detail.sourceText ?? '', detail.glossaryMatches)}
+                      <div className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-border bg-card/40 px-4 py-3">
+                        <div className="whitespace-pre-wrap text-[1rem] font-semibold leading-7 text-foreground">
+                          {renderSourceText(detail.sourceText ?? '', activeGlossaryMatches, insertIntoDraft)}
                         </div>
                       </div>
                     )}
 
                     {sourceMissing ? (
-                      <div className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-900">
-                        <div className="font-bold">Source missing from latest upload</div>
+                      <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700">
+                        <div className="font-bold text-rose-800">Source missing from latest upload</div>
                         <div className="mt-1">
                           This row is retained for history and review, but it is excluded from default export until the source appears again.
                         </div>
@@ -4866,54 +5643,96 @@ function WorkspacePageContent() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl border border-border bg-card/90 p-4">
+                  <div className="rounded-2xl border border-border bg-card/90 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Drafting Area</div>
-                      {saveState === 'saving' ? (
-                        <span className="inline-flex items-center gap-2 text-xs text-blue-700">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Saving suggestion...
-                        </span>
-                      ) : null}
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {saveState === 'saving' ? (
+                          <span className="inline-flex items-center gap-2 text-xs text-blue-700">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Saving suggestion...
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={handleDraftUndo}
+                          disabled={detailMutationLocked || streamingText !== null || draftUndoStack.length === 0}
+                          className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                          title="Undo draft edit (Ctrl+Z)"
+                          aria-label="Undo draft edit"
+                        >
+                          <Undo2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDraftRedo}
+                          disabled={detailMutationLocked || streamingText !== null || draftRedoStack.length === 0}
+                          className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                          title="Redo draft edit (Ctrl+Y or Ctrl+Shift+Z)"
+                          aria-label="Redo draft edit"
+                        >
+                          <Redo2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetDraftToInitial}
+                          disabled={!canResetDraftToInitial}
+                          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                          title="Restore the draft to the text first loaded for this row or edited option"
+                        >
+                          <RefreshCcw className="h-4 w-4" />
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraftTextWithHistory('', { start: 0, end: 0 }, 'clear');
+                            setEditingSuggestionId(null);
+                          }}
+                          disabled={savingSuggestion || detailMutationLocked || draftText.trim().length === 0}
+                          className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          Clear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveSuggestion()}
+                          disabled={savingSuggestion || detailMutationLocked || draftText.trim().length === 0}
+                          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/90 px-3 text-xs font-bold text-white shadow-sm shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {savingSuggestion ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                          {savingSuggestion ? 'Saving' : 'Save'}
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="mt-4">
+                    <div className="mt-3">
                       <textarea
-                        value={draftText}
+                        ref={draftTextareaRef}
+                        value={streamingText !== null ? streamingText : draftText}
                         onChange={(event) => {
-                          draftSyncStateRef.current.dirty = true;
-                          setDraftText(event.target.value);
-                          setSaveState('idle');
+                          if (streamingText !== null) return;
+                          const selection = {
+                            start: event.currentTarget.selectionStart,
+                            end: event.currentTarget.selectionEnd,
+                          };
+                          rememberDraftSelection(event.currentTarget);
+                          const inputType = (event.nativeEvent as InputEvent).inputType ?? '';
+                          setDraftTextWithHistory(
+                            event.target.value,
+                            selection,
+                            inputType.includes('insertFromPaste') ? 'paste' : 'typing'
+                          );
                         }}
+                        onClick={(event) => rememberDraftSelection(event.currentTarget)}
+                        onFocus={(event) => rememberDraftSelection(event.currentTarget)}
+                        onKeyUp={(event) => rememberDraftSelection(event.currentTarget)}
+                        onSelect={(event) => rememberDraftSelection(event.currentTarget)}
                         spellCheck={false}
-                        disabled={savingSuggestion}
-                        placeholder="Draft a new translation suggestion here..."
-                        className="min-h-[220px] w-full rounded-2xl border border-border bg-card px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={savingSuggestion || detailMutationLocked}
+                        placeholder={streamingText !== null ? 'AI is generating...' : 'Draft a new translation suggestion here...'}
+                        className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-end gap-2">
-	                      <button
-	                        type="button"
-	                        onClick={() => {
-	                          draftSyncStateRef.current.dirty = true;
-	                          setDraftText('');
-	                          setEditingSuggestionId(null);
-	                        }}
-	                        disabled={savingSuggestion || draftText.trim().length === 0}
-	                        className={cn(actionButtonBase, actionButtonVariants.outline)}
-	                      >
-	                        Clear Draft
-	                      </button>
-                      <button
-	                        type="button"
-	                        onClick={() => void handleSaveSuggestion()}
-	                        disabled={savingSuggestion || draftText.trim().length === 0}
-	                        className={cn(actionButtonBase, actionButtonVariants.primary)}
-	                      >
-	                        {savingSuggestion ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-	                        {savingSuggestion ? 'Saving...' : 'Save Draft'}
-	                      </button>
                     </div>
                   </div>
 
@@ -4982,11 +5801,24 @@ function WorkspacePageContent() {
                                 <div key={`editor-glossary-${entry.id}`} className="rounded-xl border border-border bg-card p-3 transition-all duration-200 hover:border-border">
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="font-semibold text-foreground">{entry.englishTerm ?? ''}</div>
-                                    {entry.isLocked ? (
-                                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                                        Locked
-                                      </span>
-                                    ) : null}
+                                    <div className="flex shrink-0 items-center gap-2">
+                                      {entry.isLocked ? (
+                                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                                          Locked
+                                        </span>
+                                      ) : null}
+                                      <button
+                                        type="button"
+                                        onClick={() => insertIntoDraft(entry.vietnameseTerm ?? '')}
+                                        disabled={detailMutationLocked || streamingText !== null}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-40"
+                                        aria-label={`Insert glossary term ${entry.englishTerm ?? ''}`}
+                                        title={`Insert ${entry.vietnameseTerm ?? ''} into Drafting Area`}
+                                      >
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Insert
+                                      </button>
+                                    </div>
                                   </div>
                                   <div className="mt-1 text-sm text-emerald-700">{entry.vietnameseTerm ?? ''}</div>
                                   {entry.rulesContext ? (
@@ -5085,6 +5917,7 @@ function WorkspacePageContent() {
 	                                        `${formatPackLabel(match.dlcTag)} reference`
 	                                      )
 	                                    }
+	                                    disabled={detailMutationLocked}
 	                                    className={cn(compactActionButtonBase, actionButtonVariants.primary)}
 	                                  >
 	                                    Apply as Suggestion
@@ -5126,7 +5959,7 @@ function WorkspacePageContent() {
                           <button
                             type="button"
                             onClick={() => void handleClearEvaluationScores()}
-                            disabled={clearingEvaluationKey !== null || evaluatingSuggestionId !== null}
+                            disabled={clearingEvaluationKey !== null || evaluatingSuggestionId !== null || detailMutationLocked}
                             className={cn(compactActionButtonBase, actionButtonVariants.outline)}
                             title="Clear stored AI scores for this row"
                           >
@@ -5157,7 +5990,7 @@ function WorkspacePageContent() {
                       {[
                         {
                           label: 'Glossary',
-                          value: `${detail.glossaryMatches.length} locked`,
+                          value: `${activeGlossaryMatches.length} locked`,
                           description: 'Hard prompt constraints',
                           className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
                         },
@@ -5181,7 +6014,7 @@ function WorkspacePageContent() {
                         },
                         {
                           label: 'Options',
-                          value: `${(suggestions ?? []).length} candidates`,
+                          value: `${displaySuggestions.length} candidates`,
                           description: 'Evaluate before approval',
                           className: 'border-amber-500/25 bg-amber-500/10 text-amber-800',
                         },
@@ -5200,21 +6033,24 @@ function WorkspacePageContent() {
                     </div>
 
                     <div className="mt-4 space-y-3">
-	                      {(suggestions ?? []).length === 0 ? (
+	                      {displaySuggestions.length === 0 ? (
 	                        <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
 	                          No Vietnamese options yet. Save a draft, run AI, or apply Translation Memory to start building options.
 	                        </div>
 	                      ) : (
 	                        <>
-		                        {(suggestions ?? []).map((suggestion) => {
+		                        {displaySuggestions.map((suggestion) => {
                             const workspaceOptionKey = getWorkspaceOptionKey(suggestion);
 	                          const isApprovedSuggestion = isWorkspaceOptionApproved(detail, suggestion);
 	                          const isProcessingOption = suggestion.status === 'processing';
 	                          const isFailedOption = suggestion.status === 'failed';
 	                          const originLabel = getWorkspaceOptionOriginLabel(suggestion);
+                            const originLabels = suggestion.originLabels?.length ? suggestion.originLabels : [originLabel];
 	                          const scorePercent = getSuggestionScorePercent(suggestion);
                             const isHistoryOption = suggestion.kind === 'history' || suggestion.id < 0;
                             const riskFlags = suggestion.riskFlags ?? [];
+                            const splitWarnings = splitSuggestionEvidenceWarnings(suggestion);
+                            const contextCompletenessLabel = getContextCompletenessLabel(suggestion.contextCompleteness);
                             const hasEvaluationMetadata =
                               riskFlags.length > 0 ||
                               suggestion.languageStatus !== undefined ||
@@ -5237,6 +6073,7 @@ function WorkspacePageContent() {
                                 suggestion.isRecommended === true ||
 	                              legacyRecommended);
                             const approvalBlocked = !isApprovedSuggestion && hasBlockingRisk;
+                            const optionMutationLocked = detailMutationLocked || isProcessingOption;
 
 	                          return (
 	                            <div
@@ -5252,14 +6089,17 @@ function WorkspacePageContent() {
 	                            >
 	                              <div className="flex flex-wrap items-start justify-between gap-3">
 	                                <div className="flex flex-wrap items-center gap-2">
-                                  <span
-                                    className={cn(
-                                      'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
-                                      getWorkspaceOptionOriginBadgeClass(originLabel)
-                                    )}
-	                                  >
-	                                    {originLabel}
-	                                  </span>
+                                  {originLabels.map((label) => (
+                                    <span
+                                      key={label}
+                                      className={cn(
+                                        'rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
+                                        getWorkspaceOptionOriginBadgeClass(label)
+                                      )}
+                                    >
+                                      {label}
+                                    </span>
+                                  ))}
 	                                  {scorePercent !== null ? (
 	                                    <span
 	                                      className={cn(
@@ -5355,13 +6195,12 @@ function WorkspacePageContent() {
 	                                  <button
 	                                    type="button"
 	                                    onClick={() => {
-	                                        if (isProcessingOption) return;
-	                                        draftSyncStateRef.current.dirty = true;
+	                                        if (optionMutationLocked) return;
 	                                        setEditingSuggestionId(suggestion.id);
-	                                        setDraftText(suggestion.suggestedText ?? '');
+	                                        loadDraftBaseline(suggestion.suggestedText ?? '', { focus: true });
 	                                        window.scrollTo({ top: 0, behavior: 'smooth' });
 	                                    }}
-	                                    disabled={isProcessingOption}
+	                                    disabled={optionMutationLocked}
 	                                    className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
 	                                  >
 	                                    <Edit2 className="h-4 w-4" />
@@ -5370,7 +6209,7 @@ function WorkspacePageContent() {
                                   <button
 		                                    type="button"
 		                                    onClick={() => void handleEvaluateSingleSuggestion(suggestion.id, suggestion.suggestedText ?? '')}
-		                                    disabled={isProcessingOption || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
+		                                    disabled={optionMutationLocked || detailEvaluationBusy || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
 		                                    className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
 		                                  >
 	                                    {evaluatingSuggestionId === suggestion.id ? (
@@ -5384,7 +6223,7 @@ function WorkspacePageContent() {
                                     <button
                                       type="button"
                                       onClick={() => void handleClearEvaluationScores(suggestion)}
-                                      disabled={isProcessingOption || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
+                                      disabled={optionMutationLocked || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
                                       className={cn(compactActionButtonBase, actionButtonVariants.outline)}
                                       title="Clear this stored AI score"
                                     >
@@ -5404,7 +6243,7 @@ function WorkspacePageContent() {
 	                                        : void handleApproveSuggestion(suggestion)
 	                                    }
 	                                    disabled={
-	                                      isProcessingOption ||
+	                                      optionMutationLocked ||
                                         clearingEvaluationKey !== null ||
                                         approvalBlocked ||
 	                                      approvingSuggestionId !== null ||
@@ -5438,7 +6277,7 @@ function WorkspacePageContent() {
 	                                  <button
 	                                    type="button"
 	                                    onClick={() => void handleDeleteSuggestion(suggestion.id)}
-	                                    disabled={isHistoryOption || clearingEvaluationKey !== null || approvingSuggestionId !== null || deletingSuggestionId !== null}
+	                                    disabled={isHistoryOption || optionMutationLocked || clearingEvaluationKey !== null || approvingSuggestionId !== null || deletingSuggestionId !== null}
 	                                    className={cn(compactActionButtonBase, actionButtonVariants.destructive)}
                                       title={isHistoryOption ? 'History-backed options are kept for audit and cannot be deleted here.' : 'Delete this option'}
 	                                  >
@@ -5461,16 +6300,37 @@ function WorkspacePageContent() {
 	                                  {suggestion.scoreReasoning}
 	                                </div>
 	                              ) : null}
-                                {suggestion.ragEvidenceSummary || (suggestion.evidenceWarnings?.length ?? 0) > 0 ? (
+                                {suggestion.ragEvidenceSummary ||
+                                contextCompletenessLabel ||
+                                splitWarnings.qualityWarnings.length > 0 ||
+                                splitWarnings.operationalWarnings.length > 0 ? (
                                   <div className="mt-3 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs leading-relaxed text-blue-700">
                                     {suggestion.ragEvidenceSummary ? (
                                       <div>
                                         <span className="font-bold">RAG evidence:</span> {suggestion.ragEvidenceSummary}
                                       </div>
                                     ) : null}
-                                    {(suggestion.evidenceWarnings?.length ?? 0) > 0 ? (
-                                      <div className="mt-1 text-amber-800">
-                                        <span className="font-bold">Evidence warnings:</span> {suggestion.evidenceWarnings?.join(', ')}
+                                    {contextCompletenessLabel ? (
+                                      <div className="mt-1">
+                                        <span className="font-bold">Context:</span> {contextCompletenessLabel}
+                                      </div>
+                                    ) : null}
+                                    {splitWarnings.qualityWarnings.length > 0 ? (
+                                      <div
+                                        className="mt-1 text-amber-800"
+                                        title="Quality warnings affect trust and can block auto-approve. Exact references and candidate history can help scoring, but approved memory is required for trusted auto-approve."
+                                      >
+                                        <span className="font-bold">Quality warnings:</span>{' '}
+                                        {splitWarnings.qualityWarnings.map(formatEvidenceWarning).join(' ')}
+                                      </div>
+                                    ) : null}
+                                    {splitWarnings.operationalWarnings.length > 0 ? (
+                                      <div
+                                        className="mt-1 text-slate-600"
+                                        title="Operational warnings explain slow or unavailable optional RAG sources. They are diagnostics and do not block trust by themselves."
+                                      >
+                                        <span className="font-bold">Operational warnings:</span>{' '}
+                                        {splitWarnings.operationalWarnings.map(formatEvidenceWarning).join(' ')}
                                       </div>
                                     ) : null}
                                   </div>
@@ -5537,8 +6397,8 @@ export default function WorkspacePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-background px-4 py-4 text-foreground md:px-6">
-          <div className="mx-auto flex max-w-[1800px] flex-col gap-4">
+        <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">
+          <div className="mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-3">
             <WorkspaceProgressOverlay
               title="Preparing Workspace"
               description="Resolving the workspace scope and loading the initial translation surface."

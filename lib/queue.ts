@@ -6,13 +6,20 @@ export const EVALUATION_QUEUE_NAME = 'translation-evaluator';
 export const SEMANTIC_INDEX_QUEUE_NAME = 'semantic-index';
 export const WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME = 'workspace-batch-translate';
 export const WORKSPACE_AI_GENERATION_QUEUE_NAME = 'workspace-ai-generation';
+export const WORKSPACE_BULK_AI_QUEUE_NAME = 'workspace-bulk-ai';
 export const DICTIONARY_REFERENCE_INDEX_QUEUE_NAME = 'dictionary-reference-index';
+export const KNOWLEDGE_SYNC_QUEUE_NAME = 'knowledge-sync';
 export const DICTIONARY_REFERENCE_REINDEX_RUN_CANCEL_PREFIX = 'reindex-run:';
 export const DICTIONARY_REFERENCE_WORKER_HEARTBEAT_KEY =
   `${DICTIONARY_REFERENCE_INDEX_QUEUE_NAME}:worker-heartbeat:docker`;
 
 export interface EvaluationJobData {
-  translationId: number;
+  translationId?: number;
+  translationIds?: number[];
+  autoApprove?: boolean;
+  forceApprove?: boolean;
+  forceReevaluateApproved?: boolean;
+  taskKind?: 'evaluation';
 }
 
 export interface SemanticIndexJobData {
@@ -22,6 +29,30 @@ export interface SemanticIndexJobData {
 
 export interface WorkspaceBatchTranslateJobData {
   translationIds: number[];
+  taskKind?: 'batch_translate';
+}
+
+export type WorkspaceBulkAiOperation = 'batch_translate' | 'evaluate' | 'evaluate_approve';
+
+export interface WorkspaceBulkFilterScopeData {
+  projectId?: string;
+  fileId?: string;
+  packs?: string[];
+  status?: string;
+  sourceState?: string;
+  aiScore?: string;
+  content?: string;
+  search?: string;
+}
+
+export interface WorkspaceBulkAiJobData {
+  operation: WorkspaceBulkAiOperation;
+  filters: WorkspaceBulkFilterScopeData;
+  requestedAt: string;
+  requestedBy: string;
+  chunkSize: number;
+  autoApprove?: boolean;
+  forceApprove?: boolean;
 }
 
 export interface WorkspaceAiGenerationJobData {
@@ -37,6 +68,25 @@ export interface DictionaryReferenceIndexJobData {
   limit?: number;
   runId?: string;
   mode?: 'new' | 'resume' | 'stale';
+}
+
+export interface KnowledgeSyncJobData {
+  action:
+    | 'dry_run'
+    | 'upsert_all'
+    | 'embed_changed'
+    | 'upsert_and_embed'
+    | 'sync_wiki_delta'
+    | 'sync_wiki_full'
+    | 'sync_wiki_delta_and_embed';
+  wikiDumpPath?: string;
+  wikiSince?: string;
+  wikiLimit?: number;
+  xmlRoot?: string;
+  stblPath?: string;
+  batchSize?: number;
+  requestedAt?: string;
+  requestedBy?: string;
 }
 
 const UUID_SUFFIX_PATTERN = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -135,9 +185,17 @@ let workspaceAiGenerationQueueInstance:
   | Queue<WorkspaceAiGenerationJobData>
   | QueueLike<WorkspaceAiGenerationJobData>
   | null = null;
+let workspaceBulkAiQueueInstance:
+  | Queue<WorkspaceBulkAiJobData>
+  | QueueLike<WorkspaceBulkAiJobData>
+  | null = null;
 let dictionaryReferenceIndexQueueInstance:
   | Queue<DictionaryReferenceIndexJobData>
   | QueueLike<DictionaryReferenceIndexJobData>
+  | null = null;
+let knowledgeSyncQueueInstance:
+  | Queue<KnowledgeSyncJobData>
+  | QueueLike<KnowledgeSyncJobData>
   | null = null;
 
 function isNextBuildPhase(): boolean {
@@ -270,6 +328,31 @@ export function getWorkspaceAiGenerationQueue():
   return workspaceAiGenerationQueueInstance;
 }
 
+export function getWorkspaceBulkAiQueue():
+  | Queue<WorkspaceBulkAiJobData>
+  | QueueLike<WorkspaceBulkAiJobData> {
+  if (workspaceBulkAiQueueInstance) {
+    return workspaceBulkAiQueueInstance;
+  }
+
+  if (isNextBuildPhase()) {
+    workspaceBulkAiQueueInstance = createNoopQueue<WorkspaceBulkAiJobData>(
+      WORKSPACE_BULK_AI_QUEUE_NAME
+    );
+    return workspaceBulkAiQueueInstance;
+  }
+
+  workspaceBulkAiQueueInstance = new Queue<WorkspaceBulkAiJobData>(
+    WORKSPACE_BULK_AI_QUEUE_NAME,
+    {
+      connection: getRedisConnection(),
+      defaultJobOptions: DEFAULT_JOB_OPTIONS,
+    }
+  );
+
+  return workspaceBulkAiQueueInstance;
+}
+
 export function getDictionaryReferenceIndexQueue():
   | Queue<DictionaryReferenceIndexJobData>
   | QueueLike<DictionaryReferenceIndexJobData> {
@@ -293,4 +376,22 @@ export function getDictionaryReferenceIndexQueue():
   );
 
   return dictionaryReferenceIndexQueueInstance;
+}
+
+export function getKnowledgeSyncQueue(): Queue<KnowledgeSyncJobData> | QueueLike<KnowledgeSyncJobData> {
+  if (knowledgeSyncQueueInstance) {
+    return knowledgeSyncQueueInstance;
+  }
+
+  if (isNextBuildPhase()) {
+    knowledgeSyncQueueInstance = createNoopQueue<KnowledgeSyncJobData>(KNOWLEDGE_SYNC_QUEUE_NAME);
+    return knowledgeSyncQueueInstance;
+  }
+
+  knowledgeSyncQueueInstance = new Queue<KnowledgeSyncJobData>(KNOWLEDGE_SYNC_QUEUE_NAME, {
+    connection: getRedisConnection(),
+    defaultJobOptions: DEFAULT_JOB_OPTIONS,
+  });
+
+  return knowledgeSyncQueueInstance;
 }

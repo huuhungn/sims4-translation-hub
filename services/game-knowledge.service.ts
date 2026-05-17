@@ -7,10 +7,11 @@
  */
 import { db } from '@/db';
 import { gameKnowledgeBase } from '@/db/schema';
-import { and, eq, sql, asc, isNotNull, isNull, count } from 'drizzle-orm';
+import { and, eq, sql, asc, isNotNull, isNull, count, notInArray } from 'drizzle-orm';
 import { DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { embedBatchWithOllama, embedTextWithOllama } from '@/services/context.service';
+import { buildGameKnowledgeEmbeddingText, type ContextKind } from '@/lib/context-provider/wiki';
 
 export interface GameKnowledgeMatch {
   id: number;
@@ -19,6 +20,10 @@ export interface GameKnowledgeMatch {
   pack: string | null;
   tuningType: string | null;
   tuningName: string | null;
+  contextKind?: ContextKind | null;
+  contextTags?: string[] | null;
+  sourceUrl?: string | null;
+  wikiRevisionId?: number | null;
   title: string;
   summary: string;
   distance: number;
@@ -39,6 +44,21 @@ export interface GameKnowledgeSearchOptions {
 
   /** Filter by source type */
   sourceType?: 'tuning' | 'wiki';
+
+  /** Prefer wiki context chunks of this kind when available */
+  contextKindBoost?: ContextKind | null;
+
+  /** Prefer wiki context chunks containing these tags */
+  contextTagsBoost?: string[];
+}
+
+function normalizeContextTag(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/&amp;/g, '&')
+    .replace(/[^a-z0-9&+.-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
 }
 
 /**
@@ -52,7 +72,15 @@ export interface GameKnowledgeSearchOptions {
 export async function searchGameKnowledge(
   options: GameKnowledgeSearchOptions
 ): Promise<GameKnowledgeMatch[]> {
-  const { queryEmbedding, packBoost, categoryBoost, limit = 3, sourceType } = options;
+  const {
+    queryEmbedding,
+    packBoost,
+    categoryBoost,
+    limit = 3,
+    sourceType,
+    contextKindBoost,
+    contextTagsBoost = [],
+  } = options;
 
   if (!queryEmbedding || queryEmbedding.length === 0) {
     return [];
@@ -69,14 +97,36 @@ export async function searchGameKnowledge(
       ? sql<number>`CASE WHEN ${gameKnowledgeBase.pack} = ${packBoost} THEN 0.05 ELSE 0 END`
       : sql<number>`0`;
 
-    // Category boost: reduce distance by 0.03 if tuning type matches
+    const normalizedCategoryTag = categoryBoost ? normalizeContextTag(categoryBoost) : '';
+
+    // Category boost: reduce distance by 0.03 if tuning type or provider tags match
     const categoryBoostExpr = categoryBoost
-      ? sql<number>`CASE WHEN ${gameKnowledgeBase.tuningType} = ${categoryBoost} THEN 0.03 ELSE 0 END`
+      ? sql<number>`CASE
+          WHEN ${gameKnowledgeBase.tuningType} = ${categoryBoost} THEN 0.03
+          WHEN ${gameKnowledgeBase.contextKind} = ${normalizedCategoryTag} THEN 0.025
+          WHEN ${gameKnowledgeBase.contextTags} ? ${normalizedCategoryTag} THEN 0.02
+          ELSE 0
+        END`
       : sql<number>`0`;
 
-    const finalDistance = sql<number>`(${baseDistance} - ${packBoostExpr} - ${categoryBoostExpr})`;
+    const contextKindBoostExpr = contextKindBoost
+      ? sql<number>`CASE WHEN ${gameKnowledgeBase.contextKind} = ${contextKindBoost} THEN 0.025 ELSE 0 END`
+      : sql<number>`0`;
 
-    const whereConditions = [isNotNull(gameKnowledgeBase.embedding)];
+    const normalizedTagBoosts = contextTagsBoost
+      .map(normalizeContextTag)
+      .filter(Boolean)
+      .slice(0, 8);
+    const tagBoostExpr = normalizedTagBoosts.length > 0
+      ? sql<number>`CASE
+          WHEN ${gameKnowledgeBase.contextTags} ?| array[${sql.join(normalizedTagBoosts.map((tag) => sql`${tag}`), sql`, `)}] THEN 0.02
+          ELSE 0
+        END`
+      : sql<number>`0`;
+
+    const finalDistance = sql<number>`(${baseDistance} - ${packBoostExpr} - ${categoryBoostExpr} - ${contextKindBoostExpr} - ${tagBoostExpr})`;
+
+    const whereConditions = [isNotNull(gameKnowledgeBase.embedding), eq(gameKnowledgeBase.knowledgeLifecycle, 'active')];
     if (sourceType) {
       whereConditions.push(eq(gameKnowledgeBase.sourceType, sourceType));
     }
@@ -89,6 +139,10 @@ export async function searchGameKnowledge(
         pack: gameKnowledgeBase.pack,
         tuningType: gameKnowledgeBase.tuningType,
         tuningName: gameKnowledgeBase.tuningName,
+        contextKind: gameKnowledgeBase.contextKind,
+        contextTags: gameKnowledgeBase.contextTags,
+        sourceUrl: gameKnowledgeBase.sourceUrl,
+        wikiRevisionId: gameKnowledgeBase.wikiRevisionId,
         title: gameKnowledgeBase.title,
         summary: gameKnowledgeBase.summary,
         distance: finalDistance,
@@ -101,6 +155,8 @@ export async function searchGameKnowledge(
     return rows.map((row) => ({
       ...row,
       sourceType: row.sourceType as 'tuning' | 'wiki',
+      contextKind: row.contextKind as ContextKind | null,
+      contextTags: row.contextTags ?? null,
       distance: row.distance ?? 1,
     }));
   } catch (error) {
@@ -120,11 +176,15 @@ export function formatGameKnowledgeForPrompt(
     .map((match, index) => {
       const typeTag = match.sourceType === 'tuning'
         ? `tuning:${match.tuningType ?? 'unknown'}`
-        : 'wiki';
+        : `wiki:${match.contextKind ?? 'unknown'}`;
       const packTag = match.pack ? ` | ${match.pack}` : '';
+      const tagLabel = match.sourceType === 'wiki' && match.contextTags?.length
+        ? ` | ${match.contextTags.slice(0, 3).join(', ')}`
+        : '';
+      const sourceLabel = match.sourceType === 'wiki' ? ' | source: The Sims Wiki' : '';
       const distLabel = `(similarity: ${(1 - match.distance).toFixed(2)})`;
 
-      return `${index + 1}. [${typeTag}${packTag}] ${match.title} ${distLabel}\n   ${match.summary.slice(0, 200)}${match.summary.length > 200 ? '...' : ''}`;
+      return `${index + 1}. [${typeTag}${packTag}${tagLabel}${sourceLabel}] ${match.title} ${distLabel}\n   ${match.summary.slice(0, 200)}${match.summary.length > 200 ? '...' : ''}`;
     })
     .join('\n');
 }
@@ -140,19 +200,22 @@ export async function getGameKnowledgeStats(): Promise<{
   unembedded: number;
 }> {
   try {
-    const [totalRow] = await db.select({ c: count() }).from(gameKnowledgeBase);
+    const [totalRow] = await db
+      .select({ c: count() })
+      .from(gameKnowledgeBase)
+      .where(eq(gameKnowledgeBase.knowledgeLifecycle, 'active'));
     const [tuningRow] = await db
       .select({ c: count() })
       .from(gameKnowledgeBase)
-      .where(eq(gameKnowledgeBase.sourceType, 'tuning'));
+      .where(and(eq(gameKnowledgeBase.sourceType, 'tuning'), eq(gameKnowledgeBase.knowledgeLifecycle, 'active')));
     const [wikiRow] = await db
       .select({ c: count() })
       .from(gameKnowledgeBase)
-      .where(eq(gameKnowledgeBase.sourceType, 'wiki'));
+      .where(and(eq(gameKnowledgeBase.sourceType, 'wiki'), eq(gameKnowledgeBase.knowledgeLifecycle, 'active')));
     const [embeddedRow] = await db
       .select({ c: count() })
       .from(gameKnowledgeBase)
-      .where(isNotNull(gameKnowledgeBase.embedding));
+      .where(and(isNotNull(gameKnowledgeBase.embedding), eq(gameKnowledgeBase.knowledgeLifecycle, 'active')));
 
     const total = totalRow?.c ?? 0;
     const embedded = embeddedRow?.c ?? 0;
@@ -173,62 +236,107 @@ export async function getGameKnowledgeStats(): Promise<{
  * Processes a single batch of unembedded game knowledge base entries.
  * Used by the RAG sync UI to embed rows in chunks and stream progress.
  */
-export async function processEmbeddingBatch(batchSize: number = 50): Promise<{
+export async function processEmbeddingBatch(batchSize: number = 50, options: {
+  excludeIds?: number[];
+} = {}): Promise<{
   processed: number;
   failed: number;
+  failedIds: number[];
   message?: string;
 }> {
   try {
+    const whereConditions = [
+      isNull(gameKnowledgeBase.embedding),
+      eq(gameKnowledgeBase.knowledgeLifecycle, 'active'),
+    ];
+    if (options.excludeIds && options.excludeIds.length > 0) {
+      whereConditions.push(notInArray(gameKnowledgeBase.id, options.excludeIds));
+    }
+
     const rows = await db
       .select({
         id: gameKnowledgeBase.id,
         title: gameKnowledgeBase.title,
         summary: gameKnowledgeBase.summary,
         sourceType: gameKnowledgeBase.sourceType,
+        tuningType: gameKnowledgeBase.tuningType,
+        contextKind: gameKnowledgeBase.contextKind,
+        contextTags: gameKnowledgeBase.contextTags,
+        wikiCategories: gameKnowledgeBase.wikiCategories,
       })
       .from(gameKnowledgeBase)
-      .where(isNull(gameKnowledgeBase.embedding))
+      .where(and(...whereConditions))
       .orderBy(asc(gameKnowledgeBase.id))
       .limit(batchSize);
 
     if (rows.length === 0) {
-      return { processed: 0, failed: 0, message: 'All entries are embedded.' };
+      return { processed: 0, failed: 0, failedIds: [], message: 'All entries are embedded.' };
     }
 
-    const texts = rows.map((row) => `${row.title}\n${row.summary}`);
-    let embeddings: number[][] = [];
-
-    if (embedBatchWithOllama) {
-      embeddings = await embedBatchWithOllama(texts);
-    } else {
-      embeddings = await Promise.all(texts.map(text => embedTextWithOllama(text)));
-    }
-
+    const texts = rows.map((row) => buildGameKnowledgeEmbeddingText({
+      title: row.title,
+      summary: row.summary,
+      sourceType: row.sourceType,
+      tuningType: row.tuningType,
+      contextKind: row.contextKind,
+      contextTags: row.contextTags,
+      wikiCategories: row.wikiCategories,
+    }));
     let processed = 0;
     let failed = 0;
+    const failedIds: number[] = [];
 
-    await Promise.all(
-      rows.map(async (row, idx) => {
-        const embedding = embeddings[idx];
-        if (!embedding || embedding.length === 0) {
+    const saveEmbedding = async (rowId: number, embedding: number[] | undefined) => {
+      if (!embedding || embedding.length === 0) {
+        failed++;
+        failedIds.push(rowId);
+        return;
+      }
+
+      await db
+        .update(gameKnowledgeBase)
+        .set({
+          embedding,
+          embeddingModel: env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:8b',
+          updatedAt: new Date(),
+        })
+        .where(eq(gameKnowledgeBase.id, rowId));
+
+      processed++;
+    };
+
+    try {
+      const embeddings = embedBatchWithOllama
+        ? await embedBatchWithOllama(texts)
+        : await Promise.all(texts.map(text => embedTextWithOllama(text)));
+
+      await Promise.all(
+        rows.map((row, idx) => saveEmbedding(row.id, embeddings[idx]))
+      );
+    } catch (batchError) {
+      console.warn('Knowledge embedding batch failed; falling back to per-row embedding:', batchError);
+
+      for (const row of rows) {
+        try {
+          const embedding = await embedTextWithOllama(buildGameKnowledgeEmbeddingText({
+            title: row.title,
+            summary: row.summary,
+            sourceType: row.sourceType,
+            tuningType: row.tuningType,
+            contextKind: row.contextKind,
+            contextTags: row.contextTags,
+            wikiCategories: row.wikiCategories,
+          }));
+          await saveEmbedding(row.id, embedding);
+        } catch (rowError) {
+          console.warn(`Knowledge embedding failed for row ${row.id}:`, rowError);
           failed++;
-          return;
+          failedIds.push(row.id);
         }
+      }
+    }
 
-        await db
-          .update(gameKnowledgeBase)
-          .set({
-            embedding,
-            embeddingModel: env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:8b',
-            updatedAt: new Date(),
-          })
-          .where(eq(gameKnowledgeBase.id, row.id));
-
-        processed++;
-      })
-    );
-
-    return { processed, failed };
+    return { processed, failed, failedIds };
   } catch (error) {
     console.error('Failed to process embedding batch:', error);
     throw new DatabaseError('Failed to process embedding batch', error);

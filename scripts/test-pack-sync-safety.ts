@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const packSyncSource = readFileSync('services/pack-sync.service.ts', 'utf8');
+const packsExplorerSource = readFileSync('components/packs/PacksExplorer.tsx', 'utf8');
+const simsReferenceSource = readFileSync('lib/sims-reference.ts', 'utf8');
+const packOverridesSource = readFileSync('data/pack-overrides.json', 'utf8');
+const unmappedMapRouteSource = readFileSync('app/api/packs/unmapped/[id]/map/route.ts', 'utf8');
+
+assert.match(packSyncSource, /function applyPackSyncProtection/);
+assert.match(packSyncSource, /function hasSteamMetadata/);
+assert.match(packSyncSource, /const shouldPreserveSteamMetadata = hasSteamMetadata\(existing\) && !hasSteamMetadata\(next\)/);
+assert.match(packSyncSource, /steamAppId: preserveExistingWhenMissing\(next\.steamAppId, existing\.steamAppId\)/);
+assert.match(packSyncSource, /headerImage: preserveExistingWhenMissing\(next\.headerImage, existing\.headerImage\)/);
+assert.match(packSyncSource, /customStoreUrl: preserveExistingWhenMissing\(next\.customStoreUrl, existing\.customStoreUrl\)/);
+assert.match(packSyncSource, /capsuleImage: preserveExistingWhenMissing\(next\.capsuleImage, existing\.capsuleImage\)/);
+assert.match(packSyncSource, /description: preserveExistingWhenMissing\(next\.description, existing\.description\)/);
+assert.match(packSyncSource, /priceFinal: preserveExistingWhenMissing\(next\.priceFinal, existing\.priceFinal\)/);
+assert.match(packSyncSource, /syncSource: shouldPreserveSteamMetadata \? existing\.syncSource : next\.syncSource/);
+assert.match(packSyncSource, /rawMetadata: shouldPreserveSteamMetadata \? existing\.rawMetadata : \(next\.rawMetadata \?\? existing\.rawMetadata\)/);
+assert.match(packSyncSource, /slug: existing\.slug/);
+assert.match(packSyncSource, /steamAppId: existing\.steamAppId/);
+assert.match(packSyncSource, /const mappedSteamAppIds = new Set/);
+assert.match(packSyncSource, /const visibleUnmappedSteamDlc = unmappedSteamDlc\.filter\(\(dlc\) => !mappedSteamAppIds\.has\(dlc\.steamAppId\)\)/);
+assert.match(packSyncSource, /await saveUnmappedDlcs\(visibleUnmappedSteamDlc, syncedAt\)/);
+assert.match(packSyncSource, /const matchedAndExcludedIds = \[\.\.\.new Set\(\[\.\.\.mappedSteamAppIds, \.\.\.EXCLUDED_STEAM_APP_IDS\]\)\]/);
+assert.match(packSyncSource, /export async function deleteAllSimsPacks\(\): Promise<\{ deletedCount: number; preservedManualCount: number \}>/);
+assert.match(packSyncSource, /where\(eq\(simsPacks\.syncSource, 'manual'\)\)/);
+assert.match(packSyncSource, /where\(ne\(simsPacks\.syncSource, 'manual'\)\)/);
+assert.match(packSyncSource, /preservedManualCount: manualRows\.length/);
+
+assert.match(packSyncSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then \$\{simsPacks\.headerImage\} else coalesce\(excluded\.header_image, \$\{simsPacks\.headerImage\}\) end/);
+assert.match(packSyncSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then \$\{simsPacks\.customStoreUrl\} else excluded\.custom_store_url end/);
+assert.match(packSyncSource, /coalesce\(excluded\.capsule_image, \$\{simsPacks\.capsuleImage\}\)/);
+assert.match(packSyncSource, /coalesce\(excluded\.description, \$\{simsPacks\.description\}\)/);
+assert.match(packSyncSource, /coalesce\(excluded\.price_final, \$\{simsPacks\.priceFinal\}\)/);
+assert.match(packSyncSource, /coalesce\(excluded\.price_currency, \$\{simsPacks\.priceCurrency\}\)/);
+assert.match(packSyncSource, /slug:\s*sql`case when \$\{simsPacks\.syncSource\} = 'manual' then \$\{simsPacks\.slug\} else excluded\.slug end`/);
+assert.doesNotMatch(packSyncSource, /steamAppId:\s*sql`excluded\.steam_app_id`/);
+
+assert.match(packsExplorerSource, /\[pack\.headerImage, pack\.capsuleImage\]/);
+assert.match(packsExplorerSource, /const artworkKey = artworkCandidates\.join/);
+assert.match(packsExplorerSource, /const artworkUrl = artworkCandidates\[artworkIndex\] \?\? null/);
+assert.match(packsExplorerSource, /setArtworkState\(\(current\) =>/);
+assert.match(packsExplorerSource, /unoptimized/);
+assert.match(packsExplorerSource, /function extractErrorDetailsMessage/);
+assert.match(packsExplorerSource, /payload\?\.error\?\.details/);
+assert.match(packsExplorerSource, /function PackSyncDetailPanel/);
+assert.match(packsExplorerSource, /Sync Details/);
+assert.match(packsExplorerSource, /label: 'Updated'/);
+assert.match(packsExplorerSource, /label: 'Inserted'/);
+assert.match(packsExplorerSource, /\{group\.label\} Packs/);
+assert.match(packsExplorerSource, /lastSyncResult/);
+assert.match(packsExplorerSource, /Reset Synced Packs/);
+assert.match(packsExplorerSource, /manual row\(s\), including uploaded artwork, will be preserved/);
+assert.match(packsExplorerSource, /Preserved \$\{payload\.data\?\.preservedManualCount \?\? 0\} manual row\(s\), including uploaded artwork/);
+
+assert.match(simsReferenceSource, /SP78 - Lady Bridgerton’s Masquerade Ball Fashion Kit/);
+assert.match(simsReferenceSource, /SP79 - Lady Bridgerton’s Masquerade Ballroom Kit/);
+assert.match(simsReferenceSource, /EC06 - Lady Bridgerton’s Masquerade Ball Digital Content/);
+assert.match(packOverridesSource, /"packCode": "SP78"[\s\S]*"steamAppId": 4429510/);
+assert.match(packOverridesSource, /"packCode": "SP79"[\s\S]*"steamAppId": 4429520/);
+assert.match(packOverridesSource, /"packCode": "EC06"[\s\S]*"steamAppId": 4429590/);
+assert.match(unmappedMapRouteSource, /where\(eq\(simsUnmappedDlcs\.steamAppId, dlc\.steamAppId\)\)/);
+assert.match(unmappedMapRouteSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then \$\{simsPacks\.name\} else \$\{resolvedName\} end/);
+assert.match(unmappedMapRouteSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then coalesce\(\$\{simsPacks\.steamAppId\}, \$\{dlc\.steamAppId\}\) else \$\{dlc\.steamAppId\} end/);
+assert.match(unmappedMapRouteSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then coalesce\(\$\{simsPacks\.headerImage\}, \$\{dlc\.headerImage\}\) else \$\{dlc\.headerImage\} end/);
+assert.doesNotMatch(unmappedMapRouteSource, /headerImage: dlc\.headerImage,\s*syncSource: 'manual',\s*updatedAt/s);
+
+console.log('pack sync safety tests passed');

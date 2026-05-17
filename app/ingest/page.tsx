@@ -1,5 +1,5 @@
-import CsvUploadPage from '@/components/CsvUploadPage';
+import { redirect } from 'next/navigation';
 
 export default function IngestPage() {
-  return <CsvUploadPage />;
+  redirect('/upload');
 }

@@ -8,7 +8,7 @@ import {
   translationVersions,
   auditLog,
 } from '@/db/schema';
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type {
   CandidateScore,
@@ -51,6 +51,26 @@ export interface WorkspaceListOptions {
   pageSize?: number;
 }
 
+export interface WorkspaceBulkFilterInput {
+  projectId?: string;
+  fileId?: string;
+  packs?: string[];
+  status?: WorkspaceStatusFilter;
+  sourceState?: WorkspaceSourceStateFilter;
+  aiScore?: WorkspaceAiScoreFilter;
+  content?: WorkspaceContentFilter;
+  search?: string;
+}
+
+export interface WorkspaceBulkTranslationIdPage {
+  resolvedScope: ResolvedWorkspaceScope;
+  ids: number[];
+  total: number;
+  offset: number;
+  limit: number;
+  nextOffset: number | null;
+}
+
 interface WorkspaceFilterScope {
   resolvedScope: ResolvedWorkspaceScope;
   status?: WorkspaceStatusFilter;
@@ -71,7 +91,15 @@ export const WORKSPACE_DISPLAY_STATUSES = [
 
 export type WorkspaceDisplayStatus = (typeof WORKSPACE_DISPLAY_STATUSES)[number];
 export type WorkspaceStatusFilter = TranslationStatus | WorkspaceDisplayStatus;
-export type WorkspaceSourceStateFilter = 'active' | 'missing' | 'changed';
+export type WorkspaceSourceStateFilter =
+  | 'active'
+  | 'missing'
+  | 'changed'
+  | 'new'
+  | 'target_new'
+  | 'target_changed'
+  | 'target_candidate_added'
+  | 'target_unchanged';
 
 export interface WorkspaceListItem {
   id: string;
@@ -81,6 +109,8 @@ export interface WorkspaceListItem {
   entryPack: string;
   sourceText: string;
   sourceLifecycle: 'active' | 'missing';
+  sourceImportState?: string | null;
+  targetImportState?: string | null;
   sourceMissingSince: Date | null;
   sourceContentChanged: boolean;
   previousSourceText: string | null;
@@ -388,13 +418,35 @@ function buildDisplayStatusWhere(status: WorkspaceStatusFilter) {
   return sql`${buildDisplayStatusSql()} = ${normalizeDisplayStatusFilter(status)}`;
 }
 
-function buildDictionarySourceStateWhere(sourceState: WorkspaceSourceStateFilter) {
+function buildDictionarySourceChangedWhere(scope: ResolvedWorkspaceScope) {
+  return sql`(
+    ${lot51StringSources.lastImportState} = 'changed'
+    or exists (
+      select 1
+      from "translations" changed_translation
+      where changed_translation."source_id" = ${lot51StringSources.id}
+        and changed_translation."project_id" = ${scope.projectId}
+        and changed_translation."file_id" = ${projectFiles.id}
+        and changed_translation."target_locale" = ${WORKSPACE_TARGET_LOCALE}
+        and changed_translation."source_scope_kind" = 'pack'
+        and changed_translation."source_scope_key" = ${lot51StringSources.pack}
+        and changed_translation."source_content_hash_at_last_edit" is not null
+        and changed_translation."source_content_hash_at_last_edit" <> ${lot51StringSources.contentHash}
+    )
+  )`;
+}
+
+function buildDictionarySourceStateWhere(sourceState: WorkspaceSourceStateFilter, scope: ResolvedWorkspaceScope) {
   if (sourceState === 'changed') {
-    return sql`(
-      ${translations.id} is not null
-      and ${translations.sourceContentHashAtLastEdit} is not null
-      and ${translations.sourceContentHashAtLastEdit} <> ${lot51StringSources.contentHash}
-    )`;
+    return buildDictionarySourceChangedWhere(scope);
+  }
+
+  if (sourceState === 'new') {
+    return eq(lot51StringSources.lastImportState, 'new');
+  }
+
+  if (sourceState.startsWith('target_')) {
+    return eq(translations.lastTargetImportState, sourceState.replace(/^target_/, ''));
   }
 
   return eq(lot51StringSources.sourceLifecycle, sourceState);
@@ -403,10 +455,21 @@ function buildDictionarySourceStateWhere(sourceState: WorkspaceSourceStateFilter
 function buildWorkspaceSourceStateWhere(sourceState: WorkspaceSourceStateFilter) {
   if (sourceState === 'changed') {
     return sql`(
-      ${translations.sourceContentHashAtLastEdit} is not null
-      and coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash}) is not null
-      and ${translations.sourceContentHashAtLastEdit} <> coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash})
+      coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState}) = 'changed'
+      or (
+        ${translations.sourceContentHashAtLastEdit} is not null
+        and coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash}) is not null
+        and ${translations.sourceContentHashAtLastEdit} <> coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash})
+      )
     )`;
+  }
+
+  if (sourceState === 'new') {
+    return sql`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState}) = 'new'`;
+  }
+
+  if (sourceState.startsWith('target_')) {
+    return eq(translations.lastTargetImportState, sourceState.replace(/^target_/, ''));
   }
 
   return sql`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active') = ${sourceState}`;
@@ -421,6 +484,8 @@ function buildAiScoreWhere(aiScore: WorkspaceAiScoreFilter) {
     (
       select max(
         case
+          when score_item.value ? 'absoluteScore'
+            then nullif(score_item.value ->> 'absoluteScore', '')::numeric
           when score_item.value ? 'scorePercent'
             then nullif(score_item.value ->> 'scorePercent', '')::numeric
           when score_item.value ? 'score'
@@ -446,6 +511,23 @@ function buildAiScoreWhere(aiScore: WorkspaceAiScoreFilter) {
     return and(hasScore, sql`${scorePercent} < 85`);
   }
   return undefined;
+}
+
+export interface WorkspaceFocusResolveInput {
+  translationId?: number;
+  instanceId?: string;
+  pack?: string;
+  sourceScopeKind?: SourceScopeKind;
+  sourceScopeKey?: string;
+  projectId?: string;
+  fileId?: string;
+  editorId?: string;
+}
+
+export interface WorkspaceFocusResolveResult {
+  rowId: string;
+  item: WorkspaceListItem;
+  matchedBy: 'translation_id' | 'instance_id_translation' | 'instance_id_source';
 }
 
 function buildContentWhere(content: WorkspaceContentFilter) {
@@ -521,7 +603,7 @@ function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: s
   }
 
   if (scope.sourceState) {
-    whereClauses.push(buildDictionarySourceStateWhere(scope.sourceState));
+    whereClauses.push(buildDictionarySourceStateWhere(scope.sourceState, scope.resolvedScope));
   }
 
   if (scope.aiScore) {
@@ -576,10 +658,6 @@ type WorkspaceSourceCursor = {
   sourceId: string;
 };
 
-function packSortRank(pack: string): number {
-  return pack === 'BASE_GAME' ? 0 : 1;
-}
-
 function encodeWorkspaceSourceCursor(row: WorkspaceSourceCursor): string {
   return Buffer.from(JSON.stringify(row), 'utf8').toString('base64url');
 }
@@ -610,19 +688,10 @@ function buildWorkspaceSourceCursorWhere(cursor: WorkspaceSourceCursor | null) {
     return undefined;
   }
 
-  const rank = packSortRank(cursor.pack);
-  const dbRank = sql<number>`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`;
-
   return or(
-    sql`${dbRank} > ${rank}`,
-    and(sql`${dbRank} = ${rank}`, gt(lot51StringSources.pack, cursor.pack)),
+    gt(lot51StringSources.pack, cursor.pack),
+    and(eq(lot51StringSources.pack, cursor.pack), gt(lot51StringSources.instanceId, cursor.instanceId)),
     and(
-      sql`${dbRank} = ${rank}`,
-      eq(lot51StringSources.pack, cursor.pack),
-      gt(lot51StringSources.instanceId, cursor.instanceId)
-    ),
-    and(
-      sql`${dbRank} = ${rank}`,
       eq(lot51StringSources.pack, cursor.pack),
       eq(lot51StringSources.instanceId, cursor.instanceId),
       gt(lot51StringSources.id, cursor.sourceId)
@@ -737,6 +806,8 @@ function toWorkspaceListItem(row: {
   sourceText?: string | null;
   sourceTextAtLastReview?: string | null;
   sourceLifecycle?: string | null;
+  sourceImportState?: string | null;
+  targetImportState?: string | null;
   sourceMissingSince?: Date | null;
   sourceContentChanged?: boolean | null;
   vietnameseText: string | null;
@@ -785,6 +856,8 @@ function toWorkspaceListItem(row: {
     entryPack: row.entryPack ?? dlcTag,
     sourceText,
     sourceLifecycle,
+    sourceImportState: row.sourceImportState ?? null,
+    targetImportState: row.targetImportState ?? null,
     sourceMissingSince: row.sourceMissingSince ?? null,
     sourceContentChanged: Boolean(row.sourceContentChanged),
     previousSourceText,
@@ -1054,6 +1127,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
             sourceText: lot51StringSources.value,
             sourceTextAtLastReview: translations.sourceTextAtLastReview,
             sourceLifecycle: lot51StringSources.sourceLifecycle,
+            sourceImportState: lot51StringSources.lastImportState,
+            targetImportState: translations.lastTargetImportState,
             sourceMissingSince: lot51StringSources.missingSince,
             sourceContentChanged: sql<boolean>`case
               when ${translations.id} is null then false
@@ -1077,7 +1152,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
           .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
           .where(visibleWithCursor)
-          .orderBy(sql`case when ${lot51StringSources.pack} = 'BASE_GAME' then 0 else 1 end`, asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+          .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
           .limit(pageSize + 1)
           .offset(decodedCursor ? 0 : offset),
         db
@@ -1166,6 +1241,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
           sourceTextAtLastReview: translations.sourceTextAtLastReview,
           sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
+          sourceImportState: sql<string | null>`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState})`,
+          targetImportState: translations.lastTargetImportState,
           sourceMissingSince: sql<Date | null>`coalesce(${lot51StringSources.missingSince}, ${projectSourceStrings.missingSince})`,
           sourceContentChanged: sql<boolean>`case
             when ${translations.sourceContentHashAtLastEdit} is null then false
@@ -1260,6 +1337,112 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
   }
 }
 
+export async function listWorkspaceTranslationIdsForBulkScope(
+  filters: WorkspaceBulkFilterInput = {},
+  pagination: { offset?: number; limit?: number } = {}
+): Promise<WorkspaceBulkTranslationIdPage> {
+  const offset = Math.max(0, Math.floor(pagination.offset ?? 0));
+  const limit = getPageSize(pagination.limit ?? 1000);
+
+  try {
+    const resolvedScope = await resolveWorkspaceAssignment({
+      projectId: filters.projectId,
+      fileId: filters.fileId,
+    });
+
+    if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
+      const visibleWhere = buildVanillaSourceWhereClause({
+        resolvedScope,
+        packs: filters.packs,
+        status: filters.status,
+        sourceState: filters.sourceState,
+        aiScore: filters.aiScore,
+        content: filters.content,
+        search: filters.search,
+      });
+      const eligibleWhere = and(visibleWhere, isNotNull(translations.id));
+      const [rows, countRows] = await Promise.all([
+        db
+          .select({ id: translations.id })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(eligibleWhere)
+          .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+          .limit(limit)
+          .offset(offset),
+        db
+          .select({ total: count() })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(eligibleWhere),
+      ]);
+
+      const ids = rows
+        .map((row) => row.id)
+        .filter((id): id is number => id !== null && Number.isInteger(id) && id > 0);
+      const total = Number(countRows[0]?.total ?? 0);
+      const nextOffset = offset + rows.length < total ? offset + rows.length : null;
+
+      return { resolvedScope, ids, total, offset, limit, nextOffset };
+    }
+
+    const visibleWhere = buildWorkspaceWhereClause({
+      resolvedScope,
+      status: filters.status,
+      sourceState: filters.sourceState,
+      aiScore: filters.aiScore,
+      content: filters.content,
+      search: filters.search,
+    });
+    const eligibleWhere = visibleWhere ? and(visibleWhere, isNotNull(translations.id)) : isNotNull(translations.id);
+    const [rows, countRows] = await Promise.all([
+      db
+        .select({ id: translations.id })
+        .from(translations)
+        .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+        .leftJoin(
+          projectSourceStrings,
+          and(
+            eq(projectSourceStrings.fileId, translations.fileId),
+            eq(projectSourceStrings.instanceId, translations.instanceId),
+            eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+            eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+          )
+        )
+        .where(eligibleWhere)
+        .orderBy(asc(translations.id))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: count() })
+        .from(translations)
+        .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+        .leftJoin(
+          projectSourceStrings,
+          and(
+            eq(projectSourceStrings.fileId, translations.fileId),
+            eq(projectSourceStrings.instanceId, translations.instanceId),
+            eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+            eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+          )
+        )
+        .where(eligibleWhere),
+    ]);
+
+    const ids = rows
+      .map((row) => row.id)
+      .filter((id): id is number => id !== null && Number.isInteger(id) && id > 0);
+    const total = Number(countRows[0]?.total ?? 0);
+    const nextOffset = offset + rows.length < total ? offset + rows.length : null;
+
+    return { resolvedScope, ids, total, offset, limit, nextOffset };
+  } catch (error) {
+    throw new DatabaseError('Failed to resolve workspace translation ids for bulk queueing', error);
+  }
+}
+
 export async function getWorkspaceStringById(
   id: string | number,
   options: { projectId?: string; fileId?: string; editorId?: string; includeSemanticContext?: boolean } = {}
@@ -1278,6 +1461,7 @@ export async function getWorkspaceStringById(
           pack: lot51StringSources.pack,
           value: lot51StringSources.value,
           sourceLifecycle: lot51StringSources.sourceLifecycle,
+          sourceImportState: lot51StringSources.lastImportState,
           missingSince: lot51StringSources.missingSince,
         })
         .from(lot51StringSources)
@@ -1368,6 +1552,8 @@ export async function getWorkspaceStringById(
         sourceText: sourceRow.value,
         sourceTextAtLastReview: null,
         sourceLifecycle: sourceRow.sourceLifecycle,
+        sourceImportState: sourceRow.sourceImportState,
+        targetImportState: null,
         sourceMissingSince: sourceRow.missingSince,
         sourceContentChanged: false,
         englishText: null,
@@ -1422,6 +1608,8 @@ export async function getWorkspaceStringById(
         sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
         sourceTextAtLastReview: translations.sourceTextAtLastReview,
         sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
+        sourceImportState: sql<string | null>`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState})`,
+        targetImportState: translations.lastTargetImportState,
         sourceMissingSince: sql<Date | null>`coalesce(${lot51StringSources.missingSince}, ${projectSourceStrings.missingSince})`,
         sourceContentChanged: sql<boolean>`case
           when ${translations.sourceContentHashAtLastEdit} is null then false
@@ -1540,6 +1728,96 @@ export async function getWorkspaceStringById(
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
     throw new DatabaseError(`Failed to load workspace string #${id}`, error);
+  }
+}
+
+function definedSql(conditions: Array<SQL | undefined>): SQL[] {
+  return conditions.filter((condition): condition is SQL => Boolean(condition));
+}
+
+export async function resolveWorkspaceFocus(input: WorkspaceFocusResolveInput): Promise<WorkspaceFocusResolveResult> {
+  const editorOptions = {
+    projectId: input.projectId,
+    fileId: input.fileId,
+    editorId: input.editorId,
+  };
+
+  try {
+    if (input.translationId && Number.isFinite(input.translationId)) {
+      const rowId = makeTargetRowId(input.translationId);
+      const detail = await getWorkspaceStringById(rowId, editorOptions);
+      return {
+        rowId,
+        item: detail,
+        matchedBy: 'translation_id',
+      };
+    }
+
+    const instanceId = input.instanceId?.trim();
+    if (!instanceId) {
+      throw new ValidationError('Workspace focus requires focusTranslationId or focusInstanceId.');
+    }
+
+    const sourceScopeKey = input.sourceScopeKey?.trim() || input.pack?.trim() || null;
+    const translationWhere = definedSql([
+      eq(translations.instanceId, instanceId),
+      eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE),
+      input.projectId ? eq(translations.projectId, input.projectId) : undefined,
+      input.fileId ? eq(translations.fileId, input.fileId) : undefined,
+      input.sourceScopeKind ? eq(translations.sourceScopeKind, input.sourceScopeKind) : undefined,
+      sourceScopeKey
+        ? or(
+            eq(translations.sourceScopeKey, sourceScopeKey),
+            eq(translations.dlcTag, sourceScopeKey),
+            eq(translations.entryPack, sourceScopeKey)
+          )
+        : undefined,
+    ]);
+
+    const [translationRow] = await db
+      .select({ id: translations.id })
+      .from(translations)
+      .where(and(...translationWhere))
+      .orderBy(desc(translations.updatedAt), desc(translations.id))
+      .limit(1);
+
+    if (translationRow) {
+      const rowId = makeTargetRowId(translationRow.id);
+      const detail = await getWorkspaceStringById(rowId, editorOptions);
+      return {
+        rowId,
+        item: detail,
+        matchedBy: 'instance_id_translation',
+      };
+    }
+
+    const sourceWhere = definedSql([
+      eq(lot51StringSources.instanceId, instanceId),
+      inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME)),
+      sourceScopeKey ? eq(lot51StringSources.pack, sourceScopeKey) : undefined,
+    ]);
+
+    const [sourceRow] = await db
+      .select({ id: lot51StringSources.id })
+      .from(lot51StringSources)
+      .where(and(...sourceWhere))
+      .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+      .limit(1);
+
+    if (sourceRow) {
+      const rowId = makeSourceRowId(sourceRow.id);
+      const detail = await getWorkspaceStringById(rowId, editorOptions);
+      return {
+        rowId,
+        item: detail,
+        matchedBy: 'instance_id_source',
+      };
+    }
+
+    throw new NotFoundError('Workspace focus target', instanceId);
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    throw new DatabaseError('Failed to resolve workspace focus target', error);
   }
 }
 

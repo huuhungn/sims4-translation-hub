@@ -6,7 +6,7 @@ export const sourceImportRuns = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     sourceKind: text('source_kind').notNull(),
-    mode: text('mode').default('merge_mark_missing').notNull(),
+    mode: text('mode').default('merge').notNull(),
     scopeKey: text('scope_key').notNull(),
     projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
     fileId: uuid('file_id').references(() => projectFiles.id, { onDelete: 'set null' }),

@@ -7,8 +7,10 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  uuid,
 } from 'drizzle-orm/pg-core';
 import { vector4096 } from './vectorType';
+import { sourceImportRuns } from './sourceImportRuns';
 
 /**
  * Unified game knowledge base for RAG context injection.
@@ -49,6 +51,9 @@ export const gameKnowledgeBase = pgTable(
     /** Clean text summary for RAG injection and embedding */
     summary: text('summary').notNull(),
 
+    /** Stable content hash used to avoid resetting embeddings for unchanged chunks. */
+    contentHash: text('content_hash'),
+
     /** Linked STBL hex string IDs (tuning only) */
     linkedStringIds: jsonb('linked_string_ids').$type<string[]>(),
 
@@ -57,6 +62,30 @@ export const gameKnowledgeBase = pgTable(
 
     /** Wiki categories (wiki only) */
     wikiCategories: jsonb('wiki_categories').$type<string[]>(),
+
+    /** Context provider kind used for RAG routing (wiki only) */
+    contextKind: text('context_kind'),
+
+    /** Context provider tags used for lightweight RAG boosts (wiki only) */
+    contextTags: jsonb('context_tags').$type<string[]>(),
+
+    /** Fandom wiki page id for attribution/debugging (wiki only) */
+    wikiPageId: integer('wiki_page_id'),
+
+    /** Fandom wiki revision id for attribution/debugging (wiki only) */
+    wikiRevisionId: integer('wiki_revision_id'),
+
+    /** Fandom wiki revision timestamp for attribution/debugging (wiki only) */
+    wikiRevisionTimestamp: timestamp('wiki_revision_timestamp', { withTimezone: true }),
+
+    /** Fandom wiki revision SHA1 for delta/audit traceability (wiki only) */
+    wikiRevisionSha1: text('wiki_revision_sha1'),
+
+    /** Canonical source URL for attribution/debugging */
+    sourceUrl: text('source_url'),
+
+    /** Source license/attribution metadata kept with every synced wiki chunk */
+    attribution: jsonb('attribution').$type<Record<string, unknown> | null>(),
 
     /** Active Ollama embedding vector */
     embedding: vector4096('embedding'),
@@ -70,6 +99,13 @@ export const gameKnowledgeBase = pgTable(
     /** Total chunks for this source key */
     totalChunks: integer('total_chunks').notNull().default(1),
 
+    knowledgeLifecycle: text('knowledge_lifecycle').default('active').notNull(),
+    lastImportRunId: uuid('last_import_run_id').references(() => sourceImportRuns.id, {
+      onDelete: 'set null',
+    }),
+    lastImportState: text('last_import_state').default('unchanged').notNull(),
+    missingSince: timestamp('missing_since', { withTimezone: true }),
+
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -79,6 +115,12 @@ export const gameKnowledgeBase = pgTable(
     index('idx_gkb_pack').on(table.pack),
     index('idx_gkb_tuning_type').on(table.tuningType),
     index('idx_gkb_tuning_name').on(table.tuningName),
+    index('idx_gkb_context_kind').on(table.contextKind),
+    index('idx_gkb_wiki_page_id').on(table.wikiPageId),
+    index('idx_gkb_wiki_revision_id').on(table.wikiRevisionId),
+    index('idx_gkb_knowledge_lifecycle').on(table.knowledgeLifecycle),
+    index('idx_gkb_last_import_run_id').on(table.lastImportRunId),
+    index('idx_gkb_last_import_state').on(table.lastImportState),
   ]
 );
 

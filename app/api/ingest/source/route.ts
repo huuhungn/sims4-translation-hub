@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { fail } from '@/lib/api-response';
 import { AppError } from '@/lib/errors';
+import { getDictionarySnapshotModeErrors } from '@/lib/dictionary-import-validation';
 import { ingestSourceDictionaryPayload } from '@/services/dictionary.service';
 
 export const dynamic = 'force-dynamic';
@@ -12,15 +13,22 @@ const extractorCsvRowSchema = z.object({
   Key: z.string().trim().min(1, 'Key is required.'),
   Pack: z.string().trim().min(1, 'Pack is required.'),
   Locale: z.string().trim().min(1, 'Locale is required.'),
-  'Source Text': z.string().trim().min(1, 'Source Text is required.'),
+  'Source Text': z.string().refine((value) => value.trim().length > 0, 'Source Text is required.'),
 });
+
+const sourceSnapshotSchema = z.object({
+  fullSnapshot: z.boolean().optional(),
+  shape: z.enum(['single', 'multipart']).optional(),
+  fileNames: z.array(z.string().trim().min(1)).optional(),
+}).optional();
 
 const sourceChunkSchema = z.object({
   rows: z.array(extractorCsvRowSchema).min(1).max(MAX_ROWS_PER_CHUNK),
   chunkIndex: z.number().int().min(1).optional(),
   totalChunks: z.number().int().min(1).optional(),
   importRunId: z.string().uuid().optional(),
-  mode: z.enum(['merge', 'merge_mark_missing']).optional().default('merge_mark_missing'),
+  mode: z.enum(['merge', 'merge_mark_missing']).optional().default('merge'),
+  snapshot: sourceSnapshotSchema,
 });
 
 type SourceRowsPayload = {
@@ -60,6 +68,17 @@ export async function POST(request: Request) {
     }
 
     const body = sourceChunkSchema.parse(rawBody);
+    const snapshotErrors = getDictionarySnapshotModeErrors({
+      mode: body.mode,
+      importRunId: body.importRunId,
+      chunkIndex: body.chunkIndex,
+      totalChunks: body.totalChunks,
+      snapshot: body.snapshot ?? null,
+    });
+    if (snapshotErrors.length > 0) {
+      throw new AppError(snapshotErrors.join(' '), 400, 'INVALID_FULL_SNAPSHOT');
+    }
+
     const payloadRows = body.rows.map((row) => ({
       instanceId: row.Key,
       pack: row.Pack,
@@ -71,6 +90,7 @@ export async function POST(request: Request) {
       chunkIndex: body.chunkIndex,
       totalChunks: body.totalChunks,
       mode: body.mode,
+      snapshot: body.snapshot ?? null,
     });
 
     return NextResponse.json({

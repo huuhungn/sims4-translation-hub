@@ -11,6 +11,10 @@ export interface ParsedTabularSheet {
   sheetName: string;
 }
 
+export interface ParseTabularOptions {
+  rawTextColumns?: readonly string[];
+}
+
 const HTML_ENTITY_MAP: Record<string, string> = {
   '&quot;': '"',
   '&apos;': "'",
@@ -64,6 +68,18 @@ export function sanitizeTabularCell(value: unknown): string {
 
   if (typeof value === 'number' || typeof value === 'boolean') {
     return String(value).trim();
+  }
+
+  return '';
+}
+
+export function preserveTabularCell(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
   }
 
   return '';
@@ -171,6 +187,7 @@ async function parseExcelTable(buffer: ArrayBuffer): Promise<{ table: unknown[][
 export async function parseTabularArrayBuffer(input: {
   buffer: ArrayBuffer;
   filename: string;
+  options?: ParseTabularOptions;
 }): Promise<ParsedTabularSheet> {
   const sourceType = getTabularSourceType(input.filename);
   const { table, sheetName } =
@@ -180,13 +197,18 @@ export async function parseTabularArrayBuffer(input: {
 
   const rawHeaders = (table[0] ?? []).map((cell) => sanitizeTabularCell(cell));
   const headers = ensureUniqueTabularHeaders(rawHeaders);
+  const rawTextColumnSet = new Set(
+    (input.options?.rawTextColumns ?? []).map((column) => normalizeTabularHeader(column))
+  );
 
   const rows = table
     .slice(1)
     .map((row) => {
       const record: Record<string, string> = {};
       headers.forEach((header, index) => {
-        record[header] = sanitizeTabularCell(row[index]);
+        record[header] = rawTextColumnSet.has(normalizeTabularHeader(header))
+          ? preserveTabularCell(row[index])
+          : sanitizeTabularCell(row[index]);
       });
       return record;
     })

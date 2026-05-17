@@ -4,6 +4,7 @@ import type { DictionaryReferenceMatch } from '../services/dictionary-reference-
 import type { GameKnowledgeMatch } from '../services/game-knowledge.service';
 import type { RagHealthReport } from '../services/rag-health.service';
 import type { RagEvidenceItem, RagRetrievalResult } from '../services/rag-retrieval.service';
+import type { WorkspaceOptionDto } from '../services/translation-suggestions.service';
 
 process.env.SKIP_ENV_VALIDATION = '1';
 process.env.AUTO_APPROVE_MIN_SCORE_PERCENT = '95';
@@ -23,6 +24,8 @@ async function main() {
     finalizeCandidateEvaluation,
     getEvaluationPromptMode,
     inspectTranslationCandidate,
+    parseWorkspaceOptionBatchEvaluationOutput,
+    reconcileWorkspaceOptionBatchScores,
     resolveConsistentTieBreakResults,
     shouldUseDeterministicWorkspaceScore,
     withEvaluationLlmTimeout,
@@ -39,7 +42,9 @@ async function main() {
   } = await import('../services/rag-health.service');
   const {
     collectTranslationIdsFromJob,
+    getEvaluationChunkJobId,
     getEvaluationRunJobId,
+    getWorkspaceBulkAiJobId,
     getWorkspaceQueueTaskKind,
   } = await import('../lib/workspace-queue-utils');
   const {
@@ -56,15 +61,47 @@ async function main() {
     buildEvaluationMetadata,
   } = await import('../lib/evaluation-metadata');
   const {
+    getRagContextProfile,
+    getRagContextProfileSettings,
+  } = await import('../lib/rag-profile');
+  const {
     findWorkspaceProtectedRanges,
     findWorkspaceTermRanges,
     replaceWorkspaceText,
   } = await import('../lib/workspace-text-utils');
+  const {
+    dedupeWorkspaceOptionsForDisplay,
+  } = await import('../services/translation-suggestions.service');
+  const {
+    buildWorkspaceFocusHref,
+    buildWorkspaceScopedHref,
+    getWorkspaceScopeSearchParams,
+  } = await import('../lib/workspace-url');
 
   const source =
     'You can review this information and helpful <b>Lessons</b> any time from the <b>Help Center</b> button!';
   const goodVietnamese =
     'Ban co the xem lai thong tin nay va cac <b>Bai Hoc</b> huu ich bat cu luc nao tu nut <b>Trung Tam Tro Giup</b>!';
+
+  const legacyWorkspaceParams = new URLSearchParams(
+    'translationId=42567&focusTranslationId=42567&kind=vanilla&projectId=11111111-1111-1111-1111-111111111111&status=approved&q=Hot%20Sauce&packs=BASE_GAME'
+  );
+  assert.equal(
+    getWorkspaceScopeSearchParams(legacyWorkspaceParams).toString(),
+    'kind=vanilla&projectId=11111111-1111-1111-1111-111111111111&packs=BASE_GAME'
+  );
+  assert.equal(
+    buildWorkspaceScopedHref('/workspace', legacyWorkspaceParams),
+    '/workspace?kind=vanilla&projectId=11111111-1111-1111-1111-111111111111&packs=BASE_GAME'
+  );
+  assert.equal(
+    buildWorkspaceFocusHref({
+      translationId: 42567,
+      instanceId: '0x00B3DEDB',
+      pack: 'BASE_GAME',
+    }),
+    '/workspace?focusInstanceId=0x00B3DEDB&focusTranslationId=42567&focusPack=BASE_GAME'
+  );
 
   const perfectDraft = {
     score: 10,
@@ -85,6 +122,182 @@ async function main() {
   assert.ok(sourceCopy.riskFlags.includes('source_copy'));
   assert.ok(sourceCopy.scorePercent <= 20);
   assert.equal(sourceCopy.autoApproveEligible, false);
+
+  const simsGlossary = [
+    {
+      id: 1,
+      englishTerm: 'Sims',
+      vietnameseTerm: 'Sims',
+      rulesContext: 'Plural game identity/proper term. Keep unchanged.',
+    },
+  ];
+  const glossaryPreservedSims = finalizeCandidateEvaluation('4-6 Sims', '4-6 Sims', perfectDraft, {
+    glossaryMatches: simsGlossary,
+  });
+  assert.equal(glossaryPreservedSims.languageStatus, 'vietnamese');
+  assert.deepEqual(glossaryPreservedSims.riskFlags, []);
+  assert.equal(glossaryPreservedSims.scorePercent, 100);
+  assert.equal(glossaryPreservedSims.absoluteScore, 100);
+  assert.equal(glossaryPreservedSims.qualityVerdict, 'excellent');
+
+  const glossaryMissingSims = finalizeCandidateEvaluation('4-6 Sims', '4-6 Sims', perfectDraft);
+  assert.equal(glossaryMissingSims.languageStatus, 'source_copy');
+  assert.ok(glossaryMissingSims.riskFlags.includes('source_copy'));
+  assert.ok(glossaryMissingSims.scorePercent <= 20);
+
+  const changedGlossaryTerm = inspectTranslationCandidate('4-6 Sims', '4-6 Sim', {
+    glossaryMatches: simsGlossary,
+  });
+  assert.equal(changedGlossaryTerm.languageStatus, 'unknown');
+  assert.deepEqual(changedGlossaryTerm.riskFlags, []);
+
+  const unchangedGenericWord = finalizeCandidateEvaluation('Earn Â§10,000', 'Earn Â§10,000', perfectDraft, {
+    glossaryMatches: simsGlossary,
+  });
+  assert.equal(unchangedGenericWord.languageStatus, 'source_copy');
+  assert.ok(unchangedGenericWord.riskFlags.includes('source_copy'));
+
+  const preservedSingleName = finalizeCandidateEvaluation('Kevin', 'Kevin', perfectDraft);
+  assert.equal(preservedSingleName.languageStatus, 'vietnamese');
+  assert.deepEqual(preservedSingleName.riskFlags, []);
+  assert.equal(preservedSingleName.scorePercent, 100);
+  const preservedSingleNameSafety = inspectTranslationCandidate('Kevin', 'Kevin');
+  assert.equal(shouldUseDeterministicWorkspaceScore(preservedSingleNameSafety), true);
+  assert.ok(preservedSingleNameSafety.deterministicPassReason);
+
+  assert.equal(getRagContextProfile('WooHoo'), 'compact_label');
+  assert.equal(
+    getRagContextProfile(
+      'Intro copy.\\n\\n<font color="#1A81E1">Expansion Pack Features:</font>\\n\\n<ul><li>Feature</li></ul>'
+    ),
+    'long_marketing_or_tagged'
+  );
+
+  const preservedPlaceName = finalizeCandidateEvaluation('Guam', 'Guam', perfectDraft);
+  assert.equal(preservedPlaceName.languageStatus, 'vietnamese');
+  assert.deepEqual(preservedPlaceName.riskFlags, []);
+
+  const preservedMultiWordName = finalizeCandidateEvaluation('Casa Del Sol', 'Casa Del Sol', perfectDraft);
+  assert.equal(preservedMultiWordName.languageStatus, 'vietnamese');
+  assert.deepEqual(preservedMultiWordName.riskFlags, []);
+
+  const genericTitleCasePhrase = finalizeCandidateEvaluation('Bull Terrier', 'Bull Terrier', perfectDraft);
+  assert.equal(genericTitleCasePhrase.languageStatus, 'source_copy');
+  assert.ok(genericTitleCasePhrase.riskFlags.includes('source_copy'));
+
+  const weakHotSauceDraft = {
+    score: 78,
+    rubric: {
+      meaningAccuracy: 78,
+      vietnameseNaturalness: 78,
+      terminologyConsistency: 78,
+      simsTone: 78,
+      formatIntegrity: 100,
+      contextFit: 78,
+    },
+    reasoning: 'LLM draft score.',
+  };
+  const preferredHotSauce = finalizeCandidateEvaluation('Hot Sauce', 'Tương Ớt', weakHotSauceDraft);
+  assert.equal(preferredHotSauce.languageStatus, 'vietnamese');
+  assert.deepEqual(preferredHotSauce.riskFlags, []);
+  assert.ok(preferredHotSauce.scorePercent >= 98);
+  assert.equal(preferredHotSauce.qualityVerdict, 'excellent');
+
+  const sentenceCaseHotSauce = finalizeCandidateEvaluation('Hot Sauce', 'Tương ớt', perfectDraft);
+  assert.ok(sentenceCaseHotSauce.scorePercent <= 94);
+  assert.equal(sentenceCaseHotSauce.autoApproveEligible, false);
+
+  const acceptableHotSauce = finalizeCandidateEvaluation('Hot Sauce', 'Nước Sốt Cay', {
+    ...weakHotSauceDraft,
+    score: 60,
+  });
+  assert.equal(acceptableHotSauce.languageStatus, 'vietnamese');
+  assert.deepEqual(acceptableHotSauce.riskFlags, []);
+  assert.ok(acceptableHotSauce.scorePercent >= 90);
+
+  const literalHotSauce = finalizeCandidateEvaluation('Hot Sauce', 'Sốt nóng', perfectDraft);
+  assert.ok(literalHotSauce.riskFlags.includes('literal_mistranslation'));
+  assert.ok(literalHotSauce.scorePercent <= 35);
+  assert.ok(literalHotSauce.absoluteScore <= 35);
+  assert.equal(literalHotSauce.qualityVerdict, 'bad');
+  assert.equal(literalHotSauce.autoApproveEligible, false);
+  assert.equal(shouldUseDeterministicWorkspaceScore(inspectTranslationCandidate('Hot Sauce', 'Sốt nóng')), true);
+
+  const preferredDiagonalIntersection = finalizeCandidateEvaluation(
+    'Invalid Diagonal Intersection.',
+    'Giao Điểm Đường Chéo Không Hợp Lệ.',
+    weakHotSauceDraft
+  );
+  assert.equal(preferredDiagonalIntersection.languageStatus, 'vietnamese');
+  assert.deepEqual(preferredDiagonalIntersection.riskFlags, []);
+  assert.ok(preferredDiagonalIntersection.scorePercent >= 98);
+
+  const sentenceCaseDiagonalIntersection = finalizeCandidateEvaluation(
+    'Invalid Diagonal Intersection.',
+    'Giao điểm đường chéo không hợp lệ.',
+    perfectDraft
+  );
+  assert.ok(sentenceCaseDiagonalIntersection.scorePercent <= 94);
+
+  const lessPreciseDiagonalIntersection = finalizeCandidateEvaluation(
+    'Invalid Diagonal Intersection.',
+    'Giao điểm chéo không hợp lệ.',
+    perfectDraft
+  );
+  assert.ok(lessPreciseDiagonalIntersection.scorePercent <= 88);
+
+  const preferredFlatRoundRoof = finalizeCandidateEvaluation(
+    'Roof - Flat Round',
+    'Mái Nhà - Phẳng Tròn',
+    weakHotSauceDraft
+  );
+  assert.equal(preferredFlatRoundRoof.formatStatus, 'pass');
+  assert.deepEqual(preferredFlatRoundRoof.riskFlags, []);
+  assert.ok(preferredFlatRoundRoof.scorePercent >= 98);
+  assert.equal(preferredFlatRoundRoof.qualityVerdict, 'excellent');
+
+  const missingRoofSeparator = finalizeCandidateEvaluation(
+    'Roof - Flat Round',
+    'Mái Nhà Phẳng Tròn',
+    perfectDraft
+  );
+  assert.equal(missingRoofSeparator.formatStatus, 'mismatch');
+  assert.ok(missingRoofSeparator.riskFlags.includes('format_mismatch'));
+  assert.ok(missingRoofSeparator.scorePercent <= 50);
+  assert.ok((missingRoofSeparator.absoluteScore ?? 100) <= 50);
+  assert.equal(missingRoofSeparator.autoApproveEligible, false);
+
+  const currentFlatRoundRoofWinner = finalizeCandidateEvaluation(
+    'Roof - Flat Round',
+    'Mái Phẳng Hình Tròn',
+    perfectDraft
+  );
+  assert.equal(currentFlatRoundRoofWinner.formatStatus, 'mismatch');
+  assert.ok(currentFlatRoundRoofWinner.scorePercent <= 50);
+
+  const wooHooGlossary = [
+    {
+      id: 2,
+      englishTerm: 'WooHoo',
+      vietnameseTerm: 'WooHoo',
+      rulesContext: 'Simlish/game-specific interaction. Keep unchanged.',
+    },
+  ];
+  const glossaryPreservedWooHoo = finalizeCandidateEvaluation('(From WooHoo)', '(From WooHoo)', perfectDraft, {
+    glossaryMatches: wooHooGlossary,
+  });
+  assert.equal(glossaryPreservedWooHoo.languageStatus, 'vietnamese');
+  assert.deepEqual(glossaryPreservedWooHoo.riskFlags, []);
+  const missingWooHooGlossary = finalizeCandidateEvaluation('(From WooHoo)', '(From WooHoo)', perfectDraft);
+  assert.equal(missingWooHooGlossary.languageStatus, 'source_copy');
+
+  const glossaryAwareBatchValidation = validateBatchTranslationResult(
+    { englishText: '4-6 Sims' },
+    '4-6 Sims',
+    'Glossary-preserved Sims term.',
+    { glossaryMatches: simsGlossary }
+  );
+  assert.equal(glossaryAwareBatchValidation.validation, null);
 
   const safeVietnamese = finalizeCandidateEvaluation(source, goodVietnamese, perfectDraft);
   assert.equal(safeVietnamese.languageStatus, 'vietnamese');
@@ -127,6 +340,27 @@ async function main() {
   assert.equal(protectedSequence.matches, true);
   assert.deepEqual(protectedSequence.simsLiterals.source, ['§2,000']);
 
+  const marketingSourceWithLiteralBreaks =
+    'Intro copy.\\n\\n<font color="#1A81E1">Expansion Pack Features:</font>\\n\\n<ul type="circle"><li>An Endless Journey</li></ul>\\n\\nFooter <span class="link"><a href="event:https://www.ea.com/legal/user-agreement">EA User Agreement</a></span>.';
+  const marketingCandidateOneLine =
+    'Mo dau. <font color="#1A81E1">Tinh nang Goi Mo Rong:</font> <ul type="circle"><li>Hanh Trinh Vo Tan</li></ul> Chan trang <span class="link"><a href="event:https://www.ea.com/legal/user-agreement">Thoa Thuan Nguoi Dung EA</a></span>.';
+  const repairedMarketingBreaks = repairGeneratedProtectedSyntax(
+    marketingSourceWithLiteralBreaks,
+    marketingCandidateOneLine
+  );
+  assert.equal(repairedMarketingBreaks.comparison.matches, true);
+  assert.ok(repairedMarketingBreaks.text.includes('\\n\\n<font color="#1A81E1">'));
+  assert.ok(repairedMarketingBreaks.text.includes('</font>\\n\\n<ul type="circle">'));
+  assert.ok(repairedMarketingBreaks.text.includes('</ul>\\n\\nChan trang'));
+  assert.deepEqual(repairedMarketingBreaks.comparison.lineBreaks.source, [
+    '\\n',
+    '\\n',
+    '\\n',
+    '\\n',
+    '\\n',
+    '\\n',
+  ]);
+
   const tiedScores = applyCandidateCloseTiePolicy([
     {
       id: 'A',
@@ -165,6 +399,75 @@ async function main() {
     EvaluationTimeoutError
   );
 
+  const malformedBatchEvaluationOutput = `\`\`\`json
+{
+  "optionScores": {
+    "suggestion:455063": {
+      "score": 90,
+      "rubric": {
+        "meaningAccuracy": 100,
+        "vietnameseNaturalness": 90,
+        "terminologyConsistency": 95,
+        "simsTone": 95,
+        "formatIntegrity": 100,
+        "contextFit": 100
+      },
+      "reasoning": "Strong option."
+    }
+    "suggestion:109774": {
+      "score": 30,
+      "rubric": {
+        "meaningAccuracy": 70,
+        "vietnameseNaturalness": 50,
+        "terminologyConsistency": 60,
+        "simsTone": 70,
+        "formatIntegrity": 10,
+        "contextFit": 50
+      },
+      "reasoning": "Critical format failure."
+    }
+  }
+}
+\`\`\``;
+  const recoveredBatchScores = parseWorkspaceOptionBatchEvaluationOutput(malformedBatchEvaluationOutput, [
+    'suggestion:455063',
+    'suggestion:109774',
+  ]);
+  assert.equal(recoveredBatchScores.optionScores.length, 2);
+  assert.equal(recoveredBatchScores.optionScores[0].optionKey, 'suggestion:455063');
+  assert.equal(recoveredBatchScores.optionScores[0].score, 90);
+  assert.equal(recoveredBatchScores.optionScores[1].optionKey, 'suggestion:109774');
+  assert.equal(recoveredBatchScores.optionScores[1].rubric.formatIntegrity, 10);
+
+  const partialBatchReconciliation = reconcileWorkspaceOptionBatchScores(
+    { optionScores: [recoveredBatchScores.optionScores[0]] },
+    ['suggestion:455063', 'suggestion:109774']
+  );
+  assert.deepEqual(
+    partialBatchReconciliation.acceptedScores.map((score) => score.optionKey),
+    ['suggestion:455063']
+  );
+  assert.deepEqual(partialBatchReconciliation.missingOptionKeys, ['suggestion:109774']);
+  assert.ok(partialBatchReconciliation.warnings.some((warning) => warning.includes('LLM omitted 1')));
+
+  const duplicateAndUnknownReconciliation = reconcileWorkspaceOptionBatchScores(
+    {
+      optionScores: [
+        recoveredBatchScores.optionScores[0],
+        recoveredBatchScores.optionScores[0],
+        { ...recoveredBatchScores.optionScores[1], optionKey: 'suggestion:unknown' },
+      ],
+    },
+    ['suggestion:455063', 'suggestion:109774']
+  );
+  assert.deepEqual(
+    duplicateAndUnknownReconciliation.acceptedScores.map((score) => score.optionKey),
+    ['suggestion:455063']
+  );
+  assert.deepEqual(duplicateAndUnknownReconciliation.missingOptionKeys, ['suggestion:109774']);
+  assert.ok(duplicateAndUnknownReconciliation.warnings.some((warning) => warning.includes('duplicate')));
+  assert.ok(duplicateAndUnknownReconciliation.warnings.some((warning) => warning.includes('unknown')));
+
   const staleQueuedProgress = sanitizeOpsJobProgressForState(
     {
       stage: 'failed',
@@ -183,6 +486,33 @@ async function main() {
   assert.equal(getWorkspaceQueueTaskKind({ id: runJobId, data: { translationId: 2117 } }), 'evaluation');
   assert.deepEqual(collectTranslationIdsFromJob({ id: runJobId, data: {} }), [2117]);
   assert.equal(getWorkspaceQueueTaskKind({ id: 'custom-job-id', data: { translationId: 2117 } }), 'evaluation');
+  const evalChunkJobId = getEvaluationChunkJobId(0, [183, 11611, 13205]);
+  assert.match(evalChunkJobId, /^eval-chunk-[0-9]+-0-183-11611-13205$/);
+  assert.equal(
+    getWorkspaceQueueTaskKind({
+      id: evalChunkJobId,
+      data: { taskKind: 'evaluation', translationIds: [183, 11611, 13205] },
+    }),
+    'evaluation'
+  );
+  assert.deepEqual(
+    collectTranslationIdsFromJob({ id: evalChunkJobId, data: { translationIds: [183, 11611, 13205] } }),
+    [183, 11611, 13205]
+  );
+  assert.equal(
+    getWorkspaceQueueTaskKind({
+      id: 'batch-translate-chunk-unit-0-183-11611',
+      data: { taskKind: 'batch_translate', translationIds: [183, 11611] },
+    }),
+    'batch_translate'
+  );
+  assert.equal(
+    getWorkspaceQueueTaskKind({
+      id: getWorkspaceBulkAiJobId('evaluate'),
+      data: { operation: 'evaluate', filters: {}, chunkSize: 10 },
+    }),
+    'bulk_ai'
+  );
 
   const trustedOperationalOnly = buildRagMemoryTrustReport(
     {
@@ -309,6 +639,8 @@ async function main() {
         sourceTier: 'optional',
         sourceTimeoutMs: 8000,
         warning: optionalTimeoutWarning,
+        latencyMs: 8000,
+        cacheHit: false,
       },
     ],
   });
@@ -346,6 +678,8 @@ async function main() {
         sourceTier: 'critical',
         sourceTimeoutMs: 10000,
         warning: criticalTimeoutWarning,
+        latencyMs: 10000,
+        cacheHit: false,
       },
     ],
   });
@@ -394,6 +728,27 @@ async function main() {
     operationalWarnings: [],
     timedOutSources: [],
     contextCompleteness: 'complete',
+    contextProfile: 'compact_label',
+    retrievalPlan: {
+      contextProfile: 'compact_label',
+      reason: 'unit',
+      dictionaryLimit: 3,
+      selectedEvidenceLimit: 6,
+      skippedOptionalSources: [],
+      routingReasons: ['unit routing'],
+    },
+    latencyBreakdown: {
+      glossaryMs: 1,
+      approvedMemoryMs: 1,
+      exactReferenceMs: 1,
+      dictionaryVectorMs: 1,
+      gameKnowledgeMs: 0,
+      rerankMs: 0,
+      totalMs: 1,
+    },
+    skippedOptionalSources: [],
+    cacheHits: [],
+    sourceCacheStats: {},
     rerank: {
       requested: false,
       used: false,
@@ -420,6 +775,7 @@ async function main() {
         '[dictionary-vector:English] Look',
         '[dictionary-vector:English] Lookin good',
       ].join('\n'),
+      qualityHintsText: 'None',
       candidateMemory: 'None',
       pronounContext: 'None',
       gameKnowledgeContext: 'Unrelated game knowledge',
@@ -435,6 +791,17 @@ async function main() {
       operationalWarnings: [],
       timedOutSources: [],
       contextCompleteness: 'complete',
+      contextProfile: 'compact_label',
+      retrievalPlan: retrievalTrace.retrievalPlan,
+      latencyBreakdown: {
+        ...retrievalTrace.latencyBreakdown,
+        contextBuildMs: 1,
+        gameKnowledgeMs: 0,
+      },
+      skippedOptionalSources: [],
+      cacheHits: [],
+      sourceCacheStats: {},
+      qualityHints: [],
       rerankUsed: false,
       glossaryMatches: [],
   };
@@ -453,7 +820,18 @@ async function main() {
       vietnameseTerm: 'Tren cao',
       rulesContext: 'Unit locked term.',
     }],
-  }), 'full');
+  }), 'compact');
+  const compactProfileSettings = getRagContextProfileSettings('compact_label');
+  assert.equal(compactProfileSettings.dictionaryLimit, 3);
+  assert.equal(compactProfileSettings.selectedEvidenceLimit, 6);
+  assert.equal(compactProfileSettings.allowGameKnowledge, false);
+  assert.equal(compactProfileSettings.allowRerank, false);
+  const normalProfileSettings = getRagContextProfileSettings('normal_ui');
+  assert.equal(normalProfileSettings.dictionaryLimit, 8);
+  assert.equal(normalProfileSettings.allowGameKnowledge, false);
+  const longProfileSettings = getRagContextProfileSettings('long_marketing_or_tagged');
+  assert.equal(longProfileSettings.dictionaryLimit, 12);
+  assert.equal(longProfileSettings.allowGameKnowledge, true);
 
   const protectedReplace = replaceWorkspaceText({
     text: 'Xin chao {0.SimFirstName}, mo <b>Help</b> tai https://ea.com va giu §2,000.',
@@ -478,6 +856,13 @@ async function main() {
     'WooHoo'
   );
   assert.deepEqual(glossaryRanges.map((range) => 'Break out the candles! WooHoo and WooHooing are different.'.slice(range.start, range.end)), ['WooHoo']);
+
+  const vietnameseGlossaryText = 'Tính năng Gói Mở Rộng khác với Gói Mở Rộngness.';
+  const vietnameseGlossaryRanges = findWorkspaceTermRanges(vietnameseGlossaryText, 'Gói Mở Rộng');
+  assert.deepEqual(
+    vietnameseGlossaryRanges.map((range) => vietnameseGlossaryText.slice(range.start, range.end)),
+    ['Gói Mở Rộng']
+  );
 
   const newlineRanges = findWorkspaceProtectedRanges('First\\n\\nSecond\n\nThird');
   assert.deepEqual(
@@ -574,6 +959,76 @@ async function main() {
   );
   assert.equal(batchFormatMismatch.validation?.formatStatus, 'mismatch');
   assert.ok(batchFormatMismatch.validation?.riskFlags.includes('format_mismatch'));
+
+  const makeWorkspaceOption = (
+    overrides: Partial<WorkspaceOptionDto> &
+      Pick<WorkspaceOptionDto, 'id' | 'rawId' | 'optionKey' | 'source' | 'suggestedText'>
+  ): WorkspaceOptionDto => {
+    const createdAt = overrides.createdAt ?? new Date('2026-05-14T00:00:00.000Z');
+    const sourceLabel =
+      overrides.sourceLabel ??
+      (overrides.source === 'ai'
+        ? 'AI'
+        : overrides.source === 'tm'
+          ? 'Translation Memory'
+          : overrides.source === 'history'
+            ? 'Upload'
+            : 'Manual Draft');
+    return {
+      kind: 'suggestion',
+      translationId: 46780,
+      text: overrides.suggestedText,
+      sourceLabel,
+      originLabels: overrides.originLabels ?? [],
+      status: 'ready',
+      errorMessage: null,
+      completedAt: null,
+      createdBy: overrides.source === 'ai' ? 'system' : 'vietnamese-simple-import',
+      createdAt,
+      updatedAt: overrides.updatedAt ?? createdAt,
+      ...overrides,
+      sourceLabel,
+      text: overrides.text ?? overrides.suggestedText,
+      originLabels: overrides.originLabels ?? [],
+    };
+  };
+
+  const uploadedDuplicate = makeWorkspaceOption({
+    id: 1,
+    rawId: 1,
+    optionKey: 'suggestion:1',
+    source: 'human',
+    suggestedText: 'Mo tam man bi an',
+    createdBy: 'vietnamese-simple-import',
+    sourceLabel: 'Manual Draft',
+  });
+  const aiDuplicate = makeWorkspaceOption({
+    id: 2,
+    rawId: 2,
+    optionKey: 'suggestion:2',
+    source: 'ai',
+    suggestedText: uploadedDuplicate.suggestedText,
+    createdBy: 'system',
+    sourceLabel: 'AI',
+  });
+  const mergedUploadAi = dedupeWorkspaceOptionsForDisplay([uploadedDuplicate, aiDuplicate]);
+  assert.equal(mergedUploadAi.length, 1);
+  assert.equal(mergedUploadAi[0].optionKey, 'suggestion:1');
+  assert.equal(mergedUploadAi[0].source, 'human');
+  assert.deepEqual(mergedUploadAi[0].originLabels, ['Upload', 'AI']);
+
+  const aiOnly = dedupeWorkspaceOptionsForDisplay([aiDuplicate]);
+  assert.deepEqual(aiOnly[0].originLabels, ['AI']);
+
+  const uploadOnly = dedupeWorkspaceOptionsForDisplay([uploadedDuplicate]);
+  assert.deepEqual(uploadOnly[0].originLabels, ['Upload']);
+
+  const aiSuggestionOnlyMatch = dedupeWorkspaceOptionsForDisplay(
+    [uploadedDuplicate],
+    uploadedDuplicate.suggestedText
+  );
+  assert.equal(aiSuggestionOnlyMatch[0].optionKey, 'suggestion:1');
+  assert.deepEqual(aiSuggestionOnlyMatch[0].originLabels, ['Upload', 'AI']);
 
   console.log('evaluation guard tests passed');
 }

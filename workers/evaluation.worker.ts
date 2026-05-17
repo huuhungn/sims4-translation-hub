@@ -15,6 +15,7 @@ import {
   finalizeWorkspaceOptionEvaluations,
   listWorkspaceOptions,
   recordWorkspaceOptionEvaluationScore,
+  clearWorkspaceEvaluationScores,
 } from '@/services/translation-suggestions.service';
 import { env } from '@/lib/env';
 import {
@@ -22,6 +23,7 @@ import {
   clearJobCancellation,
   isJobCancellationError,
 } from '@/lib/job-cancellation';
+import { getAiJobLlmTimeoutMs } from '@/services/ollama.service';
 
 const evaluationWorkerConcurrency = Math.max(1, env.EVALUATION_CONCURRENCY);
 
@@ -55,12 +57,24 @@ async function updateEvaluationProgress(
   }
 }
 
-export const evaluationWorker = new Worker<EvaluationJobData>(
-  EVALUATION_QUEUE_NAME,
-  async (job: Job<EvaluationJobData>) => {
-    const { translationId } = job.data;
-    const jobId = String(job.id ?? '');
-    const startedAtMs = Date.now();
+type SingleEvaluationOptions = {
+  autoApprove: boolean;
+  forceApprove: boolean;
+  jobId: string;
+  startedAtMs: number;
+  clearCancellationOnFinish: boolean;
+};
+
+async function processSingleEvaluation(
+  job: Job<EvaluationJobData>,
+  translationId: number,
+  options: SingleEvaluationOptions
+) {
+    const autoApprove = options.autoApprove;
+    const forceApprove = options.forceApprove;
+    const jobId = options.jobId;
+    const startedAtMs = options.startedAtMs;
+    const clearCancellationOnFinish = options.clearCancellationOnFinish;
 
     console.log(`[Worker] Processing evaluation job ${job.id} for translation ${translationId}...`);
     await updateEvaluationProgress(job, startedAtMs, {
@@ -90,7 +104,9 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         total: 1,
         message: 'Translation not found',
       });
-      await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+      if (clearCancellationOnFinish) {
+        await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+      }
       return { skipped: true, reason: 'Translation not found' };
     }
 
@@ -106,6 +122,10 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         console.log(
           `[Worker] Job ${job.id}: evaluating ${evaluableOptions.length} workspace option(s) for translation ${translationId}.`
         );
+        await clearWorkspaceEvaluationScores({
+          translationId,
+          clearedBy: 'system',
+        });
         await updateEvaluationProgress(job, startedAtMs, {
           stage: 'building_context',
           translationId,
@@ -123,7 +143,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
               completed: 0,
               total: evaluableOptions.length,
               message: 'Waiting for local Ollama slot',
-              expectedTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+              expectedTimeoutMs: getAiJobLlmTimeoutMs(),
             });
           },
           onLlmBatchStart: async () => {
@@ -133,7 +153,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
               completed: 0,
               total: evaluableOptions.length,
               message: `Evaluating ${evaluableOptions.length} options in one AI pass`,
-              expectedTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+              expectedTimeoutMs: getAiJobLlmTimeoutMs(),
             });
           },
         });
@@ -155,6 +175,9 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             suggestedText: optionResult.suggestedText,
             score: result.score,
             scorePercent: result.scorePercent,
+            absoluteScore: result.absoluteScore,
+            relativeRank: result.relativeRank,
+            qualityVerdict: result.qualityVerdict,
             reasoning: result.reasoning,
             rubric: result.rubric,
             riskFlags: result.riskFlags,
@@ -175,12 +198,22 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             rerankUsed: result.rerankUsed,
             retrievalVersion: result.retrievalVersion,
             contextCompleteness: result.contextCompleteness,
+            contextProfile: result.contextProfile,
+            contextBuildMs: result.contextBuildMs,
+            ollamaQueueWaitMs: result.ollamaQueueWaitMs,
+            llmEvalMs: result.llmEvalMs,
+            parseMs: result.parseMs,
+            totalMs: result.totalMs,
+            deterministicOnly: result.deterministicOnly,
+            evaluatedByLlmOptionKeys: result.evaluatedByLlmOptionKeys,
             evaluatedBy: 'system',
           });
           evaluated.push({
             optionKey: scored.optionKey,
             score: scored.score,
             scorePercent: scored.scorePercent,
+            absoluteScore: scored.absoluteScore,
+            qualityVerdict: scored.qualityVerdict,
           });
           await updateEvaluationProgress(job, startedAtMs, {
             stage: 'recording_scores',
@@ -200,14 +233,19 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           translationId,
           completed: evaluated.length,
           total: evaluableOptions.length,
-          message: 'Finalizing recommendation and auto-approve checks',
+          message: autoApprove
+            ? 'Finalizing recommendation and approval checks'
+            : 'Finalizing recommendation',
         });
         const finalization = await finalizeWorkspaceOptionEvaluations({
           translationId,
           evaluatedBy: 'system',
-          autoApprove: true,
+          autoApprove,
+          forceApprove,
         });
-        await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+        if (clearCancellationOnFinish) {
+          await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+        }
         return {
           translationId,
           evaluatedOptions: evaluated.length,
@@ -227,7 +265,9 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           total: 1,
           message: 'No candidates to evaluate',
         });
-        await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+        if (clearCancellationOnFinish) {
+          await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+        }
         return { skipped: true, reason: 'No candidates to evaluate' };
       }
 
@@ -267,7 +307,26 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             total: 3,
             message: 'Generating fallback translation',
           });
-          const generatedText = await generateFallbackTranslation(translation);
+          const generatedText = await generateFallbackTranslation(translation, {
+            onLlmQueueWaitStart: async () => {
+              await updateEvaluationProgress(job, startedAtMs, {
+                stage: 'waiting_for_ollama_slot',
+                translationId,
+                completed: 2,
+                total: 3,
+                message: 'Waiting for local Ollama slot before fallback generation',
+              });
+            },
+            onLlmStart: async () => {
+              await updateEvaluationProgress(job, startedAtMs, {
+                stage: 'generating_fallback',
+                translationId,
+                completed: 2,
+                total: 3,
+                message: 'Generating fallback translation',
+              });
+            },
+          });
           await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
           updateResult = await applyGeneratedFallbackResult(translation.id, {
             generatedText,
@@ -315,7 +374,9 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         message: 'Evaluation complete',
       });
       console.log(`[Worker] Job ${job.id}: finished translation ${translationId} in ${Date.now() - startedAtMs}ms.`);
-      await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+      if (clearCancellationOnFinish) {
+        await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+      }
       return {
         translationId,
         winningCandidateIndex: evaluation.winningCandidateIndex,
@@ -335,7 +396,9 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           message: reason,
         });
         job.discard();
-        await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+        if (clearCancellationOnFinish) {
+          await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+        }
         throw error;
       }
 
@@ -349,6 +412,103 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       await markCandidateEvaluationFailure(optionTranslation.id, reason);
       throw error;
     }
+}
+
+export const evaluationWorker = new Worker<EvaluationJobData>(
+  EVALUATION_QUEUE_NAME,
+  async (job: Job<EvaluationJobData>) => {
+    const startedAtMs = Date.now();
+    const jobId = String(job.id ?? '');
+    const translationIds = Array.isArray(job.data.translationIds)
+      ? [...new Set(job.data.translationIds.map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0))]
+      : typeof job.data.translationId === 'number'
+        ? [job.data.translationId]
+        : [];
+
+    if (translationIds.length === 0) {
+      throw new Error('Evaluation job did not include any translation IDs.');
+    }
+
+    const autoApprove = job.data.autoApprove ?? true;
+    const forceApprove = job.data.forceApprove === true;
+
+    if (translationIds.length === 1) {
+      return processSingleEvaluation(job, translationIds[0], {
+        autoApprove,
+        forceApprove,
+        jobId,
+        startedAtMs,
+        clearCancellationOnFinish: true,
+      });
+    }
+
+    const results = [];
+    const failedIds: Array<{ translationId: number; reason: string }> = [];
+    let completed = 0;
+
+    for (const translationId of translationIds) {
+      await updateEvaluationProgress(job, startedAtMs, {
+        stage: 'evaluating_translation_chunk',
+        translationId,
+        completed,
+        total: translationIds.length,
+        message: `Evaluating translation ${completed + 1} of ${translationIds.length}`,
+      });
+
+      try {
+        const result = await processSingleEvaluation(job, translationId, {
+          autoApprove,
+          forceApprove,
+          jobId,
+          startedAtMs,
+          clearCancellationOnFinish: false,
+        });
+        results.push(result);
+      } catch (error) {
+        if (isJobCancellationError(error)) {
+          await updateEvaluationProgress(job, startedAtMs, {
+            stage: 'stopped',
+            translationId,
+            completed,
+            total: translationIds.length,
+            message: error instanceof Error ? error.message : 'Evaluation chunk stopped',
+          });
+          job.discard();
+          await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+          throw error;
+        }
+
+        const reason = error instanceof Error ? error.message : 'Unknown evaluation failure';
+        failedIds.push({ translationId, reason });
+        console.warn(`[Worker] Job ${job.id}: translation ${translationId} failed inside chunk; continuing.`, error);
+      } finally {
+        completed += 1;
+        await updateEvaluationProgress(job, startedAtMs, {
+          stage: 'evaluating_translation_chunk',
+          translationId,
+          completed,
+          total: translationIds.length,
+          message: `Completed ${completed} of ${translationIds.length} translations`,
+        });
+      }
+    }
+
+    await updateEvaluationProgress(job, startedAtMs, {
+      stage: 'completed',
+      translationId: translationIds.at(-1) ?? translationIds[0],
+      completed,
+      total: translationIds.length,
+      message: `Evaluation chunk complete: ${completed - failedIds.length} succeeded, ${failedIds.length} failed`,
+    });
+    await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+
+    return {
+      translationIds,
+      evaluatedCount: completed - failedIds.length,
+      failedCount: failedIds.length,
+      failedIds,
+      results,
+    };
   },
   {
     connection: getRedisConnection(),

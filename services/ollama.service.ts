@@ -29,7 +29,7 @@ type OllamaChatSlotWaiter = {
   resolve: (release: () => void) => void;
   reject: (error: unknown) => void;
   signal?: AbortSignal;
-  timeout: NodeJS.Timeout;
+  timeout: NodeJS.Timeout | null;
   abort: () => void;
 };
 
@@ -41,13 +41,48 @@ function getOllamaChatConcurrency(): number {
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
 }
 
+export function getAiJobOllamaChatQueueTimeoutMs(): number | null {
+  const configured = Number(env.AI_JOB_OLLAMA_CHAT_QUEUE_TIMEOUT_MS);
+  if (Number.isFinite(configured) && configured <= 0) {
+    return null;
+  }
+
+  const configuredTimeout = Number.isFinite(configured) ? Math.floor(configured) : 0;
+  const evaluationTimeout = Number(env.EVALUATION_LLM_TIMEOUT_MS);
+  const derivedTimeout = Number.isFinite(evaluationTimeout)
+    ? Math.floor(evaluationTimeout) * 10
+    : 15 * 60_000;
+
+  return Math.max(15 * 60_000, derivedTimeout, configuredTimeout);
+}
+
+export function getAiJobLlmTimeoutMs(): number {
+  const configured = Number(env.AI_JOB_LLM_TIMEOUT_MS);
+  if (Number.isFinite(configured) && configured >= 15_000) {
+    return Math.floor(configured);
+  }
+
+  return Math.max(15_000, Math.floor(Number(env.EVALUATION_LLM_TIMEOUT_MS) || 0));
+}
+
 function removeOllamaChatWaiter(waiter: OllamaChatSlotWaiter): void {
   const index = ollamaChatSlotWaiters.indexOf(waiter);
   if (index >= 0) {
     ollamaChatSlotWaiters.splice(index, 1);
   }
-  clearTimeout(waiter.timeout);
+  if (waiter.timeout) {
+    clearTimeout(waiter.timeout);
+  }
   waiter.signal?.removeEventListener('abort', waiter.abort);
+}
+
+function normalizeOllamaChatQueueTimeoutMs(value: number | null | undefined): number | null {
+  const timeoutMs = Number(value ?? env.OLLAMA_CHAT_QUEUE_TIMEOUT_MS);
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return null;
+  }
+
+  return Math.max(1_000, Math.floor(timeoutMs));
 }
 
 function releaseOllamaChatSlot(): void {
@@ -73,7 +108,7 @@ function drainOllamaChatSlots(): void {
 async function acquireOllamaChatSlot(input: {
   label?: string;
   signal?: AbortSignal;
-  queueTimeoutMs?: number;
+  queueTimeoutMs?: number | null;
 } = {}): Promise<() => void> {
   if (input.signal?.aborted) {
     throw input.signal.reason ?? new OllamaError('Ollama chat request was canceled before it started.');
@@ -85,7 +120,7 @@ async function acquireOllamaChatSlot(input: {
   }
 
   const label = input.label ?? 'Ollama chat request';
-  const queueTimeoutMs = Math.max(1_000, input.queueTimeoutMs ?? env.OLLAMA_CHAT_QUEUE_TIMEOUT_MS);
+  const queueTimeoutMs = normalizeOllamaChatQueueTimeoutMs(input.queueTimeoutMs);
 
   return new Promise((resolve, reject) => {
     const waiter: OllamaChatSlotWaiter = {
@@ -93,15 +128,19 @@ async function acquireOllamaChatSlot(input: {
       resolve,
       reject,
       signal: input.signal,
-      timeout: setTimeout(() => {
-        removeOllamaChatWaiter(waiter);
-        reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the local Ollama chat slot. Try again after current AI work finishes.`));
-      }, queueTimeoutMs),
+      timeout: null,
       abort: () => {
         removeOllamaChatWaiter(waiter);
         reject(input.signal?.reason ?? new OllamaError(`${label} was canceled while waiting for the local Ollama chat slot.`));
       },
     };
+
+    if (queueTimeoutMs !== null) {
+      waiter.timeout = setTimeout(() => {
+        removeOllamaChatWaiter(waiter);
+        reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the local Ollama chat slot. Try again after current AI work finishes.`));
+      }, queueTimeoutMs);
+    }
 
     input.signal?.addEventListener('abort', waiter.abort, { once: true });
     ollamaChatSlotWaiters.push(waiter);
@@ -113,7 +152,7 @@ export async function runWithOllamaChatSlot<T>(
   options: {
     label?: string;
     signal?: AbortSignal;
-    queueTimeoutMs?: number;
+    queueTimeoutMs?: number | null;
     onAcquired?: () => void | Promise<void>;
   } = {}
 ): Promise<T> {

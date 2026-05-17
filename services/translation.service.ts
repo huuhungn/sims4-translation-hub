@@ -81,6 +81,8 @@ export interface TranslationForBatchTranslation {
 export interface BatchGeneratedSuggestionValidationInput {
   score: number;
   scorePercent: number;
+  absoluteScore?: number | null;
+  qualityVerdict?: CandidateScore['qualityVerdict'];
   reasoning: string;
   rubric: CandidateEvaluationRubric;
   riskFlags: EvaluationRiskFlag[];
@@ -576,8 +578,18 @@ function normalizeCandidateList(value: unknown): string[] {
 function rankCandidateScores(scores: CandidateScore[]): CandidateScore[] {
   return [...scores]
     .sort((left, right) => {
-      const leftScore = typeof left.scorePercent === 'number' ? left.scorePercent : left.score * 10;
-      const rightScore = typeof right.scorePercent === 'number' ? right.scorePercent : right.score * 10;
+      const leftScore =
+        typeof left.absoluteScore === 'number'
+          ? left.absoluteScore
+          : typeof left.scorePercent === 'number'
+            ? left.scorePercent
+            : left.score * 10;
+      const rightScore =
+        typeof right.absoluteScore === 'number'
+          ? right.absoluteScore
+          : typeof right.scorePercent === 'number'
+            ? right.scorePercent
+            : right.score * 10;
       const scoreDelta = rightScore - leftScore;
       if (scoreDelta !== 0) return scoreDelta;
       return left.id.localeCompare(right.id);
@@ -585,6 +597,7 @@ function rankCandidateScores(scores: CandidateScore[]): CandidateScore[] {
     .map((candidate, index) => ({
       ...candidate,
       rank: index + 1,
+      relativeRank: index + 1,
     }));
 }
 
@@ -696,6 +709,8 @@ export async function applyBatchGeneratedSuggestion(
             text: input.aiSuggestion,
             score: input.validation.score,
             scorePercent: input.validation.scorePercent,
+            absoluteScore: input.validation.absoluteScore ?? input.validation.scorePercent,
+            qualityVerdict: input.validation.qualityVerdict,
             reasoning: input.validation.reasoning,
             rank: 0,
             rubric: input.validation.rubric,

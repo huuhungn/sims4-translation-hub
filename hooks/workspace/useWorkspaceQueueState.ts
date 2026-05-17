@@ -107,6 +107,7 @@ const EMPTY_SNAPSHOT: QueueSnapshotState = {
   items: [],
 };
 const QUEUE_POLL_TIMEOUT_MS = 7000;
+const MAX_TRACKED_QUEUE_IDS = 250;
 
 function getQueueStatePriority(state: QueueStatusItem['state']): number {
   if (state === 'generating') return 4;
@@ -396,6 +397,11 @@ export function useWorkspaceQueueState() {
   const trackedTranslationIdsRef = useRef<Set<number>>(new Set());
   const queueSnapshotRef = useRef<QueueSnapshotState>(EMPTY_SNAPSHOT);
 
+  const pruneTrackedTranslationIds = useCallback(() => {
+    if (trackedTranslationIdsRef.current.size <= MAX_TRACKED_QUEUE_IDS) return;
+    trackedTranslationIdsRef.current = new Set([...trackedTranslationIdsRef.current].slice(-MAX_TRACKED_QUEUE_IDS));
+  }, []);
+
   const stopPolling = useCallback(() => {
     if (intervalRef.current !== null) {
       window.clearInterval(intervalRef.current);
@@ -422,8 +428,12 @@ export function useWorkspaceQueueState() {
 
     try {
       const trackedIds = [...trackedTranslationIdsRef.current];
-      const query = trackedIds.length > 0 ? `?translationIds=${encodeURIComponent(trackedIds.join(','))}` : '';
-      const response = await fetch(`/api/workspace/queue-status${query}`, {
+      const response = await fetch('/api/workspace/queue-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ translationIds: trackedIds.slice(-MAX_TRACKED_QUEUE_IDS) }),
         cache: 'no-store',
         signal: controller.signal,
       });
@@ -446,6 +456,7 @@ export function useWorkspaceQueueState() {
           trackedTranslationIdsRef.current.delete(item.translationId);
         }
       }
+      pruneTrackedTranslationIds();
 
       setQueueUnavailable(false);
       if (currentFingerprint !== nextFingerprint) {
@@ -457,7 +468,11 @@ export function useWorkspaceQueueState() {
       if (!hasActiveAiWork && nextSnapshot.totalActive === 0 && nextSnapshot.totalWaiting === 0) {
         stopPolling();
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
+
       setQueueUnavailable(true);
       // Queue polling should never interrupt editing.
     } finally {
@@ -467,7 +482,7 @@ export function useWorkspaceQueueState() {
       }
       pollingInFlightRef.current = false;
     }
-  }, [stopPolling]);
+  }, [pruneTrackedTranslationIds, stopPolling]);
 
   const resumePolling = useCallback(() => {
     if (intervalRef.current === null) {
@@ -489,12 +504,13 @@ export function useWorkspaceQueueState() {
           added = true;
         }
       }
+      pruneTrackedTranslationIds();
 
       if (added || ids.length > 0) {
         resumePolling();
       }
     },
-    [resumePolling]
+    [pruneTrackedTranslationIds, resumePolling]
   );
 
   const queueItemsByTranslationId = useMemo(() => {

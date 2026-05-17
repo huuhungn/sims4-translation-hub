@@ -121,10 +121,18 @@ export type FailedSteamFetch = {
   reason: string;
 };
 
+export type PackSyncPackChange = {
+  packCode: string;
+  name: string;
+  changedFields: string[];
+};
+
 export type PackSyncResult = {
   insertedCount: number;
   updatedCount: number;
   unchangedCount: number;
+  insertedPacks: PackSyncPackChange[];
+  updatedPacks: PackSyncPackChange[];
   unmappedSteamDlc: UnmappedSteamDlc[];
   failedFetches: FailedSteamFetch[];
   syncedAt: string;
@@ -529,18 +537,54 @@ function comparablePack(row: SimsPack | NewSimsPack) {
   };
 }
 
+function changedPackFields(existing: SimsPack, next: NewSimsPack): string[] {
+  const existingComparable = comparablePack(existing);
+  const nextComparable = comparablePack(next);
+
+  return (Object.keys(nextComparable) as Array<keyof typeof nextComparable>).filter(
+    (key) => existingComparable[key] !== nextComparable[key]
+  );
+}
+
 function packsEqual(existing: SimsPack, next: NewSimsPack): boolean {
   return JSON.stringify(comparablePack(existing)) === JSON.stringify(comparablePack(next));
 }
 
-function applyManualSyncProtection(existing: SimsPack, next: NewSimsPack): NewSimsPack {
+function preserveExistingWhenMissing<TValue>(nextValue: TValue | null | undefined, existingValue: TValue | null): TValue | null | undefined {
+  return nextValue ?? existingValue;
+}
+
+function hasSteamMetadata(row: Pick<SimsPack | NewSimsPack, 'rawMetadata'>): boolean {
+  const metadata = row.rawMetadata;
+  if (!metadata || typeof metadata !== 'object') return false;
+  return Boolean((metadata as { steam?: unknown }).steam);
+}
+
+function applyPackSyncProtection(existing: SimsPack, next: NewSimsPack): NewSimsPack {
+  const shouldPreserveSteamMetadata = hasSteamMetadata(existing) && !hasSteamMetadata(next);
+  const protectedNext: NewSimsPack = {
+    ...next,
+    steamAppId: preserveExistingWhenMissing(next.steamAppId, existing.steamAppId),
+    releaseDate: preserveExistingWhenMissing(next.releaseDate, existing.releaseDate),
+    headerImage: preserveExistingWhenMissing(next.headerImage, existing.headerImage),
+    customStoreUrl: preserveExistingWhenMissing(next.customStoreUrl, existing.customStoreUrl),
+    capsuleImage: preserveExistingWhenMissing(next.capsuleImage, existing.capsuleImage),
+    description: preserveExistingWhenMissing(next.description, existing.description),
+    priceFinal: preserveExistingWhenMissing(next.priceFinal, existing.priceFinal),
+    priceCurrency: preserveExistingWhenMissing(next.priceCurrency, existing.priceCurrency),
+    syncSource: shouldPreserveSteamMetadata ? existing.syncSource : next.syncSource,
+    rawMetadata: shouldPreserveSteamMetadata ? existing.rawMetadata : (next.rawMetadata ?? existing.rawMetadata),
+  };
+
   if (existing.syncSource !== 'manual') {
-    return next;
+    return protectedNext;
   }
 
   return {
-    ...next,
+    ...protectedNext,
     name: existing.name,
+    slug: existing.slug,
+    steamAppId: existing.steamAppId,
     headerImage: existing.headerImage,
     customStoreUrl: existing.customStoreUrl,
     syncSource: existing.syncSource,
@@ -622,41 +666,62 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
     const { rows, unmappedSteamDlc } = buildPackRows(steamResult.detailsByAppId, syncedAt, extendedRegistry);
     const existingRows = await db.select().from(simsPacks);
     const existingByCode = new Map(existingRows.map((row) => [row.packCode, row]));
+    const protectedRows = rows.map((row) => {
+      const existing = existingByCode.get(row.packCode);
+      return existing ? applyPackSyncProtection(existing, row) : row;
+    });
+    const mappedSteamAppIds = new Set(
+      [...existingRows, ...protectedRows]
+        .map((row) => row.steamAppId)
+        .filter((id): id is number => id !== null && id !== undefined)
+    );
+    const visibleUnmappedSteamDlc = unmappedSteamDlc.filter((dlc) => !mappedSteamAppIds.has(dlc.steamAppId));
 
     let insertedCount = 0;
     let updatedCount = 0;
     let unchangedCount = 0;
+    const insertedPacks: PackSyncPackChange[] = [];
+    const updatedPacks: PackSyncPackChange[] = [];
 
-    for (const row of rows) {
+    for (const row of protectedRows) {
       const existing = existingByCode.get(row.packCode);
-      const comparableRow = existing ? applyManualSyncProtection(existing, row) : row;
       if (!existing) {
         insertedCount += 1;
-      } else if (packsEqual(existing, comparableRow)) {
+        insertedPacks.push({
+          packCode: row.packCode,
+          name: row.name,
+          changedFields: Object.keys(comparablePack(row)),
+        });
+      } else if (packsEqual(existing, row)) {
         unchangedCount += 1;
       } else {
         updatedCount += 1;
+        updatedPacks.push({
+          packCode: row.packCode,
+          name: row.name,
+          changedFields: changedPackFields(existing, row),
+        });
       }
     }
 
-    if (!options.dryRun && rows.length > 0) {
+    if (!options.dryRun && protectedRows.length > 0) {
       await db
         .insert(simsPacks)
-        .values(rows)
+        .values(protectedRows)
         .onConflictDoUpdate({
           target: simsPacks.packCode,
           set: {
             packType: sql`excluded.pack_type`,
             name: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.name} else excluded.name end`,
-            slug: sql`excluded.slug`,
-            steamAppId: sql`excluded.steam_app_id`,
-            releaseDate: sql`excluded.release_date`,
-            headerImage: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.headerImage} else excluded.header_image end`,
+            slug: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.slug} else excluded.slug end`,
+            steamAppId: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.steamAppId} else coalesce(excluded.steam_app_id, ${simsPacks.steamAppId}) end`,
+            releaseDate: sql`coalesce(excluded.release_date, ${simsPacks.releaseDate})`,
+            headerImage: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.headerImage} else coalesce(excluded.header_image, ${simsPacks.headerImage}) end`,
             customStoreUrl: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.customStoreUrl} else excluded.custom_store_url end`,
-            capsuleImage: sql`excluded.capsule_image`,
-            description: sql`excluded.description`,
-            priceFinal: sql`excluded.price_final`,
-            priceCurrency: sql`excluded.price_currency`,
+            capsuleImage: sql`coalesce(excluded.capsule_image, ${simsPacks.capsuleImage})`,
+            description: sql`coalesce(excluded.description, ${simsPacks.description})`,
+            priceFinal: sql`coalesce(excluded.price_final, ${simsPacks.priceFinal})`,
+            priceCurrency: sql`coalesce(excluded.price_currency, ${simsPacks.priceCurrency})`,
             themeColor: sql`excluded.theme_color`,
             isActive: sql`excluded.is_active`,
             syncSource: sql`case when ${simsPacks.syncSource} = 'manual' then ${simsPacks.syncSource} else excluded.sync_source end`,
@@ -666,11 +731,11 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
           },
         });
 
-      await mirrorDlcCatalog(rows);
-      await saveUnmappedDlcs(unmappedSteamDlc, syncedAt);
+      await mirrorDlcCatalog(protectedRows);
+      await saveUnmappedDlcs(visibleUnmappedSteamDlc, syncedAt);
 
       // NEW: Clean up unmapped DLCs that are now matched or should be excluded
-      const matchedAndExcludedIds = [...new Set([...rows.map(r => r.steamAppId).filter((id): id is number => id !== null), ...EXCLUDED_STEAM_APP_IDS])];
+      const matchedAndExcludedIds = [...new Set([...mappedSteamAppIds, ...EXCLUDED_STEAM_APP_IDS])];
       if (matchedAndExcludedIds.length > 0) {
         await db
           .delete(simsUnmappedDlcs)
@@ -688,7 +753,9 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
       insertedCount,
       updatedCount,
       unchangedCount,
-      unmappedSteamDlc,
+      insertedPacks,
+      updatedPacks,
+      unmappedSteamDlc: visibleUnmappedSteamDlc,
       failedFetches: steamResult.failedFetches,
       syncedAt: syncedAt.toISOString(),
     };
@@ -852,16 +919,30 @@ export async function deleteSimsPack(id: number): Promise<{ deletedId: number; p
   }
 }
 
-export async function deleteAllSimsPacks(): Promise<{ deletedCount: number }> {
+export async function deleteAllSimsPacks(): Promise<{ deletedCount: number; preservedManualCount: number }> {
   try {
     await db.delete(simsUnmappedDlcs);
 
+    const manualRows = await db
+      .select({ id: simsPacks.id })
+      .from(simsPacks)
+      .where(eq(simsPacks.syncSource, 'manual'));
+
     const deleted = await db
       .delete(simsPacks)
-      .returning({ id: simsPacks.id });
+      .where(ne(simsPacks.syncSource, 'manual'))
+      .returning({ id: simsPacks.id, packCode: simsPacks.packCode });
+
+    const deletedPackCodes = deleted.map((row) => row.packCode);
+    if (deletedPackCodes.length > 0) {
+      await db
+        .delete(dlcCatalog)
+        .where(inArray(dlcCatalog.tag, deletedPackCodes));
+    }
 
     return {
       deletedCount: deleted.length,
+      preservedManualCount: manualRows.length,
     };
   } catch (error) {
     throw new DatabaseError('Failed to clear Sims pack catalog', error);

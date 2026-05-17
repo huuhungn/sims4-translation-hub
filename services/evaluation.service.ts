@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
+import {
+  getAiJobLlmTimeoutMs,
+  getAiJobOllamaChatQueueTimeoutMs,
+  getChatModel,
+  runWithOllamaChatSlot,
+} from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
@@ -11,6 +16,7 @@ import {
   compareProtectedSyntax,
   stripProtectedSyntax as stripSimsProtectedSyntax,
 } from '@/lib/protected-syntax';
+import { getRagContextProfile } from '@/lib/rag-profile';
 import { env } from '@/lib/env';
 import { buildEvaluationMetadata } from '@/lib/evaluation-metadata';
 import type {
@@ -18,6 +24,7 @@ import type {
   CandidateScore,
   EvaluationFormatStatus,
   EvaluationLanguageStatus,
+  EvaluationQualityVerdict,
   EvaluationRiskFlag,
 } from '@/types';
 import type { TranslationForEvaluation } from './translation.service';
@@ -31,6 +38,8 @@ const rubricSchema = z.object({
   formatIntegrity: z.number().min(0).max(100),
   contextFit: z.number().min(0).max(100),
 });
+
+const qualityVerdictSchema = z.enum(['excellent', 'usable', 'weak', 'bad']);
 
 const candidateEvaluationSchema = z.object({
   winningCandidateIndex: z.number().int().min(0),
@@ -49,6 +58,7 @@ const singleCandidateEvaluationSchema = z.object({
   score: z.number().min(1).max(100),
   rubric: rubricSchema,
   reasoning: z.string(),
+  qualityVerdict: qualityVerdictSchema.optional(),
 });
 
 const workspaceOptionScoreSchema = z.object({
@@ -56,6 +66,7 @@ const workspaceOptionScoreSchema = z.object({
   score: z.number().min(1).max(100),
   rubric: rubricSchema,
   reasoning: z.string(),
+  qualityVerdict: qualityVerdictSchema.optional(),
 });
 
 const workspaceOptionBatchEvaluationSchema = z.object({
@@ -80,11 +91,14 @@ const workspaceOptionBatchEvaluationSchema = z.object({
             score: z.number().min(1).max(100),
             rubric: rubricSchema,
             reasoning: z.string(),
+            qualityVerdict: qualityVerdictSchema.optional(),
           })
         )
         .min(1)
     ),
 });
+
+type WorkspaceOptionBatchParsed = z.infer<typeof workspaceOptionBatchEvaluationSchema>;
 
 export interface CandidateEvaluationResult {
   winningCandidateIndex: number;
@@ -97,6 +111,9 @@ export interface CandidateEvaluationResult {
 export interface SingleTranslationEvaluationResult {
   score: number;
   scorePercent: number;
+  absoluteScore: number;
+  relativeRank?: number | null;
+  qualityVerdict: EvaluationQualityVerdict;
   reasoning: string;
   rubric: CandidateEvaluationRubric;
   riskFlags: EvaluationRiskFlag[];
@@ -117,6 +134,14 @@ export interface SingleTranslationEvaluationResult {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
 }
 
 export interface WorkspaceOptionBatchEvaluation {
@@ -131,6 +156,7 @@ export interface EvaluationSafetyCheck {
   formatStatus: EvaluationFormatStatus;
   maxScorePercent: number;
   autoApproveBlockedReason: string | null;
+  deterministicPassReason: string | null;
   tags: {
     source: string[];
     candidate: string[];
@@ -156,13 +182,226 @@ type WorkspaceOptionParsedScore = {
   score: number;
   rubric: CandidateEvaluationRubric;
   reasoning: string;
+  qualityVerdict?: EvaluationQualityVerdict;
 };
+
+export function reconcileWorkspaceOptionBatchScores(
+  parsed: WorkspaceOptionBatchParsed,
+  expectedOptionKeys: string[],
+  existingOptionKeys: string[] = []
+): {
+  acceptedScores: WorkspaceOptionParsedScore[];
+  missingOptionKeys: string[];
+  warnings: string[];
+} {
+  const expectedOptionKeySet = new Set(expectedOptionKeys);
+  const seenOptionKeys = new Set(existingOptionKeys);
+  const acceptedScores: WorkspaceOptionParsedScore[] = [];
+  const warnings: string[] = [];
+
+  for (const score of parsed.optionScores) {
+    if (!expectedOptionKeySet.has(score.optionKey)) {
+      warnings.push(`LLM returned an unknown workspace option key: ${score.optionKey}`);
+      continue;
+    }
+    if (seenOptionKeys.has(score.optionKey)) {
+      warnings.push(`LLM returned a duplicate score for workspace option ${score.optionKey}`);
+      continue;
+    }
+
+    seenOptionKeys.add(score.optionKey);
+    acceptedScores.push(score);
+  }
+
+  const missingOptionKeys = expectedOptionKeys.filter((optionKey) => !seenOptionKeys.has(optionKey));
+  if (missingOptionKeys.length > 0) {
+    warnings.push(
+      `LLM omitted ${missingOptionKeys.length} workspace option score(s): ${missingOptionKeys.join(', ')}`
+    );
+  }
+
+  return {
+    acceptedScores,
+    missingOptionKeys,
+    warnings,
+  };
+}
 
 type LlmEvaluationDraft = {
   score: number;
   reasoning: string;
   rubric?: CandidateEvaluationRubric | null;
+  qualityVerdict?: EvaluationQualityVerdict;
 };
+
+type EvaluationGlossaryMatch = Pick<AiContextPack['glossaryMatches'][number], 'englishTerm' | 'vietnameseTerm'>;
+
+interface EvaluationSafetyOptions {
+  glossaryMatches?: EvaluationGlossaryMatch[];
+}
+
+function extractModelTextContent(content: unknown): string {
+  if (typeof content === 'string') {
+    return content.trim();
+  }
+
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object' && 'text' in part) {
+          return String((part as { text?: unknown }).text ?? '');
+        }
+        return '';
+      })
+      .join('')
+      .trim();
+  }
+
+  if (content && typeof content === 'object' && 'content' in content) {
+    return extractModelTextContent((content as { content?: unknown }).content);
+  }
+
+  return String(content ?? '').trim();
+}
+
+function stripJsonCodeFence(text: string): string {
+  return text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+function extractBalancedJsonObject(text: string): string | null {
+  const source = stripJsonCodeFence(text);
+  const start = source.indexOf('{');
+  if (start < 0) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let index = start; index < source.length; index += 1) {
+    const char = source[index];
+
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === '\\') {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === '{') depth += 1;
+    if (char === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(start, index + 1);
+      }
+    }
+  }
+
+  return source.slice(start);
+}
+
+function parseWorkspaceOptionBatchJson(text: string): WorkspaceOptionBatchParsed | null {
+  const jsonText = extractBalancedJsonObject(text);
+  if (!jsonText) return null;
+
+  try {
+    const parsed = JSON.parse(jsonText) as unknown;
+    const result = workspaceOptionBatchEvaluationSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractNumberField(text: string, field: string): number | null {
+  const match = new RegExp(`"${escapeRegExp(field)}"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)`, 'i').exec(text);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function extractReasoningField(text: string): string {
+  const marker = /"reasoning"\s*:\s*"/i.exec(text);
+  if (!marker) return 'LLM returned malformed reasoning; recovered numeric score and rubric from raw output.';
+
+  const start = marker.index + marker[0].length;
+  let end = text.length;
+  const closingPatterns = [
+    /"\s*,\s*"[^"]+"\s*:/g,
+    /"\s*}\s*,?\s*$/g,
+    /"\s*}\s*,?\s*```/g,
+  ];
+
+  for (const pattern of closingPatterns) {
+    pattern.lastIndex = start;
+    const match = pattern.exec(text);
+    if (match) {
+      end = Math.min(end, match.index);
+    }
+  }
+
+  return text
+    .slice(start, end)
+    .replace(/\\"/g, '"')
+    .replace(/\\n/g, '\n')
+    .trim()
+    .replace(/["\s,}]+$/g, '')
+    .trim() || 'Recovered from malformed LLM JSON output.';
+}
+
+function extractOptionScoreFromMalformedText(text: string, optionKey: string): WorkspaceOptionParsedScore | null {
+  const keyIndex = text.indexOf(`"${optionKey}"`);
+  if (keyIndex < 0) return null;
+
+  const optionSlice = text.slice(keyIndex);
+  const score = extractNumberField(optionSlice, 'score');
+  if (score === null) return null;
+
+  return {
+    optionKey,
+    score: Math.max(1, Math.min(100, Math.round(score))),
+    rubric: {
+      meaningAccuracy: extractNumberField(optionSlice, 'meaningAccuracy') ?? score,
+      vietnameseNaturalness: extractNumberField(optionSlice, 'vietnameseNaturalness') ?? score,
+      terminologyConsistency: extractNumberField(optionSlice, 'terminologyConsistency') ?? score,
+      simsTone: extractNumberField(optionSlice, 'simsTone') ?? score,
+      formatIntegrity: extractNumberField(optionSlice, 'formatIntegrity') ?? score,
+      contextFit: extractNumberField(optionSlice, 'contextFit') ?? score,
+    },
+    reasoning: extractReasoningField(optionSlice),
+  };
+}
+
+export function parseWorkspaceOptionBatchEvaluationOutput(
+  rawOutput: unknown,
+  validOptionKeys: string[]
+): WorkspaceOptionBatchParsed {
+  const text = extractModelTextContent(rawOutput);
+  const parsedJson = parseWorkspaceOptionBatchJson(text);
+  if (parsedJson) return parsedJson;
+
+  const recoveredScores = validOptionKeys
+    .map((optionKey) => extractOptionScoreFromMalformedText(text, optionKey))
+    .filter((score): score is WorkspaceOptionParsedScore => Boolean(score));
+
+  if (recoveredScores.length > 0) {
+    return { optionScores: recoveredScores };
+  }
+
+  throw new Error(`Unable to parse workspace option batch evaluation output. Raw preview: ${text.slice(0, 500)}`);
+}
 
 export class EvaluationTimeoutError extends Error {
   constructor(message: string) {
@@ -173,7 +412,7 @@ export class EvaluationTimeoutError extends Error {
 
 export async function withEvaluationLlmTimeout<T>(
   task: (signal: AbortSignal) => Promise<T>,
-  timeoutMs = env.EVALUATION_LLM_TIMEOUT_MS,
+  timeoutMs = getAiJobLlmTimeoutMs(),
   label = 'Evaluation LLM call'
 ): Promise<T> {
   const controller = new AbortController();
@@ -191,6 +430,25 @@ export async function withEvaluationLlmTimeout<T>(
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+async function runEvaluationLlmTaskWithSlot<T>(
+  task: (signal: AbortSignal) => Promise<T>,
+  options: {
+    label: string;
+    onQueueWaitStart?: () => void | Promise<void>;
+    onAcquired?: () => void | Promise<void>;
+  }
+): Promise<T> {
+  await options.onQueueWaitStart?.();
+  return runWithOllamaChatSlot(
+    () => withEvaluationLlmTimeout(task, getAiJobLlmTimeoutMs(), options.label),
+    {
+      label: options.label,
+      queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+      onAcquired: options.onAcquired,
+    }
+  );
 }
 
 const SCORE_WEIGHTS: Record<keyof CandidateEvaluationRubric, number> = {
@@ -255,6 +513,210 @@ function stripVietnameseMarks(value: string): string {
     .toLowerCase();
 }
 
+function normalizeKnownTermText(value: string): string {
+  return stripVietnameseMarks(value)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getLetterWords(value: string): string[] {
+  return decodeSimsText(value)
+    .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ')
+    .match(/\p{L}[\p{L}\p{M}'’.-]*/gu) ?? [];
+}
+
+function isWordInitialUppercase(word: string): boolean {
+  const firstLetter = word.match(/\p{L}/u)?.[0] ?? '';
+  if (!firstLetter) return false;
+  return firstLetter === firstLetter.toLocaleUpperCase('vi-VN');
+}
+
+function isTitleCaseLikeText(value: string): boolean {
+  const words = getLetterWords(value).filter((word) => normalizeKnownTermText(word).length > 0);
+  if (words.length === 0) return false;
+  return words.every(isWordInitialUppercase);
+}
+
+function extractStructuralSeparators(value: string): string[] {
+  return (decodeSimsText(value).match(/\s[-–—]\s/g) ?? []).map(() => ' - ');
+}
+
+function structuralSeparatorsMatch(sourceText: string, candidateText: string): boolean {
+  const sourceSeparators = extractStructuralSeparators(sourceText);
+  if (sourceSeparators.length === 0) return true;
+  const candidateSeparators = extractStructuralSeparators(candidateText);
+  return (
+    sourceSeparators.length === candidateSeparators.length &&
+    sourceSeparators.every((separator, index) => separator === candidateSeparators[index])
+  );
+}
+
+type KnownTermTranslationAdjustment = {
+  minScorePercent?: number;
+  maxScorePercent?: number;
+  riskFlag?: EvaluationRiskFlag;
+  reasoning: string;
+};
+
+type KnownTermTranslationPolicy = {
+  source: string;
+  preferred: Set<string>;
+  acceptable?: Set<string>;
+  rejectedLiteral?: Set<string>;
+  preferredMinScorePercent: number;
+  preferredNonTitleCaseMinScorePercent?: number;
+  preferredNonTitleCaseMaxScorePercent?: number;
+  acceptableMinScorePercent?: number;
+  acceptableMaxScorePercent?: number;
+  rejectedMaxScorePercent?: number;
+  preferTitleCaseWhenSourceTitleCase?: boolean;
+  preferredReasoning: string;
+  preferredNonTitleCaseReasoning?: string;
+  acceptableReasoning?: string;
+  rejectedReasoning?: string;
+};
+
+const KNOWN_TERM_TRANSLATION_POLICIES: KnownTermTranslationPolicy[] = [
+  {
+    source: 'hot sauce',
+    preferred: new Set(['tuong ot']),
+    acceptable: new Set(['nuoc sot cay']),
+    rejectedLiteral: new Set(['sot nong']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 90,
+    rejectedMaxScorePercent: 35,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Hot Sauce" is a chili sauce condiment in Vietnamese, so "Tương Ớt" is the most natural title-case UI translation.',
+    preferredNonTitleCaseReasoning:
+      'Terminology note: "Tương ớt" has the right condiment meaning, but the English source is Title Case, so "Tương Ớt" better preserves the UI-label style.',
+    acceptableReasoning:
+      'Terminology note: "Nước sốt cay" captures the condiment meaning, but it is wordier than the preferred "Tương Ớt".',
+    rejectedReasoning:
+      'Terminology error: "Sốt nóng" reads as temperature-hot sauce, not the Vietnamese condiment meaning of "Hot Sauce".',
+  },
+  {
+    source: 'invalid diagonal intersection',
+    preferred: new Set(['giao diem duong cheo khong hop le']),
+    acceptable: new Set(['giao diem cheo khong hop le', 'giao lo duong cheo khong hop le']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMaxScorePercent: 88,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Invalid Diagonal Intersection." is a title-case technical UI label, so "Giao Điểm Đường Chéo Không Hợp Lệ." best preserves meaning and source style.',
+    preferredNonTitleCaseReasoning:
+      'Terminology note: this candidate has the right meaning, but the English source is Title Case, so title-casing the Vietnamese label is preferred.',
+    acceptableReasoning:
+      'Terminology note: this candidate is understandable, but it is less precise than "Giao Điểm Đường Chéo Không Hợp Lệ." for a diagonal-intersection UI label.',
+  },
+  {
+    source: 'roof flat round',
+    preferred: new Set(['mai nha phang tron']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Roof - Flat Round" is a structured object label, so "Mái Nhà - Phẳng Tròn" best preserves the source meaning, separator, and title-case style.',
+    preferredNonTitleCaseReasoning:
+      'Terminology note: this candidate has the right meaning, but the English source is Title Case, so "Mái Nhà - Phẳng Tròn" better preserves the UI-label style.',
+  },
+];
+
+function withTitleCasePolicyAdjustment(
+  policy: KnownTermTranslationPolicy,
+  englishText: string,
+  vietnameseText: string,
+  base: KnownTermTranslationAdjustment,
+  category: 'preferred' | 'acceptable'
+): KnownTermTranslationAdjustment {
+  if (!policy.preferTitleCaseWhenSourceTitleCase || !isTitleCaseLikeText(englishText)) {
+    return base;
+  }
+
+  if (isTitleCaseLikeText(vietnameseText)) {
+    return {
+      ...base,
+      reasoning: `${base.reasoning} Title Case aligns with the English source style.`,
+    };
+  }
+
+  if (category === 'preferred') {
+    return {
+      ...base,
+      minScorePercent: policy.preferredNonTitleCaseMinScorePercent ?? base.minScorePercent,
+      maxScorePercent: policy.preferredNonTitleCaseMaxScorePercent ?? base.maxScorePercent,
+      reasoning: policy.preferredNonTitleCaseReasoning ?? base.reasoning,
+    };
+  }
+
+  return {
+    ...base,
+    reasoning: `${base.reasoning} Title Case would better preserve the English source style.`,
+  };
+}
+
+function getKnownTermTranslationAdjustment(
+  englishText: string,
+  vietnameseText: string
+): KnownTermTranslationAdjustment | null {
+  const source = normalizeKnownTermText(englishText);
+  const candidate = normalizeKnownTermText(vietnameseText);
+  const policy = KNOWN_TERM_TRANSLATION_POLICIES.find((item) => item.source === source);
+  if (!policy || !candidate) return null;
+
+  if (policy.preferred.has(candidate)) {
+    return withTitleCasePolicyAdjustment(policy, englishText, vietnameseText, {
+      minScorePercent: policy.preferredMinScorePercent,
+      reasoning: policy.preferredReasoning,
+    }, 'preferred');
+  }
+  if (policy.acceptable?.has(candidate)) {
+    return withTitleCasePolicyAdjustment(policy, englishText, vietnameseText, {
+      minScorePercent: policy.acceptableMinScorePercent,
+      maxScorePercent: policy.acceptableMaxScorePercent,
+      reasoning: policy.acceptableReasoning ?? 'Terminology note: this candidate is acceptable but not preferred.',
+    }, 'acceptable');
+  }
+  if (policy.rejectedLiteral?.has(candidate)) {
+    return {
+      maxScorePercent: policy.rejectedMaxScorePercent,
+      riskFlag: 'literal_mistranslation',
+      reasoning: policy.rejectedReasoning ?? 'Terminology error: literal translation changes the intended meaning.',
+    };
+  }
+
+  return null;
+}
+
+function applyRubricFloor(
+  rubric: CandidateEvaluationRubric,
+  minScorePercent: number
+): CandidateEvaluationRubric {
+  const floor = clampPercent(minScorePercent);
+  return {
+    meaningAccuracy: Math.max(rubric.meaningAccuracy, floor),
+    vietnameseNaturalness: Math.max(rubric.vietnameseNaturalness, floor),
+    terminologyConsistency: Math.max(rubric.terminologyConsistency, floor),
+    simsTone: Math.max(rubric.simsTone, floor),
+    formatIntegrity: rubric.formatIntegrity,
+    contextFit: Math.max(rubric.contextFit, floor),
+  };
+}
+
+function composeKnownTermReasoning(
+  reasoning: string,
+  adjustment: KnownTermTranslationAdjustment | null
+): string {
+  if (!adjustment) return reasoning;
+  return `${adjustment.reasoning} ${reasoning}`.trim();
+}
+
 function stripProtectedSyntax(value: string): string {
   return stripSimsProtectedSyntax(value);
 }
@@ -280,6 +742,155 @@ function getEnglishSourceOverlap(sourceText: string, candidateText: string): num
   if (sourceWords.length === 0) return 0;
   const overlap = sourceWords.filter((word) => candidateWords.has(word)).length;
   return overlap / sourceWords.length;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function replaceTermWithBoundaries(value: string, term: string): { text: string; changed: boolean } {
+  const trimmedTerm = term.trim();
+  if (!trimmedTerm) return { text: value, changed: false };
+
+  const hasAlphaNumeric = /[\p{L}\p{N}]/u.test(trimmedTerm);
+  const escaped = escapeRegExp(trimmedTerm);
+  const pattern = hasAlphaNumeric
+    ? new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=[^\\p{L}\\p{N}_]|$)`, 'giu')
+    : new RegExp(escaped, 'gu');
+  let changed = false;
+  const text = value.replace(pattern, (...args: unknown[]) => {
+    changed = true;
+    if (!hasAlphaNumeric) return ' ';
+    const prefix = typeof args[1] === 'string' ? args[1] : '';
+    return `${prefix} `;
+  });
+
+  return { text, changed };
+}
+
+const GLOSSARY_PRESERVED_WRAPPER_WORDS = new Set(['from']);
+const PROPER_NAME_CONNECTOR_WORDS = new Set([
+  'al',
+  'da',
+  'de',
+  'del',
+  'di',
+  'du',
+  'el',
+  'la',
+  'las',
+  'le',
+  'los',
+  'of',
+  'the',
+  'van',
+  'von',
+]);
+const PROPER_NAME_COPY_BLOCKLIST = new Set([
+  'a',
+  'about',
+  'all',
+  'an',
+  'and',
+  'base',
+  'boundaries',
+  'break',
+  'bull',
+  'cat',
+  'dog',
+  'earn',
+  'eat',
+  'game',
+  'helpful',
+  'in',
+  'information',
+  'learn',
+  'learned',
+  'life',
+  'make',
+  'on',
+  'open',
+  'pack',
+  'physical',
+  'review',
+  'romance',
+  'romantic',
+  'sim',
+  'sims',
+  'source',
+  'terrier',
+  'the',
+  'this',
+  'to',
+  'trigger',
+  'wheeee',
+]);
+
+function isSameAsSourceGlossaryTerm(entry: EvaluationGlossaryMatch): boolean {
+  return normalizeComparableText(entry.englishTerm) === normalizeComparableText(entry.vietnameseTerm);
+}
+
+function isGlossaryPreservedSourceCopy(
+  englishText: string,
+  vietnameseText: string,
+  glossaryMatches: EvaluationGlossaryMatch[] | undefined
+): boolean {
+  if (normalizeComparableText(englishText) !== normalizeComparableText(vietnameseText)) return false;
+
+  const sameAsSourceTerms = (glossaryMatches ?? [])
+    .filter(isSameAsSourceGlossaryTerm)
+    .sort((left, right) => right.englishTerm.length - left.englishTerm.length);
+  if (sameAsSourceTerms.length === 0) return false;
+
+  let remaining = stripProtectedSyntax(englishText)
+    .replace(/https?:\/\/\S+/giu, ' ')
+    .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ');
+  let removedGlossaryTerm = false;
+
+  for (const entry of sameAsSourceTerms) {
+    const replaced = replaceTermWithBoundaries(remaining, entry.englishTerm);
+    remaining = replaced.text;
+    removedGlossaryTerm = removedGlossaryTerm || replaced.changed;
+  }
+
+  if (!removedGlossaryTerm) return false;
+
+  const remainingWords = stripVietnameseMarks(remaining).match(/[a-z]+/g) ?? [];
+  return remainingWords.every((word) => GLOSSARY_PRESERVED_WRAPPER_WORDS.has(word));
+}
+
+function getEnglishLikeWords(value: string): string[] {
+  return value.match(/[A-Za-z][A-Za-z'\u2019.-]*/g) ?? [];
+}
+
+function isLikelyProperNameWord(value: string): boolean {
+  const normalized = value.replace(/[.'\u2019]/g, '');
+  return /^[A-Z][a-z]+(?:-[A-Z][a-z]+)?$/.test(normalized) || /^[A-Z]{2,}$/.test(normalized);
+}
+
+function isLikelyPreservedProperNameSourceCopy(englishText: string, vietnameseText: string): boolean {
+  if (normalizeComparableText(englishText) !== normalizeComparableText(vietnameseText)) return false;
+
+  const decoded = decodeSimsText(englishText).trim();
+  if (!decoded || decoded.length > 48) return false;
+  if (/[{}<>\[\]"!?;:\u00a7\d()]|\\r\\n|\\n|\\r|\r\n|\n|\r/.test(decoded)) return false;
+
+  const words = getEnglishLikeWords(decoded);
+  if (words.length === 0 || words.length > 4) return false;
+  if (words.join(' ').length !== decoded.replace(/\s+/g, ' ').trim().length) return false;
+
+  let properWordCount = 0;
+  for (const word of words) {
+    const normalizedWord = stripVietnameseMarks(word).replace(/[^a-z]/g, '');
+    if (!normalizedWord) return false;
+    if (PROPER_NAME_COPY_BLOCKLIST.has(normalizedWord)) return false;
+
+    if (PROPER_NAME_CONNECTOR_WORDS.has(normalizedWord)) continue;
+    if (!isLikelyProperNameWord(word)) return false;
+    properWordCount += 1;
+  }
+
+  return properWordCount > 0;
 }
 
 /**
@@ -332,29 +943,46 @@ function buildBlockedReason(flags: EvaluationRiskFlag[]): string | null {
   if (flags.includes('source_copy')) return 'Candidate copies the English source instead of translating it.';
   if (flags.includes('english_dominant')) return 'Candidate is still mostly English.';
   if (flags.includes('mixed_language')) return 'Candidate mixes too much English with Vietnamese.';
-  if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, or line breaks.';
+  if (flags.includes('literal_mistranslation')) return 'Candidate uses a literal translation that changes the intended meaning.';
+  if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, separators, or line breaks.';
   if (flags.includes('close_tie')) return 'Multiple high-scoring options are too close; manual review is required.';
   return null;
 }
 
-export function inspectTranslationCandidate(englishText: string, vietnameseText: string): EvaluationSafetyCheck {
+export function inspectTranslationCandidate(
+  englishText: string,
+  vietnameseText: string,
+  options: EvaluationSafetyOptions = {}
+): EvaluationSafetyCheck {
   const source = normalizeComparableText(englishText);
   const candidate = normalizeComparableText(vietnameseText);
   const riskFlags: EvaluationRiskFlag[] = [];
+  const knownTermAdjustment = getKnownTermTranslationAdjustment(englishText, vietnameseText);
 
   const protectedSyntax = compareProtectedSyntax(englishText, vietnameseText);
   const sourceTags = protectedSyntax.tags.source;
   const candidateTags = protectedSyntax.tags.candidate;
   const sourceTokens = protectedSyntax.tokens.source;
   const candidateTokens = protectedSyntax.tokens.candidate;
-  const formatStatus: EvaluationFormatStatus = protectedSyntax.matches ? 'pass' : 'mismatch';
+  const formatStatus: EvaluationFormatStatus =
+    protectedSyntax.matches && structuralSeparatorsMatch(englishText, vietnameseText) ? 'pass' : 'mismatch';
   let languageStatus: EvaluationLanguageStatus = 'unknown';
+  let deterministicPassReason: string | null = null;
 
   if (!candidate) riskFlags.push('empty_translation');
   if (formatStatus === 'mismatch') riskFlags.push('format_mismatch');
   if (candidate && source && candidate === source) {
-    riskFlags.push('source_copy');
-    languageStatus = 'source_copy';
+    if (isGlossaryPreservedSourceCopy(englishText, vietnameseText, options.glossaryMatches)) {
+      languageStatus = 'vietnamese';
+      deterministicPassReason =
+        'Candidate preserves locked same-as-source glossary terms and only neutral syntax remains.';
+    } else if (isLikelyPreservedProperNameSourceCopy(englishText, vietnameseText)) {
+      languageStatus = 'vietnamese';
+      deterministicPassReason = 'Candidate preserves a likely proper name that should remain unchanged.';
+    } else {
+      riskFlags.push('source_copy');
+      languageStatus = 'source_copy';
+    }
   } else if (candidate && hasVietnameseSignal(vietnameseText)) {
     languageStatus = 'vietnamese';
   } else if (candidate) {
@@ -367,13 +995,20 @@ export function inspectTranslationCandidate(englishText: string, vietnameseText:
       languageStatus = 'mixed';
     }
   }
+  if (knownTermAdjustment?.riskFlag && !riskFlags.includes(knownTermAdjustment.riskFlag)) {
+    riskFlags.push(knownTermAdjustment.riskFlag);
+  }
 
   let maxScorePercent = 100;
   if (riskFlags.includes('empty_translation')) maxScorePercent = Math.min(maxScorePercent, 0);
   if (riskFlags.includes('source_copy')) maxScorePercent = Math.min(maxScorePercent, 20);
   if (riskFlags.includes('english_dominant')) maxScorePercent = Math.min(maxScorePercent, 30);
   if (riskFlags.includes('mixed_language')) maxScorePercent = Math.min(maxScorePercent, 60);
+  if (riskFlags.includes('literal_mistranslation')) maxScorePercent = Math.min(maxScorePercent, 35);
   if (riskFlags.includes('format_mismatch')) maxScorePercent = Math.min(maxScorePercent, 50);
+  if (knownTermAdjustment?.maxScorePercent !== undefined) {
+    maxScorePercent = Math.min(maxScorePercent, knownTermAdjustment.maxScorePercent);
+  }
 
   return {
     riskFlags,
@@ -381,6 +1016,7 @@ export function inspectTranslationCandidate(englishText: string, vietnameseText:
     formatStatus,
     maxScorePercent,
     autoApproveBlockedReason: buildBlockedReason(riskFlags),
+    deterministicPassReason,
     tags: {
       source: sourceTags,
       candidate: candidateTags,
@@ -437,6 +1073,14 @@ function scorePercentToScore(scorePercent: number): number {
   return Math.max(1, Math.min(10, Math.ceil(clampPercent(scorePercent) / 10)));
 }
 
+export function getEvaluationQualityVerdict(scorePercent: number): EvaluationQualityVerdict {
+  const score = clampPercent(scorePercent);
+  if (score >= 90) return 'excellent';
+  if (score >= 75) return 'usable';
+  if (score >= 50) return 'weak';
+  return 'bad';
+}
+
 function composeReasoning(reasoning: string, safety: EvaluationSafetyCheck): string {
   if (safety.riskFlags.length === 0) return reasoning;
   const blocker = safety.autoApproveBlockedReason ?? 'Manual review is required.';
@@ -446,14 +1090,26 @@ function composeReasoning(reasoning: string, safety: EvaluationSafetyCheck): str
 export function finalizeCandidateEvaluation(
   englishText: string,
   vietnameseText: string,
-  draft: LlmEvaluationDraft
+  draft: LlmEvaluationDraft,
+  options: EvaluationSafetyOptions = {}
 ): SingleTranslationEvaluationResult {
-  const safety = inspectTranslationCandidate(englishText, vietnameseText);
+  const safety = inspectTranslationCandidate(englishText, vietnameseText, options);
   const rawScorePercent = draft.score > 10 ? draft.score : draft.score * 10;
   const llmScorePercent = clampPercent(rawScorePercent);
-  const rubric = normalizeRubric(draft.rubric, llmScorePercent);
-  const rubricScorePercent = weightedRubricScore(rubric);
-  const scorePercent = clampPercent(Math.min(llmScorePercent, rubricScorePercent, safety.maxScorePercent));
+  const knownTermAdjustment = getKnownTermTranslationAdjustment(englishText, vietnameseText);
+  const semanticScoreFloor =
+    safety.riskFlags.length === 0 && knownTermAdjustment?.minScorePercent !== undefined
+      ? knownTermAdjustment.minScorePercent
+      : null;
+  const adjustedLlmScorePercent =
+    semanticScoreFloor === null ? llmScorePercent : Math.max(llmScorePercent, semanticScoreFloor);
+  const rubric = normalizeRubric(draft.rubric, adjustedLlmScorePercent);
+  const adjustedRubric =
+    semanticScoreFloor === null ? rubric : applyRubricFloor(rubric, semanticScoreFloor);
+  const rubricScorePercent = weightedRubricScore(adjustedRubric);
+  const scorePercent = clampPercent(
+    Math.min(adjustedLlmScorePercent, rubricScorePercent, safety.maxScorePercent)
+  );
   const autoApproveBlockedReason = buildBlockedReason(safety.riskFlags);
   const autoApproveEligible =
     scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
@@ -463,8 +1119,10 @@ export function finalizeCandidateEvaluation(
   return {
     score: scorePercentToScore(scorePercent),
     scorePercent,
-    reasoning: composeReasoning(draft.reasoning, safety),
-    rubric,
+    absoluteScore: scorePercent,
+    qualityVerdict: getEvaluationQualityVerdict(scorePercent),
+    reasoning: composeReasoning(composeKnownTermReasoning(draft.reasoning, knownTermAdjustment), safety),
+    rubric: adjustedRubric,
     riskFlags: safety.riskFlags,
     languageStatus: safety.languageStatus,
     formatStatus: safety.formatStatus,
@@ -493,13 +1151,30 @@ function deterministicBlockedEvaluation(
 }
 
 export function shouldUseDeterministicWorkspaceScore(safety: EvaluationSafetyCheck): boolean {
+  if (safety.deterministicPassReason && safety.riskFlags.length === 0 && safety.formatStatus === 'pass') return true;
   if (safety.riskFlags.includes('empty_translation')) return true;
   if (safety.riskFlags.includes('source_copy')) return true;
   if (safety.riskFlags.includes('english_dominant')) return true;
+  if (safety.riskFlags.includes('literal_mistranslation')) return true;
   return safety.riskFlags.includes('format_mismatch') && safety.maxScorePercent <= 20;
 }
 
 function buildDeterministicWorkspaceDraft(safety: EvaluationSafetyCheck): LlmEvaluationDraft {
+  if (safety.deterministicPassReason && safety.riskFlags.length === 0 && safety.formatStatus === 'pass') {
+    return {
+      score: 98,
+      rubric: {
+        meaningAccuracy: 100,
+        vietnameseNaturalness: 96,
+        terminologyConsistency: 100,
+        simsTone: 95,
+        formatIntegrity: 100,
+        contextFit: 98,
+      },
+      reasoning: safety.deterministicPassReason,
+    };
+  }
+
   const score = Math.max(1, Math.min(100, safety.maxScorePercent));
   const reasoning =
     safety.autoApproveBlockedReason ??
@@ -519,12 +1194,17 @@ function buildDeterministicWorkspaceDraft(safety: EvaluationSafetyCheck): LlmEva
   };
 }
 
+function buildMissingLlmWorkspaceDraft(optionKey: string): LlmEvaluationDraft {
+  return {
+    score: 1,
+    rubric: normalizeRubric(null, 1),
+    reasoning: `LLM did not return a score for workspace option ${optionKey}. Manual re-evaluation is required.`,
+  };
+}
+
 export function isCompactEvaluationSource(englishText: string, contextPack?: Pick<AiContextPack, 'glossaryMatches'>): boolean {
-  if ((contextPack?.glossaryMatches ?? []).length > 0) return false;
-  const words = getWords(englishText);
-  const protectedSyntax = compareProtectedSyntax(englishText, englishText);
-  const hasProtectedSyntax = protectedSyntax.source.length > 0 || protectedSyntax.sourceLineBreaks > 0;
-  return !hasProtectedSyntax && words.length > 0 && words.length <= 5 && englishText.length <= 80;
+  void contextPack;
+  return getRagContextProfile(englishText) === 'compact_label';
 }
 
 function takeNumberedBlocks(value: string, maxBlocks: number): string {
@@ -600,6 +1280,9 @@ function toCandidateScore(input: {
     text: input.text,
     score: input.finalized.score,
     scorePercent: input.finalized.scorePercent,
+    absoluteScore: input.finalized.absoluteScore,
+    relativeRank: input.rank ?? 0,
+    qualityVerdict: input.finalized.qualityVerdict,
     reasoning: input.finalized.reasoning,
     rank: input.rank ?? 0,
     rubric: input.finalized.rubric,
@@ -613,7 +1296,7 @@ function toCandidateScore(input: {
 }
 
 function getCandidateScorePercent(candidate: CandidateScore): number {
-  return clampPercent(candidate.scorePercent ?? candidate.score * 10);
+  return clampPercent(candidate.absoluteScore ?? candidate.scorePercent ?? candidate.score * 10);
 }
 
 export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): CandidateScore[] {
@@ -745,7 +1428,7 @@ export async function evaluateTranslationCandidates(
   });
   const prompts = await getActivePrompts();
   const llm = await getChatModel({
-    timeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+    timeoutMs: getAiJobLlmTimeoutMs(),
     maxRetries: 0,
     useFallbackBaseUrls: true,
   });
@@ -779,6 +1462,9 @@ Same-Instance Cross-Locale References:
 Dictionary / Reference Context:
 {dictionaryContext}
 
+Quality Hints:
+{qualityHintsText}
+
 Candidate / Upload Memory:
 {candidateMemory}
 
@@ -796,7 +1482,9 @@ Rules:
 - MENTAL RENDER TEST: For each candidate, mentally strip all HTML/XML tags and read the resulting plain text aloud as one sentence. If a word or phrase is repeated (stuttering), or the sentence does not flow naturally, the candidate has a critical fluency defect — score vietnameseNaturalness at 20 or lower.
 - TAG-ADJACENT REDUNDANCY: If Vietnamese text immediately before or after an HTML tag semantically duplicates the content inside that tag, this is a severe stutter. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons". Penalize heavily.
 - REASONING GROUNDING: Your reasoning for each candidate MUST quote ONLY text that literally appears in that candidate string. Never fabricate or substitute translations that are not present. If the candidate says "Bài Học", write "Bài Học" in your reasoning — not "Hướng Dẫn" or any other text.
-- GAME UI TITLE CASE: Vietnamese text inside UI highlight tags (<b>, <i>) representing a button label, menu item, or named feature SHOULD use Title Case (e.g. "Trung Tâm Trợ Giúp"). This is standard game UI typography. Reward this; do not penalize it.
+- GAME UI TITLE CASE: Vietnamese text inside UI highlight tags (<b>, <i>) representing a button label, menu item, or named feature SHOULD use Title Case (e.g. "Trung Tâm Trợ Giúp"). If the English source itself is Title Case, prefer Vietnamese Title Case too. Reward this; do not penalize it as stiff or overly formal.
+- Preserve source structural separators. If the source uses " - " between label parts, the Vietnamese candidate should keep " - " in the same position.
+- Do not penalize a candidate solely for possible UI width, wrapping, or overflow. Score translation quality, meaning, source-style alignment, and Vietnamese suitability.
 - candidateScores must be returned in the SAME ORDER as the input candidates.
 - winningCandidateIndex must be a zero-based index into the input candidates list.
 - bestScore must exactly match the selected winning candidate score.
@@ -804,6 +1492,9 @@ Rules:
 - Only use context or memory if highly relevant. If they appear unrelated, ignore them.
 - Dictionary references are not approved memory and cannot by themselves justify auto-approval.
 - Cross-locale references are reference-only tone/meaning clues and must not justify auto-approval by themselves.
+- Locked glossary terms are authoritative. If a locked glossary term maps to itself, preserving that exact term is correct and must not be penalized as source copy.
+- If a candidate changes, singularizes, or pluralizes a locked glossary term (for example "Sims" to "Sim"), reduce terminologyConsistency and meaningAccuracy.
+- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
 - Prefer candidates that preserve Sims 4 variable and pronoun token structure exactly.
 - If the source contains gender-branch pronoun logic, prefer candidates that keep the branch semantically intact and culturally natural in Vietnamese.
 - A candidate that is identical or nearly identical to the English source is not a Vietnamese translation and must score very low.
@@ -815,35 +1506,29 @@ Rules:
 
   const evalChain = RunnableSequence.from([evalPrompt, llm, parser]);
 
-  const parsed = await withEvaluationLlmTimeout(
+  const parsed = await runEvaluationLlmTaskWithSlot(
     (signal) =>
-      runWithOllamaChatSlot(
-        () =>
-          evalChain.invoke(
-            {
-              customGuidance: prompts.evaluationPrompt,
-              englishText: translation.englishText,
-              sourceMeta: contextPack.sourceMeta,
-              formatRules: contextPack.formatRules,
-              approvedMemory: contextPack.approvedMemory,
-              crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
-              dictionaryContext: contextPack.dictionaryContext,
-              candidateMemory: contextPack.candidateMemory,
-              glossaryText: contextPack.glossaryText,
-              pronounContext: contextPack.pronounContext,
-              candidatesText,
-              format_instructions: parser.getFormatInstructions(),
-            },
-            { signal }
-          ),
+      evalChain.invoke(
         {
-          label: `Candidate scoring for translation ${translation.id}`,
-          signal,
-          queueTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
-        }
+          customGuidance: prompts.evaluationPrompt,
+          englishText: translation.englishText,
+          sourceMeta: contextPack.sourceMeta,
+          formatRules: contextPack.formatRules,
+          approvedMemory: contextPack.approvedMemory,
+          crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
+          dictionaryContext: contextPack.dictionaryContext,
+          qualityHintsText: contextPack.qualityHintsText,
+          candidateMemory: contextPack.candidateMemory,
+          glossaryText: contextPack.glossaryText,
+          pronounContext: contextPack.pronounContext,
+          candidatesText,
+          format_instructions: parser.getFormatInstructions(),
+        },
+        { signal }
       ),
-    env.EVALUATION_LLM_TIMEOUT_MS,
-    `Candidate scoring for translation ${translation.id}`
+    {
+      label: `Candidate scoring for translation ${translation.id}`,
+    }
   );
   const evaluationMetadata = buildEvaluationMetadata({
     evaluationPrompt: prompts.evaluationPrompt,
@@ -870,7 +1555,7 @@ Rules:
         score: parsedScore?.score ?? 1,
         rubric: parsedScore?.rubric,
         reasoning: groundedReasoning,
-      }),
+      }, { glossaryMatches: contextPack.glossaryMatches }),
       metadata: evaluationMetadata,
     });
   });
@@ -880,13 +1565,15 @@ Rules:
     .map((candidate, index) => ({
       ...candidate,
       rank: index + 1,
+      relativeRank: index + 1,
     }));
 
   const rankedById = new Map(sortedByScore.map((candidate) => [candidate.id, candidate.rank]));
-  let candidateScores = scoredCandidates.map((candidate) =>
+  let candidateScores: CandidateScore[] = scoredCandidates.map((candidate) =>
     applyRagEvidenceGateToCandidate({
       ...candidate,
       rank: rankedById.get(candidate.id) ?? scoredCandidates.length,
+      relativeRank: rankedById.get(candidate.id) ?? scoredCandidates.length,
     }, contextPack)
   );
 
@@ -916,19 +1603,10 @@ export async function evaluateWorkspaceOptionsBatch(
     onLlmBatchStart?: () => void | Promise<void>;
   } = {}
 ): Promise<WorkspaceOptionBatchEvaluation[]> {
+  const evaluationStartedAt = Date.now();
   const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
   if (evaluableOptions.length === 0) return [];
-  const safetyByOptionKey = new Map(
-    evaluableOptions.map((option) => [
-      option.optionKey,
-      inspectTranslationCandidate(translation.englishText, option.suggestedText),
-    ])
-  );
-  const llmOptions = evaluableOptions.filter((option) => {
-    const safety = safetyByOptionKey.get(option.optionKey);
-    return !safety || !shouldUseDeterministicWorkspaceScore(safety);
-  });
-
+  const contextBuildStartedAt = Date.now();
   const rawContextPack = await buildAiContextPack({
     ...translation,
     candidates: evaluableOptions.map((option) => option.suggestedText),
@@ -937,26 +1615,34 @@ export async function evaluateWorkspaceOptionsBatch(
     persistTrace: true,
   });
   const contextPack = compactContextPackForEvaluation(rawContextPack, translation.englishText);
+  const contextBuildMs = Date.now() - contextBuildStartedAt;
+  const safetyByOptionKey = new Map(
+    evaluableOptions.map((option) => [
+      option.optionKey,
+      inspectTranslationCandidate(translation.englishText, option.suggestedText, {
+        glossaryMatches: contextPack.glossaryMatches,
+      }),
+    ])
+  );
+  const llmOptions = evaluableOptions.filter((option) => {
+    const safety = safetyByOptionKey.get(option.optionKey);
+    return !safety || !shouldUseDeterministicWorkspaceScore(safety);
+  });
   const prompts = await getActivePrompts();
   const parsedByOptionKey = new Map<string, WorkspaceOptionParsedScore>();
+  const evaluatedByLlmOptionKeys: string[] = [];
+  let ollamaQueueWaitMs = 0;
+  let llmEvalMs = 0;
+  let parseMs = 0;
 
   if (llmOptions.length > 0) {
     const llm = await getChatModel({
-      timeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+      timeoutMs: getAiJobLlmTimeoutMs(),
       maxRetries: 0,
       useFallbackBaseUrls: true,
     });
     const parser = StructuredOutputParser.fromZodSchema(workspaceOptionBatchEvaluationSchema);
     const promptMode = getEvaluationPromptMode(translation.englishText, contextPack);
-    const validOptionKeys = llmOptions.map((option) => option.optionKey);
-    const validOptionKeySet = new Set(validOptionKeys);
-    const optionsText = llmOptions
-      .map((option, index) => [
-        `[${index + 1}] optionKey=${option.optionKey}`,
-        `Source: ${option.sourceLabel || option.kind}`,
-        `VI: ${option.suggestedText}`,
-      ].join('\n'))
-      .join('\n\n');
 
     const evalPrompt = PromptTemplate.fromTemplate(`
 You are evaluating Vietnamese translation options for a single Sims 4 source string.
@@ -985,6 +1671,9 @@ Same-Instance Cross-Locale References:
 Dictionary / Reference Context:
 {dictionaryContext}
 
+Quality Hints:
+{qualityHintsText}
+
 Candidate / Upload Memory:
 {candidateMemory}
 
@@ -1002,80 +1691,134 @@ Rules:
 - Return optionScores for these exact optionKey values only: {validOptionKeys}.
 - Preserve each optionKey exactly. Do not invent, rename, skip, or duplicate optionKey values.
 - Score from 1 to 100 using this rubric: meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, contextFit.
+- Score absolute production quality for each option. Do not reward an option because it is the only option or the best available option.
+- Return qualityVerdict for each option: excellent (90-100), usable (75-89), weak (50-74), or bad (<50).
+- If score is 85 or higher, reasoning must cite concrete evidence that the translation is genuinely strong, not just relatively better than other options.
 - vietnameseNaturalness is the HIGHEST-PRIORITY dimension.
 - HTML tags, Sims placeholders, Â§ literals, line breaks, and pronoun/gender branches must be preserved exactly.
 - MENTAL RENDER TEST: Strip HTML/XML tags and read the plain text aloud. Repeated words, tag-adjacent duplicated meaning, or unnatural flow must reduce vietnameseNaturalness heavily.
 - REASONING GROUNDING: Reasoning MUST reference only text that literally appears in that option.
+- If the English source itself is Title Case, prefer Vietnamese Title Case too. Do not penalize source-aligned Vietnamese Title Case as stiff or overly formal.
+- Preserve source structural separators. If the source uses " - " between label parts, the Vietnamese option should keep " - " in the same position.
+- Do not penalize an option solely for possible UI width, wrapping, or overflow. Score translation quality, meaning, source-style alignment, and Vietnamese suitability.
 - Use context, glossary, and pronoun guidance only when relevant.
+- Locked glossary terms are authoritative. If a locked glossary term maps to itself, preserving that exact term is correct and must not be penalized as source copy.
+- If an option changes, singularizes, or pluralizes a locked glossary term (for example "Sims" to "Sim"), reduce terminologyConsistency and meaningAccuracy.
+- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
 - Dictionary and cross-locale references are reference-only; they cannot by themselves justify auto-approval.
 - In compact mode, prefer the direct source meaning, exact dictionary/cross-locale clues, and the option text itself; ignore weak unrelated memory.
+- Return raw JSON only. Do not wrap the response in Markdown code fences.
+- Do not use backticks in reasoning. If you need to mention a tag, write it as plain text inside the JSON string.
 
 {format_instructions}
 `);
 
-    const chain = RunnableSequence.from([evalPrompt, llm, parser]);
+    const chain = RunnableSequence.from([evalPrompt, llm]);
 
-    await runtime.onLlmQueueWaitStart?.();
-    const parsed = await withEvaluationLlmTimeout(
-      (signal) =>
-        runWithOllamaChatSlot(
-          () =>
-            chain.invoke(
-              {
-                customGuidance: prompts.evaluationPrompt,
-                englishText: translation.englishText,
-                promptMode,
-                sourceMeta: contextPack.sourceMeta,
-                formatRules: contextPack.formatRules,
-                approvedMemory: contextPack.approvedMemory,
-                crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
-                dictionaryContext: contextPack.dictionaryContext,
-                candidateMemory: contextPack.candidateMemory,
-                glossaryText: contextPack.glossaryText,
-                pronounContext: contextPack.pronounContext,
-                optionsText,
-                validOptionKeys: validOptionKeys.join(', '),
-                format_instructions: parser.getFormatInstructions(),
-              },
-              { signal }
-            ),
-          {
-            label: `Batch option scoring for translation ${translation.id}`,
-            signal,
-            queueTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
-            onAcquired: runtime.onLlmBatchStart,
-          }
-        ),
-      env.EVALUATION_LLM_TIMEOUT_MS,
-      `Batch option scoring for translation ${translation.id}`
-    );
+    const invokeWorkspaceOptionScores = async (
+      optionsToScore: typeof llmOptions,
+      attemptLabel: string
+    ): Promise<typeof llmOptions> => {
+      const validOptionKeys = optionsToScore.map((option) => option.optionKey);
+      const optionsText = optionsToScore
+        .map((option, index) => [
+          `[${index + 1}] optionKey=${option.optionKey}`,
+          `Source: ${option.sourceLabel || option.kind}`,
+          `VI: ${option.suggestedText}`,
+        ].join('\n'))
+        .join('\n\n');
 
-    if (parsed.optionScores.length !== llmOptions.length) {
-      throw new Error(
-        `LLM returned ${parsed.optionScores.length} option scores for ${llmOptions.length} workspace options`
+      let queueWaitStartedAt: number | null = null;
+      let acquiredAt: number | null = null;
+      const llmAttemptStartedAt = Date.now();
+      const rawEvaluationOutput = await runEvaluationLlmTaskWithSlot(
+        (signal) =>
+          chain.invoke(
+            {
+              customGuidance: prompts.evaluationPrompt,
+              englishText: translation.englishText,
+              promptMode,
+              sourceMeta: contextPack.sourceMeta,
+              formatRules: contextPack.formatRules,
+              approvedMemory: contextPack.approvedMemory,
+              crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
+              dictionaryContext: contextPack.dictionaryContext,
+              qualityHintsText: contextPack.qualityHintsText,
+              candidateMemory: contextPack.candidateMemory,
+              glossaryText: contextPack.glossaryText,
+              pronounContext: contextPack.pronounContext,
+              optionsText,
+              validOptionKeys: validOptionKeys.join(', '),
+              format_instructions: parser.getFormatInstructions(),
+            },
+            { signal }
+          ),
+        {
+          label: `Batch option scoring for translation ${translation.id}`,
+          onQueueWaitStart: async () => {
+            queueWaitStartedAt = Date.now();
+            await runtime.onLlmQueueWaitStart?.();
+          },
+          onAcquired: async () => {
+            acquiredAt = Date.now();
+            if (queueWaitStartedAt !== null) {
+              ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
+            }
+            await runtime.onLlmBatchStart?.();
+          },
+        }
       );
+      llmEvalMs += Date.now() - (acquiredAt ?? llmAttemptStartedAt);
+      const parseStartedAt = Date.now();
+      const parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validOptionKeys);
+      parseMs += Date.now() - parseStartedAt;
+      const reconciled = reconcileWorkspaceOptionBatchScores(
+        parsed,
+        validOptionKeys,
+        [...parsedByOptionKey.keys()]
+      );
+
+      for (const warning of reconciled.warnings) {
+        console.warn(`[Evaluation] ${attemptLabel} for translation ${translation.id}: ${warning}`);
+      }
+      for (const score of reconciled.acceptedScores) {
+        parsedByOptionKey.set(score.optionKey, score);
+        if (!evaluatedByLlmOptionKeys.includes(score.optionKey)) {
+          evaluatedByLlmOptionKeys.push(score.optionKey);
+        }
+      }
+
+      const missingOptionKeySet = new Set(reconciled.missingOptionKeys);
+      return optionsToScore.filter((option) => missingOptionKeySet.has(option.optionKey));
+    };
+
+    let missingLlmOptions = await invokeWorkspaceOptionScores(llmOptions, 'batch option scoring');
+    if (missingLlmOptions.length > 0) {
+      missingLlmOptions = await invokeWorkspaceOptionScores(missingLlmOptions, 'batch option scoring retry');
     }
 
-    for (const score of parsed.optionScores) {
-      if (!validOptionKeySet.has(score.optionKey)) {
-        throw new Error(`LLM returned an unknown workspace option key: ${score.optionKey}`);
-      }
-      if (parsedByOptionKey.has(score.optionKey)) {
-        throw new Error(`LLM returned a duplicate score for workspace option ${score.optionKey}`);
-      }
-      parsedByOptionKey.set(score.optionKey, score);
-    }
-
-    for (const optionKey of validOptionKeys) {
-      if (!parsedByOptionKey.has(optionKey)) {
-        throw new Error(`LLM did not return a score for workspace option ${optionKey}`);
-      }
+    if (missingLlmOptions.length > 0) {
+      console.warn(
+        `[Evaluation] Translation ${translation.id}: using manual-review fallback for ${missingLlmOptions.length} ` +
+          `workspace option(s) omitted by LLM: ${missingLlmOptions.map((option) => option.optionKey).join(', ')}`
+      );
     }
   }
 
   const evaluationMetadata = buildEvaluationMetadata({
     evaluationPrompt: prompts.evaluationPrompt,
     contextPack,
+    performance: {
+      contextBuildMs: contextPack.latencyBreakdown?.contextBuildMs ?? contextBuildMs,
+      ragOnlyMs: contextPack.retrievalTrace.latencyMs,
+      ollamaQueueWaitMs,
+      llmEvalMs,
+      llmOnlyMs: llmEvalMs,
+      parseMs,
+      totalMs: Date.now() - evaluationStartedAt,
+      deterministicOnly: llmOptions.length === 0,
+      evaluatedByLlmOptionKeys,
+    },
   });
 
   const scoredOptions = evaluableOptions.map((option) => {
@@ -1085,10 +1828,9 @@ Rules:
       safety && shouldUseDeterministicWorkspaceScore(safety)
         ? buildDeterministicWorkspaceDraft(safety)
         : null;
-    if (!parsedScore && !deterministicDraft) {
-      throw new Error(`Missing finalized score for workspace option ${option.optionKey}`);
-    }
-    const rawReasoning = parsedScore?.reasoning ?? deterministicDraft?.reasoning ?? 'No reasoning provided.';
+    const missingLlmDraft = !parsedScore && !deterministicDraft ? buildMissingLlmWorkspaceDraft(option.optionKey) : null;
+    const rawReasoning =
+      parsedScore?.reasoning ?? deterministicDraft?.reasoning ?? missingLlmDraft?.reasoning ?? 'No reasoning provided.';
     const groundedReasoning = parsedScore
       ? validateReasoningGrounding(option.suggestedText, rawReasoning)
       : rawReasoning;
@@ -1097,10 +1839,10 @@ Rules:
       id: option.optionKey,
       text: option.suggestedText,
       finalized: finalizeCandidateEvaluation(translation.englishText, option.suggestedText, {
-        score: parsedScore?.score ?? deterministicDraft?.score ?? 1,
-        rubric: parsedScore?.rubric ?? deterministicDraft?.rubric,
+        score: parsedScore?.score ?? deterministicDraft?.score ?? missingLlmDraft?.score ?? 1,
+        rubric: parsedScore?.rubric ?? deterministicDraft?.rubric ?? missingLlmDraft?.rubric,
         reasoning: groundedReasoning,
-      }),
+      }, { glossaryMatches: contextPack.glossaryMatches }),
       metadata: evaluationMetadata,
     });
   });
@@ -1110,6 +1852,7 @@ Rules:
     .map((candidate, index) => ({
       ...candidate,
       rank: index + 1,
+      relativeRank: index + 1,
     }));
   const rankedById = new Map(sortedByScore.map((candidate) => [candidate.id, candidate.rank]));
   const gatedOptions = applyCandidateCloseTiePolicy(
@@ -1117,6 +1860,7 @@ Rules:
       applyRagEvidenceGateToCandidate({
         ...candidate,
         rank: rankedById.get(candidate.id) ?? scoredOptions.length,
+        relativeRank: rankedById.get(candidate.id) ?? scoredOptions.length,
       }, contextPack)
     )
   );
@@ -1134,11 +1878,16 @@ Rules:
       result: {
         score: candidate.score,
         scorePercent,
+        absoluteScore: candidate.absoluteScore ?? scorePercent,
+        relativeRank: candidate.relativeRank ?? candidate.rank,
+        qualityVerdict: candidate.qualityVerdict ?? getEvaluationQualityVerdict(scorePercent),
         reasoning: candidate.reasoning,
         rubric: normalizeRubric(candidate.rubric, scorePercent),
         riskFlags: candidate.riskFlags ?? [],
         languageStatus: candidate.languageStatus ?? 'unknown',
-        formatStatus: candidate.formatStatus ?? inspectTranslationCandidate(translation.englishText, option.suggestedText).formatStatus,
+        formatStatus: candidate.formatStatus ?? inspectTranslationCandidate(translation.englishText, option.suggestedText, {
+          glossaryMatches: contextPack.glossaryMatches,
+        }).formatStatus,
         autoApproveEligible: candidate.autoApproveEligible ?? false,
         autoApproveBlockedReason: candidate.autoApproveBlockedReason ?? null,
         evaluationVersion: candidate.evaluationVersion,
@@ -1154,6 +1903,14 @@ Rules:
         rerankUsed: candidate.rerankUsed,
         retrievalVersion: candidate.retrievalVersion,
         contextCompleteness: candidate.contextCompleteness,
+        contextProfile: candidate.contextProfile,
+        contextBuildMs: candidate.contextBuildMs,
+        ollamaQueueWaitMs: candidate.ollamaQueueWaitMs,
+        llmEvalMs: candidate.llmEvalMs,
+        parseMs: candidate.parseMs,
+        totalMs: candidate.totalMs,
+        deterministicOnly: candidate.deterministicOnly,
+        evaluatedByLlmOptionKeys: candidate.evaluatedByLlmOptionKeys,
       },
     };
   });
@@ -1193,7 +1950,7 @@ export async function evaluateSingleTranslationText(
   });
   const prompts = await getActivePrompts();
   const llm = await getChatModel({
-    timeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+    timeoutMs: getAiJobLlmTimeoutMs(),
     maxRetries: 0,
     useFallbackBaseUrls: true,
   });
@@ -1221,6 +1978,9 @@ Same-Instance Cross-Locale References:
 Dictionary / Reference Context:
 {dictionaryContext}
 ---
+Quality Hints:
+{qualityHintsText}
+---
 Candidate / Upload Memory:
 {candidateMemory}
 ---
@@ -1235,7 +1995,8 @@ Translation to Evaluate:
 ---
 
 Provide:
-- score from 1 to 10.
+- score as absolute production quality from 1 to 100, not relative to available alternatives.
+- qualityVerdict: excellent (90-100), usable (75-89), weak (50-74), or bad (<50).
 - rubric from 0 to 100 for meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, contextFit.
 - concise reasoning.
 
@@ -1244,50 +2005,53 @@ Hard rules:
   - If it is a generic word or sentence that failed to translate (e.g. "Eat", "This is a book"), it is not Vietnamese and must score very low.
   - If it is a valid identity translation, evaluate its accuracy and naturalness normally.
 - Vietnamese naturalness matters: a fluent Vietnamese UI string should beat a literal or mixed-English string. vietnameseNaturalness is the HIGHEST-PRIORITY rubric dimension.
+- Do not be lenient because this is the only available Vietnamese option. A weak single option must still get a weak/bad absolute score so it can be found by Low Confidence.
+- If score is 85 or higher, reasoning must cite concrete evidence that the translation is genuinely strong.
 - HTML tags, Sims placeholders, § literals, line breaks, and pronoun/gender branches must be preserved exactly.
 - MENTAL RENDER TEST: Mentally strip all HTML/XML tags and read the plain text aloud as one sentence. If a word or phrase is repeated (stuttering), or the sentence does not flow naturally, score vietnameseNaturalness at 20 or lower.
 - TAG-ADJACENT REDUNDANCY: If Vietnamese text immediately before or after an HTML tag semantically duplicates the content inside that tag, this is a severe fluency defect. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons". Penalize heavily.
 - REASONING GROUNDING: Your reasoning MUST reference ONLY text that actually appears in the candidate string. Never fabricate or substitute translations not present. If the candidate says "Bài Học", write "Bài Học" — not "Hướng Dẫn" or any other text.
-- GAME UI TITLE CASE: Vietnamese text inside <b>/<i> tags representing a button, menu label, or named feature SHOULD use Title Case. This is standard game UI typography — reward it, do not penalize it.
+- GAME UI TITLE CASE: Vietnamese text inside <b>/<i> tags representing a button, menu label, or named feature SHOULD use Title Case. If the English source itself is Title Case, prefer Vietnamese Title Case too. Reward this; do not penalize it as stiff or overly formal.
+- Preserve source structural separators. If the source uses " - " between label parts, the Vietnamese candidate should keep " - " in the same position.
+- Do not penalize the candidate solely for possible UI width, wrapping, or overflow. Score translation quality, meaning, source-style alignment, and Vietnamese suitability.
 - Use context, glossary, and pronoun guidance only when relevant.
+- Locked glossary terms are authoritative. If a locked glossary term maps to itself, preserving that exact term is correct and must not be penalized as source copy.
+- If the candidate changes, singularizes, or pluralizes a locked glossary term (for example "Sims" to "Sim"), reduce terminologyConsistency and meaningAccuracy.
+- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
 - Cross-locale references are reference-only tone/meaning clues and must not justify auto-approval by themselves.
 DO NOT provide any other text.
 {format_instructions}
 `);
 
   const chain = RunnableSequence.from([evalPrompt, llm, parser]);
-  const parsed = await withEvaluationLlmTimeout(
+  const parsed = await runEvaluationLlmTaskWithSlot(
     (signal) =>
-      runWithOllamaChatSlot(
-        () =>
-          chain.invoke(
-            {
-              systemPrompt: prompts.evaluationPrompt,
-              englishText,
-              sourceMeta: contextPack.sourceMeta,
-              approvedMemory: contextPack.approvedMemory,
-              crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
-              dictionaryContext: contextPack.dictionaryContext,
-              candidateMemory: contextPack.candidateMemory,
-              glossaryText: contextPack.glossaryText,
-              pronounContext: contextPack.pronounContext,
-              vietnameseText,
-              format_instructions: parser.getFormatInstructions(),
-            },
-            { signal }
-          ),
+      chain.invoke(
         {
-          label: 'Single translation evaluation',
-          signal,
-          queueTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
-        }
+          systemPrompt: prompts.evaluationPrompt,
+          englishText,
+          sourceMeta: contextPack.sourceMeta,
+          approvedMemory: contextPack.approvedMemory,
+          crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
+          dictionaryContext: contextPack.dictionaryContext,
+          qualityHintsText: contextPack.qualityHintsText,
+          candidateMemory: contextPack.candidateMemory,
+          glossaryText: contextPack.glossaryText,
+          pronounContext: contextPack.pronounContext,
+          vietnameseText,
+          format_instructions: parser.getFormatInstructions(),
+        },
+        { signal }
       ),
-    env.EVALUATION_LLM_TIMEOUT_MS,
-    'Single translation evaluation'
+    {
+      label: 'Single translation evaluation',
+    }
   );
 
   const finalized = applyRagEvidenceGateToSingleResult(
-    finalizeCandidateEvaluation(englishText, vietnameseText, parsed),
+    finalizeCandidateEvaluation(englishText, vietnameseText, parsed, {
+      glossaryMatches: contextPack.glossaryMatches,
+    }),
     contextPack
   );
   return {
@@ -1340,7 +2104,7 @@ async function invokeTieBreakJudge(input: {
 }): Promise<TieBreakResult | null> {
   try {
     const llm = await getChatModel({
-      timeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
+      timeoutMs: getAiJobLlmTimeoutMs(),
       maxRetries: 0,
       useFallbackBaseUrls: true,
     });
@@ -1379,27 +2143,20 @@ Rules:
 `);
 
     const chain = RunnableSequence.from([prompt, llm, parser]);
-    const result = await withEvaluationLlmTimeout(
+    const result = await runEvaluationLlmTaskWithSlot(
       (signal) =>
-        runWithOllamaChatSlot(
-          () =>
-            chain.invoke(
-              {
-                englishText: input.englishText,
-                candidatesList,
-                validIds: validIds.join(', '),
-                format_instructions: parser.getFormatInstructions(),
-              },
-              { signal }
-            ),
+        chain.invoke(
           {
-            label: 'Evaluation tie-break judge',
-            signal,
-            queueTimeoutMs: env.EVALUATION_LLM_TIMEOUT_MS,
-          }
+            englishText: input.englishText,
+            candidatesList,
+            validIds: validIds.join(', '),
+            format_instructions: parser.getFormatInstructions(),
+          },
+          { signal }
         ),
-      env.EVALUATION_LLM_TIMEOUT_MS,
-      'Evaluation tie-break judge'
+      {
+        label: 'Evaluation tie-break judge',
+      }
     );
 
     if (!validIds.includes(result.winnerId)) {

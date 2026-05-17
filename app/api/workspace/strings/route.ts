@@ -21,7 +21,16 @@ const WORKSPACE_STATUS_FILTERS = [
   'ai_suggested',
 ] as const;
 
-const WORKSPACE_SOURCE_STATE_FILTERS = ['active', 'missing', 'changed'] as const;
+const WORKSPACE_SOURCE_STATE_FILTERS = [
+  'active',
+  'missing',
+  'changed',
+  'new',
+  'target_new',
+  'target_changed',
+  'target_candidate_added',
+  'target_unchanged',
+] as const;
 
 const searchSchema = z.object({
   projectId: z.string().uuid().optional(),

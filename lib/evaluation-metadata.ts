@@ -33,6 +33,18 @@ export function buildEvaluationContextPackHash(value: unknown): string {
 export function buildEvaluationMetadata(input: {
   evaluationPrompt: string;
   contextPack: unknown;
+  performance?: Partial<Pick<
+    CandidateScore,
+    | 'contextBuildMs'
+    | 'ragOnlyMs'
+    | 'ollamaQueueWaitMs'
+    | 'llmEvalMs'
+    | 'llmOnlyMs'
+    | 'parseMs'
+    | 'totalMs'
+    | 'deterministicOnly'
+    | 'evaluatedByLlmOptionKeys'
+  >>;
 }): Pick<
   CandidateScore,
   | 'evaluationVersion'
@@ -48,6 +60,18 @@ export function buildEvaluationMetadata(input: {
   | 'rerankUsed'
   | 'retrievalVersion'
   | 'contextCompleteness'
+  | 'contextProfile'
+  | 'qualityHints'
+  | 'sourceCacheStats'
+  | 'contextBuildMs'
+  | 'ragOnlyMs'
+  | 'ollamaQueueWaitMs'
+  | 'llmEvalMs'
+  | 'llmOnlyMs'
+  | 'parseMs'
+  | 'totalMs'
+  | 'deterministicOnly'
+  | 'evaluatedByLlmOptionKeys'
 > {
   const ragMetadata = extractRagMetadata(input.contextPack);
   return {
@@ -57,6 +81,7 @@ export function buildEvaluationMetadata(input: {
     contextPackHash: buildEvaluationContextPackHash(input.contextPack),
     evaluatedAt: new Date().toISOString(),
     ...ragMetadata,
+    ...input.performance,
   };
 }
 
@@ -70,6 +95,9 @@ function extractRagMetadata(contextPack: unknown): Pick<
   | 'rerankUsed'
   | 'retrievalVersion'
   | 'contextCompleteness'
+  | 'contextProfile'
+  | 'qualityHints'
+  | 'sourceCacheStats'
 > {
   if (!contextPack || typeof contextPack !== 'object') return {};
   const record = contextPack as {
@@ -85,7 +113,10 @@ function extractRagMetadata(contextPack: unknown): Pick<
     operationalWarnings?: unknown;
     rerankUsed?: unknown;
     contextCompleteness?: unknown;
-    retrievalTrace?: { retrievalVersion?: unknown };
+    contextProfile?: unknown;
+    qualityHints?: unknown;
+    sourceCacheStats?: unknown;
+    retrievalTrace?: { retrievalVersion?: unknown; contextProfile?: unknown };
   };
   const selectedEvidence = Array.isArray(record.selectedEvidence) ? record.selectedEvidence : [];
   const evidenceWarnings = Array.isArray(record.evidenceWarnings)
@@ -138,6 +169,23 @@ function extractRagMetadata(contextPack: unknown): Pick<
     retrievalVersion:
       typeof record.retrievalTrace?.retrievalVersion === 'string'
         ? record.retrievalTrace.retrievalVersion
+        : undefined,
+    contextProfile:
+      record.contextProfile === 'compact_label' ||
+      record.contextProfile === 'normal_ui' ||
+      record.contextProfile === 'long_marketing_or_tagged'
+        ? record.contextProfile
+        : record.retrievalTrace?.contextProfile === 'compact_label' ||
+            record.retrievalTrace?.contextProfile === 'normal_ui' ||
+            record.retrievalTrace?.contextProfile === 'long_marketing_or_tagged'
+          ? record.retrievalTrace.contextProfile
+          : undefined,
+    qualityHints: Array.isArray(record.qualityHints)
+      ? record.qualityHints.filter((hint): hint is string => typeof hint === 'string')
+      : undefined,
+    sourceCacheStats:
+      record.sourceCacheStats && typeof record.sourceCacheStats === 'object'
+        ? record.sourceCacheStats as CandidateScore['sourceCacheStats']
         : undefined,
   };
 }

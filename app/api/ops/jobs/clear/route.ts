@@ -11,9 +11,11 @@ const bodySchema = z.object({
     .enum([
       'evaluation',
       'batch_translate',
+      'bulk_ai',
       'single_ai_generation',
       'semantic_index',
       'dictionary_reference_index',
+      'knowledge_sync',
     ])
     .optional(),
   graceMs: z.coerce.number().int().min(0).optional(),

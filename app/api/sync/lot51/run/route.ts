@@ -9,7 +9,7 @@ export async function POST() {
       error: {
         code: 'ENDPOINT_RETIRED',
         message:
-          'Lot51 web-sync has been retired. Upload manual STBL exports via POST /api/dictionary/upload.',
+          'Lot51 web-sync has been retired. Upload TS4 Extractor CSV exports in /upload or via POST /api/ingest/source.',
       },
     },
     { status: 410 }

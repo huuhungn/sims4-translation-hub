@@ -3,12 +3,59 @@ import { z } from 'zod';
 import { listTranslationsForEvaluation } from '@/services/translation.service';
 import { clearWorkspaceEvaluationScores, listWorkspaceOptions } from '@/services/translation-suggestions.service';
 import { formatErrorResponse } from '@/lib/errors';
-import { collectTranslationIdsFromJob, getEvaluationRunJobId } from '@/lib/workspace-queue-utils';
+import { collectTranslationIdsFromJob, getEvaluationChunkJobId, getEvaluationRunJobId, getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
+import { env } from '@/lib/env';
+import type { EvaluationJobData, WorkspaceBulkFilterScopeData } from '@/lib/queue';
 
 export const dynamic = 'force-dynamic';
 
+const workspaceStatusSchema = z.enum([
+  'pending',
+  'ai_translated',
+  'human_edited',
+  'approved',
+  'rejected',
+  'needs_review',
+  'not_translated',
+  'draft',
+  'ai_suggested',
+]);
+const filterScopeSchema = z.object({
+  projectId: z.string().uuid().optional(),
+  fileId: z.string().uuid().optional(),
+  packs: z.array(z.string().trim().min(1)).max(200).optional(),
+  status: workspaceStatusSchema.optional(),
+  sourceState: z.enum([
+    'active',
+    'missing',
+    'changed',
+    'new',
+    'target_new',
+    'target_changed',
+    'target_candidate_added',
+    'target_unchanged',
+  ]).optional(),
+  aiScore: z.enum(['all', 'evaluated', 'pending', 'high_confidence', 'low_confidence']).optional(),
+  content: z.enum(['all', 'empty', 'has_content']).optional(),
+  search: z.string().trim().max(300).optional(),
+});
+const selectionSchema = z.discriminatedUnion('mode', [
+  z.object({
+    mode: z.literal('ids'),
+    translationIds: z.array(z.number().int().positive()).min(1).max(1000),
+  }),
+  z.object({
+    mode: z.literal('filter'),
+    filters: filterScopeSchema,
+  }),
+]);
 const requestSchema = z.object({
-  translationIds: z.array(z.number().int().positive()).min(1).max(1000),
+  translationIds: z.array(z.number().int().positive()).min(1).max(1000).optional(),
+  selection: selectionSchema.optional(),
+  autoApprove: z.boolean().optional().default(false),
+  forceApprove: z.boolean().optional().default(false),
+}).refine((value) => Boolean(value.selection || value.translationIds?.length), {
+  message: 'Provide translationIds or selection.',
 });
 
 type EvaluationQueueLike = {
@@ -17,7 +64,7 @@ type EvaluationQueueLike = {
     data?: unknown;
     getState?: () => Promise<string>;
   }>>;
-  add: (name: string, data: { translationId: number }, options: { jobId: string }) => Promise<unknown>;
+  add: (name: string, data: EvaluationJobData, options: { jobId: string }) => Promise<unknown>;
 };
 
 async function listLiveEvaluationTranslationIds(evaluationQueue: EvaluationQueueLike): Promise<Set<number>> {
@@ -35,8 +82,12 @@ async function listLiveEvaluationTranslationIds(evaluationQueue: EvaluationQueue
   return translationIds;
 }
 
-async function enqueueEvaluationJob(evaluationQueue: EvaluationQueueLike, translationId: number): Promise<void> {
-  await evaluationQueue.add('evaluate', { translationId }, { jobId: getEvaluationRunJobId(translationId) });
+function chunkArray<T>(items: T[], chunkSize: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += chunkSize) {
+    chunks.push(items.slice(index, index + chunkSize));
+  }
+  return chunks;
 }
 
 function getEditorId(request: NextRequest): string {
@@ -46,7 +97,49 @@ function getEditorId(request: NextRequest): string {
 export async function POST(request: NextRequest) {
   try {
     const parsed = requestSchema.parse(await request.json());
-    const uniqueIds = [...new Set(parsed.translationIds)];
+    const selection = parsed.selection ?? {
+      mode: 'ids' as const,
+      translationIds: parsed.translationIds ?? [],
+    };
+
+    if (selection.mode === 'filter') {
+      const { getWorkspaceBulkAiQueue } = await import('@/lib/queue');
+      const queue = getWorkspaceBulkAiQueue();
+      const operation = parsed.autoApprove && parsed.forceApprove ? 'evaluate_approve' : 'evaluate';
+      const jobId = getWorkspaceBulkAiJobId(operation);
+      await queue.add(
+        'workspace-bulk-ai',
+        {
+          operation,
+          filters: selection.filters as WorkspaceBulkFilterScopeData,
+          requestedAt: new Date().toISOString(),
+          requestedBy: getEditorId(request),
+          chunkSize: env.EVALUATION_BATCH_SIZE,
+          autoApprove: parsed.autoApprove,
+          forceApprove: parsed.forceApprove,
+        },
+        { jobId }
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: `Queued bulk ${operation === 'evaluate_approve' ? 'evaluation + approval' : 'evaluation'} job.`,
+        data: {
+          bulkQueued: true,
+          bulkJobId: jobId,
+          requestedCount: 0,
+          eligibleCount: 0,
+          queuedCount: 0,
+          skippedCount: 0,
+          clearedEvaluationCount: 0,
+          chunkCount: 0,
+          autoApprove: parsed.autoApprove,
+          forceApprove: parsed.forceApprove,
+        },
+      });
+    }
+
+    const uniqueIds = [...new Set(selection.translationIds)];
     const { getEvaluationQueue } = await import('@/lib/queue');
     const evaluationQueue = getEvaluationQueue() as unknown as EvaluationQueueLike;
 
@@ -69,7 +162,7 @@ export async function POST(request: NextRequest) {
 
     const eligibleTranslations = [...new Set([...legacyEligibleIds, ...optionEligibleIds])].map((id) => ({ id }));
     const liveEvaluationIds = await listLiveEvaluationTranslationIds(evaluationQueue);
-    let queuedCount = 0;
+    const queueableIds: number[] = [];
     let clearedEvaluationCount = 0;
 
     for (const translation of eligibleTranslations) {
@@ -85,20 +178,44 @@ export async function POST(request: NextRequest) {
         clearedEvaluationCount += cleared.clearedCount;
       }
 
-      await enqueueEvaluationJob(evaluationQueue, translation.id);
       liveEvaluationIds.add(translation.id);
-      queuedCount += 1;
+      queueableIds.push(translation.id);
+    }
+
+    const chunks = chunkArray(queueableIds, Math.max(1, env.EVALUATION_BATCH_SIZE));
+    for (const [index, chunk] of chunks.entries()) {
+      await evaluationQueue.add(
+        chunk.length === 1 ? 'evaluate' : 'evaluate-chunk',
+        chunk.length === 1
+          ? {
+              translationId: chunk[0],
+              autoApprove: parsed.autoApprove,
+              forceApprove: parsed.forceApprove,
+              taskKind: 'evaluation',
+            }
+          : {
+              translationIds: chunk,
+              autoApprove: parsed.autoApprove,
+              forceApprove: parsed.forceApprove,
+              forceReevaluateApproved: parsed.forceApprove,
+              taskKind: 'evaluation',
+            },
+        { jobId: chunk.length === 1 ? getEvaluationRunJobId(chunk[0]) : getEvaluationChunkJobId(index, chunk) }
+      );
     }
 
     return NextResponse.json({
       success: true,
-      message: `Queued ${queuedCount} evaluation jobs.`,
+      message: `Queued ${queueableIds.length} evaluation jobs.`,
       data: {
         requestedCount: uniqueIds.length,
         eligibleCount: eligibleTranslations.length,
-        queuedCount,
-        skippedCount: uniqueIds.length - queuedCount,
+        queuedCount: queueableIds.length,
+        skippedCount: uniqueIds.length - queueableIds.length,
         clearedEvaluationCount,
+        chunkCount: chunks.length,
+        autoApprove: parsed.autoApprove,
+        forceApprove: parsed.forceApprove,
       },
     });
   } catch (error) {

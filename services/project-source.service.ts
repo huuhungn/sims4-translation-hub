@@ -78,11 +78,7 @@ async function markProjectTranslationsStale(input: {
     await tx
       .update(translations)
       .set({
-        status: 'needs_review',
-        candidateScores: null,
-        confidenceScore: null,
         evaluationReason: input.reason,
-        evaluatedAt: null,
         updatedAt: now,
       })
       .where(inArray(translations.id, affectedIds));
@@ -96,8 +92,9 @@ async function markProjectTranslationsStale(input: {
           instanceId: row.instanceId,
           dlcTag: row.dlcTag,
           previousStatus: row.status,
-          newStatus: 'needs_review',
+          newStatus: row.status,
           reason: input.reason,
+          preservedScores: true,
         },
         performedBy: 'system',
         createdAt: now,
@@ -153,6 +150,7 @@ export async function importProjectSourceStrings(input: {
         id: projectSourceStrings.id,
         instanceId: projectSourceStrings.instanceId,
         contentHash: projectSourceStrings.contentHash,
+        lastChangedAt: projectSourceStrings.lastChangedAt,
       })
       .from(projectSourceStrings)
       .where(
@@ -196,15 +194,19 @@ export async function importProjectSourceStrings(input: {
     const rows = input.records.map((record) => {
       const contentHash = computeContentHash(record.englishText);
       const current = existingByInstanceId.get(record.instanceId);
+      let lastImportState: 'new' | 'changed' | 'unchanged';
       if (!current) {
         insertedCount += 1;
+        lastImportState = 'new';
       } else if (current.contentHash !== contentHash) {
         updatedCount += 1;
         changedCount += 1;
         changedInstanceIds.push(record.instanceId);
+        lastImportState = 'changed';
       } else {
         updatedCount += 1;
         unchangedCount += 1;
+        lastImportState = 'unchanged';
       }
 
       return {
@@ -220,6 +222,8 @@ export async function importProjectSourceStrings(input: {
         sourceLifecycle: 'active',
         missingSince: null,
         lastImportRunId: importRunId,
+        lastImportState,
+        lastChangedAt: lastImportState === 'unchanged' ? current?.lastChangedAt ?? null : now,
         updatedAt: now,
       };
     });
@@ -241,6 +245,11 @@ export async function importProjectSourceStrings(input: {
           sourceLifecycle: 'active',
           missingSince: null,
           lastImportRunId: sql`excluded.last_import_run_id`,
+          lastImportState: sql`excluded.last_import_state`,
+          lastChangedAt: sql`case
+            when excluded.last_import_state in ('new', 'changed') then excluded.last_changed_at
+            else ${projectSourceStrings.lastChangedAt}
+          end`,
           updatedAt: sql`excluded.updated_at`,
         },
       });
@@ -250,6 +259,7 @@ export async function importProjectSourceStrings(input: {
       .set({
         sourceLifecycle: 'missing',
         missingSince: now,
+        lastImportState: 'missing',
         updatedAt: now,
       })
       .where(

@@ -18,6 +18,8 @@ export const lot51StringSources = pgTable(
     sourceLifecycle: text('source_lifecycle').default('active').notNull(),
     missingSince: timestamp('missing_since', { withTimezone: true }),
     lastImportRunId: uuid('last_import_run_id'),
+    lastImportState: text('last_import_state').default('unchanged').notNull(),
+    lastChangedAt: timestamp('last_changed_at', { withTimezone: true }),
     lastSyncRunId: uuid('last_sync_run_id').references(() => lot51SyncRuns.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -30,6 +32,7 @@ export const lot51StringSources = pgTable(
     index('idx_lot51_string_sources_instance_id_short').on(table.instanceIdShort),
     index('idx_lot51_string_sources_lifecycle').on(table.sourceLifecycle),
     index('idx_lot51_string_sources_last_import_run_id').on(table.lastImportRunId),
+    index('idx_lot51_string_sources_last_import_state').on(table.lastImportState),
     index('idx_lot51_string_sources_last_sync_run_id').on(table.lastSyncRunId),
     foreignKey({
       name: 'fk_lot51_sources_last_import_run',

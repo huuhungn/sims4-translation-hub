@@ -23,6 +23,8 @@ const envSchema = z.object({
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(5000).default(120_000),
   OLLAMA_CHAT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(10).default(1),
   OLLAMA_CHAT_QUEUE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(30_000),
+  AI_JOB_OLLAMA_CHAT_QUEUE_TIMEOUT_MS: z.coerce.number().int().min(0).default(12 * 60 * 60 * 1000),
+  AI_JOB_LLM_TIMEOUT_MS: z.coerce.number().int().min(15_000).default(12 * 60 * 60 * 1000),
   OLLAMA_HEALTH_TIMEOUT_MS: z.coerce.number().int().min(1000).default(5_000),
   OLLAMA_EMBED_SMOKE_TIMEOUT_MS: z.coerce.number().int().min(5000).default(30_000),
   OLLAMA_BUSY_HEALTH_MODE: z.enum(['warn', 'strict']).default('warn'),
@@ -44,7 +46,7 @@ const envSchema = z.object({
   AUTO_APPROVE_MIN_SCORE_PERCENT: z.coerce.number().int().min(1).max(100).default(95),
   EVALUATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(10),
   EVALUATION_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(1),
-  EVALUATION_LLM_TIMEOUT_MS: z.coerce.number().int().min(15_000).default(90_000),
+  EVALUATION_LLM_TIMEOUT_MS: z.coerce.number().int().min(15_000).default(12 * 60 * 60 * 1000),
   EVALUATION_STALE_ACTIVE_MS: z.coerce.number().int().min(30_000).default(180_000),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).default(1),
   RAG_SOURCE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(8_000),
@@ -58,6 +60,7 @@ const envSchema = z.object({
   // App
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   ADMIN_PASSWORD: z.string().min(1, 'ADMIN_PASSWORD is required for the dashboard'),
+  ADMIN_SESSION_SECRET: z.string().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;

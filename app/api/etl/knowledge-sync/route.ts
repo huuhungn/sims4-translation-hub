@@ -1,0 +1,95 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getKnowledgeSyncQueue, KNOWLEDGE_SYNC_QUEUE_NAME, type KnowledgeSyncJobData } from '@/lib/queue';
+import { fail, ok } from '@/lib/api-response';
+import { ValidationError } from '@/lib/errors';
+import { getGameKnowledgeStats } from '@/services/game-knowledge.service';
+import { listOpsJobs } from '@/services/ops.service';
+
+export const dynamic = 'force-dynamic';
+
+const bodySchema = z.object({
+  action: z
+    .enum([
+      'dry_run',
+      'upsert_all',
+      'embed_changed',
+      'upsert_and_embed',
+      'sync_wiki_delta',
+      'sync_wiki_full',
+      'sync_wiki_delta_and_embed',
+    ])
+    .default('upsert_and_embed'),
+  wikiDumpPath: z.string().trim().optional(),
+  wikiSince: z.string().trim().optional(),
+  wikiLimit: z.number().int().min(1).max(100_000).optional(),
+  xmlRoot: z.string().trim().optional(),
+  stblPath: z.string().trim().optional(),
+  batchSize: z.number().int().min(1).max(100).optional(),
+  confirmFullSnapshot: z.boolean().optional(),
+});
+
+export async function GET() {
+  try {
+    const [stats, activeJobs, waitingJobs, delayedJobs] = await Promise.all([
+      getGameKnowledgeStats(),
+      listOpsJobs({ kind: 'knowledge_sync', status: 'active', limit: 5 }),
+      listOpsJobs({ kind: 'knowledge_sync', status: 'waiting', limit: 5 }),
+      listOpsJobs({ kind: 'knowledge_sync', status: 'delayed', limit: 5 }),
+    ]);
+    const latest = activeJobs.jobs[0] ?? waitingJobs.jobs[0] ?? delayedJobs.jobs[0] ?? null;
+
+    return ok({
+      stats,
+      latestJob: latest
+        ? {
+            id: latest.id,
+            action: latest.data && typeof latest.data === 'object'
+              ? (latest.data as Partial<KnowledgeSyncJobData>).action ?? null
+              : null,
+            status: latest.status,
+            progress: latest.progress,
+          }
+        : null,
+    });
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = bodySchema.parse(await request.json().catch(() => ({})));
+    if (body.action === 'sync_wiki_full' && body.confirmFullSnapshot !== true) {
+      throw new ValidationError('Wiki Full Snapshot requires explicit full-snapshot confirmation.');
+    }
+    if (body.action === 'sync_wiki_full' && body.wikiLimit && body.wikiLimit > 0) {
+      throw new ValidationError('Wiki Full Snapshot cannot run with a row limit. Use an API dry-run/audit for limited crawls, or remove the limit for a complete snapshot.');
+    }
+    const data: KnowledgeSyncJobData = {
+      action: body.action,
+      wikiDumpPath: body.wikiDumpPath,
+      wikiSince: body.wikiSince,
+      wikiLimit: body.wikiLimit,
+      xmlRoot: body.xmlRoot,
+      stblPath: body.stblPath,
+      batchSize: body.batchSize,
+      requestedAt: new Date().toISOString(),
+      requestedBy: 'admin',
+    };
+    const job = await getKnowledgeSyncQueue().add(body.action, data, {
+      jobId: `${KNOWLEDGE_SYNC_QUEUE_NAME}-${body.action}-${Date.now()}`,
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        jobId: String((job as { id?: string | number | null }).id ?? ''),
+        queueName: KNOWLEDGE_SYNC_QUEUE_NAME,
+        action: body.action,
+      },
+    });
+  } catch (error) {
+    return fail(error);
+  }
+}

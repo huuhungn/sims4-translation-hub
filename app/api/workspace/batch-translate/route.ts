@@ -2,12 +2,56 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listTranslationsForBatchTranslation } from '@/services/translation.service';
 import { AppError, DatabaseError } from '@/lib/errors';
-import { collectTranslationIdsFromJob, getBatchTranslateJobId } from '@/lib/workspace-queue-utils';
+import { collectTranslationIdsFromJob, getBatchTranslateJobId, getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
+import type { WorkspaceBulkFilterScopeData } from '@/lib/queue';
 
 export const dynamic = 'force-dynamic';
 
+const workspaceStatusSchema = z.enum([
+  'pending',
+  'ai_translated',
+  'human_edited',
+  'approved',
+  'rejected',
+  'needs_review',
+  'not_translated',
+  'draft',
+  'ai_suggested',
+]);
+const filterScopeSchema = z.object({
+  projectId: z.string().uuid().optional(),
+  fileId: z.string().uuid().optional(),
+  packs: z.array(z.string().trim().min(1)).max(200).optional(),
+  status: workspaceStatusSchema.optional(),
+  sourceState: z.enum([
+    'active',
+    'missing',
+    'changed',
+    'new',
+    'target_new',
+    'target_changed',
+    'target_candidate_added',
+    'target_unchanged',
+  ]).optional(),
+  aiScore: z.enum(['all', 'evaluated', 'pending', 'high_confidence', 'low_confidence']).optional(),
+  content: z.enum(['all', 'empty', 'has_content']).optional(),
+  search: z.string().trim().max(300).optional(),
+});
+const selectionSchema = z.discriminatedUnion('mode', [
+  z.object({
+    mode: z.literal('ids'),
+    translationIds: z.array(z.number().int().positive()).min(1).max(1000),
+  }),
+  z.object({
+    mode: z.literal('filter'),
+    filters: filterScopeSchema,
+  }),
+]);
 const requestSchema = z.object({
-  translationIds: z.array(z.number().int().positive()).min(1).max(1000),
+  translationIds: z.array(z.number().int().positive()).min(1).max(1000).optional(),
+  selection: selectionSchema.optional(),
+}).refine((value) => Boolean(value.selection || value.translationIds?.length), {
+  message: 'Provide translationIds or selection.',
 });
 
 const CHUNK_SIZE = 20;
@@ -37,17 +81,54 @@ export async function POST(request: NextRequest) {
 
   try {
     const parsed = requestSchema.parse(await request.json());
-    const uniqueIds = [...new Set(parsed.translationIds)];
+    const selection = parsed.selection ?? {
+      mode: 'ids' as const,
+      translationIds: parsed.translationIds ?? [],
+    };
+
+    if (selection.mode === 'filter') {
+      stage = 'queue-init';
+      const { getWorkspaceBulkAiQueue } = await import('@/lib/queue');
+      const queue = getWorkspaceBulkAiQueue();
+      const jobId = getWorkspaceBulkAiJobId('batch-translate');
+      await queue.add(
+        'workspace-bulk-ai',
+        {
+          operation: 'batch_translate',
+          filters: selection.filters as WorkspaceBulkFilterScopeData,
+          requestedAt: new Date().toISOString(),
+          requestedBy: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
+          chunkSize: CHUNK_SIZE,
+        },
+        { jobId }
+      );
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          bulkQueued: true,
+          bulkJobId: jobId,
+          acceptedCount: 0,
+          acceptedIds: [],
+          skippedCount: 0,
+          chunkCount: 0,
+        },
+      });
+    }
+
+    const uniqueIds = [...new Set(selection.translationIds)];
     stage = 'queue-init';
-    const { getEvaluationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
+    const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
     const evaluationQueue = getEvaluationQueue();
+    const workspaceAiGenerationQueue = getWorkspaceAiGenerationQueue();
     const workspaceBatchTranslateQueue = getWorkspaceBatchTranslateQueue();
     console.log('[API /workspace/batch-translate POST] Requested ids:', uniqueIds);
 
     stage = 'queue-read';
-    const [batchJobs, evalJobs] = await Promise.all([
+    const [batchJobs, evalJobs, aiJobs] = await Promise.all([
       workspaceBatchTranslateQueue.getJobs(['active', 'waiting', 'delayed']),
       evaluationQueue.getJobs(['active', 'waiting', 'delayed']),
+      workspaceAiGenerationQueue.getJobs(['active', 'waiting', 'delayed']),
     ]).catch((error) => {
       console.error('[API /workspace/batch-translate POST] Queue inspection failed.', { stage, error });
       throw error;
@@ -64,7 +145,7 @@ export async function POST(request: NextRequest) {
     });
 
     const queuedIds = new Set<number>();
-    for (const job of [...batchJobs, ...evalJobs]) {
+    for (const job of [...batchJobs, ...evalJobs, ...aiJobs]) {
       for (const translationId of collectTranslationIdsFromJob(job)) {
         queuedIds.add(translationId);
       }
@@ -81,7 +162,7 @@ export async function POST(request: NextRequest) {
       try {
         await workspaceBatchTranslateQueue.add(
           'batch-translate',
-          { translationIds: chunk },
+          { translationIds: chunk, taskKind: 'batch_translate' },
           {
             jobId: getBatchTranslateJobId(index, chunk),
           }

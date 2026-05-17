@@ -1,46 +1,24 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
+import {
+  ADMIN_SESSION_COOKIE_NAME,
+  getBasicAuthUser,
+  verifyAdminSessionToken,
+} from '@/lib/admin-session';
 
 const PUBLIC_API_PREFIXES = [
   '/api/debug/seed',
-  '/api/workspace',
-  '/api/glossary',
-  '/api/translations',
-  '/api/evaluate',
-  '/api/ingest',
-  '/api/ollama/models',
-  '/api/prompts',
+  '/api/auth',
 ];
+
+const PUBLIC_PAGE_PREFIXES = ['/login'];
 
 function isPublicApiPath(pathname: string): boolean {
   return PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-function hasValidAdminBasicAuth(request: NextRequest): boolean {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader?.startsWith('Basic ')) {
-    return false;
-  }
-
-  const encoded = authHeader.slice('Basic '.length).trim();
-  if (!encoded) {
-    return false;
-  }
-
-  try {
-    const decoded = atob(encoded);
-    const separatorIndex = decoded.indexOf(':');
-    if (separatorIndex === -1) {
-      return false;
-    }
-
-    const user = decoded.slice(0, separatorIndex);
-    const password = decoded.slice(separatorIndex + 1);
-
-    return user === 'admin' && password === process.env.ADMIN_PASSWORD;
-  } catch {
-    return false;
-  }
+function isPublicPagePath(pathname: string): boolean {
+  return PUBLIC_PAGE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 function unauthorizedApiResponse(): NextResponse {
@@ -52,25 +30,38 @@ function unauthorizedApiResponse(): NextResponse {
         message: 'Admin authentication is required for this API route.',
       },
     },
-    {
-      status: 401,
-      headers: {
-        'WWW-Authenticate': 'Basic realm="Sims 4 Translation Hub"',
-      },
-    }
+    { status: 401 }
   );
 }
 
-function unauthorizedPageResponse(): NextResponse {
-  return new NextResponse('Auth required', {
-    status: 401,
-    headers: {
-      'WWW-Authenticate': 'Basic realm="Secure Dashboard"',
-    },
-  });
+async function getSessionAdmin(request: NextRequest) {
+  const session = await verifyAdminSessionToken(request.cookies.get(ADMIN_SESSION_COOKIE_NAME)?.value);
+  if (session) {
+    return session;
+  }
+
+  return null;
 }
 
-export function proxy(request: NextRequest) {
+async function getApiAuthenticatedAdmin(request: NextRequest) {
+  const session = await getSessionAdmin(request);
+  if (session) {
+    return session;
+  }
+
+  return getBasicAuthUser(request.headers.get('authorization'));
+}
+
+function buildLoginRedirect(request: NextRequest): NextResponse {
+  const loginUrl = new URL('/login', request.nextUrl);
+  const nextPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  if (nextPath && nextPath !== '/login') {
+    loginUrl.searchParams.set('next', nextPath);
+  }
+  return NextResponse.redirect(loginUrl);
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === '/api/debug/seed') {
@@ -82,18 +73,28 @@ export function proxy(request: NextRequest) {
       return NextResponse.next();
     }
 
-    if (hasValidAdminBasicAuth(request)) {
+    if (await getApiAuthenticatedAdmin(request)) {
       return NextResponse.next();
     }
 
     return unauthorizedApiResponse();
   }
 
-  if (hasValidAdminBasicAuth(request)) {
+  const admin = await getSessionAdmin(request);
+
+  if (isPublicPagePath(pathname)) {
+    if (admin) {
+      const nextPath = request.nextUrl.searchParams.get('next');
+      return NextResponse.redirect(new URL(nextPath && nextPath.startsWith('/') ? nextPath : '/dashboard', request.nextUrl));
+    }
     return NextResponse.next();
   }
 
-  return unauthorizedPageResponse();
+  if (admin) {
+    return NextResponse.next();
+  }
+
+  return buildLoginRedirect(request);
 }
 
 export const config = {

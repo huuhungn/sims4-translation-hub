@@ -65,6 +65,30 @@
     "description": "Exclusive bundle item: The Goofy Goober Guitar, part of The Sims 4 Bikini Bottom Bundle featuring SpongeBob-themed content."
   },
   {
+    "packCode": "SP78",
+    "name": "The Sims™ 4 Lady Bridgerton’s Masquerade Ball Fashion Kit",
+    "steamAppId": 4429510,
+    "releaseDate": "2026-05-14",
+    "packType": "kit",
+    "themeColor": "#D946EF"
+  },
+  {
+    "packCode": "SP79",
+    "name": "The Sims™ 4 Lady Bridgerton’s Masquerade Ballroom Kit",
+    "steamAppId": 4429520,
+    "releaseDate": "2026-05-14",
+    "packType": "kit",
+    "themeColor": "#D946EF"
+  },
+  {
+    "packCode": "EC06",
+    "name": "The Sims™ 4 Lady Bridgerton’s Masquerade Ball Digital Content",
+    "steamAppId": 4429590,
+    "releaseDate": "2026-05-14",
+    "packType": "extra_content",
+    "themeColor": "#14B8A6"
+  },
+  {
     "packCode": "SP15",
     "steamAppId": 1235755,
     "name": "The Sims™ 4 Moschino Stuff"

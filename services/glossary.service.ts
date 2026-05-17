@@ -54,6 +54,11 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED = [
     rulesContext: 'The Sims currency. Keep unchanged.',
   },
   {
+    englishTerm: 'Hot Sauce',
+    vietnameseTerm: 'Tương Ớt',
+    rulesContext: 'Food condiment. Use the Vietnamese culinary term, not a literal temperature-hot sauce translation.',
+  },
+  {
     englishTerm: 'Plumbob',
     vietnameseTerm: 'Plumbob',
     rulesContext: 'The Sims icon/object name. Keep unchanged.',

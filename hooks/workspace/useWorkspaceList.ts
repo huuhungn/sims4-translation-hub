@@ -17,6 +17,8 @@ export interface WorkspaceListItemHook {
   entryPack: string;
   sourceText: string;
   sourceLifecycle: 'active' | 'missing';
+  sourceImportState?: string | null;
+  targetImportState?: string | null;
   sourceMissingSince: string | null;
   sourceContentChanged: boolean;
   previousSourceText: string | null;
@@ -93,7 +95,15 @@ export function useWorkspaceList(input: {
   fileId: string | null;
   packs?: string[];
   status?: string;
-  sourceState?: 'active' | 'missing' | 'changed';
+  sourceState?:
+    | 'active'
+    | 'missing'
+    | 'changed'
+    | 'new'
+    | 'target_new'
+    | 'target_changed'
+    | 'target_candidate_added'
+    | 'target_unchanged';
   aiScore?: string;
   content?: string;
   search?: string;

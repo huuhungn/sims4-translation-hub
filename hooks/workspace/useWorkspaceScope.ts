@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ProjectKind, ResolvedWorkspaceScope, TranslationStatus } from '@/types';
 import { DEFAULT_PACK_TAG, getPackDisplayName } from '@/lib/sims-reference';
+import { buildWorkspaceScopedHref, getWorkspaceScopeSearchParams } from '@/lib/workspace-url';
 
 export type WorkspaceDisplayStatus =
   | 'not_translated'
@@ -12,7 +13,16 @@ export type WorkspaceDisplayStatus =
   | 'rejected';
 
 export type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
-export type WorkspaceSourceFilter = 'all' | 'active' | 'missing' | 'changed';
+export type WorkspaceSourceFilter =
+  | 'all'
+  | 'active'
+  | 'missing'
+  | 'changed'
+  | 'new'
+  | 'target_new'
+  | 'target_changed'
+  | 'target_candidate_added'
+  | 'target_unchanged';
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
 export type WorkspaceContentFilter = 'all' | 'empty' | 'has_content';
 export interface WorkspaceOptionProject {
@@ -66,7 +76,16 @@ function normalizeStatusFilter(value: string | null): WorkspaceFilter {
 }
 
 function normalizeSourceFilter(value: string | null): WorkspaceSourceFilter {
-  return value === 'active' || value === 'missing' || value === 'changed' ? value : 'all';
+  return value === 'active' ||
+    value === 'missing' ||
+    value === 'changed' ||
+    value === 'new' ||
+    value === 'target_new' ||
+    value === 'target_changed' ||
+    value === 'target_candidate_added' ||
+    value === 'target_unchanged'
+    ? value
+    : 'all';
 }
 
 function normalizeAiScoreFilter(value: string | null): WorkspaceAiScoreFilter {
@@ -102,24 +121,40 @@ export function useWorkspaceScope() {
   const aiScoreParam = searchParams.get('aiScore');
   const contentParam = searchParams.get('content');
   const queryParam = searchParams.get('q');
+  const [initialQuickFilters] = useState(() => ({
+    status: normalizeStatusFilter(statusParam),
+    source: normalizeSourceFilter(sourceParam),
+    aiScore: normalizeAiScoreFilter(aiScoreParam),
+    content: normalizeContentFilter(contentParam),
+    search: queryParam?.trim() ?? '',
+  }));
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [defaults, setDefaults] = useState<ResolvedWorkspaceScope | null>(null);
   const [projects, setProjects] = useState<WorkspaceOptionProject[]>([]);
   const [filesByProject, setFilesByProject] = useState<Record<string, WorkspaceOptionFile[]>>({});
-  const appliedSearchQuery = queryParam?.trim() ?? '';
-  const [searchQuery, setSearchQuery] = useState(appliedSearchQuery);
+  const [statusFilter, setStatusFilterState] = useState<WorkspaceFilter>(() => initialQuickFilters.status);
+  const [sourceFilter, setSourceFilterState] = useState<WorkspaceSourceFilter>(() => initialQuickFilters.source);
+  const [aiScoreFilter, setAiScoreFilterState] = useState<WorkspaceAiScoreFilter>(() => initialQuickFilters.aiScore);
+  const [contentFilter, setContentFilterState] = useState<WorkspaceContentFilter>(() => initialQuickFilters.content);
+  const [appliedSearchQuery, setAppliedSearchQuery] = useState(() => initialQuickFilters.search);
+  const [searchQuery, setSearchQuery] = useState(() => initialQuickFilters.search);
   const searchSyncTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      setSearchQuery(appliedSearchQuery);
-    }, 0);
+    const params = new URLSearchParams(searchParamsKey);
+    const hasFocusTarget =
+      params.has('focusTranslationId') || params.has('translationId') || params.has('focusInstanceId') || params.has('instanceId');
+    if (hasFocusTarget) {
+      return;
+    }
 
-    return () => {
-      window.clearTimeout(timeout);
-    };
-  }, [appliedSearchQuery]);
+    const scopedHref = buildWorkspaceScopedHref(pathname, searchParamsKey);
+    const currentHref = searchParamsKey ? `${pathname}?${searchParamsKey}` : pathname;
+    if (scopedHref !== currentHref) {
+      router.replace(scopedHref, { scroll: false });
+    }
+  }, [pathname, router, searchParamsKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +197,7 @@ export function useWorkspaceScope() {
 
   const updateSearchParams = useCallback(
     (mutate: (params: URLSearchParams) => void) => {
-      const nextParams = new URLSearchParams(searchParamsKey);
+      const nextParams = getWorkspaceScopeSearchParams(searchParamsKey);
       mutate(nextParams);
       const nextQuery = nextParams.toString();
       const nextHref = nextQuery ? `${pathname}?${nextQuery}` : pathname;
@@ -241,23 +276,6 @@ export function useWorkspaceScope() {
     return availableFiles[0]?.id ?? null;
   }, [availableFiles, defaults, fileIdParam, selectedProjectId, workspaceKind]);
 
-  const statusFilter = useMemo<WorkspaceFilter>(
-    () => normalizeStatusFilter(statusParam),
-    [statusParam]
-  );
-  const sourceFilter = useMemo<WorkspaceSourceFilter>(
-    () => normalizeSourceFilter(sourceParam),
-    [sourceParam]
-  );
-  const aiScoreFilter = useMemo<WorkspaceAiScoreFilter>(
-    () => normalizeAiScoreFilter(aiScoreParam),
-    [aiScoreParam]
-  );
-  const contentFilter = useMemo<WorkspaceContentFilter>(
-    () => normalizeContentFilter(contentParam),
-    [contentParam]
-  );
-
   useEffect(() => {
     if (searchSyncTimeoutRef.current !== null) {
       window.clearTimeout(searchSyncTimeoutRef.current);
@@ -268,14 +286,7 @@ export function useWorkspaceScope() {
     }
 
     searchSyncTimeoutRef.current = window.setTimeout(() => {
-      updateSearchParams((params) => {
-        const nextQuery = searchQuery.trim();
-        if (nextQuery) {
-          params.set('q', nextQuery);
-        } else {
-          params.delete('q');
-        }
-      });
+      setAppliedSearchQuery(searchQuery.trim());
     }, 500);
 
     return () => {
@@ -284,7 +295,7 @@ export function useWorkspaceScope() {
         searchSyncTimeoutRef.current = null;
       }
     };
-  }, [appliedSearchQuery, searchQuery, updateSearchParams]);
+  }, [appliedSearchQuery, searchQuery]);
 
   const setWorkspaceKind = useCallback(
     (nextKind: ProjectKind) => {
@@ -397,67 +408,40 @@ export function useWorkspaceScope() {
 
   const setStatusFilter = useCallback(
     (nextStatus: WorkspaceFilter) => {
-      updateSearchParams((params) => {
-        if (nextStatus === 'all') {
-          params.delete('status');
-        } else {
-          params.set('status', nextStatus);
-        }
-      });
+      setStatusFilterState(nextStatus);
     },
-    [updateSearchParams]
+    []
   );
 
   const setSourceFilter = useCallback(
     (nextSource: WorkspaceSourceFilter) => {
-      updateSearchParams((params) => {
-        if (nextSource === 'all') {
-          params.delete('source');
-        } else {
-          params.set('source', nextSource);
-        }
-      });
+      setSourceFilterState(nextSource);
     },
-    [updateSearchParams]
+    []
   );
 
   const setAiScoreFilter = useCallback(
     (nextScore: WorkspaceAiScoreFilter) => {
-      updateSearchParams((params) => {
-        if (nextScore === 'all') {
-          params.delete('aiScore');
-        } else {
-          params.set('aiScore', nextScore);
-        }
-      });
+      setAiScoreFilterState(nextScore);
     },
-    [updateSearchParams]
+    []
   );
 
   const setContentFilter = useCallback(
     (nextContent: WorkspaceContentFilter) => {
-      updateSearchParams((params) => {
-        if (nextContent === 'all') {
-          params.delete('content');
-        } else {
-          params.set('content', nextContent);
-        }
-      });
+      setContentFilterState(nextContent);
     },
-    [updateSearchParams]
+    []
   );
 
   const clearFilters = useCallback(() => {
     setSearchQuery('');
-    updateSearchParams((params) => {
-      params.delete('status');
-      params.delete('source');
-      params.delete('aiScore');
-      params.delete('content');
-      params.delete('q');
-      params.delete('packs');
-    });
-  }, [updateSearchParams]);
+    setAppliedSearchQuery('');
+    setStatusFilterState('all');
+    setSourceFilterState('all');
+    setAiScoreFilterState('all');
+    setContentFilterState('all');
+  }, []);
 
   const hasProjectsForSelectedKind = visibleProjects.length > 0;
   const isEmptyModScope = workspaceKind === 'mod' && !optionsLoading && !optionsError && !hasProjectsForSelectedKind;

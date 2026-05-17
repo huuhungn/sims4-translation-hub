@@ -17,6 +17,8 @@ const simpleVietnameseChunkSchema = z.object({
   rows: z.array(simpleVietnameseRowSchema).min(1).max(MAX_ROWS_PER_CHUNK),
   chunkIndex: z.number().int().min(1).optional(),
   totalChunks: z.number().int().min(1).optional(),
+  importRunId: z.string().uuid().optional(),
+  mode: z.enum(['merge_only', 'full_snapshot']).optional(),
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -54,7 +56,12 @@ export async function POST(request: Request) {
     }
 
     const body = simpleVietnameseChunkSchema.parse(rawBody);
-    const result = await ingestSimpleVietnameseTranslations(body.rows);
+    const result = await ingestSimpleVietnameseTranslations(body.rows, {
+      importRunId: body.importRunId,
+      chunkIndex: body.chunkIndex,
+      totalChunks: body.totalChunks,
+      mode: body.mode ?? 'merge_only',
+    });
 
     return NextResponse.json({
       success: true,

@@ -12,6 +12,12 @@ import {
   translations,
 } from '@/db/schema';
 import { env } from '@/lib/env';
+import {
+  getRagContextProfileInfo,
+  getRagContextProfileSettings,
+  type RagContextProfile,
+} from '@/lib/rag-profile';
+import { TtlCache } from '@/lib/ttl-cache';
 import { decodeSimsText } from '@/lib/textUtils';
 import { toSimilarityScore } from '@/lib/vector-thresholds';
 import { rerankWithCrossEncoder } from './ollama.service';
@@ -51,6 +57,33 @@ export interface RagSourceDiagnostic {
   sourceTier: RagSourceTier;
   sourceTimeoutMs: number;
   warning: string | null;
+  latencyMs: number;
+  cacheHit: boolean;
+}
+
+export interface RagLatencyBreakdown {
+  glossaryMs: number;
+  approvedMemoryMs: number;
+  exactReferenceMs: number;
+  dictionaryVectorMs: number;
+  gameKnowledgeMs?: number;
+  rerankMs: number;
+  totalMs: number;
+}
+
+export interface RagRetrievalPlan {
+  contextProfile: RagContextProfile;
+  reason: string;
+  dictionaryLimit: number;
+  selectedEvidenceLimit: number;
+  skippedOptionalSources: string[];
+  routingReasons: string[];
+}
+
+export interface RagSourceCacheStat {
+  cacheHit: boolean;
+  latencyMs: number;
+  sourceTier: RagSourceTier;
 }
 
 export interface RagEvidenceItem {
@@ -102,6 +135,12 @@ export interface RagRetrievalResult {
   operationalWarnings: string[];
   timedOutSources: RagTimedOutSource[];
   contextCompleteness: RagContextCompleteness;
+  contextProfile: RagContextProfile;
+  retrievalPlan: RagRetrievalPlan;
+  latencyBreakdown: RagLatencyBreakdown;
+  skippedOptionalSources: string[];
+  cacheHits: string[];
+  sourceCacheStats: Record<string, RagSourceCacheStat>;
   rerank: RagRerankResult;
   glossaryMatches: GlossaryPromptEntry[];
   approvedMemoryMatches: SemanticTranslationMatch[];
@@ -129,6 +168,9 @@ export interface RagQualityReport {
     warningRate: number;
     latencyP50Ms: number;
     latencyP95Ms: number;
+    sourceLatencyP50Ms: Record<string, number>;
+    sourceLatencyP95Ms: Record<string, number>;
+    cacheHitRate: number;
   };
   samples: Array<{
     caseId: number | null;
@@ -151,9 +193,30 @@ export interface RagQualityReport {
 }
 
 const MAX_SELECTED_EVIDENCE = 12;
+const RAG_CACHE_TTL_MS = 5 * 60 * 1000;
+const RAG_CACHE_MAX_ENTRIES = 500;
+
+const glossaryCache = new TtlCache<GlossaryPromptEntry[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
+const approvedMemoryCache = new TtlCache<SemanticTranslationMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
+const exactReferenceCache = new TtlCache<DictionaryReferenceMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
+const dictionaryReferenceCache = new TtlCache<DictionaryReferenceMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
 
 function stableHash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+async function cached<T>(
+  cache: TtlCache<T>,
+  key: string,
+  task: () => Promise<T>
+): Promise<{ value: T; cacheHit: boolean }> {
+  const cachedValue = cache.get(key);
+  if (cachedValue !== undefined) {
+    return { value: cachedValue, cacheHit: true };
+  }
+  const value = await task();
+  cache.set(key, value);
+  return { value, cacheHit: false };
 }
 
 function normalizeText(value: string): string {
@@ -394,6 +457,19 @@ function getTimedOutSources(sourceDiagnostics: RagSourceDiagnostic[]): RagTimedO
     }));
 }
 
+function buildSourceCacheStats(sourceDiagnostics: RagSourceDiagnostic[]): Record<string, RagSourceCacheStat> {
+  return Object.fromEntries(
+    sourceDiagnostics.map((source) => [
+      source.label,
+      {
+        cacheHit: source.cacheHit,
+        latencyMs: source.latencyMs,
+        sourceTier: source.sourceTier,
+      },
+    ])
+  );
+}
+
 export function getRagContextCompleteness(input: {
   selectedEvidence: RagEvidenceItem[];
   qualityWarnings: string[];
@@ -411,7 +487,7 @@ export function getRagContextCompleteness(input: {
   return 'complete';
 }
 
-function dedupeAndSelect(evidence: RagEvidenceItem[]): RagEvidenceItem[] {
+function dedupeAndSelect(evidence: RagEvidenceItem[], maxSelectedEvidence = MAX_SELECTED_EVIDENCE): RagEvidenceItem[] {
   const byKey = new Map<string, RagEvidenceItem>();
   for (const item of evidence) {
     const key = `${item.kind}:${normalizeText(item.vietnameseText ?? item.referenceText)}:${item.sourceId ?? item.translationId ?? item.memoryId ?? item.id}`;
@@ -439,7 +515,7 @@ function dedupeAndSelect(evidence: RagEvidenceItem[]): RagEvidenceItem[] {
     if (currentCount >= limits[item.kind]) continue;
     selected.push({ ...item, selected: true });
     counts.set(item.kind, currentCount + 1);
-    if (selected.length >= MAX_SELECTED_EVIDENCE) break;
+    if (selected.length >= maxSelectedEvidence) break;
   }
 
   return selected;
@@ -448,15 +524,15 @@ function dedupeAndSelect(evidence: RagEvidenceItem[]): RagEvidenceItem[] {
 function shouldUseLlmRerank(
   selected: RagEvidenceItem[],
   warnings: string[],
-  action?: string
+  action?: string,
+  contextProfile?: RagContextProfile
 ): { use: boolean; reason: string | null } {
+  if (contextProfile === 'compact_label') {
+    return { use: false, reason: 'Compact label profile skips cross-encoder rerank by default' };
+  }
   if (selected.length <= 1) {
     return { use: false, reason: 'Too few candidates for cross-encoder reranking' };
   }
-  if (action === 'stream_generation') {
-    return { use: false, reason: 'Skipping rerank to keep realtime streaming responsive' };
-  }
-
   const ranked = [...selected].sort((left, right) => right.fusionScore - left.fusionScore);
   const top = ranked[0];
   const runnerUp = ranked[1];
@@ -512,16 +588,26 @@ async function runRetrievalSource<T>(
   sourceTier: RagSourceTier,
   fallback: T,
   timeoutMs: number,
-  task: () => Promise<T>
+  task: () => Promise<T | { value: T; cacheHit: boolean }>
 ): Promise<{ value: T; diagnostic: RagSourceDiagnostic }> {
+  const startedAt = Date.now();
   try {
+    const taskResult = await withTimeout(task(), timeoutMs, `RAG source ${label}`);
+    const value = taskResult && typeof taskResult === 'object' && 'value' in taskResult && 'cacheHit' in taskResult
+      ? (taskResult as { value: T; cacheHit: boolean }).value
+      : taskResult as T;
+    const cacheHit = Boolean(
+      taskResult && typeof taskResult === 'object' && 'cacheHit' in taskResult && (taskResult as { cacheHit?: unknown }).cacheHit
+    );
     return {
-      value: await withTimeout(task(), timeoutMs, `RAG source ${label}`),
+      value,
       diagnostic: {
         label,
         sourceTier,
         sourceTimeoutMs: timeoutMs,
         warning: null,
+        latencyMs: Date.now() - startedAt,
+        cacheHit,
       },
     };
   } catch (error) {
@@ -537,6 +623,8 @@ async function runRetrievalSource<T>(
         sourceTier,
         sourceTimeoutMs: timeoutMs,
         warning: warningCode,
+        latencyMs: Date.now() - startedAt,
+        cacheHit: false,
       },
     };
   }
@@ -632,55 +720,95 @@ export async function retrieveRagEvidence(
   const defaultSourceTimeoutMs = asPositiveTimeout(env.RAG_SOURCE_TIMEOUT_MS, 8_000);
   const sourceTimeoutMs = asPositiveTimeout(options.vectorTimeoutMs, defaultSourceTimeoutMs);
   const sourceTimeouts = getSourceTimeouts(sourceTimeoutMs);
+  const profileInfo = getRagContextProfileInfo(translation.englishText);
+  const profileSettings = getRagContextProfileSettings(profileInfo);
+  const dictionaryLimit = profileSettings.dictionaryLimit;
+  const selectedEvidenceLimit = profileSettings.selectedEvidenceLimit;
+  const skippedOptionalSources: string[] = [];
+  const cacheScope = {
+    projectId: translation.projectId ?? null,
+    fileId: translation.fileId ?? null,
+    sourceScopeKind: translation.sourceScopeKind ?? null,
+    sourceScopeKey: translation.sourceScopeKey ?? null,
+    dlcTag: translation.dlcTag ?? null,
+    contextProfile: profileInfo.profile,
+    action: options.action ?? 'context_pack',
+  };
+
+  const glossaryTask = () => cached(
+    glossaryCache,
+    stableHash({
+      source: 'glossary',
+      ...cacheScope,
+      englishText: normalizeText(translation.englishText),
+    }),
+    () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText)
+  );
+  const approvedMemoryTask = () => cached(
+    approvedMemoryCache,
+    stableHash({
+      source: 'approved_memory',
+      ...cacheScope,
+      englishText: normalizeText(translation.englishText),
+      includeSelfMemory: Boolean(options.includeSelfMemory),
+      translationId: options.includeSelfMemory ? null : translation.id ?? null,
+    }),
+    () => getSemanticTranslationMatches(translation.englishText, {
+      projectId: translation.projectId,
+      projectKind: undefined,
+      dlcTag: translation.dlcTag,
+      sourceScopeKind: translation.sourceScopeKind ?? undefined,
+      sourceScopeKey: translation.sourceScopeKey,
+      limit: 8,
+      excludeTranslationId: options.includeSelfMemory ? undefined : translation.id,
+    })
+  );
+  const exactReferenceTask = () => cached(
+    exactReferenceCache,
+    stableHash({
+      source: 'exact_reference',
+      ...cacheScope,
+      instanceId: translation.instanceId,
+      pack: translation.dlcTag ?? translation.sourceScopeKey ?? null,
+    }),
+    () => getExactDictionaryReferences({
+      instanceId: translation.instanceId,
+      pack: translation.dlcTag ?? translation.sourceScopeKey,
+      limit: 12,
+    })
+  );
+  const dictionaryTask = () => cached(
+    dictionaryReferenceCache,
+    stableHash({
+      source: 'dictionary_vector_lexical',
+      ...cacheScope,
+      englishText: normalizeText(translation.englishText),
+      pack: translation.dlcTag ?? translation.sourceScopeKey ?? null,
+      limit: dictionaryLimit,
+      embeddingModel: env.OLLAMA_EMBED_MODEL,
+    }),
+    () => getDictionaryReferenceMatches({
+      englishText: translation.englishText,
+      pack: translation.dlcTag ?? translation.sourceScopeKey,
+      limit: dictionaryLimit,
+    })
+  );
+
   const [
     glossaryResult,
     approvedMemoryResult,
     exactDictionaryResult,
     vectorDictionaryResult,
   ] = await Promise.all([
-    runRetrievalSource(
-      'glossary',
-      'critical',
-      [] as GlossaryPromptEntry[],
-      sourceTimeouts.critical,
-      () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText)
-    ),
-    runRetrievalSource(
-      'approved_memory',
-      'critical',
-      [] as SemanticTranslationMatch[],
-      sourceTimeouts.critical,
-      () => getSemanticTranslationMatches(translation.englishText, {
-        projectId: translation.projectId,
-        projectKind: undefined,
-        dlcTag: translation.dlcTag,
-        sourceScopeKind: translation.sourceScopeKind ?? undefined,
-        sourceScopeKey: translation.sourceScopeKey,
-        limit: 8,
-        excludeTranslationId: options.includeSelfMemory ? undefined : translation.id,
-      })
-    ),
-    runRetrievalSource(
-      'exact_reference',
-      'critical',
-      [] as DictionaryReferenceMatch[],
-      sourceTimeouts.critical,
-      () => getExactDictionaryReferences({
-        instanceId: translation.instanceId,
-        pack: translation.dlcTag ?? translation.sourceScopeKey,
-        limit: 12,
-      })
-    ),
+    runRetrievalSource('glossary', 'critical', [] as GlossaryPromptEntry[], sourceTimeouts.critical, glossaryTask),
+    runRetrievalSource('approved_memory', 'critical', [] as SemanticTranslationMatch[], sourceTimeouts.critical, approvedMemoryTask),
+    runRetrievalSource('exact_reference', 'critical', [] as DictionaryReferenceMatch[], sourceTimeouts.critical, exactReferenceTask),
     runRetrievalSource(
       'dictionary_vector_lexical',
       'optional',
       [] as DictionaryReferenceMatch[],
       sourceTimeouts.optional,
-      () => getDictionaryReferenceMatches({
-        englishText: translation.englishText,
-        pack: translation.dlcTag ?? translation.sourceScopeKey,
-        limit: 12,
-      })
+      dictionaryTask
     ),
   ]);
   const glossaryMatches = glossaryResult.value;
@@ -779,12 +907,17 @@ export async function retrieveRagEvidence(
     })),
   ];
 
-  let selectedEvidence = dedupeAndSelect(evidence);
+  let selectedEvidence = dedupeAndSelect(evidence, selectedEvidenceLimit);
   let evidenceWarnings = [
     ...buildWarnings({ selected: selectedEvidence, glossaryMatches }),
     ...sourceWarnings,
   ];
-  const rerankDecision = shouldUseLlmRerank(selectedEvidence, evidenceWarnings, options.action);
+  const rerankDecision = shouldUseLlmRerank(
+    selectedEvidence,
+    evidenceWarnings,
+    options.action,
+    profileInfo.profile
+  );
   let rerank: RagRerankResult = {
     requested: rerankDecision.use,
     used: false,
@@ -820,6 +953,26 @@ export async function retrieveRagEvidence(
     operationalWarnings: warningSplit.operationalWarnings,
   });
   const latencyMs = Date.now() - startedAt;
+  const latencyBreakdown: RagLatencyBreakdown = {
+    glossaryMs: glossaryResult.diagnostic.latencyMs,
+    approvedMemoryMs: approvedMemoryResult.diagnostic.latencyMs,
+    exactReferenceMs: exactDictionaryResult.diagnostic.latencyMs,
+    dictionaryVectorMs: vectorDictionaryResult.diagnostic.latencyMs,
+    rerankMs: rerank.latencyMs,
+    totalMs: latencyMs,
+  };
+  const cacheHits = sourceDiagnostics
+    .filter((source) => source.cacheHit)
+    .map((source) => source.label);
+  const sourceCacheStats = buildSourceCacheStats(sourceDiagnostics);
+  const retrievalPlan: RagRetrievalPlan = {
+    contextProfile: profileInfo.profile,
+    reason: profileInfo.reason,
+    dictionaryLimit,
+    selectedEvidenceLimit,
+    skippedOptionalSources,
+    routingReasons: profileSettings.routingReasons,
+  };
   const result: RagRetrievalResult = {
     retrievalVersion: RAG_RETRIEVAL_VERSION,
     queryHash: stableHash({
@@ -843,6 +996,12 @@ export async function retrieveRagEvidence(
     operationalWarnings: warningSplit.operationalWarnings,
     timedOutSources,
     contextCompleteness,
+    contextProfile: profileInfo.profile,
+    retrievalPlan,
+    latencyBreakdown,
+    skippedOptionalSources,
+    cacheHits,
+    sourceCacheStats,
     rerank,
     glossaryMatches,
     approvedMemoryMatches: approvedMemoryMatches.filter((match) =>
@@ -888,6 +1047,12 @@ export async function recordRagRetrievalTrace(input: {
       qualityWarnings: input.result.qualityWarnings,
       operationalWarnings: input.result.operationalWarnings,
       timedOutSources: input.result.timedOutSources,
+      contextProfile: input.result.contextProfile,
+      retrievalPlan: input.result.retrievalPlan,
+      latencyBreakdown: input.result.latencyBreakdown,
+      skippedOptionalSources: input.result.skippedOptionalSources,
+      cacheHits: input.result.cacheHits,
+      sourceCacheStats: input.result.sourceCacheStats,
     },
     latencyMs: input.result.latencyMs,
     warnings: input.result.evidenceWarnings,
@@ -1154,6 +1319,17 @@ export async function runRagQualityEvaluation(input: {
   let referenceOnlyContextCount = 0;
   let referenceOnlyBlockedCount = 0;
   const latencies: number[] = [];
+  const sourceLatencies: Record<string, number[]> = {
+    glossaryMs: [],
+    approvedMemoryMs: [],
+    exactReferenceMs: [],
+    dictionaryVectorMs: [],
+    gameKnowledgeMs: [],
+    rerankMs: [],
+    ragTotalMs: [],
+  };
+  let cacheHitCount = 0;
+  let cacheSampleCount = 0;
   let persistedTraces = 0;
 
   for (const item of cases) {
@@ -1192,6 +1368,16 @@ export async function runRagQualityEvaluation(input: {
     }
     selectedEvidenceTotal += result.selectedEvidence.length;
     latencies.push(result.latencyMs);
+    sourceLatencies.glossaryMs.push(result.latencyBreakdown.glossaryMs);
+    sourceLatencies.approvedMemoryMs.push(result.latencyBreakdown.approvedMemoryMs);
+    sourceLatencies.exactReferenceMs.push(result.latencyBreakdown.exactReferenceMs);
+    sourceLatencies.dictionaryVectorMs.push(result.latencyBreakdown.dictionaryVectorMs);
+    sourceLatencies.gameKnowledgeMs.push(result.latencyBreakdown.gameKnowledgeMs ?? 0);
+    sourceLatencies.rerankMs.push(result.latencyBreakdown.rerankMs);
+    sourceLatencies.ragTotalMs.push(result.latencyBreakdown.totalMs);
+    const sourceCacheSampleCount = Object.keys(result.sourceCacheStats).length;
+    cacheHitCount += Object.values(result.sourceCacheStats).filter((stat) => stat.cacheHit).length;
+    cacheSampleCount += sourceCacheSampleCount;
 
     if (samples.length < 20) {
       samples.push({
@@ -1232,6 +1418,13 @@ export async function runRagQualityEvaluation(input: {
       warningRate: warningCount / divisor,
       latencyP50Ms: percentile(latencies, 50),
       latencyP95Ms: percentile(latencies, 95),
+      sourceLatencyP50Ms: Object.fromEntries(
+        Object.entries(sourceLatencies).map(([key, values]) => [key, percentile(values, 50)])
+      ),
+      sourceLatencyP95Ms: Object.fromEntries(
+        Object.entries(sourceLatencies).map(([key, values]) => [key, percentile(values, 95)])
+      ),
+      cacheHitRate: cacheSampleCount > 0 ? cacheHitCount / cacheSampleCount : 0,
     },
     samples,
     latestRun: await getLatestRagEvaluationRun(),

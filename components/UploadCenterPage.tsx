@@ -16,11 +16,19 @@ import {
 } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminWorkflowSteps, type AdminWorkflowStep } from '@/components/admin/AdminWorkflowSteps';
+import {
+  buildDictionaryValidationSummary,
+  orderDictionarySourceFiles,
+  type DictionaryImportShape,
+  type DictionaryValidationSummary,
+} from '@/lib/dictionary-import-validation';
 import { cn } from '@/lib/utils';
 
-const CHUNK_SIZE = 500;
-const SOURCE_PRIMARY_HEADERS = ['Key', 'Value', 'Locale', 'Pack'] as const;
-const SOURCE_LEGACY_HEADERS = ['Key', 'Pack', 'Locale', 'Source Text'] as const;
+const CHUNK_SIZE = 1000;
+const MAX_CHUNK_UPLOAD_ATTEMPTS = 4;
+const CHUNK_RETRY_BASE_DELAY_MS = 750;
+const SOURCE_PRIMARY_HEADERS = ['Key', 'Pack', 'Locale', 'Source Text'] as const;
+const SOURCE_COMPAT_HEADERS = ['Key', 'Value', 'Locale', 'Pack'] as const;
 const VIETNAMESE_HEADERS = ['Key', 'Translated Text'] as const;
 
 type UploadMode = 'source' | 'vietnamese';
@@ -45,6 +53,9 @@ type ParsedCsv = {
   rows: UploadRow[];
   previewRows: UploadRow[];
   previewColumns: string[];
+  validationSummary?: DictionaryValidationSummary;
+  importShape?: DictionaryImportShape;
+  fileNames?: string[];
 };
 
 type UploadConfig = {
@@ -90,23 +101,97 @@ type TemplateDownloadResult = {
   warning?: string;
 };
 
+type ImportRunSummary = {
+  id: string;
+  sourceKind: string;
+  mode: string;
+  scopeKey: string;
+  receivedCount: number;
+  processedCount: number;
+  insertedCount: number;
+  changedCount: number;
+  unchangedCount: number;
+  missingCount: number;
+  staleTranslationsCount: number;
+  orphanCount: number;
+  pendingVectorRefresh: boolean;
+  summary: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ImportRunsApiResponse = {
+  success?: boolean;
+  data?: {
+    runs?: ImportRunSummary[];
+  };
+  error?: {
+    message?: string;
+  };
+};
+
+type SnapshotPreviewPhase = 'idle' | 'loading' | 'success' | 'error';
+
+type SnapshotPreviewResult = {
+  totalIncomingRows: number;
+  incomingSourceRows: number;
+  uniqueIncomingKeys: number;
+  scopeCount: number;
+  activeRowCount: number;
+  missingCount: number;
+  scopes: Array<{
+    pack: string;
+    locale: string;
+    incomingCount: number;
+    activeCount: number;
+    missingCount: number;
+  }>;
+  missingSamples: Array<{
+    instanceId: string;
+    instanceIdShort: string;
+    pack: string;
+    locale: string;
+  }>;
+};
+
+type SnapshotPreviewApiResponse = {
+  success?: boolean;
+  data?: SnapshotPreviewResult;
+  error?: {
+    message?: string;
+  };
+};
+
+type SnapshotPreviewRequestScope = {
+  Pack: string;
+  Locale: string;
+  Keys: string;
+};
+
+class UploadChunkError extends Error {
+  constructor(message: string, readonly retryable: boolean) {
+    super(message);
+    this.name = 'UploadChunkError';
+  }
+}
+
 const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
   source: {
     mode: 'source',
     eyebrow: 'Game Source',
     title: 'Game Source (English)',
     description:
-      'Import immutable English source strings from the Desktop Extractor. Primary CSV format is Key,Value,Locale,Pack; legacy Key,Pack,Locale,Source Text is still accepted.',
+      'Import immutable English source strings from the Desktop Extractor. Primary CSV format is Key,Pack,Locale,Source Text; legacy Key,Value,Locale,Pack is still accepted.',
     endpoint: '/api/ingest/source',
     icon: Gamepad2,
     accentClassName: 'text-blue-600',
-    acceptedHeaders: 'Key,Value,Locale,Pack or Key,Pack,Locale,Source Text',
+    acceptedHeaders: 'Key,Pack,Locale,Source Text or Key,Value,Locale,Pack',
     templateFilename: 'source-example.csv',
     templateRows: [
-      { Key: '0x3810DE7A', Value: 'Enable Checkbox', Locale: 'English', Pack: 'Base Game' },
-      { Key: '0x4A20BC91', Value: 'Skyward Palms', Locale: 'English', Pack: 'Base Game' },
-      { Key: '0x8E11A012', Value: 'Visit the Festival Grounds', Locale: 'English', Pack: 'EP03' },
-      { Key: '0x91AF33CC', Value: 'Start Club Gathering', Locale: 'English', Pack: 'EP02' },
+      { Key: '0x3810DE7A', Pack: 'Base Game', Locale: 'English', 'Source Text': 'Enable Checkbox' },
+      { Key: '0x4A20BC91', Pack: 'Base Game', Locale: 'English', 'Source Text': 'Skyward Palms' },
+      { Key: '0x8E11A012', Pack: 'EP03', Locale: 'English', 'Source Text': 'Visit the Festival Grounds' },
+      { Key: '0x91AF33CC', Pack: 'EP02', Locale: 'English', 'Source Text': 'Start Club Gathering' },
     ],
     summaryFields: [
       { key: 'receivedCount', label: 'Received' },
@@ -144,6 +229,9 @@ const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
       { key: 'matchedSourceCount', label: 'Matched Sources' },
       { key: 'targetInsertedCount', label: 'Targets Inserted' },
       { key: 'targetUpdatedCount', label: 'Targets Updated' },
+      { key: 'targetUnchangedCount', label: 'Unchanged' },
+      { key: 'protectedApprovedCount', label: 'Protected Approved' },
+      { key: 'candidateAddedCount', label: 'Candidates Added' },
       { key: 'orphanCount', label: 'Orphans' },
       { key: 'invalidCount', label: 'Invalid' },
     ],
@@ -250,7 +338,10 @@ async function parseUploadXlsx(file: File, mode: UploadMode): Promise<ParsedCsv>
       const row = worksheet.getRow(rowNumber);
       const record: Record<string, string> = {};
       headers.forEach((header, index) => {
-        record[header] = row.getCell(index + 1).text.trim();
+        const cellText = row.getCell(index + 1).text;
+        const preserveSourceText =
+          mode === 'source' && (header === 'Source Text' || header === 'Value');
+        record[header] = preserveSourceText ? cellText : cellText.trim();
       });
       if (Object.values(record).some((value) => value.length > 0)) {
         normalizedData.push(record);
@@ -270,9 +361,9 @@ function buildParsedResult(
 ): ParsedCsv {
   if (mode === 'source') {
     const isPrimary = headersEqual(headers, SOURCE_PRIMARY_HEADERS);
-    const isLegacy = headersEqual(headers, SOURCE_LEGACY_HEADERS);
-    if (!isPrimary && !isLegacy) {
-      throw new Error(`Header must be exactly ${SOURCE_PRIMARY_HEADERS.join(', ')} or ${SOURCE_LEGACY_HEADERS.join(', ')}.`);
+    const isCompat = headersEqual(headers, SOURCE_COMPAT_HEADERS);
+    if (!isPrimary && !isCompat) {
+      throw new Error(`Header must be exactly ${SOURCE_PRIMARY_HEADERS.join(', ')} or ${SOURCE_COMPAT_HEADERS.join(', ')}.`);
     }
 
     const rows = data
@@ -280,9 +371,9 @@ function buildParsedResult(
         Key: String(row.Key ?? '').trim(),
         Pack: String(row.Pack ?? '').trim(),
         Locale: String(row.Locale ?? '').trim(),
-        'Source Text': String((isPrimary ? row.Value : row['Source Text']) ?? '').trim(),
+        'Source Text': String((isPrimary ? row['Source Text'] : row.Value) ?? ''),
       }))
-      .filter((row) => row.Key || row.Pack || row.Locale || row['Source Text']);
+      .filter((row) => row.Key || row.Pack || row.Locale || row['Source Text'].trim());
 
     if (rows.length === 0) throw new Error('File parsed successfully, but no data rows were found.');
     return {
@@ -290,9 +381,9 @@ function buildParsedResult(
       previewColumns: [...SOURCE_PRIMARY_HEADERS],
       previewRows: rows.slice(0, 5).map((row) => ({
         Key: row.Key,
-        Value: row['Source Text'],
-        Locale: row.Locale,
         Pack: row.Pack,
+        Locale: row.Locale,
+        'Source Text': row['Source Text'],
       })),
     };
   }
@@ -312,12 +403,107 @@ function buildParsedResult(
   return { rows, previewColumns: [...VIETNAMESE_HEADERS], previewRows: rows.slice(0, 5) };
 }
 
+async function parseUploadFiles(files: File[], mode: UploadMode): Promise<ParsedCsv> {
+  if (files.length === 0) {
+    throw new Error('Choose a CSV or XLSX file before parsing.');
+  }
+
+  if (mode !== 'source') {
+    if (files.length > 1) {
+      throw new Error('Vietnamese target import accepts one file at a time.');
+    }
+    const file = files[0];
+    const isXlsx = /\.xlsx?$/i.test(file.name);
+    return isXlsx ? await parseUploadXlsx(file, mode) : await parseUploadCsv(file, mode);
+  }
+
+  const ordered = orderDictionarySourceFiles(files);
+  if (ordered.blockingErrors.length > 0) {
+    throw new Error(ordered.blockingErrors.join(' '));
+  }
+
+  const parsedParts: ParsedCsv[] = [];
+  for (const file of ordered.files) {
+    const isXlsx = /\.xlsx?$/i.test(file.name);
+    if (ordered.shape === 'multipart' && isXlsx) {
+      throw new Error('Multipart Dictionary_Import parts must be CSV files.');
+    }
+    parsedParts.push(isXlsx ? await parseUploadXlsx(file, mode) : await parseUploadCsv(file, mode));
+  }
+
+  const rows = parsedParts.flatMap((part) => part.rows);
+  const summary = buildDictionaryValidationSummary(rows, ordered.blockingErrors, ordered.warnings);
+  if (summary.blockingErrors.length > 0) {
+    throw new Error(summary.blockingErrors.join(' '));
+  }
+
+  return {
+    rows,
+    previewColumns: [...SOURCE_PRIMARY_HEADERS],
+    previewRows: rows.slice(0, 5).map((row) => ({
+      Key: row.Key,
+      Pack: row.Pack,
+      Locale: row.Locale,
+      'Source Text': row['Source Text'],
+    })),
+    validationSummary: summary,
+    importShape: ordered.shape,
+    fileNames: ordered.files.map((file) => file.name),
+  };
+}
+
 function chunkRows<T>(rows: T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let index = 0; index < rows.length; index += size) {
     chunks.push(rows.slice(index, index + size));
   }
   return chunks;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+function getUnknownErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Unknown upload error.';
+}
+
+function isRetryableUploadStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status === 502 || status === 503 || status === 504;
+}
+
+function isImportableSourceRow(row: UploadRow): boolean {
+  return String(row['Source Text'] ?? '').trim().length > 0;
+}
+
+function compactPreviewKey(value: string): string {
+  return value.trim().replace(/^0x/i, '');
+}
+
+function buildSnapshotPreviewScopes(rows: UploadRow[]): SnapshotPreviewRequestScope[] {
+  const scopes = new Map<string, { Pack: string; Locale: string; keys: Set<string> }>();
+
+  for (const row of rows) {
+    const key = compactPreviewKey(String(row.Key ?? ''));
+    const pack = String(row.Pack ?? '').trim();
+    const locale = String(row.Locale ?? '').trim();
+    if (!key || !pack || !locale) continue;
+
+    const scopeKey = `${pack}\u0000${locale}`;
+    const scope = scopes.get(scopeKey) ?? { Pack: pack, Locale: locale, keys: new Set<string>() };
+    scope.keys.add(key);
+    scopes.set(scopeKey, scope);
+  }
+
+  return [...scopes.values()].map((scope) => ({
+    Pack: scope.Pack,
+    Locale: scope.Locale,
+    Keys: [...scope.keys].join('\n'),
+  }));
 }
 
 function createUploadRunId(): string {
@@ -364,6 +550,16 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+function buildSnapshotMissingSampleCsv(preview: SnapshotPreviewResult): string {
+  const columns = ['Key', 'Pack', 'Locale'];
+  return [
+    columns.join(','),
+    ...preview.missingSamples.map((row) =>
+      [row.instanceId, row.pack, row.locale].map((value) => csvEscape(value)).join(',')
+    ),
+  ].join('\r\n');
+}
+
 function downloadCsvTemplate(config: UploadConfig) {
   const csv = buildTemplateCsv(config);
   const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
@@ -399,7 +595,7 @@ async function downloadXlsxTemplate(config: UploadConfig): Promise<TemplateDownl
   worksheet.columns = columns.map((column) => ({
     header: column,
     key: column,
-    width: column === 'Value' || column === 'Translated Text' ? 42 : 20,
+    width: column === 'Source Text' || column === 'Value' || column === 'Translated Text' ? 42 : 20,
   }));
 
   if (config.mode !== 'source') {
@@ -496,6 +692,68 @@ function extractErrorMessage(response: Response, payload: ApiChunkResponse | nul
   return [base, detailsSummary, validationSummary, sample].filter(Boolean).join(' ');
 }
 
+async function postUploadChunk({
+  config,
+  chunk,
+  currentChunk,
+  totalChunks,
+  importRunId,
+  fullSnapshot,
+  importShape,
+  sourceFileNames,
+  signal,
+}: {
+  config: UploadConfig;
+  chunk: UploadRow[];
+  currentChunk: number;
+  totalChunks: number;
+  importRunId: string;
+  fullSnapshot: boolean;
+  importShape: DictionaryImportShape | null;
+  sourceFileNames: string[];
+  signal: AbortSignal;
+}): Promise<ApiChunkResponse> {
+  const response = await fetch(config.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      rows: chunk,
+      chunkIndex: currentChunk,
+      totalChunks,
+      importRunId,
+      mode: config.mode === 'source'
+        ? fullSnapshot && importShape !== null
+          ? 'merge_mark_missing'
+          : 'merge'
+        : 'merge_only',
+      snapshot: config.mode === 'source'
+        ? {
+            fullSnapshot,
+            shape: importShape ?? 'single',
+            fileNames: sourceFileNames,
+          }
+        : undefined,
+    }),
+    signal,
+  });
+
+  let payload: ApiChunkResponse | null = null;
+  try {
+    payload = (await response.json()) as ApiChunkResponse;
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok || payload?.success === false || !payload) {
+    throw new UploadChunkError(
+      extractErrorMessage(response, payload),
+      isRetryableUploadStatus(response.status)
+    );
+  }
+
+  return payload;
+}
+
 function getNumericCounter(payload: ApiChunkResponse, key: string): number {
   const data = payload.data && typeof payload.data === 'object' ? payload.data : payload;
   const value = (data as Record<string, unknown>)[key];
@@ -503,12 +761,203 @@ function getNumericCounter(payload: ApiChunkResponse, key: string): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-function UploadModePanel({ config }: { config: UploadConfig }) {
+function getRunModeLabel(run: ImportRunSummary): string {
+  if (run.mode === 'merge_mark_missing') return 'Full snapshot';
+  if (run.mode === 'merge_only') return 'Target merge';
+  return 'Merge';
+}
+
+function getRunSnapshotSummary(run: ImportRunSummary): { fullSnapshot?: boolean; shape?: string; fileNames: string[] } | null {
+  const snapshot = run.summary?.snapshot;
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null;
+
+  const value = snapshot as Record<string, unknown>;
+  return {
+    fullSnapshot: typeof value.fullSnapshot === 'boolean' ? value.fullSnapshot : undefined,
+    shape: typeof value.shape === 'string' ? value.shape : undefined,
+    fileNames: Array.isArray(value.fileNames)
+      ? value.fileNames.filter((fileName): fileName is string => typeof fileName === 'string')
+      : [],
+  };
+}
+
+function getRunCreatedAt(run: ImportRunSummary): string {
+  return new Date(run.createdAt).toLocaleString();
+}
+
+function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
+  const [runs, setRuns] = useState<ImportRunSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadRuns() {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await fetch('/api/ingest/runs?sourceKind=dictionary&sourceKind=translation_target&limit=8', {
+          cache: 'no-store',
+        });
+        const payload = (await response.json().catch(() => null)) as ImportRunsApiResponse | null;
+        if (!response.ok || payload?.success === false) {
+          throw new Error(payload?.error?.message ?? `Failed to load import runs (HTTP ${response.status}).`);
+        }
+        if (!cancelled) {
+          setRuns(payload?.data?.runs ?? []);
+        }
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(loadError instanceof Error ? loadError.message : 'Failed to load recent imports.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadRuns();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  return (
+    <Card className="p-5 md:p-6">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Recent Imports</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Latest source and Vietnamese target import runs.</p>
+        </div>
+        {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : null}
+      </div>
+
+      {error ? (
+        <div className="mt-4 rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-sm font-semibold text-badge-amber-foreground">
+          {error}
+        </div>
+      ) : null}
+
+      {!loading && runs.length === 0 && !error ? (
+        <div className="mt-4 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
+          No import runs yet.
+        </div>
+      ) : null}
+
+      {runs.length > 0 ? (
+        <div className="mt-4 overflow-x-auto">
+          <table className="min-w-full divide-y divide-border text-sm">
+            <thead className="text-left text-xs uppercase tracking-[0.18em] text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2">Kind</th>
+                <th className="px-3 py-2">Mode</th>
+                <th className="px-3 py-2">Rows</th>
+                <th className="px-3 py-2">Changes</th>
+                <th className="px-3 py-2">Missing</th>
+                <th className="px-3 py-2">Updated</th>
+                <th className="px-3 py-2">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {runs.map((run) => {
+                const snapshot = getRunSnapshotSummary(run);
+                const isExpanded = expandedRunId === run.id;
+
+                return (
+                  <React.Fragment key={run.id}>
+                    <tr>
+                      <td className="px-3 py-3 font-semibold text-foreground">{run.sourceKind}</td>
+                      <td className="px-3 py-3 text-foreground/80">{getRunModeLabel(run)}</td>
+                      <td className="px-3 py-3 text-foreground/80">
+                        {run.processedCount.toLocaleString()} / {run.receivedCount.toLocaleString()}
+                      </td>
+                      <td className="px-3 py-3 text-foreground/80">
+                        +{run.insertedCount.toLocaleString()} / {run.changedCount.toLocaleString()} changed
+                      </td>
+                      <td className="px-3 py-3 text-foreground/80">{run.missingCount.toLocaleString()}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{new Date(run.updatedAt).toLocaleString()}</td>
+                      <td className="px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedRunId(isExpanded ? null : run.id)}
+                          className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground/70 transition-colors hover:bg-muted"
+                        >
+                          {isExpanded ? 'Hide' : 'View'}
+                        </button>
+                      </td>
+                    </tr>
+                    {isExpanded ? (
+                      <tr>
+                        <td colSpan={7} className="bg-muted px-3 py-4">
+                          <div className="grid gap-3 text-xs text-muted-foreground md:grid-cols-2 xl:grid-cols-4">
+                            <div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Run ID</div>
+                              <div className="mt-1 break-all">{run.id}</div>
+                            </div>
+                            <div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Scope</div>
+                              <div className="mt-1">{run.scopeKey || 'global'}</div>
+                            </div>
+                            <div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Counters</div>
+                              <div className="mt-1">
+                                {run.unchangedCount.toLocaleString()} unchanged, {run.staleTranslationsCount.toLocaleString()} stale, {run.orphanCount.toLocaleString()} orphan
+                              </div>
+                            </div>
+                            <div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Vector Refresh</div>
+                              <div className="mt-1">{run.pendingVectorRefresh ? 'Pending' : 'No pending refresh'}</div>
+                            </div>
+                            <div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Snapshot</div>
+                              <div className="mt-1">
+                                {snapshot
+                                  ? `${snapshot.fullSnapshot ? 'Full' : 'Merge'} / ${snapshot.shape ?? 'unknown'}`
+                                  : 'No snapshot metadata'}
+                              </div>
+                            </div>
+                            <div className="md:col-span-2">
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Files</div>
+                              <div className="mt-1 break-words">
+                                {snapshot?.fileNames.length ? snapshot.fileNames.join(', ') : 'No files recorded'}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Created</div>
+                              <div className="mt-1">{getRunCreatedAt(run)}</div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; onUploadComplete?: () => void }) {
   const [phase, setPhase] = useState<UploadPhase>('idle');
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<UploadRow[]>([]);
   const [previewRows, setPreviewRows] = useState<UploadRow[]>([]);
   const [previewColumns, setPreviewColumns] = useState<string[]>([]);
+  const [validationSummary, setValidationSummary] = useState<DictionaryValidationSummary | null>(null);
+  const [importShape, setImportShape] = useState<DictionaryImportShape | null>(null);
+  const [sourceFileNames, setSourceFileNames] = useState<string[]>([]);
+  const [fullSnapshot, setFullSnapshot] = useState(false);
+  const [snapshotPreviewPhase, setSnapshotPreviewPhase] = useState<SnapshotPreviewPhase>('idle');
+  const [snapshotPreview, setSnapshotPreview] = useState<SnapshotPreviewResult | null>(null);
+  const [snapshotPreviewError, setSnapshotPreviewError] = useState<string | null>(null);
+  const [snapshotMissingAcknowledged, setSnapshotMissingAcknowledged] = useState(false);
   const [message, setMessage] = useState<UploadMessage | null>(null);
   const [progress, setProgress] = useState<UploadProgressState | null>(null);
   const [summary, setSummary] = useState<UploadSummary | null>(null);
@@ -516,8 +965,19 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
   const abortRef = useRef<AbortController | null>(null);
   const isAbortedRef = useRef(false);
   const Icon = config.icon;
-  const chunks = useMemo(() => chunkRows(rows, CHUNK_SIZE), [rows]);
+  const uploadRows = useMemo(
+    () => (config.mode === 'source' ? rows.filter(isImportableSourceRow) : rows),
+    [config.mode, rows]
+  );
+  const chunks = useMemo(() => chunkRows(uploadRows, CHUNK_SIZE), [uploadRows]);
   const isBusy = phase === 'parsing' || phase === 'uploading';
+  const hasBlockingValidationErrors = (validationSummary?.blockingErrors.length ?? 0) > 0;
+  const hasUploadableRows = uploadRows.length > 0;
+  const fullSnapshotRequiresPreview = config.mode === 'source' && fullSnapshot;
+  const fullSnapshotPreviewReady = !fullSnapshotRequiresPreview || snapshotPreviewPhase === 'success';
+  const fullSnapshotNeedsMissingAck =
+    fullSnapshotRequiresPreview && snapshotPreviewPhase === 'success' && (snapshotPreview?.missingCount ?? 0) > 0;
+  const fullSnapshotUploadReady = fullSnapshotPreviewReady && (!fullSnapshotNeedsMissingAck || snapshotMissingAcknowledged);
   const workflowSteps: AdminWorkflowStep[] = [
     {
       label: 'Parse',
@@ -551,6 +1011,58 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [phase]);
 
+  useEffect(() => {
+    if (config.mode !== 'source' || !fullSnapshot) {
+      return;
+    }
+
+    if (uploadRows.length === 0 || hasBlockingValidationErrors || importShape === null) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function loadSnapshotPreview() {
+      try {
+        setSnapshotPreviewPhase('loading');
+        setSnapshotPreview(null);
+        setSnapshotPreviewError(null);
+        setSnapshotMissingAcknowledged(false);
+        const response = await fetch('/api/ingest/source/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            scopes: buildSnapshotPreviewScopes(uploadRows),
+            snapshot: {
+              fullSnapshot: true,
+              shape: importShape,
+              fileNames: sourceFileNames,
+            },
+          }),
+          signal: controller.signal,
+        });
+        const payload = (await response.json().catch(() => null)) as SnapshotPreviewApiResponse | null;
+        if (!response.ok || payload?.success === false || !payload?.data) {
+          throw new Error(payload?.error?.message ?? `Snapshot preview failed (HTTP ${response.status}).`);
+        }
+        setSnapshotPreview(payload.data);
+        setSnapshotPreviewPhase('success');
+      } catch (previewError) {
+        if (previewError instanceof DOMException && previewError.name === 'AbortError') {
+          return;
+        }
+        setSnapshotPreview(null);
+        setSnapshotPreviewPhase('error');
+        setSnapshotPreviewError(previewError instanceof Error ? previewError.message : 'Snapshot preview failed.');
+      }
+    }
+
+    void Promise.resolve().then(loadSnapshotPreview);
+    return () => {
+      controller.abort();
+    };
+  }, [config.mode, fullSnapshot, hasBlockingValidationErrors, importShape, uploadRows, sourceFileNames]);
+
   const reset = useCallback(() => {
     isAbortedRef.current = true;
     abortRef.current?.abort();
@@ -560,35 +1072,56 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
     setRows([]);
     setPreviewRows([]);
     setPreviewColumns([]);
+    setValidationSummary(null);
+    setImportShape(null);
+    setSourceFileNames([]);
+    setFullSnapshot(false);
+    setSnapshotPreviewPhase('idle');
+    setSnapshotPreview(null);
+    setSnapshotPreviewError(null);
+    setSnapshotMissingAcknowledged(false);
     setMessage(null);
     setProgress(null);
     setSummary(null);
     setDragActive(false);
   }, []);
 
-  const handleFile = useCallback(async (file: File) => {
+  const handleFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
     isAbortedRef.current = false;
-    setFileName(file.name);
+    setFileName(files.length === 1 ? files[0].name : `${files.length} files selected`);
     setMessage(null);
     setSummary(null);
     setRows([]);
     setPreviewRows([]);
     setPreviewColumns([]);
+    setValidationSummary(null);
+    setImportShape(null);
+    setSourceFileNames([]);
+    setFullSnapshot(false);
+    setSnapshotPreviewPhase('idle');
+    setSnapshotPreview(null);
+    setSnapshotPreviewError(null);
+    setSnapshotMissingAcknowledged(false);
     setProgress(null);
     setPhase('parsing');
 
     try {
-      const isXlsx = /\.xlsx?$/i.test(file.name);
-      const parsed = isXlsx
-        ? await parseUploadXlsx(file, config.mode)
-        : await parseUploadCsv(file, config.mode);
+      const parsed = await parseUploadFiles(files, config.mode);
       setRows(parsed.rows);
       setPreviewRows(parsed.previewRows);
       setPreviewColumns(parsed.previewColumns);
+      setValidationSummary(parsed.validationSummary ?? (config.mode === 'source' ? buildDictionaryValidationSummary(parsed.rows) : null));
+      setImportShape(parsed.importShape ?? (config.mode === 'source' ? 'single' : null));
+      setSourceFileNames(parsed.fileNames ?? files.map((file) => file.name));
+      setFileName(parsed.fileNames?.length ? parsed.fileNames.join(', ') : (files.length === 1 ? files[0].name : `${files.length} files selected`));
       setPhase('ready');
+      const skippedBlankRows = parsed.validationSummary?.missingTextCount ?? 0;
       setMessage({
         type: 'success',
-        text: `Parsed ${parsed.rows.length.toLocaleString()} rows. Review the preview, then start upload.`,
+        text: skippedBlankRows > 0
+          ? `Parsed ${parsed.rows.length.toLocaleString()} rows. ${skippedBlankRows.toLocaleString()} blank Source Text row(s) will be skipped.`
+          : `Parsed ${parsed.rows.length.toLocaleString()} rows. Review the preview, then start upload.`,
       });
     } catch (error) {
       setPhase('error');
@@ -597,16 +1130,32 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
   }, [config.mode]);
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) void handleFile(file);
+    const files = event.target.files ? Array.from(event.target.files) : [];
+    if (files.length > 0) void handleFiles(files);
     event.target.value = '';
   };
 
   const handleUpload = async () => {
     if (rows.length === 0 || phase === 'uploading') return;
+    if (hasBlockingValidationErrors) {
+      setMessage({ type: 'error', text: 'Fix blocking validation errors before uploading.' });
+      return;
+    }
+    if (!hasUploadableRows) {
+      setMessage({ type: 'error', text: 'No importable rows are available for upload.' });
+      return;
+    }
+    if (!fullSnapshotPreviewReady) {
+      setMessage({ type: 'error', text: 'Wait for the full snapshot dry-run to finish before uploading.' });
+      return;
+    }
+    if (fullSnapshotNeedsMissingAck && !snapshotMissingAcknowledged) {
+      setMessage({ type: 'error', text: 'Confirm the missing-row warning before starting a full snapshot upload.' });
+      return;
+    }
 
-    const uploadChunks = chunkRows(rows, CHUNK_SIZE);
-    const importRunId = config.mode === 'source' ? createUploadRunId() : undefined;
+    const uploadChunks = chunkRows(uploadRows, CHUNK_SIZE);
+    const importRunId = createUploadRunId();
     const totals = Object.fromEntries(config.summaryFields.map((field) => [field.key, 0])) as UploadSummary;
     let uploadedRows = 0;
 
@@ -614,7 +1163,7 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
     setPhase('uploading');
     setMessage(null);
     setSummary(null);
-    setProgress({ currentChunk: 0, totalChunks: uploadChunks.length, uploadedRows: 0, totalRows: rows.length, percentage: 0 });
+    setProgress({ currentChunk: 0, totalChunks: uploadChunks.length, uploadedRows: 0, totalRows: uploadRows.length, percentage: 0 });
 
     for (let index = 0; index < uploadChunks.length; index += 1) {
       if (isAbortedRef.current) {
@@ -627,77 +1176,104 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
 
       const currentChunk = index + 1;
       const chunk = uploadChunks[index];
-      const controller = new AbortController();
-      abortRef.current = controller;
       setProgress({
         currentChunk,
         totalChunks: uploadChunks.length,
         uploadedRows,
-        totalRows: rows.length,
-        percentage: Math.round((uploadedRows / rows.length) * 100),
+        totalRows: uploadRows.length,
+        percentage: Math.round((uploadedRows / uploadRows.length) * 100),
       });
 
-      try {
-        const response = await fetch(config.endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            rows: chunk,
-            chunkIndex: currentChunk,
-            totalChunks: uploadChunks.length,
-            importRunId,
-            mode: config.mode === 'source' ? 'merge_mark_missing' : undefined,
-          }),
-          signal: controller.signal,
-        });
+      let payload: ApiChunkResponse | null = null;
 
-        let payload: ApiChunkResponse | null = null;
-        try {
-          payload = (await response.json()) as ApiChunkResponse;
-        } catch {
-          payload = null;
-        }
-
-        if (!response.ok || payload?.success === false || !payload) {
-          throw new Error(extractErrorMessage(response, payload));
-        }
-
-        for (const field of config.summaryFields) {
-          totals[field.key] = (totals[field.key] ?? 0) + getNumericCounter(payload, field.key);
-        }
-
-        uploadedRows = Math.min(rows.length, uploadedRows + chunk.length);
-        setProgress({
-          currentChunk,
-          totalChunks: uploadChunks.length,
-          uploadedRows,
-          totalRows: rows.length,
-          percentage: Math.round((uploadedRows / rows.length) * 100),
-        });
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
+      for (let attempt = 1; attempt <= MAX_CHUNK_UPLOAD_ATTEMPTS; attempt += 1) {
+        if (isAbortedRef.current) {
           setPhase('ready');
           setMessage({ type: 'error', text: 'Upload was cancelled. You can run it again from the parsed preview.' });
-        } else {
-          setPhase('error');
-          setMessage({
-            type: 'error',
-            text: `Upload stopped at chunk ${currentChunk} of ${uploadChunks.length}. ${error instanceof Error ? error.message : 'Unknown upload error.'}`,
-          });
+          setSummary(totals);
+          abortRef.current = null;
+          return;
         }
+
+        const controller = new AbortController();
+        abortRef.current = controller;
+
+        try {
+          payload = await postUploadChunk({
+            config,
+            chunk,
+            currentChunk,
+            totalChunks: uploadChunks.length,
+            importRunId,
+            fullSnapshot,
+            importShape,
+            sourceFileNames,
+            signal: controller.signal,
+          });
+          break;
+        } catch (error) {
+          if (isAbortError(error)) {
+            setPhase('ready');
+            setMessage({ type: 'error', text: 'Upload was cancelled. You can run it again from the parsed preview.' });
+            setSummary(totals);
+            abortRef.current = null;
+            return;
+          }
+
+          const retryable = !(error instanceof UploadChunkError) || error.retryable;
+          if (!retryable || attempt === MAX_CHUNK_UPLOAD_ATTEMPTS) {
+            setPhase('error');
+            setMessage({
+              type: 'error',
+              text: `Upload stopped at chunk ${currentChunk} of ${uploadChunks.length}. ${getUnknownErrorMessage(error)}`,
+            });
+            setSummary(totals);
+            abortRef.current = null;
+            return;
+          }
+
+          const nextAttempt = attempt + 1;
+          setMessage({
+            type: 'info',
+            text: `Chunk ${currentChunk} of ${uploadChunks.length} failed (${getUnknownErrorMessage(error)}). Retrying attempt ${nextAttempt} of ${MAX_CHUNK_UPLOAD_ATTEMPTS}...`,
+          });
+          await delay(CHUNK_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
+        }
+      }
+
+      if (!payload) {
+        setPhase('error');
+        setMessage({
+          type: 'error',
+          text: `Upload stopped at chunk ${currentChunk} of ${uploadChunks.length}. Empty server response after retry.`,
+        });
         setSummary(totals);
         abortRef.current = null;
         return;
       }
+
+      for (const field of config.summaryFields) {
+        totals[field.key] = (totals[field.key] ?? 0) + getNumericCounter(payload, field.key);
+      }
+
+      uploadedRows = Math.min(uploadRows.length, uploadedRows + chunk.length);
+      setProgress({
+        currentChunk,
+        totalChunks: uploadChunks.length,
+        uploadedRows,
+        totalRows: uploadRows.length,
+        percentage: Math.round((uploadedRows / uploadRows.length) * 100),
+      });
     }
 
-    setProgress({ currentChunk: uploadChunks.length, totalChunks: uploadChunks.length, uploadedRows: rows.length, totalRows: rows.length, percentage: 100 });
+    setProgress({ currentChunk: uploadChunks.length, totalChunks: uploadChunks.length, uploadedRows: uploadRows.length, totalRows: uploadRows.length, percentage: 100 });
     await new Promise((resolve) => window.setTimeout(resolve, 200));
     setSummary(totals);
     setPhase('success');
-    setMessage({ type: 'success', text: `Upload complete. ${rows.length.toLocaleString()} rows were sent in ${uploadChunks.length.toLocaleString()} chunks.` });
+    setMessage({ type: 'success', text: `Upload complete. ${uploadRows.length.toLocaleString()} rows were sent in ${uploadChunks.length.toLocaleString()} chunks.` });
     abortRef.current = null;
     isAbortedRef.current = false;
+    onUploadComplete?.();
   };
 
   const handleTemplateDownload = async (format: 'csv' | 'xlsx') => {
@@ -715,6 +1291,19 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
       });
     }
   };
+
+  const handleMissingSampleDownload = () => {
+    if (!snapshotPreview?.missingSamples.length) return;
+    downloadBlob(
+      new Blob([`\uFEFF${buildSnapshotMissingSampleCsv(snapshotPreview)}`], { type: 'text/csv;charset=utf-8' }),
+      'full-snapshot-missing-sample.csv'
+    );
+  };
+
+  const missingPreviewScopes = snapshotPreview?.scopes
+    .filter((scope) => scope.missingCount > 0)
+    .sort((left, right) => right.missingCount - left.missingCount || left.pack.localeCompare(right.pack))
+    .slice(0, 8) ?? [];
 
   return (
     <div className="space-y-6">
@@ -792,8 +1381,8 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
             event.preventDefault();
             setDragActive(false);
             if (isBusy) return;
-            const file = event.dataTransfer.files?.[0];
-            if (file) void handleFile(file);
+            const files = event.dataTransfer.files ? Array.from(event.dataTransfer.files) : [];
+            if (files.length > 0) void handleFiles(files);
           }}
           className={cn(
             'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-8 py-12 text-center transition-all duration-200 focus-within:ring-2 focus-within:ring-blue-500',
@@ -802,10 +1391,10 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
           )}
         >
           {phase === 'parsing' ? <Loader2 className="h-12 w-12 animate-spin text-blue-600" /> : <FileSpreadsheet className="h-12 w-12 text-muted-foreground" />}
-          <span className="mt-4 text-lg font-black text-foreground">{phase === 'parsing' ? 'Parsing file in browser...' : 'Drop CSV / XLSX here or choose a file'}</span>
+          <span className="mt-4 text-lg font-black text-foreground">{phase === 'parsing' ? 'Parsing file in browser...' : config.mode === 'source' ? 'Drop CSV / XLSX parts here or choose files' : 'Drop CSV / XLSX here or choose a file'}</span>
           <span className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Required header: <code>{config.acceptedHeaders}</code></span>
           {fileName ? <span className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">{fileName}</span> : null}
-          <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={isBusy} onChange={handleInputChange} className="mt-6 block text-sm" />
+          <input type="file" multiple={config.mode === 'source'} accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={isBusy} onChange={handleInputChange} className="mt-6 block text-sm" />
         </label>
       </Card>
 
@@ -846,6 +1435,196 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
         </Card>
       ) : null}
 
+      {validationSummary ? (
+        <Card className="space-y-5 p-5 md:p-6">
+          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Validation Summary</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {validationSummary.totalRows.toLocaleString()} rows, {validationSummary.importableTextCount.toLocaleString()} importable, {validationSummary.localeCount.toLocaleString()} locales, {validationSummary.packCount.toLocaleString()} packs.
+              </p>
+            </div>
+            {config.mode === 'source' ? (
+              <label className="flex max-w-md cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted px-4 py-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={fullSnapshot}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setFullSnapshot(checked);
+                    if (!checked) {
+                      setSnapshotPreviewPhase('idle');
+                      setSnapshotPreview(null);
+                      setSnapshotPreviewError(null);
+                      setSnapshotMissingAcknowledged(false);
+                    }
+                  }}
+                  disabled={phase === 'uploading' || hasBlockingValidationErrors}
+                  className="mt-1 h-4 w-4"
+                />
+                <span>
+                  <span className="block font-bold text-foreground">Full snapshot import</span>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                    Only this mode can mark previously active dictionary rows missing. Keep off for partial extractor exports.
+                  </span>
+                </span>
+              </label>
+            ) : null}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ['Duplicates', validationSummary.duplicateNaturalKeyCount],
+              ['Missing Key', validationSummary.missingKeyCount],
+              ['Missing Text', validationSummary.missingTextCount],
+              ['Multiline', validationSummary.multilineCount],
+              ['Tags', validationSummary.taggedTextCount],
+              ['Variables', validationSummary.variableTokenCount],
+              ['Unknown Packs', validationSummary.unknownPacks.length],
+              ['Unknown Locales', validationSummary.unknownLocales.length],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
+                <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
+                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
+              </div>
+            ))}
+          </div>
+
+          {validationSummary.blockingErrors.length > 0 ? (
+            <div className="rounded-xl border border-badge-rose-border bg-badge-rose px-4 py-3 text-sm font-semibold text-badge-rose-foreground">
+              {validationSummary.blockingErrors.join(' ')}
+            </div>
+          ) : null}
+          {validationSummary.warnings.length > 0 ? (
+            <div className="rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-sm font-semibold text-badge-amber-foreground">
+              {validationSummary.warnings.join(' ')}
+            </div>
+          ) : null}
+          {validationSummary.unknownLocales.length > 0 ? (
+            <div className="rounded-xl border border-badge-amber-border bg-card px-4 py-3 text-xs text-muted-foreground">
+              <span className="font-bold uppercase tracking-widest text-foreground/70">Unknown locales: </span>
+              {validationSummary.unknownLocales.slice(0, 12).join(', ')}
+              {validationSummary.unknownLocales.length > 12 ? `, +${validationSummary.unknownLocales.length - 12} more` : ''}
+            </div>
+          ) : null}
+          {validationSummary.unknownPacks.length > 0 ? (
+            <div className="rounded-xl border border-badge-amber-border bg-card px-4 py-3 text-xs text-muted-foreground">
+              <span className="font-bold uppercase tracking-widest text-foreground/70">Unknown packs: </span>
+              {validationSummary.unknownPacks.slice(0, 12).join(', ')}
+              {validationSummary.unknownPacks.length > 12 ? `, +${validationSummary.unknownPacks.length - 12} more` : ''}
+            </div>
+          ) : null}
+
+          {config.mode === 'source' && fullSnapshot ? (
+            <div className="rounded-xl border border-border bg-muted px-4 py-4">
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <div className="text-sm font-bold text-foreground">Full snapshot dry-run</div>
+                  <div className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Upload is disabled until the server counts currently active rows that would become missing.
+                  </div>
+                </div>
+                {snapshotPreviewPhase === 'loading' ? (
+                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Previewing
+                  </div>
+                ) : null}
+              </div>
+              {snapshotPreviewPhase === 'error' ? (
+                <div className="mt-3 rounded-xl border border-badge-rose-border bg-badge-rose px-4 py-3 text-sm font-semibold text-badge-rose-foreground">
+                  {snapshotPreviewError ?? 'Snapshot preview failed.'}
+                </div>
+              ) : null}
+              {snapshotPreviewPhase === 'success' && snapshotPreview ? (
+                <div className="mt-4 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                      ['Incoming Keys', snapshotPreview.uniqueIncomingKeys],
+                      ['Active In Scope', snapshotPreview.activeRowCount],
+                      ['Would Mark Missing', snapshotPreview.missingCount],
+                      ['Scopes', snapshotPreview.scopeCount],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
+                        <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
+                        <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  {missingPreviewScopes.length > 0 ? (
+                    <div className="overflow-hidden rounded-xl border border-border bg-card">
+                      <table className="min-w-full divide-y divide-border text-xs">
+                        <thead className="bg-muted text-left uppercase tracking-widest text-muted-foreground">
+                          <tr>
+                            <th className="px-3 py-2">Pack</th>
+                            <th className="px-3 py-2">Locale</th>
+                            <th className="px-3 py-2">Incoming</th>
+                            <th className="px-3 py-2">Active</th>
+                            <th className="px-3 py-2">Missing</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {missingPreviewScopes.map((scope) => (
+                            <tr key={`${scope.pack}-${scope.locale}`}>
+                              <td className="px-3 py-2 font-semibold text-foreground">{scope.pack}</td>
+                              <td className="px-3 py-2 text-foreground/80">{scope.locale}</td>
+                              <td className="px-3 py-2 text-foreground/80">{scope.incomingCount.toLocaleString()}</td>
+                              <td className="px-3 py-2 text-foreground/80">{scope.activeCount.toLocaleString()}</td>
+                              <td className="px-3 py-2 font-bold text-badge-amber-foreground">{scope.missingCount.toLocaleString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                  {snapshotPreview.missingSamples.length > 0 ? (
+                    <div className="rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-xs text-badge-amber-foreground">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="font-bold uppercase tracking-widest">Missing sample</div>
+                        <button
+                          type="button"
+                          onClick={handleMissingSampleDownload}
+                          className="inline-flex min-h-8 items-center justify-center rounded-lg border border-badge-amber-border bg-card px-3 py-1.5 text-xs font-bold text-foreground/70 transition-colors hover:bg-muted"
+                        >
+                          Download sample CSV
+                        </button>
+                      </div>
+                      <div className="mt-2 break-words">
+                        {snapshotPreview.missingSamples
+                          .slice(0, 5)
+                          .map((row) => `${row.instanceId} (${row.pack}/${row.locale})`)
+                          .join(', ')}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-badge-emerald-border bg-badge-emerald px-4 py-3 text-sm font-semibold text-badge-emerald-foreground">
+                      No active source rows in the detected scopes would be marked missing.
+                    </div>
+                  )}
+                  {snapshotPreview.missingCount > 0 ? (
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-badge-rose-border bg-badge-rose px-4 py-3 text-sm text-badge-rose-foreground">
+                      <input
+                        type="checkbox"
+                        checked={snapshotMissingAcknowledged}
+                        onChange={(event) => setSnapshotMissingAcknowledged(event.target.checked)}
+                        disabled={phase === 'uploading'}
+                        className="mt-1 h-4 w-4"
+                      />
+                      <span>
+                        <span className="block font-bold">Confirm missing-row update</span>
+                        <span className="mt-1 block text-xs leading-5">
+                          I understand this full snapshot can mark {snapshotPreview.missingCount.toLocaleString()} currently active source row(s) as missing.
+                        </span>
+                      </span>
+                    </label>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
       {rows.length > 0 ? (
         <Card className="overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-border px-5 py-4 md:flex-row md:items-center md:justify-between">
@@ -853,9 +1632,9 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
               <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Preview</h3>
               <p className="mt-1 text-sm text-muted-foreground">First {previewRows.length} rows from the parsed file.</p>
             </div>
-            <Button type="button" variant="primary" onClick={handleUpload} disabled={phase === 'uploading' || phase === 'parsing'}>
+            <Button type="button" variant="primary" onClick={handleUpload} disabled={phase === 'uploading' || phase === 'parsing' || hasBlockingValidationErrors || !hasUploadableRows || !fullSnapshotUploadReady}>
               {phase === 'uploading' ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
-              {phase === 'uploading' ? 'Uploading...' : 'Start Chunked Upload'}
+              {phase === 'uploading' ? 'Uploading...' : fullSnapshot ? 'Start Full Snapshot Upload' : 'Start Merge Upload'}
             </Button>
           </div>
           <div className="overflow-x-auto">
@@ -884,6 +1663,7 @@ function UploadModePanel({ config }: { config: UploadConfig }) {
 
 export default function UploadCenterPage() {
   const [activeMode, setActiveMode] = useState<UploadMode>('source');
+  const [recentImportsRefreshKey, setRecentImportsRefreshKey] = useState(0);
   const activeConfig = UPLOAD_CONFIGS[activeMode];
 
   return (
@@ -935,7 +1715,13 @@ export default function UploadCenterPage() {
           </div>
         </div>
 
-        <UploadModePanel key={activeMode} config={activeConfig} />
+        <RecentImportsPanel refreshKey={recentImportsRefreshKey} />
+
+        <UploadModePanel
+          key={activeMode}
+          config={activeConfig}
+          onUploadComplete={() => setRecentImportsRefreshKey((value) => value + 1)}
+        />
       </div>
     </main>
   );

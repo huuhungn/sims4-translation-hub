@@ -79,7 +79,7 @@ async function main() {
 
   const { db } = await import('../../db');
   const { gameKnowledgeBase } = await import('../../db/schema');
-  const { eq } = await import('drizzle-orm');
+  const { and, eq } = await import('drizzle-orm');
 
   const candidates = new Map<string, GlossaryCandidate>();
 
@@ -96,7 +96,10 @@ async function main() {
       pack: gameKnowledgeBase.pack,
     })
     .from(gameKnowledgeBase)
-    .where(eq(gameKnowledgeBase.sourceType, 'tuning'));
+    .where(and(
+      eq(gameKnowledgeBase.sourceType, 'tuning'),
+      eq(gameKnowledgeBase.knowledgeLifecycle, 'active')
+    ));
 
   for (const row of regionRows) {
     if (!row.tuningName) continue;
@@ -135,7 +138,10 @@ async function main() {
       wikiCategories: gameKnowledgeBase.wikiCategories,
     })
     .from(gameKnowledgeBase)
-    .where(eq(gameKnowledgeBase.sourceType, 'wiki'));
+    .where(and(
+      eq(gameKnowledgeBase.sourceType, 'wiki'),
+      eq(gameKnowledgeBase.knowledgeLifecycle, 'active')
+    ));
 
   let skippedGeneric = 0;
 

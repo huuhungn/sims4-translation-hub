@@ -1,0 +1,282 @@
+import { Job, Worker } from 'bullmq';
+import {
+  WORKSPACE_BULK_AI_QUEUE_NAME,
+  WorkspaceBulkAiJobData,
+  getEvaluationQueue,
+  getRedisConnection,
+  getWorkspaceAiGenerationQueue,
+  getWorkspaceBatchTranslateQueue,
+} from '@/lib/queue';
+import {
+  collectTranslationIdsFromJob,
+  getBatchTranslateJobId,
+  getEvaluationChunkJobId,
+} from '@/lib/workspace-queue-utils';
+import {
+  assertJobNotCancelled,
+  clearJobCancellation,
+  isJobCancellationError,
+} from '@/lib/job-cancellation';
+import { env } from '@/lib/env';
+import {
+  listWorkspaceTranslationIdsForBulkScope,
+  type WorkspaceBulkFilterInput,
+} from '@/services/workspace.service';
+
+const BULK_RESOLVE_PAGE_SIZE = 1000;
+const TRANSLATE_CHUNK_SIZE = 20;
+
+type WorkspaceBulkAiProgress = {
+  stage: 'resolving_scope' | 'enqueueing_chunks' | 'completed' | 'failed' | 'stopped';
+  operation: WorkspaceBulkAiJobData['operation'];
+  matched: number;
+  scanned: number;
+  queued: number;
+  skipped: number;
+  chunkCount: number;
+  failedCount: number;
+  message?: string;
+  elapsedMs: number;
+  startedAt: string;
+};
+
+type QueueWithJobs = {
+  getJobs: (types?: string[], start?: number, end?: number, asc?: boolean) => Promise<Array<{ data?: unknown; id?: string | number | null }>>;
+  add: (name: string, data: unknown, options: { jobId: string }) => Promise<unknown>;
+};
+
+function chunkArray<T>(items: T[], chunkSize: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += chunkSize) {
+    chunks.push(items.slice(index, index + chunkSize));
+  }
+  return chunks;
+}
+
+function getOperationChunkSize(data: WorkspaceBulkAiJobData): number {
+  if (data.operation === 'batch_translate') {
+    return TRANSLATE_CHUNK_SIZE;
+  }
+  return Math.max(1, Math.min(100, Math.floor(data.chunkSize || env.EVALUATION_BATCH_SIZE)));
+}
+
+async function updateBulkProgress(
+  job: Job<WorkspaceBulkAiJobData>,
+  startedAtMs: number,
+  progress: Omit<WorkspaceBulkAiProgress, 'elapsedMs' | 'startedAt'>
+) {
+  try {
+    await job.updateProgress({
+      ...progress,
+      elapsedMs: Date.now() - startedAtMs,
+      startedAt: new Date(startedAtMs).toISOString(),
+    });
+  } catch (error) {
+    console.warn(`[Workspace Bulk AI] Job ${job.id}: failed to update progress.`, error);
+  }
+}
+
+async function collectLiveTranslationIds(): Promise<Set<number>> {
+  const evaluationQueue = getEvaluationQueue() as unknown as QueueWithJobs;
+  const batchQueue = getWorkspaceBatchTranslateQueue() as unknown as QueueWithJobs;
+  const aiQueue = getWorkspaceAiGenerationQueue() as unknown as QueueWithJobs;
+  const jobs = await Promise.all([
+    evaluationQueue.getJobs(['waiting', 'active', 'delayed', 'paused'], 0, 999, false),
+    batchQueue.getJobs(['waiting', 'active', 'delayed', 'paused'], 0, 999, false),
+    aiQueue.getJobs(['waiting', 'active', 'delayed', 'paused'], 0, 999, false),
+  ]);
+
+  const ids = new Set<number>();
+  for (const job of jobs.flat()) {
+    for (const translationId of collectTranslationIdsFromJob(job)) {
+      ids.add(translationId);
+    }
+  }
+  return ids;
+}
+
+async function enqueueChildChunk(
+  operation: WorkspaceBulkAiJobData['operation'],
+  chunk: number[],
+  chunkIndex: number,
+  data: WorkspaceBulkAiJobData
+) {
+  if (operation === 'batch_translate') {
+    const batchQueue = getWorkspaceBatchTranslateQueue() as unknown as QueueWithJobs;
+    await batchQueue.add(
+      'batch-translate',
+      { translationIds: chunk, taskKind: 'batch_translate' },
+      { jobId: getBatchTranslateJobId(chunkIndex, chunk) }
+    );
+    return;
+  }
+
+  const evaluationQueue = getEvaluationQueue() as unknown as QueueWithJobs;
+  const autoApprove = operation === 'evaluate_approve' ? true : data.autoApprove === true;
+  const forceApprove = operation === 'evaluate_approve' ? true : data.forceApprove === true;
+  await evaluationQueue.add(
+    'evaluate-chunk',
+    {
+      translationIds: chunk,
+      taskKind: 'evaluation',
+      autoApprove,
+      forceApprove,
+      forceReevaluateApproved: forceApprove,
+    },
+    { jobId: getEvaluationChunkJobId(chunkIndex, chunk) }
+  );
+}
+
+export const workspaceBulkAiWorker = new Worker<WorkspaceBulkAiJobData>(
+  WORKSPACE_BULK_AI_QUEUE_NAME,
+  async (job) => {
+    const jobId = String(job.id ?? '');
+    const startedAtMs = Date.now();
+    const chunkSize = getOperationChunkSize(job.data);
+    let matched = 0;
+    let scanned = 0;
+    let queued = 0;
+    let skipped = 0;
+    let chunkCount = 0;
+    let failedCount = 0;
+    let offset = 0;
+
+    try {
+      await updateBulkProgress(job, startedAtMs, {
+        stage: 'resolving_scope',
+        operation: job.data.operation,
+        matched,
+        scanned,
+        queued,
+        skipped,
+        chunkCount,
+        failedCount,
+        message: 'Resolving workspace filter scope',
+      });
+
+      while (true) {
+        await assertJobNotCancelled(WORKSPACE_BULK_AI_QUEUE_NAME, jobId);
+        const page = await listWorkspaceTranslationIdsForBulkScope(
+          job.data.filters as WorkspaceBulkFilterInput,
+          { offset, limit: BULK_RESOLVE_PAGE_SIZE }
+        );
+        matched = page.total;
+        scanned += page.ids.length;
+
+        if (page.ids.length === 0) {
+          break;
+        }
+
+        const liveIds = await collectLiveTranslationIds();
+        const queueableIds = page.ids.filter((id) => !liveIds.has(id));
+        skipped += page.ids.length - queueableIds.length;
+
+        for (const chunk of chunkArray(queueableIds, chunkSize)) {
+          if (chunk.length === 0) continue;
+          await assertJobNotCancelled(WORKSPACE_BULK_AI_QUEUE_NAME, jobId);
+          try {
+            await enqueueChildChunk(job.data.operation, chunk, chunkCount, job.data);
+            chunkCount += 1;
+            queued += chunk.length;
+            for (const id of chunk) {
+              liveIds.add(id);
+            }
+          } catch (error) {
+            failedCount += chunk.length;
+            console.error('[Workspace Bulk AI] Failed to enqueue child chunk.', {
+              jobId,
+              operation: job.data.operation,
+              chunk,
+              error,
+            });
+          }
+
+          await updateBulkProgress(job, startedAtMs, {
+            stage: 'enqueueing_chunks',
+            operation: job.data.operation,
+            matched,
+            scanned,
+            queued,
+            skipped,
+            chunkCount,
+            failedCount,
+            message: `Queued ${queued} of ${matched} matching rows`,
+          });
+        }
+
+        if (page.nextOffset === null) {
+          break;
+        }
+        offset = page.nextOffset;
+      }
+
+      await updateBulkProgress(job, startedAtMs, {
+        stage: 'completed',
+        operation: job.data.operation,
+        matched,
+        scanned,
+        queued,
+        skipped,
+        chunkCount,
+        failedCount,
+        message: `Queued ${queued} rows across ${chunkCount} chunk${chunkCount === 1 ? '' : 's'}`,
+      });
+      await clearJobCancellation(WORKSPACE_BULK_AI_QUEUE_NAME, jobId);
+
+      return {
+        operation: job.data.operation,
+        matched,
+        scanned,
+        queued,
+        skipped,
+        chunkCount,
+        failedCount,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown bulk queue failure';
+      if (isJobCancellationError(error)) {
+        await updateBulkProgress(job, startedAtMs, {
+          stage: 'stopped',
+          operation: job.data.operation,
+          matched,
+          scanned,
+          queued,
+          skipped,
+          chunkCount,
+          failedCount,
+          message,
+        });
+        job.discard();
+        await clearJobCancellation(WORKSPACE_BULK_AI_QUEUE_NAME, jobId);
+        throw error;
+      }
+
+      await updateBulkProgress(job, startedAtMs, {
+        stage: 'failed',
+        operation: job.data.operation,
+        matched,
+        scanned,
+        queued,
+        skipped,
+        chunkCount,
+        failedCount,
+        message,
+      });
+      throw error;
+    }
+  },
+  {
+    connection: getRedisConnection(),
+    concurrency: 1,
+  }
+);
+
+workspaceBulkAiWorker.on('completed', (job) => {
+  console.log(`[Workspace Bulk AI] Job ${job.id} completed.`);
+});
+
+workspaceBulkAiWorker.on('failed', (job, error) => {
+  console.error(`[Workspace Bulk AI] Job ${job?.id ?? 'unknown'} failed.`, error.message);
+});
+
+console.log(`[Workspace Bulk AI] Registered worker on queue: ${WORKSPACE_BULK_AI_QUEUE_NAME}`);

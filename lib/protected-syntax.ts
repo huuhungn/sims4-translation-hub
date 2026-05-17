@@ -16,6 +16,10 @@ export interface ProtectedSyntaxComparison {
   unexpected: string[];
   sourceLineBreaks: number;
   candidateLineBreaks: number;
+  lineBreaks: {
+    source: string[];
+    candidate: string[];
+  };
   tags: {
     source: string[];
     candidate: string[];
@@ -39,6 +43,15 @@ export interface ProtectedSyntaxRepairResult {
 const PROTECTED_SYNTAX_PATTERN =
   /<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]]+\]|§(?:[0-9][0-9,.]*|[A-Za-z!?\-+*_#])?/g;
 
+const LINE_BREAK_UNIT_PATTERN = /\\r\\n|\\n|\\r|\r\n|\n|\r/g;
+const LINE_BREAK_GROUP_PATTERN = /(?:(?:\\r\\n|\\n|\\r|\r\n|\n|\r))+/g;
+
+interface LineBreakGroup {
+  text: string;
+  index: number;
+  end: number;
+}
+
 function normalizeTag(value: string): string {
   return value.toLowerCase();
 }
@@ -48,10 +61,6 @@ function classifyProtectedSyntax(value: string): ProtectedSyntaxKind {
   if (value.startsWith('{')) return 'placeholder';
   if (value.startsWith('§')) return 'sims_literal';
   return 'token';
-}
-
-function countLineBreaks(value: string): number {
-  return (decodeSimsText(value).match(/\n/g) ?? []).length;
 }
 
 function sequence(values: ProtectedSyntaxItem[]): string[] {
@@ -78,6 +87,110 @@ function firstReplace(value: string, search: string, replacement: string): strin
   const index = value.indexOf(search);
   if (index < 0) return value;
   return `${value.slice(0, index)}${replacement}${value.slice(index + search.length)}`;
+}
+
+function extractLineBreakSequence(value: string): string[] {
+  return [...decodeSimsText(value).matchAll(LINE_BREAK_UNIT_PATTERN)].map((match) => match[0]);
+}
+
+function extractLineBreakGroups(value: string): LineBreakGroup[] {
+  return [...decodeSimsText(value).matchAll(LINE_BREAK_GROUP_PATTERN)].map((match) => ({
+    text: match[0],
+    index: match.index ?? 0,
+    end: (match.index ?? 0) + match[0].length,
+  }));
+}
+
+function sequencesMatch(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function findNthOccurrenceIndex(value: string, search: string, occurrence: number): number {
+  if (!search || occurrence <= 0) return -1;
+  let fromIndex = 0;
+  for (let index = 1; index <= occurrence; index += 1) {
+    const foundIndex = value.indexOf(search, fromIndex);
+    if (foundIndex < 0) return -1;
+    if (index === occurrence) return foundIndex;
+    fromIndex = foundIndex + search.length;
+  }
+  return -1;
+}
+
+function getProtectedSyntaxOccurrence(items: ProtectedSyntaxItem[], itemIndex: number): number {
+  const item = items[itemIndex];
+  if (!item) return 0;
+  return items
+    .slice(0, itemIndex + 1)
+    .filter((candidate) => candidate.text === item.text).length;
+}
+
+function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: string): string {
+  const sourceGroups = extractLineBreakGroups(sourceText);
+  if (sourceGroups.length === 0) return candidateText;
+
+  const candidateGroups = extractLineBreakGroups(candidateText);
+  if (candidateGroups.length === sourceGroups.length) {
+    let repaired = candidateText;
+    for (let index = candidateGroups.length - 1; index >= 0; index -= 1) {
+      const candidateGroup = candidateGroups[index];
+      const sourceGroup = sourceGroups[index];
+      if (!candidateGroup || !sourceGroup || candidateGroup.text === sourceGroup.text) continue;
+      repaired = `${repaired.slice(0, candidateGroup.index)}${sourceGroup.text}${repaired.slice(candidateGroup.end)}`;
+    }
+    return repaired;
+  }
+
+  if (candidateGroups.length > 0) return candidateText;
+
+  const sourceDecoded = decodeSimsText(sourceText);
+  const sourceItems = extractProtectedSyntax(sourceText);
+  const insertions: Array<{ index: number; text: string }> = [];
+
+  for (const group of sourceGroups) {
+    const nextItemIndex = sourceItems.findIndex((item) => item.index >= group.end);
+    const nextItem = nextItemIndex >= 0 ? sourceItems[nextItemIndex] : null;
+
+    if (nextItem && sourceDecoded.slice(group.end, nextItem.index).trim() === '') {
+      const candidateIndex = findNthOccurrenceIndex(
+        candidateText,
+        nextItem.text,
+        getProtectedSyntaxOccurrence(sourceItems, nextItemIndex)
+      );
+      if (candidateIndex >= 0) {
+        insertions.push({ index: candidateIndex, text: group.text });
+        continue;
+      }
+    }
+
+    const previousItemIndex = sourceItems.findLastIndex((item) => item.index + item.text.length <= group.index);
+    const previousItem = previousItemIndex >= 0 ? sourceItems[previousItemIndex] : null;
+    if (!previousItem) continue;
+
+    const previousEnd = previousItem.index + previousItem.text.length;
+    if (sourceDecoded.slice(previousEnd, group.index).trim() !== '') continue;
+
+    const candidateIndex = findNthOccurrenceIndex(
+      candidateText,
+      previousItem.text,
+      getProtectedSyntaxOccurrence(sourceItems, previousItemIndex)
+    );
+    if (candidateIndex >= 0) {
+      insertions.push({ index: candidateIndex + previousItem.text.length, text: group.text });
+    }
+  }
+
+  if (insertions.length !== sourceGroups.length) return candidateText;
+
+  return [...insertions]
+    .sort((left, right) => right.index - left.index)
+    .reduce((repaired, insertion) => {
+      let start = insertion.index;
+      let end = insertion.index;
+      while (start > 0 && /[ \t]/.test(repaired[start - 1] ?? '')) start -= 1;
+      while (end < repaired.length && /[ \t]/.test(repaired[end] ?? '')) end += 1;
+      return `${repaired.slice(0, start)}${insertion.text}${repaired.slice(end)}`;
+    }, candidateText);
 }
 
 function makeSimsLiteralFallbacks(value: string): string[] {
@@ -131,14 +244,16 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
   const candidateItems = extractProtectedSyntax(candidateText);
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
-  const sourceLineBreaks = countLineBreaks(sourceText);
-  const candidateLineBreaks = countLineBreaks(candidateText);
+  const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
+  const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
+  const sourceLineBreaks = sourceLineBreakSequence.length;
+  const candidateLineBreaks = candidateLineBreakSequence.length;
   const missing = diffSequence(sourceSequence, candidateSequence);
   const unexpected = diffSequence(candidateSequence, sourceSequence);
 
   return {
     matches:
-      sourceLineBreaks === candidateLineBreaks &&
+      sequencesMatch(sourceLineBreakSequence, candidateLineBreakSequence) &&
       sourceSequence.length === candidateSequence.length &&
       sourceSequence.every((value, index) => value === candidateSequence[index]),
     source: sourceSequence,
@@ -147,6 +262,10 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
     unexpected,
     sourceLineBreaks,
     candidateLineBreaks,
+    lineBreaks: {
+      source: sourceLineBreakSequence,
+      candidate: candidateLineBreakSequence,
+    },
     tags: {
       source: extractProtectedHtmlTags(sourceText),
       candidate: extractProtectedHtmlTags(candidateText),
@@ -199,6 +318,8 @@ export function repairGeneratedProtectedSyntax(
       candidateItems = extractProtectedSyntax(repaired);
     }
   }
+
+  repaired = normalizeLineBreakGroupsFromSource(sourceText, repaired);
 
   return {
     text: repaired,

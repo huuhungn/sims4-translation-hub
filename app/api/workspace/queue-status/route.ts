@@ -66,6 +66,7 @@ const STATE_PRIORITY: Record<AiQueueState, number> = {
   completed: 1,
 };
 const ORPHANED_PROCESSING_GRACE_MS = 2 * 60 * 1000;
+const MAX_TRACKED_TRANSLATION_IDS = 250;
 const ORPHANED_PROCESSING_FAILURE_REASON =
   'AI generation was marked failed because no live queue job was found for this processing placeholder.';
 
@@ -73,18 +74,33 @@ function isTerminalState(state: AiQueueState): boolean {
   return state === 'failed' || state === 'completed';
 }
 
-function parseTranslationIds(request: NextRequest): number[] {
-  const raw = request.nextUrl.searchParams.get('translationIds');
-  if (!raw) return [];
-
+function normalizeTranslationIds(value: unknown): number[] {
+  const raw =
+    typeof value === 'string'
+      ? value.split(',')
+      : Array.isArray(value)
+        ? value
+        : [];
   return [
     ...new Set(
       raw
-        .split(',')
-        .map((value) => Number(value.trim()))
+        .map((value) => Number(String(value).trim()))
         .filter((value) => Number.isInteger(value) && value > 0)
     ),
-  ].slice(0, 250);
+  ].slice(0, MAX_TRACKED_TRANSLATION_IDS);
+}
+
+function parseTranslationIds(request: NextRequest): number[] {
+  return normalizeTranslationIds(request.nextUrl.searchParams.get('translationIds'));
+}
+
+async function parseTranslationIdsBody(request: NextRequest): Promise<number[]> {
+  try {
+    const body = (await request.json()) as { translationIds?: unknown } | null;
+    return normalizeTranslationIds(body?.translationIds);
+  } catch {
+    return [];
+  }
 }
 
 function toIso(value?: number): string | null {
@@ -163,27 +179,30 @@ function collectAiJobs(
 ) {
   for (const job of jobs) {
     const { translationId, suggestionId } = readAiJobPayload(job);
-    if (!translationId) continue;
-    if (
-      (state === 'completed' || state === 'failed') &&
-      (trackedTranslationIds.size === 0 || !trackedTranslationIds.has(translationId))
-    ) {
-      continue;
-    }
+    const translationIds = collectTranslationIdsFromJob(job);
+    const ids = translationIds.length > 0 ? translationIds : translationId ? [translationId] : [];
+    for (const id of ids) {
+      if (
+        (state === 'completed' || state === 'failed') &&
+        (trackedTranslationIds.size === 0 || !trackedTranslationIds.has(id))
+      ) {
+        continue;
+      }
 
-    addQueueItem(items, {
-      translationId,
-      rowId: `target:${translationId}`,
-      suggestionId,
-      taskKind,
-      state,
-      errorMessage: state === 'failed' ? job.failedReason || 'AI generation failed.' : null,
-      suggestedText: null,
-      suggestion: null,
-      jobId: job.id === undefined || job.id === null ? null : String(job.id),
-      updatedAt: toIso(job.finishedOn) ?? toIso(job.processedOn) ?? toIso(job.timestamp),
-      ...getQueueJobDiagnostics(job, state, now),
-    });
+      addQueueItem(items, {
+        translationId: id,
+        rowId: `target:${id}`,
+        suggestionId,
+        taskKind,
+        state,
+        errorMessage: state === 'failed' ? job.failedReason || 'AI generation failed.' : null,
+        suggestedText: null,
+        suggestion: null,
+        jobId: job.id === undefined || job.id === null ? null : String(job.id),
+        updatedAt: toIso(job.finishedOn) ?? toIso(job.processedOn) ?? toIso(job.timestamp),
+        ...getQueueJobDiagnostics(job, state, now),
+      });
+    }
   }
 }
 
@@ -357,9 +376,7 @@ async function collectDbBackedAiSuggestions(
   return orphanedProcessingCount;
 }
 
-export async function GET(request: NextRequest) {
-  try {
-    const trackedTranslationIds = parseTranslationIds(request);
+async function buildQueueStatusResponse(trackedTranslationIds: number[]) {
     const trackedTranslationIdSet = new Set(trackedTranslationIds);
     const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
     const evaluationQueue = getEvaluationQueue();
@@ -470,6 +487,20 @@ export async function GET(request: NextRequest) {
         items: queueItems,
       },
     });
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    return await buildQueueStatusResponse(parseTranslationIds(request));
+  } catch (error) {
+    const formatted = formatErrorResponse(error);
+    return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    return await buildQueueStatusResponse(await parseTranslationIdsBody(request));
   } catch (error) {
     const formatted = formatErrorResponse(error);
     return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });

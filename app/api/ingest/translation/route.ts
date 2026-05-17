@@ -11,7 +11,7 @@ const extractorCsvRowSchema = z.object({
   Key: z.string().trim().min(1, 'Key is required.'),
   Pack: z.string().trim().min(1, 'Pack is required.'),
   Locale: z.string().trim().min(1, 'Locale is required.'),
-  'Source Text': z.string().trim().min(1, 'Source Text is required.'),
+  'Source Text': z.string().refine((value) => value.trim().length > 0, 'Source Text is required.'),
 });
 
 const translationChunkSchema = z.object({

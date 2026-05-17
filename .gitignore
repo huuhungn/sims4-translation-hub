@@ -46,6 +46,7 @@ yarn-error.log*
 .playwright-mcp/
 .codex-run/
 .agentMemory/
+.aevum/
 .waylog/
 .lot51-browser-profile/
 .understand-anything/
@@ -61,11 +62,13 @@ session_analysis_report.md
 .omx/state/
 .omx/metrics.json
 scratch/
+graphify-out/
 fix.py
 fix2.py
 fix3.py
 test-xml-builder.js
 test_ws*.ts
+scripts/test_sync.ts
 __pycache__/
 *.pyc
 
@@ -85,6 +88,11 @@ next-env.d.ts
 
 # AI Context
 .cobridge
+
+# local ETL/input datasets
+Sims4_XML/
+g_The Sims 4.ini
+UNDERSTAND.md
 
 # .traerules
 .traerules

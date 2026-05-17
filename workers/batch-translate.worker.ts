@@ -56,13 +56,26 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
 
     try {
       await assertJobNotCancelled(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
-      await updateBatchTranslateProgress(job, {
-        stage: 'generating_batch',
-        completed: 0,
-        total: translations.length,
-        elapsedMs: Date.now() - startedAtMs,
+      const results = await generateBatchTranslationsWithFallback(translations, {
+        onLlmQueueWaitStart: async () => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'waiting_for_ollama_slot',
+            completed: 0,
+            total: translations.length,
+            message: 'Waiting for local Ollama slot',
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
+        onLlmStart: async () => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'generating_batch',
+            completed: 0,
+            total: translations.length,
+            message: 'Generating batch translations',
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
       });
-      const results = await generateBatchTranslationsWithFallback(translations);
 
       for (const [index, result] of results.entries()) {
         await assertJobNotCancelled(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);

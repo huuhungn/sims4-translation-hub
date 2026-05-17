@@ -33,6 +33,12 @@ type ApiResponse = {
   error?: { message?: string };
 };
 
+type ApiMutationResponse = {
+  success: boolean;
+  data?: unknown;
+  error?: { message?: string };
+};
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function formatDate(value: string | null): string {
@@ -80,7 +86,10 @@ export function UnmappedDlcsExplorer() {
     try {
       setIsProcessing(true);
       const res = await fetch(`/api/packs/unmapped/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete');
+      const payload = (await res.json().catch(() => null)) as ApiMutationResponse | null;
+      if (!res.ok || payload?.success === false) {
+        throw new Error(payload?.error?.message || `Failed to delete (HTTP ${res.status})`);
+      }
       setDlcs((prev) => prev.filter((d) => d.id !== id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Delete failed');
@@ -98,8 +107,10 @@ export function UnmappedDlcsExplorer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ packCode, name, releaseDate, packType }),
       });
-      const payload = await res.json().catch(() => null);
-      if (!res.ok || !payload?.success) throw new Error(payload?.error?.message || 'Failed to map DLC');
+      const payload = (await res.json().catch(() => null)) as ApiMutationResponse | null;
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.error?.message || `Failed to map DLC (HTTP ${res.status})`);
+      }
 
       setDlcs((prev) => prev.filter((d) => d.id !== mappingDlc.id));
       setMappingDlc(null);

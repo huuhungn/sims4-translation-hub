@@ -34,11 +34,14 @@ export type EvaluationRiskFlag =
   | 'source_copy'
   | 'english_dominant'
   | 'mixed_language'
+  | 'literal_mistranslation'
   | 'close_tie';
 
 export type EvaluationLanguageStatus = 'vietnamese' | 'mixed' | 'english' | 'source_copy' | 'unknown';
 export type EvaluationFormatStatus = 'pass' | 'mismatch';
+export type EvaluationQualityVerdict = 'excellent' | 'usable' | 'weak' | 'bad';
 export type RagContextCompleteness = 'complete' | 'degraded_safe' | 'degraded_review_required';
+export type RagContextProfile = 'compact_label' | 'normal_ui' | 'long_marketing_or_tagged';
 
 export interface CandidateEvaluationRubric {
   meaningAccuracy: number;
@@ -54,6 +57,9 @@ export interface CandidateScore {
   text: string;
   score: number;
   scorePercent?: number | null;
+  absoluteScore?: number | null;
+  relativeRank?: number | null;
+  qualityVerdict?: EvaluationQualityVerdict;
   reasoning: string;
   rank: number;
   rubric?: CandidateEvaluationRubric | null;
@@ -75,6 +81,22 @@ export interface CandidateScore {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: RagContextCompleteness;
+  contextProfile?: RagContextProfile;
+  contextBuildMs?: number;
+  ragOnlyMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  llmOnlyMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
+  qualityHints?: string[];
+  sourceCacheStats?: Record<string, {
+    cacheHit: boolean;
+    latencyMs: number;
+    sourceTier: 'critical' | 'optional';
+  }>;
 }
 
 export const TRANSLATION_SUGGESTION_SOURCES = ['human', 'ai', 'tm'] as const;

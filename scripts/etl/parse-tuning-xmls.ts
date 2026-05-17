@@ -16,6 +16,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
 import dotenv from 'dotenv';
 
 // Load environment variables
@@ -45,6 +46,10 @@ interface ParseOptions {
   stblPath: string;
 }
 
+function computeContentHash(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
 // --- Regex patterns ---
 
 /** Matches the root <I> element attributes */
@@ -53,7 +58,7 @@ const TUNING_HEADER_REGEX =
 
 /** Matches STBL string references like: 0x310A016<!--String: "Bath Time is Best Time"--> */
 const STRING_REF_REGEX =
-  /0x([0-9A-Fa-f]{4,16})<!--String:\s*"([^"]*)"-->/g;
+  /0x([0-9A-Fa-f]{4,16})<!--String:\s*"([\s\S]*?)"-->/g;
 
 /** Matches bare hex IDs in <T> tags that reference strings without inline comments */
 const BARE_HEX_REGEX =
@@ -251,7 +256,91 @@ async function* walkDir(
 
 // --- Database operations ---
 
-async function upsertBatch(records: TuningRecord[]): Promise<number> {
+function shouldMarkMissingTuningRows(options: ParseOptions): boolean {
+  return !options.dryRun && options.limit === 0 && !options.packFilter;
+}
+
+async function ensureTuningImportRun(
+  importRunId: string,
+  expectedCount: number,
+  markMissing: boolean,
+  options: ParseOptions
+): Promise<void> {
+  // Dynamic import to avoid requiring DB in dry-run mode
+  const { db } = await import('../../db');
+  const { sourceImportRuns } = await import('../../db/schema');
+  const now = new Date();
+
+  await db.insert(sourceImportRuns).values({
+    id: importRunId,
+    sourceKind: 'knowledge',
+    mode: markMissing ? 'merge_mark_missing' : 'merge',
+    scopeKey: 'knowledge:tuning',
+    receivedCount: expectedCount,
+    processedCount: expectedCount,
+    summary: {
+      sourceType: 'tuning',
+      fullSnapshot: markMissing,
+      packFilter: options.packFilter,
+      limit: options.limit || null,
+    },
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+async function finalizeTuningImportRun(
+  importRunId: string,
+  upsertedCount: number,
+  markMissing: boolean
+): Promise<number> {
+  const { db } = await import('../../db');
+  const { gameKnowledgeBase, sourceImportRuns } = await import('../../db/schema');
+  const { sql } = await import('drizzle-orm');
+
+  if (!markMissing) {
+    await db
+      .update(sourceImportRuns)
+      .set({
+        insertedCount: upsertedCount,
+        processedCount: upsertedCount,
+        missingCount: 0,
+        updatedAt: new Date(),
+      })
+      .where(sql`${sourceImportRuns.id} = ${importRunId}`);
+
+    return 0;
+  }
+
+  const missingRows = await db
+    .update(gameKnowledgeBase)
+    .set({
+      knowledgeLifecycle: 'missing',
+      lastImportState: 'missing',
+      missingSince: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(sql`
+      ${gameKnowledgeBase.sourceType} = 'tuning'
+      and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+      and ${gameKnowledgeBase.lastImportRunId} is distinct from ${importRunId}
+    `)
+    .returning({ id: gameKnowledgeBase.id });
+
+  await db
+    .update(sourceImportRuns)
+    .set({
+      insertedCount: upsertedCount,
+      processedCount: upsertedCount,
+      missingCount: missingRows.length,
+      updatedAt: new Date(),
+    })
+    .where(sql`${sourceImportRuns.id} = ${importRunId}`);
+
+  return missingRows.length;
+}
+
+async function upsertBatch(records: TuningRecord[], importRunId: string): Promise<number> {
   // Dynamic import to avoid requiring DB in dry-run mode
   const { db } = await import('../../db');
   const { gameKnowledgeBase } = await import('../../db/schema');
@@ -261,6 +350,18 @@ async function upsertBatch(records: TuningRecord[]): Promise<number> {
 
   for (const record of records) {
     try {
+      const contentHash = computeContentHash(
+        JSON.stringify({
+          pack: record.pack,
+          tuningType: record.tuningType,
+          tuningName: record.tuningName,
+          tuningClass: record.tuningClass,
+          title: record.title,
+          summary: record.summary,
+          linkedStringIds: record.linkedStringIds,
+          linkedStrings: record.linkedStrings,
+        })
+      );
       await db
         .insert(gameKnowledgeBase)
         .values({
@@ -272,10 +373,15 @@ async function upsertBatch(records: TuningRecord[]): Promise<number> {
           tuningClass: record.tuningClass,
           title: record.title,
           summary: record.summary,
+          contentHash,
           linkedStringIds: record.linkedStringIds,
           linkedStrings: record.linkedStrings,
           chunkIndex: 0,
           totalChunks: 1,
+          knowledgeLifecycle: 'active',
+          lastImportRunId: importRunId,
+          lastImportState: 'new',
+          missingSince: null,
         })
         .onConflictDoUpdate({
           target: [gameKnowledgeBase.sourceKey, gameKnowledgeBase.chunkIndex],
@@ -286,9 +392,25 @@ async function upsertBatch(records: TuningRecord[]): Promise<number> {
             tuningClass: record.tuningClass,
             title: record.title,
             summary: record.summary,
+            contentHash,
             linkedStringIds: record.linkedStringIds,
             linkedStrings: record.linkedStrings,
-            embedding: sql`null`,
+            knowledgeLifecycle: 'active',
+            lastImportRunId: importRunId,
+            lastImportState: sql`case
+              when ${gameKnowledgeBase.contentHash} is null then 'new'
+              when ${gameKnowledgeBase.contentHash} is distinct from ${contentHash} then 'changed'
+              else 'unchanged'
+            end`,
+            missingSince: null,
+            embedding: sql`case
+              when ${gameKnowledgeBase.contentHash} is distinct from ${contentHash} then null
+              else ${gameKnowledgeBase.embedding}
+            end`,
+            embeddingModel: sql`case
+              when ${gameKnowledgeBase.contentHash} is distinct from ${contentHash} then null
+              else ${gameKnowledgeBase.embeddingModel}
+            end`,
             updatedAt: new Date(),
           },
         });
@@ -340,6 +462,12 @@ async function main() {
   let batch: TuningRecord[] = [];
   const BATCH_SIZE = 100;
   const startTime = Date.now();
+  const importRunId = randomUUID();
+  const markMissing = shouldMarkMissingTuningRows(options);
+
+  if (!options.dryRun) {
+    await ensureTuningImportRun(importRunId, options.limit > 0 ? options.limit : 0, markMissing, options);
+  }
 
   for await (const { filePath, pack } of walkXmlFiles(
     options.xmlRoot,
@@ -347,6 +475,13 @@ async function main() {
   )) {
     if (options.limit > 0 && totalScanned >= options.limit) break;
     totalScanned++;
+
+    if (totalScanned % 5000 === 0) {
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      console.log(
+        `  [progress] ${totalScanned} XML files scanned, ${totalParsed} with strings, ${elapsed}s`
+      );
+    }
 
     const record = parseTuningFile(filePath, pack, stblIndex);
     if (!record) continue;
@@ -362,7 +497,7 @@ async function main() {
     } else {
       batch.push(record);
       if (batch.length >= BATCH_SIZE) {
-        const count = await upsertBatch(batch);
+        const count = await upsertBatch(batch, importRunId);
         totalUpserted += count;
         batch = [];
 
@@ -378,7 +513,12 @@ async function main() {
 
   // Flush remaining batch
   if (!options.dryRun && batch.length > 0) {
-    totalUpserted += await upsertBatch(batch);
+    totalUpserted += await upsertBatch(batch, importRunId);
+  }
+
+  let missingCount = 0;
+  if (!options.dryRun) {
+    missingCount = await finalizeTuningImportRun(importRunId, totalUpserted, markMissing);
   }
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -388,6 +528,7 @@ async function main() {
   console.log(`  With strings: ${totalParsed}`);
   if (!options.dryRun) {
     console.log(`  Upserted: ${totalUpserted}`);
+    console.log(`  Marked missing: ${missingCount}`);
   }
   console.log(`  Duration: ${elapsed}s`);
 }

@@ -91,8 +91,8 @@ docker-compose up -d
 Automated Lot51 web scraping has been retired. The dictionary now uses manual JSON uploads exported from game `.package` / `.stbl` data.
 
 ```bash
-POST /api/dictionary/upload
+POST /api/ingest/source
 GET /api/dictionary/search
 ```
 
-Use `/dictionary` in the web UI for searchable, paginated explorer access with copy actions.
+Use `/upload` in the web UI for TS4 Extractor source imports, then use `/dictionary` for searchable, paginated explorer access with copy actions.

@@ -98,6 +98,9 @@ Same-instance cross-locale references:
 Semantic dictionary/reference context:
 {dictionaryContext}
 
+Quality hints:
+{qualityHintsText}
+
 Pronoun guidance:
 {pronounContext}
 
@@ -124,6 +127,7 @@ export function renderFallbackPromptTemplate(
     approvedMemory?: string;
     crossLocaleExactReferences?: string;
     dictionaryContext?: string;
+    qualityHintsText?: string;
     candidateMemory?: string;
     glossaryText?: string;
     pronounContext?: string;
@@ -151,6 +155,7 @@ export function renderFallbackPromptTemplate(
     .replaceAll('{approvedMemory}', values.approvedMemory ?? contextText)
     .replaceAll('{crossLocaleExactReferences}', crossLocaleExactReferences)
     .replaceAll('{dictionaryContext}', dictionaryContextForTemplate)
+    .replaceAll('{qualityHintsText}', values.qualityHintsText ?? 'None')
     .replaceAll('{candidateMemory}', values.candidateMemory ?? 'None')
     .replaceAll('{glossaryText}', values.glossaryText ?? 'None')
     .replaceAll('{pronounContext}', values.pronounContext ?? 'None');

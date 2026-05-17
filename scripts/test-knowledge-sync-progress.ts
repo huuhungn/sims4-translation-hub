@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  buildKnowledgeSyncUiProgress,
+  parseKnowledgeSyncLogLine,
+} from '../lib/knowledge-sync-progress';
+
+const workerSource = readFileSync('workers/knowledge-sync.worker.ts', 'utf8');
+const pageSource = readFileSync('app/knowledge-base/page.tsx', 'utf8');
+const routeSource = readFileSync('app/api/etl/knowledge-sync/route.ts', 'utf8');
+const tuningSource = readFileSync('scripts/etl/parse-tuning-xmls.ts', 'utf8');
+const wikiApiSyncSource = readFileSync('scripts/etl/sync-sims-fandom-api.ts', 'utf8');
+const glossarySource = readFileSync('scripts/etl/extract-glossary-candidates.ts', 'utf8');
+const embedSource = readFileSync('scripts/etl/embed-knowledge-base.ts', 'utf8');
+const gameKnowledgeServiceSource = readFileSync('services/game-knowledge.service.ts', 'utf8');
+const progressHelperSource = readFileSync('lib/knowledge-sync-progress.ts', 'utf8');
+
+assert.match(workerSource, /type ScriptProgressContext/);
+assert.match(workerSource, /function getScriptLogLines/);
+assert.match(workerSource, /lastLog: line/);
+assert.match(workerSource, /lastLogAt: new Date\(\)\.toISOString\(\)/);
+assert.match(workerSource, /scripts\/etl\/parse-wiki-dump\.ts[\s\S]*stage: 'parsing_wiki'/);
+assert.match(workerSource, /scripts\/etl\/parse-tuning-xmls\.ts[\s\S]*stage: 'parsing_tuning'/);
+assert.match(workerSource, /scripts\/etl\/sync-sims-fandom-api\.ts[\s\S]*stage: 'syncing_wiki_api'/);
+
+assert.doesNotMatch(pageSource, /EventSource\('\/api\/etl\/embed'\)/);
+assert.doesNotMatch(pageSource, /SYMMETRY SYNC|COGNITIVE CORE|Pending Nodes|Ingested/);
+assert.match(pageSource, /Pending Embeddings/);
+assert.match(pageSource, /Embedded/);
+assert.match(pageSource, /fetchKnowledgeStatus/);
+assert.match(pageSource, /\/api\/ops\/jobs\/\$\{encodeURIComponent\(jobId\)\}/);
+assert.match(pageSource, /confirmFullSnapshot: true/);
+assert.match(pageSource, /Wiki Full Snapshot/);
+assert.match(pageSource, /Current Phase/);
+assert.match(pageSource, /Track details in AI Tasks/);
+assert.match(progressHelperSource, /export type KnowledgeSyncPhase/);
+assert.match(progressHelperSource, /parseKnowledgeSyncLogLine/);
+assert.match(progressHelperSource, /buildKnowledgeSyncUiProgress/);
+
+assert.match(routeSource, /confirmFullSnapshot: z\.boolean\(\)\.optional\(\)/);
+assert.match(routeSource, /body\.action === 'sync_wiki_full' && body\.confirmFullSnapshot !== true/);
+assert.match(routeSource, /export async function GET/);
+assert.match(routeSource, /getGameKnowledgeStats/);
+assert.match(routeSource, /latestJob/);
+
+assert.match(pageSource, /const remaining = readKnowledgeProgressNumber\(rawProgress, 'remaining'\)/);
+assert.match(pageSource, /stage === 'embedding_changed_missing'/);
+assert.match(pageSource, /body: JSON\.stringify\(\{/);
+assert.match(pageSource, /batchSize: 50/);
+assert.match(pageSource, /elapsed\)/);
+
+assert.ok(tuningSource.includes('<!--String:\\s*"([\\s\\S]*?)"-->'));
+assert.match(tuningSource, /function shouldMarkMissingTuningRows/);
+assert.match(tuningSource, /options\.limit === 0 && !options\.packFilter/);
+assert.match(tuningSource, /knowledgeLifecycle\} = 'active'/);
+assert.match(tuningSource, /\[progress\] \$\{totalScanned\} XML files scanned/);
+assert.match(tuningSource, /totalScanned % 5000 === 0/);
+assert.match(wikiApiSyncSource, /API full page\(s\) fetched/);
+assert.match(wikiApiSyncSource, /API revision page\(s\) fetched/);
+assert.match(wikiApiSyncSource, /recent change page reference\(s\) found/);
+
+assert.match(glossarySource, /eq\(gameKnowledgeBase\.knowledgeLifecycle, 'active'\)/);
+assert.match(embedSource, /eq\(gameKnowledgeBase\.knowledgeLifecycle, 'active'\)/);
+assert.match(gameKnowledgeServiceSource, /excludeIds/);
+assert.match(gameKnowledgeServiceSource, /notInArray\(gameKnowledgeBase\.id, options\.excludeIds\)/);
+assert.match(gameKnowledgeServiceSource, /falling back to per-row embedding/);
+assert.match(workerSource, /skippedThisRun: failedIds\.size/);
+assert.match(workerSource, /excludeIds: \[\.\.\.failedIds\]/);
+
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  [progress] 2,000 pages scanned, 120 accepted, 8 skipped')?.counterLabel,
+  '2,000 pages scanned, 120 accepted, 8 skipped'
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  [progress] 5,000 XML files scanned, 2,300 with strings')?.counterLabel,
+  '5,000 XML files scanned, 2,300 with strings'
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  [upsert] 100/250 chunks processed')?.remaining,
+  150
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  Fetched 42 page(s), built 80 chunk(s).')?.counterLabel,
+  '42 pages fetched, 80 chunks built'
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  [progress] 1,250 API full page(s) fetched')?.counterLabel,
+  '1,250 API full pages fetched'
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  [progress] 40/100 API revision page(s) fetched')?.counterLabel,
+  '40/100 API revision pages fetched'
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  [progress] 75 recent change page reference(s) found')?.counterLabel,
+  '75 recent change page references found'
+);
+assert.deepEqual(
+  parseKnowledgeSyncLogLine('  Saved 1 new, 2 changed, 3 unchanged; marked 4 missing.')?.counterLabel,
+  '1 new, 2 changed, 3 unchanged, 4 missing'
+);
+assert.equal(parseKnowledgeSyncLogLine('unknown log line'), null);
+const embeddingProgress = buildKnowledgeSyncUiProgress({
+  jobId: 'job-1',
+  status: 'active',
+  progress: {
+    stage: 'embedding_changed_missing',
+    action: 'embed_changed',
+    total: 100,
+    remaining: 20,
+    failed: 2,
+    skippedThisRun: 1,
+    lastLog: 'anything',
+  },
+  rate: '4.5',
+  etaSeconds: '5',
+});
+assert.equal(embeddingProgress.phase, 'embedding');
+assert.equal(embeddingProgress.processed, 80);
+assert.equal(embeddingProgress.failed, 2);
+assert.equal(embeddingProgress.skippedThisRun, 1);
+assert.equal(embeddingProgress.rate, '4.5');
+assert.equal(embeddingProgress.etaSeconds, '5');
+
+console.log('knowledge sync progress tests passed');

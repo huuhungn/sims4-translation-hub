@@ -7,6 +7,8 @@ import {
   type RagRetrievalResult,
   type RagTimedOutSource,
   type RagContextCompleteness,
+  type RagLatencyBreakdown,
+  type RagRetrievalPlan,
   getRagContextCompleteness,
 } from './rag-retrieval.service';
 import {
@@ -20,6 +22,11 @@ import {
   formatProtectedSyntaxSummary,
 } from '@/lib/protected-syntax';
 import { env } from '@/lib/env';
+import {
+  getRagContextProfileInfo,
+  getRagContextProfileSettings,
+  type RagContextProfile,
+} from '@/lib/rag-profile';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import { expandCategoryContext } from '@/lib/xml-context-extractor';
 import type { SemanticTranslationMatch } from '@/types';
@@ -51,6 +58,7 @@ export interface AiContextPack {
   approvedMemory: string;
   crossLocaleExactReferences: string;
   dictionaryContext: string;
+  qualityHintsText: string;
   candidateMemory: string;
   pronounContext: string;
   gameKnowledgeContext: string;
@@ -66,6 +74,13 @@ export interface AiContextPack {
   operationalWarnings: string[];
   timedOutSources: RagTimedOutSource[];
   contextCompleteness: RagContextCompleteness;
+  contextProfile: RagContextProfile;
+  retrievalPlan: RagRetrievalPlan;
+  latencyBreakdown: RagLatencyBreakdown & { contextBuildMs: number; gameKnowledgeMs: number };
+  skippedOptionalSources: string[];
+  cacheHits: string[];
+  sourceCacheStats: RagRetrievalResult['sourceCacheStats'];
+  qualityHints: string[];
   glossaryMatches: GlossaryPromptEntry[];
   rerankUsed: boolean;
 }
@@ -190,6 +205,71 @@ function formatCandidateMemory(translation: AiContextTranslationInput, selectedE
     .join('\n');
 }
 
+function isTitleCaseLikeSource(value: string): boolean {
+  const words = value.match(/\p{L}[\p{L}\p{M}'\u2019.-]*/gu) ?? [];
+  if (words.length === 0) return false;
+  return words.every((word) => {
+    const first = word.match(/\p{L}/u)?.[0] ?? '';
+    return first.length > 0 && first === first.toLocaleUpperCase('vi-VN');
+  });
+}
+
+function countLineBreaks(value: string): number {
+  return (value.match(/\\r\\n|\\n|\\r|\r\n|\n|\r/g) ?? []).length;
+}
+
+function buildQualityHints(input: {
+  translation: AiContextTranslationInput;
+  glossaryMatches: GlossaryPromptEntry[];
+  exactDictionaryReferences: DictionaryReferenceMatch[];
+  selectedEvidence: RagEvidenceItem[];
+  contextProfile: RagContextProfile;
+}): string[] {
+  const hints: string[] = [];
+  const source = input.translation.englishText;
+  const lockedTerms = input.glossaryMatches
+    .slice(0, 6)
+    .map((entry) => {
+      const sameAsSource = entry.englishTerm.trim().toLowerCase() === entry.vietnameseTerm.trim().toLowerCase();
+      return `${entry.englishTerm} => ${entry.vietnameseTerm}${sameAsSource ? ' (preserve as source)' : ''}`;
+    });
+  if (lockedTerms.length > 0) {
+    hints.push(`Locked glossary terms are authoritative: ${lockedTerms.join('; ')}.`);
+  }
+
+  const separatorCount = (source.match(/\s[-\u2013\u2014]\s/g) ?? []).length;
+  if (separatorCount > 0) {
+    hints.push(`Preserve ${separatorCount} structural separator(s) like " - " in the same order.`);
+  }
+
+  const lineBreakCount = countLineBreaks(source);
+  if (lineBreakCount > 0) {
+    hints.push(`Preserve ${lineBreakCount} source line-break marker(s) exactly, including escaped \\n when present.`);
+  }
+
+  const hasProtectedSyntax =
+    extractProtectedHtmlTags(source).length > 0 ||
+    extractProtectedTokens(source).length > 0 ||
+    /§|Â§|https?:\/\/|\\r\\n|\\n|\\r|\r\n|\n|\r/.test(source);
+  if (hasProtectedSyntax) {
+    hints.push('Protected syntax is format-critical: tags, placeholders, Sims literals, URLs, and attributes must stay intact.');
+  }
+
+  if (
+    input.contextProfile === 'compact_label' &&
+    isTitleCaseLikeSource(source) &&
+    source.match(/\p{L}/gu)
+  ) {
+    hints.push('Source is a compact Title Case UI/object label; prefer Vietnamese Title Case when it stays natural.');
+  }
+
+  if (input.exactDictionaryReferences.length > 0 && !input.selectedEvidence.some((item) => item.kind === 'approved_memory')) {
+    hints.push('Exact references can explain meaning, but approved memory is still required for trusted auto-approve.');
+  }
+
+  return [...new Set(hints)];
+}
+
 function asPositiveTimeout(value: unknown, fallback: number): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 1000 ? parsed : fallback;
@@ -215,25 +295,31 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: str
 async function buildGameKnowledgeContext(
   translation: AiContextTranslationInput,
   timeoutMs: number
-): Promise<{ matches: GameKnowledgeMatch[]; context: string; warning: string | null; timedOutSource: RagTimedOutSource | null }> {
+): Promise<{ matches: GameKnowledgeMatch[]; context: string; warning: string | null; timedOutSource: RagTimedOutSource | null; latencyMs: number }> {
+  const startedAt = Date.now();
   if (Date.now() < skipGameKnowledgeUntil) {
-    return { matches: [], context: 'None', warning: null, timedOutSource: null };
+    return { matches: [], context: 'None', warning: null, timedOutSource: null, latencyMs: 0 };
   }
 
   try {
     const { embedTextWithOllama } = await import('./context.service');
     const queryEmbedding = await embedTextWithOllama(translation.englishText, timeoutMs);
     if (!queryEmbedding || queryEmbedding.length === 0) {
-      return { matches: [], context: 'None', warning: null, timedOutSource: null };
+      return { matches: [], context: 'None', warning: null, timedOutSource: null, latencyMs: Date.now() - startedAt };
     }
 
     const matches = await searchGameKnowledge({
       queryEmbedding,
       packBoost: translation.dlcTag || translation.sourceScopeKey || null,
       categoryBoost: translation.categoryTag || null,
+      contextTagsBoost: [
+        translation.categoryTag ?? '',
+        translation.dlcTag ?? '',
+        translation.sourceScopeKey ?? '',
+      ],
       limit: 3,
     });
-    return { matches, context: formatGameKnowledgeForPrompt(matches), warning: null, timedOutSource: null };
+    return { matches, context: formatGameKnowledgeForPrompt(matches), warning: null, timedOutSource: null, latencyMs: Date.now() - startedAt };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const warning = isTimeoutError(error)
@@ -255,6 +341,7 @@ async function buildGameKnowledgeContext(
             warning,
           }
         : null,
+      latencyMs: Date.now() - startedAt,
     };
   }
 }
@@ -263,7 +350,13 @@ export async function buildAiContextPack(
   translation: AiContextTranslationInput,
   options: BuildAiContextPackOptions = {}
 ): Promise<AiContextPack> {
+  const startedAt = Date.now();
   const contextTimeoutMs = asPositiveTimeout(options.vectorTimeoutMs, asPositiveTimeout(env.RAG_SOURCE_TIMEOUT_MS, 8_000));
+  const profileInfo = getRagContextProfileInfo(translation.englishText);
+  const profileSettings = getRagContextProfileSettings(profileInfo);
+  const skipGameKnowledge =
+    !profileSettings.allowGameKnowledge ||
+    (!translation.categoryTag && profileInfo.profile !== 'long_marketing_or_tagged');
   const [retrievalResult, pronounResult, gameKnowledgeResult] =
     await Promise.all([
       retrieveRagEvidence(translation, {
@@ -275,33 +368,42 @@ export async function buildAiContextPack(
         console.warn('[AIContextPack] Failed to load pronoun guidance.', error);
         return 'None';
       }),
-      withTimeout(
-        buildGameKnowledgeContext(translation, contextTimeoutMs),
-        contextTimeoutMs,
-        'Game knowledge lookup'
-      ).catch((error) => {
-        const message = error instanceof Error ? error.message : String(error);
-        if (isTimeoutError(error)) {
-          skipGameKnowledgeUntil = Date.now() + GAME_KNOWLEDGE_TIMEOUT_SKIP_TTL_MS;
-        }
-        console.warn('[AIContextPack] Game knowledge lookup timed out or failed.', error);
-        const warning = isTimeoutError(error)
-          ? `source_timeout:game_knowledge:${message}`
-          : `source_failed:game_knowledge:${message}`;
-        return {
-          matches: [],
-          context: 'None',
-          warning,
-          timedOutSource: warning.startsWith('source_timeout:')
-            ? {
-                label: 'game_knowledge',
-                sourceTier: 'optional' as const,
-                sourceTimeoutMs: contextTimeoutMs,
-                warning,
-              }
-            : null,
-        };
-      }),
+      skipGameKnowledge
+        ? Promise.resolve({
+            matches: [],
+            context: 'None',
+            warning: null,
+            timedOutSource: null,
+            latencyMs: 0,
+          })
+        : withTimeout(
+            buildGameKnowledgeContext(translation, contextTimeoutMs),
+            contextTimeoutMs,
+            'Game knowledge lookup'
+          ).catch((error) => {
+            const message = error instanceof Error ? error.message : String(error);
+            if (isTimeoutError(error)) {
+              skipGameKnowledgeUntil = Date.now() + GAME_KNOWLEDGE_TIMEOUT_SKIP_TTL_MS;
+            }
+            console.warn('[AIContextPack] Game knowledge lookup timed out or failed.', error);
+            const warning = isTimeoutError(error)
+              ? `source_timeout:game_knowledge:${message}`
+              : `source_failed:game_knowledge:${message}`;
+            return {
+              matches: [],
+              context: 'None',
+              warning,
+              timedOutSource: warning.startsWith('source_timeout:')
+                ? {
+                    label: 'game_knowledge',
+                    sourceTier: 'optional' as const,
+                    sourceTimeoutMs: contextTimeoutMs,
+                    warning,
+                  }
+                : null,
+              latencyMs: contextTimeoutMs,
+            };
+          }),
     ]);
   const gameKnowledgeMatches = gameKnowledgeResult.matches;
   const gameKnowledgeContext = gameKnowledgeResult.context;
@@ -323,6 +425,19 @@ export async function buildAiContextPack(
     qualityWarnings,
     operationalWarnings,
   });
+  const skippedOptionalSources = [
+    ...retrievalResult.skippedOptionalSources,
+    ...(skipGameKnowledge ? ['game_knowledge'] : []),
+  ];
+  const routingReasons = [
+    ...(retrievalResult.retrievalPlan.routingReasons ?? []),
+    ...(skipGameKnowledge ? [`game_knowledge skipped: ${profileInfo.reason}`] : []),
+  ];
+  const latencyBreakdown = {
+    ...retrievalResult.latencyBreakdown,
+    gameKnowledgeMs: gameKnowledgeResult.latencyMs,
+    contextBuildMs: Date.now() - startedAt,
+  };
 
   const glossaryText = formatGlossaryForPrompt(retrievalResult.glossaryMatches);
   const approvedMemory = formatApprovedMemory(retrievalResult.approvedMemoryMatches);
@@ -330,6 +445,16 @@ export async function buildAiContextPack(
   const dictionaryContext = formatDictionaryReferences({
     vector: retrievalResult.vectorDictionaryReferences,
   });
+  const qualityHints = buildQualityHints({
+    translation,
+    glossaryMatches: retrievalResult.glossaryMatches,
+    exactDictionaryReferences: retrievalResult.exactDictionaryReferences,
+    selectedEvidence: retrievalResult.selectedEvidence,
+    contextProfile: retrievalResult.contextProfile,
+  });
+  const qualityHintsText = qualityHints.length > 0
+    ? qualityHints.map((hint, index) => `${index + 1}. ${hint}`).join('\n')
+    : 'None';
   const candidateMemory = formatCandidateMemory(translation, retrievalResult.selectedEvidence);
   const contextText = [approvedMemory, crossLocaleExactReferences, dictionaryContext, candidateMemory, gameKnowledgeContext]
     .filter((value) => value !== 'None')
@@ -342,6 +467,7 @@ export async function buildAiContextPack(
     approvedMemory,
     crossLocaleExactReferences,
     dictionaryContext,
+    qualityHintsText,
     candidateMemory,
     pronounContext: pronounResult || 'None',
     gameKnowledgeContext,
@@ -357,6 +483,17 @@ export async function buildAiContextPack(
     operationalWarnings,
     timedOutSources,
     contextCompleteness,
+    contextProfile: retrievalResult.contextProfile,
+    retrievalPlan: {
+      ...retrievalResult.retrievalPlan,
+      skippedOptionalSources,
+      routingReasons,
+    },
+    latencyBreakdown,
+    skippedOptionalSources,
+    cacheHits: retrievalResult.cacheHits,
+    sourceCacheStats: retrievalResult.sourceCacheStats,
+    qualityHints,
     glossaryMatches: retrievalResult.glossaryMatches,
     rerankUsed: retrievalResult.rerank.used,
   };
@@ -371,6 +508,7 @@ export function aiContextPackToPromptValues(translation: AiContextTranslationInp
     approvedMemory: pack.approvedMemory,
     crossLocaleExactReferences: pack.crossLocaleExactReferences,
     dictionaryContext: pack.dictionaryContext,
+    qualityHintsText: pack.qualityHintsText,
     candidateMemory: pack.candidateMemory,
     glossaryText: pack.glossaryText,
     pronounContext: pack.pronounContext,

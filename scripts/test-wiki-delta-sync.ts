@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  buildWikiChunksFromPage,
+  buildGameKnowledgeEmbeddingText,
+  cleanWikitext,
+  classifyWikiContext,
+  computeWikiChunkContentHash,
+  upsertWikiChunks,
+} from './etl/wiki-knowledge-utils';
+import {
+  parsePagesFromRevisionsResponse,
+  parseRecentChangesResponse,
+} from './etl/sync-sims-fandom-api';
+
+const repoRoot = process.cwd();
+
+function sampleWikitext(extra = '') {
+  return [
+    'The Sims 4 article body has enough clean prose to become a knowledge chunk for translation context.',
+    'It mentions Simoleons, careers, worlds, packs, relationships, and gameplay details.',
+    '[[Category:The Sims 4]]',
+    extra,
+  ].join('\n\n');
+}
+
+function testRecentChangesParsing() {
+  const parsed = parseRecentChangesResponse({
+    continue: { rccontinue: '20260516000100|123', continue: '-||' },
+    query: {
+      recentchanges: [
+        { ns: 0, title: 'Trait', pageid: 10, revid: 100, timestamp: '2026-05-16T00:00:00Z' },
+        { ns: 0, title: 'Trait', pageid: 10, revid: 101, timestamp: '2026-05-16T00:01:00Z' },
+        { ns: 1, title: 'Talk:Trait', pageid: 11, revid: 102, timestamp: '2026-05-16T00:02:00Z' },
+        { ns: 0, title: 'World', revid: 103, timestamp: '2026-05-16T00:03:00Z' },
+      ],
+    },
+  });
+
+  assert.equal(parsed.pages.length, 2);
+  assert.deepEqual(parsed.pages.map((page) => page.title), ['Trait', 'World']);
+  assert.deepEqual(parsed.continuation, { rccontinue: '20260516000100|123', continue: '-||' });
+}
+
+function testRevisionParsing() {
+  const parsed = parsePagesFromRevisionsResponse({
+    continue: { rvcontinue: 'abc', continue: '-||' },
+    query: {
+      pages: [
+        {
+          pageid: 20,
+          ns: 0,
+          title: 'Odd job',
+          revisions: [
+            {
+              revid: 200,
+              timestamp: '2026-05-16T01:00:00Z',
+              sha1: 'abc123',
+              slots: { main: { content: sampleWikitext() } },
+            },
+          ],
+        },
+        { pageid: 21, ns: 0, title: 'Missing page', missing: true },
+        { pageid: 22, ns: 0, title: 'Redirect page', redirect: true, revisions: [{ content: '#REDIRECT [[Odd job]]' }] },
+        { pageid: 23, ns: 0, title: 'Empty revision', revisions: [{}] },
+        { pageid: 24, ns: 2, title: 'User:Ignored', revisions: [{ content: sampleWikitext() }] },
+      ],
+    },
+  });
+
+  assert.equal(parsed.pages.length, 1);
+  assert.equal(parsed.pages[0].title, 'Odd job');
+  assert.equal(parsed.pages[0].metadata?.revisionId, 200);
+  assert.equal(parsed.pages[0].metadata?.revisionSha1, 'abc123');
+  assert.deepEqual(parsed.continuation, { rvcontinue: 'abc', continue: '-||' });
+}
+
+function testContextProviderClassificationAndCleaning() {
+  const simText = [
+    '{{Infobox sim}}',
+    'Bella Goth is a pre-made Sim in The Sims 4 with a household and family story.',
+    '<ref>Remove this citation.</ref>',
+    '[[File:Bella.png|thumb]]',
+    '[[Category:Sims in The Sims 4]]',
+  ].join('\n');
+  const worldText = [
+    'Sulani is a residential world shipped with The Sims 4: Island Living.',
+    '[[Category:Worlds in The Sims 4]]',
+  ].join('\n');
+  const loreText = [
+    'SimNation has a long history and lore across The Sims universe.',
+    '[[Category:Lore]]',
+  ].join('\n');
+
+  assert.equal(cleanWikitext('#REDIRECT [[Bella Goth]]'), '');
+  assert.doesNotMatch(cleanWikitext(simText), /ref|File:|Category:/i);
+  assert.equal(
+    classifyWikiContext({
+      title: 'Bella Goth',
+      rawWikitext: simText,
+      cleanText: cleanWikitext(simText),
+      categories: ['Sims in The Sims 4'],
+    }).contextKind,
+    'character'
+  );
+  assert.equal(
+    classifyWikiContext({
+      title: 'Sulani',
+      rawWikitext: worldText,
+      cleanText: cleanWikitext(worldText),
+      categories: ['Worlds in The Sims 4'],
+    }).contextKind,
+    'world'
+  );
+  assert.equal(
+    classifyWikiContext({
+      title: 'SimNation',
+      rawWikitext: loreText,
+      cleanText: cleanWikitext(loreText),
+      categories: ['Lore'],
+    }).contextKind,
+    'lore'
+  );
+  assert.match(
+    buildGameKnowledgeEmbeddingText({
+      title: 'Bella Goth',
+      sourceType: 'wiki',
+      summary: 'Bella Goth is a pre-made Sim.',
+      contextKind: 'character',
+      contextTags: ['character', 'sim'],
+      wikiCategories: ['Sims in The Sims 4'],
+    }),
+    /Context kind: character[\s\S]*Context tags: character, sim[\s\S]*Sims in The Sims 4/
+  );
+}
+
+function testChunkMetadataAndHashStability() {
+  const first = buildWikiChunksFromPage({
+    title: 'Odd Jobs',
+    ns: 0,
+    text: sampleWikitext(),
+    metadata: {
+      pageId: 30,
+      revisionId: 300,
+      revisionTimestamp: '2026-05-16T02:00:00Z',
+      revisionSha1: 'sha-one',
+    },
+  });
+  const second = buildWikiChunksFromPage({
+    title: 'Odd Jobs',
+    ns: 0,
+    text: sampleWikitext(),
+    metadata: {
+      pageId: 30,
+      revisionId: 301,
+      revisionTimestamp: '2026-05-16T03:00:00Z',
+      revisionSha1: 'sha-two',
+    },
+  });
+  const changed = buildWikiChunksFromPage({
+    title: 'Odd Jobs',
+    ns: 0,
+    text: sampleWikitext('A real content change should invalidate embeddings.'),
+    metadata: {
+      pageId: 30,
+      revisionId: 302,
+      revisionTimestamp: '2026-05-16T04:00:00Z',
+      revisionSha1: 'sha-three',
+    },
+  });
+
+  assert.ok(first.length > 0);
+  assert.equal(first[0].sourceUrl, 'https://sims.fandom.com/wiki/Odd_Jobs');
+  assert.equal(first[0].wikiPageId, 30);
+  assert.equal(first[0].wikiRevisionId, 300);
+  assert.equal(first[0].wikiRevisionSha1, 'sha-one');
+  assert.ok(first[0].wikiCategories.includes('The Sims 4'));
+  assert.equal(first[0].contextKind, 'gameplay');
+  assert.ok(first[0].contextTags.includes('gameplay'));
+  assert.equal(first[0].contentHash, second[0].contentHash);
+  assert.notEqual(first[0].contentHash, changed[0].contentHash);
+
+  assert.equal(
+    computeWikiChunkContentHash({
+      title: first[0].title,
+      summary: first[0].summary,
+      wikiCategories: first[0].wikiCategories,
+      contextKind: first[0].contextKind,
+      contextTags: first[0].contextTags,
+      chunkIndex: first[0].chunkIndex,
+      totalChunks: first[0].totalChunks,
+    }),
+    first[0].contentHash
+  );
+}
+
+async function testDryRunModesDoNotMutate() {
+  const chunks = buildWikiChunksFromPage({
+    title: 'Delta safety',
+    ns: 0,
+    text: sampleWikitext(),
+    metadata: { pageId: 40, revisionId: 400 },
+  });
+
+  const deltaResult = await upsertWikiChunks(chunks, {
+    mode: 'delta_merge',
+    dryRun: true,
+    sourceLabel: 'test',
+  });
+  const fullResult = await upsertWikiChunks(chunks, {
+    mode: 'full_snapshot',
+    dryRun: true,
+    sourceLabel: 'test',
+  });
+
+  assert.equal(deltaResult.importRunId, null);
+  assert.equal(deltaResult.missingCount, 0);
+  assert.equal(fullResult.importRunId, null);
+  assert.equal(fullResult.missingCount, 0);
+}
+
+function testMissingAndEmbeddingGuardsAreModeGated() {
+  const source = fs.readFileSync(
+    path.join(repoRoot, 'scripts/etl/wiki-knowledge-utils.ts'),
+    'utf8'
+  );
+
+  assert.match(source, /const shouldMarkMissing =[\s\S]*options\.mode === 'full_snapshot'[\s\S]*options\.allowMarkMissing !== false/);
+  assert.match(source, /if \(shouldMarkMissing\) \{[\s\S]*missingRows/);
+  assert.doesNotMatch(source, /options\.mode === 'delta_merge'[\s\S]{0,250}missingRows/);
+  assert.match(source, /when \$\{gameKnowledgeBase\.contentHash\} is distinct from \$\{chunk\.contentHash\} then null/);
+  assert.match(source, /else \$\{gameKnowledgeBase\.embedding\}/);
+  assert.match(source, /else \$\{gameKnowledgeBase\.embeddingModel\}/);
+}
+
+async function main() {
+  testRecentChangesParsing();
+  testRevisionParsing();
+  testContextProviderClassificationAndCleaning();
+  testChunkMetadataAndHashStability();
+  await testDryRunModesDoNotMutate();
+  testMissingAndEmbeddingGuardsAreModeGated();
+
+  console.log('Wiki delta sync regression tests passed.');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

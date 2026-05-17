@@ -173,6 +173,67 @@ body {
   background: rgb(var(--muted-foreground) / 0.45);
 }
 
+.workspace-list-scrollbar,
+.workspace-editor-scrollbar,
+.workspace-soft-scrollbar {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--sims-sky) / 0.46) rgb(var(--muted) / 0.82);
+}
+
+.workspace-list-scrollbar::-webkit-scrollbar,
+.workspace-editor-scrollbar::-webkit-scrollbar,
+.workspace-soft-scrollbar::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.workspace-list-scrollbar::-webkit-scrollbar-track,
+.workspace-editor-scrollbar::-webkit-scrollbar-track,
+.workspace-soft-scrollbar::-webkit-scrollbar-track {
+  background: rgb(var(--muted) / 0.62);
+  border-radius: 9999px;
+}
+
+.workspace-list-scrollbar::-webkit-scrollbar-thumb,
+.workspace-editor-scrollbar::-webkit-scrollbar-thumb,
+.workspace-soft-scrollbar::-webkit-scrollbar-thumb {
+  background: rgb(var(--sims-sky) / 0.42);
+  border: 2px solid rgb(var(--muted) / 0.62);
+  border-radius: 9999px;
+}
+
+.workspace-list-scrollbar::-webkit-scrollbar-thumb:hover,
+.workspace-editor-scrollbar::-webkit-scrollbar-thumb:hover,
+.workspace-soft-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--sims-sky) / 0.68);
+}
+
+.sidebar-scrollbar {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--sims-plumbob) / 0.62) rgb(255 255 255 / 0.1);
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 10px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 9999px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: rgb(var(--sims-plumbob) / 0.55);
+  border: 2px solid rgb(var(--sidebar));
+  border-radius: 9999px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--sims-plumbob) / 0.78);
+}
+
 ::selection {
   background: rgb(var(--sims-sky) / 0.22);
   color: rgb(var(--foreground));

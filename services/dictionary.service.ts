@@ -49,6 +49,11 @@ export interface DictionaryUploadOptions {
   chunkIndex?: number;
   totalChunks?: number;
   mode?: 'merge' | 'merge_mark_missing';
+  snapshot?: {
+    fullSnapshot?: boolean;
+    shape?: 'single' | 'multipart';
+    fileNames?: string[];
+  } | null;
 }
 
 export interface DictionaryUploadRecord {
@@ -78,6 +83,9 @@ export interface DictionaryUploadResult {
   sourceUpdatedCount: number;
   targetInsertedCount: number;
   targetUpdatedCount: number;
+  targetUnchangedCount: number;
+  protectedApprovedCount: number;
+  candidateAddedCount: number;
   staleMarkedCount: number;
   missingCount: number;
   changedCount: number;
@@ -86,6 +94,61 @@ export interface DictionaryUploadResult {
   orphanCount: number;
   invalidCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
+}
+
+export interface DictionarySourceSnapshotPreviewInputRow {
+  Key?: unknown;
+  key?: unknown;
+  instanceId?: unknown;
+  instance_id?: unknown;
+  Pack?: unknown;
+  pack?: unknown;
+  Locale?: unknown;
+  locale?: unknown;
+  lang?: unknown;
+}
+
+export interface DictionarySourceSnapshotPreviewInputScope {
+  Pack?: unknown;
+  pack?: unknown;
+  Locale?: unknown;
+  locale?: unknown;
+  lang?: unknown;
+  Keys?: unknown;
+  keys?: unknown;
+}
+
+export interface DictionarySourceSnapshotKey {
+  instanceId: string;
+  instanceIdShort: string;
+  pack: string;
+  lang: string;
+}
+
+export interface DictionarySourceSnapshotMissingSample {
+  instanceId: string;
+  instanceIdShort: string;
+  pack: string;
+  locale: string;
+}
+
+export interface DictionarySourceSnapshotScopePreview {
+  pack: string;
+  locale: string;
+  incomingCount: number;
+  activeCount: number;
+  missingCount: number;
+}
+
+export interface DictionarySourceSnapshotPreviewResult {
+  totalIncomingRows: number;
+  incomingSourceRows: number;
+  uniqueIncomingKeys: number;
+  scopeCount: number;
+  activeRowCount: number;
+  missingCount: number;
+  scopes: DictionarySourceSnapshotScopePreview[];
+  missingSamples: DictionarySourceSnapshotMissingSample[];
 }
 
 export interface DictionarySearchOptions {
@@ -127,6 +190,10 @@ function isObject(value: unknown): value is UnknownRecord {
 
 function normalizeString(value: unknown): string {
   return String(value ?? '').trim();
+}
+
+function preserveRawString(value: unknown): string {
+  return value === undefined || value === null ? '' : String(value);
 }
 
 function normalizeText(value: unknown): string {
@@ -259,18 +326,18 @@ function isFinalImportChunk(options: DictionaryUploadOptions): boolean {
   return options.chunkIndex >= options.totalChunks;
 }
 
-function shouldMarkMissingSources(options: DictionaryUploadOptions): boolean {
+export function shouldMarkMissingSources(options: DictionaryUploadOptions): boolean {
   if (options.chunkIndex && options.totalChunks && !options.importRunId) {
     return false;
   }
 
-  return (options.mode ?? 'merge_mark_missing') === 'merge_mark_missing' && isFinalImportChunk(options);
+  return options.mode === 'merge_mark_missing' && isFinalImportChunk(options);
 }
 
 async function ensureSourceImportRun(input: {
   id: string;
-  sourceKind: 'dictionary' | 'project';
-  mode?: 'merge' | 'merge_mark_missing';
+  sourceKind: 'dictionary' | 'project' | 'translation_target' | 'knowledge';
+  mode?: string;
   scopeKey: string;
   receivedCount: number;
   processedCount: number;
@@ -282,7 +349,7 @@ async function ensureSourceImportRun(input: {
     .values({
       id: input.id,
       sourceKind: input.sourceKind,
-      mode: input.mode ?? 'merge_mark_missing',
+      mode: input.mode ?? 'merge',
       scopeKey: input.scopeKey,
       receivedCount: input.receivedCount,
       processedCount: input.processedCount,
@@ -456,9 +523,7 @@ function parseInputRecord(
   const rawInstanceId = normalizeString(
     getFieldFromItem(raw, source, ['instance_id', 'instanceId', 'key', 'Key', 'id'])
   );
-  const rawText = normalizeText(
-    getFieldFromItem(raw, source, ['text', 'value', 'Value'])
-  );
+  const rawTextValue = getFieldFromItem(raw, source, ['text', 'value', 'Value']);
   const rawPack = normalizeString(
     getFieldFromItem(raw, source, ['pack', 'Pack', 'pack_tag', 'packTag', 'dlc_tag', 'dlcTag'])
   );
@@ -476,11 +541,11 @@ function parseInputRecord(
   const resolvedPack = normalizePackTag(rawPack || options.fallbackPackTag) || DEFAULT_PACK_TAG;
   const resolvedLocale = normalizeLocaleName(rawLocale || options.fallbackLocale) || DEFAULT_LOCALE_NAME;
   const resolvedText = isVietnameseLocale(resolvedLocale)
-    ? normalizeImportedVietnameseText(rawText)
-    : rawText;
+    ? normalizeImportedVietnameseText(rawTextValue)
+    : preserveRawString(rawTextValue);
   const instanceIdShort = providedShort ? toHexShort(providedShort) : toHexShort(rawInstanceId);
 
-  if (!resolvedText) {
+  if (!resolvedText.trim()) {
     return { error: 'Missing text.' };
   }
 
@@ -503,6 +568,275 @@ function parseInputRecord(
       sourceHash: '',
     },
   };
+}
+
+function getPreviewRowValue(
+  row: object,
+  keys: string[]
+): unknown {
+  for (const key of keys) {
+    const value = (row as Record<string, unknown>)[key];
+    if (value !== undefined && value !== null) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+function normalizeDictionarySourceSnapshotPreviewRows(
+  rows: DictionarySourceSnapshotPreviewInputRow[]
+): DictionarySourceSnapshotKey[] {
+  const normalizedRows: DictionarySourceSnapshotKey[] = [];
+
+  for (const row of rows) {
+    const rawInstanceId = normalizeString(getPreviewRowValue(row, ['Key', 'key', 'instanceId', 'instance_id']));
+    const rawPack = normalizeString(getPreviewRowValue(row, ['Pack', 'pack']));
+    const rawLocale = normalizeString(getPreviewRowValue(row, ['Locale', 'locale', 'lang']));
+    const pack = normalizePackTag(rawPack) || DEFAULT_PACK_TAG;
+    const lang = normalizeLocaleName(rawLocale) || DEFAULT_LOCALE_NAME;
+    const instanceIdShort = toHexShort(rawInstanceId);
+
+    if (!rawInstanceId || !instanceIdShort || isVietnameseLocale(lang)) {
+      continue;
+    }
+
+    normalizedRows.push({
+      instanceId: toHexDisplay(rawInstanceId),
+      instanceIdShort,
+      pack,
+      lang,
+    });
+  }
+
+  return normalizedRows;
+}
+
+function getSnapshotScopeKey(row: Pick<DictionarySourceSnapshotKey, 'pack' | 'lang'>): string {
+  return `${row.pack}\u0000${row.lang}`;
+}
+
+function getSnapshotNaturalKey(row: DictionarySourceSnapshotKey): string {
+  return `${row.instanceId}\u0000${row.pack}\u0000${row.lang}`;
+}
+
+function incrementCounter(map: Map<string, number>, key: string) {
+  map.set(key, (map.get(key) ?? 0) + 1);
+}
+
+type DictionarySnapshotPreviewIndex = {
+  totalIncomingRows: number;
+  incomingSourceRows: number;
+  scopeLookup: Map<string, { pack: string; lang: string }>;
+  incomingKeys: Set<string>;
+  incomingByScope: Map<string, number>;
+};
+
+function buildDictionarySnapshotPreviewIndex(
+  incomingRows: DictionarySourceSnapshotKey[],
+  totalIncomingRows = incomingRows.length
+): DictionarySnapshotPreviewIndex {
+  const scopeLookup = new Map<string, { pack: string; lang: string }>();
+  const incomingKeys = new Set<string>();
+  const incomingByScope = new Map<string, number>();
+
+  for (const row of incomingRows) {
+    const scopeKey = getSnapshotScopeKey(row);
+    const naturalKey = getSnapshotNaturalKey(row);
+    scopeLookup.set(scopeKey, { pack: row.pack, lang: row.lang });
+
+    if (!incomingKeys.has(naturalKey)) {
+      incomingKeys.add(naturalKey);
+      incrementCounter(incomingByScope, scopeKey);
+    }
+  }
+
+  return {
+    totalIncomingRows,
+    incomingSourceRows: incomingRows.length,
+    scopeLookup,
+    incomingKeys,
+    incomingByScope,
+  };
+}
+
+function buildDictionarySnapshotPreviewIndexFromScopes(
+  scopes: DictionarySourceSnapshotPreviewInputScope[]
+): DictionarySnapshotPreviewIndex {
+  const scopeLookup = new Map<string, { pack: string; lang: string }>();
+  const incomingKeys = new Set<string>();
+  const incomingByScope = new Map<string, number>();
+  let incomingSourceRows = 0;
+
+  for (const scope of scopes) {
+    const rawPack = normalizeString(getPreviewRowValue(scope, ['Pack', 'pack']));
+    const rawLocale = normalizeString(getPreviewRowValue(scope, ['Locale', 'locale', 'lang']));
+    const rawKeys = String(getPreviewRowValue(scope, ['Keys', 'keys']) ?? '');
+    const pack = normalizePackTag(rawPack) || DEFAULT_PACK_TAG;
+    const lang = normalizeLocaleName(rawLocale) || DEFAULT_LOCALE_NAME;
+
+    if (isVietnameseLocale(lang)) {
+      continue;
+    }
+
+    const scopeKey = getSnapshotScopeKey({ pack, lang });
+    scopeLookup.set(scopeKey, { pack, lang });
+
+    for (const rawKey of rawKeys.split(/\r?\n/)) {
+      const trimmedKey = rawKey.trim();
+      const instanceIdShort = toHexShort(trimmedKey);
+      if (!trimmedKey || !instanceIdShort) {
+        continue;
+      }
+
+      incomingSourceRows += 1;
+      const row = {
+        instanceId: toHexDisplay(trimmedKey),
+        instanceIdShort,
+        pack,
+        lang,
+      };
+      const naturalKey = getSnapshotNaturalKey(row);
+      if (!incomingKeys.has(naturalKey)) {
+        incomingKeys.add(naturalKey);
+        incrementCounter(incomingByScope, scopeKey);
+      }
+    }
+  }
+
+  return {
+    totalIncomingRows: incomingSourceRows,
+    incomingSourceRows,
+    scopeLookup,
+    incomingKeys,
+    incomingByScope,
+  };
+}
+
+function buildDictionarySourceSnapshotPreviewResultFromIndex(
+  index: DictionarySnapshotPreviewIndex,
+  activeRows: DictionarySourceSnapshotKey[],
+  sampleLimit = 20
+): DictionarySourceSnapshotPreviewResult {
+  const activeByScope = new Map<string, number>();
+  const missingByScope = new Map<string, number>();
+  const activeKeys = new Set<string>();
+  const missingSamples: DictionarySourceSnapshotMissingSample[] = [];
+  let missingCount = 0;
+  let activeRowCount = 0;
+
+  for (const row of activeRows) {
+    const scopeKey = getSnapshotScopeKey(row);
+    const naturalKey = getSnapshotNaturalKey(row);
+    if (!index.scopeLookup.has(scopeKey) || activeKeys.has(naturalKey)) {
+      continue;
+    }
+
+    activeKeys.add(naturalKey);
+    activeRowCount += 1;
+    incrementCounter(activeByScope, scopeKey);
+
+    if (!index.incomingKeys.has(naturalKey)) {
+      missingCount += 1;
+      incrementCounter(missingByScope, scopeKey);
+      if (missingSamples.length < sampleLimit) {
+        missingSamples.push({
+          instanceId: row.instanceId,
+          instanceIdShort: row.instanceIdShort,
+          pack: row.pack,
+          locale: row.lang,
+        });
+      }
+    }
+  }
+
+  const scopes = [...index.scopeLookup.entries()]
+    .map(([scopeKey, scope]) => ({
+      pack: scope.pack,
+      locale: scope.lang,
+      incomingCount: index.incomingByScope.get(scopeKey) ?? 0,
+      activeCount: activeByScope.get(scopeKey) ?? 0,
+      missingCount: missingByScope.get(scopeKey) ?? 0,
+    }))
+    .sort((left, right) => left.pack.localeCompare(right.pack) || left.locale.localeCompare(right.locale));
+
+  return {
+    totalIncomingRows: index.totalIncomingRows,
+    incomingSourceRows: index.incomingSourceRows,
+    uniqueIncomingKeys: index.incomingKeys.size,
+    scopeCount: index.scopeLookup.size,
+    activeRowCount,
+    missingCount,
+    scopes,
+    missingSamples,
+  };
+}
+
+export function buildDictionarySourceSnapshotPreviewResult(
+  incomingRows: DictionarySourceSnapshotKey[],
+  activeRows: DictionarySourceSnapshotKey[],
+  totalIncomingRows = incomingRows.length,
+  sampleLimit = 20
+): DictionarySourceSnapshotPreviewResult {
+  return buildDictionarySourceSnapshotPreviewResultFromIndex(
+    buildDictionarySnapshotPreviewIndex(incomingRows, totalIncomingRows),
+    activeRows,
+    sampleLimit
+  );
+}
+
+async function loadActiveDictionarySnapshotRows(
+  scopes: Iterable<{ pack: string; lang: string }>
+): Promise<DictionarySourceSnapshotKey[]> {
+  const scopeValues = [...scopes];
+  const packs = [...new Set(scopeValues.map((scope) => scope.pack).filter(Boolean))];
+  const langs = [...new Set(scopeValues.map((scope) => scope.lang).filter(Boolean))];
+  if (packs.length === 0 || langs.length === 0) {
+    return [];
+  }
+
+  return await db
+    .select({
+      instanceId: lot51StringSources.instanceId,
+      instanceIdShort: lot51StringSources.instanceIdShort,
+      pack: lot51StringSources.pack,
+      lang: lot51StringSources.lang,
+    })
+    .from(lot51StringSources)
+    .where(
+      and(
+        inArray(lot51StringSources.pack, packs),
+        inArray(lot51StringSources.lang, langs),
+        eq(lot51StringSources.sourceLifecycle, 'active')
+      )
+    );
+}
+
+export async function previewDictionarySourceSnapshot(
+  rows: DictionarySourceSnapshotPreviewInputRow[]
+): Promise<DictionarySourceSnapshotPreviewResult> {
+  const incomingRows = normalizeDictionarySourceSnapshotPreviewRows(rows);
+  if (incomingRows.length === 0) {
+    throw new ValidationError('No source rows were available for full snapshot preview.');
+  }
+
+  const activeRows = await loadActiveDictionarySnapshotRows(
+    new Map(incomingRows.map((row) => [getSnapshotScopeKey(row), row])).values()
+  );
+
+  return buildDictionarySourceSnapshotPreviewResult(incomingRows, activeRows, rows.length);
+}
+
+export async function previewDictionarySourceSnapshotScopes(
+  scopes: DictionarySourceSnapshotPreviewInputScope[]
+): Promise<DictionarySourceSnapshotPreviewResult> {
+  const index = buildDictionarySnapshotPreviewIndexFromScopes(scopes);
+  if (index.incomingSourceRows === 0) {
+    throw new ValidationError('No source rows were available for full snapshot preview.');
+  }
+
+  const activeRows = await loadActiveDictionarySnapshotRows(index.scopeLookup.values());
+  return buildDictionarySourceSnapshotPreviewResultFromIndex(index, activeRows);
 }
 
 function dedupeByNaturalKey(records: DictionaryUploadRecord[]): DictionaryUploadRecord[] {
@@ -604,11 +938,7 @@ async function markTranslationsStaleForChangedSources(
       await tx
         .update(translations)
         .set({
-          status: 'pending',
-          candidateScores: null,
-          confidenceScore: null,
           evaluationReason: options.reason ?? 'Source English changed; translation requires review.',
-          evaluatedAt: null,
           updatedAt: now,
         })
         .where(inArray(translations.id, staleIds));
@@ -622,8 +952,9 @@ async function markTranslationsStaleForChangedSources(
             instanceId: row.instanceId,
             dlcTag: row.dlcTag,
             previousStatus: row.status,
-            newStatus: 'pending',
+            newStatus: row.status,
             reason: options.reason ?? 'Source English changed; translation requires review.',
+            preservedScores: true,
           },
           performedBy: 'system',
           createdAt: now,
@@ -661,6 +992,7 @@ async function markMissingDictionarySourcesForRun(importRunId: string): Promise<
       .set({
         sourceLifecycle: 'missing',
         missingSince: now,
+        lastImportState: 'missing',
         updatedAt: now,
       })
       .where(
@@ -800,6 +1132,9 @@ export async function upsertDictionaryRecords(
   missingCount: number;
   targetInsertedCount: number;
   targetUpdatedCount: number;
+  targetUnchangedCount: number;
+  protectedApprovedCount: number;
+  candidateAddedCount: number;
   staleMarkedCount: number;
   pendingVectorRefresh: boolean;
   orphanCount: number;
@@ -816,6 +1151,9 @@ export async function upsertDictionaryRecords(
       missingCount: 0,
       targetInsertedCount: 0,
       targetUpdatedCount: 0,
+      targetUnchangedCount: 0,
+      protectedApprovedCount: 0,
+      candidateAddedCount: 0,
       staleMarkedCount: 0,
       pendingVectorRefresh: false,
       orphanCount: 0,
@@ -830,6 +1168,9 @@ export async function upsertDictionaryRecords(
   let missingCount = 0;
   let targetInsertedCount = 0;
   let targetUpdatedCount = 0;
+  let targetUnchangedCount = 0;
+  let protectedApprovedCount = 0;
+  let candidateAddedCount = 0;
   let staleMarkedCount = 0;
   let orphanCount = 0;
   let pendingVectorRefresh = false;
@@ -851,6 +1192,21 @@ export async function upsertDictionaryRecords(
         summary: {
           chunkIndex: options.chunkIndex ?? null,
           totalChunks: options.totalChunks ?? null,
+          snapshot: options.snapshot ?? null,
+        },
+      });
+    }
+    if (targetRecords.length > 0) {
+      await ensureSourceImportRun({
+        id: importRunId,
+        sourceKind: 'translation_target',
+        mode: 'merge_only',
+        scopeKey: 'dictionary:target:Vietnamese',
+        receivedCount: targetRecords.length,
+        processedCount: targetRecords.length,
+        summary: {
+          chunkIndex: options.chunkIndex ?? null,
+          totalChunks: options.totalChunks ?? null,
         },
       });
     }
@@ -866,6 +1222,7 @@ export async function upsertDictionaryRecords(
           pack: lot51StringSources.pack,
           lang: lot51StringSources.lang,
           contentHash: lot51StringSources.contentHash,
+          lastChangedAt: lot51StringSources.lastChangedAt,
         })
         .from(lot51StringSources)
         .where(inArray(lot51StringSources.instanceId, uniqueInstanceIds));
@@ -878,6 +1235,7 @@ export async function upsertDictionaryRecords(
       const upsertRows = chunk.map((record) => {
         const key = `${record.instanceId}|${record.pack}|${record.lang}`;
         const existing = existingByKey.get(key);
+        let lastImportState: 'new' | 'changed' | 'unchanged';
 
         if (existing) {
           sourceUpdatedCount += 1;
@@ -885,13 +1243,16 @@ export async function upsertDictionaryRecords(
             changedCount += 1;
             changedRecords.push(record);
             sourceRowsToIndex.push(record);
+            lastImportState = 'changed';
           } else {
             unchangedCount += 1;
+            lastImportState = 'unchanged';
           }
         } else {
           sourceInsertedCount += 1;
           pendingVectorRefresh = pendingVectorRefresh || shouldVectorIndexDictionaryReferenceLocale(record.lang);
           sourceRowsToIndex.push(record);
+          lastImportState = 'new';
         }
 
         return {
@@ -906,6 +1267,8 @@ export async function upsertDictionaryRecords(
           sourceLifecycle: 'active',
           missingSince: null,
           lastImportRunId: importRunId,
+          lastImportState,
+          lastChangedAt: lastImportState === 'unchanged' ? existing?.lastChangedAt ?? null : now,
           updatedAt: now,
           lastSyncRunId: null,
         };
@@ -925,6 +1288,11 @@ export async function upsertDictionaryRecords(
             sourceLifecycle: 'active',
             missingSince: null,
             lastImportRunId: sql`excluded.last_import_run_id`,
+            lastImportState: sql`excluded.last_import_state`,
+            lastChangedAt: sql`case
+              when excluded.last_import_state in ('new', 'changed') then excluded.last_changed_at
+              else ${lot51StringSources.lastChangedAt}
+            end`,
             updatedAt: sql`excluded.updated_at`,
             lastSyncRunId: null,
           },
@@ -1087,6 +1455,9 @@ export async function upsertDictionaryRecords(
             version: 1,
             lastEditedBy: 'dictionary-import',
             lastEditedAt: now,
+            lastTargetImportRunId: importRunId,
+            lastTargetImportState: 'new',
+            lastTargetImportedAt: now,
             updatedAt: now,
             allTexts: [normalizedVietnameseText],
           });
@@ -1112,6 +1483,7 @@ export async function upsertDictionaryRecords(
               fileId: translations.fileId,
               targetLocale: translations.targetLocale,
               status: translations.status,
+              vietnameseText: translations.vietnameseText,
             })
             .from(translations)
             .where(
@@ -1133,18 +1505,50 @@ export async function upsertDictionaryRecords(
             const existing = existingTargetMap.get(targetKey);
             const candidateTexts = row.allTexts;
 
-            if (existing && candidateTexts.length > 0) {
-              const texts = suggestionsByTranslation.get(existing.id) ?? [];
-              mergeUniqueTexts(texts, candidateTexts);
-              suggestionsByTranslation.set(existing.id, texts);
+            if (existing) {
+              const currentTextKey = normalizeSuggestionTextKey(existing.vietnameseText);
+              const incomingTextKey = normalizeSuggestionTextKey(row.vietnameseText);
+
+              if (currentTextKey === incomingTextKey) {
+                targetUnchangedCount += 1;
+                await tx
+                  .update(translations)
+                  .set({
+                    lastTargetImportRunId: importRunId,
+                    lastTargetImportState: 'unchanged',
+                    lastTargetImportedAt: now,
+                  })
+                  .where(eq(translations.id, existing.id));
+                continue;
+              }
             }
 
             if (existing?.status === 'approved') {
+              protectedApprovedCount += 1;
+              candidateAddedCount += 1;
+              if (candidateTexts.length > 0) {
+                const texts = suggestionsByTranslation.get(existing.id) ?? [];
+                mergeUniqueTexts(texts, candidateTexts);
+                suggestionsByTranslation.set(existing.id, texts);
+              }
+              await tx
+                .update(translations)
+                .set({
+                  lastTargetImportRunId: importRunId,
+                  lastTargetImportState: 'candidate_added',
+                  lastTargetImportedAt: now,
+                })
+                .where(eq(translations.id, existing.id));
               continue;
             }
 
             if (existing) {
               targetUpdatedCount += 1;
+              if (candidateTexts.length > 0) {
+                const texts = suggestionsByTranslation.get(existing.id) ?? [];
+                mergeUniqueTexts(texts, candidateTexts);
+                suggestionsByTranslation.set(existing.id, texts);
+              }
             } else {
               targetInsertedCount += 1;
             }
@@ -1174,9 +1578,16 @@ export async function upsertDictionaryRecords(
                     sourceContentHashAtLastEdit: sql`excluded.source_content_hash_at_last_edit`,
                     sourceTextAtLastReview: sql`excluded.source_text_at_last_review`,
                     status: 'needs_review',
+                    candidateScores: null,
+                    confidenceScore: null,
+                    evaluationReason: null,
+                    evaluatedAt: null,
                     version: sql`${translations.version} + 1`,
                     lastEditedBy: 'dictionary-import',
                     lastEditedAt: sql`excluded.last_edited_at`,
+                    lastTargetImportRunId: sql`excluded.last_target_import_run_id`,
+                    lastTargetImportState: 'changed',
+                    lastTargetImportedAt: sql`excluded.last_target_imported_at`,
                     updatedAt: sql`excluded.updated_at`,
                   },
                 })
@@ -1279,6 +1690,22 @@ export async function upsertDictionaryRecords(
           chunkIndex: options.chunkIndex ?? null,
           totalChunks: options.totalChunks ?? null,
           finalized: shouldMarkMissingSources(options),
+          snapshot: options.snapshot ?? null,
+        },
+      });
+    }
+    if (targetRecords.length > 0) {
+      await updateSourceImportRunSummary(importRunId, {
+        insertedCount: targetInsertedCount,
+        changedCount: targetUpdatedCount + candidateAddedCount,
+        unchangedCount: targetUnchangedCount,
+        orphanCount,
+        summary: {
+          chunkIndex: options.chunkIndex ?? null,
+          totalChunks: options.totalChunks ?? null,
+          protectedApprovedCount,
+          candidateAddedCount,
+          targetImportMode: 'merge_only',
         },
       });
     }
@@ -1293,6 +1720,9 @@ export async function upsertDictionaryRecords(
       missingCount,
       targetInsertedCount,
       targetUpdatedCount,
+      targetUnchangedCount,
+      protectedApprovedCount,
+      candidateAddedCount,
       staleMarkedCount,
       pendingVectorRefresh,
       orphanCount,
@@ -1327,6 +1757,9 @@ export async function ingestDictionaryPayload(
     missingCount: upsert.missingCount,
     targetInsertedCount: upsert.targetInsertedCount,
     targetUpdatedCount: upsert.targetUpdatedCount,
+    targetUnchangedCount: upsert.targetUnchangedCount,
+    protectedApprovedCount: upsert.protectedApprovedCount,
+    candidateAddedCount: upsert.candidateAddedCount,
     staleMarkedCount: upsert.staleMarkedCount,
     pendingVectorRefresh: upsert.pendingVectorRefresh,
     orphanCount: upsert.orphanCount,
@@ -1363,6 +1796,9 @@ function buildLocaleSpecificUploadResult(
     missingCount: upsert.missingCount,
     targetInsertedCount: upsert.targetInsertedCount,
     targetUpdatedCount: upsert.targetUpdatedCount,
+    targetUnchangedCount: upsert.targetUnchangedCount,
+    protectedApprovedCount: upsert.protectedApprovedCount,
+    candidateAddedCount: upsert.candidateAddedCount,
     staleMarkedCount: upsert.staleMarkedCount,
     pendingVectorRefresh: upsert.pendingVectorRefresh,
     orphanCount: upsert.orphanCount,
@@ -1533,10 +1969,20 @@ export interface SimpleVietnameseUploadResult {
   processedCount: number;
   targetInsertedCount: number;
   targetUpdatedCount: number;
+  targetUnchangedCount: number;
+  protectedApprovedCount: number;
+  candidateAddedCount: number;
   matchedSourceCount: number;
   orphanCount: number;
   invalidCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
+}
+
+export interface SimpleVietnameseUploadOptions {
+  importRunId?: string;
+  chunkIndex?: number;
+  totalChunks?: number;
+  mode?: 'merge_only' | 'full_snapshot';
 }
 
 type ParsedSimpleVietnameseRow = {
@@ -1596,9 +2042,11 @@ function parseSimpleVietnameseRows(rows: SimpleVietnameseUploadRow[]): {
 }
 
 export async function ingestSimpleVietnameseTranslations(
-  rows: SimpleVietnameseUploadRow[]
+  rows: SimpleVietnameseUploadRow[],
+  options: SimpleVietnameseUploadOptions = {}
 ): Promise<SimpleVietnameseUploadResult> {
   const parsed = parseSimpleVietnameseRows(rows);
+  const importRunId = normalizeImportRunId(options.importRunId);
 
   if (parsed.receivedCount === 0 || (parsed.records.length === 0 && parsed.invalidCount > 0)) {
     return {
@@ -1606,6 +2054,9 @@ export async function ingestSimpleVietnameseTranslations(
       processedCount: 0,
       targetInsertedCount: 0,
       targetUpdatedCount: 0,
+      targetUnchangedCount: 0,
+      protectedApprovedCount: 0,
+      candidateAddedCount: 0,
       matchedSourceCount: 0,
       orphanCount: parsed.records.length,
       invalidCount: parsed.invalidCount,
@@ -1619,6 +2070,9 @@ export async function ingestSimpleVietnameseTranslations(
       processedCount: 0,
       targetInsertedCount: 0,
       targetUpdatedCount: 0,
+      targetUnchangedCount: 0,
+      protectedApprovedCount: 0,
+      candidateAddedCount: 0,
       matchedSourceCount: 0,
       orphanCount: 0,
       invalidCount: parsed.invalidCount,
@@ -1628,11 +2082,27 @@ export async function ingestSimpleVietnameseTranslations(
 
   let targetInsertedCount = 0;
   let targetUpdatedCount = 0;
+  let targetUnchangedCount = 0;
+  let protectedApprovedCount = 0;
+  let candidateAddedCount = 0;
   let matchedSourceCount = 0;
   let orphanCount = 0;
   const errorsSample = [...parsed.errorsSample];
 
   try {
+    await ensureSourceImportRun({
+      id: importRunId,
+      sourceKind: 'translation_target',
+      mode: options.mode ?? 'merge_only',
+      scopeKey: 'vietnamese-simple:target',
+      receivedCount: rows.length,
+      processedCount: parsed.records.length,
+      summary: {
+        chunkIndex: options.chunkIndex ?? null,
+        totalChunks: options.totalChunks ?? null,
+      },
+    });
+
     const recordsByInstanceId = new Map<string, ParsedSimpleVietnameseRow[]>();
     for (const record of parsed.records) {
       const arr = recordsByInstanceId.get(record.instanceId) ?? [];
@@ -1755,6 +2225,9 @@ export async function ingestSimpleVietnameseTranslations(
           version: 1,
           lastEditedBy: 'vietnamese-simple-import',
           lastEditedAt: now,
+          lastTargetImportRunId: importRunId,
+          lastTargetImportState: 'new',
+          lastTargetImportedAt: now,
           updatedAt: now,
           allRecords: records,
         });
@@ -1762,11 +2235,22 @@ export async function ingestSimpleVietnameseTranslations(
     }
 
     if (upsertTargets.length === 0) {
+      await updateSourceImportRunSummary(importRunId, {
+        orphanCount,
+        summary: {
+          chunkIndex: options.chunkIndex ?? null,
+          totalChunks: options.totalChunks ?? null,
+          targetImportMode: options.mode ?? 'merge_only',
+        },
+      });
       return {
         receivedCount: parsed.receivedCount,
         processedCount: parsed.records.length,
         targetInsertedCount,
         targetUpdatedCount,
+        targetUnchangedCount,
+        protectedApprovedCount,
+        candidateAddedCount,
         matchedSourceCount,
         orphanCount,
         invalidCount: parsed.invalidCount,
@@ -1840,13 +2324,38 @@ export async function ingestSimpleVietnameseTranslations(
         const existing = existingTargetBySourceKey.get(targetKey) ?? existingTargetByWorkspaceKey.get(workspaceKey);
 
         if (existing) {
-          suggestionRecordsByTranslationId.set(existing.id, row.allRecords);
+          const currentTextKey = normalizeSuggestionTextKey(existing.vietnameseText);
+          const incomingTextKey = normalizeSuggestionTextKey(row.vietnameseText);
+          if (currentTextKey === incomingTextKey) {
+            targetUnchangedCount += 1;
+            await tx
+              .update(translations)
+              .set({
+                lastTargetImportRunId: importRunId,
+                lastTargetImportState: 'unchanged',
+                lastTargetImportedAt: now,
+              })
+              .where(eq(translations.id, existing.id));
+            continue;
+          }
 
           if (existing.status === 'approved') {
+            protectedApprovedCount += 1;
+            candidateAddedCount += 1;
+            suggestionRecordsByTranslationId.set(existing.id, row.allRecords);
+            await tx
+              .update(translations)
+              .set({
+                lastTargetImportRunId: importRunId,
+                lastTargetImportState: 'candidate_added',
+                lastTargetImportedAt: now,
+              })
+              .where(eq(translations.id, existing.id));
             continue;
           }
 
           targetUpdatedCount += 1;
+          suggestionRecordsByTranslationId.set(existing.id, row.allRecords);
           const [updatedTarget] = await tx
             .update(translations)
             .set({
@@ -1867,9 +2376,16 @@ export async function ingestSimpleVietnameseTranslations(
               englishText: row.englishText,
               vietnameseText: row.vietnameseText,
               status: 'needs_review',
+              candidateScores: null,
+              confidenceScore: null,
+              evaluationReason: null,
+              evaluatedAt: null,
               version: sql`${translations.version} + 1`,
               lastEditedBy: 'vietnamese-simple-import',
               lastEditedAt: now,
+              lastTargetImportRunId: importRunId,
+              lastTargetImportState: 'changed',
+              lastTargetImportedAt: now,
               updatedAt: now,
             })
             .where(eq(translations.id, existing.id))
@@ -1922,9 +2438,16 @@ export async function ingestSimpleVietnameseTranslations(
                   sourceContentHashAtLastEdit: sql`excluded.source_content_hash_at_last_edit`,
                   sourceTextAtLastReview: sql`excluded.source_text_at_last_review`,
                   status: 'needs_review',
+                  candidateScores: null,
+                  confidenceScore: null,
+                  evaluationReason: null,
+                  evaluatedAt: null,
                   version: sql`${translations.version} + 1`,
                   lastEditedBy: 'vietnamese-simple-import',
                   lastEditedAt: sql`excluded.last_edited_at`,
+                  lastTargetImportRunId: sql`excluded.last_target_import_run_id`,
+                  lastTargetImportState: 'changed',
+                  lastTargetImportedAt: sql`excluded.last_target_imported_at`,
                   updatedAt: sql`excluded.updated_at`,
                 },
               })
@@ -2039,11 +2562,28 @@ export async function ingestSimpleVietnameseTranslations(
       }
     });
 
+    await updateSourceImportRunSummary(importRunId, {
+      insertedCount: targetInsertedCount,
+      changedCount: targetUpdatedCount + candidateAddedCount,
+      unchangedCount: targetUnchangedCount,
+      orphanCount,
+      summary: {
+        chunkIndex: options.chunkIndex ?? null,
+        totalChunks: options.totalChunks ?? null,
+        protectedApprovedCount,
+        candidateAddedCount,
+        targetImportMode: options.mode ?? 'merge_only',
+      },
+    });
+
     return {
       receivedCount: parsed.receivedCount,
       processedCount: parsed.records.length,
       targetInsertedCount,
       targetUpdatedCount,
+      targetUnchangedCount,
+      protectedApprovedCount,
+      candidateAddedCount,
       matchedSourceCount,
       orphanCount,
       invalidCount: parsed.invalidCount,

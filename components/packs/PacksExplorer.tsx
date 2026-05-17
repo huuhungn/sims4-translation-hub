@@ -23,6 +23,11 @@ import type { SimsPackType } from '@/db/schema';
 type SortKey = 'releaseDate' | 'name' | 'packCode' | 'packType';
 type SortDirection = 'asc' | 'desc';
 
+type ApiErrorShape = {
+  message?: string;
+  details?: unknown;
+};
+
 type PacksApiResponse = {
   success: boolean;
   data?: {
@@ -30,17 +35,13 @@ type PacksApiResponse = {
     total: number;
     availableTypes: SimsPackType[];
   };
-  error?: {
-    message?: string;
-  };
+  error?: ApiErrorShape;
 };
 
 type PackUpdateApiResponse = {
   success: boolean;
   data?: SimsPackDto;
-  error?: {
-    message?: string;
-  };
+  error?: ApiErrorShape;
 };
 
 type PackDeleteApiResponse = {
@@ -49,10 +50,9 @@ type PackDeleteApiResponse = {
     deletedId?: number;
     deletedCount?: number;
     packCode?: string;
+    preservedManualCount?: number;
   };
-  error?: {
-    message?: string;
-  };
+  error?: ApiErrorShape;
 };
 
 type SyncApiResponse = {
@@ -61,13 +61,15 @@ type SyncApiResponse = {
     insertedCount: number;
     updatedCount: number;
     unchangedCount: number;
+    insertedPacks?: Array<{ packCode: string; name: string; changedFields: string[] }>;
+    updatedPacks?: Array<{ packCode: string; name: string; changedFields: string[] }>;
     unmappedSteamDlc: Array<{ steamAppId: number; name: string }>;
     failedFetches: Array<{ steamAppId: number; reason: string }>;
   };
-  error?: {
-    message?: string;
-  };
+  error?: ApiErrorShape;
 };
+
+type PackSyncDetails = NonNullable<SyncApiResponse['data']>;
 
 type PackFormState = {
   packCode: string;
@@ -123,6 +125,23 @@ const GROUPED_PACK_TYPE_ORDER: SimsPackType[] = [
   'unknown',
 ];
 
+const PACK_SYNC_FIELD_LABELS: Record<string, string> = {
+  packType: 'type',
+  name: 'name',
+  slug: 'slug',
+  steamAppId: 'Steam app',
+  releaseDate: 'release date',
+  headerImage: 'header image',
+  customStoreUrl: 'store URL',
+  capsuleImage: 'capsule image',
+  description: 'description',
+  priceFinal: 'price',
+  priceCurrency: 'currency',
+  themeColor: 'theme color',
+  isActive: 'active flag',
+  syncSource: 'sync source',
+};
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function formatDate(value: string | null): string {
@@ -143,8 +162,95 @@ function comparePackType(a: SimsPackType, b: SimsPackType): number {
   return GROUPED_PACK_TYPE_ORDER.indexOf(a) - GROUPED_PACK_TYPE_ORDER.indexOf(b);
 }
 
-function extractApiError(payload: { error?: { message?: string } } | null, fallback: string): string {
-  return payload?.error?.message || fallback;
+function extractErrorDetailsMessage(details: unknown): string | null {
+  if (!details) return null;
+  if (typeof details === 'string') return details;
+  if (typeof details !== 'object') return null;
+
+  const maybeDetails = details as { message?: unknown; originalError?: { message?: unknown } };
+  if (typeof maybeDetails.originalError?.message === 'string') return maybeDetails.originalError.message;
+  if (typeof maybeDetails.message === 'string') return maybeDetails.message;
+  return null;
+}
+
+function extractApiError(payload: { error?: ApiErrorShape } | null, fallback: string): string {
+  return extractErrorDetailsMessage(payload?.error?.details) ?? payload?.error?.message ?? fallback;
+}
+
+function formatPackSyncChanges(
+  changes: Array<{ packCode: string; name: string; changedFields: string[] }> | undefined,
+  label: string
+): string {
+  if (!changes || changes.length === 0) return '';
+
+  const visibleChanges = changes.slice(0, 4).map((change) => {
+    const fields = change.changedFields
+      .slice(0, 4)
+      .map((field) => PACK_SYNC_FIELD_LABELS[field] ?? field)
+      .join(', ');
+    const suffix = fields ? ` (${fields}${change.changedFields.length > 4 ? ', ...' : ''})` : '';
+    return `${change.packCode} - ${change.name}${suffix}`;
+  });
+
+  const overflow = changes.length > visibleChanges.length
+    ? `, +${changes.length - visibleChanges.length} more`
+    : '';
+  return `${label}: ${visibleChanges.join('; ')}${overflow}.`;
+}
+
+function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
+  if (!result) return null;
+
+  const changedGroups = [
+    { label: 'Updated', rows: result.updatedPacks ?? [] },
+    { label: 'Inserted', rows: result.insertedPacks ?? [] },
+  ].filter((group) => group.rows.length > 0);
+
+  if (changedGroups.length === 0 && result.failedFetches.length === 0) return null;
+
+  return (
+    <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
+      <div className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Sync Details</div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {changedGroups.map((group) => (
+          <div key={group.label} className="rounded-xl border border-border bg-background/70 p-3">
+            <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-foreground/70">
+              {group.label} Packs
+            </div>
+            <div className="space-y-2">
+              {group.rows.slice(0, 8).map((change) => (
+                <div key={`${group.label}-${change.packCode}`} className="text-xs font-semibold leading-5 text-muted-foreground">
+                  <span className="font-black text-foreground">{change.packCode}</span> - {change.name}
+                  {change.changedFields.length > 0 ? (
+                    <span className="ml-1 text-muted-foreground/80">
+                      ({change.changedFields.map((field) => PACK_SYNC_FIELD_LABELS[field] ?? field).join(', ')})
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+              {group.rows.length > 8 ? (
+                <div className="text-xs font-bold text-muted-foreground">+{group.rows.length - 8} more</div>
+              ) : null}
+            </div>
+          </div>
+        ))}
+        {result.failedFetches.length > 0 ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-amber-900">
+              Steam Fetch Warnings
+            </div>
+            <div className="space-y-2">
+              {result.failedFetches.slice(0, 6).map((failure) => (
+                <div key={failure.steamAppId} className="text-xs font-semibold leading-5 text-amber-900">
+                  <span className="font-black">{failure.steamAppId}</span>: {failure.reason}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function toFormState(pack: SimsPackDto): PackFormState {
@@ -469,20 +575,36 @@ function EditPackModalForm({
 
 function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdit: (pack: SimsPackDto) => void; priority?: boolean }) {
   const storeHref = pack.customStoreUrl || (pack.steamAppId ? `https://store.steampowered.com/app/${pack.steamAppId}` : null);
+  const artworkCandidates = useMemo(
+    () => [pack.headerImage, pack.capsuleImage].filter((value): value is string => Boolean(value)),
+    [pack.capsuleImage, pack.headerImage]
+  );
+  const artworkKey = artworkCandidates.join('\0');
+  const [artworkState, setArtworkState] = useState({ key: '', index: 0 });
+  const artworkIndex = artworkState.key === artworkKey ? artworkState.index : 0;
+  const artworkUrl = artworkCandidates[artworkIndex] ?? null;
 
   return (
     <article className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-colors duration-200 hover:border-ring/30">
       <div className="relative aspect-[460/215] overflow-hidden bg-muted" style={{ borderTop: `4px solid ${pack.themeColor}` }}>
-        {pack.headerImage ? (
+        {artworkUrl ? (
           <Image
-            src={pack.headerImage}
+            src={artworkUrl}
             alt={`${pack.name} artwork`}
             fill
             priority={priority}
+            unoptimized
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-fill"
             onError={(event) => {
-              event.currentTarget.style.display = 'none';
+              if (artworkIndex + 1 < artworkCandidates.length) {
+                setArtworkState((current) => {
+                  const currentIndex = current.key === artworkKey ? current.index : 0;
+                  return { key: artworkKey, index: currentIndex + 1 };
+                });
+              } else {
+                event.currentTarget.style.display = 'none';
+              }
             }}
           />
         ) : null}
@@ -560,6 +682,7 @@ export function PacksExplorer({
   const [clearArmed, setClearArmed] = useState(false);
   const [editingPack, setEditingPack] = useState<SimsPackDto | null>(null);
   const [notice, setNotice] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null);
+  const [lastSyncResult, setLastSyncResult] = useState<PackSyncDetails | null>(null);
 
   const typeOptions = useMemo(() => {
     const seen = new Set<SimsPackType>(availableTypes.length > 0 ? availableTypes : packs.map((pack) => pack.packType));
@@ -601,17 +724,20 @@ export function PacksExplorer({
   const handlePackSaved = (updatedPack: SimsPackDto) => {
     setPacks((current) => current.map((pack) => (pack.id === updatedPack.id ? updatedPack : pack)));
     setAvailableTypes((current) => [...new Set([...current, updatedPack.packType])]);
+    setLastSyncResult(null);
     setNotice({ tone: 'success', text: `${updatedPack.packCode} was updated.` });
   };
 
   const handlePackDeleted = (deletedPack: SimsPackDto) => {
     setPacks((current) => current.filter((pack) => pack.id !== deletedPack.id));
+    setLastSyncResult(null);
     setNotice({ tone: 'success', text: `${deletedPack.packCode} was deleted from the catalog.` });
   };
 
   const handleSync = async () => {
     if (isSyncing) return;
     setIsSyncing(true);
+    setLastSyncResult(null);
     setNotice({ tone: 'info', text: 'Syncing local pack registry and Steam metadata...' });
 
     try {
@@ -626,9 +752,16 @@ export function PacksExplorer({
       }
 
       await reloadPacks();
+      setLastSyncResult(payload.data);
+      const updatedDetails = formatPackSyncChanges(payload.data.updatedPacks, 'Updated');
+      const insertedDetails = formatPackSyncChanges(payload.data.insertedPacks, 'Inserted');
       setNotice({
         tone: 'success',
-        text: `Pack sync complete: ${payload.data.insertedCount} inserted, ${payload.data.updatedCount} updated, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs.`,
+        text: [
+          `Pack sync complete: ${payload.data.insertedCount} inserted, ${payload.data.updatedCount} updated, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs.`,
+          updatedDetails,
+          insertedDetails,
+        ].filter(Boolean).join(' '),
       });
     } catch (error) {
       setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Pack sync failed.' });
@@ -639,15 +772,21 @@ export function PacksExplorer({
 
   const handleClearAll = async () => {
     if (isClearing || isSyncing) return;
+    setLastSyncResult(null);
+    const manualCount = packs.filter((pack) => pack.syncSource === 'manual').length;
+    const syncedCount = Math.max(0, packs.length - manualCount);
     if (!clearArmed) {
       setClearArmed(true);
-      setNotice({ tone: 'error', text: `Press Clear All Packs again to delete ${packs.length.toLocaleString()} local catalog rows. Sync can repopulate registry rows later.` });
+      setNotice({
+        tone: 'error',
+        text: `Press Reset Synced Packs again to delete ${syncedCount.toLocaleString()} sync-managed rows. ${manualCount.toLocaleString()} manual row(s), including uploaded artwork, will be preserved.`,
+      });
       return;
     }
 
     setIsClearing(true);
     setClearArmed(false);
-    setNotice({ tone: 'info', text: 'Clearing pack catalog...' });
+    setNotice({ tone: 'info', text: 'Resetting sync-managed pack catalog...' });
 
     try {
       const response = await fetch('/api/packs/all', { method: 'DELETE' });
@@ -656,9 +795,11 @@ export function PacksExplorer({
         throw new Error(extractApiError(payload, `Failed to clear packs (HTTP ${response.status}).`));
       }
 
-      setPacks([]);
-      setAvailableTypes([]);
-      setNotice({ tone: 'success', text: `Cleared ${payload.data?.deletedCount ?? 0} pack rows. Run sync to repopulate the encyclopedia.` });
+      await reloadPacks();
+      setNotice({
+        tone: 'success',
+        text: `Reset ${payload.data?.deletedCount ?? 0} sync-managed pack rows. Preserved ${payload.data?.preservedManualCount ?? 0} manual row(s), including uploaded artwork. Run sync to repopulate the encyclopedia.`,
+      });
     } catch (error) {
       setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Failed to clear packs.' });
     } finally {
@@ -722,7 +863,7 @@ export function PacksExplorer({
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-black text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isClearing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  {clearArmed ? 'Confirm Clear All' : 'Clear All Packs'}
+                  {clearArmed ? 'Confirm Reset Synced' : 'Reset Synced Packs'}
                 </button>
               </div>
             </div>
@@ -759,6 +900,8 @@ export function PacksExplorer({
             {notice.text}
           </div>
         ) : null}
+
+        <PackSyncDetailPanel result={lastSyncResult} />
 
         <section className="sticky top-4 z-10 rounded-[1.5rem] border border-border bg-card/90 p-4 shadow-lg shadow-zinc-950/5 backdrop-blur">
           <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto]">

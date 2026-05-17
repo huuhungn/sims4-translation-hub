@@ -28,13 +28,16 @@ import {
 } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
+import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
 
 type OpsJobKind =
   | 'evaluation'
   | 'batch_translate'
+  | 'bulk_ai'
   | 'single_ai_generation'
   | 'semantic_index'
-  | 'dictionary_reference_index';
+  | 'dictionary_reference_index'
+  | 'knowledge_sync';
 type JobTab = 'all' | 'active' | 'queued' | 'completed' | 'failed';
 
 type OpsJobRow = {
@@ -102,6 +105,9 @@ type OpsJobOptionDetail = {
   suggestedText: string;
   score?: number | null;
   scorePercent?: number | null;
+  absoluteScore?: number | null;
+  relativeRank?: number | null;
+  qualityVerdict?: 'excellent' | 'usable' | 'weak' | 'bad';
   scoreReasoning?: string | null;
   scoreRank?: number | null;
   isRecommended?: boolean;
@@ -120,6 +126,9 @@ type OpsJobScoreDetail = {
   text: string;
   score: number;
   scorePercent: number | null;
+  absoluteScore: number | null;
+  relativeRank: number | null;
+  qualityVerdict?: 'excellent' | 'usable' | 'weak' | 'bad';
   rank: number;
   reasoning: string;
   rubric: unknown;
@@ -130,6 +139,14 @@ type OpsJobScoreDetail = {
   autoApproveEligible: boolean;
   autoApproveBlockedReason: string | null;
   contextCompleteness?: 'complete' | 'degraded_safe' | 'degraded_review_required';
+  contextProfile?: 'compact_label' | 'normal_ui' | 'long_marketing_or_tagged';
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
 };
 
 type OpsJobDetail = {
@@ -215,8 +232,10 @@ const KIND_OPTIONS: Array<{ value: 'all' | OpsJobKind; label: string }> = [
   { value: 'evaluation', label: 'Evaluate options' },
   { value: 'single_ai_generation', label: 'AI suggestions' },
   { value: 'batch_translate', label: 'Batch translate' },
+  { value: 'bulk_ai', label: 'Bulk AI' },
   { value: 'semantic_index', label: 'Semantic index' },
   { value: 'dictionary_reference_index', label: 'Dictionary index' },
+  { value: 'knowledge_sync', label: 'Knowledge sync' },
 ];
 
 const TABS: Array<{ value: JobTab; label: string; icon: typeof Activity }> = [
@@ -231,8 +250,10 @@ function getKindLabel(kind: string): string {
   if (kind === 'evaluation') return 'Evaluate options';
   if (kind === 'single_ai_generation') return 'AI suggestion';
   if (kind === 'batch_translate') return 'Batch translate';
+  if (kind === 'bulk_ai') return 'Bulk AI';
   if (kind === 'semantic_index') return 'Semantic index';
   if (kind === 'dictionary_reference_index') return 'Dictionary index';
+  if (kind === 'knowledge_sync') return 'Knowledge sync';
   return kind;
 }
 
@@ -432,13 +453,53 @@ function formatDetailValue(value: unknown): string {
 }
 
 async function writeClipboardText(text: string): Promise<void> {
+  const normalizedText = text.normalize('NFC');
+
+  if (
+    navigator.clipboard &&
+    typeof navigator.clipboard.write === 'function' &&
+    typeof ClipboardItem !== 'undefined'
+  ) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/plain': new Blob([normalizedText], { type: 'text/plain;charset=utf-8' }),
+        }),
+      ]);
+      return;
+    } catch {
+      // Some browser contexts expose clipboard.write but still deny it; fall through to simpler paths.
+    }
+  }
+
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+    try {
+      await navigator.clipboard.writeText(normalizedText);
+      return;
+    } catch {
+      // Fall back to the legacy copy path below.
+    }
+  }
+
+  let copiedViaEvent = false;
+  const copyEventHandler = (event: ClipboardEvent) => {
+    event.clipboardData?.setData('text/plain', normalizedText);
+    event.preventDefault();
+    copiedViaEvent = true;
+  };
+
+  document.addEventListener('copy', copyEventHandler);
+  try {
+    const copied = document.execCommand('copy');
+    if (copied && copiedViaEvent) {
+      return;
+    }
+  } finally {
+    document.removeEventListener('copy', copyEventHandler);
   }
 
   const textarea = document.createElement('textarea');
-  textarea.value = text;
+  textarea.value = normalizedText;
   textarea.setAttribute('readonly', 'true');
   textarea.style.position = 'fixed';
   textarea.style.left = '-9999px';
@@ -504,6 +565,9 @@ function buildSourceOptionsBundle(detail: OpsJobDetail | null) {
           source: option.sourceLabel,
           vietnameseText: option.suggestedText,
           scorePercent: option.scorePercent ?? null,
+          absoluteScore: option.absoluteScore ?? null,
+          relativeRank: option.relativeRank ?? null,
+          qualityVerdict: option.qualityVerdict,
           score: option.score ?? null,
           reasoning: option.scoreReasoning ?? null,
           riskFlags: option.riskFlags ?? [],
@@ -532,6 +596,9 @@ function buildSourceOptionsBundle(detail: OpsJobDetail | null) {
       source: option.sourceLabel,
       vietnameseText: option.suggestedText,
       scorePercent: option.scorePercent ?? null,
+      absoluteScore: option.absoluteScore ?? null,
+      relativeRank: option.relativeRank ?? null,
+      qualityVerdict: option.qualityVerdict,
       score: option.score ?? null,
       reasoning: option.scoreReasoning ?? null,
       riskFlags: option.riskFlags ?? [],
@@ -591,6 +658,21 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
     : [];
   const contextCompleteness =
     typeof contextPack?.contextCompleteness === 'string' ? contextPack.contextCompleteness : 'unknown';
+  const contextProfile = typeof contextPack?.contextProfile === 'string' ? contextPack.contextProfile : 'unknown';
+  const latencyBreakdown = asRecord(contextPack?.latencyBreakdown ?? null);
+  const retrievalPlan = asRecord(contextPack?.retrievalPlan ?? null);
+  const skippedOptionalSources = Array.isArray(contextPack?.skippedOptionalSources)
+    ? contextPack.skippedOptionalSources.filter((source): source is string => typeof source === 'string')
+    : [];
+  const cacheHits = Array.isArray(contextPack?.cacheHits)
+    ? contextPack.cacheHits.filter((source): source is string => typeof source === 'string')
+    : [];
+  const latencySummary = latencyBreakdown
+    ? Object.entries(latencyBreakdown)
+        .filter(([, value]) => typeof value === 'number')
+        .map(([key, value]) => `${key}: ${formatDuration(value as number)}`)
+        .join(' | ')
+    : 'unknown';
   const dictionaryRunId = getDictionaryReindexRunIdFromDetail(detail);
   const batchSourceLines = detail.batchTranslations.length > 0
     ? detail.batchTranslations
@@ -617,7 +699,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             ? item.scores.map((score) => {
                 const risks = (score.riskFlags ?? []).length > 0 ? (score.riskFlags ?? []).join(', ') : 'none';
                 return [
-                  `#### Score ${score.optionKey ?? `rank-${score.rank}`} | ${score.scorePercent ?? score.score * 10}/100`,
+                  `#### Score ${score.optionKey ?? `rank-${score.rank}`} | ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`,
                   `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Risks: ${risks}`,
                   score.autoApproveBlockedReason ? `Blocked: ${score.autoApproveBlockedReason}` : null,
                   'Vietnamese:',
@@ -629,7 +711,9 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             : item.options.map((option) => [
                 `#### Option ${option.optionKey} | ${option.sourceLabel}`,
                 option.suggestedText,
-                option.scorePercent != null ? `Score: ${option.scorePercent}/100` : 'Score: not evaluated',
+                option.absoluteScore != null || option.scorePercent != null
+                  ? `Score: ${option.absoluteScore ?? option.scorePercent}/100`
+                  : 'Score: not evaluated',
               ].join('\n')).join('\n\n');
           return [
             `### Batch item ${index + 1} | Translation ID ${item.translationId}`,
@@ -643,10 +727,19 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
         .map((score) => {
           const risks = (score.riskFlags ?? []).length > 0 ? (score.riskFlags ?? []).join(', ') : 'none';
           const blocked = score.autoApproveBlockedReason ? `\nBlocked: ${score.autoApproveBlockedReason}` : '';
+          const scoreTiming = [
+            typeof score.contextBuildMs === 'number' ? `context ${formatDuration(score.contextBuildMs)}` : null,
+            typeof score.ollamaQueueWaitMs === 'number' ? `ollama wait ${formatDuration(score.ollamaQueueWaitMs)}` : null,
+            typeof score.llmEvalMs === 'number' ? `LLM ${formatDuration(score.llmEvalMs)}` : null,
+            typeof score.parseMs === 'number' ? `parse ${formatDuration(score.parseMs)}` : null,
+            typeof score.totalMs === 'number' ? `total ${formatDuration(score.totalMs)}` : null,
+          ].filter(Boolean).join(' | ');
           return [
-            `### Option ${score.optionKey ?? `rank-${score.rank}`} | Rank ${score.rank} | Score ${score.scorePercent ?? score.score * 10}/100`,
+            `### Option ${score.optionKey ?? `rank-${score.rank}`} | Rank ${score.rank} | Score ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`,
             `Source: ${score.sourceLabel ?? score.source ?? 'unknown'}`,
-            `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Context: ${score.contextCompleteness ?? 'unknown'} | Risks: ${risks}`,
+            `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Context: ${score.contextCompleteness ?? 'unknown'} | Profile: ${score.contextProfile ?? 'unknown'} | Risks: ${risks}`,
+            scoreTiming ? `Timing: ${scoreTiming}` : null,
+            typeof score.deterministicOnly === 'boolean' ? `Deterministic only: ${score.deterministicOnly ? 'yes' : 'no'}` : null,
             `Auto-approve eligible: ${score.autoApproveEligible ? 'yes' : 'no'}${blocked}`,
             'Vietnamese:',
             score.text,
@@ -654,14 +747,16 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             score.reasoning || 'No reasoning recorded.',
             'Rubric JSON:',
             formatDetailValue(score.rubric),
-          ].join('\n');
+          ].filter((line): line is string => line !== null).join('\n');
         })
         .join('\n\n')
     : detail.options
         .map((option) => [
           `### Option ${option.optionKey} | ${option.sourceLabel}`,
           option.suggestedText,
-          option.scorePercent != null ? `Score: ${option.scorePercent}/100` : 'Score: not evaluated',
+          option.absoluteScore != null || option.scorePercent != null
+            ? `Score: ${option.absoluteScore ?? option.scorePercent}/100`
+            : 'Score: not evaluated',
           option.scoreReasoning ? `Reasoning: ${option.scoreReasoning}` : null,
         ].filter(Boolean).join('\n'))
         .join('\n\n'));
@@ -697,6 +792,11 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
     '',
     '## RAG Reliability',
     `Context completeness: ${contextCompleteness}`,
+    `Context profile: ${contextProfile}`,
+    `Retrieval plan: ${retrievalPlan ? formatDetailValue(retrievalPlan) : 'unknown'}`,
+    `Latency breakdown: ${latencySummary}`,
+    `Skipped optional sources: ${skippedOptionalSources.length > 0 ? skippedOptionalSources.join(', ') : 'none'}`,
+    `Cache hits: ${cacheHits.length > 0 ? cacheHits.join(', ') : 'none'}`,
     `Quality warnings: ${qualityWarnings.length > 0 ? qualityWarnings.join('; ') : 'none'}`,
     `Operational warnings: ${operationalWarnings.length > 0 ? operationalWarnings.join('; ') : 'none'}`,
     timedOutSources.length > 0 ? ['Timed out sources:', ...timedOutSources.map((source) => `- ${source}`)].join('\n') : 'Timed out sources: none',
@@ -1319,7 +1419,7 @@ export default function AiTasksPage() {
                             <div className="flex flex-wrap justify-end gap-2">
                               {translationIds[0] && job.kind !== 'batch_translate' ? (
                                 <Link
-                                  href={`/workspace?translationId=${translationIds[0]}`}
+                                  href={buildWorkspaceFocusHref({ translationId: translationIds[0] })}
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1749,7 +1849,7 @@ function ScoresDetail(props: {
                 Rank #{score.rank}
               </span>
               <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-black text-emerald-700">
-                AI Score {score.scorePercent ?? score.score * 10}/100
+                AI Score {score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100
               </span>
               {score.isRecommended ? (
                 <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-black text-amber-800">

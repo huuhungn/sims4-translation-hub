@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Virtuoso } from 'react-virtuoso';
 import {
@@ -79,6 +79,7 @@ import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
+import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 
 
 
@@ -90,6 +91,8 @@ type WorkspaceListItem = {
   entryPack: string;
   sourceText: string;
   sourceLifecycle: 'active' | 'missing';
+  sourceImportState?: string | null;
+  targetImportState?: string | null;
   sourceMissingSince: string | null;
   sourceContentChanged: boolean;
   previousSourceText: string | null;
@@ -184,6 +187,16 @@ type WorkspaceMutationResponse = {
   error?: { message?: string };
 };
 
+type WorkspaceFocusResponse = {
+  success: boolean;
+  data?: {
+    rowId: string;
+    item: WorkspaceListItemHook;
+    matchedBy: string;
+  };
+  error?: { message?: string };
+};
+
 type WorkspaceBatchTransitionItem = {
   id: number;
   status: TranslationStatus;
@@ -232,6 +245,11 @@ type WorkspaceEvaluateResponse = {
     queuedCount: number;
     skippedCount: number;
     clearedEvaluationCount?: number;
+    chunkCount?: number;
+    bulkQueued?: boolean;
+    bulkJobId?: string;
+    autoApprove?: boolean;
+    forceApprove?: boolean;
   };
   error?: { message?: string };
 };
@@ -243,6 +261,8 @@ type WorkspaceBatchTranslateResponse = {
     acceptedIds: number[];
     skippedCount: number;
     chunkCount: number;
+    bulkQueued?: boolean;
+    bulkJobId?: string;
   };
   error?: { message?: string };
 };
@@ -320,6 +340,9 @@ type WorkspaceSuggestion = {
   editSource?: string | null;
   score?: number | null;
   scorePercent?: number | null;
+  absoluteScore?: number | null;
+  relativeRank?: number | null;
+  qualityVerdict?: CandidateScore['qualityVerdict'];
   scoreReasoning?: string | null;
   scoreRank?: number | null;
   isRecommended?: boolean;
@@ -353,8 +376,6 @@ type WorkspaceSuggestionCreateResponse = {
     suggestion: WorkspaceSuggestion;
     created: boolean;
     queued?: boolean;
-    stream?: boolean;
-    streamUrl?: string;
     translationId?: number;
   };
   error?: { message?: string };
@@ -379,6 +400,9 @@ type WorkspaceSingleEvaluationResponse = {
   data?: {
     score: number;
     scorePercent?: number;
+    absoluteScore?: number;
+    relativeRank?: number | null;
+    qualityVerdict?: CandidateScore['qualityVerdict'];
     reasoning: string;
     rubric?: CandidateScore['rubric'];
     riskFlags?: CandidateScore['riskFlags'];
@@ -485,6 +509,14 @@ type WorkspaceConfirmDialogState =
       confirmLabel: string;
       tone?: 'danger' | 'warning';
     }
+  | {
+      action: 'bulk-ai';
+      operation: 'batch_translate' | 'evaluate' | 'evaluate_approve';
+      title: string;
+      description: string;
+      confirmLabel: string;
+      tone?: 'danger' | 'warning';
+    }
   | null;
 
 type WorkspaceTextChange = {
@@ -514,11 +546,30 @@ type DraftHistoryEntry = {
 
 const EDITOR_ID = 'admin@sims4.local';
 const quickFilterOptions: WorkspaceFilter[] = ['all', 'not_translated', 'draft', 'ai_suggested', 'needs_review', 'approved'];
-const sourceFilterOptions: WorkspaceSourceFilter[] = ['all', 'changed', 'missing'];
+const sourceFilterOptions: WorkspaceSourceFilter[] = [
+  'all',
+  'changed',
+  'missing',
+  'new',
+  'target_changed',
+  'target_candidate_added',
+  'target_new',
+];
+const workspaceFilterPresets: Array<{
+  id: string;
+  label: string;
+  status: WorkspaceFilter;
+  source: WorkspaceSourceFilter;
+  aiScore: WorkspaceAiScoreFilter;
+  content: WorkspaceContentFilter;
+}> = [
+  { id: 'needs-review', label: 'Needs Review', status: 'needs_review', source: 'all', aiScore: 'all', content: 'all' },
+  { id: 'source-changed', label: 'Source Changed', status: 'all', source: 'changed', aiScore: 'all', content: 'all' },
+  { id: 'missing', label: 'Missing', status: 'all', source: 'missing', aiScore: 'all', content: 'all' },
+  { id: 'pending-best', label: 'Pending Best', status: 'needs_review', source: 'all', aiScore: 'high_confidence', content: 'has_content' },
+];
 const EDIT_HISTORY_LIMIT = 500;
 const RECOMMENDED_SCORE_PERCENT = 95;
-const WORKSPACE_SELECTION_STORAGE_KEY = 'workspace:last-selection';
-const WORKSPACE_SELECTION_TTL_MS = 30 * 60 * 1000;
 const WORKSPACE_LIST_INCREASE_VIEWPORT_BY = { top: 600, bottom: 1200 };
 const WORKSPACE_LIST_OVERSCAN = { main: 600, reverse: 200 };
 const WORKSPACE_DEFAULT_PAGE_SIZE = 50;
@@ -559,7 +610,12 @@ function getPaginationWindow(page: number, totalPages: number): number[] {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index);
 }
 
-function getSuggestionScorePercent(suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent'>): number | null {
+function getSuggestionScorePercent(
+  suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent' | 'absoluteScore'>
+): number | null {
+  if (typeof suggestion.absoluteScore === 'number' && Number.isFinite(suggestion.absoluteScore)) {
+    return Math.max(0, Math.min(100, suggestion.absoluteScore));
+  }
   if (typeof suggestion.scorePercent === 'number' && Number.isFinite(suggestion.scorePercent)) {
     return Math.max(0, Math.min(100, suggestion.scorePercent));
   }
@@ -584,6 +640,8 @@ function getSuggestionRiskLabel(flag: NonNullable<WorkspaceSuggestion['riskFlags
       return 'Mostly English';
     case 'mixed_language':
       return 'Mixed language';
+    case 'literal_mistranslation':
+      return 'Literal mistranslation';
     case 'format_mismatch':
       return 'Format mismatch';
     case 'empty_translation':
@@ -602,6 +660,13 @@ function getSuggestionRiskBadgeClass(flag: NonNullable<WorkspaceSuggestion['risk
 
 function hasBlockingEvaluationRisk(suggestion: WorkspaceSuggestion): boolean {
   return (suggestion.riskFlags ?? []).some((flag) => flag !== 'close_tie');
+}
+
+function isSafeRecommendedWorkspaceOption(suggestion: WorkspaceSuggestion): boolean {
+  if (suggestion.status === 'processing' || suggestion.status === 'failed') return false;
+  if (suggestion.isScoreStale) return false;
+  if (hasBlockingEvaluationRisk(suggestion)) return false;
+  return suggestion.autoApproveEligible === true || suggestion.isRecommended === true;
 }
 
 function getSuggestionScoreTitle(suggestion: WorkspaceSuggestion): string {
@@ -690,25 +755,26 @@ function getWorkspaceOptionOriginLabel(option: Pick<WorkspaceSuggestion, 'source
   const createdBy = (option.createdBy ?? '').toLowerCase();
   const existingLabel = option.sourceLabel?.trim();
 
-  if (source === 'ai') return 'AI';
+  if (option.kind === 'history') return 'Version History';
+  if (source === 'ai') return 'AI suggestion';
   if (source === 'tm') return 'Translation Memory';
-  if (source === 'history' && existingLabel) return existingLabel;
   if (editSource.includes('import') || createdBy.includes('import') || existingLabel?.toLowerCase() === 'upload') {
-    return 'Upload';
+    return 'Imported draft';
   }
   if (existingLabel && !/^version\s+\d+$/i.test(existingLabel)) {
-    if (existingLabel === 'Human Draft') return 'Manual Draft';
-    if (existingLabel === 'AI Suggestion') return 'AI';
-    if (existingLabel === 'Approved') return 'Manual Draft';
+    if (existingLabel === 'Human Draft') return 'Manual';
+    if (existingLabel === 'AI Suggestion') return 'AI suggestion';
+    if (existingLabel === 'Approved') return 'Manual';
     return existingLabel;
   }
-  return 'Manual Draft';
+  return 'Manual';
 }
 
 function getWorkspaceOptionOriginBadgeClass(label: string): string {
-  if (label === 'AI') return 'border border-blue-500/30 bg-blue-500/10 text-blue-700';
+  if (label === 'AI suggestion') return 'border border-blue-500/30 bg-blue-500/10 text-blue-700';
   if (label === 'Translation Memory') return 'border border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-700';
-  if (label === 'Upload') return 'border border-cyan-400/35 bg-cyan-500/12 text-cyan-800';
+  if (label === 'Imported draft') return 'border border-cyan-400/35 bg-cyan-500/12 text-cyan-800';
+  if (label === 'Version History') return 'border border-violet-400/35 bg-violet-500/12 text-violet-700';
   if (label === 'Approved') return 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-700';
   return 'border border-amber-500/30 bg-amber-500/10 text-amber-800';
 }
@@ -874,6 +940,9 @@ function areWorkspaceSuggestionsEquivalent(left: WorkspaceSuggestion, right: Wor
     left.updatedAt === right.updatedAt &&
     left.score === right.score &&
     left.scorePercent === right.scorePercent &&
+    left.absoluteScore === right.absoluteScore &&
+    left.relativeRank === right.relativeRank &&
+    left.qualityVerdict === right.qualityVerdict &&
     left.scoreReasoning === right.scoreReasoning &&
     left.scoreRank === right.scoreRank &&
     left.isRecommended === right.isRecommended &&
@@ -1005,6 +1074,11 @@ function getSourceFilterLabel(sourceFilter: WorkspaceSourceFilter): string {
   if (sourceFilter === 'changed') return 'Source Changed';
   if (sourceFilter === 'missing') return 'Source Missing';
   if (sourceFilter === 'active') return 'Active Sources';
+  if (sourceFilter === 'new') return 'New Source Import';
+  if (sourceFilter === 'target_new') return 'New Target Upload';
+  if (sourceFilter === 'target_changed') return 'Target Changed';
+  if (sourceFilter === 'target_candidate_added') return 'Upload Candidate Added';
+  if (sourceFilter === 'target_unchanged') return 'Target Unchanged';
   return 'All Sources';
 }
 
@@ -1074,6 +1148,8 @@ type HighlightRange = {
   ariaLabel: string;
 };
 
+type HighlightGlossarySide = 'source' | 'target';
+
 type DiffPart = {
   kind: 'same' | 'added' | 'removed';
   text: string;
@@ -1085,7 +1161,11 @@ function formatLineBreakChip(value: string): string {
   return '\\n'.repeat(newlineCount);
 }
 
-function buildSourceHighlightRanges(text: string, glossaryMatches: SourceGlossaryMatch[] = []): HighlightRange[] {
+function buildSourceHighlightRanges(
+  text: string,
+  glossaryMatches: SourceGlossaryMatch[] = [],
+  glossarySide: HighlightGlossarySide = 'source'
+): HighlightRange[] {
   const ranges: HighlightRange[] = findWorkspaceProtectedRanges(text).map((range) => {
     const value = text.slice(range.start, range.end);
     return {
@@ -1100,11 +1180,13 @@ function buildSourceHighlightRanges(text: string, glossaryMatches: SourceGlossar
   });
 
   const blockedRanges: WorkspaceTextRange[] = [...ranges];
-  const sortedGlossaryMatches = [...glossaryMatches].sort(
-    (left, right) => right.englishTerm.length - left.englishTerm.length
-  );
+  const getGlossaryDisplayTerm = (match: SourceGlossaryMatch) =>
+    glossarySide === 'target' ? match.vietnameseTerm : match.englishTerm;
+  const sortedGlossaryMatches = [...glossaryMatches].sort((left, right) => {
+    return getGlossaryDisplayTerm(right).length - getGlossaryDisplayTerm(left).length;
+  });
   for (const match of sortedGlossaryMatches) {
-    const term = match.englishTerm.trim();
+    const term = getGlossaryDisplayTerm(match).trim();
     if (term.length < 2) continue;
 
     for (const termRange of findWorkspaceTermRanges(text, term, blockedRanges)) {
@@ -1113,7 +1195,10 @@ function buildSourceHighlightRanges(text: string, glossaryMatches: SourceGlossar
         kind: 'glossary',
         title: `${match.englishTerm} -> ${match.vietnameseTerm}${match.rulesContext ? ` | ${match.rulesContext}` : ''}`,
         insertText: match.vietnameseTerm,
-        ariaLabel: `Insert glossary term ${match.englishTerm} as ${match.vietnameseTerm}`,
+        ariaLabel:
+          glossarySide === 'target'
+            ? `Insert glossary translation ${match.vietnameseTerm}`
+            : `Insert glossary term ${match.englishTerm} as ${match.vietnameseTerm}`,
       });
       blockedRanges.push(termRange);
     }
@@ -1154,17 +1239,19 @@ function getSourceHighlightClassName(kind: HighlightRange['kind']): string {
 function renderSourceText(
   text: string,
   glossaryMatches: SourceGlossaryMatch[] = [],
-  onInsert?: (value: string) => void
+  onInsert?: (value: string) => void,
+  options: { glossarySide?: HighlightGlossarySide; keyPrefix?: string } = {}
 ) {
-  const ranges = buildSourceHighlightRanges(text, glossaryMatches);
+  const ranges = buildSourceHighlightRanges(text, glossaryMatches, options.glossarySide ?? 'source');
   if (ranges.length === 0) return text;
 
   const nodes: React.ReactNode[] = [];
   let cursor = 0;
+  const keyPrefix = options.keyPrefix ?? 'source';
 
   ranges.forEach((range, index) => {
     if (range.start > cursor) {
-      nodes.push(<span key={`source-text-${index}-${cursor}`}>{text.slice(cursor, range.start)}</span>);
+      nodes.push(<span key={`${keyPrefix}-text-${index}-${cursor}`}>{text.slice(cursor, range.start)}</span>);
     }
 
     const highlightedText = range.displayText ?? text.slice(range.start, range.end);
@@ -1176,7 +1263,7 @@ function renderSourceText(
     nodes.push(
       onInsert ? (
         <button
-          key={`source-highlight-${index}-${range.start}`}
+          key={`${keyPrefix}-highlight-${index}-${range.start}`}
           type="button"
           title={range.title ?? range.ariaLabel}
           aria-label={range.ariaLabel}
@@ -1187,7 +1274,7 @@ function renderSourceText(
         </button>
       ) : (
         <span
-          key={`source-highlight-${index}-${range.start}`}
+          key={`${keyPrefix}-highlight-${index}-${range.start}`}
           title={range.title}
           className={className}
         >
@@ -1199,7 +1286,7 @@ function renderSourceText(
   });
 
   if (cursor < text.length) {
-    nodes.push(<span key={`source-text-tail-${cursor}`}>{text.slice(cursor)}</span>);
+    nodes.push(<span key={`${keyPrefix}-text-tail-${cursor}`}>{text.slice(cursor)}</span>);
   }
 
   return nodes;
@@ -1339,6 +1426,10 @@ async function readJsonResponse<T>(response: Response, context: string): Promise
 }
 
 function WorkspacePageContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchParamsKey = searchParams.toString();
   const [listRefreshToken, setListRefreshToken] = useState(0);
   const [detailRefreshToken, setDetailRefreshToken] = useState(0);
   const [suggestionsRefreshToken, setSuggestionsRefreshToken] = useState(0);
@@ -1470,6 +1561,7 @@ function WorkspacePageContent() {
     processingIds,
     preserveMissingSelectedId: true,
   });
+  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItemHook | null>(null);
   const {
     detail,
     detailLoading,
@@ -1603,7 +1695,9 @@ function WorkspacePageContent() {
   const [deleting, setDeleting] = useState(false);
   const [singleEvaluating, setSingleEvaluating] = useState(false);
   const [bulkApproving, setBulkApproving] = useState(false);
+  const [bulkApprovingBest, setBulkApprovingBest] = useState(false);
   const [bulkEvaluating, setBulkEvaluating] = useState(false);
+  const [bulkEvaluateApproving, setBulkEvaluateApproving] = useState(false);
   const [bulkBatchTranslating, setBulkBatchTranslating] = useState(false);
   const [bulkUnapproving, setBulkUnapproving] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
@@ -1617,8 +1711,6 @@ function WorkspacePageContent() {
   const [cancellingQueue, setCancellingQueue] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
   const [saveState, setSaveState] = useState<SaveState>('idle');
-  const [streamingText, setStreamingText] = useState<string | null>(null);
-  const streamingEventSourceRef = useRef<EventSource | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
@@ -1644,8 +1736,9 @@ function WorkspacePageContent() {
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
   const selectedIdRef = useRef<string | null>(null);
+  const focusRequestKeyRef = useRef<string | null>(null);
+  const focusScopeResetKeyRef = useRef<string | null>(null);
   const detailRef = useRef<WorkspaceDetail | null>(null);
-  const restoredSelectionScopeRef = useRef<string | null>(null);
   const handledQueueCompletionRef = useRef<Set<string>>(new Set());
   const detailQueueLifecycleRef = useRef<QueueCompletionTask | null>(null);
   const listLoadingRef = useRef(false);
@@ -1674,96 +1767,120 @@ function WorkspacePageContent() {
     [refreshDetail, refreshList, refreshSuggestions]
   );
 
-  const stopStreaming = useCallback(() => {
-    if (streamingEventSourceRef.current) {
-      streamingEventSourceRef.current.close();
-      streamingEventSourceRef.current = null;
+  const workspaceFocusRequest = useMemo(() => {
+    const params = new URLSearchParams(searchParamsKey);
+    const focusTranslationId = params.get('focusTranslationId') ?? params.get('translationId');
+    const focusInstanceId = params.get('focusInstanceId') ?? params.get('instanceId');
+    const focusPack = params.get('focusPack');
+    const focusSourceScopeKind = params.get('focusSourceScopeKind');
+    const focusSourceScopeKey = params.get('focusSourceScopeKey');
+    const focusProjectId = params.get('projectId');
+    const focusFileId = params.get('fileId');
+
+    if (!focusTranslationId && !focusInstanceId) {
+      return null;
     }
-    setStreamingText(null);
-  }, []);
 
-  const startAiStream = useCallback((streamUrl: string) => {
-    stopStreaming();
-    setStreamingText('');
+    const key = [
+      focusTranslationId ?? '',
+      focusInstanceId ?? '',
+      focusPack ?? '',
+      focusSourceScopeKind ?? '',
+      focusSourceScopeKey ?? '',
+      focusProjectId ?? '',
+      focusFileId ?? '',
+    ].join('|');
 
-    const eventSource = new EventSource(streamUrl);
-    streamingEventSourceRef.current = eventSource;
-
-    eventSource.addEventListener('token', (event) => {
-      try {
-        const data = JSON.parse(event.data) as { token?: unknown };
-        if (typeof data.token === 'string') {
-          setStreamingText((prev) => (prev ?? '') + data.token);
-        }
-      } catch (err) {
-        console.error('SSE Stream parse error:', err);
-        eventSource.close();
-        streamingEventSourceRef.current = null;
-        setStreamingText(null);
-        setErrorMessage(err instanceof Error ? err.message : 'Stream failed');
-      }
-    });
-
-    eventSource.addEventListener('done', (event) => {
-      try {
-        const data = JSON.parse(event.data) as { text?: unknown; valid?: unknown };
-        const text = typeof data.text === 'string' ? data.text : '';
-        initialDraftTextRef.current = text;
-        draftSyncStateRef.current.dirty = false;
-        setDraftText(text);
-        setDraftUndoStack([]);
-        setDraftRedoStack([]);
-        lastDraftHistoryRef.current = null;
-        setStreamingText(null);
-        setSuccessMessage(
-          data.valid === false
-            ? 'AI suggestion generated and saved, but protected syntax needs review.'
-            : 'AI suggestion generated and saved.'
-        );
-        refreshSuggestions();
-        refreshDetail();
-      } catch (err) {
-        console.error('SSE Stream parse error:', err);
-        setStreamingText(null);
-        setErrorMessage(err instanceof Error ? err.message : 'Stream failed');
-      } finally {
-        eventSource.close();
-        streamingEventSourceRef.current = null;
-      }
-    });
-
-    eventSource.addEventListener('error', (event) => {
-      if (event instanceof MessageEvent && event.data) {
-        try {
-          const data = JSON.parse(event.data) as { message?: unknown };
-          setErrorMessage(typeof data.message === 'string' ? data.message : 'Stream failed.');
-        } catch {
-          setErrorMessage('Stream failed.');
-        }
-      } else {
-        setErrorMessage('Stream disconnected before completion.');
-      }
-      eventSource.close();
-      streamingEventSourceRef.current = null;
-      setStreamingText(null);
-    });
-
-  }, [refreshDetail, refreshSuggestions, stopStreaming]);
+    return {
+      key,
+      focusTranslationId,
+      focusInstanceId,
+      focusPack,
+      focusSourceScopeKind,
+      focusSourceScopeKey,
+      focusProjectId,
+      focusFileId,
+    };
+  }, [searchParamsKey]);
 
   useEffect(() => {
-    return () => {
-      if (streamingEventSourceRef.current) {
-        streamingEventSourceRef.current.close();
+    if (!workspaceFocusRequest) return;
+    if (focusRequestKeyRef.current === workspaceFocusRequest.key) return;
+    focusRequestKeyRef.current = workspaceFocusRequest.key;
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const resolveFocus = async () => {
+      const params = new URLSearchParams();
+      if (workspaceFocusRequest.focusTranslationId) {
+        params.set('focusTranslationId', workspaceFocusRequest.focusTranslationId);
+      }
+      if (workspaceFocusRequest.focusInstanceId) {
+        params.set('focusInstanceId', workspaceFocusRequest.focusInstanceId);
+      }
+      if (workspaceFocusRequest.focusPack) {
+        params.set('focusPack', workspaceFocusRequest.focusPack);
+      }
+      if (workspaceFocusRequest.focusSourceScopeKind) {
+        params.set('focusSourceScopeKind', workspaceFocusRequest.focusSourceScopeKind);
+      }
+      if (workspaceFocusRequest.focusSourceScopeKey) {
+        params.set('focusSourceScopeKey', workspaceFocusRequest.focusSourceScopeKey);
+      }
+      if (workspaceFocusRequest.focusProjectId ?? selectedProjectId) {
+        params.set('projectId', workspaceFocusRequest.focusProjectId ?? selectedProjectId ?? '');
+      }
+      if (workspaceFocusRequest.focusFileId ?? selectedFileId) {
+        params.set('fileId', workspaceFocusRequest.focusFileId ?? selectedFileId ?? '');
+      }
+
+      try {
+        const response = await fetch(`/api/workspace/focus?${params.toString()}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        const payload = (await response.json()) as WorkspaceFocusResponse;
+        if (!response.ok || !payload.success || !payload.data) {
+          throw new Error(payload.error?.message || 'Failed to resolve Workspace focus target.');
+        }
+        if (cancelled) return;
+
+        setFocusedExternalItem(payload.data.item);
+        setSelectedIds([]);
+        setAllWorkspaceSelected(false);
+        setSelectedId(payload.data.rowId);
+        setSuccessMessage(`Opened ${payload.data.item.instanceId} from AI Tasks.`);
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        if (!cancelled) {
+          setFocusedExternalItem(null);
+          setErrorMessage(error instanceof Error ? error.message : 'Failed to resolve Workspace focus target.');
+        }
+      } finally {
+        if (!cancelled) {
+          router.replace(buildWorkspaceScopedHref(pathname, searchParamsKey), { scroll: false });
+        }
       }
     };
-  }, []);
-  const selectionPersistenceScopeKey = useMemo(
-    () =>
-      selectedProjectId && selectedFileId
-        ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}`
-        : null,
-    [selectedFileId, selectedPackKeys, selectedProjectId, workspaceKind]
-  );
+
+    void resolveFocus();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [
+    pathname,
+    router,
+    searchParamsKey,
+    selectedFileId,
+    selectedProjectId,
+    setSelectedId,
+    setSelectedIds,
+    workspaceFocusRequest,
+  ]);
+
   const workspaceKindOptions = useMemo<WorkspaceScopeOption[]>(
     () => [
       {
@@ -1812,7 +1929,14 @@ function WorkspacePageContent() {
     [fileOptions]
   );
 
-  const visibleItems = items;
+  const pinnedFocusedItem = useMemo(
+    () => (focusedExternalItem && !items.some((item) => item.id === focusedExternalItem.id) ? focusedExternalItem : null),
+    [focusedExternalItem, items]
+  );
+  const visibleItems = useMemo(
+    () => (pinnedFocusedItem ? [pinnedFocusedItem, ...items] : items),
+    [items, pinnedFocusedItem]
+  );
   const processingIdSet = useMemo(() => new Set(processingIds), [processingIds]);
   const selectableVisibleItemIds = useMemo(
     () => items.filter((item) => !processingIdSet.has(item.id)).map((item) => item.id),
@@ -1831,9 +1955,9 @@ function WorkspacePageContent() {
       ? queueItemsByTranslationId.get(detail.translationId) ?? null
       : null;
   const detailQueueLabel = getQueueStatusLabel(detailQueueItem);
-  const detailAiBusy = isQueueItemBusy(detailQueueItem) || isDetailProcessing || streamingText !== null;
+  const detailAiBusy = isQueueItemBusy(detailQueueItem) || isDetailProcessing;
   const detailEvaluationBusy = isEvaluationQueueItemBusy(detailQueueItem);
-  const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem) || streamingText !== null;
+  const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem);
   const detailMutationLocked = detailAiBusy;
   const evaluateOptionsLabel =
     evaluatingSuggestionId === -1
@@ -1844,8 +1968,6 @@ function WorkspacePageContent() {
   const generateAiLabel =
     singleEvaluating
       ? 'Starting...'
-      : streamingText !== null
-        ? 'Generating...'
       : detailGenerationBusy
         ? detailQueueLabel ?? 'Generating...'
         : detailEvaluationBusy
@@ -1892,7 +2014,7 @@ function WorkspacePageContent() {
       nextSelection: DraftSelectionRange | null,
       reason: DraftHistoryEntry['reason']
     ) => {
-      const currentText = streamingText !== null ? streamingText : draftText;
+      const currentText = draftText;
       if (nextText === currentText) return;
 
       const now = Date.now();
@@ -1941,7 +2063,7 @@ function WorkspacePageContent() {
       setDraftText(nextText);
       setSaveState('idle');
     },
-    [draftText, streamingText]
+    [draftText]
   );
   const restoreDraftSelection = useCallback((selection: DraftSelectionRange) => {
     draftSelectionRef.current = selection;
@@ -1951,7 +2073,7 @@ function WorkspacePageContent() {
     });
   }, []);
   const handleDraftUndo = useCallback(() => {
-    if (streamingText !== null || detailMutationLocked) return;
+    if (detailMutationLocked) return;
     const entry = draftUndoStackRef.current.at(-1);
     if (!entry) return;
 
@@ -1962,9 +2084,9 @@ function WorkspacePageContent() {
     setSaveState('idle');
     lastDraftHistoryRef.current = null;
     restoreDraftSelection(entry.previousSelection);
-  }, [detailMutationLocked, restoreDraftSelection, streamingText]);
+  }, [detailMutationLocked, restoreDraftSelection]);
   const handleDraftRedo = useCallback(() => {
-    if (streamingText !== null || detailMutationLocked) return;
+    if (detailMutationLocked) return;
     const entry = draftRedoStackRef.current.at(-1);
     if (!entry) return;
 
@@ -1975,14 +2097,14 @@ function WorkspacePageContent() {
     setSaveState('idle');
     lastDraftHistoryRef.current = null;
     restoreDraftSelection(entry.nextSelection);
-  }, [detailMutationLocked, restoreDraftSelection, streamingText]);
+  }, [detailMutationLocked, restoreDraftSelection]);
   const handleResetDraftToInitial = useCallback(() => {
-    if (streamingText !== null || detailMutationLocked) return;
+    if (detailMutationLocked) return;
     loadDraftBaseline(initialDraftTextRef.current, { focus: true });
-  }, [detailMutationLocked, loadDraftBaseline, streamingText]);
+  }, [detailMutationLocked, loadDraftBaseline]);
   const insertIntoDraft = useCallback(
     (value: string) => {
-      if (!value || streamingText !== null || detailMutationLocked) return;
+      if (!value || detailMutationLocked) return;
       const currentText = draftText;
       const selection = draftSelectionRef.current;
       const start = Math.max(0, Math.min(selection?.start ?? currentText.length, currentText.length));
@@ -1998,12 +2120,19 @@ function WorkspacePageContent() {
         draftTextareaRef.current?.setSelectionRange(nextCaret, nextCaret);
       });
     },
-    [detailMutationLocked, draftText, setDraftTextWithHistory, streamingText]
+    [detailMutationLocked, draftText, setDraftTextWithHistory]
   );
   const selectedEvaluableIds = useMemo(
     () =>
       selectedRows
         .filter((item) => item.translationId !== null && !processingIdSet.has(item.id) && item.status !== 'approved')
+        .map((item) => item.translationId as number),
+    [processingIdSet, selectedRows]
+  );
+  const selectedReevaluationApprovalIds = useMemo(
+    () =>
+      selectedRows
+        .filter((item) => item.translationId !== null && !processingIdSet.has(item.id))
         .map((item) => item.translationId as number),
     [processingIdSet, selectedRows]
   );
@@ -2044,7 +2173,7 @@ function WorkspacePageContent() {
   const canUndo = historyStack.length > 0;
   const canRedo = futureStack.length > 0;
   const canResetDraftToInitial =
-    streamingText === null && !detailMutationLocked && draftText !== initialDraftTextRef.current;
+    !detailMutationLocked && draftText !== initialDraftTextRef.current;
   const replaceScopeRows = useMemo(() => {
     const selectedVisibleRows = items.filter((item) => selectedIdSet.has(item.id));
     return selectedVisibleRows.length > 0
@@ -2132,55 +2261,34 @@ function WorkspacePageContent() {
   }, [selectedId]);
 
   useEffect(() => {
-    if (!selectionPersistenceScopeKey || restoredSelectionScopeRef.current === selectionPersistenceScopeKey) {
+    const resetKey = [
+      scopeKey ?? 'no-scope',
+      workspacePage,
+      workspacePageSize,
+      statusFilter,
+      sourceFilter,
+      aiScoreFilter,
+      contentFilter,
+      deferredSearchQuery.trim(),
+    ].join(':');
+    if (focusScopeResetKeyRef.current === null) {
+      focusScopeResetKeyRef.current = resetKey;
       return;
     }
-
-    restoredSelectionScopeRef.current = selectionPersistenceScopeKey;
-    let restoredId: string | null = null;
-
-    try {
-      const raw = window.sessionStorage.getItem(WORKSPACE_SELECTION_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          selectedId?: unknown;
-          scopeKey?: unknown;
-          timestamp?: unknown;
-        };
-        if (
-          typeof parsed.selectedId === 'string' &&
-          parsed.scopeKey === selectionPersistenceScopeKey &&
-          typeof parsed.timestamp === 'number' &&
-          Date.now() - parsed.timestamp <= WORKSPACE_SELECTION_TTL_MS
-        ) {
-          restoredId = parsed.selectedId;
-        }
-      }
-    } catch {
-      // Session restore is a convenience feature; invalid storage should not affect Workspace.
+    if (focusScopeResetKeyRef.current !== resetKey) {
+      focusScopeResetKeyRef.current = resetKey;
+      setFocusedExternalItem(null);
     }
-
-    setSelectedId(restoredId);
-  }, [selectionPersistenceScopeKey, setSelectedId]);
-
-  useEffect(() => {
-    if (!selectionPersistenceScopeKey || !selectedId) {
-      return;
-    }
-
-    try {
-      window.sessionStorage.setItem(
-        WORKSPACE_SELECTION_STORAGE_KEY,
-        JSON.stringify({
-          scopeKey: selectionPersistenceScopeKey,
-          selectedId,
-          timestamp: Date.now(),
-        })
-      );
-    } catch {
-      // Storage can be unavailable in private modes; keep the editor functional.
-    }
-  }, [selectionPersistenceScopeKey, selectedId]);
+  }, [
+    aiScoreFilter,
+    contentFilter,
+    deferredSearchQuery,
+    scopeKey,
+    sourceFilter,
+    statusFilter,
+    workspacePage,
+    workspacePageSize,
+  ]);
 
   useEffect(() => {
     if (listState.kind !== 'ready' && listState.kind !== 'empty') {
@@ -2188,16 +2296,16 @@ function WorkspacePageContent() {
     }
 
     if (items.length === 0) {
-      if (listState.kind === 'empty') {
+      if (listState.kind === 'empty' && selectedId !== focusedExternalItem?.id) {
         setSelectedId(null);
       }
       return;
     }
 
-    if (!selectedId || !items.some((item) => item.id === selectedId)) {
+    if (!selectedId || (!items.some((item) => item.id === selectedId) && selectedId !== focusedExternalItem?.id)) {
       setSelectedId(items[0].id);
     }
-  }, [items, listState.kind, selectedId, setSelectedId]);
+  }, [focusedExternalItem?.id, items, listState.kind, selectedId, setSelectedId]);
 
   useEffect(() => {
     detailRef.current = detail as WorkspaceDetail | null;
@@ -2765,6 +2873,14 @@ function WorkspacePageContent() {
     clearSelectionState();
   }, [clearSelectionState]);
 
+  const applyFilterPreset = useCallback((preset: typeof workspaceFilterPresets[number]) => {
+    clearSelection();
+    setStatusFilter(preset.status);
+    setSourceFilter(preset.source);
+    setAiScoreFilter(preset.aiScore);
+    setContentFilter(preset.content);
+  }, [clearSelection, setAiScoreFilter, setContentFilter, setSourceFilter, setStatusFilter]);
+
   const goToWorkspacePage = useCallback(
     (nextPage: number) => {
       const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
@@ -2906,7 +3022,10 @@ function WorkspacePageContent() {
     }
   };
 
-  const queueEvaluationJobs = async (translationIds: number[]) => {
+  const queueEvaluationJobs = async (
+    translationIds: number[],
+    options: { autoApprove?: boolean; forceApprove?: boolean } = {}
+  ) => {
     const trackedIds = [...new Set(translationIds)];
     const trackedRowIds = trackedIds.map((id) => `target:${id}`);
     const queueableIds = trackedIds.filter((id) => !processingIdSet.has(`target:${id}`));
@@ -2923,7 +3042,11 @@ function WorkspacePageContent() {
           'Content-Type': 'application/json',
           'x-editor-id': EDITOR_ID,
         },
-        body: JSON.stringify({ translationIds: queueableIds }),
+        body: JSON.stringify({
+          translationIds: queueableIds,
+          autoApprove: options.autoApprove === true,
+          forceApprove: options.forceApprove === true,
+        }),
       });
 
       const payload = await readJsonResponse<WorkspaceEvaluateResponse>(response, '/api/workspace/evaluate');
@@ -3174,7 +3297,9 @@ function WorkspacePageContent() {
         );
       }
 
-      const scorePercent = Math.round(Math.max(0, Math.min(100, payload.data.scorePercent ?? payload.data.score * 10)));
+      const scorePercent = Math.round(
+        Math.max(0, Math.min(100, payload.data.absoluteScore ?? payload.data.scorePercent ?? payload.data.score * 10))
+      );
       setSuccessMessage(`AI Evaluation Score: ${scorePercent}/100. ${payload.data.reasoning}`);
     } catch (err) {
       console.error(err);
@@ -3256,7 +3381,9 @@ function WorkspacePageContent() {
     }
   };
 
-  const handleEvaluateActiveOptions = async () => {
+  const handleEvaluateActiveOptions = async (
+    options: { autoApprove?: boolean; forceApprove?: boolean } = {}
+  ) => {
     if (!detail || !selectedId || evaluatingSuggestionId !== null || detailMutationLocked) return;
 
     setEvaluatingSuggestionId(-1);
@@ -3276,13 +3403,13 @@ function WorkspacePageContent() {
         return;
       }
 
-      const result = await queueEvaluationJobs([translationId]);
+      const result = await queueEvaluationJobs([translationId], options);
       if ((result.clearedEvaluationCount ?? 0) > 0) {
         refreshSuggestions();
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Queued AI evaluation for ${result.eligibleCount} option set${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
+          ? `${options.autoApprove ? 'Queued AI evaluation + approval' : 'Queued AI evaluation'} for ${result.eligibleCount} option set${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
           : result.clearedEvaluationCount
             ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'}, but no new AI evaluation job was queued.`
             : 'No new AI evaluation jobs were queued for this row.'
@@ -3294,8 +3421,8 @@ function WorkspacePageContent() {
     }
   };
 
-  const handleApproveSuggestion = async (optionOrId: WorkspaceSuggestion | number) => {
-    if (!detail || !selectedId || approvingSuggestionId !== null || detailMutationLocked) return;
+  const handleApproveSuggestion = async (optionOrId: WorkspaceSuggestion | number): Promise<boolean> => {
+    if (!detail || !selectedId || approvingSuggestionId !== null || detailMutationLocked) return false;
 
     const requestedOption =
       typeof optionOrId === 'number'
@@ -3350,8 +3477,10 @@ function WorkspacePageContent() {
 
       applyWorkspaceRowSnapshot(payload.data.workspaceRow);
       setSuccessMessage('Suggestion approved and indexed for semantic memory.');
+      return true;
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to approve suggestion');
+      return false;
     } finally {
       setApprovingSuggestionId(null);
     }
@@ -3557,7 +3686,15 @@ function WorkspacePageContent() {
 
   const handleRunAiEvaluation = async () => {
     if (allWorkspaceSelected) {
-      setErrorMessage('Select-all across workspace currently supports bulk delete only.');
+      const estimatedChunks = Math.max(1, Math.ceil(totalItems / 10));
+      setConfirmDialog({
+        action: 'bulk-ai',
+        operation: 'evaluate',
+        title: 'Queue bulk AI evaluation?',
+        description: `This will evaluate all ${totalItems} rows matching the current Workspace filters in the background, split into about ${estimatedChunks} chunk${estimatedChunks === 1 ? '' : 's'}. Existing active, waiting, or delayed AI rows will be skipped by the worker.`,
+        confirmLabel: 'Queue Bulk Evaluate',
+        tone: 'warning',
+      });
       return;
     }
 
@@ -3591,7 +3728,134 @@ function WorkspacePageContent() {
     }
   };
 
+  const handleRunAiEvaluationAndApprove = async () => {
+    if (allWorkspaceSelected) {
+      const estimatedChunks = Math.max(1, Math.ceil(totalItems / 10));
+      setConfirmDialog({
+        action: 'bulk-ai',
+        operation: 'evaluate_approve',
+        title: 'Queue bulk evaluation + approval?',
+        description: `This will re-evaluate all ${totalItems} rows matching the current Workspace filters, including approved rows, then approve only options that pass the current quality gates. Work will run in the background across about ${estimatedChunks} chunk${estimatedChunks === 1 ? '' : 's'}.`,
+        confirmLabel: 'Queue Eval + Approve',
+        tone: 'warning',
+      });
+      return;
+    }
+
+    if (selectedIds.length === 0 || bulkEvaluateApproving) return;
+    if (selectedReevaluationApprovalIds.length === 0) {
+      setErrorMessage('Select at least one non-processing row to run AI evaluation + approval.');
+      return;
+    }
+
+    setBulkEvaluateApproving(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const result = await queueEvaluationJobs(selectedReevaluationApprovalIds, {
+        autoApprove: true,
+        forceApprove: true,
+      });
+      clearSelection();
+      if ((result.clearedEvaluationCount ?? 0) > 0) {
+        refreshSuggestions();
+      }
+      setSuccessMessage(
+        result.queuedCount > 0
+          ? `Queued ${result.queuedCount} AI evaluation + approval job${result.queuedCount === 1 ? '' : 's'} out of ${result.eligibleCount} eligible selection${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
+          : result.clearedEvaluationCount
+            ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'}, but no new AI evaluation + approval jobs were queued.`
+            : 'No new AI evaluation + approval jobs were queued for the selected rows.'
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue AI evaluation + approval jobs');
+    } finally {
+      setBulkEvaluateApproving(false);
+    }
+  };
+
+  const buildWorkspaceBulkSelection = useCallback(() => ({
+    mode: 'filter' as const,
+    filters: {
+      projectId: selectedProjectId ?? undefined,
+      fileId: selectedFileId ?? undefined,
+      packs: workspaceKind === 'vanilla' ? selectedPackKeys : undefined,
+      status: statusFilter !== 'all' ? statusFilter : undefined,
+      sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
+      aiScore: aiScoreFilter !== 'all' ? aiScoreFilter : undefined,
+      content: contentFilter !== 'all' ? contentFilter : undefined,
+      search: deferredSearchQuery.trim() || undefined,
+    },
+  }), [
+    aiScoreFilter,
+    contentFilter,
+    deferredSearchQuery,
+    selectedFileId,
+    selectedPackKeys,
+    selectedProjectId,
+    sourceFilter,
+    statusFilter,
+    workspaceKind,
+  ]);
+
+  const queueEvaluationFilterScope = async (
+    options: { autoApprove?: boolean; forceApprove?: boolean } = {}
+  ) => {
+    const response = await fetch('/api/workspace/evaluate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-editor-id': EDITOR_ID,
+      },
+      body: JSON.stringify({
+        selection: buildWorkspaceBulkSelection(),
+        autoApprove: options.autoApprove === true,
+        forceApprove: options.forceApprove === true,
+      }),
+    });
+    const payload = await readJsonResponse<WorkspaceEvaluateResponse>(response, '/api/workspace/evaluate');
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(getErrorMessageFromPayload(payload, 'Failed to queue bulk AI evaluation'));
+    }
+    return payload.data;
+  };
+
+  const queueBatchTranslateFilterScope = async () => {
+    const response = await fetch('/api/workspace/batch-translate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-editor-id': EDITOR_ID,
+      },
+      body: JSON.stringify({
+        selection: buildWorkspaceBulkSelection(),
+      }),
+    });
+    const payload = await readJsonResponse<WorkspaceBatchTranslateResponse>(
+      response,
+      '/api/workspace/batch-translate'
+    );
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(getErrorMessageFromPayload(payload, 'Failed to queue bulk batch AI translation'));
+    }
+    return payload.data;
+  };
+
   const handleBatchAiTranslate = async () => {
+    if (allWorkspaceSelected) {
+      const estimatedChunks = Math.max(1, Math.ceil(totalItems / 20));
+      setConfirmDialog({
+        action: 'bulk-ai',
+        operation: 'batch_translate',
+        title: 'Queue bulk AI translation?',
+        description: `This will translate all ${totalItems} rows matching the current Workspace filters in the background, split into about ${estimatedChunks} chunk${estimatedChunks === 1 ? '' : 's'}. Existing active, waiting, or delayed AI rows will be skipped by the worker.`,
+        confirmLabel: 'Queue Batch AI Translate',
+        tone: 'warning',
+      });
+      return;
+    }
+
     if (selectedIds.length === 0 || bulkBatchTranslating) return;
     if (selectedBatchTranslatableIds.length === 0) {
       setErrorMessage('Selected rows are currently processing and cannot be queued again yet.');
@@ -3639,7 +3903,7 @@ function WorkspacePageContent() {
             'Content-Type': 'application/json',
             'x-editor-id': EDITOR_ID,
           },
-          body: JSON.stringify({ mode: 'stream' }),
+          body: JSON.stringify({}),
         }
       );
       const payload = await readJsonResponse<WorkspaceSuggestionCreateResponse>(
@@ -3693,9 +3957,6 @@ function WorkspacePageContent() {
       );
       trackTranslationIds([translationId]);
       resumeQueuePolling();
-      if (payload.data.stream && payload.data.streamUrl) {
-        startAiStream(payload.data.streamUrl);
-      }
 
       setSuccessMessage(
         payload.data.created
@@ -3755,6 +4016,54 @@ function WorkspacePageContent() {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve translations');
     } finally {
       setBulkApproving(false);
+    }
+  };
+
+  const handleBulkApproveBest = async () => {
+    if (allWorkspaceSelected) {
+      setErrorMessage('Select-all across workspace currently supports queued AI work and bulk delete only.');
+      return;
+    }
+
+    if (selectedIds.length === 0 || bulkApprovingBest) return;
+    if (selectedApprovableIds.length === 0) {
+      setErrorMessage('Select at least one non-approved, non-processing row with evaluated options.');
+      return;
+    }
+
+    setBulkApprovingBest(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const response = await fetch('/api/workspace/strings/bulk-approve-best', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-editor-id': EDITOR_ID,
+        },
+        body: JSON.stringify({ ids: selectedApprovableIds }),
+      });
+
+      const payload = await readJsonResponse<WorkspaceBulkApproveResponse>(
+        response,
+        '/api/workspace/strings/bulk-approve-best'
+      );
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessageFromPayload(payload, 'Failed to bulk approve best options'));
+      }
+
+      clearSelection();
+      refreshWorkspaceData({ list: true, detail: true, suggestions: true });
+      setSuccessMessage(
+        payload.data.skippedCount > 0
+          ? `Approved ${payload.data.approvedCount} best options. ${payload.data.skippedCount} skipped.`
+          : `Approved ${payload.data.approvedCount} best options successfully.`
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve best options');
+    } finally {
+      setBulkApprovingBest(false);
     }
   };
 
@@ -4056,6 +4365,49 @@ function WorkspacePageContent() {
       return;
     }
 
+    if (confirmDialog.action === 'bulk-ai') {
+      const operation = confirmDialog.operation;
+      if (operation === 'batch_translate') {
+        setBulkBatchTranslating(true);
+      } else if (operation === 'evaluate_approve') {
+        setBulkEvaluateApproving(true);
+      } else {
+        setBulkEvaluating(true);
+      }
+
+      try {
+        if (operation === 'batch_translate') {
+          const result = await queueBatchTranslateFilterScope();
+          clearSelection();
+          setSuccessMessage(
+            result.bulkJobId
+              ? `Queued bulk batch AI translation for ${totalItems} matching rows. Track job ${result.bulkJobId} in AI Tasks.`
+              : 'Queued bulk batch AI translation. Open AI Tasks to monitor progress.'
+          );
+        } else {
+          const result = await queueEvaluationFilterScope({
+            autoApprove: operation === 'evaluate_approve',
+            forceApprove: operation === 'evaluate_approve',
+          });
+          clearSelection();
+          setSuccessMessage(
+            result.bulkJobId
+              ? `Queued bulk ${operation === 'evaluate_approve' ? 'evaluation + approval' : 'AI evaluation'} for ${totalItems} matching rows. Track job ${result.bulkJobId} in AI Tasks.`
+              : `Queued bulk ${operation === 'evaluate_approve' ? 'evaluation + approval' : 'AI evaluation'}. Open AI Tasks to monitor progress.`
+          );
+        }
+        resumeQueuePolling();
+        setConfirmDialog(null);
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'Failed to queue bulk AI work');
+      } finally {
+        setBulkBatchTranslating(false);
+        setBulkEvaluateApproving(false);
+        setBulkEvaluating(false);
+      }
+      return;
+    }
+
     if (confirmDialog.action === 'bulk-delete') {
       setBulkDeleting(true);
 
@@ -4115,6 +4467,33 @@ function WorkspacePageContent() {
   const handleBulkApproveRef = useRef(handleBulkApprove);
   handleApproveSuggestionRef.current = handleApproveSuggestion;
   handleBulkApproveRef.current = handleBulkApprove;
+
+  const selectNextWorkspaceRow = useCallback(() => {
+    const currentSelectedId = selectedIdRef.current;
+    const safeItems = itemsRef.current;
+    if (!currentSelectedId || safeItems.length === 0) return;
+    const currentIndex = safeItems.findIndex((item) => item.id === currentSelectedId);
+    if (currentIndex >= 0 && currentIndex < safeItems.length - 1) {
+      setSelectedId(safeItems[currentIndex + 1].id);
+    }
+  }, [setSelectedId]);
+
+  const handleApproveRecommendedAndAdvance = useCallback(async () => {
+    const safeSuggestions = suggestionsRef.current;
+    const recommended = safeSuggestions.find(isSafeRecommendedWorkspaceOption);
+    if (!recommended) {
+      setErrorMessage('No safe recommended/best option is available for Ctrl+Enter. Run Evaluate or resolve blocking warnings first.');
+      return;
+    }
+
+    const approved = await handleApproveSuggestionRef.current(recommended);
+    if (approved) {
+      selectNextWorkspaceRow();
+    }
+  }, [selectNextWorkspaceRow]);
+
+  const handleApproveRecommendedAndAdvanceRef = useRef(handleApproveRecommendedAndAdvance);
+  handleApproveRecommendedAndAdvanceRef.current = handleApproveRecommendedAndAdvance;
 
   const handleCopyInstanceId = useCallback(async (instanceId: string) => {
     try {
@@ -4233,6 +4612,12 @@ function WorkspacePageContent() {
         return;
       }
 
+      if (key === 'enter') {
+        event.preventDefault();
+        void handleApproveRecommendedAndAdvanceRef.current();
+        return;
+      }
+
       if (key === 'h' || key === 'f') {
         event.preventDefault();
         openFindReplaceModal();
@@ -4293,7 +4678,7 @@ function WorkspacePageContent() {
   const editingOptionIsApproved = isWorkspaceOptionApproved(detail, editingOption);
   const activeErrorMessage = errorMessage ?? optionsError ?? listError;
   const showBulkBar = selectedCount > 0;
-  const workspaceScreenState = useWorkspaceScreenState({
+  const baseWorkspaceScreenState = useWorkspaceScreenState({
     optionsLoading,
     optionsError,
     listError,
@@ -4305,6 +4690,13 @@ function WorkspacePageContent() {
     emptyReason,
     hasLoadedWorkspace: hasLoadedList,
   });
+  const workspaceScreenState =
+    focusedExternalItem &&
+    (baseWorkspaceScreenState === 'empty_filtered' ||
+      baseWorkspaceScreenState === 'empty_unsynced' ||
+      baseWorkspaceScreenState === 'empty_truly_empty')
+      ? 'ready'
+      : baseWorkspaceScreenState;
   const showWorkspaceEmpty =
     workspaceScreenState === 'empty_filtered' ||
     workspaceScreenState === 'empty_unsynced' ||
@@ -4617,11 +5009,12 @@ function WorkspacePageContent() {
             (confirmDialog?.action === 'delete-suggestion' && deletingSuggestionId !== null) ||
             (confirmDialog?.action === 'delete-translation' && deleting) ||
             (confirmDialog?.action === 'cancel-remaining' && cancellingQueue) ||
-            (confirmDialog?.action === 'bulk-delete' && bulkDeleting)
+            (confirmDialog?.action === 'bulk-delete' && bulkDeleting) ||
+            (confirmDialog?.action === 'bulk-ai' && (bulkEvaluating || bulkEvaluateApproving || bulkBatchTranslating))
           )}
           tone={confirmDialog?.tone}
           onCancel={() => {
-            if (!deletingSuggestionId && !deleting && !cancellingQueue && !bulkDeleting) {
+            if (!deletingSuggestionId && !deleting && !cancellingQueue && !bulkDeleting && !bulkEvaluating && !bulkEvaluateApproving && !bulkBatchTranslating) {
               setConfirmDialog(null);
             }
           }}
@@ -4771,7 +5164,11 @@ function WorkspacePageContent() {
                       onClick: () => {
                         setAllWorkspaceSelected(false);
                         setSelectedIds([]);
-                        clearFilters();
+                        if (isVanillaWithNoSelectedPacks) {
+                          setSelectedPackKeys(fileOptions.map((file) => file.sourceScopeKey));
+                        } else {
+                          clearFilters();
+                        }
                       },
                       icon: <X className="h-4 w-4" />,
                     },
@@ -4877,6 +5274,30 @@ function WorkspacePageContent() {
                     </select>
                   </label>
                 </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {workspaceFilterPresets.map((preset) => {
+                    const active =
+                      statusFilter === preset.status &&
+                      sourceFilter === preset.source &&
+                      aiScoreFilter === preset.aiScore &&
+                      contentFilter === preset.content;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyFilterPreset(preset)}
+                        className={cn(
+                          'rounded-lg border px-2.5 py-1.5 text-[11px] font-black uppercase tracking-[0.12em] transition',
+                          active
+                            ? 'border-blue-400 bg-blue-500 text-white'
+                            : 'border-border bg-background text-muted-foreground hover:border-blue-300 hover:text-foreground'
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="search"
@@ -4889,6 +5310,9 @@ function WorkspacePageContent() {
                     placeholder="Search key, Source Text, or Vietnamese target across selected packs..."
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-blue-500/50 focus:outline-none"
                   />
+                </div>
+                <div className="rounded-lg border border-border bg-background/70 px-3 py-2 text-[11px] font-semibold leading-4 text-muted-foreground">
+                  Shortcuts: Tab/Shift+Tab moves rows, Enter approves the top visible safe option, Ctrl+Enter approves the recommended/best safe option and moves next.
                 </div>
                 {canSelectAcrossWorkspace ? (
                   <div className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-950 shadow-sm">
@@ -4910,13 +5334,13 @@ function WorkspacePageContent() {
               </div>
             </div>
 
-            <div className="order-3 min-h-0 flex-1 overflow-y-auto px-3 py-3 select-none">
+            <div className="workspace-list-scrollbar order-3 min-h-0 flex-1 overflow-y-auto py-3 pr-4 pl-3 select-none">
               {initialListLoading ? (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Loading strings...
                 </div>
-              ) : items.length === 0 ? (
+              ) : visibleItems.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
                   <FileText className="h-8 w-8 text-muted-foreground" />
                   No strings match the current file/status filter.
@@ -4960,7 +5384,7 @@ function WorkspacePageContent() {
                           transition={{ duration: 0.22, ease: 'easeOut' }}
                           className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground whitespace-nowrap"
                         >
-                          {allWorkspaceSelected ? `All ${selectedCount} selected` : `${selectedCount} selected`}
+                          {allWorkspaceSelected ? `All ${selectedCount} matching rows selected` : `${selectedCount} selected`}
                         </motion.div>
                         <motion.div
                           className="flex flex-wrap items-center justify-end gap-2"
@@ -4978,6 +5402,17 @@ function WorkspacePageContent() {
                             <X className="h-4 w-4" />
                             Clear Selection
                           </button>
+                          <motion.button
+                            layout
+	                            type="button"
+	                            onClick={() => void handleBulkApproveBest()}
+	                            disabled={allWorkspaceSelected || bulkApprovingBest || selectedApprovableIds.length === 0}
+	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+	                            title="Approve the best evaluated/recommended option for selected rows. Unsafe or stale options are skipped server-side."
+	                          >
+                            {bulkApprovingBest ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                            <span>{bulkApprovingBest ? 'Approving...' : 'Approve Best'}</span>
+                          </motion.button>
                           <motion.button
                             layout
 	                            type="button"
@@ -5006,7 +5441,7 @@ function WorkspacePageContent() {
                             layout
 		                            type="button"
 		                            onClick={() => void handleRunAiEvaluation()}
-		                            disabled={allWorkspaceSelected || bulkEvaluating || selectedEvaluableIds.length === 0}
+		                            disabled={bulkEvaluating || (!allWorkspaceSelected && selectedEvaluableIds.length === 0)}
 		                            className={cn(compactActionButtonBase, actionButtonVariants.secondary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
 		                            title="Run AI Evaluation"
 		                          >
@@ -5016,8 +5451,19 @@ function WorkspacePageContent() {
                           <motion.button
                             layout
 		                            type="button"
+		                            onClick={() => void handleRunAiEvaluationAndApprove()}
+		                            disabled={bulkEvaluateApproving || (!allWorkspaceSelected && selectedReevaluationApprovalIds.length === 0)}
+		                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+		                            title="Re-evaluate selected rows and approve the best safe option, including rows that are already approved"
+		                          >
+                            {bulkEvaluateApproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                            <span>{bulkEvaluateApproving ? 'Queueing...' : 'Eval + Approve'}</span>
+                          </motion.button>
+                          <motion.button
+                            layout
+		                            type="button"
 		                            onClick={() => void handleBatchAiTranslate()}
-		                            disabled={allWorkspaceSelected || bulkBatchTranslating || selectedBatchTranslatableIds.length === 0}
+		                            disabled={bulkBatchTranslating || (!allWorkspaceSelected && selectedBatchTranslatableIds.length === 0)}
 		                            className={cn(compactActionButtonBase, actionButtonVariants.ai, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
 		                            title="Batch AI Translate"
 		                          >
@@ -5157,7 +5603,7 @@ function WorkspacePageContent() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-5">
+            <div className="workspace-editor-scrollbar flex-1 overflow-y-auto px-5 pt-0 pb-5">
               {detailLoading ? (
                 <div className="space-y-4" aria-live="polite" aria-busy="true">
                   <div className="rounded-2xl border border-border bg-card p-4">
@@ -5365,12 +5811,7 @@ function WorkspacePageContent() {
                       >
                         {getDisplayStatusMeta(detail.displayStatus).label}
                       </span>
-                      {streamingText !== null && detailQueueItem?.taskKind === 'generation' ? (
-                        <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Generating...
-                        </span>
-                      ) : detailQueueItem?.state === 'queued' ? (
+                      {detailQueueItem?.state === 'queued' ? (
                         <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-800">
                           <Clock3 className="h-3.5 w-3.5" />
                           {detailQueueLabel ?? 'Queued'}
@@ -5434,6 +5875,16 @@ function WorkspacePageContent() {
 	                  >
                     {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                     {evaluatingSuggestionId === -1 ? 'Queueing...' : evaluateOptionsLabel}
+                  </button>
+                  <button
+	                    type="button"
+	                    onClick={() => void handleEvaluateActiveOptions({ autoApprove: true, forceApprove: true })}
+	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
+	                    className={cn(actionButtonBase, actionButtonVariants.primary)}
+	                    title="Re-evaluate options and approve the best safe result, replacing the current approval if needed"
+	                  >
+                    {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                    {evaluatingSuggestionId === -1 ? 'Queueing...' : 'Eval + Approve'}
                   </button>
                   <button
 	                    type="button"
@@ -5507,7 +5958,7 @@ function WorkspacePageContent() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-5">
+            <div className="workspace-editor-scrollbar flex-1 overflow-y-auto px-5 pt-0 pb-5">
               {!detail ? (
                 <div className="flex h-full flex-col items-center justify-center text-center select-none">
                   <div className="space-y-6">
@@ -5590,7 +6041,7 @@ function WorkspacePageContent() {
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-3 max-h-40 overflow-y-auto rounded-xl border border-border bg-card/40 px-4 py-3">
+                      <div className="workspace-soft-scrollbar mt-3 max-h-40 overflow-y-auto rounded-xl border border-border bg-card/40 px-4 py-3">
                         <div className="whitespace-pre-wrap text-[1rem] font-semibold leading-7 text-foreground">
                           {renderSourceText(detail.sourceText ?? '', activeGlossaryMatches, insertIntoDraft)}
                         </div>
@@ -5656,7 +6107,7 @@ function WorkspacePageContent() {
                         <button
                           type="button"
                           onClick={handleDraftUndo}
-                          disabled={detailMutationLocked || streamingText !== null || draftUndoStack.length === 0}
+                          disabled={detailMutationLocked || draftUndoStack.length === 0}
                           className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                           title="Undo draft edit (Ctrl+Z)"
                           aria-label="Undo draft edit"
@@ -5666,7 +6117,7 @@ function WorkspacePageContent() {
                         <button
                           type="button"
                           onClick={handleDraftRedo}
-                          disabled={detailMutationLocked || streamingText !== null || draftRedoStack.length === 0}
+                          disabled={detailMutationLocked || draftRedoStack.length === 0}
                           className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                           title="Redo draft edit (Ctrl+Y or Ctrl+Shift+Z)"
                           aria-label="Redo draft edit"
@@ -5709,9 +6160,8 @@ function WorkspacePageContent() {
                     <div className="mt-3">
                       <textarea
                         ref={draftTextareaRef}
-                        value={streamingText !== null ? streamingText : draftText}
+                        value={draftText}
                         onChange={(event) => {
-                          if (streamingText !== null) return;
                           const selection = {
                             start: event.currentTarget.selectionStart,
                             end: event.currentTarget.selectionEnd,
@@ -5730,7 +6180,7 @@ function WorkspacePageContent() {
                         onSelect={(event) => rememberDraftSelection(event.currentTarget)}
                         spellCheck={false}
                         disabled={savingSuggestion || detailMutationLocked}
-                        placeholder={streamingText !== null ? 'AI is generating...' : 'Draft a new translation suggestion here...'}
+                        placeholder="Draft a new translation suggestion here..."
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
                     </div>
@@ -5810,7 +6260,7 @@ function WorkspacePageContent() {
                                       <button
                                         type="button"
                                         onClick={() => insertIntoDraft(entry.vietnameseTerm ?? '')}
-                                        disabled={detailMutationLocked || streamingText !== null}
+                                        disabled={detailMutationLocked}
                                         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-40"
                                         aria-label={`Insert glossary term ${entry.englishTerm ?? ''}`}
                                         title={`Insert ${entry.vietnameseTerm ?? ''} into Drafting Area`}
@@ -6290,10 +6740,13 @@ function WorkspacePageContent() {
                                   </button>
                                 </div>
                               </div>
-	                              <div className="mt-3 whitespace-pre-wrap text-sm text-foreground">
+	                              <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-foreground">
 	                                {isProcessingOption
 	                                  ? 'AI suggestion is queued or generating. You can continue editing other rows while this finishes.'
-	                                  : suggestion.suggestedText ?? ''}
+	                                  : renderSourceText(suggestion.suggestedText ?? '', activeGlossaryMatches, insertIntoDraft, {
+                                      glossarySide: 'target',
+                                      keyPrefix: `vietnamese-option-${workspaceOptionKey}`,
+                                    })}
 	                              </div>
 	                              {scorePercent !== null && suggestion.scoreReasoning ? (
 	                                <div className="mt-3 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs leading-relaxed text-muted-foreground">

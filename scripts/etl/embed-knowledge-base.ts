@@ -32,14 +32,18 @@ async function main() {
   const { db } = await import('../../db');
   const { gameKnowledgeBase } = await import('../../db/schema');
   const { embedTextWithOllama, embedBatchWithOllama } = await import('../../services/context.service');
-  const { isNull, count, eq, asc } = await import('drizzle-orm');
+  const { buildGameKnowledgeEmbeddingText } = await import('../../lib/context-provider/wiki');
+  const { and, isNull, count, eq, asc } = await import('drizzle-orm');
   const { env } = await import('../../lib/env');
 
   // Count pending
   const [{ total: totalPending }] = await db
     .select({ total: count() })
     .from(gameKnowledgeBase)
-    .where(isNull(gameKnowledgeBase.embedding));
+    .where(and(
+      isNull(gameKnowledgeBase.embedding),
+      eq(gameKnowledgeBase.knowledgeLifecycle, 'active')
+    ));
 
   console.log(`  Pending embeddings: ${totalPending}`);
   const target = limit > 0 ? Math.min(limit, totalPending) : totalPending;
@@ -63,16 +67,31 @@ async function main() {
         title: gameKnowledgeBase.title,
         summary: gameKnowledgeBase.summary,
         sourceType: gameKnowledgeBase.sourceType,
+        tuningType: gameKnowledgeBase.tuningType,
+        contextKind: gameKnowledgeBase.contextKind,
+        contextTags: gameKnowledgeBase.contextTags,
+        wikiCategories: gameKnowledgeBase.wikiCategories,
       })
       .from(gameKnowledgeBase)
-      .where(isNull(gameKnowledgeBase.embedding))
+      .where(and(
+        isNull(gameKnowledgeBase.embedding),
+        eq(gameKnowledgeBase.knowledgeLifecycle, 'active')
+      ))
       .orderBy(asc(gameKnowledgeBase.id))
       .limit(batchSize);
 
     if (rows.length === 0) break;
 
     try {
-      const texts = rows.map((row) => `${row.title}\n${row.summary}`);
+      const texts = rows.map((row) => buildGameKnowledgeEmbeddingText({
+        title: row.title,
+        summary: row.summary,
+        sourceType: row.sourceType,
+        tuningType: row.tuningType,
+        contextKind: row.contextKind,
+        contextTags: row.contextTags,
+        wikiCategories: row.wikiCategories,
+      }));
       let embeddings: number[][];
 
       // Use batch embedding if available

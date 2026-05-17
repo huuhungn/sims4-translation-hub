@@ -10,9 +10,11 @@ const querySchema = z.object({
   kind: z.enum([
     'evaluation',
     'batch_translate',
+    'bulk_ai',
     'single_ai_generation',
     'semantic_index',
     'dictionary_reference_index',
+    'knowledge_sync',
   ]).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });

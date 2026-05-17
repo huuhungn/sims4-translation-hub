@@ -122,6 +122,8 @@ export const PACK_TAG_BY_NAME: PackTagByName = {
   'SP75 - Wonderland Playroom Set': 'SP75',
   'SP76 - Silver Screen Style Kit': 'SP76',
   'SP77 - Tea Time Solarium Kit': 'SP77',
+  'SP78 - Lady Bridgerton’s Masquerade Ball Fashion Kit': 'SP78',
+  'SP79 - Lady Bridgerton’s Masquerade Ballroom Kit': 'SP79',
   'SP56 - Sweet Slumber Party Kit': 'SP56',
   'SP57 - Cozy Kitsch Kit': 'SP57',
   'SP61 - Refined Living Room Kit': 'SP61',
@@ -140,6 +142,7 @@ export const PACK_TAG_BY_NAME: PackTagByName = {
   'FP01 - Holiday Celebration': 'FP01',
   "EC04 - Bikini Bottom Bundle - Conch Street Aquarium and The Flying Dutchman's Jungle Gym": 'EC04',
   'EC05 - Bikini Bottom Bundle - Goofy Goober Guitar': 'EC05',
+  'EC06 - Lady Bridgerton’s Masquerade Ball Digital Content': 'EC06',
 };
 
 export const DEFAULT_LOCALE_NAME = 'English';
@@ -185,9 +188,14 @@ const LOCALE_ALIAS_TO_NAME: Record<string, string> = (() => {
     zhcn: 'ChineseSimplified',
     zhhans: 'ChineseSimplified',
     zhsg: 'ChineseSimplified',
+    chs: 'ChineseSimplified',
+    chscn: 'ChineseSimplified',
     chinesesimplified: 'ChineseSimplified',
     zhtw: 'ChineseTraditional',
     zhhant: 'ChineseTraditional',
+    cht: 'ChineseTraditional',
+    chtcn: 'ChineseTraditional',
+    chttw: 'ChineseTraditional',
     chinesetraditional: 'ChineseTraditional',
     traditionalchinese: 'ChineseTraditional',
     cscz: 'Czech',

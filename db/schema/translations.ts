@@ -12,6 +12,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { lot51StringSources } from './lot51StringSources';
 import { projects, projectFiles, sourceScopeKindEnum } from './projects';
+import { sourceImportRuns } from './sourceImportRuns';
 import type { CandidateScore, TranslationStatus } from '@/types';
 
 /**
@@ -81,6 +82,11 @@ export const translations = pgTable(
     version: integer('version').notNull().default(1),
     lastEditedBy: text('last_edited_by').notNull().default('system'),
     lastEditedAt: timestamp('last_edited_at', { withTimezone: true }),
+    lastTargetImportRunId: uuid('last_target_import_run_id').references(() => sourceImportRuns.id, {
+      onDelete: 'set null',
+    }),
+    lastTargetImportState: text('last_target_import_state'),
+    lastTargetImportedAt: timestamp('last_target_imported_at', { withTimezone: true }),
 
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -120,6 +126,8 @@ export const translations = pgTable(
     index('idx_translations_source_scope').on(table.sourceScopeKind, table.sourceScopeKey),
     index('idx_translations_category_tag').on(table.categoryTag),
     index('idx_translations_file_source_scope').on(table.fileId, table.sourceScopeKind, table.sourceScopeKey),
+    index('idx_translations_last_target_import_run_id').on(table.lastTargetImportRunId),
+    index('idx_translations_last_target_import_state').on(table.lastTargetImportState),
     index('idx_translations_instance_scope_file').on(
       table.instanceId,
       table.sourceScopeKind,

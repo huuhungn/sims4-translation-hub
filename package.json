@@ -15,9 +15,18 @@
     "db:migrate": "tsx db/migrate.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
+    "test:dictionary-import-hardening": "tsx scripts/test-dictionary-import-hardening.ts",
+    "test:knowledge-sync-progress": "tsx scripts/test-knowledge-sync-progress.ts",
+    "test:wiki-audit": "tsx scripts/test-wiki-audit.ts",
+    "test:pack-sync-safety": "tsx scripts/test-pack-sync-safety.ts",
+    "test:workspace-source-changed-filter": "tsx scripts/test-workspace-source-changed-filter.ts",
+    "test:rag-quality-lab": "tsx scripts/test-rag-quality-lab.ts",
+    "test:wiki-delta-sync": "tsx scripts/test-wiki-delta-sync.ts",
     "test:evaluation-guards": "tsx scripts/test-evaluation-guards.ts",
     "test:dictionary-reindex": "tsx scripts/test-dictionary-reindex-classification.ts",
-    "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50"
+    "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50",
+    "backfill:wiki-context": "tsx scripts/backfill-wiki-context-metadata.ts --dry-run",
+    "archive:wiki-runs": "tsx scripts/archive-superseded-wiki-runs.ts"
   },
   "dependencies": {
     "@langchain/community": "^1.1.27",

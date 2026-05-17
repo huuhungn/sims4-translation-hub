@@ -65,6 +65,7 @@ import type {
   CandidateScore,
   EvaluationFormatStatus,
   EvaluationLanguageStatus,
+  EvaluationQualityVerdict,
   EvaluationRiskFlag,
   TranslationStatus,
   TranslationSuggestionSource,
@@ -85,6 +86,9 @@ export interface TranslationSuggestionDto {
   updatedAt: Date;
   score?: number | null;
   scorePercent?: number | null;
+  absoluteScore?: number | null;
+  relativeRank?: number | null;
+  qualityVerdict?: EvaluationQualityVerdict;
   scoreReasoning?: string | null;
   scoreRank?: number | null;
   isRecommended?: boolean;
@@ -108,6 +112,14 @@ export interface TranslationSuggestionDto {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
 }
 
 export type WorkspaceOptionKind = 'suggestion' | 'history';
@@ -122,6 +134,7 @@ export interface WorkspaceOptionDto {
   text: string;
   source: TranslationSuggestionSourceExtended;
   sourceLabel: string;
+  originLabels: string[];
   status: TranslationSuggestionStatus;
   errorMessage: string | null;
   completedAt: Date | null;
@@ -133,6 +146,9 @@ export interface WorkspaceOptionDto {
   editSource?: string | null;
   score?: number | null;
   scorePercent?: number | null;
+  absoluteScore?: number | null;
+  relativeRank?: number | null;
+  qualityVerdict?: EvaluationQualityVerdict;
   scoreReasoning?: string | null;
   scoreRank?: number | null;
   isRecommended?: boolean;
@@ -156,6 +172,14 @@ export interface WorkspaceOptionDto {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
 }
 
 const AI_PROCESSING_PLACEHOLDER = 'AI generation in progress...';
@@ -163,6 +187,9 @@ type BaseSuggestionRow = Omit<
   TranslationSuggestionDto,
   | 'score'
   | 'scorePercent'
+  | 'absoluteScore'
+  | 'relativeRank'
+  | 'qualityVerdict'
   | 'scoreReasoning'
   | 'scoreRank'
   | 'isRecommended'
@@ -186,11 +213,22 @@ type BaseSuggestionRow = Omit<
   | 'rerankUsed'
   | 'retrievalVersion'
   | 'contextCompleteness'
+  | 'contextProfile'
+  | 'contextBuildMs'
+  | 'ollamaQueueWaitMs'
+  | 'llmEvalMs'
+  | 'parseMs'
+  | 'totalMs'
+  | 'deterministicOnly'
+  | 'evaluatedByLlmOptionKeys'
 >;
 type BaseWorkspaceOptionRow = Omit<
   WorkspaceOptionDto,
   | 'score'
   | 'scorePercent'
+  | 'absoluteScore'
+  | 'relativeRank'
+  | 'qualityVerdict'
   | 'scoreReasoning'
   | 'scoreRank'
   | 'isRecommended'
@@ -214,6 +252,14 @@ type BaseWorkspaceOptionRow = Omit<
   | 'rerankUsed'
   | 'retrievalVersion'
   | 'contextCompleteness'
+  | 'contextProfile'
+  | 'contextBuildMs'
+  | 'ollamaQueueWaitMs'
+  | 'llmEvalMs'
+  | 'parseMs'
+  | 'totalMs'
+  | 'deterministicOnly'
+  | 'evaluatedByLlmOptionKeys'
 >;
 
 const suggestionSelect = {
@@ -232,6 +278,7 @@ const suggestionSelect = {
 const RECOMMENDED_SCORE_PERCENT = 95;
 const AUTO_APPROVE_MARGIN_PERCENT = 4;
 type WorkspaceAutoApprovePolicy = 'bootstrap_auto_approved' | 'trusted_rag_evidence';
+type WorkspaceApprovalMode = 'strict_auto' | 'explicit_best';
 
 async function getEvaluationFreshnessContext(): Promise<EvaluationFreshnessContext | null> {
   try {
@@ -250,6 +297,9 @@ type WorkspaceOptionScoreFields = Pick<
   WorkspaceOptionDto,
   | 'score'
   | 'scorePercent'
+  | 'absoluteScore'
+  | 'relativeRank'
+  | 'qualityVerdict'
   | 'scoreReasoning'
   | 'scoreRank'
   | 'isRecommended'
@@ -273,6 +323,14 @@ type WorkspaceOptionScoreFields = Pick<
   | 'rerankUsed'
   | 'retrievalVersion'
   | 'contextCompleteness'
+  | 'contextProfile'
+  | 'contextBuildMs'
+  | 'ollamaQueueWaitMs'
+  | 'llmEvalMs'
+  | 'parseMs'
+  | 'totalMs'
+  | 'deterministicOnly'
+  | 'evaluatedByLlmOptionKeys'
 >;
 
 function normalizeScorePercent(score: number | null | undefined): number | null {
@@ -282,6 +340,9 @@ function normalizeScorePercent(score: number | null | undefined): number | null 
 
 function candidateScorePercent(candidate: CandidateScore | null | undefined): number | null {
   if (!candidate) return null;
+  if (typeof candidate.absoluteScore === 'number' && Number.isFinite(candidate.absoluteScore)) {
+    return Math.max(0, Math.min(100, candidate.absoluteScore));
+  }
   if (typeof candidate.scorePercent === 'number' && Number.isFinite(candidate.scorePercent)) {
     return Math.max(0, Math.min(100, candidate.scorePercent));
   }
@@ -322,6 +383,26 @@ function isSafeAutoApprovalCandidate(candidate: CandidateScore, policy?: Workspa
   return true;
 }
 
+function isExplicitApprovalCandidate(candidate: CandidateScore): boolean {
+  const scorePercent = candidateScorePercent(candidate) ?? 0;
+  return (
+    scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
+    !hasBlockingRisk(candidate) &&
+    candidate.languageStatus === 'vietnamese' &&
+    candidate.formatStatus === 'pass'
+  );
+}
+
+function isApprovalCandidateForMode(
+  candidate: CandidateScore,
+  policy: WorkspaceAutoApprovePolicy,
+  approvalMode: WorkspaceApprovalMode
+): boolean {
+  return approvalMode === 'explicit_best'
+    ? isExplicitApprovalCandidate(candidate)
+    : isSafeAutoApprovalCandidate(candidate, policy);
+}
+
 function normalizeCandidateScores(value: unknown): CandidateScore[] {
   if (!Array.isArray(value)) return [];
   return value.filter((candidate): candidate is CandidateScore => {
@@ -345,6 +426,7 @@ function rankCandidateScores(scores: CandidateScore[]): CandidateScore[] {
     .map((candidate, index) => ({
       ...candidate,
       rank: index + 1,
+      relativeRank: index + 1,
     }));
 }
 
@@ -419,6 +501,9 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     ...option,
     score: rawScore,
     scorePercent,
+    absoluteScore: matchedScore?.absoluteScore ?? scorePercent,
+    relativeRank: matchedScore?.relativeRank ?? matchedScore?.rank ?? null,
+    qualityVerdict: matchedScore?.qualityVerdict,
     scoreReasoning: matchedScore?.reasoning ?? (fallbackScore !== null ? scoring.evaluationReason : null),
     scoreRank: matchedScore?.rank ?? null,
     isRecommended: matchedScore?.autoApproveEligible ?? legacyRecommended,
@@ -442,6 +527,14 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     rerankUsed: matchedScore?.rerankUsed,
     retrievalVersion: matchedScore?.retrievalVersion,
     contextCompleteness: matchedScore?.contextCompleteness,
+    contextProfile: matchedScore?.contextProfile,
+    contextBuildMs: matchedScore?.contextBuildMs,
+    ollamaQueueWaitMs: matchedScore?.ollamaQueueWaitMs,
+    llmEvalMs: matchedScore?.llmEvalMs,
+    parseMs: matchedScore?.parseMs,
+    totalMs: matchedScore?.totalMs,
+    deterministicOnly: matchedScore?.deterministicOnly,
+    evaluatedByLlmOptionKeys: matchedScore?.evaluatedByLlmOptionKeys,
   };
 }
 
@@ -470,6 +563,9 @@ function attachSuggestionScore(
     updatedAt: suggestion.updatedAt,
     score: scored.score,
     scorePercent: scored.scorePercent,
+    absoluteScore: scored.absoluteScore,
+    relativeRank: scored.relativeRank,
+    qualityVerdict: scored.qualityVerdict,
     scoreReasoning: scored.scoreReasoning,
     scoreRank: scored.scoreRank,
     isRecommended: scored.isRecommended,
@@ -493,11 +589,25 @@ function attachSuggestionScore(
     rerankUsed: scored.rerankUsed,
     retrievalVersion: scored.retrievalVersion,
     contextCompleteness: scored.contextCompleteness,
+    contextProfile: scored.contextProfile,
+    contextBuildMs: scored.contextBuildMs,
+    ollamaQueueWaitMs: scored.ollamaQueueWaitMs,
+    llmEvalMs: scored.llmEvalMs,
+    parseMs: scored.parseMs,
+    totalMs: scored.totalMs,
+    deterministicOnly: scored.deterministicOnly,
+    evaluatedByLlmOptionKeys: scored.evaluatedByLlmOptionKeys,
   };
 }
 
 export function toSuggestionOption(suggestion: BaseSuggestionRow): BaseWorkspaceOptionRow {
-  return {
+  const sourceLabel =
+    suggestion.source === 'ai'
+      ? 'AI'
+      : suggestion.source === 'tm'
+        ? 'Translation Memory'
+        : 'Manual Draft';
+  const option: Omit<BaseWorkspaceOptionRow, 'originLabels'> = {
     id: suggestion.id,
     rawId: suggestion.id,
     optionKey: `suggestion:${suggestion.id}`,
@@ -506,18 +616,17 @@ export function toSuggestionOption(suggestion: BaseSuggestionRow): BaseWorkspace
     suggestedText: suggestion.suggestedText,
     text: suggestion.suggestedText,
     source: suggestion.source,
-    sourceLabel:
-      suggestion.source === 'ai'
-        ? 'AI'
-        : suggestion.source === 'tm'
-          ? 'Translation Memory'
-          : 'Manual Draft',
+    sourceLabel,
     status: suggestion.status,
     errorMessage: suggestion.errorMessage,
     completedAt: suggestion.completedAt,
     createdBy: suggestion.createdBy,
     createdAt: suggestion.createdAt,
     updatedAt: suggestion.updatedAt,
+  };
+  return {
+    ...option,
+    originLabels: getWorkspaceOptionOriginLabels(option),
   };
 }
 
@@ -530,6 +639,68 @@ function getHistorySourceLabel(editSource: string): string {
   return 'Manual Draft';
 }
 
+type WorkspaceOriginSource = Pick<WorkspaceOptionDto, 'kind' | 'source' | 'sourceLabel'> &
+  Partial<Pick<WorkspaceOptionDto, 'createdBy' | 'editSource' | 'originLabels'>>;
+
+function appendWorkspaceOriginLabel(labels: string[], label: string | null | undefined): string[] {
+  const normalizedLabel = label?.trim();
+  if (!normalizedLabel) return labels;
+  if (labels.some((existing) => existing.toLowerCase() === normalizedLabel.toLowerCase())) {
+    return labels;
+  }
+  return [...labels, normalizedLabel];
+}
+
+function getWorkspaceOptionOriginLabel(option: WorkspaceOriginSource): string {
+  const existingLabel = option.sourceLabel?.trim();
+  const existingLabelLower = existingLabel?.toLowerCase();
+  const createdBy = option.createdBy?.toLowerCase() ?? '';
+  const editSource = option.editSource?.toLowerCase() ?? '';
+
+  if (option.source === 'ai') return 'AI';
+  if (option.source === 'tm') return 'Translation Memory';
+  if (option.source === 'history' && existingLabel) return existingLabel;
+  if (editSource.includes('import') || createdBy.includes('import') || existingLabelLower === 'upload') {
+    return 'Upload';
+  }
+  if (
+    existingLabel &&
+    existingLabel !== 'Human Draft' &&
+    existingLabel !== 'AI Suggestion' &&
+    existingLabel !== 'Approved'
+  ) {
+    return existingLabel;
+  }
+  return 'Manual Draft';
+}
+
+function getWorkspaceOptionOriginLabels(option: WorkspaceOriginSource): string[] {
+  let labels: string[] = [];
+  for (const label of option.originLabels ?? []) {
+    labels = appendWorkspaceOriginLabel(labels, label);
+  }
+  labels = appendWorkspaceOriginLabel(labels, getWorkspaceOptionOriginLabel(option));
+  return labels.length > 0 ? labels : ['Manual Draft'];
+}
+
+function withWorkspaceOptionOriginLabels<TOption extends WorkspaceOptionDto>(option: TOption): TOption {
+  return {
+    ...option,
+    originLabels: getWorkspaceOptionOriginLabels(option),
+  };
+}
+
+function mergeWorkspaceOptionOriginLabels(
+  primary: WorkspaceOptionDto,
+  duplicate: WorkspaceOptionDto
+): string[] {
+  let labels = getWorkspaceOptionOriginLabels(primary);
+  for (const label of getWorkspaceOptionOriginLabels(duplicate)) {
+    labels = appendWorkspaceOriginLabel(labels, label);
+  }
+  return labels;
+}
+
 function toHistoryOption(history: {
   id: number;
   translationId: number;
@@ -539,7 +710,8 @@ function toHistoryOption(history: {
   editSource: string;
   createdAt: Date;
 }): BaseWorkspaceOptionRow {
-  return {
+  const sourceLabel = getHistorySourceLabel(history.editSource);
+  const option: Omit<BaseWorkspaceOptionRow, 'originLabels'> = {
     id: -history.id,
     rawId: history.id,
     optionKey: `history:${history.id}`,
@@ -548,7 +720,7 @@ function toHistoryOption(history: {
     suggestedText: history.vietnameseText,
     text: history.vietnameseText,
     source: 'history',
-    sourceLabel: getHistorySourceLabel(history.editSource),
+    sourceLabel,
     status: 'ready',
     errorMessage: null,
     completedAt: history.createdAt,
@@ -558,6 +730,10 @@ function toHistoryOption(history: {
     version: history.version,
     editedBy: history.editedBy,
     editSource: history.editSource,
+  };
+  return {
+    ...option,
+    originLabels: getWorkspaceOptionOriginLabels(option),
   };
 }
 
@@ -571,8 +747,8 @@ function sortWorkspaceOptions(options: WorkspaceOptionDto[]): WorkspaceOptionDto
     const rightRecommended = right.isRecommended ? 1 : 0;
     if (leftRecommended !== rightRecommended) return rightRecommended - leftRecommended;
 
-    const leftScore = left.scorePercent ?? -1;
-    const rightScore = right.scorePercent ?? -1;
+    const leftScore = left.absoluteScore ?? left.scorePercent ?? -1;
+    const rightScore = right.absoluteScore ?? right.scorePercent ?? -1;
     if (leftScore !== rightScore) return rightScore - leftScore;
 
     return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
@@ -635,33 +811,67 @@ function dedupeWorkspaceOptions(options: WorkspaceOptionDto[]): WorkspaceOptionD
   const deduped = new Map<string, WorkspaceOptionDto>();
 
   for (const option of options) {
+    const optionWithOrigins = withWorkspaceOptionOriginLabels(option);
     const textKey = normalizeOptionTextKey(option.suggestedText);
     const dedupeKey = option.status === 'processing'
       ? `${option.optionKey}:processing`
       : textKey || option.optionKey;
     const current = deduped.get(dedupeKey);
     if (!current) {
-      deduped.set(dedupeKey, option);
+      deduped.set(dedupeKey, optionWithOrigins);
       continue;
     }
 
     const currentPriority = getOptionDedupePriority(current);
-    const nextPriority = getOptionDedupePriority(option);
-    const currentScore = current.scorePercent ?? -1;
-    const nextScore = option.scorePercent ?? -1;
+    const nextPriority = getOptionDedupePriority(optionWithOrigins);
+    const currentScore = current.absoluteScore ?? current.scorePercent ?? -1;
+    const nextScore = optionWithOrigins.absoluteScore ?? optionWithOrigins.scorePercent ?? -1;
 
     if (
       nextPriority > currentPriority ||
       (nextPriority === currentPriority && nextScore > currentScore) ||
       (nextPriority === currentPriority &&
         nextScore === currentScore &&
-        new Date(option.createdAt).getTime() > new Date(current.createdAt).getTime())
+        new Date(optionWithOrigins.createdAt).getTime() > new Date(current.createdAt).getTime())
     ) {
-      deduped.set(dedupeKey, option);
+      deduped.set(dedupeKey, {
+        ...optionWithOrigins,
+        originLabels: mergeWorkspaceOptionOriginLabels(optionWithOrigins, current),
+      });
+    } else {
+      deduped.set(dedupeKey, {
+        ...current,
+        originLabels: mergeWorkspaceOptionOriginLabels(current, optionWithOrigins),
+      });
     }
   }
 
   return [...deduped.values()];
+}
+
+function withAiSuggestionOrigin(
+  options: WorkspaceOptionDto[],
+  aiSuggestion: string | null | undefined
+): WorkspaceOptionDto[] {
+  const aiSuggestionKey = aiSuggestion ? normalizeOptionTextKey(aiSuggestion) : '';
+  if (!aiSuggestionKey) return options.map(withWorkspaceOptionOriginLabels);
+
+  return options.map((option) => {
+    const optionWithOrigins = withWorkspaceOptionOriginLabels(option);
+    if (option.status === 'processing') return optionWithOrigins;
+    if (normalizeOptionTextKey(option.suggestedText) !== aiSuggestionKey) return optionWithOrigins;
+    return {
+      ...optionWithOrigins,
+      originLabels: appendWorkspaceOriginLabel(optionWithOrigins.originLabels, 'AI'),
+    };
+  });
+}
+
+export function dedupeWorkspaceOptionsForDisplay(
+  options: WorkspaceOptionDto[],
+  aiSuggestion: string | null | undefined = null
+): WorkspaceOptionDto[] {
+  return withAiSuggestionOrigin(dedupeWorkspaceOptions(options), aiSuggestion);
 }
 
 export async function listTranslationSuggestions(
@@ -742,10 +952,10 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
     };
 
     return sortWorkspaceOptions(
-      dedupeWorkspaceOptions([
+      dedupeWorkspaceOptionsForDisplay([
         ...suggestionRows.map((row) => attachOptionScore(toSuggestionOption(row), scoring, freshness)),
         ...historyRows.map((row) => attachOptionScore(toHistoryOption(row), scoring, freshness)),
-      ])
+      ], translation.aiSuggestion)
     );
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
@@ -803,6 +1013,16 @@ export async function recordSuggestionEvaluationScore(input: {
         id: scoreId,
         text: suggestedText,
         score: input.score,
+        scorePercent: normalizeScorePercent(input.score),
+        absoluteScore: normalizeScorePercent(input.score),
+        qualityVerdict:
+          (normalizeScorePercent(input.score) ?? 0) >= 90
+            ? 'excellent'
+            : (normalizeScorePercent(input.score) ?? 0) >= 75
+              ? 'usable'
+              : (normalizeScorePercent(input.score) ?? 0) >= 50
+                ? 'weak'
+                : 'bad',
         reasoning: input.reasoning,
         rank: 0,
       };
@@ -846,10 +1066,13 @@ export async function recordSuggestionEvaluationScore(input: {
       return {
         ...suggestion,
         score: rankedCurrent.score,
-        scorePercent: normalizeScorePercent(rankedCurrent.score),
+        scorePercent: candidateScorePercent(rankedCurrent),
+        absoluteScore: rankedCurrent.absoluteScore ?? candidateScorePercent(rankedCurrent),
+        relativeRank: rankedCurrent.relativeRank ?? rankedCurrent.rank,
+        qualityVerdict: rankedCurrent.qualityVerdict,
         scoreReasoning: rankedCurrent.reasoning,
         scoreRank: rankedCurrent.rank,
-        isRecommended: (normalizeScorePercent(rankedCurrent.score) ?? 0) >= RECOMMENDED_SCORE_PERCENT,
+        isRecommended: (candidateScorePercent(rankedCurrent) ?? 0) >= RECOMMENDED_SCORE_PERCENT,
       };
     });
   } catch (error) {
@@ -864,6 +1087,9 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   suggestedText: string;
   score: number;
   scorePercent?: number | null;
+  absoluteScore?: number | null;
+  relativeRank?: number | null;
+  qualityVerdict?: EvaluationQualityVerdict;
   reasoning: string;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
@@ -884,6 +1110,14 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
   evaluatedBy: string;
 }): Promise<WorkspaceOptionDto> {
   const suggestedText = input.suggestedText.trim();
@@ -958,6 +1192,9 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         text: suggestedText,
         score: input.score,
         scorePercent: input.scorePercent ?? normalizeScorePercent(input.score),
+        absoluteScore: input.absoluteScore ?? input.scorePercent ?? normalizeScorePercent(input.score),
+        relativeRank: input.relativeRank ?? null,
+        qualityVerdict: input.qualityVerdict,
         reasoning: input.reasoning,
         rank: 0,
         rubric: input.rubric ?? null,
@@ -979,6 +1216,14 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         rerankUsed: input.rerankUsed,
         retrievalVersion: input.retrievalVersion,
         contextCompleteness: input.contextCompleteness,
+        contextProfile: input.contextProfile,
+        contextBuildMs: input.contextBuildMs,
+        ollamaQueueWaitMs: input.ollamaQueueWaitMs,
+        llmEvalMs: input.llmEvalMs,
+        parseMs: input.parseMs,
+        totalMs: input.totalMs,
+        deterministicOnly: input.deterministicOnly,
+        evaluatedByLlmOptionKeys: input.evaluatedByLlmOptionKeys,
       };
       const sorted = rankCandidateScores([
         ...candidateScores.filter(
@@ -1016,6 +1261,8 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
           optionKey: input.optionKey,
           score: input.score,
           scorePercent: input.scorePercent ?? normalizeScorePercent(input.score),
+          absoluteScore: input.absoluteScore ?? input.scorePercent ?? normalizeScorePercent(input.score),
+          qualityVerdict: input.qualityVerdict ?? null,
           riskFlags: input.riskFlags ?? [],
           autoApproveEligible: input.autoApproveEligible ?? false,
           contextCompleteness: input.contextCompleteness ?? null,
@@ -1028,6 +1275,9 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         ...option,
         score: rankedCurrent.score,
         scorePercent: candidateScorePercent(rankedCurrent),
+        absoluteScore: rankedCurrent.absoluteScore ?? candidateScorePercent(rankedCurrent),
+        relativeRank: rankedCurrent.relativeRank ?? rankedCurrent.rank,
+        qualityVerdict: rankedCurrent.qualityVerdict,
         scoreReasoning: rankedCurrent.reasoning,
         scoreRank: rankedCurrent.rank,
         isRecommended: rankedCurrent.autoApproveEligible ?? false,
@@ -1051,6 +1301,14 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         rerankUsed: rankedCurrent.rerankUsed,
         retrievalVersion: rankedCurrent.retrievalVersion,
         contextCompleteness: rankedCurrent.contextCompleteness,
+        contextProfile: rankedCurrent.contextProfile,
+        contextBuildMs: rankedCurrent.contextBuildMs,
+        ollamaQueueWaitMs: rankedCurrent.ollamaQueueWaitMs,
+        llmEvalMs: rankedCurrent.llmEvalMs,
+        parseMs: rankedCurrent.parseMs,
+        totalMs: rankedCurrent.totalMs,
+        deterministicOnly: rankedCurrent.deterministicOnly,
+        evaluatedByLlmOptionKeys: rankedCurrent.evaluatedByLlmOptionKeys,
       };
     });
   } catch (error) {
@@ -1152,6 +1410,9 @@ export async function clearWorkspaceOptionEvaluationScore(input: {
       ...option,
       score: null,
       scorePercent: null,
+      absoluteScore: null,
+      relativeRank: null,
+      qualityVerdict: undefined,
       scoreReasoning: null,
       scoreRank: null,
       isRecommended: false,
@@ -1262,7 +1523,8 @@ export async function clearWorkspaceEvaluationScores(input: {
 function getCandidateBlockedReason(candidate: CandidateScore): string | null {
   const flags = candidate.riskFlags ?? [];
   if (flags.includes('empty_translation')) return 'Translation is empty.';
-  if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, or line breaks.';
+  if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, separators, or line breaks.';
+  if (flags.includes('literal_mistranslation')) return 'Candidate uses a literal translation that changes the intended meaning.';
   if (flags.includes('close_tie')) return 'Multiple high-scoring options are too close; manual review is required.';
   if (candidate.contextCompleteness === 'degraded_review_required') {
     return 'RAG context is degraded and requires manual review before auto-approve.';
@@ -1309,12 +1571,13 @@ function getOptionUpdatedAtMs(option: WorkspaceOptionDto | undefined): number {
 function rankWorkspaceScores(
   scores: CandidateScore[],
   optionByScoreId: Map<string, WorkspaceOptionDto>,
-  policy: WorkspaceAutoApprovePolicy
+  policy: WorkspaceAutoApprovePolicy,
+  approvalMode: WorkspaceApprovalMode = 'strict_auto'
 ): CandidateScore[] {
   return [...scores]
     .sort((left, right) => {
-      const leftSafe = isSafeAutoApprovalCandidate(left, policy) ? 1 : 0;
-      const rightSafe = isSafeAutoApprovalCandidate(right, policy) ? 1 : 0;
+      const leftSafe = isApprovalCandidateForMode(left, policy, approvalMode) ? 1 : 0;
+      const rightSafe = isApprovalCandidateForMode(right, policy, approvalMode) ? 1 : 0;
       if (leftSafe !== rightSafe) return rightSafe - leftSafe;
 
       const scoreDelta = (candidateScorePercent(right) ?? 0) - (candidateScorePercent(left) ?? 0);
@@ -1328,6 +1591,7 @@ function rankWorkspaceScores(
     .map((candidate, index) => ({
       ...candidate,
       rank: index + 1,
+      relativeRank: index + 1,
     }));
 }
 
@@ -1364,6 +1628,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
   translationId: number;
   evaluatedBy: string;
   autoApprove?: boolean;
+  forceApprove?: boolean;
 }): Promise<{
   translationId: number;
   recommendedOptionKey: string | null;
@@ -1408,15 +1673,18 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     });
     const autoApprovePolicy: WorkspaceAutoApprovePolicy =
       memoryTrust.memoryTrustState === 'trusted' ? 'trusted_rag_evidence' : 'bootstrap_auto_approved';
+    const approvalMode: WorkspaceApprovalMode = input.forceApprove === true ? 'explicit_best' : 'strict_auto';
 
-    const ranked = rankWorkspaceScores(workspaceScores, optionByScoreId, autoApprovePolicy);
-    const safeRanked = ranked.filter((candidate) => isSafeAutoApprovalCandidate(candidate, autoApprovePolicy));
-    const topSafe = safeRanked[0] ?? null;
-    const secondSafe = safeRanked[1] ?? null;
-    const topScorePercent = candidateScorePercent(topSafe) ?? 0;
-    const secondScorePercent = candidateScorePercent(secondSafe) ?? 0;
+    const ranked = rankWorkspaceScores(workspaceScores, optionByScoreId, autoApprovePolicy, approvalMode);
+    const approvableRanked = ranked.filter((candidate) =>
+      isApprovalCandidateForMode(candidate, autoApprovePolicy, approvalMode)
+    );
+    const topApprovable = approvableRanked[0] ?? null;
+    const secondApprovable = approvableRanked[1] ?? null;
+    const topScorePercent = candidateScorePercent(topApprovable) ?? 0;
+    const secondScorePercent = candidateScorePercent(secondApprovable) ?? 0;
     const closeTie =
-      Boolean(topSafe && secondSafe) &&
+      Boolean(topApprovable && secondApprovable) &&
       topScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
       topScorePercent - secondScorePercent < AUTO_APPROVE_MARGIN_PERCENT;
 
@@ -1425,7 +1693,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     // Falls back to manual review (null) if the judge call fails.
     let llmJudgeResult: { winnerId: string; reasoning: string } | null = null;
     if (closeTie && input.autoApprove) {
-      const tiedCandidates = safeRanked
+      const tiedCandidates = approvableRanked
         .filter((c) => (candidateScorePercent(c) ?? 0) >= env.AUTO_APPROVE_MIN_SCORE_PERCENT)
         .map((c) => ({
           id: c.id,
@@ -1447,7 +1715,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
 
     const recommendedScoreId = closeTie
       ? (llmJudgeResult?.winnerId ?? null)
-      : (topSafe ? topSafe.id : null);
+      : (topApprovable ? topApprovable.id : null);
     const recommendedOption = recommendedScoreId ? optionByScoreId.get(recommendedScoreId) ?? null : null;
     const unresolvedCloseTie = closeTie && llmJudgeResult === null;
 
@@ -1456,7 +1724,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       const isRecommended = candidate.id === recommendedScoreId;
       const isCloseTieCandidate =
         unresolvedCloseTie &&
-        isSafeAutoApprovalCandidate(candidate, autoApprovePolicy) &&
+        isApprovalCandidateForMode(candidate, autoApprovePolicy, approvalMode) &&
         (candidateScorePercent(candidate) ?? 0) >= env.AUTO_APPROVE_MIN_SCORE_PERCENT;
       const riskFlags = isCloseTieCandidate ? withCloseTie(baseFlags) : baseFlags;
       const blockedReason =
@@ -1502,6 +1770,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
         llmJudgeReasoning: llmJudgeResult?.reasoning ?? null,
         autoApprove: input.autoApprove === true && Boolean(recommendedOption),
         autoApprovePolicy,
+        approvalMode,
         memoryTrustState: memoryTrust.memoryTrustState,
         memoryTrustReasons: memoryTrust.memoryTrustReasons,
       },

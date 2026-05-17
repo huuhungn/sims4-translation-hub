@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
+import type { MouseEvent } from 'react';
 import {
   Database,
   LayoutDashboard,
@@ -19,12 +20,22 @@ import {
   ChevronLeft,
   ChevronRight,
   ServerCog,
+  LogOut,
+  ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const handleNavClick = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (href === '/workspace' && pathname === '/workspace') {
+      event.preventDefault();
+      router.replace('/workspace');
+    }
+  };
 
   const navItems = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -70,13 +81,14 @@ export function Sidebar() {
         </div>
       </div>
 
-      <nav className="mt-4 flex-1 space-y-2 overflow-y-auto px-3 pb-2">
+      <nav className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link
               key={item.name}
               href={item.href}
+              onClick={(event) => handleNavClick(event, item.href)}
               title={isCollapsed ? item.name : undefined}
               aria-label={item.name}
               className={cn(
@@ -118,14 +130,51 @@ export function Sidebar() {
           </div>
           <div
             className={cn(
-              'flex flex-col transition-all duration-300',
+              'flex min-w-0 flex-col transition-all duration-300',
               isCollapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
             <span className="text-sm font-bold text-sidebar-foreground">Administrator</span>
-            <span className="text-xs font-semibold text-sidebar-foreground/78">System Admin</span>
+            <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-emerald-200/30 bg-emerald-300/14 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-100">
+              <ShieldCheck className="h-3 w-3" />
+              Super Admin
+            </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={async () => {
+            setLoggingOut(true);
+            try {
+              const response = await fetch('/api/auth/logout', { method: 'POST' });
+              if (!response.ok) {
+                throw new Error('Logout request failed');
+              }
+              router.replace('/login');
+              router.refresh();
+            } catch {
+              setLoggingOut(false);
+            }
+          }}
+          disabled={loggingOut}
+          className={cn(
+            'inline-flex min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/8 px-3 py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/14 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70 disabled:cursor-not-allowed disabled:opacity-60',
+            isCollapsed ? 'justify-center' : 'justify-between'
+          )}
+          aria-label="Log out"
+          title={isCollapsed ? 'Log out' : undefined}
+        >
+          <LogOut className="h-4 w-4" />
+          <span
+            className={cn(
+              'whitespace-nowrap transition-all duration-300',
+              isCollapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
+            )}
+          >
+            {loggingOut ? 'Logging out...' : 'Logout'}
+          </span>
+        </button>
 
         <button
           type="button"

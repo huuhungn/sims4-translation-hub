@@ -6,10 +6,11 @@ export const dynamic = 'force-dynamic';
 
 export async function POST() {
   try {
-    const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
+    const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue, getWorkspaceBulkAiQueue } = await import('@/lib/queue');
     const evaluationQueue = getEvaluationQueue();
     const workspaceAiGenerationQueue = getWorkspaceAiGenerationQueue();
     const workspaceBatchTranslateQueue = getWorkspaceBatchTranslateQueue();
+    const workspaceBulkAiQueue = getWorkspaceBulkAiQueue();
 
     const [
       activeJobs,
@@ -21,6 +22,9 @@ export async function POST() {
       batchActiveJobs,
       batchWaitingJobs,
       batchDelayedJobs,
+      bulkActiveJobs,
+      bulkWaitingJobs,
+      bulkDelayedJobs,
     ] = await Promise.all([
       evaluationQueue.getJobs(['active']),
       evaluationQueue.getJobs(['waiting']),
@@ -31,12 +35,15 @@ export async function POST() {
       workspaceBatchTranslateQueue.getJobs(['active']),
       workspaceBatchTranslateQueue.getJobs(['waiting']),
       workspaceBatchTranslateQueue.getJobs(['delayed']),
+      workspaceBulkAiQueue.getJobs(['active']),
+      workspaceBulkAiQueue.getJobs(['waiting']),
+      workspaceBulkAiQueue.getJobs(['delayed']),
     ]);
 
-    const cancellableJobs = [...waitingJobs, ...delayedJobs, ...aiWaitingJobs, ...aiDelayedJobs, ...batchWaitingJobs, ...batchDelayedJobs].filter(
+    const cancellableJobs = [...waitingJobs, ...delayedJobs, ...aiWaitingJobs, ...aiDelayedJobs, ...batchWaitingJobs, ...batchDelayedJobs, ...bulkWaitingJobs, ...bulkDelayedJobs].filter(
       (job) => isWorkspaceQueueJob(job)
     );
-    const activeUntouchedCount = [...activeJobs, ...aiActiveJobs, ...batchActiveJobs].filter((job) =>
+    const activeUntouchedCount = [...activeJobs, ...aiActiveJobs, ...batchActiveJobs, ...bulkActiveJobs].filter((job) =>
       isWorkspaceQueueJob(job)
     ).length;
     const queuedAiSuggestionIds = [...aiWaitingJobs, ...aiDelayedJobs]

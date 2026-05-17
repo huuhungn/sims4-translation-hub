@@ -1,5 +1,7 @@
 'use client';
 
+// Legacy candidate spreadsheet importer. The canonical TS4 Extractor source and
+// Vietnamese target import flow lives in UploadCenterPage at /upload.
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,

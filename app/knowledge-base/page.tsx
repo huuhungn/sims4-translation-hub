@@ -1,138 +1,592 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { Play, Square, RefreshCcw, Database, Server, Cpu, Layers, Activity, TerminalSquare, CheckCircle2, XCircle, AlertTriangle, Info } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  Database,
+  ExternalLink,
+  Info,
+  Layers,
+  Play,
+  RefreshCcw,
+  Search,
+  Server,
+  ShieldAlert,
+  Square,
+  TerminalSquare,
+  XCircle,
+} from 'lucide-react';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
+import {
+  buildKnowledgeSyncUiProgress,
+  formatKnowledgeCount,
+  getKnowledgeSyncPhaseLabel,
+  readKnowledgeProgressNumber,
+  readKnowledgeProgressString,
+  type KnowledgeSyncPhase,
+  type KnowledgeSyncUiProgress,
+} from '@/lib/knowledge-sync-progress';
+
+type KnowledgeSyncAction =
+  | 'dry_run'
+  | 'upsert_all'
+  | 'embed_changed'
+  | 'upsert_and_embed'
+  | 'sync_wiki_delta'
+  | 'sync_wiki_full'
+  | 'sync_wiki_delta_and_embed';
+
+type KnowledgeStats = {
+  total: number;
+  tuning: number;
+  wiki: number;
+  embedded: number;
+  unembedded: number;
+};
+
+type KnowledgeSyncLatestJob = {
+  id: string;
+  action: KnowledgeSyncAction | null;
+  status: string;
+  progress: Record<string, unknown> | null;
+};
+
+type KnowledgeSyncStatus = {
+  stats: KnowledgeStats;
+  latestJob: KnowledgeSyncLatestJob | null;
+};
+
+type WikiRunBadge = 'Complete' | 'Delta' | 'Limited' | 'Incomplete' | 'Needs Embed' | 'Legacy' | 'Superseded';
+
+type WikiRunSummary = {
+  id: string;
+  mode: string;
+  receivedCount: number;
+  processedCount: number;
+  insertedCount: number;
+  changedCount: number;
+  unchangedCount: number;
+  missingCount: number;
+  pendingVectorRefresh: boolean;
+  summary: Record<string, unknown>;
+  badge: WikiRunBadge;
+  fingerprint?: string;
+  needsEmbed?: boolean;
+  supersededBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type WikiKnowledgeSample = {
+  id: number;
+  title: string;
+  sourceKey: string;
+  sourceUrl: string | null;
+  wikiRevisionId: number | null;
+  wikiRevisionTimestamp: string | null;
+  contextKind: string | null;
+  chunkIndex: number;
+  totalChunks: number;
+  knowledgeLifecycle: string;
+  lastImportState: string;
+  summaryPreview: string;
+};
+
+type WikiRunDetail = {
+  run: Omit<WikiRunSummary, 'badge'>;
+  counters: {
+    byState: Record<string, number>;
+    byContextKind: Record<string, number>;
+    counterSource?: 'summary' | 'current_db';
+    latestRevision: {
+      maxRevisionTimestamp: string | null;
+      maxRevisionId: number | null;
+    };
+  };
+  samples: {
+    importedPages: WikiKnowledgeSample[];
+    sampleSource?: 'summary' | 'current_db';
+  };
+  titleLookup: {
+    query: string;
+    matches: WikiKnowledgeSample[];
+  } | null;
+};
+
+type RagQualityLabResult = {
+  translation?: {
+    id: number;
+    instanceId: string;
+    dlcTag?: string | null;
+    englishText?: string | null;
+    vietnameseText?: string | null;
+  };
+  options?: Array<{
+    id: number;
+    suggestedText?: string | null;
+    score?: number | null;
+    scorePercent?: number | null;
+    isRecommended?: boolean | null;
+    autoApproveEligible?: boolean | null;
+  }>;
+  candidateScores?: Array<{
+    id?: string;
+    score?: number;
+    rank?: number;
+    reasoning?: string;
+  }>;
+  contextPack?: {
+    sourceMeta?: string;
+    glossaryText?: string;
+    dictionaryContext?: string;
+    gameKnowledgeContext?: string;
+    selectedEvidence?: Array<{
+      id: string;
+      kind: string;
+      trustLevel: string;
+      sourceLabel: string;
+      referenceText: string;
+      fusionScore?: number;
+    }>;
+    evidenceWarnings?: string[];
+    qualityWarnings?: string[];
+    operationalWarnings?: string[];
+  };
+  diagnostics?: Record<string, unknown>;
+  latestTrace?: Record<string, unknown> | null;
+  renderedFallbackPrompt?: string;
+  ragQuality?: Record<string, unknown> | null;
+};
+
+type KnowledgeLog = {
+  msg: string;
+  type: 'info' | 'success' | 'error' | 'warning' | 'progress';
+  time: string;
+};
+
+const EMPTY_STATS: KnowledgeStats = {
+  total: 0,
+  tuning: 0,
+  wiki: 0,
+  embedded: 0,
+  unembedded: 0,
+};
+
+const ACTION_META: Record<KnowledgeSyncAction, {
+  label: string;
+  shortLabel: string;
+  description: string;
+  group: 'primary' | 'secondary' | 'advanced';
+}> = {
+  dry_run: {
+    label: 'Dry Run',
+    shortLabel: 'Dry Run',
+    description: 'Parse local wiki dump and tuning XML without writing rows or embeddings.',
+    group: 'secondary',
+  },
+  upsert_all: {
+    label: 'Upsert Local Sources',
+    shortLabel: 'Upsert',
+    description: 'Merge local wiki dump and tuning XML into the knowledge base without embedding.',
+    group: 'advanced',
+  },
+  embed_changed: {
+    label: 'Embed Pending',
+    shortLabel: 'Embed',
+    description: 'Generate vectors for active rows that do not have embeddings yet.',
+    group: 'secondary',
+  },
+  upsert_and_embed: {
+    label: 'Full Sync',
+    shortLabel: 'Full Sync',
+    description: 'Baseline from local wiki dump and tuning XML, then embed pending rows.',
+    group: 'primary',
+  },
+  sync_wiki_delta: {
+    label: 'Wiki Delta Only',
+    shortLabel: 'Wiki Delta',
+    description: 'Fetch recent Fandom wiki changes as merge-only rows without embedding.',
+    group: 'advanced',
+  },
+  sync_wiki_full: {
+    label: 'Wiki Full Snapshot',
+    shortLabel: 'Wiki Full',
+    description: 'Advanced full API crawl. May mark old wiki rows missing.',
+    group: 'advanced',
+  },
+  sync_wiki_delta_and_embed: {
+    label: 'Delta + Embed',
+    shortLabel: 'Delta + Embed',
+    description: 'Recommended routine update: fetch recent wiki changes, then embed pending rows.',
+    group: 'primary',
+  },
+};
+
+const PHASE_STEPS: Array<{ phase: KnowledgeSyncPhase; label: string }> = [
+  { phase: 'queued', label: 'Queued' },
+  { phase: 'parsing_wiki', label: 'Parsing' },
+  { phase: 'upserting', label: 'Upserting' },
+  { phase: 'embedding', label: 'Embedding' },
+  { phase: 'completed', label: 'Done' },
+];
+
+function formatElapsed(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+}
+
+function getPhaseStepIndex(phase: KnowledgeSyncPhase): number {
+  switch (phase) {
+    case 'queued':
+      return 0;
+    case 'parsing_wiki':
+    case 'parsing_tuning':
+    case 'syncing_wiki_api':
+      return 1;
+    case 'upserting':
+      return 2;
+    case 'embedding':
+      return 3;
+    case 'completed':
+      return 4;
+    default:
+      return -1;
+  }
+}
+
+function isRunningStatus(status: string | null | undefined): boolean {
+  return status === 'active' || status === 'waiting' || status === 'delayed';
+}
+
+async function fetchKnowledgeStatus(): Promise<KnowledgeSyncStatus> {
+  const response = await fetch('/api/etl/knowledge-sync', { cache: 'no-store' });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error?.message ?? 'Failed to load Knowledge sync status.');
+  }
+  return payload.data as KnowledgeSyncStatus;
+}
+
+async function fetchWikiRuns(limit = 8, includeSuperseded = false): Promise<WikiRunSummary[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (includeSuperseded) params.set('includeSuperseded', '1');
+  const response = await fetch(`/api/knowledge/wiki-runs?${params.toString()}`, { cache: 'no-store' });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error?.message ?? 'Failed to load Wiki import audit.');
+  }
+  return payload.data.runs as WikiRunSummary[];
+}
+
+async function fetchWikiRunDetail(runId: string, title?: string): Promise<WikiRunDetail> {
+  const params = new URLSearchParams();
+  if (title?.trim()) params.set('title', title.trim());
+  const query = params.toString();
+  const response = await fetch(`/api/knowledge/wiki-runs/${encodeURIComponent(runId)}${query ? `?${query}` : ''}`, {
+    cache: 'no-store',
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error?.message ?? 'Failed to load Wiki import run detail.');
+  }
+  return payload.data as WikiRunDetail;
+}
+
+function getProgressPercent(progress: KnowledgeSyncUiProgress | null): number {
+  if (!progress?.isDeterminate || !progress.total || progress.total <= 0 || progress.processed === null) {
+    return 0;
+  }
+  return Math.min(100, Math.round((progress.processed / progress.total) * 100));
+}
+
+function buildIdleProgress(stats: KnowledgeStats): KnowledgeSyncUiProgress {
+  return {
+    phase: 'idle',
+    action: null,
+    jobId: null,
+    processed: stats.embedded,
+    total: stats.total,
+    remaining: stats.unembedded,
+    failed: 0,
+    skippedThisRun: 0,
+    rate: '0',
+    etaSeconds: '0',
+    lastLog: '',
+    counterLabel: null,
+    isDeterminate: stats.total > 0,
+  };
+}
 
 export default function KnowledgeBasePage() {
-  const [stats, setStats] = useState({ total: 0, pending: 0 });
+  const [stats, setStats] = useState<KnowledgeStats>(EMPTY_STATS);
   const [isRunning, setIsRunning] = useState(false);
-  const [progress, setProgress] = useState<{
-    processed: number;
-    failed: number;
-    target: number;
-    rate: string;
-    etaSeconds: string;
-  } | null>(null);
-  const [logs, setLogs] = useState<{msg: string, type: 'info' | 'success' | 'error' | 'warning' | 'progress', time: string}[]>([]);
-  const eventSourceRef = useRef<EventSource | null>(null);
+  const [progress, setProgress] = useState<KnowledgeSyncUiProgress | null>(null);
+  const [logs, setLogs] = useState<KnowledgeLog[]>([]);
+  const [confirmWikiFullOpen, setConfirmWikiFullOpen] = useState(false);
+  const [auditRefreshNonce, setAuditRefreshNonce] = useState(0);
+  const queuedJobIdRef = useRef<string | null>(null);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [logs]);
 
-  const addLog = (msg: string, type: 'info' | 'success' | 'error' | 'warning' | 'progress' = 'info') => {
-    const time = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    setLogs(prev => [...prev, { msg, type, time }].slice(-100));
-  };
-
-  useEffect(() => {
-    // Connect to the stream when the component mounts
-    const sse = new EventSource('/api/etl/embed');
-    eventSourceRef.current = sse;
-
-    sse.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        if (data.type === 'idle') {
-          setStats({ total: data.total, pending: data.pending });
-          setIsRunning(false);
-        }
-        else if (data.type === 'init') {
-          setIsRunning(true);
-          setStats({ total: data.total, pending: data.pending });
-          setProgress({ processed: 0, failed: 0, target: data.pending, rate: '0', etaSeconds: '0' });
-          addLog(`Index matrix established. Target workload: ${data.pending} unmapped entities.`, 'info');
-          addLog(`Commencing batch tensor generation...`, 'info');
-        }
-        else if (data.type === 'progress') {
-          setIsRunning(true);
-          setProgress({
-            processed: data.processed,
-            failed: data.failed,
-            target: data.target,
-            rate: data.rate,
-            etaSeconds: data.etaSeconds,
-          });
-
-          if (data.processed % 100 === 0 || data.processed === data.target) {
-            addLog(`SYMMETRY SYNC: [${data.processed}/${data.target}] vectors formed | Throughput: ${data.rate}/s | ETA: ${data.etaSeconds}s`, 'progress');
-          }
-        }
-        else if (data.type === 'done') {
-          addLog(`COGNITIVE CORE UPDATED. Sync protocol finalized.`, 'success');
-          if (data.message) {
-            addLog(data.message, 'success');
-          } else {
-            addLog(`Metrics: ${data.processed} vectors generated. ${data.failed} faults. Operation time: ${data.duration}s.`, 'success');
-          }
-          setIsRunning(false);
-        }
-        else if (data.type === 'error') {
-          addLog(`CRITICAL FAULT: ${data.message}`, 'error');
-          setIsRunning(false);
-        }
-      } catch (e) {
-        console.error('Error parsing SSE data', e);
-      }
-    };
-
-    sse.onerror = (err) => {
-      console.error('SSE Error:', err);
-      // Don't log this heavily as it might just be the dev server restarting
-    };
-
-    return () => {
-      sse.close();
-    };
+  const addLog = useCallback((msg: string, type: KnowledgeLog['type'] = 'info') => {
+    const time = new Date().toLocaleTimeString('en-US', {
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    setLogs((prev) => [...prev, { msg, type, time }].slice(-100));
   }, []);
 
-  const startEmbedding = async () => {
-    if (isRunning) return;
-    setLogs([]);
-    addLog('System initialized. Preparing semantic knowledge bridge...', 'info');
-    addLog('Connecting to Ollama embed engine (qwen3-embedding)...', 'info');
+  const pollQueuedJobStatus = useCallback(async (jobId: string, label: string) => {
+    let lastStage = '';
+    let lastLog = '';
+    let lastCounterLabel = '';
+    let lastHeartbeatAt = Date.now();
+    let lastEmbeddingLogAt = 0;
+    let lastEmbeddingSample: { at: number; remaining: number } | null = null;
+    const startedAt = Date.now();
+
+    for (;;) {
+      await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      if (queuedJobIdRef.current !== jobId) return;
+
+      try {
+        const response = await fetch(`/api/ops/jobs/${encodeURIComponent(jobId)}`, { cache: 'no-store' });
+        const payload = await response.json().catch(() => null);
+        const job = payload?.data?.job;
+        const status = typeof job?.status === 'string' ? job.status : null;
+        const rawProgress = job?.progress && typeof job.progress === 'object'
+          ? job.progress as Record<string, unknown>
+          : null;
+        const stage = readKnowledgeProgressString(rawProgress, 'stage');
+        const remaining = readKnowledgeProgressNumber(rawProgress, 'remaining');
+
+        let rate = '0';
+        let etaSeconds = '0';
+        if (stage === 'embedding_changed_missing' && remaining !== null) {
+          const now = Date.now();
+          if (lastEmbeddingSample && lastEmbeddingSample.remaining > remaining) {
+            const rowsDone = lastEmbeddingSample.remaining - remaining;
+            const elapsedSeconds = Math.max(1, (now - lastEmbeddingSample.at) / 1000);
+            const rowsPerSecond = rowsDone / elapsedSeconds;
+            rate = rowsPerSecond.toFixed(2);
+            etaSeconds = rowsPerSecond > 0 ? String(Math.ceil(remaining / rowsPerSecond)) : '0';
+          }
+          lastEmbeddingSample = { at: now, remaining };
+        }
+
+        const nextProgress = buildKnowledgeSyncUiProgress({
+          jobId,
+          status,
+          progress: rawProgress,
+          rate,
+          etaSeconds,
+        });
+        setProgress(nextProgress);
+
+        if (stage && stage !== lastStage) {
+          lastStage = stage;
+          lastHeartbeatAt = Date.now();
+          addLog(`${label}: ${getKnowledgeSyncPhaseLabel(nextProgress.phase)}`, 'progress');
+        }
+
+        if (nextProgress.lastLog && nextProgress.lastLog !== lastLog) {
+          lastLog = nextProgress.lastLog;
+          lastHeartbeatAt = Date.now();
+          addLog(`${label}: ${nextProgress.lastLog}`, 'progress');
+        }
+
+        if (nextProgress.counterLabel && nextProgress.counterLabel !== lastCounterLabel) {
+          lastCounterLabel = nextProgress.counterLabel;
+          lastHeartbeatAt = Date.now();
+          addLog(`${label}: ${nextProgress.counterLabel}`, 'progress');
+        }
+
+        if (
+          nextProgress.phase === 'embedding' &&
+          nextProgress.remaining !== null &&
+          Date.now() - lastEmbeddingLogAt > 15000
+        ) {
+          lastEmbeddingLogAt = Date.now();
+          lastHeartbeatAt = lastEmbeddingLogAt;
+          const etaText = Number(nextProgress.etaSeconds) > 0
+            ? ` ETA ${formatElapsed(Number(nextProgress.etaSeconds) * 1000)}.`
+            : '';
+          addLog(
+            `${label}: embedded ${formatKnowledgeCount(nextProgress.processed)}/${formatKnowledgeCount(nextProgress.total)}, ${formatKnowledgeCount(nextProgress.remaining)} remaining, failed ${formatKnowledgeCount(nextProgress.failed)}, skipped ${formatKnowledgeCount(nextProgress.skippedThisRun)}.${etaText}`,
+            'progress'
+          );
+        } else if (stage && Date.now() - lastHeartbeatAt > 30000) {
+          lastHeartbeatAt = Date.now();
+          addLog(`${label}: still ${getKnowledgeSyncPhaseLabel(nextProgress.phase)} (${formatElapsed(Date.now() - startedAt)} elapsed)`, 'progress');
+        }
+
+        if (status === 'completed') {
+          queuedJobIdRef.current = null;
+          setIsRunning(false);
+          const statusPayload = await fetchKnowledgeStatus();
+          setStats(statusPayload.stats);
+          setProgress(buildKnowledgeSyncUiProgress({ jobId, status: 'completed', progress: rawProgress }));
+          setAuditRefreshNonce((value) => value + 1);
+          addLog(`${label} completed.`, 'success');
+          return;
+        }
+
+        if (status === 'failed') {
+          queuedJobIdRef.current = null;
+          setIsRunning(false);
+          const statusPayload = await fetchKnowledgeStatus();
+          setStats(statusPayload.stats);
+          setProgress(buildKnowledgeSyncUiProgress({ jobId, status: 'failed', progress: rawProgress }));
+          setAuditRefreshNonce((value) => value + 1);
+          addLog(`${label} failed. Check AI Tasks Details for the debug bundle.`, 'error');
+          return;
+        }
+      } catch {
+        addLog(`Could not poll ${label} status. AI Tasks still has the authoritative state.`, 'warning');
+      }
+    }
+  }, [addLog]);
+
+  const refreshKnowledgeStatus = useCallback(async () => {
     try {
-      await fetch('/api/etl/embed?action=start&batchSize=10');
+      const status = await fetchKnowledgeStatus();
+      setStats(status.stats);
+      const latestJob = status.latestJob;
+      if (latestJob && isRunningStatus(latestJob.status)) {
+        queuedJobIdRef.current = latestJob.id;
+        setIsRunning(true);
+        setProgress(buildKnowledgeSyncUiProgress({
+          jobId: latestJob.id,
+          status: latestJob.status,
+          progress: latestJob.progress,
+        }));
+        void pollQueuedJobStatus(
+          latestJob.id,
+          latestJob.action ? ACTION_META[latestJob.action].label : 'Knowledge Sync'
+        );
+      } else if (!queuedJobIdRef.current) {
+        setIsRunning(false);
+        setProgress(buildIdleProgress(status.stats));
+      }
     } catch {
-      addLog('Failed to dispatch start command.', 'error');
+      addLog('Failed to load Knowledge sync status.', 'warning');
+    }
+  }, [addLog, pollQueuedJobStatus]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void refreshKnowledgeStatus();
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [refreshKnowledgeStatus]);
+
+  const queueKnowledgeSync = async (
+    action: KnowledgeSyncAction,
+    options: { confirmFullSnapshot?: boolean } = {}
+  ) => {
+    if (isRunning) return;
+    if (action === 'sync_wiki_full' && options.confirmFullSnapshot !== true) {
+      setConfirmWikiFullOpen(true);
+      return;
+    }
+
+    setLogs([]);
+    const meta = ACTION_META[action];
+    addLog(`Queueing Knowledge Base ${meta.label}...`, 'info');
+    addLog(meta.description, action === 'sync_wiki_full' ? 'warning' : 'info');
+    if (action.startsWith('sync_wiki_')) {
+      addLog('Wiki API sync uses sims.fandom.com/api.php. Delta mode is merge-only.', 'info');
+    } else {
+      addLog('Default wiki dump: Sims4_XML/ALL XML/sims_pages_current.xml', 'info');
+    }
+
+    try {
+      const response = await fetch('/api/etl/knowledge-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          batchSize: 50,
+          confirmFullSnapshot: options.confirmFullSnapshot,
+        }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.success === false) {
+        throw new Error(payload?.error?.message ?? 'Failed to queue Knowledge sync.');
+      }
+
+      const jobId = String(payload?.data?.jobId ?? '');
+      queuedJobIdRef.current = jobId || null;
+      setIsRunning(Boolean(jobId));
+      setProgress(buildKnowledgeSyncUiProgress({
+        jobId,
+        status: 'waiting',
+        progress: { stage: 'starting', action },
+      }));
+      addLog(`${meta.label} queued as job ${jobId || '(unknown)'}. Track details in AI Tasks.`, 'success');
+      if (jobId) {
+        void pollQueuedJobStatus(jobId, meta.label);
+      }
+    } catch (error) {
+      addLog(error instanceof Error ? error.message : 'Failed to queue Knowledge sync.', 'error');
     }
   };
 
   const stopEmbedding = async () => {
-    addLog('ABORT SEQUENCE INITIATED. Pipeline halted by operator.', 'warning');
+    addLog('Stop requested for the current Knowledge sync job.', 'warning');
     try {
-      await fetch('/api/etl/embed?action=stop');
+      if (queuedJobIdRef.current) {
+        await fetch(`/api/ops/jobs/${encodeURIComponent(queuedJobIdRef.current)}/cancel`, { method: 'POST' });
+      }
+      queuedJobIdRef.current = null;
+      setIsRunning(false);
+      await refreshKnowledgeStatus();
     } catch {
       addLog('Failed to dispatch stop command.', 'error');
     }
   };
 
-  const percentage = progress && progress.target > 0
-    ? Math.min(100, Math.round((progress.processed / progress.target) * 100))
-    : 0;
+  const activeProgress = progress ?? buildIdleProgress(stats);
+  const percentage = getProgressPercent(activeProgress);
+  const pendingEmbeddings = activeProgress.phase === 'embedding' && activeProgress.remaining !== null
+    ? activeProgress.remaining
+    : stats.unembedded;
+  const currentPhaseIndex = getPhaseStepIndex(activeProgress.phase);
+  const currentActionLabel = activeProgress.action && ACTION_META[activeProgress.action as KnowledgeSyncAction]
+    ? ACTION_META[activeProgress.action as KnowledgeSyncAction].label
+    : getKnowledgeSyncPhaseLabel(activeProgress.phase);
+
+  const groupedActions = useMemo(() => ({
+    primary: (Object.keys(ACTION_META) as KnowledgeSyncAction[]).filter((action) => ACTION_META[action].group === 'primary'),
+    secondary: (Object.keys(ACTION_META) as KnowledgeSyncAction[]).filter((action) => ACTION_META[action].group === 'secondary'),
+    advanced: (Object.keys(ACTION_META) as KnowledgeSyncAction[]).filter((action) => ACTION_META[action].group === 'advanced'),
+  }), []);
 
   return (
     <AdminPageShell className="bg-[#F4F7F9]">
-      {/* Sims 4 Themed Header */}
       <div className="mb-8 rounded-3xl bg-white p-8 shadow-[0_8px_30px_rgb(0,134,206,0.08)] border border-[#E5F0F6]">
         <div className="flex flex-col gap-2">
           <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0086CE]">System Module</div>
           <h1 className="text-4xl font-black tracking-tight text-[#0F445B]">Knowledge Base Sync</h1>
           <p className="max-w-2xl text-base font-medium text-[#4A6B7C]">
-            Continuously inject game tuning nodes and wiki encyclopedias into the semantic vector engine to expand the AI&apos;s understanding.
+            Sync local tuning, wiki knowledge, and vector embeddings for RAG context.
           </p>
         </div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-12">
-
-        {/* Left Column: Control Panel */}
         <div className="flex flex-col gap-6 lg:col-span-4">
-
-          {/* Main Status Card */}
           <div className="overflow-hidden rounded-3xl border border-[#E5F0F6] bg-white p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
             <div className="flex items-center gap-4 mb-8">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#00A1FF] to-[#0086CE] shadow-[0_8px_16px_rgb(0,134,206,0.25)]">
@@ -145,22 +599,21 @@ export default function KnowledgeBasePage() {
             </div>
 
             <div className="space-y-6">
-
               <div className="rounded-2xl border-2 border-[#F0F6F9] bg-[#F8FAFC] p-6">
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2">
                     <Layers className="h-5 w-5 text-[#0086CE]" />
-                    <span className="text-sm font-black text-[#4A6B7C]">Pending Nodes</span>
+                    <span className="text-sm font-black text-[#4A6B7C]">Pending Embeddings</span>
                   </div>
                   <span className="text-4xl font-black tracking-tighter text-[#0F445B]">
-                    {stats.pending || (progress?.target ?? '--')}
+                    {formatKnowledgeCount(pendingEmbeddings)}
                   </span>
                 </div>
 
                 <div className="relative h-5 w-full overflow-hidden rounded-full bg-[#E2E8F0] shadow-inner">
                   <div
-                    className="absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-[#88D946] to-[#7DCC3B] transition-all duration-500 ease-out shadow-[inset_0_-2px_4px_rgba(0,0,0,0.15)]"
-                    style={{ width: `${percentage}%` }}
+                    className={`absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-[#88D946] to-[#7DCC3B] transition-all duration-500 ease-out shadow-[inset_0_-2px_4px_rgba(0,0,0,0.15)] ${isRunning && !activeProgress.isDeterminate ? 'animate-pulse' : ''}`}
+                    style={{ width: activeProgress.isDeterminate ? `${percentage}%` : isRunning ? '40%' : '0%' }}
                   >
                     {isRunning && (
                       <div className="absolute inset-0 w-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/40 to-transparent" />
@@ -169,70 +622,92 @@ export default function KnowledgeBasePage() {
                 </div>
 
                 <div className="mt-4 flex justify-between text-sm font-black uppercase tracking-wider">
-                  <span className="text-[#648496]">{progress?.processed ?? 0} Ingested</span>
-                  <span className="text-[#7DCC3B] drop-shadow-sm">{percentage}%</span>
+                  <span className="text-[#648496]">{formatKnowledgeCount(activeProgress.processed)} Embedded</span>
+                  <span className="text-[#7DCC3B] drop-shadow-sm">
+                    {activeProgress.isDeterminate ? `${percentage}%` : getKnowledgeSyncPhaseLabel(activeProgress.phase)}
+                  </span>
                 </div>
               </div>
 
-              {/* Live Telemetry Data */}
-              <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-40 translate-y-2'}`}>
-                <div className="rounded-2xl border border-[#E5F0F6] bg-white p-5 shadow-sm">
-                  <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#648496]">
-                    <Activity className="h-4 w-4 text-[#0086CE]" /> Speed
-                  </div>
-                  <div className="font-mono text-2xl font-black tracking-tight text-[#0F445B]">
-                    {progress?.rate || '0.0'}<span className="text-sm font-bold text-[#94A3B8]">/s</span>
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-[#E5F0F6] bg-white p-5 shadow-sm">
-                   <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#648496]">
-                    <RefreshCcw className="h-4 w-4 text-[#0086CE]" /> ETA
-                  </div>
-                  <div className="font-mono text-2xl font-black tracking-tight text-[#0F445B]">
-                    {progress?.etaSeconds || '0'}<span className="text-sm font-bold text-[#94A3B8]">s</span>
-                  </div>
-                </div>
+              <div className="grid grid-cols-2 gap-3">
+                <MetricTile label="Active Rows" value={formatKnowledgeCount(stats.total)} />
+                <MetricTile label="Embedded" value={formatKnowledgeCount(stats.embedded)} />
+                <MetricTile label="Tuning" value={formatKnowledgeCount(stats.tuning)} />
+                <MetricTile label="Wiki" value={formatKnowledgeCount(stats.wiki)} />
               </div>
 
-              {/* Action Button - Sims 4 Plumbob Green or Alert Red */}
-              <div className="pt-4">
-                {!isRunning ? (
-                  <button
-                    onClick={startEmbedding}
-                    className="group relative flex w-full items-center justify-center gap-3 rounded-2xl bg-[#7DCC3B] px-6 py-5 text-xl font-black text-white shadow-[0_6px_0_#5DA62B] transition-all hover:-translate-y-1 hover:bg-[#8CDA4F] active:translate-y-[4px] active:shadow-[0_2px_0_#5DA62B]"
-                  >
-                    <Play className="h-6 w-6 fill-current" />
-                    <span>Engage Sync</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={stopEmbedding}
-                    className="group relative flex w-full items-center justify-center gap-3 rounded-2xl bg-[#EF4444] px-6 py-5 text-xl font-black text-white shadow-[0_6px_0_#B91C1C] transition-all hover:-translate-y-1 hover:bg-[#F87171] active:translate-y-[4px] active:shadow-[0_2px_0_#B91C1C]"
-                  >
-                    <Square className="h-6 w-6 fill-current" />
-                    <span>Halt Execution</span>
-                  </button>
+              <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
+                <MetricTile icon={<Activity className="h-4 w-4 text-[#0086CE]" />} label="Speed" value={`${activeProgress.rate}/s`} />
+                <MetricTile icon={<RefreshCcw className="h-4 w-4 text-[#0086CE]" />} label="ETA" value={Number(activeProgress.etaSeconds) > 0 ? formatElapsed(Number(activeProgress.etaSeconds) * 1000) : '0s'} />
+              </div>
+
+              <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Current Phase</div>
+                <div className="grid grid-cols-5 gap-2">
+                  {PHASE_STEPS.map((step, index) => {
+                    const isCurrent = currentPhaseIndex === index;
+                    const isDone = currentPhaseIndex > index || activeProgress.phase === 'completed';
+                    return (
+                      <div key={step.phase} className="flex flex-col items-center gap-2">
+                        <div className={`h-2 w-full rounded-full ${isDone ? 'bg-[#7DCC3B]' : isCurrent ? 'bg-[#0086CE]' : 'bg-[#E2E8F0]'}`} />
+                        <span className={`text-[10px] font-black uppercase tracking-wide ${isCurrent ? 'text-[#0086CE]' : 'text-[#648496]'}`}>
+                          {step.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                {activeProgress.counterLabel && (
+                  <div className="mt-4 rounded-xl bg-[#F8FAFC] px-3 py-2 text-xs font-bold text-[#4A6B7C]">
+                    {activeProgress.counterLabel}
+                  </div>
                 )}
               </div>
+
+              {!isRunning ? (
+                <div className="grid gap-4 pt-2">
+                  <ActionGroup
+                    title="Recommended"
+                    actions={groupedActions.primary}
+                    onAction={queueKnowledgeSync}
+                  />
+                  <ActionGroup
+                    title="Utilities"
+                    actions={groupedActions.secondary}
+                    onAction={queueKnowledgeSync}
+                    compact
+                  />
+                  <ActionGroup
+                    title="Advanced"
+                    actions={groupedActions.advanced}
+                    onAction={queueKnowledgeSync}
+                    compact
+                    warningAction="sync_wiki_full"
+                  />
+                </div>
+              ) : (
+                <button
+                  onClick={stopEmbedding}
+                  className="group relative flex w-full items-center justify-center gap-3 rounded-2xl bg-[#EF4444] px-6 py-5 text-xl font-black text-white shadow-[0_6px_0_#B91C1C] transition-all hover:-translate-y-1 hover:bg-[#F87171] active:translate-y-[4px] active:shadow-[0_2px_0_#B91C1C]"
+                >
+                  <Square className="h-6 w-6 fill-current" />
+                  <span>Stop Job</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Info Card */}
           <div className="rounded-3xl border border-[#BDE0F5] bg-[#EAF5FC] p-6 shadow-sm">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#0086CE]">
               <Server className="h-5 w-5" /> System Note
             </h3>
             <p className="text-sm font-medium leading-relaxed text-[#0F445B]">
-              This process utilizes the local Ollama instance to generate dense vector embeddings. High CPU/GPU utilization is expected. The server will continue running the batch if disconnected.
+              Queue status is authoritative. Embedding uses the local Ollama model and may continue running if the browser disconnects.
             </p>
           </div>
-
         </div>
 
-        {/* Right Column: Console / Terminal View - Bright Sims 4 Theme */}
         <div className="group flex h-[680px] flex-col overflow-hidden rounded-3xl border border-[#E5F0F6] bg-white shadow-[0_12px_40px_rgb(0,134,206,0.06)] lg:col-span-8">
-
-          {/* Terminal Header */}
           <div className="flex items-center justify-between border-b border-[#E5F0F6] bg-[#F8FAFC] px-6 py-5">
             <div className="flex items-center gap-4">
               <div className="flex gap-2">
@@ -242,7 +717,7 @@ export default function KnowledgeBasePage() {
               </div>
               <div className="ml-4 flex items-center gap-2 rounded-xl bg-white border border-[#E2E8F0] px-4 py-1.5 shadow-sm">
                 <TerminalSquare className="h-4 w-4 text-[#0086CE]" />
-                <span className="font-mono text-xs font-black tracking-wider text-[#0F445B] uppercase">Knowledge_Core_Log</span>
+                <span className="font-mono text-xs font-black tracking-wider text-[#0F445B] uppercase">Knowledge Sync Log</span>
               </div>
             </div>
 
@@ -250,79 +725,38 @@ export default function KnowledgeBasePage() {
               {isRunning && (
                 <div className="flex items-center gap-2 rounded-full bg-[#EEF9E6] px-3 py-1 border border-[#D5F0C2]">
                   <span className="relative flex h-2.5 w-2.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7DCC3B] opacity-75"></span>
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#7DCC3B]"></span>
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7DCC3B] opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#7DCC3B]" />
                   </span>
-                  <span className="text-[11px] font-black uppercase tracking-widest text-[#5DA62B]">Live</span>
+                  <span className="text-[11px] font-black uppercase tracking-widest text-[#5DA62B]">
+                    {currentActionLabel}
+                  </span>
                 </div>
               )}
               <Cpu className={`h-5 w-5 text-[#0086CE] ${isRunning ? 'animate-pulse' : 'opacity-40'}`} />
             </div>
           </div>
 
-          {/* Terminal Output */}
           <div className="flex-1 overflow-y-auto p-6 font-mono text-[14px] leading-relaxed tracking-tight text-[#334155] bg-[#FDFDFD]">
             {logs.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-[#0086CE] opacity-40">
                 <TerminalSquare className="mb-4 h-16 w-16" />
                 <p className="font-black text-lg tracking-tight">System standing by.</p>
-                <p className="font-medium mt-2">Awaiting command to engage sync protocol.</p>
+                <p className="font-medium mt-2">Choose a sync action to start.</p>
               </div>
             ) : (
               <div className="space-y-3 pb-4">
-                {logs.map((log, i) => {
-
-                  let Icon = Info;
-                  let iconColor = 'text-[#0086CE]';
-                  let bgColor = 'bg-white';
-                  let textColor = 'text-[#334155]';
-                  let borderColor = 'border-[#E2E8F0]';
-
-                  if (log.type === 'error') {
-                    Icon = XCircle;
-                    iconColor = 'text-[#EF4444]';
-                    bgColor = 'bg-[#FEF2F2]';
-                    textColor = 'text-[#991B1B] font-bold';
-                    borderColor = 'border-[#FECACA]';
-                  } else if (log.type === 'warning') {
-                    Icon = AlertTriangle;
-                    iconColor = 'text-[#F59E0B]';
-                    bgColor = 'bg-[#FFFBEB]';
-                    textColor = 'text-[#B45309] font-bold';
-                    borderColor = 'border-[#FDE68A]';
-                  } else if (log.type === 'success') {
-                    Icon = CheckCircle2;
-                    iconColor = 'text-[#7DCC3B]';
-                    bgColor = 'bg-[#F4FCEE]';
-                    textColor = 'text-[#4D8B21] font-bold';
-                    borderColor = 'border-[#D9F2C7]';
-                  } else if (log.type === 'progress') {
-                    iconColor = 'text-[#0086CE]';
-                    bgColor = 'bg-[#F0F9FF]';
-                    textColor = 'text-[#0F445B]';
-                    borderColor = 'border-[#BAE6FD]';
-                  }
-
-                  return (
-                    <div key={i} className={`flex gap-4 p-3 rounded-2xl border ${bgColor} ${borderColor} transition-all duration-200`}>
-                      <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
-                        <Icon className={`h-5 w-5 ${iconColor}`} />
-                        <span className="text-[10px] font-bold text-[#94A3B8] tracking-tighter">{log.time}</span>
-                      </div>
-                      <div className={`flex-1 pt-0.5 ${textColor}`}>
-                        {log.msg}
-                      </div>
-                    </div>
-                  );
-                })}
+                {logs.map((log, i) => (
+                  <LogRow key={`${log.time}-${i}`} log={log} />
+                ))}
                 {isRunning && (
                   <div className="flex gap-4 p-3 rounded-2xl border border-transparent">
-                     <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5 opacity-50">
-                        <Activity className="h-5 w-5 text-[#0086CE]" />
-                     </div>
-                     <div className="flex-1 pt-1">
-                        <span className="w-2.5 h-4 bg-[#0086CE] animate-pulse inline-block rounded-sm" />
-                     </div>
+                    <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5 opacity-50">
+                      <Activity className="h-5 w-5 text-[#0086CE]" />
+                    </div>
+                    <div className="flex-1 pt-1">
+                      <span className="w-2.5 h-4 bg-[#0086CE] animate-pulse inline-block rounded-sm" />
+                    </div>
                   </div>
                 )}
                 <div ref={logsEndRef} />
@@ -330,7 +764,758 @@ export default function KnowledgeBasePage() {
             )}
           </div>
         </div>
+
+        <WikiImportAuditPanel refreshNonce={auditRefreshNonce} />
+        <RagQualityLabPanel />
       </div>
+
+      {confirmWikiFullOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 px-4">
+          <div className="w-full max-w-lg rounded-3xl border border-[#FDE68A] bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center gap-3 text-[#92400E]">
+              <ShieldAlert className="h-7 w-7" />
+              <h2 className="text-xl font-black">Confirm Wiki Full Snapshot</h2>
+            </div>
+            <p className="mb-5 text-sm font-medium leading-relaxed text-[#4A6B7C]">
+              Wiki Full crawls all main-namespace pages from the Fandom API and may mark old wiki rows missing. Use it for a deliberate full rebuild, not for routine updates.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmWikiFullOpen(false)}
+                className="rounded-xl border border-[#CBD5E1] px-4 py-2 text-sm font-black text-[#334155] transition hover:bg-[#F8FAFC]"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setConfirmWikiFullOpen(false);
+                  void queueKnowledgeSync('sync_wiki_full', { confirmFullSnapshot: true });
+                }}
+                className="rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-black text-white transition hover:bg-[#D97706]"
+              >
+                Run Wiki Full Snapshot
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminPageShell>
+  );
+}
+
+function readSummaryString(summary: Record<string, unknown>, key: string): string | null {
+  const value = summary[key];
+  return typeof value === 'string' ? value : null;
+}
+
+function readSummaryNumber(summary: Record<string, unknown>, key: string): number | null {
+  const value = summary[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function readSiteStatisticNumber(
+  summary: Record<string, unknown>,
+  key: string
+): number | null {
+  const siteInfo = summary.siteInfo;
+  if (!siteInfo || typeof siteInfo !== 'object' || Array.isArray(siteInfo)) return null;
+  const statistics = (siteInfo as Record<string, unknown>).statistics;
+  if (!statistics || typeof statistics !== 'object' || Array.isArray(statistics)) return null;
+  const value = (statistics as Record<string, unknown>)[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function formatAuditDate(value: string | null | undefined): string {
+  if (!value) return 'unknown';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('en-US', {
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getBadgeClassName(badge: WikiRunBadge): string {
+  switch (badge) {
+    case 'Complete':
+      return 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]';
+    case 'Delta':
+      return 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1]';
+    case 'Limited':
+      return 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]';
+    case 'Needs Embed':
+      return 'border-[#DDD6FE] bg-[#F5F3FF] text-[#6D28D9]';
+    case 'Legacy':
+      return 'border-[#CBD5E1] bg-[#F8FAFC] text-[#475569]';
+    case 'Superseded':
+      return 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]';
+    default:
+      return 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]';
+  }
+}
+
+function getWikiRunLabel(summary: Record<string, unknown>): string {
+  const sourceLabel = readSummaryString(summary, 'sourceLabel');
+  const apiMode = readSummaryString(summary, 'apiMode');
+  if (sourceLabel === 'local_xml_dump') return 'Local Wiki Dump';
+  if (apiMode === 'full') return 'Wiki Full Snapshot';
+  if (apiMode === 'delta') return 'Wiki Delta';
+  return 'Wiki Import';
+}
+
+async function readApiData<T>(response: Response, fallback: string): Promise<T> {
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error?.message ?? fallback);
+  }
+  return payload.data as T;
+}
+
+function firstLines(value: string | null | undefined, maxLength = 900): string {
+  const text = value?.trim();
+  if (!text) return 'None available.';
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
+}
+
+function getWikiRunFingerprint(run: WikiRunSummary): string {
+  if (run.fingerprint) return run.fingerprint;
+  const summary = run.summary;
+  return [
+    readSummaryString(summary, 'sourceLabel') ?? 'unknown_source',
+    readSummaryString(summary, 'apiMode') ?? 'local',
+    readSummaryNumber(summary, 'pageCount') ?? 'n/a',
+    readSummaryNumber(summary, 'chunkCount') ?? run.processedCount,
+    readSummaryNumber(summary, 'maxRevisionId') ?? 'n/a',
+    readSummaryString(summary, 'maxRevisionTimestamp') ??
+      readSummaryString(summary, 'dumpTimestamp') ??
+      'n/a',
+  ].join('|');
+}
+
+function RagQualityLabPanel() {
+  const [translationId, setTranslationId] = useState('');
+  const [instanceId, setInstanceId] = useState('');
+  const [pack, setPack] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<RagQualityLabResult | null>(null);
+
+  const runLab = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedTranslationId = translationId.trim();
+    const trimmedInstanceId = instanceId.trim();
+    const trimmedPack = pack.trim();
+
+    if (!trimmedTranslationId && !trimmedInstanceId) {
+      setError('Enter a translation id or an instance id.');
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const debugParams = new URLSearchParams();
+      if (trimmedTranslationId) {
+        debugParams.set('translationId', trimmedTranslationId);
+      } else {
+        debugParams.set('instanceId', trimmedInstanceId);
+        if (trimmedPack) debugParams.set('pack', trimmedPack);
+      }
+
+      const debugBundle = await readApiData<RagQualityLabResult>(
+        await fetch(`/api/ai/debug-bundle?${debugParams.toString()}`, { cache: 'no-store' }),
+        'Failed to load RAG debug bundle.'
+      );
+      const resolvedTranslationId = debugBundle.translation?.id;
+
+      let contextPreview: Partial<RagQualityLabResult> | null = null;
+      if (resolvedTranslationId) {
+        contextPreview = await readApiData<Partial<RagQualityLabResult>>(
+          await fetch(`/api/ai/context-preview?translationId=${encodeURIComponent(String(resolvedTranslationId))}`, {
+            cache: 'no-store',
+          }),
+          'Failed to load context preview.'
+        ).catch(() => null);
+      }
+
+      const ragQuality = await readApiData<Record<string, unknown>>(
+        await fetch('/api/ai/rag-quality?limit=20', { cache: 'no-store' }),
+        'Failed to load RAG quality report.'
+      ).catch(() => null);
+
+      setResult({
+        ...debugBundle,
+        contextPack: contextPreview?.contextPack ?? debugBundle.contextPack,
+        renderedFallbackPrompt: contextPreview?.renderedFallbackPrompt ?? debugBundle.renderedFallbackPrompt,
+        ragQuality,
+      });
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Failed to run RAG Quality Lab.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const evidence = result?.contextPack?.selectedEvidence ?? [];
+  const options = result?.options ?? [];
+  const candidateScores = result?.candidateScores ?? [];
+  const warnings = [
+    ...(result?.contextPack?.evidenceWarnings ?? []),
+    ...(result?.contextPack?.qualityWarnings ?? []),
+    ...(result?.contextPack?.operationalWarnings ?? []),
+  ];
+
+  return (
+    <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
+      <div className="mb-5 flex flex-col gap-2">
+        <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">RAG Quality Lab</div>
+        <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Context Trace</h2>
+        <p className="max-w-3xl text-sm font-medium leading-6 text-[#4A6B7C]">
+          Check one translation against the existing context preview, debug bundle, glossary, and RAG quality telemetry.
+        </p>
+      </div>
+
+      <form onSubmit={runLab} className="grid gap-3 lg:grid-cols-[1fr_1fr_160px_auto]">
+        <input
+          value={translationId}
+          onChange={(event) => setTranslationId(event.target.value)}
+          placeholder="Translation ID"
+          className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
+        />
+        <input
+          value={instanceId}
+          onChange={(event) => setInstanceId(event.target.value)}
+          placeholder="Instance ID, if no translation ID"
+          className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
+        />
+        <input
+          value={pack}
+          onChange={(event) => setPack(event.target.value)}
+          placeholder="Pack"
+          className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
+        />
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0086CE] px-4 py-2 text-sm font-black text-white transition hover:bg-[#0075B4] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Search className="h-4 w-4" />
+          {isLoading ? 'Tracing...' : 'Trace RAG'}
+        </button>
+      </form>
+
+      {error && (
+        <div className="mt-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
+          {error}
+        </div>
+      )}
+
+      {result && (
+        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Source Text</div>
+            <div className="text-sm font-semibold leading-6 text-[#0F445B]">
+              {result.translation?.englishText ?? 'Unknown source text'}
+            </div>
+            <div className="mt-3 text-xs font-bold text-[#648496]">
+              Translation #{result.translation?.id ?? 'unknown'} · {result.translation?.instanceId ?? 'unknown'} · {result.translation?.dlcTag ?? 'no pack'}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Candidates / Scores</div>
+            <div className="space-y-2">
+              {options.slice(0, 4).map((option) => (
+                <div key={option.id} className="rounded-xl border border-[#E5F0F6] bg-white p-3 text-xs font-semibold text-[#4A6B7C]">
+                  <div className="font-black text-[#0F445B]">
+                    Option {option.id}
+                    {option.isRecommended ? ' · recommended' : ''}
+                    {option.autoApproveEligible ? ' · auto-approve eligible' : ''}
+                  </div>
+                  <div className="mt-1">{option.suggestedText ?? '(empty)'}</div>
+                </div>
+              ))}
+              {options.length === 0 && candidateScores.length === 0 && (
+                <div className="text-sm font-bold text-[#648496]">No options or candidate scores found.</div>
+              )}
+              {candidateScores.slice(0, 4).map((score, index) => (
+                <div key={`${score.id ?? 'score'}-${index}`} className="text-xs font-bold text-[#648496]">
+                  Rank {score.rank ?? index + 1}: {score.score ?? 'n/a'} · {score.id ?? 'candidate'}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Retrieved Wiki / Tuning Context</div>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
+              {firstLines(result.contextPack?.gameKnowledgeContext ?? result.contextPack?.dictionaryContext, 1600)}
+            </pre>
+          </div>
+
+          <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Glossary / Locked Terms</div>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
+              {firstLines(result.contextPack?.glossaryText, 1600)}
+            </pre>
+          </div>
+
+          <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4 lg:col-span-2">
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Selected Evidence / Trace</div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {evidence.slice(0, 6).map((item) => (
+                <div key={item.id} className="rounded-xl border border-[#E5F0F6] bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#4A6B7C]">
+                  <div className="font-black text-[#0F445B]">
+                    {item.kind} · {item.trustLevel} · {item.sourceLabel}
+                  </div>
+                  <div className="mt-1">{firstLines(item.referenceText, 320)}</div>
+                </div>
+              ))}
+              {evidence.length === 0 && (
+                <div className="text-sm font-bold text-[#648496]">No selected evidence in the debug bundle.</div>
+              )}
+            </div>
+            {warnings.length > 0 && (
+              <div className="mt-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs font-bold text-[#92400E]">
+                {warnings.slice(0, 6).join(' · ')}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
+  const [runs, setRuns] = useState<WikiRunSummary[]>([]);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<WikiRunDetail | null>(null);
+  const [titleQuery, setTitleQuery] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showRunHistory, setShowRunHistory] = useState(false);
+
+  const loadDetail = useCallback(async (runId: string, title = titleQuery) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      setDetail(await fetchWikiRunDetail(runId, title));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Failed to load Wiki import run detail.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [titleQuery]);
+
+  const loadRuns = useCallback(async () => {
+      setIsLoading(true);
+      setError(null);
+    try {
+      const nextRuns = await fetchWikiRuns(showRunHistory ? 30 : 8, showRunHistory);
+      setRuns(nextRuns);
+      const nextSelectedRunId =
+        selectedRunId && nextRuns.some((run) => run.id === selectedRunId)
+          ? selectedRunId
+          : nextRuns[0]?.id ?? null;
+      setSelectedRunId(nextSelectedRunId);
+      if (nextSelectedRunId) {
+        setDetail(await fetchWikiRunDetail(nextSelectedRunId, titleQuery));
+      } else {
+        setDetail(null);
+      }
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Failed to load Wiki import audit.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [selectedRunId, showRunHistory, titleQuery]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void loadRuns();
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [loadRuns, refreshNonce]);
+
+  const selectedRun = useMemo(
+    () => runs.find((run) => run.id === selectedRunId) ?? runs[0] ?? null,
+    [runs, selectedRunId]
+  );
+  const runGroups = useMemo(() => {
+    const groups = new Map<string, WikiRunSummary[]>();
+    for (const run of runs) {
+      const fingerprint = getWikiRunFingerprint(run);
+      const group = groups.get(fingerprint) ?? [];
+      group.push(run);
+      groups.set(fingerprint, group);
+    }
+    return Array.from(groups.entries()).map(([fingerprint, groupedRuns]) => ({
+      fingerprint,
+      latest: groupedRuns[0]!,
+      runs: groupedRuns,
+    }));
+  }, [runs]);
+  const visibleRunCards = useMemo(
+    () =>
+      showRunHistory
+        ? runs.map((run) => ({
+            run,
+            historyCount: runGroups.find((group) => group.fingerprint === getWikiRunFingerprint(run))?.runs.length ?? 1,
+            isHistoryCard: true,
+          }))
+        : runGroups.map((group) => ({
+            run: group.latest,
+            historyCount: group.runs.length,
+            isHistoryCard: false,
+          })),
+    [runGroups, runs, showRunHistory]
+  );
+  const summary = selectedRun?.summary ?? {};
+  const maxRevisionTimestamp =
+    readSummaryString(summary, 'maxRevisionTimestamp') ??
+    detail?.counters.latestRevision.maxRevisionTimestamp ??
+    null;
+  const maxRevisionId =
+    readSummaryNumber(summary, 'maxRevisionId') ??
+    detail?.counters.latestRevision.maxRevisionId ??
+    null;
+  const siteArticles = readSiteStatisticNumber(summary, 'articles');
+  const pageCount = readSummaryNumber(summary, 'pageCount');
+  const chunkCount = readSummaryNumber(summary, 'chunkCount');
+  const coverageStatus =
+    readSummaryString(summary, 'coverageStatus') ??
+    (selectedRun?.badge === 'Legacy' ? 'legacy/unknown' : 'unknown');
+  const wikiArticlesValue = siteArticles === null ? 'n/a' : formatKnowledgeCount(siteArticles);
+  const sampleSourceLabel = detail?.samples.sampleSource === 'summary'
+    ? 'Historical Sample'
+    : 'Current DB Sample';
+
+  const handleSelectRun = (runId: string) => {
+    setSelectedRunId(runId);
+    void loadDetail(runId);
+  };
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (selectedRunId) {
+      void loadDetail(selectedRunId, titleQuery);
+    }
+  };
+
+  return (
+    <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Wiki Import Audit</div>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Fandom Coverage</h2>
+        </div>
+        <button
+          onClick={() => void loadRuns()}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
+        >
+          <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
+          {error}
+        </div>
+      )}
+
+      {runs.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#BDE0F5] bg-[#F8FAFC] p-6 text-sm font-bold text-[#648496]">
+          No wiki import runs have been recorded yet.
+        </div>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-4">
+            {runs.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRunHistory((value) => !value);
+                }}
+                className="w-full rounded-xl border border-[#BDE0F5] bg-[#F8FAFC] px-3 py-2 text-xs font-black uppercase tracking-wider text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
+              >
+                {showRunHistory ? 'Hide archived history' : 'Show archived history'}
+              </button>
+            )}
+            {visibleRunCards.map(({ run, historyCount, isHistoryCard }) => (
+              <button
+                key={run.id}
+                onClick={() => handleSelectRun(run.id)}
+                className={`w-full rounded-2xl border p-4 text-left transition ${
+                  run.id === selectedRunId
+                    ? 'border-[#0086CE] bg-[#F0F9FF]'
+                    : 'border-[#E5F0F6] bg-white hover:border-[#BDE0F5]'
+                }`}
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${getBadgeClassName(run.badge)}`}>
+                    {run.badge}
+                  </span>
+                  <span className="text-[11px] font-bold text-[#648496]">{formatAuditDate(run.createdAt)}</span>
+                </div>
+                <div className="text-sm font-black text-[#0F445B]">
+                  {getWikiRunLabel(run.summary)}
+                </div>
+                <div className="mt-1 text-xs font-bold text-[#648496]">
+                  {formatKnowledgeCount(run.processedCount)} chunks, {formatKnowledgeCount(run.missingCount)} missing
+                </div>
+                {run.supersededBy && (
+                  <div className="mt-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[11px] font-bold text-[#64748B]">
+                    Superseded by {run.supersededBy.slice(0, 8)}
+                  </div>
+                )}
+                {!isHistoryCard && historyCount > 1 && (
+                  <div className="mt-2 rounded-lg border border-[#BDE0F5] bg-white px-2 py-1 text-[11px] font-bold text-[#4A6B7C]">
+                    Latest of {historyCount} similar runs
+                  </div>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-5 lg:col-span-8">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <MetricTile label="Coverage" value={coverageStatus} />
+              <MetricTile label="API Pages" value={formatKnowledgeCount(pageCount)} />
+              <MetricTile label="Chunks" value={formatKnowledgeCount(chunkCount ?? selectedRun?.processedCount ?? 0)} />
+              <MetricTile label="Wiki Articles" value={wikiArticlesValue} />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <MetricTile label="Latest Revision" value={maxRevisionId ? String(maxRevisionId) : 'unknown'} />
+              <MetricTile label="Latest Time" value={formatAuditDate(maxRevisionTimestamp)} />
+              <MetricTile label="Marked Missing" value={formatKnowledgeCount(selectedRun?.missingCount ?? 0)} />
+            </div>
+
+            {detail && (
+              <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Context Kind Distribution</div>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(detail.counters.byContextKind).length > 0 ? (
+                    Object.entries(detail.counters.byContextKind).map(([kind, count]) => (
+                      <span key={kind} className="rounded-full border border-[#BDE0F5] bg-white px-3 py-1 text-xs font-black text-[#0F445B]">
+                        {kind}: {formatKnowledgeCount(count)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-sm font-bold text-[#648496]">No context-kind counters for this run.</span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSearch} className="flex flex-col gap-3 rounded-2xl border border-[#E5F0F6] bg-white p-4 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#648496]" />
+                <input
+                  value={titleQuery}
+                  onChange={(event) => setTitleQuery(event.target.value)}
+                  placeholder="Check title, e.g. The Sims 4: Growing Together"
+                  className="w-full rounded-xl border border-[#CBD5E1] py-2 pl-9 pr-3 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!selectedRunId || isLoading}
+                className="rounded-xl bg-[#0086CE] px-4 py-2 text-sm font-black text-white transition hover:bg-[#0075B4] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Check Title
+              </button>
+            </form>
+
+            {detail?.titleLookup && (
+              <div className="rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-4">
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#0369A1]">
+                  Title Lookup: {detail.titleLookup.query}
+                </div>
+                {detail.titleLookup.matches.length > 0 ? (
+                  <div className="space-y-2">
+                    {detail.titleLookup.matches.slice(0, 5).map((match) => (
+                      <WikiSampleRow key={match.id} sample={match} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm font-bold text-[#0369A1]">No active wiki chunks matched that title.</div>
+                )}
+              </div>
+            )}
+
+            {detail && (
+              <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-black uppercase tracking-wider text-[#648496]">{sampleSourceLabel}</div>
+                  {detail.samples.sampleSource === 'current_db' && (
+                    <div className="text-[11px] font-bold text-[#92400E]">
+                      Legacy run has no durable summary sample; showing current row ownership.
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  {detail.samples.importedPages.slice(0, 5).map((sample) => (
+                    <WikiSampleRow key={sample.id} sample={sample} />
+                  ))}
+                  {detail.samples.importedPages.length === 0 && (
+                    <div className="text-sm font-bold text-[#648496]">No imported sample rows for this run.</div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
+  return (
+    <div className="rounded-xl border border-[#E5F0F6] bg-white p-3">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <span className="font-black text-[#0F445B]">{sample.title}</span>
+        <span className="rounded-full bg-[#EEF6FB] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#0086CE]">
+          {sample.contextKind ?? 'unknown'}
+        </span>
+        <span className="text-xs font-bold text-[#648496]">
+          rev {sample.wikiRevisionId ?? 'unknown'} · {formatAuditDate(sample.wikiRevisionTimestamp)}
+        </span>
+        {sample.sourceUrl && (
+          <a
+            href={sample.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-black text-[#0086CE] hover:underline"
+          >
+            Source <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+      </div>
+      <div className="text-sm font-medium leading-relaxed text-[#4A6B7C]">
+        {sample.summaryPreview}
+      </div>
+    </div>
+  );
+}
+
+function MetricTile({
+  icon,
+  label,
+  value,
+}: {
+  icon?: ReactNode;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4 shadow-sm">
+      <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#648496]">
+        {icon}
+        {label}
+      </div>
+      <div className="font-mono text-2xl font-black tracking-tight text-[#0F445B]">{value}</div>
+    </div>
+  );
+}
+
+function ActionGroup({
+  title,
+  actions,
+  onAction,
+  compact = false,
+  warningAction,
+}: {
+  title: string;
+  actions: KnowledgeSyncAction[];
+  onAction: (action: KnowledgeSyncAction) => void;
+  compact?: boolean;
+  warningAction?: KnowledgeSyncAction;
+}) {
+  return (
+    <div>
+      <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">{title}</div>
+      <div className={`grid gap-3 ${compact ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+        {actions.map((action) => {
+          const meta = ACTION_META[action];
+          const isWarning = action === warningAction;
+          const Icon = action === 'embed_changed' || action === 'sync_wiki_delta_and_embed'
+            ? Cpu
+            : action === 'upsert_and_embed'
+              ? Play
+              : action === 'sync_wiki_full'
+                ? Database
+                : action === 'dry_run'
+                  ? Info
+                  : RefreshCcw;
+          return (
+            <button
+              key={action}
+              onClick={() => onAction(action)}
+              title={meta.description}
+              className={`${compact ? 'min-h-12 px-3 py-3 text-sm' : 'min-h-16 px-4 py-4 text-base'} flex items-center justify-center gap-2 rounded-xl border font-black transition ${
+                isWarning
+                  ? 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] hover:border-[#F59E0B] hover:bg-[#FEF3C7]'
+                  : 'border-[#BDE0F5] bg-white text-[#0F445B] hover:border-[#0086CE] hover:bg-[#F0F9FF]'
+              }`}
+            >
+              <Icon className={`h-4 w-4 ${isWarning ? 'text-[#F59E0B]' : 'text-[#0086CE]'}`} />
+              {meta.shortLabel}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function LogRow({ log }: { log: KnowledgeLog }) {
+  let Icon = Info;
+  let iconColor = 'text-[#0086CE]';
+  let bgColor = 'bg-white';
+  let textColor = 'text-[#334155]';
+  let borderColor = 'border-[#E2E8F0]';
+
+  if (log.type === 'error') {
+    Icon = XCircle;
+    iconColor = 'text-[#EF4444]';
+    bgColor = 'bg-[#FEF2F2]';
+    textColor = 'text-[#991B1B] font-bold';
+    borderColor = 'border-[#FECACA]';
+  } else if (log.type === 'warning') {
+    Icon = AlertTriangle;
+    iconColor = 'text-[#F59E0B]';
+    bgColor = 'bg-[#FFFBEB]';
+    textColor = 'text-[#B45309] font-bold';
+    borderColor = 'border-[#FDE68A]';
+  } else if (log.type === 'success') {
+    Icon = CheckCircle2;
+    iconColor = 'text-[#7DCC3B]';
+    bgColor = 'bg-[#F4FCEE]';
+    textColor = 'text-[#4D8B21] font-bold';
+    borderColor = 'border-[#D9F2C7]';
+  } else if (log.type === 'progress') {
+    iconColor = 'text-[#0086CE]';
+    bgColor = 'bg-[#F0F9FF]';
+    textColor = 'text-[#0F445B]';
+    borderColor = 'border-[#BAE6FD]';
+  }
+
+  return (
+    <div className={`flex gap-4 p-3 rounded-2xl border ${bgColor} ${borderColor} transition-all duration-200`}>
+      <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
+        <Icon className={`h-5 w-5 ${iconColor}`} />
+        <span className="text-[10px] font-bold text-[#94A3B8] tracking-tighter">{log.time}</span>
+      </div>
+      <div className={`flex-1 pt-0.5 ${textColor}`}>{log.msg}</div>
+    </div>
   );
 }

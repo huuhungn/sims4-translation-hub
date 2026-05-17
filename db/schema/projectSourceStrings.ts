@@ -22,6 +22,8 @@ export const projectSourceStrings = pgTable(
     sourceLifecycle: text('source_lifecycle').default('active').notNull(),
     missingSince: timestamp('missing_since', { withTimezone: true }),
     lastImportRunId: uuid('last_import_run_id'),
+    lastImportState: text('last_import_state').default('unchanged').notNull(),
+    lastChangedAt: timestamp('last_changed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -38,6 +40,7 @@ export const projectSourceStrings = pgTable(
     index('idx_project_source_strings_locale').on(table.sourceLocale),
     index('idx_project_source_strings_lifecycle').on(table.sourceLifecycle),
     index('idx_project_source_strings_last_import_run_id').on(table.lastImportRunId),
+    index('idx_project_source_strings_last_import_state').on(table.lastImportState),
     foreignKey({
       name: 'fk_proj_source_strings_last_import_run',
       columns: [table.lastImportRunId],

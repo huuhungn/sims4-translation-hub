@@ -8,13 +8,17 @@ import {
   SEMANTIC_INDEX_QUEUE_NAME,
   WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME,
   WORKSPACE_AI_GENERATION_QUEUE_NAME,
+  WORKSPACE_BULK_AI_QUEUE_NAME,
   DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
+  KNOWLEDGE_SYNC_QUEUE_NAME,
   getDictionaryReferenceReindexRunId,
   getDictionaryReferenceIndexQueue,
   getEvaluationQueue,
+  getKnowledgeSyncQueue,
   getSemanticIndexQueue,
   getWorkspaceAiGenerationQueue,
   getWorkspaceBatchTranslateQueue,
+  getWorkspaceBulkAiQueue,
   type DictionaryReferenceIndexJobData,
 } from '@/lib/queue';
 import {
@@ -24,6 +28,7 @@ import {
   type JobCancellationRequest,
 } from '@/lib/job-cancellation';
 import { collectTranslationIdsFromJob, getWorkspaceAiSuggestionIdFromJob } from '@/lib/workspace-queue-utils';
+import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import {
   getDictionaryReferenceIndexStatus,
@@ -38,9 +43,11 @@ export type OpsJobStatus = 'waiting' | 'active' | 'delayed' | 'completed' | 'fai
 export type OpsJobKind =
   | 'evaluation'
   | 'batch_translate'
+  | 'bulk_ai'
   | 'single_ai_generation'
   | 'semantic_index'
-  | 'dictionary_reference_index';
+  | 'dictionary_reference_index'
+  | 'knowledge_sync';
 
 export type OpsJobRow = {
   id: string;
@@ -100,6 +107,9 @@ export type OpsJobScoreDetail = {
   text: string;
   score: number;
   scorePercent: number | null;
+  absoluteScore: number | null;
+  relativeRank: number | null;
+  qualityVerdict: CandidateScore['qualityVerdict'];
   rank: number;
   reasoning: string;
   rubric: CandidateScore['rubric'];
@@ -110,6 +120,14 @@ export type OpsJobScoreDetail = {
   autoApproveEligible: boolean;
   autoApproveBlockedReason: string | null;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  totalMs?: number;
+  deterministicOnly?: boolean;
+  evaluatedByLlmOptionKeys?: string[];
 };
 
 export type OpsJobBatchTranslationDetail = {
@@ -345,6 +363,11 @@ function queueEntries() {
       queue: getWorkspaceAiGenerationQueue() as QueueLikeForOps,
     },
     {
+      kind: 'bulk_ai' as const,
+      queueName: WORKSPACE_BULK_AI_QUEUE_NAME,
+      queue: getWorkspaceBulkAiQueue() as QueueLikeForOps,
+    },
+    {
       kind: 'semantic_index' as const,
       queueName: SEMANTIC_INDEX_QUEUE_NAME,
       queue: getSemanticIndexQueue() as QueueLikeForOps,
@@ -353,6 +376,11 @@ function queueEntries() {
       kind: 'dictionary_reference_index' as const,
       queueName: DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
       queue: getDictionaryReferenceIndexQueue() as QueueLikeForOps,
+    },
+    {
+      kind: 'knowledge_sync' as const,
+      queueName: KNOWLEDGE_SYNC_QUEUE_NAME,
+      queue: getKnowledgeSyncQueue() as QueueLikeForOps,
     },
   ];
 }
@@ -584,7 +612,7 @@ export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
     const options = translationId ? await listWorkspaceOptions(translationId) : [];
     const scores = buildOpsScoreDetails(translation, options);
     const batchTranslations =
-      row.kind === 'batch_translate'
+      row.kind === 'batch_translate' || row.translationIds.length > 1
         ? await Promise.all(row.translationIds.map((id) => buildOpsBatchTranslationDetail(id)))
         : [];
 
@@ -912,6 +940,9 @@ function buildOpsScoreDetails(
       text: score.text,
       score: score.score,
       scorePercent: typeof score.scorePercent === 'number' ? score.scorePercent : null,
+      absoluteScore: typeof score.absoluteScore === 'number' ? score.absoluteScore : null,
+      relativeRank: typeof score.relativeRank === 'number' ? score.relativeRank : null,
+      qualityVerdict: score.qualityVerdict,
       rank: score.rank,
       reasoning: score.reasoning,
       rubric: score.rubric ?? null,
@@ -922,6 +953,14 @@ function buildOpsScoreDetails(
       autoApproveEligible: Boolean(score.autoApproveEligible),
       autoApproveBlockedReason: score.autoApproveBlockedReason ?? null,
       contextCompleteness: score.contextCompleteness,
+      contextProfile: score.contextProfile,
+      contextBuildMs: score.contextBuildMs,
+      ollamaQueueWaitMs: score.ollamaQueueWaitMs,
+      llmEvalMs: score.llmEvalMs,
+      parseMs: score.parseMs,
+      totalMs: score.totalMs,
+      deterministicOnly: score.deterministicOnly,
+      evaluatedByLlmOptionKeys: score.evaluatedByLlmOptionKeys,
     };
   });
 }
@@ -951,7 +990,15 @@ async function buildOpsBatchTranslationDetail(translationId: number): Promise<Op
   const scores = buildOpsScoreDetails(translation, options);
   return {
     translationId,
-    workspaceHref: `/workspace?translationId=${translationId}`,
+    workspaceHref: buildWorkspaceFocusHref({
+      translationId,
+      instanceId: translation?.instanceId,
+      pack: translation?.dlcTag ?? translation?.sourceScopeKey,
+      sourceScopeKind: translation?.sourceScopeKind,
+      sourceScopeKey: translation?.sourceScopeKey,
+      projectId: translation?.projectId,
+      fileId: translation?.fileId,
+    }),
     translation,
     options,
     scores,

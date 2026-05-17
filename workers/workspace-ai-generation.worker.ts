@@ -58,14 +58,6 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
       }
 
       await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-      await updateWorkspaceAiGenerationProgress(job, {
-        stage: 'generating_suggestion',
-        translationId,
-        completed: 1,
-        total: 3,
-        elapsedMs: Date.now() - startedAtMs,
-      });
-
       const suggestedText = await generateFallbackTranslation({
         id: translation.id,
         instanceId: translation.instanceId,
@@ -79,6 +71,27 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         status: translation.status,
         candidates: [],
         candidateScores: null,
+      }, {
+        onLlmQueueWaitStart: async () => {
+          await updateWorkspaceAiGenerationProgress(job, {
+            stage: 'waiting_for_ollama_slot',
+            translationId,
+            completed: 1,
+            total: 3,
+            message: 'Waiting for local Ollama slot',
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
+        onLlmStart: async () => {
+          await updateWorkspaceAiGenerationProgress(job, {
+            stage: 'generating_suggestion',
+            translationId,
+            completed: 1,
+            total: 3,
+            message: 'Generating AI suggestion',
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
       });
 
       await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);

@@ -3,10 +3,10 @@ import { existsSync } from 'node:fs';
 import { loadLocalEnvFile } from './lib/load-local-env';
 
 type UnknownJob = Job<unknown, unknown, string>;
-type ProcessQueue = 'eval' | 'semantic' | 'dictionary' | 'batch' | 'ai';
+type ProcessQueue = 'eval' | 'semantic' | 'dictionary' | 'batch' | 'ai' | 'bulk' | 'knowledge';
 
-const ALL_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'dictionary', 'batch', 'ai'];
-const LOCAL_SAFE_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'batch', 'ai'];
+const ALL_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'dictionary', 'batch', 'ai', 'bulk', 'knowledge'];
+const LOCAL_SAFE_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'batch', 'ai', 'bulk', 'knowledge'];
 
 function formatDurationMs(startedAt: number): string {
   const elapsedMs = Math.max(0, Date.now() - startedAt);
@@ -18,7 +18,10 @@ function describeJob(workerLabel: string, job: UnknownJob): string {
     job.data && typeof job.data === 'object' ? (job.data as Record<string, unknown>) : null;
 
   if (workerLabel === 'AI Eval Worker' && payload) {
-    return `translation=${String(payload.translationId ?? 'unknown')}`;
+    const translationIds = Array.isArray(payload.translationIds)
+      ? payload.translationIds.map((value) => String(value)).join(',')
+      : String(payload.translationId ?? 'unknown');
+    return `translation=${translationIds}`;
   }
 
   if (workerLabel === 'Semantic Index Worker' && payload) {
@@ -38,6 +41,14 @@ function describeJob(workerLabel: string, job: UnknownJob): string {
 
   if (workerLabel === 'Workspace AI Worker' && payload) {
     return `translation=${String(payload.translationId ?? 'unknown')} suggestion=${String(payload.suggestionId ?? 'unknown')}`;
+  }
+
+  if (workerLabel === 'Workspace Bulk AI Worker' && payload) {
+    return `operation=${String(payload.operation ?? 'unknown')} chunkSize=${String(payload.chunkSize ?? 'unknown')}`;
+  }
+
+  if (workerLabel === 'Knowledge Sync Worker' && payload) {
+    return `action=${String(payload.action ?? 'unknown')}`;
   }
 
   return JSON.stringify(job.data);
@@ -258,6 +269,26 @@ async function main() {
       worker: workspaceAiGenerationWorker as Worker<unknown, unknown, string>,
     });
     console.log('[Worker Bootstrap] Registered workspace AI generation worker.');
+  }
+
+  if (queueSelection.activeQueues.includes('bulk')) {
+    const { workspaceBulkAiWorker } = await import('./workers/workspace-bulk-ai.worker');
+    attachWorkerLogging('Workspace Bulk AI Worker', workspaceBulkAiWorker);
+    startedWorkers.push({
+      label: 'workspace bulk AI',
+      worker: workspaceBulkAiWorker as Worker<unknown, unknown, string>,
+    });
+    console.log('[Worker Bootstrap] Registered workspace bulk AI worker.');
+  }
+
+  if (queueSelection.activeQueues.includes('knowledge')) {
+    const { knowledgeSyncWorker } = await import('./workers/knowledge-sync.worker');
+    attachWorkerLogging('Knowledge Sync Worker', knowledgeSyncWorker);
+    startedWorkers.push({
+      label: 'knowledge sync',
+      worker: knowledgeSyncWorker as Worker<unknown, unknown, string>,
+    });
+    console.log('[Worker Bootstrap] Registered knowledge sync worker.');
   }
 
   const gracefulShutdown = async () => {

@@ -58,6 +58,15 @@ function testFullSnapshotSafetyGuards() {
   assert.match(upsertSource, /const runMode = shouldMarkMissing \? 'merge_mark_missing' : 'merge'/);
   assert.match(upsertSource, /if \(shouldMarkMissing\) \{/);
   assert.match(upsertSource, /missingSafety/);
+  assert.match(upsertSource, /shouldPreserveExistingWikiRevision/);
+  assert.match(upsertSource, /preserve_newer_existing_revisions/);
+  assert.match(upsertSource, /localSnapshotCutoff/);
+  assert.match(upsertSource, /skippedOlderCount/);
+  assert.match(upsertSource, /embeddingsPreservedCount/);
+  assert.match(upsertSource, /embeddingsResetCount/);
+  assert.match(upsertSource, /pendingEmbeddingCount/);
+  assert.match(upsertSource, /pendingVectorRefresh: pendingEmbeddingCount > 0/);
+  assert.match(upsertSource, /shouldResetWikiEmbeddingForChunk/);
 }
 
 function testAuditApiRoutes() {
@@ -73,6 +82,10 @@ function testAuditApiRoutes() {
   assert.match(listRouteSource, /fingerprint: getWikiRunFingerprint/);
   assert.match(listRouteSource, /includeSuperseded/);
   assert.match(listRouteSource, /supersededBy/);
+  assert.match(listRouteSource, /current_database\(\)/);
+  assert.match(listRouteSource, /pending_wiki_embeddings/);
+  assert.match(listRouteSource, /activeWikiSourceMix/);
+  assert.match(listRouteSource, /does not list separate databases/);
   assert.match(detailRouteSource, /lastImportRunId/);
   assert.match(detailRouteSource, /sampleImportedPages/);
   assert.match(detailRouteSource, /sampleSource/);
@@ -85,7 +98,12 @@ function testAuditApiRoutes() {
 }
 
 function testKnowledgeUiAuditPanel() {
-  assert.match(pageSource, /Wiki Import Audit/);
+  assert.match(pageSource, /Wiki Import Runs/);
+  assert.match(pageSource, /Fandom Coverage Audit/);
+  assert.match(pageSource, /not separate databases/);
+  assert.match(pageSource, /Active Database/);
+  assert.match(pageSource, /Current DB Wiki Time/);
+  assert.match(pageSource, /Pending by Source/);
   assert.match(pageSource, /\/api\/knowledge\/wiki-runs/);
   assert.match(pageSource, /Check title, e\.g\. The Sims 4: Growing Together/);
   assert.match(pageSource, /Local Wiki Dump/);

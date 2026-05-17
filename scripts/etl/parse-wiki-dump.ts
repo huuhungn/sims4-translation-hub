@@ -295,6 +295,12 @@ export async function main() {
     console.log(
       `  Upserted ${result.insertedCount + result.changedCount + result.unchangedCount} chunks; marked ${result.missingCount} missing.`
     );
+    console.log(
+      `  Preserved ${result.preservedNewerCount} newer existing chunks; skipped ${result.skippedOlderCount} older local chunks.`
+    );
+    console.log(
+      `  Embeddings preserved ${result.embeddingsPreservedCount}; reset ${result.embeddingsResetCount}; pending ${result.pendingEmbeddingCount}.`
+    );
   }
 
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);

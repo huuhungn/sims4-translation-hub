@@ -7,6 +7,9 @@ import {
   cleanWikitext,
   classifyWikiContext,
   computeWikiChunkContentHash,
+  shouldMarkWikiRowMissingForSnapshot,
+  shouldPreserveExistingWikiRevision,
+  shouldResetWikiEmbeddingForChunk,
   upsertWikiChunks,
 } from './etl/wiki-knowledge-utils';
 import {
@@ -195,6 +198,66 @@ function testChunkMetadataAndHashStability() {
   );
 }
 
+function testLocalDumpDoesNotDowngradeNewerApiRows() {
+  assert.equal(
+    shouldPreserveExistingWikiRevision({
+      sourceLabel: 'local_xml_dump',
+      existingRevisionTimestamp: '2026-05-16T10:00:00Z',
+      incomingRevisionTimestamp: '2026-04-19T10:00:00Z',
+    }),
+    true
+  );
+  assert.equal(
+    shouldPreserveExistingWikiRevision({
+      sourceLabel: 'sims_fandom_api',
+      existingRevisionTimestamp: '2026-05-16T10:00:00Z',
+      incomingRevisionTimestamp: '2026-04-19T10:00:00Z',
+    }),
+    false
+  );
+  assert.equal(
+    shouldMarkWikiRowMissingForSnapshot({
+      sourceLabel: 'local_xml_dump',
+      existingRevisionTimestamp: '2026-05-16T10:00:00Z',
+      snapshotCutoff: '2026-04-20T00:00:00Z',
+    }),
+    false
+  );
+  assert.equal(
+    shouldMarkWikiRowMissingForSnapshot({
+      sourceLabel: 'local_xml_dump',
+      existingRevisionTimestamp: '2026-04-18T10:00:00Z',
+      snapshotCutoff: '2026-04-20T00:00:00Z',
+    }),
+    true
+  );
+}
+
+function testEmbeddingResetUsesEmbeddingTextNotImportMetadata() {
+  const existing = {
+    title: 'Odd Jobs',
+    summary: 'Odd Jobs are short tasks in The Sims 4.',
+    sourceType: 'wiki',
+    contextKind: 'gameplay',
+    contextTags: ['gameplay'],
+    wikiCategories: ['The Sims 4'],
+  };
+  const sameEmbeddingText = {
+    title: 'Odd Jobs',
+    summary: 'Odd Jobs are short tasks in The Sims 4.',
+    contextKind: 'gameplay',
+    contextTags: ['gameplay'],
+    wikiCategories: ['The Sims 4'],
+  };
+  const changedSummary = {
+    ...sameEmbeddingText,
+    summary: 'Odd Jobs are short tasks in The Sims 4 with updated gameplay details.',
+  };
+
+  assert.equal(shouldResetWikiEmbeddingForChunk({ existing, next: sameEmbeddingText }), false);
+  assert.equal(shouldResetWikiEmbeddingForChunk({ existing, next: changedSummary }), true);
+}
+
 async function testDryRunModesDoNotMutate() {
   const chunks = buildWikiChunksFromPage({
     title: 'Delta safety',
@@ -216,8 +279,14 @@ async function testDryRunModesDoNotMutate() {
 
   assert.equal(deltaResult.importRunId, null);
   assert.equal(deltaResult.missingCount, 0);
+  assert.equal(deltaResult.skippedOlderCount, 0);
+  assert.equal(deltaResult.embeddingsResetCount, 0);
+  assert.equal(deltaResult.pendingEmbeddingCount, 0);
   assert.equal(fullResult.importRunId, null);
   assert.equal(fullResult.missingCount, 0);
+  assert.equal(fullResult.skippedOlderCount, 0);
+  assert.equal(fullResult.embeddingsResetCount, 0);
+  assert.equal(fullResult.pendingEmbeddingCount, 0);
 }
 
 function testMissingAndEmbeddingGuardsAreModeGated() {
@@ -229,9 +298,14 @@ function testMissingAndEmbeddingGuardsAreModeGated() {
   assert.match(source, /const shouldMarkMissing =[\s\S]*options\.mode === 'full_snapshot'[\s\S]*options\.allowMarkMissing !== false/);
   assert.match(source, /if \(shouldMarkMissing\) \{[\s\S]*missingRows/);
   assert.doesNotMatch(source, /options\.mode === 'delta_merge'[\s\S]{0,250}missingRows/);
-  assert.match(source, /when \$\{gameKnowledgeBase\.contentHash\} is distinct from \$\{chunk\.contentHash\} then null/);
-  assert.match(source, /else \$\{gameKnowledgeBase\.embedding\}/);
-  assert.match(source, /else \$\{gameKnowledgeBase\.embeddingModel\}/);
+  assert.match(source, /shouldPreserveExistingWikiRevision/);
+  assert.match(source, /sourceLabel: options\.sourceLabel/);
+  assert.match(source, /localSnapshotCutoff/);
+  assert.match(source, /skippedOlderCount/);
+  assert.match(source, /embeddingsResetCount/);
+  assert.match(source, /pendingEmbeddingCount/);
+  assert.match(source, /pendingVectorRefresh: pendingEmbeddingCount > 0/);
+  assert.match(source, /shouldResetWikiEmbeddingForChunk/);
 }
 
 async function main() {
@@ -239,6 +313,8 @@ async function main() {
   testRevisionParsing();
   testContextProviderClassificationAndCleaning();
   testChunkMetadataAndHashStability();
+  testLocalDumpDoesNotDowngradeNewerApiRows();
+  testEmbeddingResetUsesEmbeddingTextNotImportMetadata();
   await testDryRunModesDoNotMutate();
   testMissingAndEmbeddingGuardsAreModeGated();
 

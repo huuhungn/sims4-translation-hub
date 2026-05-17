@@ -46,6 +46,10 @@ type KnowledgeStats = {
   wiki: number;
   embedded: number;
   unembedded: number;
+  embeddedTuning: number;
+  embeddedWiki: number;
+  unembeddedTuning: number;
+  unembeddedWiki: number;
 };
 
 type KnowledgeSyncLatestJob = {
@@ -79,6 +83,27 @@ type WikiRunSummary = {
   supersededBy?: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+type WikiRunsDatabaseSummary = {
+  name: string;
+  physicalDatabaseCount: number;
+  note: string;
+  activeWikiRows: number;
+  activeTuningRows: number;
+  pendingWikiEmbeddings: number;
+  pendingTuningEmbeddings: number;
+  latestWikiRevisionTimestamp: string | null;
+  latestLocalDumpTimestamp: string | null;
+  activeWikiSourceMix: Array<{
+    sourceLabel: string;
+    rows: number;
+  }>;
+};
+
+type WikiRunsResponse = {
+  runs: WikiRunSummary[];
+  database: WikiRunsDatabaseSummary | null;
 };
 
 type WikiKnowledgeSample = {
@@ -174,6 +199,10 @@ const EMPTY_STATS: KnowledgeStats = {
   wiki: 0,
   embedded: 0,
   unembedded: 0,
+  embeddedTuning: 0,
+  embeddedWiki: 0,
+  unembeddedTuning: 0,
+  unembeddedWiki: 0,
 };
 
 const ACTION_META: Record<KnowledgeSyncAction, {
@@ -273,7 +302,7 @@ async function fetchKnowledgeStatus(): Promise<KnowledgeSyncStatus> {
   return payload.data as KnowledgeSyncStatus;
 }
 
-async function fetchWikiRuns(limit = 8, includeSuperseded = false): Promise<WikiRunSummary[]> {
+async function fetchWikiRuns(limit = 8, includeSuperseded = false): Promise<WikiRunsResponse> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (includeSuperseded) params.set('includeSuperseded', '1');
   const response = await fetch(`/api/knowledge/wiki-runs?${params.toString()}`, { cache: 'no-store' });
@@ -281,7 +310,10 @@ async function fetchWikiRuns(limit = 8, includeSuperseded = false): Promise<Wiki
   if (!response.ok || payload?.success === false) {
     throw new Error(payload?.error?.message ?? 'Failed to load Wiki import audit.');
   }
-  return payload.data.runs as WikiRunSummary[];
+  return {
+    runs: payload.data.runs as WikiRunSummary[],
+    database: (payload.data.database ?? null) as WikiRunsDatabaseSummary | null,
+  };
 }
 
 async function fetchWikiRunDetail(runId: string, title?: string): Promise<WikiRunDetail> {
@@ -1094,6 +1126,7 @@ function RagQualityLabPanel() {
 
 function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   const [runs, setRuns] = useState<WikiRunSummary[]>([]);
+  const [databaseSummary, setDatabaseSummary] = useState<WikiRunsDatabaseSummary | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [detail, setDetail] = useState<WikiRunDetail | null>(null);
   const [titleQuery, setTitleQuery] = useState('');
@@ -1117,7 +1150,9 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       setIsLoading(true);
       setError(null);
     try {
-      const nextRuns = await fetchWikiRuns(showRunHistory ? 30 : 8, showRunHistory);
+      const payload = await fetchWikiRuns(showRunHistory ? 30 : 8, showRunHistory);
+      const nextRuns = payload.runs;
+      setDatabaseSummary(payload.database);
       setRuns(nextRuns);
       const nextSelectedRunId =
         selectedRunId && nextRuns.some((run) => run.id === selectedRunId)
@@ -1195,6 +1230,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   const sampleSourceLabel = detail?.samples.sampleSource === 'summary'
     ? 'Historical Sample'
     : 'Current DB Sample';
+  const sourceMix = databaseSummary?.activeWikiSourceMix ?? [];
 
   const handleSelectRun = (runId: string) => {
     setSelectedRunId(runId);
@@ -1212,8 +1248,11 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Wiki Import Audit</div>
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Fandom Coverage</h2>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Wiki Import Runs</div>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Fandom Coverage Audit</h2>
+          <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[#4A6B7C]">
+            These cards are import-run history inside one active Postgres database, not separate databases.
+          </p>
         </div>
         <button
           onClick={() => void loadRuns()}
@@ -1237,6 +1276,28 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-4">
+            {databaseSummary && (
+              <div className="rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-4">
+                <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0369A1]">
+                  <Database className="h-4 w-4" />
+                  Active Database
+                </div>
+                <div className="text-sm font-black text-[#0F445B]">{databaseSummary.name}</div>
+                <div className="mt-2 text-xs font-bold leading-5 text-[#4A6B7C]">
+                  One physical DB. Active wiki rows: {formatKnowledgeCount(databaseSummary.activeWikiRows)}.
+                  Pending wiki embeddings: {formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)}.
+                </div>
+                {sourceMix.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {sourceMix.slice(0, 4).map((item) => (
+                      <span key={item.sourceLabel} className="rounded-full border border-[#BDE0F5] bg-white px-2.5 py-1 text-[11px] font-black text-[#0F445B]">
+                        {getWikiRunLabel({ sourceLabel: item.sourceLabel })}: {formatKnowledgeCount(item.rows)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {runs.length > 0 && (
               <button
                 type="button"
@@ -1287,7 +1348,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
           <div className="space-y-5 lg:col-span-8">
             <div className="grid gap-3 sm:grid-cols-4">
               <MetricTile label="Coverage" value={coverageStatus} />
-              <MetricTile label="API Pages" value={formatKnowledgeCount(pageCount)} />
+              <MetricTile label="Pages" value={formatKnowledgeCount(pageCount)} />
               <MetricTile label="Chunks" value={formatKnowledgeCount(chunkCount ?? selectedRun?.processedCount ?? 0)} />
               <MetricTile label="Wiki Articles" value={wikiArticlesValue} />
             </div>
@@ -1297,6 +1358,14 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               <MetricTile label="Latest Time" value={formatAuditDate(maxRevisionTimestamp)} />
               <MetricTile label="Marked Missing" value={formatKnowledgeCount(selectedRun?.missingCount ?? 0)} />
             </div>
+
+            {databaseSummary && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <MetricTile label="Current DB Wiki Time" value={formatAuditDate(databaseSummary.latestWikiRevisionTimestamp)} />
+                <MetricTile label="Local Dump Time" value={formatAuditDate(databaseSummary.latestLocalDumpTimestamp)} />
+                <MetricTile label="Pending by Source" value={`wiki ${formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)} / tuning ${formatKnowledgeCount(databaseSummary.pendingTuningEmbeddings)}`} />
+              </div>
+            )}
 
             {detail && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">

@@ -198,6 +198,10 @@ export async function getGameKnowledgeStats(): Promise<{
   wiki: number;
   embedded: number;
   unembedded: number;
+  embeddedTuning: number;
+  embeddedWiki: number;
+  unembeddedTuning: number;
+  unembeddedWiki: number;
 }> {
   try {
     const [totalRow] = await db
@@ -216,16 +220,40 @@ export async function getGameKnowledgeStats(): Promise<{
       .select({ c: count() })
       .from(gameKnowledgeBase)
       .where(and(isNotNull(gameKnowledgeBase.embedding), eq(gameKnowledgeBase.knowledgeLifecycle, 'active')));
+    const [embeddedTuningRow] = await db
+      .select({ c: count() })
+      .from(gameKnowledgeBase)
+      .where(and(
+        eq(gameKnowledgeBase.sourceType, 'tuning'),
+        isNotNull(gameKnowledgeBase.embedding),
+        eq(gameKnowledgeBase.knowledgeLifecycle, 'active')
+      ));
+    const [embeddedWikiRow] = await db
+      .select({ c: count() })
+      .from(gameKnowledgeBase)
+      .where(and(
+        eq(gameKnowledgeBase.sourceType, 'wiki'),
+        isNotNull(gameKnowledgeBase.embedding),
+        eq(gameKnowledgeBase.knowledgeLifecycle, 'active')
+      ));
 
     const total = totalRow?.c ?? 0;
     const embedded = embeddedRow?.c ?? 0;
+    const tuning = tuningRow?.c ?? 0;
+    const wiki = wikiRow?.c ?? 0;
+    const embeddedTuning = embeddedTuningRow?.c ?? 0;
+    const embeddedWiki = embeddedWikiRow?.c ?? 0;
 
     return {
       total,
-      tuning: tuningRow?.c ?? 0,
-      wiki: wikiRow?.c ?? 0,
+      tuning,
+      wiki,
       embedded,
       unembedded: total - embedded,
+      embeddedTuning,
+      embeddedWiki,
+      unembeddedTuning: tuning - embeddedTuning,
+      unembeddedWiki: wiki - embeddedWiki,
     };
   } catch (error) {
     throw new DatabaseError('Failed to get game knowledge stats', error);

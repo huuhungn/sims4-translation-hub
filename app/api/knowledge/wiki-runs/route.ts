@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
-import { sourceImportRuns } from '@/db/schema';
+import { gameKnowledgeBase, sourceImportRuns } from '@/db/schema';
 import { fail, ok } from '@/lib/api-response';
 
 export const dynamic = 'force-dynamic';
@@ -78,25 +78,73 @@ export async function GET(request: NextRequest) {
     const includeSuperseded = includeSupersededSchema.safeParse(
       request.nextUrl.searchParams.get('includeSuperseded') ?? undefined
     ).success;
-    const rows = await db
-      .select({
-        id: sourceImportRuns.id,
-        mode: sourceImportRuns.mode,
-        receivedCount: sourceImportRuns.receivedCount,
-        processedCount: sourceImportRuns.processedCount,
-        insertedCount: sourceImportRuns.insertedCount,
-        changedCount: sourceImportRuns.changedCount,
-        unchangedCount: sourceImportRuns.unchangedCount,
-        missingCount: sourceImportRuns.missingCount,
-        pendingVectorRefresh: sourceImportRuns.pendingVectorRefresh,
-        summary: sourceImportRuns.summary,
-        createdAt: sourceImportRuns.createdAt,
-        updatedAt: sourceImportRuns.updatedAt,
-      })
-      .from(sourceImportRuns)
-      .where(sql`${sourceImportRuns.sourceKind} = 'knowledge' and ${sourceImportRuns.scopeKey} = 'knowledge:wiki'`)
-      .orderBy(desc(sourceImportRuns.createdAt))
-      .limit(includeSuperseded ? limit : 100);
+    const [rows, databaseRows, sourceMixRows] = await Promise.all([
+      db
+        .select({
+          id: sourceImportRuns.id,
+          mode: sourceImportRuns.mode,
+          receivedCount: sourceImportRuns.receivedCount,
+          processedCount: sourceImportRuns.processedCount,
+          insertedCount: sourceImportRuns.insertedCount,
+          changedCount: sourceImportRuns.changedCount,
+          unchangedCount: sourceImportRuns.unchangedCount,
+          missingCount: sourceImportRuns.missingCount,
+          pendingVectorRefresh: sourceImportRuns.pendingVectorRefresh,
+          summary: sourceImportRuns.summary,
+          createdAt: sourceImportRuns.createdAt,
+          updatedAt: sourceImportRuns.updatedAt,
+        })
+        .from(sourceImportRuns)
+        .where(sql`${sourceImportRuns.sourceKind} = 'knowledge' and ${sourceImportRuns.scopeKey} = 'knowledge:wiki'`)
+        .orderBy(desc(sourceImportRuns.createdAt))
+        .limit(includeSuperseded ? limit : 100),
+      db.execute<{
+        database_name: string;
+        active_wiki_rows: number;
+        active_tuning_rows: number;
+        pending_wiki_embeddings: number;
+        pending_tuning_embeddings: number;
+        latest_wiki_revision_timestamp: string | null;
+      }>(sql`
+        select
+          current_database() as database_name,
+          count(*) filter (
+            where ${gameKnowledgeBase.sourceType} = 'wiki'
+              and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+          )::int as active_wiki_rows,
+          count(*) filter (
+            where ${gameKnowledgeBase.sourceType} = 'tuning'
+              and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+          )::int as active_tuning_rows,
+          count(*) filter (
+            where ${gameKnowledgeBase.sourceType} = 'wiki'
+              and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+              and ${gameKnowledgeBase.embedding} is null
+          )::int as pending_wiki_embeddings,
+          count(*) filter (
+            where ${gameKnowledgeBase.sourceType} = 'tuning'
+              and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+              and ${gameKnowledgeBase.embedding} is null
+          )::int as pending_tuning_embeddings,
+          max(${gameKnowledgeBase.wikiRevisionTimestamp})::text as latest_wiki_revision_timestamp
+        from ${gameKnowledgeBase}
+      `),
+      db.execute<{
+        source_label: string;
+        rows: number;
+      }>(sql`
+        select
+          coalesce(${sourceImportRuns.summary}->>'sourceLabel', 'unknown') as source_label,
+          count(*)::int as rows
+        from ${gameKnowledgeBase}
+        left join ${sourceImportRuns}
+          on ${sourceImportRuns.id} = ${gameKnowledgeBase.lastImportRunId}
+        where ${gameKnowledgeBase.sourceType} = 'wiki'
+          and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+        group by 1
+        order by rows desc
+      `),
+    ]);
 
     const runs = rows.map((row) => {
       const summary = asObject(row.summary);
@@ -116,7 +164,39 @@ export async function GET(request: NextRequest) {
       };
     }).filter((run) => includeSuperseded || !run.supersededBy).slice(0, limit);
 
-    return ok({ runs });
+    const latestLocalDumpTimestamp = rows
+      .map((row) => asObject(row.summary))
+      .map((summary) => getSummaryString(summary, 'dumpTimestamp'))
+      .filter((value): value is string => Boolean(value))
+      .sort()
+      .at(-1) ?? null;
+    const database = databaseRows[0] ?? {
+      database_name: 'unknown',
+      active_wiki_rows: 0,
+      active_tuning_rows: 0,
+      pending_wiki_embeddings: 0,
+      pending_tuning_embeddings: 0,
+      latest_wiki_revision_timestamp: null,
+    };
+
+    return ok({
+      runs,
+      database: {
+        name: database.database_name,
+        physicalDatabaseCount: 1,
+        note: 'This panel lists wiki import runs recorded inside the current Postgres database; it does not list separate databases.',
+        activeWikiRows: database.active_wiki_rows,
+        activeTuningRows: database.active_tuning_rows,
+        pendingWikiEmbeddings: database.pending_wiki_embeddings,
+        pendingTuningEmbeddings: database.pending_tuning_embeddings,
+        latestWikiRevisionTimestamp: database.latest_wiki_revision_timestamp,
+        latestLocalDumpTimestamp,
+        activeWikiSourceMix: sourceMixRows.map((row) => ({
+          sourceLabel: row.source_label,
+          rows: row.rows,
+        })),
+      },
+    });
   } catch (error) {
     return fail(error);
   }

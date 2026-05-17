@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import {
+  buildGameKnowledgeEmbeddingText as buildProviderGameKnowledgeEmbeddingText,
+  computeContentHash as computeProviderContentHash,
+} from '../../lib/context-provider/wiki';
 import type {
   WikiChunk,
   WikiImportMode,
@@ -22,6 +26,11 @@ export interface WikiUpsertResult {
   changedCount: number;
   unchangedCount: number;
   missingCount: number;
+  skippedOlderCount: number;
+  preservedNewerCount: number;
+  embeddingsPreservedCount: number;
+  embeddingsResetCount: number;
+  pendingEmbeddingCount: number;
 }
 
 export {
@@ -52,6 +61,70 @@ export type {
   WikiImportMode,
 } from '../../lib/context-provider/wiki';
 
+export function shouldPreserveExistingWikiRevision(input: {
+  sourceLabel: string;
+  existingRevisionTimestamp?: Date | string | null;
+  incomingRevisionTimestamp?: Date | string | null;
+}): boolean {
+  if (input.sourceLabel !== 'local_xml_dump') return false;
+  const existingTime = toEpochMs(input.existingRevisionTimestamp);
+  const incomingTime = toEpochMs(input.incomingRevisionTimestamp);
+  return existingTime !== null && incomingTime !== null && existingTime > incomingTime;
+}
+
+export function shouldMarkWikiRowMissingForSnapshot(input: {
+  sourceLabel: string;
+  existingRevisionTimestamp?: Date | string | null;
+  snapshotCutoff?: Date | string | null;
+}): boolean {
+  if (input.sourceLabel !== 'local_xml_dump') return true;
+  const cutoffTime = toEpochMs(input.snapshotCutoff);
+  if (cutoffTime === null) return false;
+  const existingTime = toEpochMs(input.existingRevisionTimestamp);
+  return existingTime === null || existingTime <= cutoffTime;
+}
+
+export function buildWikiEmbeddingTextHash(input: {
+  title: string;
+  summary: string;
+  sourceType?: string | null;
+  contextKind?: string | null;
+  contextTags?: string[] | null;
+  wikiCategories?: string[] | null;
+}): string {
+  return computeProviderContentHash(buildProviderGameKnowledgeEmbeddingText({
+    title: input.title,
+    summary: input.summary,
+    sourceType: input.sourceType ?? 'wiki',
+    contextKind: input.contextKind,
+    contextTags: input.contextTags,
+    wikiCategories: input.wikiCategories,
+  }));
+}
+
+export function shouldResetWikiEmbeddingForChunk(input: {
+  existing: {
+    title: string;
+    summary: string;
+    sourceType?: string | null;
+    contextKind?: string | null;
+    contextTags?: string[] | null;
+    wikiCategories?: string[] | null;
+  };
+  next: {
+    title: string;
+    summary: string;
+    contextKind?: string | null;
+    contextTags?: string[] | null;
+    wikiCategories?: string[] | null;
+  };
+}): boolean {
+  return buildWikiEmbeddingTextHash(input.existing) !== buildWikiEmbeddingTextHash({
+    ...input.next,
+    sourceType: 'wiki',
+  });
+}
+
 export async function upsertWikiChunks(
   chunks: WikiChunk[],
   options: WikiUpsertOptions
@@ -65,6 +138,11 @@ export async function upsertWikiChunks(
       changedCount: 0,
       unchangedCount: chunks.length,
       missingCount: 0,
+      skippedOlderCount: 0,
+      preservedNewerCount: 0,
+      embeddingsPreservedCount: chunks.length,
+      embeddingsResetCount: 0,
+      pendingEmbeddingCount: 0,
     };
   }
 
@@ -74,11 +152,28 @@ export async function upsertWikiChunks(
   let insertedCount = 0;
   let changedCount = 0;
   let unchangedCount = 0;
+  let skippedOlderCount = 0;
+  let preservedNewerCount = 0;
+  let embeddingsPreservedCount = 0;
+  let embeddingsResetCount = 0;
+  let pendingEmbeddingCount = 0;
   const now = new Date();
   const importRunId = randomUUID();
   const shouldMarkMissing =
     options.mode === 'full_snapshot' && options.allowMarkMissing !== false;
   const runMode = shouldMarkMissing ? 'merge_mark_missing' : 'merge';
+  const snapshotCutoff = getSnapshotCutoff(options.summary);
+  const baseSummary = {
+    sourceType: 'wiki',
+    importMode: options.mode,
+    sourceLabel: options.sourceLabel,
+    importedAt: now.toISOString(),
+    missingSafety: {
+      allowMarkMissing: shouldMarkMissing,
+      reason: shouldMarkMissing ? null : options.missingSafetyReason ?? null,
+    },
+    ...(options.summary ?? {}),
+  };
 
   await db.insert(sourceImportRuns).values({
     id: importRunId,
@@ -87,17 +182,7 @@ export async function upsertWikiChunks(
     scopeKey: 'knowledge:wiki',
     receivedCount: chunks.length,
     processedCount: chunks.length,
-    summary: {
-      sourceType: 'wiki',
-      importMode: options.mode,
-      sourceLabel: options.sourceLabel,
-      importedAt: now.toISOString(),
-      missingSafety: {
-        allowMarkMissing: shouldMarkMissing,
-        reason: shouldMarkMissing ? null : options.missingSafetyReason ?? null,
-      },
-      ...(options.summary ?? {}),
-    },
+    summary: baseSummary,
     createdAt: now,
     updatedAt: now,
   });
@@ -106,9 +191,43 @@ export async function upsertWikiChunks(
     const chunk = chunks[i];
 
     try {
-      const [saved] = await db
-        .insert(gameKnowledgeBase)
-        .values({
+      const incomingRevisionTimestamp = parseOptionalDate(chunk.wikiRevisionTimestamp);
+      const [existing] = await db
+        .select({
+          id: gameKnowledgeBase.id,
+          title: gameKnowledgeBase.title,
+          summary: gameKnowledgeBase.summary,
+          sourceType: gameKnowledgeBase.sourceType,
+          contentHash: gameKnowledgeBase.contentHash,
+          wikiCategories: gameKnowledgeBase.wikiCategories,
+          contextKind: gameKnowledgeBase.contextKind,
+          contextTags: gameKnowledgeBase.contextTags,
+          wikiRevisionTimestamp: gameKnowledgeBase.wikiRevisionTimestamp,
+          hasEmbedding: sql<boolean>`${gameKnowledgeBase.embedding} is not null`,
+        })
+        .from(gameKnowledgeBase)
+        .where(
+          sql`${gameKnowledgeBase.sourceKey} = ${chunk.sourceKey}
+            and ${gameKnowledgeBase.chunkIndex} = ${chunk.chunkIndex}`
+        )
+        .limit(1);
+
+      if (
+        existing &&
+        shouldPreserveExistingWikiRevision({
+          sourceLabel: options.sourceLabel,
+          existingRevisionTimestamp: existing.wikiRevisionTimestamp,
+          incomingRevisionTimestamp,
+        })
+      ) {
+        skippedOlderCount++;
+        preservedNewerCount++;
+        embeddingsPreservedCount++;
+        continue;
+      }
+
+      if (!existing) {
+        await db.insert(gameKnowledgeBase).values({
           sourceType: 'wiki',
           sourceKey: chunk.sourceKey,
           title: chunk.title,
@@ -119,7 +238,7 @@ export async function upsertWikiChunks(
           contextTags: chunk.contextTags,
           wikiPageId: chunk.wikiPageId,
           wikiRevisionId: chunk.wikiRevisionId,
-          wikiRevisionTimestamp: parseOptionalDate(chunk.wikiRevisionTimestamp),
+          wikiRevisionTimestamp: incomingRevisionTimestamp,
           wikiRevisionSha1: chunk.wikiRevisionSha1,
           sourceUrl: chunk.sourceUrl,
           attribution: chunk.attribution,
@@ -129,62 +248,92 @@ export async function upsertWikiChunks(
           lastImportRunId: importRunId,
           lastImportState: 'new',
           missingSince: null,
-        })
-        .onConflictDoUpdate({
-          target: [gameKnowledgeBase.sourceKey, gameKnowledgeBase.chunkIndex],
-          set: {
-            title: chunk.title,
-            summary: chunk.summary,
-            contentHash: chunk.contentHash,
-            wikiCategories: chunk.wikiCategories,
-            contextKind: chunk.contextKind,
-            contextTags: chunk.contextTags,
-            wikiPageId: chunk.wikiPageId,
-            wikiRevisionId: chunk.wikiRevisionId,
-            wikiRevisionTimestamp: parseOptionalDate(chunk.wikiRevisionTimestamp),
-            wikiRevisionSha1: chunk.wikiRevisionSha1,
-            sourceUrl: chunk.sourceUrl,
-            attribution: chunk.attribution,
-            totalChunks: chunk.totalChunks,
-            knowledgeLifecycle: 'active',
-            lastImportRunId: importRunId,
-            lastImportState: sql`case
-              when ${gameKnowledgeBase.contentHash} is null then 'new'
-              when ${gameKnowledgeBase.contentHash} is distinct from ${chunk.contentHash} then 'changed'
-              else 'unchanged'
-            end`,
-            missingSince: null,
-            embedding: sql`case
-              when ${gameKnowledgeBase.contentHash} is distinct from ${chunk.contentHash} then null
-              else ${gameKnowledgeBase.embedding}
-            end`,
-            embeddingModel: sql`case
-              when ${gameKnowledgeBase.contentHash} is distinct from ${chunk.contentHash} then null
-              else ${gameKnowledgeBase.embeddingModel}
-            end`,
-            updatedAt: new Date(),
-          },
-        })
-        .returning({ state: gameKnowledgeBase.lastImportState });
-
-      if (saved?.state === 'changed') {
-        changedCount++;
-      } else if (saved?.state === 'unchanged') {
-        unchangedCount++;
-      } else {
+        });
         insertedCount++;
+        pendingEmbeddingCount++;
+      } else {
+        const state = existing.contentHash === null
+          ? 'new'
+          : existing.contentHash !== chunk.contentHash
+            ? 'changed'
+            : 'unchanged';
+        const shouldResetEmbedding = shouldResetWikiEmbeddingForChunk({
+          existing,
+          next: chunk,
+        });
+        const updateValues = {
+          title: chunk.title,
+          summary: chunk.summary,
+          contentHash: chunk.contentHash,
+          wikiCategories: chunk.wikiCategories,
+          contextKind: chunk.contextKind,
+          contextTags: chunk.contextTags,
+          wikiPageId: chunk.wikiPageId,
+          wikiRevisionId: chunk.wikiRevisionId,
+          wikiRevisionTimestamp: incomingRevisionTimestamp,
+          wikiRevisionSha1: chunk.wikiRevisionSha1,
+          sourceUrl: chunk.sourceUrl,
+          attribution: chunk.attribution,
+          totalChunks: chunk.totalChunks,
+          knowledgeLifecycle: 'active',
+          lastImportRunId: importRunId,
+          lastImportState: state,
+          missingSince: null,
+          updatedAt: new Date(),
+          ...(shouldResetEmbedding
+            ? {
+                embedding: null,
+                embeddingModel: null,
+              }
+            : {}),
+        };
+
+        await db
+          .update(gameKnowledgeBase)
+          .set(updateValues)
+          .where(sql`${gameKnowledgeBase.id} = ${existing.id}`);
+
+        if (state === 'changed') {
+          changedCount++;
+        } else if (state === 'unchanged') {
+          unchangedCount++;
+        } else {
+          insertedCount++;
+        }
+
+        if (shouldResetEmbedding && existing.hasEmbedding) {
+          embeddingsResetCount++;
+        } else {
+          embeddingsPreservedCount++;
+        }
+        if (shouldResetEmbedding || !existing.hasEmbedding) {
+          pendingEmbeddingCount++;
+        }
       }
     } catch (err) {
       console.error(`  [ERROR] ${chunk.sourceKey}[${chunk.chunkIndex}]: ${err}`);
     }
 
     if (i > 0 && i % 500 === 0) {
-      console.log(`  [upsert] ${i}/${chunks.length} chunks processed`);
+      console.log(
+        `  [upsert] ${i}/${chunks.length} chunks processed; ` +
+        `${skippedOlderCount} older local chunks skipped; ` +
+        `${embeddingsResetCount} embeddings reset`
+      );
     }
   }
 
   let missingCount = 0;
   if (shouldMarkMissing) {
+    const localMissingGuard = options.sourceLabel === 'local_xml_dump'
+      ? sql`and (
+          ${snapshotCutoff}::timestamptz is not null
+          and (
+            ${gameKnowledgeBase.wikiRevisionTimestamp} is null
+            or ${gameKnowledgeBase.wikiRevisionTimestamp} <= ${snapshotCutoff}
+          )
+        )`
+      : sql``;
     const missingRows = await db
       .update(gameKnowledgeBase)
       .set({
@@ -194,11 +343,28 @@ export async function upsertWikiChunks(
         updatedAt: new Date(),
       })
       .where(
-        sql`${gameKnowledgeBase.sourceType} = 'wiki' and ${gameKnowledgeBase.lastImportRunId} is distinct from ${importRunId}`
+        sql`${gameKnowledgeBase.sourceType} = 'wiki'
+          and ${gameKnowledgeBase.lastImportRunId} is distinct from ${importRunId}
+          ${localMissingGuard}`
       )
       .returning({ id: gameKnowledgeBase.id });
     missingCount = missingRows.length;
   }
+
+  const finalSummary = {
+    ...baseSummary,
+    upsertSafety: {
+      sourcePrecedence: options.sourceLabel === 'local_xml_dump'
+        ? 'preserve_newer_existing_revisions'
+        : 'incoming_snapshot_authoritative',
+      localSnapshotCutoff: snapshotCutoff?.toISOString() ?? null,
+      skippedOlderCount,
+      preservedNewerCount,
+      embeddingsPreservedCount,
+      embeddingsResetCount,
+      pendingEmbeddingCount,
+    },
+  };
 
   await db
     .update(sourceImportRuns)
@@ -207,10 +373,19 @@ export async function upsertWikiChunks(
       changedCount,
       unchangedCount,
       missingCount,
-      pendingVectorRefresh: insertedCount + changedCount > 0,
+      pendingVectorRefresh: pendingEmbeddingCount > 0,
+      summary: finalSummary,
       updatedAt: new Date(),
     })
     .where(sql`${sourceImportRuns.id} = ${importRunId}`);
+
+  console.log(
+    `  [upsert-summary] inserted ${insertedCount}, changed ${changedCount}, unchanged ${unchangedCount}, ` +
+    `skipped older ${skippedOlderCount}, preserved newer ${preservedNewerCount}, ` +
+    `embeddings preserved ${embeddingsPreservedCount}, embeddings reset ${embeddingsResetCount}, ` +
+    `pending embeddings ${pendingEmbeddingCount}, ` +
+    `missing ${missingCount}.`
+  );
 
   return {
     importRunId,
@@ -220,6 +395,11 @@ export async function upsertWikiChunks(
     changedCount,
     unchangedCount,
     missingCount,
+    skippedOlderCount,
+    preservedNewerCount,
+    embeddingsPreservedCount,
+    embeddingsResetCount,
+    pendingEmbeddingCount,
   };
 }
 
@@ -227,4 +407,20 @@ function parseOptionalDate(value: string | null): Date | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function toEpochMs(value: Date | string | null | undefined): number | null {
+  if (!value) return null;
+  const time = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+function getSnapshotCutoff(summary: Record<string, unknown> | undefined): Date | null {
+  const maxRevisionTimestamp = typeof summary?.maxRevisionTimestamp === 'string'
+    ? summary.maxRevisionTimestamp
+    : null;
+  const dumpTimestamp = typeof summary?.dumpTimestamp === 'string'
+    ? summary.dumpTimestamp
+    : null;
+  return parseOptionalDate(maxRevisionTimestamp ?? dumpTimestamp);
 }

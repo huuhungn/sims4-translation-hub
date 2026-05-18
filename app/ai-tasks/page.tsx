@@ -766,36 +766,13 @@ function readEvaluationRowTimingReports(detail: OpsJobDetail | null): Evaluation
   );
 }
 
-function buildEvaluationSourceTimingDetail(detail: OpsJobDetail | null): Record<string, unknown> | null {
-  const reports = readEvaluationRowTimingReports(detail);
-  if (reports.length === 0) return null;
-  const timedOutSources = [...new Set(reports.flatMap((report) => report.timedOutSources ?? []))];
-  const skippedOptionalSources = [...new Set(reports.flatMap((report) => report.skippedOptionalSources ?? []))];
-  const fallbackRows = reports
-    .filter((report) => report.fallbackReason)
-    .map((report) => `#${report.translationId}: ${report.fallbackReason}`);
+function getEvaluationTimingWorkspaceHref(detail: OpsJobDetail | null, translationId: number): string {
+  const batchMatch = detail?.batchTranslations.find((item) => item.translationId === translationId);
+  return batchMatch?.workspaceHref ?? buildWorkspaceFocusHref({ translationId });
+}
 
-  return {
-    rowCount: reports.length,
-    slowestRows: reports.slice(0, 5).map((report) => ({
-      translationId: report.translationId,
-      total: formatDuration(report.durationMs ?? null),
-      contextBuild: formatDuration(report.contextBuildMs ?? null),
-      rag: formatDuration(report.ragOnlyMs ?? null),
-      approvedMemory: formatDuration(report.approvedMemoryMs ?? null),
-      dictionaryVector: formatDuration(report.dictionaryVectorMs ?? null),
-      rerank: formatDuration(report.rerankMs ?? null),
-      gameKnowledge: formatDuration(report.gameKnowledgeMs ?? null),
-      llmEval: formatDuration(report.llmEvalMs ?? null),
-      retry: formatDuration(report.retryMs ?? null),
-      fallbackReason: report.fallbackReason ?? 'None',
-      timedOutSources: report.timedOutSources ?? [],
-      skippedOptionalSources: report.skippedOptionalSources ?? [],
-    })),
-    timedOutSources,
-    skippedOptionalSources,
-    fallbackRows,
-  };
+function formatTimingSourceList(values: string[] | undefined): string {
+  return values && values.length > 0 ? values.join(', ') : 'none';
 }
 
 function formatApprovalSummary(summary: EvaluationApprovalSummary | null): string | null {
@@ -2084,7 +2061,7 @@ function JobDetailDrawer(props: {
   const failureSourceIds = getFailureSourceIds(failureSummary);
   const ragSourceHealth = buildRagSourceHealthDetail(props.detail);
   const evaluationTiming = buildEvaluationTimingDetail(props.detail);
-  const evaluationSourceTiming = buildEvaluationSourceTimingDetail(props.detail);
+  const evaluationRowTimingReports = readEvaluationRowTimingReports(props.detail);
   const canStopDictionaryRun = Boolean(
     dictionaryRunId &&
       props.detail &&
@@ -2305,9 +2282,9 @@ function JobDetailDrawer(props: {
                   <JobDetailPanel title="Evaluation Timing" value={evaluationTiming} />
                 </div>
               ) : null}
-              {evaluationSourceTiming ? (
+              {evaluationRowTimingReports.length > 0 ? (
                 <div className="lg:col-span-2">
-                  <JobDetailPanel title="Slow Rows / Source Timing" value={evaluationSourceTiming} />
+                  <EvaluationSourceTimingPanel detail={props.detail} reports={evaluationRowTimingReports} />
                 </div>
               ) : null}
               {props.detail.batchTranslations.length > 0 ? (
@@ -2336,7 +2313,7 @@ function JobDetailDrawer(props: {
                 <JobDetailPanel title="Evaluation Timing" value={evaluationTiming ?? 'No evaluation timing recorded.'} />
               </div>
               <div className="lg:col-span-2">
-                <JobDetailPanel title="Slow Rows / Source Timing" value={evaluationSourceTiming ?? 'No per-row source timing recorded.'} />
+                <EvaluationSourceTimingPanel detail={props.detail} reports={evaluationRowTimingReports} />
               </div>
               <JobDetailPanel title="Dictionary Index" value={dictionaryIndex ?? 'Dictionary index status unavailable.'} />
               <JobDetailPanel title="Source Meta" value={contextPack?.sourceMeta ?? 'None'} />
@@ -2649,6 +2626,68 @@ function JobDetailPanel(props: { title: string; value: unknown }) {
       <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words text-xs leading-5 text-foreground/80">
         {formatDetailValue(props.value)}
       </pre>
+    </div>
+  );
+}
+
+function EvaluationSourceTimingPanel(props: {
+  detail: OpsJobDetail | null;
+  reports: EvaluationRowTimingReport[];
+}) {
+  const reports = props.reports;
+  const timedOutSources = [...new Set(reports.flatMap((report) => report.timedOutSources ?? []))];
+  const skippedOptionalSources = [...new Set(reports.flatMap((report) => report.skippedOptionalSources ?? []))];
+  const fallbackCount = reports.filter((report) => report.fallbackReason).length;
+
+  if (reports.length === 0) {
+    return <JobDetailPanel title="Slow Rows / Source Timing" value="No per-row source timing recorded." />;
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-background p-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Slow Rows / Source Timing</div>
+          <p className="mt-1 text-xs font-semibold text-muted-foreground">
+            {reports.length} row{reports.length === 1 ? '' : 's'} recorded. Fallback rows: {fallbackCount}. Timed-out sources: {formatTimingSourceList(timedOutSources)}. Skipped sources: {formatTimingSourceList(skippedOptionalSources)}.
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 grid gap-2">
+        {reports.slice(0, 8).map((report) => {
+          const href = getEvaluationTimingWorkspaceHref(props.detail, report.translationId);
+          const timedOut = formatTimingSourceList(report.timedOutSources);
+          const skipped = formatTimingSourceList(report.skippedOptionalSources);
+          return (
+            <div key={report.translationId} className="rounded-lg border border-border bg-card px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-black text-foreground">Row #{report.translationId}</div>
+                <Link
+                  href={href}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-xs font-bold text-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Workspace <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
+              <div className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+                <span>Total: {formatDuration(report.durationMs ?? null)}</span>
+                <span>Context: {formatDuration(report.contextBuildMs ?? null)}</span>
+                <span>RAG: {formatDuration(report.ragOnlyMs ?? null)}</span>
+                <span>Approved memory: {formatDuration(report.approvedMemoryMs ?? null)}</span>
+                <span>Dictionary vector: {formatDuration(report.dictionaryVectorMs ?? null)}</span>
+                <span>Rerank: {formatDuration(report.rerankMs ?? null)}</span>
+                <span>LLM eval: {formatDuration(report.llmEvalMs ?? null)}</span>
+                <span>Retry: {formatDuration(report.retryMs ?? null)}</span>
+              </div>
+              <div className="mt-2 space-y-1 text-xs leading-5 text-foreground/80">
+                <div><span className="font-bold text-muted-foreground">Fallback reason:</span> {report.fallbackReason ?? 'None'}</div>
+                <div><span className="font-bold text-muted-foreground">Timed-out sources:</span> {timedOut}</div>
+                <div><span className="font-bold text-muted-foreground">Skipped sources:</span> {skipped}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

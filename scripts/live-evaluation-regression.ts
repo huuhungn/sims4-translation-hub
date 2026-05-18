@@ -9,6 +9,10 @@ const BROAD_PROFILE_MIN_SOURCE_LENGTH = 120;
 const BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 1000;
 const BROAD_PROFILE_DEFAULT_CHUNK_SIZE = 1;
 const BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 60_000;
+const MEDIUM_PROFILE_MIN_SOURCE_LENGTH = 500;
+const MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 899;
+const MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1;
+const MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000;
 const STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 12_000;
 const STRESS_PROFILE_DEFAULT_CHUNK_SIZE = 1;
 const STRESS_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 90_000;
@@ -19,8 +23,14 @@ const BROAD_PROFILE_PATTERNS = [
   'legal_or_help_text',
   'glossary_locked_terms',
 ] as const;
+const MEDIUM_PROFILE_PATTERNS = [
+  'long_dlc_description',
+  'multiline_or_tags',
+  'placeholder_syntax',
+  'glossary_locked_terms',
+] as const;
 
-type RegressionProfile = 'core' | 'broad' | 'stress';
+type RegressionProfile = 'core' | 'medium' | 'broad' | 'stress';
 
 type BroadRegressionRow = {
   translationId: number;
@@ -94,7 +104,13 @@ function parseArgs(): Args {
 
   const profileValue = readValue('--profile');
   const profile: RegressionProfile =
-    profileValue === 'stress' ? 'stress' : profileValue === 'broad' ? 'broad' : 'core';
+    profileValue === 'stress'
+      ? 'stress'
+      : profileValue === 'broad'
+        ? 'broad'
+        : profileValue === 'medium'
+          ? 'medium'
+          : 'core';
   const idsValue = readValue('--ids');
   const ids = (idsValue ?? (profile === 'core' ? DEFAULT_TRANSLATION_IDS.join(',') : ''))
     .split(',')
@@ -104,18 +120,24 @@ function parseArgs(): Args {
   const defaultChunkSize =
     profile === 'stress'
       ? STRESS_PROFILE_DEFAULT_CHUNK_SIZE
+      : profile === 'medium'
+        ? MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE
       : profile === 'broad'
         ? BROAD_PROFILE_DEFAULT_CHUNK_SIZE
         : null;
   const defaultMaxSourceLength =
     profile === 'stress'
       ? STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
+      : profile === 'medium'
+        ? MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
       : profile === 'broad'
         ? BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
         : null;
   const defaultRowTimeoutMs =
     profile === 'stress'
       ? STRESS_PROFILE_DEFAULT_ROW_TIMEOUT_MS
+      : profile === 'medium'
+        ? MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS
       : profile === 'broad'
         ? BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS
         : null;
@@ -135,11 +157,11 @@ function parseArgs(): Args {
       : Math.max(1, Math.min(100, Math.floor(requestedChunkSize))),
     maxSourceLength: requestedMaxSourceLength === null
       ? defaultMaxSourceLength
-      : Math.max(BROAD_PROFILE_MIN_SOURCE_LENGTH, Math.floor(requestedMaxSourceLength)),
+      : Math.max(profile === 'medium' ? MEDIUM_PROFILE_MIN_SOURCE_LENGTH : BROAD_PROFILE_MIN_SOURCE_LENGTH, Math.floor(requestedMaxSourceLength)),
     rowTimeoutMs: requestedRowTimeoutMs === null
       ? defaultRowTimeoutMs
       : Math.max(10_000, Math.min(10 * 60_000, Math.floor(requestedRowTimeoutMs))),
-    approve: profile === 'stress' ? false : approveRequested || profile === 'core',
+    approve: profile === 'stress' || profile === 'medium' ? false : approveRequested || profile === 'core',
     queue: args.includes('--queue'),
     poll: args.includes('--poll'),
     timeoutMs: Number(readValue('--timeout-ms') ?? 15 * 60 * 1000),
@@ -259,8 +281,10 @@ async function queryBroadPatternRows(
   condition: SQL,
   limit: number,
   options: {
+    minSourceLength: number;
     maxSourceLength: number;
     excludeBoilerplate: boolean;
+    excludeLegalAndLicenseBoilerplate: boolean;
   }
 ): Promise<BroadRegressionRow[]> {
   const rows = await db.execute(sql`
@@ -273,12 +297,24 @@ async function queryBroadPatternRows(
     where target_locale = 'Vietnamese'
       and status <> 'approved'
       and length(trim(english_text)) > 0
-      and length(english_text) between ${BROAD_PROFILE_MIN_SOURCE_LENGTH} and ${options.maxSourceLength}
+      and length(english_text) between ${options.minSourceLength} and ${options.maxSourceLength}
       and (${options.excludeBoilerplate
         ? sql`not (english_text ilike any(array[
         '%license agreement%',
         '%redistribution and use%',
         '%copyright%',
+        '%for use of openSSL%',
+        '%for use of python%'
+      ]))`
+        : sql`true`})
+      and (${options.excludeLegalAndLicenseBoilerplate
+        ? sql`not (english_text ilike any(array[
+        '%license%',
+        '%copyright%',
+        '%privacy%',
+        '%user agreement%',
+        '%terms of service%',
+        '%redistribution and use%',
         '%for use of openSSL%',
         '%for use of python%'
       ]))`
@@ -302,9 +338,15 @@ async function selectProfileRegressionRows(
 ): Promise<BroadRegressionRow[]> {
   loadLocalEnvFile();
   const { db } = await import('../db');
-  const perPatternLimit = Math.max(3, Math.ceil(limit / BROAD_PROFILE_PATTERNS.length) + 2);
-  const excludeBoilerplate = profile === 'broad';
-  const queryOptions = { maxSourceLength, excludeBoilerplate };
+  const patterns = profile === 'medium' ? MEDIUM_PROFILE_PATTERNS : BROAD_PROFILE_PATTERNS;
+  const perPatternLimit = Math.max(3, Math.ceil(limit / patterns.length) + 2);
+  const excludeBoilerplate = profile === 'broad' || profile === 'medium';
+  const queryOptions = {
+    minSourceLength: profile === 'medium' ? MEDIUM_PROFILE_MIN_SOURCE_LENGTH : BROAD_PROFILE_MIN_SOURCE_LENGTH,
+    maxSourceLength,
+    excludeBoilerplate,
+    excludeLegalAndLicenseBoilerplate: profile === 'medium',
+  };
   if (profile === 'stress') {
     const stressGroups = await Promise.all([
       queryBroadPatternRows(
@@ -333,7 +375,7 @@ async function selectProfileRegressionRows(
     return selected;
   }
 
-  const groups = await Promise.all([
+  const profileGroups = [
     queryBroadPatternRows(
       db,
       'long_dlc_description',
@@ -355,13 +397,17 @@ async function selectProfileRegressionRows(
       perPatternLimit,
       queryOptions
     ),
-    queryBroadPatternRows(
-      db,
-      'legal_or_help_text',
-      sql`english_text ilike any(array['%legal%', '%privacy%', '%user agreement%', '%terms of service%', '%help%', '%tutorial%'])`,
-      perPatternLimit,
-      queryOptions
-    ),
+    ...(profile === 'medium'
+      ? []
+      : [
+          queryBroadPatternRows(
+            db,
+            'legal_or_help_text',
+            sql`english_text ilike any(array['%legal%', '%privacy%', '%user agreement%', '%terms of service%', '%help%', '%tutorial%'])`,
+            perPatternLimit,
+            queryOptions
+          ),
+        ]),
     queryBroadPatternRows(
       db,
       'glossary_locked_terms',
@@ -369,7 +415,8 @@ async function selectProfileRegressionRows(
       perPatternLimit,
       queryOptions
     ),
-  ]);
+  ];
+  const groups = await Promise.all(profileGroups);
 
   const selected: BroadRegressionRow[] = [];
   const seen = new Set<number>();
@@ -592,7 +639,7 @@ async function main() {
   if (!args.queue) {
     console.log('Dry report only. No evaluation job was queued.');
     console.log(args.profile !== 'core' && !args.approve
-      ? `Run with --queue --poll to queue evaluate-only ${args.profile} regression. Add --approve only when intentionally testing broad approval. Stress refuses approval.`
+      ? `Run with --queue --poll to queue evaluate-only ${args.profile} regression. Add --approve only when intentionally testing broad approval. Medium and stress refuse approval.`
       : 'Run with --queue --poll to queue Evaluate + Approve and wait for completion.');
     return;
   }

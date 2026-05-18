@@ -42,6 +42,18 @@ function getOllamaChatConcurrency(): number {
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
 }
 
+export function getOllamaChatSlotSnapshot(): {
+  active: number;
+  waiting: number;
+  maxConcurrent: number;
+} {
+  return {
+    active: activeOllamaChatSlots,
+    waiting: ollamaChatSlotWaiters.length,
+    maxConcurrent: getOllamaChatConcurrency(),
+  };
+}
+
 export function getAiJobOllamaChatQueueTimeoutMs(): number | null {
   const configured = Number(env.AI_JOB_OLLAMA_CHAT_QUEUE_TIMEOUT_MS);
   if (Number.isFinite(configured) && configured <= 0) {

@@ -2950,7 +2950,11 @@ function RagOllamaHealthPanel(props: {
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             <span>
               Chat: {formatLatency(props.lastWarmup.before.chatLatencyMs)} -&gt; {formatLatency(props.lastWarmup.after.chat.latencyMs)}
-              {props.lastWarmup.after.chat.ok ? '' : ` (${props.lastWarmup.after.chat.error ?? 'failed'})`}
+              {props.lastWarmup.after.chat.status === 'skipped_busy'
+                ? ` (skipped: ${props.lastWarmup.after.chat.error ?? 'busy'})`
+                : props.lastWarmup.after.chat.ok
+                  ? ''
+                  : ` (${props.lastWarmup.after.chat.error ?? 'failed'})`}
             </span>
             <span>
               Embed: {formatLatency(props.lastWarmup.before.embedLatencyMs)} -&gt; {formatLatency(props.lastWarmup.after.embed.latencyMs)}

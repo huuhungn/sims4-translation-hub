@@ -1259,6 +1259,13 @@ async function main() {
   assert.match(ragHealthSource, /getEvaluationChatModelName/);
   assert.match(ragHealthSource, /evaluationChatModel/);
   assert.match(ragHealthSource, /usesDedicatedEvaluationModel/);
+  assert.match(ragHealthSource, /getOllamaChatSlotSnapshot/);
+  assert.match(ragHealthSource, /formatOllamaBusyReason/);
+  assert.match(ragHealthSource, /isOllamaModelLoaded/);
+  assert.match(ragHealthSource, /\/api\/ps/);
+  assert.match(ragHealthSource, /not currently loaded/);
+  assert.match(ragHealthSource, /listOpsJobs\(\{ kind: 'bulk_ai'/);
+  assert.match(ragHealthSource, /status: 'skipped_busy'/);
   assert.match(ragHealthSource, /evaluationDiagnostics/);
   assert.match(ragHealthSource, /retrievalTraceDiagnostics/);
   assert.match(ragHealthSource, /checkOllamaChatModel/);
@@ -1280,6 +1287,7 @@ async function main() {
   assert.match(evaluationMetadataSource, /getEvaluationChatModelName/);
   assert.match(ollamaServiceSource, /modelName\?: string/);
   assert.match(ollamaServiceSource, /getConfiguredEvaluationChatModelName/);
+  assert.match(ollamaServiceSource, /getOllamaChatSlotSnapshot/);
   assert.match(evaluationServiceSource, /getConfiguredEvaluationChatModelName/);
   assert.match(semanticMemorySource, /signal\?: AbortSignal/);
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);

@@ -27,7 +27,7 @@ import {
   type DictionaryReferenceIndexStatus,
 } from './dictionary-reference-memory.service';
 import { listOpsJobs } from './ops.service';
-import { createOllamaFetch } from './ollama.service';
+import { createOllamaFetch, getOllamaChatSlotSnapshot } from './ollama.service';
 import { embedTextWithOllama } from './context.service';
 import { getActivePrompts } from './prompt.service';
 import { RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.service';
@@ -72,6 +72,37 @@ type WorkspaceAiQueueActivity = {
   active: number;
   waiting: number;
 };
+
+function formatOllamaBusyReason(input: {
+  queueActivity?: WorkspaceAiQueueActivity;
+  localSlots?: ReturnType<typeof getOllamaChatSlotSnapshot>;
+}): string | null {
+  const queueActive = input.queueActivity?.active ?? 0;
+  const queueWaiting = input.queueActivity?.waiting ?? 0;
+  const localActive = input.localSlots?.active ?? 0;
+  const localWaiting = input.localSlots?.waiting ?? 0;
+  if (queueActive > 0 || queueWaiting > 0) {
+    return `AI queue busy: ${queueActive} active, ${queueWaiting} queued.`;
+  }
+  if (localActive > 0 || localWaiting > 0) {
+    return `Local Ollama chat slot busy: ${localActive}/${input.localSlots?.maxConcurrent ?? 1} active, ${localWaiting} waiting.`;
+  }
+  return null;
+}
+
+async function isOllamaModelLoaded(input: {
+  ollamaFetch: typeof fetch;
+  modelName: string;
+}): Promise<boolean> {
+  const response = await input.ollamaFetch(`${env.OLLAMA_BASE_URL}/api/ps`);
+  if (!response.ok) {
+    throw new Error(`Ollama ps endpoint returned ${response.status} ${response.statusText}`);
+  }
+  const data = await response.json() as { models?: Array<{ name?: string; model?: string }> };
+  return Array.isArray(data.models)
+    ? data.models.some((model) => model.name === input.modelName || model.model === input.modelName)
+    : false;
+}
 
 export type RagMemoryTrustState = 'bootstrap' | 'trusted';
 
@@ -889,6 +920,11 @@ async function checkOllamaChatModel(input: {
     evaluationChatModel: chatModel,
     usesDedicatedEvaluationModel: isDedicatedEvaluationChatModel(),
   };
+  const localSlots = getOllamaChatSlotSnapshot();
+  const busyReason = formatOllamaBusyReason({
+    queueActivity: input.queueActivity,
+    localSlots,
+  });
   let modelExists = false;
 
   try {
@@ -916,7 +952,7 @@ async function checkOllamaChatModel(input: {
       };
     }
 
-    if (input.skipSmokeTest) {
+    if (input.skipSmokeTest || busyReason) {
       return {
         ok: true,
         status: 'skipped_busy',
@@ -925,7 +961,22 @@ async function checkOllamaChatModel(input: {
         modelExists,
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
-        skippedReason: `AI queue busy: ${input.queueActivity.active} active, ${input.queueActivity.waiting} queued.`,
+        skippedReason: busyReason ?? `AI queue busy: ${input.queueActivity.active} active, ${input.queueActivity.waiting} queued.`,
+        error: null,
+      };
+    }
+
+    const modelLoaded = await isOllamaModelLoaded({ ollamaFetch, modelName: chatModel });
+    if (!modelLoaded) {
+      return {
+        ok: true,
+        status: 'unknown',
+        baseUrl: env.OLLAMA_BASE_URL,
+        ...commonModelFields,
+        modelExists,
+        chatSmokeTest: false,
+        latencyMs: Date.now() - startedAt,
+        skippedReason: `Model '${chatModel}' is installed but not currently loaded. Use Warm up models before evaluation to load it intentionally.`,
         error: null,
       };
     }
@@ -974,7 +1025,9 @@ async function checkOllamaChatModel(input: {
   }
 }
 
-async function warmupEvaluationChatModel(): Promise<RagOllamaWarmupResult['chat']> {
+async function warmupEvaluationChatModel(
+  queueActivity: WorkspaceAiQueueActivity
+): Promise<RagOllamaWarmupResult['chat']> {
   const startedAt = Date.now();
   const chatModel = getEvaluationChatModelName();
   const commonModelFields = {
@@ -983,6 +1036,11 @@ async function warmupEvaluationChatModel(): Promise<RagOllamaWarmupResult['chat'
     evaluationChatModel: chatModel,
     usesDedicatedEvaluationModel: isDedicatedEvaluationChatModel(),
   };
+  const localSlots = getOllamaChatSlotSnapshot();
+  const busyReason = formatOllamaBusyReason({
+    queueActivity,
+    localSlots,
+  });
   let modelExists = false;
 
   try {
@@ -1004,6 +1062,17 @@ async function warmupEvaluationChatModel(): Promise<RagOllamaWarmupResult['chat'
         modelExists,
         latencyMs: Date.now() - startedAt,
         error: `Model '${chatModel}' is not available locally.`,
+      };
+    }
+
+    if (busyReason) {
+      return {
+        ok: true,
+        status: 'skipped_busy',
+        ...commonModelFields,
+        modelExists,
+        latencyMs: Date.now() - startedAt,
+        error: busyReason,
       };
     }
 
@@ -1069,8 +1138,9 @@ async function warmupEmbeddingModel(): Promise<RagOllamaWarmupResult['embed']> {
 }
 
 export async function warmupRagOllamaModels(): Promise<RagOllamaWarmupResult> {
+  const queueActivity = await getWorkspaceAiQueueActivity();
   const [chat, embed] = await Promise.all([
-    warmupEvaluationChatModel(),
+    warmupEvaluationChatModel(queueActivity),
     warmupEmbeddingModel(),
   ]);
 
@@ -1252,16 +1322,18 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function getWorkspaceAiQueueActivity(): Promise<WorkspaceAiQueueActivity> {
-  const [evaluationQueue, batchTranslateQueue, generationQueue] = await Promise.all([
+  const [evaluationQueue, batchTranslateQueue, generationQueue, bulkAiQueue] = await Promise.all([
     listOpsJobs({ kind: 'evaluation', limit: 1 }),
     listOpsJobs({ kind: 'batch_translate', limit: 1 }),
     listOpsJobs({ kind: 'single_ai_generation', limit: 1 }),
+    listOpsJobs({ kind: 'bulk_ai', limit: 1 }),
   ]);
 
   const queueHealth = [
     evaluationQueue.queueHealth,
     batchTranslateQueue.queueHealth,
     generationQueue.queueHealth,
+    bulkAiQueue.queueHealth,
   ];
 
   return queueHealth.reduce(

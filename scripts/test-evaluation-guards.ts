@@ -1182,6 +1182,7 @@ async function main() {
   const evaluationServiceSource = readFileSync('services/evaluation.service.ts', 'utf8');
   const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
   const ragRetrievalSource = readFileSync('services/rag-retrieval.service.ts', 'utf8');
+  const ragHealthSource = readFileSync('services/rag-health.service.ts', 'utf8');
   const semanticMemorySource = readFileSync('services/semantic-memory.service.ts', 'utf8');
   const dictionaryReferenceSource = readFileSync('services/dictionary-reference-memory.service.ts', 'utf8');
   const liveEvaluationRegressionSource = readFileSync('scripts/live-evaluation-regression.ts', 'utf8');
@@ -1224,6 +1225,15 @@ async function main() {
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.critical/);
   assert.match(ragRetrievalSource, /getDictionaryReferenceMatches\(\{/);
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.dictionaryVector/);
+  assert.match(ragHealthSource, /ollamaChat/);
+  assert.match(ragHealthSource, /evaluationDiagnostics/);
+  assert.match(ragHealthSource, /retrievalTraceDiagnostics/);
+  assert.match(ragHealthSource, /checkOllamaChatModel/);
+  assert.match(ragHealthSource, /getEvaluationLatencyDiagnostics/);
+  assert.match(ragHealthSource, /getRetrievalTraceDiagnostics/);
+  assert.match(ragHealthSource, /rowTimingReports/);
+  assert.match(ragHealthSource, /sourceCircuitSummary/);
+  assert.match(ragHealthSource, /ragRetrievalTraces\.rerankResult/);
   assert.match(semanticMemorySource, /signal\?: AbortSignal/);
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);
   assert.match(dictionaryReferenceSource, /timeoutMs\?: number/);

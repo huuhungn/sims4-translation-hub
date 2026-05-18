@@ -278,7 +278,82 @@ type ClearJobsResponse = {
   error?: { message?: string };
 };
 
+type RagHealthStatus = 'ok' | 'degraded' | 'timeout' | 'skipped_busy' | 'unknown';
+
+type RagHealthSourceStats = {
+  samples: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  maxMs: number | null;
+  timeoutCount: number;
+  skippedCount: number;
+};
+
+type RagOllamaHealthReport = {
+  checkedAt: string;
+  ollama: {
+    ok: boolean;
+    baseUrl: string;
+    embeddingModel: string;
+    expectedEmbeddingDimensions: number;
+    observedEmbeddingDimensions: number | null;
+    modelExists: boolean;
+    embeddingSmokeTest: boolean;
+    error: string | null;
+  };
+  ollamaChat?: {
+    ok: boolean;
+    status: RagHealthStatus;
+    baseUrl: string;
+    chatModel: string;
+    modelExists: boolean;
+    chatSmokeTest: boolean;
+    latencyMs: number | null;
+    skippedReason: string | null;
+    error: string | null;
+  };
+  evaluationDiagnostics?: {
+    recentJobCount: number;
+    queueHealth: {
+      active: number;
+      waiting: number;
+      failed: number;
+      completed: number;
+    };
+    timeoutCounts: Record<string, number>;
+    openCircuitCounts: Record<string, number>;
+    fallbackRows: number;
+    rowTimeoutRows: number;
+    sourceLatency: Record<string, RagHealthSourceStats>;
+    slowestRows: Array<{
+      translationId: number;
+      jobId: string;
+      status: string;
+      durationMs: number;
+      fallbackReason: string | null;
+      timedOutSources: string[];
+      skippedOptionalSources: string[];
+    }>;
+  };
+  retrievalTraceDiagnostics?: {
+    traceCount: number;
+    latestAt: string | null;
+    timeoutCounts: Record<string, number>;
+    skippedCounts: Record<string, number>;
+    sourceLatency: Record<string, RagHealthSourceStats>;
+    rerankFallbacks: number;
+  };
+  recommendations?: string[];
+};
+
+type RagHealthResponse = {
+  success: boolean;
+  data?: RagOllamaHealthReport;
+  error?: { message?: string };
+};
+
 const POLL_INTERVAL_MS = 3000;
+const HEALTH_POLL_INTERVAL_MS = 30000;
 
 const KIND_OPTIONS: Array<{ value: 'all' | OpsJobKind; label: string }> = [
   { value: 'all', label: 'All AI queues' },
@@ -455,6 +530,39 @@ function formatDuration(value: number | null | undefined): string {
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
   return `${hours}h ${remainingMinutes}m`;
+}
+
+function formatLatency(value: number | null | undefined): string {
+  if (!Number.isFinite(value) || value === null || value === undefined || value < 0) return '-';
+  if (value < 1000) return `${Math.round(value)}ms`;
+  return formatDuration(value);
+}
+
+function getHealthStatusTone(status: RagHealthStatus | null | undefined, ok?: boolean): string {
+  if (status === 'ok' || ok) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-800';
+  if (status === 'skipped_busy' || status === 'unknown') return 'border-amber-500/25 bg-amber-500/10 text-amber-800';
+  if (status === 'timeout' || status === 'degraded' || ok === false) return 'border-rose-500/25 bg-rose-500/10 text-rose-800';
+  return 'border-border bg-muted text-muted-foreground';
+}
+
+function getTopCountEntry(record: Record<string, number> | undefined): [string, number] | null {
+  const entries = Object.entries(record ?? {}).filter(([, value]) => Number.isFinite(value) && value > 0);
+  entries.sort((left, right) => right[1] - left[1]);
+  return entries[0] ?? null;
+}
+
+function getHighestP95Entry(record: Record<string, RagHealthSourceStats> | undefined): [string, RagHealthSourceStats] | null {
+  const entries = Object.entries(record ?? {}).filter(([, value]) => typeof value.p95Ms === 'number');
+  entries.sort((left, right) => (right[1].p95Ms ?? 0) - (left[1].p95Ms ?? 0));
+  return entries[0] ?? null;
+}
+
+function formatSourceName(source: string): string {
+  if (source === 'approved_memory') return 'Approved memory';
+  if (source === 'dictionary_vector_lexical') return 'Dictionary vector';
+  if (source === 'cross_encoder_rerank') return 'Cross-encoder';
+  if (source === 'game_knowledge') return 'Game knowledge';
+  return source.replace(/_/g, ' ');
 }
 
 function readProgressNumber(value: unknown, key: string): number | null {
@@ -1374,6 +1482,9 @@ export default function AiTasksPage() {
   const [detailTab, setDetailTab] = useState<DetailTab>('summary');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [clearMaintenanceArmed, setClearMaintenanceArmed] = useState(false);
+  const [ragHealth, setRagHealth] = useState<RagOllamaHealthReport | null>(null);
+  const [ragHealthLoading, setRagHealthLoading] = useState(false);
+  const [ragHealthError, setRagHealthError] = useState<string | null>(null);
 
   const loadJobs = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -1398,16 +1509,35 @@ export default function AiTasksPage() {
     }
   }, []);
 
+  const loadRagHealth = useCallback(async (signal?: AbortSignal) => {
+    setRagHealthLoading(true);
+    setRagHealthError(null);
+    try {
+      const response = await fetch('/api/ai/rag-health', { cache: 'no-store', signal });
+      const payload = (await response.json()) as RagHealthResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to load RAG/Ollama health.'));
+      }
+      setRagHealth(payload.data);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setRagHealthError(error instanceof Error ? error.message : 'Failed to load RAG/Ollama health.');
+    } finally {
+      setRagHealthLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     const kickoff = window.setTimeout(() => {
       void loadJobs(controller.signal);
+      void loadRagHealth(controller.signal);
     }, 0);
     return () => {
       window.clearTimeout(kickoff);
       controller.abort();
     };
-  }, [loadJobs]);
+  }, [loadJobs, loadRagHealth]);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -1416,6 +1546,14 @@ export default function AiTasksPage() {
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(interval);
   }, [autoRefresh, loadJobs]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const interval = window.setInterval(() => {
+      void loadRagHealth();
+    }, HEALTH_POLL_INTERVAL_MS);
+    return () => window.clearInterval(interval);
+  }, [autoRefresh, loadRagHealth]);
 
   const loadJobDetail = useCallback(async (jobId: string, signal?: AbortSignal) => {
     setDetailLoading(true);
@@ -1445,6 +1583,14 @@ export default function AiTasksPage() {
     setDetailError(null);
     setDetailTab('summary');
     void loadJobDetail(job.id);
+  }, [loadJobDetail]);
+
+  const openJobDetailById = useCallback((jobId: string) => {
+    setSelectedJobId(jobId);
+    setJobDetail(null);
+    setDetailError(null);
+    setDetailTab('summary');
+    void loadJobDetail(jobId);
   }, [loadJobDetail]);
 
   const closeJobDetail = useCallback(() => {
@@ -1700,7 +1846,10 @@ export default function AiTasksPage() {
               </button>
               <button
                 type="button"
-                onClick={() => void loadJobs()}
+                onClick={() => {
+                  void loadJobs();
+                  void loadRagHealth();
+                }}
                 disabled={loading}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -1736,6 +1885,14 @@ export default function AiTasksPage() {
           <SummaryTile title="Failed" value={queueHealth.failed} icon={AlertTriangle} tone="rose" />
           <SummaryTile title="Slow warnings" value={counts.longRunning} icon={TimerReset} tone="orange" />
         </section>
+
+        <RagOllamaHealthPanel
+          health={ragHealth}
+          loading={ragHealthLoading}
+          error={ragHealthError}
+          onRefresh={() => void loadRagHealth()}
+          onOpenJob={openJobDetailById}
+        />
 
         {message ? (
           <div
@@ -2586,6 +2743,146 @@ function RiskBadge(props: { label: string }) {
     >
       {props.label}
     </span>
+  );
+}
+
+function RagOllamaHealthPanel(props: {
+  health: RagOllamaHealthReport | null;
+  loading: boolean;
+  error: string | null;
+  onRefresh: () => void;
+  onOpenJob: (jobId: string) => void;
+}) {
+  const evaluationDiagnostics = props.health?.evaluationDiagnostics;
+  const retrievalTraceDiagnostics = props.health?.retrievalTraceDiagnostics;
+  const chat = props.health?.ollamaChat;
+  const embed = props.health?.ollama;
+  const topEvaluationTimeout = getTopCountEntry(evaluationDiagnostics?.timeoutCounts);
+  const topTraceTimeout = getTopCountEntry(retrievalTraceDiagnostics?.timeoutCounts);
+  const topLatency =
+    getHighestP95Entry(evaluationDiagnostics?.sourceLatency) ??
+    getHighestP95Entry(retrievalTraceDiagnostics?.sourceLatency);
+  const slowestRows = evaluationDiagnostics?.slowestRows ?? [];
+  const healthSummary = topEvaluationTimeout
+    ? `${formatSourceName(topEvaluationTimeout[0])}: ${topEvaluationTimeout[1]} timeout${topEvaluationTimeout[1] === 1 ? '' : 's'}`
+    : topTraceTimeout
+      ? `${formatSourceName(topTraceTimeout[0])}: ${topTraceTimeout[1]} trace timeout${topTraceTimeout[1] === 1 ? '' : 's'}`
+      : 'No recent source timeouts recorded';
+
+  return (
+    <section className="rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-blue-700">
+            <Activity className="h-4 w-4" />
+            RAG/Ollama Health
+          </div>
+          <p className="mt-1 text-sm font-semibold text-muted-foreground">
+            Recent evaluation dependency health from `/api/ai/rag-health`; informational only, no auto-approve policy changes.
+          </p>
+          {props.health?.checkedAt ? (
+            <p className="mt-1 text-xs font-semibold text-muted-foreground">
+              Checked {formatDate(props.health.checkedAt)}
+            </p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={props.onRefresh}
+          disabled={props.loading}
+          className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <RefreshCcw className={cn('h-4 w-4', props.loading ? 'animate-spin' : '')} />
+          Refresh health
+        </button>
+      </div>
+
+      {props.error ? (
+        <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-800">
+          {props.error}
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(chat?.status, chat?.ok))}>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Chat model</div>
+          <div className="mt-1 truncate text-sm font-black">{chat?.chatModel ?? 'Checking...'}</div>
+          <div className="mt-1 text-xs font-semibold">
+            {chat ? `${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Not loaded'}
+          </div>
+          {chat?.skippedReason || chat?.error ? (
+            <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{chat.skippedReason ?? chat.error}</div>
+          ) : null}
+        </div>
+        <div className={cn('rounded-lg border px-3 py-3', embed ? getHealthStatusTone(embed.ok ? 'ok' : 'degraded', embed.ok) : getHealthStatusTone('unknown'))}>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Embed model</div>
+          <div className="mt-1 truncate text-sm font-black">{embed?.embeddingModel ?? 'Checking...'}</div>
+          <div className="mt-1 text-xs font-semibold">
+            {embed ? `${embed.ok ? 'ok' : 'degraded'} | dims ${embed.observedEmbeddingDimensions ?? '-'} / ${embed.expectedEmbeddingDimensions}` : 'Not loaded'}
+          </div>
+          {embed?.error ? <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{embed.error}</div> : null}
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Recent eval</div>
+          <div className="mt-1 text-sm font-black text-foreground">
+            {(evaluationDiagnostics?.recentJobCount ?? 0).toLocaleString()} jobs
+          </div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} fallback rows | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} row timeouts
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Timeout leader</div>
+          <div className="mt-1 truncate text-sm font-black text-foreground">{healthSummary}</div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            Trace rerank fallback: {(retrievalTraceDiagnostics?.rerankFallbacks ?? 0).toLocaleString()}
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">p95 source latency</div>
+          <div className="mt-1 truncate text-sm font-black text-foreground">
+            {topLatency ? `${formatSourceName(topLatency[0])}: ${formatLatency(topLatency[1].p95Ms)}` : 'No samples'}
+          </div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            {topLatency ? `${topLatency[1].samples.toLocaleString()} sample${topLatency[1].samples === 1 ? '' : 's'}` : 'Run evaluation to collect samples'}
+          </div>
+        </div>
+      </div>
+
+      {slowestRows.length > 0 ? (
+        <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3">
+          <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">Slow recent rows</div>
+          <div className="grid gap-2 xl:grid-cols-2">
+            {slowestRows.slice(0, 4).map((row) => (
+              <div key={`${row.jobId}:${row.translationId}`} className="rounded-lg border border-border bg-background px-3 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-mono text-xs font-black text-foreground">#{row.translationId}</div>
+                  <div className="text-xs font-bold text-muted-foreground">{formatLatency(row.durationMs)}</div>
+                </div>
+                <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                  Fallback: {row.fallbackReason ?? 'none'} | Timed out: {formatTimingSourceList(row.timedOutSources)}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Link
+                    href={buildWorkspaceFocusHref({ translationId: row.translationId })}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-1 text-[11px] font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Workspace <ExternalLink className="h-3 w-3" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => props.onOpenJob(row.jobId)}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-blue-500/25 bg-blue-500/10 px-2 py-1 text-[11px] font-bold text-blue-700 transition hover:bg-blue-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Job detail
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

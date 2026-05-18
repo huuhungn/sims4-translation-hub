@@ -33,8 +33,28 @@ import { RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.se
 
 const OLLAMA_EMBEDDING_WARMUP_ATTEMPTS = 4;
 const OLLAMA_EMBEDDING_WARMUP_DELAYS_MS = [900, 1_500, 2_500];
+const EVALUATION_HEALTH_JOB_LIMIT = 50;
+const RAG_TRACE_DIAGNOSTIC_LIMIT = 200;
+const RAG_DIAGNOSTIC_SOURCE_KEYS = [
+  'approved_memory',
+  'dictionary_vector_lexical',
+  'cross_encoder_rerank',
+  'game_knowledge',
+] as const;
 
 let ollamaEmbeddingHealthCheckPromise: Promise<RagHealthReport['ollama']> | null = null;
+
+type RagDiagnosticSource = (typeof RAG_DIAGNOSTIC_SOURCE_KEYS)[number];
+type RagHealthStatus = 'ok' | 'degraded' | 'timeout' | 'skipped_busy' | 'unknown';
+
+type SourceLatencyStats = {
+  samples: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  maxMs: number | null;
+  timeoutCount: number;
+  skippedCount: number;
+};
 
 type QueueHealth = {
   active: number;
@@ -87,6 +107,17 @@ export type RagHealthReport = {
     observedEmbeddingDimensions: number | null;
     modelExists: boolean;
     embeddingSmokeTest: boolean;
+    error: string | null;
+  };
+  ollamaChat: {
+    ok: boolean;
+    status: RagHealthStatus;
+    baseUrl: string;
+    chatModel: string;
+    modelExists: boolean;
+    chatSmokeTest: boolean;
+    latencyMs: number | null;
+    skippedReason: string | null;
     error: string | null;
   };
   dictionaryWorker: {
@@ -157,6 +188,32 @@ export type RagHealthReport = {
       evaluatedCases: number;
       metrics: Record<string, unknown>;
     } | null;
+  };
+  evaluationDiagnostics: {
+    recentJobCount: number;
+    queueHealth: QueueHealth;
+    timeoutCounts: Record<string, number>;
+    openCircuitCounts: Record<string, number>;
+    fallbackRows: number;
+    rowTimeoutRows: number;
+    sourceLatency: Record<RagDiagnosticSource, SourceLatencyStats>;
+    slowestRows: Array<{
+      translationId: number;
+      jobId: string;
+      status: string;
+      durationMs: number;
+      fallbackReason: string | null;
+      timedOutSources: string[];
+      skippedOptionalSources: string[];
+    }>;
+  };
+  retrievalTraceDiagnostics: {
+    traceCount: number;
+    latestAt: string | null;
+    timeoutCounts: Record<string, number>;
+    skippedCounts: Record<string, number>;
+    sourceLatency: Record<RagDiagnosticSource, SourceLatencyStats>;
+    rerankFallbacks: number;
   };
   recommendations: string[];
 };
@@ -229,6 +286,9 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       glossaryStatus,
       scoreFreshness,
       ragQuality,
+      evaluationDiagnostics,
+      retrievalTraceDiagnostics,
+      ollamaChat,
     ] = await Promise.all([
       checkOllamaEmbeddingModel({ skipSmokeTest: skipOllamaSmokeTest }),
       readDictionaryWorkerHeartbeat(),
@@ -240,6 +300,9 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       getGlossaryHealth(),
       getScoreFreshnessHealth(),
       getRagQualityHealth(),
+      getEvaluationLatencyDiagnostics(),
+      getRetrievalTraceDiagnostics(),
+      checkOllamaChatModel({ skipSmokeTest: skipOllamaSmokeTest, queueActivity: workspaceAiQueueActivity }),
     ]);
 
     const blockers: string[] = [];
@@ -339,6 +402,7 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       memoryTrustReasons: memoryTrust.memoryTrustReasons,
       recommendedNextActions: memoryTrust.recommendedNextActions,
       ollama,
+      ollamaChat,
       dictionaryWorker,
       dictionaryIndex,
       dictionaryIndexRuns,
@@ -357,6 +421,8 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       glossary: glossaryStatus,
       scoreFreshness,
       ragQuality,
+      evaluationDiagnostics,
+      retrievalTraceDiagnostics,
       recommendations,
     };
   } catch (error) {
@@ -437,6 +503,439 @@ async function getRagQualityHealth(): Promise<RagHealthReport['ragQuality']> {
         }
       : null,
   };
+}
+
+type SourceLatencyAccumulator = {
+  values: number[];
+  timeoutCount: number;
+  skippedCount: number;
+};
+
+type RowTimingReport = {
+  translationId: number;
+  durationMs: number;
+  fallbackReason: string | null;
+  timedOutSources: string[];
+  skippedOptionalSources: string[];
+  approvedMemoryMs: number | null;
+  dictionaryVectorMs: number | null;
+  rerankMs: number | null;
+  gameKnowledgeMs: number | null;
+};
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function readNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+}
+
+function createSourceLatencyAccumulators(): Record<RagDiagnosticSource, SourceLatencyAccumulator> {
+  return {
+    approved_memory: { values: [], timeoutCount: 0, skippedCount: 0 },
+    dictionary_vector_lexical: { values: [], timeoutCount: 0, skippedCount: 0 },
+    cross_encoder_rerank: { values: [], timeoutCount: 0, skippedCount: 0 },
+    game_knowledge: { values: [], timeoutCount: 0, skippedCount: 0 },
+  };
+}
+
+function percentile(values: number[], percentileValue: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(percentileValue * sorted.length) - 1));
+  return sorted[index] ?? null;
+}
+
+function summarizeSourceLatency(
+  accumulators: Record<RagDiagnosticSource, SourceLatencyAccumulator>
+): Record<RagDiagnosticSource, SourceLatencyStats> {
+  return Object.fromEntries(
+    RAG_DIAGNOSTIC_SOURCE_KEYS.map((source) => {
+      const accumulator = accumulators[source];
+      const maxMs = accumulator.values.length > 0 ? Math.max(...accumulator.values) : null;
+      return [
+        source,
+        {
+          samples: accumulator.values.length,
+          p50Ms: percentile(accumulator.values, 0.5),
+          p95Ms: percentile(accumulator.values, 0.95),
+          maxMs,
+          timeoutCount: accumulator.timeoutCount,
+          skippedCount: accumulator.skippedCount,
+        },
+      ];
+    })
+  ) as Record<RagDiagnosticSource, SourceLatencyStats>;
+}
+
+function incrementRecord(record: Record<string, number>, key: string, amount = 1): void {
+  if (!key) return;
+  record[key] = (record[key] ?? 0) + amount;
+}
+
+function parseRagSourceFromWarning(warning: string): string | null {
+  const match = warning.match(/^source_(?:timeout|failed|circuit_open):([^:]+)/);
+  return match?.[1] ?? null;
+}
+
+function readCircuitSummary(value: unknown): {
+  timeoutCounts: Record<string, number>;
+  openSources: string[];
+} | null {
+  const record = asRecord(value);
+  const summary = asRecord(record?.sourceCircuitSummary ?? value);
+  if (!summary) return null;
+
+  const timeoutCountsRaw = asRecord(summary.timeoutCounts);
+  const timeoutCounts = timeoutCountsRaw
+    ? Object.fromEntries(
+        Object.entries(timeoutCountsRaw)
+          .map(([key, raw]) => [key, Number(raw)] as const)
+          .filter(([, parsed]) => Number.isFinite(parsed) && parsed > 0)
+      )
+    : {};
+  const openSources = readStringArray(summary.openSources);
+
+  return Object.keys(timeoutCounts).length > 0 || openSources.length > 0
+    ? { timeoutCounts, openSources }
+    : null;
+}
+
+function normalizeRowTimingReport(value: unknown): RowTimingReport | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const translationId = readNumber(record.translationId);
+  if (translationId === null) return null;
+
+  return {
+    translationId,
+    durationMs: readNumber(record.durationMs) ?? 0,
+    fallbackReason: typeof record.fallbackReason === 'string' && record.fallbackReason.trim()
+      ? record.fallbackReason
+      : null,
+    timedOutSources: readStringArray(record.timedOutSources),
+    skippedOptionalSources: readStringArray(record.skippedOptionalSources),
+    approvedMemoryMs: readNumber(record.approvedMemoryMs),
+    dictionaryVectorMs: readNumber(record.dictionaryVectorMs),
+    rerankMs: readNumber(record.rerankMs),
+    gameKnowledgeMs: readNumber(record.gameKnowledgeMs),
+  };
+}
+
+function readRowTimingReports(value: unknown): RowTimingReport[] {
+  const record = asRecord(value);
+  if (!record) return [];
+  const reports = [
+    ...(Array.isArray(record.rowTimingReports) ? record.rowTimingReports : []),
+    ...(Array.isArray(record.approvalResults)
+      ? record.approvalResults
+          .map((item) => asRecord(item))
+          .map((item) => item?.timing)
+      : []),
+  ];
+  const byTranslationId = new Map<number, RowTimingReport>();
+  for (const report of reports) {
+    const normalized = normalizeRowTimingReport(report);
+    if (!normalized) continue;
+    byTranslationId.set(normalized.translationId, {
+      ...byTranslationId.get(normalized.translationId),
+      ...normalized,
+    });
+  }
+  return [...byTranslationId.values()];
+}
+
+function addLatency(
+  accumulators: Record<RagDiagnosticSource, SourceLatencyAccumulator>,
+  source: RagDiagnosticSource,
+  latencyMs: number | null
+): void {
+  if (latencyMs === null) return;
+  accumulators[source].values.push(latencyMs);
+}
+
+function addRowTimingToSourceLatency(
+  accumulators: Record<RagDiagnosticSource, SourceLatencyAccumulator>,
+  report: RowTimingReport
+): void {
+  addLatency(accumulators, 'approved_memory', report.approvedMemoryMs);
+  addLatency(accumulators, 'dictionary_vector_lexical', report.dictionaryVectorMs);
+  addLatency(accumulators, 'cross_encoder_rerank', report.rerankMs);
+  addLatency(accumulators, 'game_knowledge', report.gameKnowledgeMs);
+  for (const source of report.timedOutSources) {
+    if (RAG_DIAGNOSTIC_SOURCE_KEYS.includes(source as RagDiagnosticSource)) {
+      accumulators[source as RagDiagnosticSource].timeoutCount += 1;
+    }
+  }
+  for (const source of report.skippedOptionalSources) {
+    if (RAG_DIAGNOSTIC_SOURCE_KEYS.includes(source as RagDiagnosticSource)) {
+      accumulators[source as RagDiagnosticSource].skippedCount += 1;
+    }
+  }
+}
+
+async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evaluationDiagnostics']> {
+  const evaluationJobs = await listOpsJobs({ kind: 'evaluation', limit: EVALUATION_HEALTH_JOB_LIMIT });
+  const timeoutCounts: Record<string, number> = {};
+  const openCircuitCounts: Record<string, number> = {};
+  const sourceLatency = createSourceLatencyAccumulators();
+  const slowestRows: RagHealthReport['evaluationDiagnostics']['slowestRows'] = [];
+  let fallbackRows = 0;
+  let rowTimeoutRows = 0;
+
+  for (const job of evaluationJobs.jobs) {
+    const circuit = readCircuitSummary(job.progress);
+    if (circuit) {
+      for (const [source, countValue] of Object.entries(circuit.timeoutCounts)) {
+        incrementRecord(timeoutCounts, source, countValue);
+        if (RAG_DIAGNOSTIC_SOURCE_KEYS.includes(source as RagDiagnosticSource)) {
+          sourceLatency[source as RagDiagnosticSource].timeoutCount += countValue;
+        }
+      }
+      for (const source of circuit.openSources) {
+        incrementRecord(openCircuitCounts, source);
+      }
+    }
+
+    for (const report of readRowTimingReports(job.progress)) {
+      addRowTimingToSourceLatency(sourceLatency, report);
+      if (report.fallbackReason) {
+        fallbackRows += 1;
+      }
+      if (
+        report.fallbackReason?.includes('row_timeout') ||
+        report.fallbackReason?.includes('long_source_manual_review')
+      ) {
+        rowTimeoutRows += 1;
+      }
+      slowestRows.push({
+        translationId: report.translationId,
+        jobId: job.id,
+        status: job.status,
+        durationMs: report.durationMs,
+        fallbackReason: report.fallbackReason,
+        timedOutSources: report.timedOutSources,
+        skippedOptionalSources: report.skippedOptionalSources,
+      });
+    }
+  }
+
+  slowestRows.sort((left, right) => right.durationMs - left.durationMs);
+
+  return {
+    recentJobCount: evaluationJobs.jobs.length,
+    queueHealth: evaluationJobs.queueHealth,
+    timeoutCounts,
+    openCircuitCounts,
+    fallbackRows,
+    rowTimeoutRows,
+    sourceLatency: summarizeSourceLatency(sourceLatency),
+    slowestRows: slowestRows.slice(0, 8),
+  };
+}
+
+function addTraceLatencyBreakdown(
+  accumulators: Record<RagDiagnosticSource, SourceLatencyAccumulator>,
+  value: unknown
+): void {
+  const record = asRecord(value);
+  if (!record) return;
+  addLatency(accumulators, 'approved_memory', readNumber(record.approvedMemoryMs));
+  addLatency(accumulators, 'dictionary_vector_lexical', readNumber(record.dictionaryVectorMs));
+  addLatency(accumulators, 'cross_encoder_rerank', readNumber(record.rerankMs));
+  addLatency(accumulators, 'game_knowledge', readNumber(record.gameKnowledgeMs));
+}
+
+function addTraceSourceCacheStats(
+  accumulators: Record<RagDiagnosticSource, SourceLatencyAccumulator>,
+  value: unknown
+): void {
+  const record = asRecord(value);
+  if (!record) return;
+  for (const source of RAG_DIAGNOSTIC_SOURCE_KEYS) {
+    const stat = asRecord(record[source]);
+    if (!stat) continue;
+    addLatency(accumulators, source, readNumber(stat.latencyMs));
+  }
+}
+
+async function getRetrievalTraceDiagnostics(): Promise<RagHealthReport['retrievalTraceDiagnostics']> {
+  const rows = await db
+    .select({
+      rerankResult: ragRetrievalTraces.rerankResult,
+      warnings: ragRetrievalTraces.warnings,
+      createdAt: ragRetrievalTraces.createdAt,
+    })
+    .from(ragRetrievalTraces)
+    .where(eq(ragRetrievalTraces.retrievalVersion, RAG_RETRIEVAL_VERSION))
+    .orderBy(desc(ragRetrievalTraces.createdAt), desc(ragRetrievalTraces.id))
+    .limit(RAG_TRACE_DIAGNOSTIC_LIMIT);
+
+  const timeoutCounts: Record<string, number> = {};
+  const skippedCounts: Record<string, number> = {};
+  const sourceLatency = createSourceLatencyAccumulators();
+  let rerankFallbacks = 0;
+
+  for (const row of rows) {
+    const rerankResult = asRecord(row.rerankResult);
+    addTraceLatencyBreakdown(sourceLatency, rerankResult?.latencyBreakdown);
+    addTraceSourceCacheStats(sourceLatency, rerankResult?.sourceCacheStats);
+
+    const warnings = readStringArray(row.warnings);
+    for (const warning of warnings) {
+      const source = parseRagSourceFromWarning(warning);
+      if (source && warning.startsWith('source_timeout:')) {
+        incrementRecord(timeoutCounts, source);
+        if (RAG_DIAGNOSTIC_SOURCE_KEYS.includes(source as RagDiagnosticSource)) {
+          sourceLatency[source as RagDiagnosticSource].timeoutCount += 1;
+        }
+      }
+      if (warning === 'llm_rerank_fallback') {
+        rerankFallbacks += 1;
+      }
+    }
+
+    for (const source of readStringArray(rerankResult?.skippedOptionalSources)) {
+      incrementRecord(skippedCounts, source);
+      if (RAG_DIAGNOSTIC_SOURCE_KEYS.includes(source as RagDiagnosticSource)) {
+        sourceLatency[source as RagDiagnosticSource].skippedCount += 1;
+      }
+    }
+
+    const timedOutSources = Array.isArray(rerankResult?.timedOutSources)
+      ? rerankResult.timedOutSources
+      : [];
+    for (const source of timedOutSources) {
+      const label = typeof source === 'string'
+        ? source
+        : typeof asRecord(source)?.label === 'string'
+          ? asRecord(source)?.label as string
+          : null;
+      if (!label) continue;
+      incrementRecord(timeoutCounts, label);
+      if (RAG_DIAGNOSTIC_SOURCE_KEYS.includes(label as RagDiagnosticSource)) {
+        sourceLatency[label as RagDiagnosticSource].timeoutCount += 1;
+      }
+    }
+
+    if (
+      rerankResult?.requested === true &&
+      rerankResult?.used === false &&
+      typeof rerankResult.warning === 'string' &&
+      rerankResult.warning.trim()
+    ) {
+      rerankFallbacks += 1;
+    }
+  }
+
+  return {
+    traceCount: rows.length,
+    latestAt: rows[0]?.createdAt?.toISOString() ?? null,
+    timeoutCounts,
+    skippedCounts,
+    sourceLatency: summarizeSourceLatency(sourceLatency),
+    rerankFallbacks,
+  };
+}
+
+async function checkOllamaChatModel(input: {
+  skipSmokeTest: boolean;
+  queueActivity: WorkspaceAiQueueActivity;
+}): Promise<RagHealthReport['ollamaChat']> {
+  const startedAt = Date.now();
+  let modelExists = false;
+
+  try {
+    const ollamaFetch = createOllamaFetch(env.OLLAMA_HEALTH_TIMEOUT_MS);
+    const tagsResponse = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/tags`);
+    if (!tagsResponse.ok) {
+      throw new Error(`Ollama tags endpoint returned ${tagsResponse.status} ${tagsResponse.statusText}`);
+    }
+    const tags = await tagsResponse.json() as { models?: Array<{ name?: string }> };
+    modelExists = Array.isArray(tags.models)
+      ? tags.models.some((model) => model.name === env.OLLAMA_CHAT_MODEL)
+      : false;
+
+    if (!modelExists) {
+      return {
+        ok: false,
+        status: 'degraded',
+        baseUrl: env.OLLAMA_BASE_URL,
+        chatModel: env.OLLAMA_CHAT_MODEL,
+        modelExists,
+        chatSmokeTest: false,
+        latencyMs: Date.now() - startedAt,
+        skippedReason: null,
+        error: `Model '${env.OLLAMA_CHAT_MODEL}' is not available locally.`,
+      };
+    }
+
+    if (input.skipSmokeTest) {
+      return {
+        ok: true,
+        status: 'skipped_busy',
+        baseUrl: env.OLLAMA_BASE_URL,
+        chatModel: env.OLLAMA_CHAT_MODEL,
+        modelExists,
+        chatSmokeTest: false,
+        latencyMs: Date.now() - startedAt,
+        skippedReason: `AI queue busy: ${input.queueActivity.active} active, ${input.queueActivity.waiting} queued.`,
+        error: null,
+      };
+    }
+
+    const chatResponse = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: env.OLLAMA_CHAT_MODEL,
+        messages: [{ role: 'user', content: 'Reply with OK.' }],
+        stream: false,
+        options: {
+          temperature: 0,
+          num_predict: 4,
+        },
+      }),
+    });
+    if (!chatResponse.ok) {
+      throw new Error(`Ollama chat endpoint returned ${chatResponse.status} ${chatResponse.statusText}`);
+    }
+
+    return {
+      ok: true,
+      status: 'ok',
+      baseUrl: env.OLLAMA_BASE_URL,
+      chatModel: env.OLLAMA_CHAT_MODEL,
+      modelExists,
+      chatSmokeTest: true,
+      latencyMs: Date.now() - startedAt,
+      skippedReason: null,
+      error: null,
+    };
+  } catch (error) {
+    const message = getErrorMessage(error);
+    return {
+      ok: false,
+      status: message.toLowerCase().includes('timed out') ? 'timeout' : 'degraded',
+      baseUrl: env.OLLAMA_BASE_URL,
+      chatModel: env.OLLAMA_CHAT_MODEL,
+      modelExists,
+      chatSmokeTest: false,
+      latencyMs: Date.now() - startedAt,
+      skippedReason: null,
+      error: message,
+    };
+  }
 }
 
 export async function getRagMemoryTrustReport(): Promise<RagMemoryTrustReport> {

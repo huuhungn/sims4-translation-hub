@@ -187,6 +187,9 @@ async function main() {
   assert.equal(diagnostics.queuedOrRunning, false);
   assert.match(routeSource, /missingDiagnostics/);
   assert.match(promptPageSource, /Why Missing/);
+  assert.match(promptPageSource, /not covered by the current vector index/);
+  assert.match(promptPageSource, /This does not mean source rows were deleted/);
+  assert.match(promptPageSource, /Next step: run or resume dictionary reindex/);
   assert.match(promptPageSource, /Pending indexable/);
   assert.match(promptPageSource, /Low-info skipped/);
   assert.match(promptPageSource, /Retryable failures/);

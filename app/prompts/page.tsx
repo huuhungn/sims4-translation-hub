@@ -1229,6 +1229,19 @@ export default function PromptsPage() {
   const dictionaryQuarantinedSources = dictionaryEffectiveProgress?.quarantinedSources ?? quarantinedDictionaryFailures;
   const dictionaryLowInformationSources = dictionaryEffectiveProgress?.lowInformationSources ?? 0;
   const dictionaryMissingDiagnostics = dictionaryIndex?.missingDiagnostics ?? null;
+  const dictionaryMissingActionHint = dictionaryMissingDiagnostics
+    ? dictionaryMissingDiagnostics.queuedOrRunning
+      ? 'Next step: wait for the active dictionary vector run to finish before starting another reindex.'
+      : dictionaryMissingDiagnostics.pendingIndexableSources > 0
+        ? 'Next step: run or resume dictionary reindex when Ollama embeddings are available.'
+        : dictionaryMissingDiagnostics.retryableFailureSources > 0 || dictionaryMissingDiagnostics.quarantinedSources > 0
+          ? 'Next step: review dictionary failures, then retry the retryable/quarantined rows.'
+          : dictionaryMissingDiagnostics.staleVersionSources > 0
+            ? 'Next step: run reindex to refresh stale vector-model rows.'
+            : dictionaryMissingDiagnostics.lowInformationSources > 0 || dictionaryMissingDiagnostics.skippedRunSources > 0
+              ? 'No immediate action is required for low-info or intentionally skipped rows.'
+              : 'No missing-vector action is required right now.'
+    : null;
   const dictionaryRunSkippedSources = dictionaryEffectiveProgress?.skippedRunSources ?? 0;
   const dictionarySkippedSources = dictionaryLowInformationSources + dictionaryRunSkippedSources;
   const dictionarySkipDescription =
@@ -2154,8 +2167,13 @@ export default function PromptsPage() {
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
               <div className="font-black uppercase tracking-[0.14em]">Why Missing</div>
               <div className="mt-2">
-                {dictionaryIndex.missingSources.toLocaleString()} indexable dictionary rows are not vector-indexed yet. Run this only when Ollama embeddings are available and the queue is not already running.
+                {dictionaryIndex.missingSources.toLocaleString()} dictionary rows are not covered by the current vector index yet. This does not mean source rows were deleted; it means Evaluate/Translate cannot use those rows as vector dictionary references until they are indexed.
               </div>
+              {dictionaryMissingActionHint ? (
+                <div className="mt-2 rounded-lg border border-amber-200 bg-background/70 px-3 py-2 text-[11px] font-black uppercase tracking-[0.1em] text-amber-900">
+                  {dictionaryMissingActionHint}
+                </div>
+              ) : null}
               {dictionaryMissingDiagnostics ? (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {[

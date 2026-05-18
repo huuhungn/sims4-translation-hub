@@ -11,6 +11,7 @@ import {
 } from '@/db/schema';
 import { AppError, DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
+import { getEvaluationChatModelName, isDedicatedEvaluationChatModel } from '@/lib/evaluation-model';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '@/lib/evaluation-metadata';
 import {
@@ -107,6 +108,7 @@ export type RagHealthReport = {
     observedEmbeddingDimensions: number | null;
     modelExists: boolean;
     embeddingSmokeTest: boolean;
+    latencyMs: number | null;
     error: string | null;
   };
   ollamaChat: {
@@ -114,6 +116,9 @@ export type RagHealthReport = {
     status: RagHealthStatus;
     baseUrl: string;
     chatModel: string;
+    generalChatModel: string;
+    evaluationChatModel: string;
+    usesDedicatedEvaluationModel: boolean;
     modelExists: boolean;
     chatSmokeTest: boolean;
     latencyMs: number | null;
@@ -216,6 +221,30 @@ export type RagHealthReport = {
     rerankFallbacks: number;
   };
   recommendations: string[];
+};
+
+export type RagOllamaWarmupResult = {
+  warmedAt: string;
+  baseUrl: string;
+  chat: {
+    ok: boolean;
+    status: RagHealthStatus;
+    chatModel: string;
+    generalChatModel: string;
+    evaluationChatModel: string;
+    usesDedicatedEvaluationModel: boolean;
+    modelExists: boolean;
+    latencyMs: number | null;
+    error: string | null;
+  };
+  embed: {
+    ok: boolean;
+    embeddingModel: string;
+    modelExists: boolean;
+    observedEmbeddingDimensions: number | null;
+    latencyMs: number | null;
+    error: string | null;
+  };
 };
 
 export async function writeDictionaryReferenceWorkerHeartbeat(): Promise<void> {
@@ -853,6 +882,13 @@ async function checkOllamaChatModel(input: {
   queueActivity: WorkspaceAiQueueActivity;
 }): Promise<RagHealthReport['ollamaChat']> {
   const startedAt = Date.now();
+  const chatModel = getEvaluationChatModelName();
+  const commonModelFields = {
+    chatModel,
+    generalChatModel: env.OLLAMA_CHAT_MODEL,
+    evaluationChatModel: chatModel,
+    usesDedicatedEvaluationModel: isDedicatedEvaluationChatModel(),
+  };
   let modelExists = false;
 
   try {
@@ -863,7 +899,7 @@ async function checkOllamaChatModel(input: {
     }
     const tags = await tagsResponse.json() as { models?: Array<{ name?: string }> };
     modelExists = Array.isArray(tags.models)
-      ? tags.models.some((model) => model.name === env.OLLAMA_CHAT_MODEL)
+      ? tags.models.some((model) => model.name === chatModel)
       : false;
 
     if (!modelExists) {
@@ -871,12 +907,12 @@ async function checkOllamaChatModel(input: {
         ok: false,
         status: 'degraded',
         baseUrl: env.OLLAMA_BASE_URL,
-        chatModel: env.OLLAMA_CHAT_MODEL,
+        ...commonModelFields,
         modelExists,
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
         skippedReason: null,
-        error: `Model '${env.OLLAMA_CHAT_MODEL}' is not available locally.`,
+        error: `Model '${chatModel}' is not available locally.`,
       };
     }
 
@@ -885,7 +921,7 @@ async function checkOllamaChatModel(input: {
         ok: true,
         status: 'skipped_busy',
         baseUrl: env.OLLAMA_BASE_URL,
-        chatModel: env.OLLAMA_CHAT_MODEL,
+        ...commonModelFields,
         modelExists,
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
@@ -898,7 +934,7 @@ async function checkOllamaChatModel(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: env.OLLAMA_CHAT_MODEL,
+        model: chatModel,
         messages: [{ role: 'user', content: 'Reply with OK.' }],
         stream: false,
         options: {
@@ -915,7 +951,7 @@ async function checkOllamaChatModel(input: {
       ok: true,
       status: 'ok',
       baseUrl: env.OLLAMA_BASE_URL,
-      chatModel: env.OLLAMA_CHAT_MODEL,
+      ...commonModelFields,
       modelExists,
       chatSmokeTest: true,
       latencyMs: Date.now() - startedAt,
@@ -928,7 +964,7 @@ async function checkOllamaChatModel(input: {
       ok: false,
       status: message.toLowerCase().includes('timed out') ? 'timeout' : 'degraded',
       baseUrl: env.OLLAMA_BASE_URL,
-      chatModel: env.OLLAMA_CHAT_MODEL,
+      ...commonModelFields,
       modelExists,
       chatSmokeTest: false,
       latencyMs: Date.now() - startedAt,
@@ -936,6 +972,114 @@ async function checkOllamaChatModel(input: {
       error: message,
     };
   }
+}
+
+async function warmupEvaluationChatModel(): Promise<RagOllamaWarmupResult['chat']> {
+  const startedAt = Date.now();
+  const chatModel = getEvaluationChatModelName();
+  const commonModelFields = {
+    chatModel,
+    generalChatModel: env.OLLAMA_CHAT_MODEL,
+    evaluationChatModel: chatModel,
+    usesDedicatedEvaluationModel: isDedicatedEvaluationChatModel(),
+  };
+  let modelExists = false;
+
+  try {
+    const ollamaFetch = createOllamaFetch(Math.max(5_000, env.OLLAMA_WARMUP_TIMEOUT_MS));
+    const tagsResponse = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/tags`);
+    if (!tagsResponse.ok) {
+      throw new Error(`Ollama tags endpoint returned ${tagsResponse.status} ${tagsResponse.statusText}`);
+    }
+    const tags = await tagsResponse.json() as { models?: Array<{ name?: string }> };
+    modelExists = Array.isArray(tags.models)
+      ? tags.models.some((model) => model.name === chatModel)
+      : false;
+
+    if (!modelExists) {
+      return {
+        ok: false,
+        status: 'degraded',
+        ...commonModelFields,
+        modelExists,
+        latencyMs: Date.now() - startedAt,
+        error: `Model '${chatModel}' is not available locally.`,
+      };
+    }
+
+    const chatResponse = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: chatModel,
+        messages: [{ role: 'user', content: 'Reply OK.' }],
+        stream: false,
+        options: {
+          temperature: 0,
+          num_predict: 4,
+        },
+      }),
+    });
+    if (!chatResponse.ok) {
+      throw new Error(`Ollama chat endpoint returned ${chatResponse.status} ${chatResponse.statusText}`);
+    }
+
+    return {
+      ok: true,
+      status: 'ok',
+      ...commonModelFields,
+      modelExists,
+      latencyMs: Date.now() - startedAt,
+      error: null,
+    };
+  } catch (error) {
+    const message = getErrorMessage(error);
+    return {
+      ok: false,
+      status: message.toLowerCase().includes('timed out') ? 'timeout' : 'degraded',
+      ...commonModelFields,
+      modelExists,
+      latencyMs: Date.now() - startedAt,
+      error: message,
+    };
+  }
+}
+
+async function warmupEmbeddingModel(): Promise<RagOllamaWarmupResult['embed']> {
+  try {
+    const result = await checkOllamaEmbeddingModelOnce();
+    return {
+      ok: result.ok,
+      embeddingModel: result.embeddingModel,
+      modelExists: result.modelExists,
+      observedEmbeddingDimensions: result.observedEmbeddingDimensions,
+      latencyMs: result.latencyMs,
+      error: result.error,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      embeddingModel: env.OLLAMA_EMBED_MODEL,
+      modelExists: false,
+      observedEmbeddingDimensions: null,
+      latencyMs: null,
+      error: getErrorMessage(error),
+    };
+  }
+}
+
+export async function warmupRagOllamaModels(): Promise<RagOllamaWarmupResult> {
+  const [chat, embed] = await Promise.all([
+    warmupEvaluationChatModel(),
+    warmupEmbeddingModel(),
+  ]);
+
+  return {
+    warmedAt: new Date().toISOString(),
+    baseUrl: env.OLLAMA_BASE_URL,
+    chat,
+    embed,
+  };
 }
 
 export async function getRagMemoryTrustReport(): Promise<RagMemoryTrustReport> {
@@ -1161,6 +1305,7 @@ async function checkOllamaEmbeddingModel(
 }
 
 async function checkOllamaEmbeddingModelWithWarmup(): Promise<RagHealthReport['ollama']> {
+  const startedAt = Date.now();
   let lastError: unknown = null;
 
   for (let attempt = 1; attempt <= OLLAMA_EMBEDDING_WARMUP_ATTEMPTS; attempt += 1) {
@@ -1185,6 +1330,7 @@ async function checkOllamaEmbeddingModelWithWarmup(): Promise<RagHealthReport['o
     observedEmbeddingDimensions: null,
     modelExists: false,
     embeddingSmokeTest: false,
+    latencyMs: Date.now() - startedAt,
     error: isTransientOllamaWarmupError(lastError)
       ? `Ollama embedding model is still loading or temporarily unreachable. Wait a few seconds and run Preflight again. Last error: ${lastMessage}`
       : lastMessage,
@@ -1194,6 +1340,7 @@ async function checkOllamaEmbeddingModelWithWarmup(): Promise<RagHealthReport['o
 async function checkOllamaEmbeddingModelOnce(
   options: { skipSmokeTest?: boolean } = {}
 ): Promise<RagHealthReport['ollama']> {
+  const startedAt = Date.now();
   let modelExists = false;
   let embeddingSmokeTest = false;
   let observedEmbeddingDimensions: number | null = null;
@@ -1217,6 +1364,7 @@ async function checkOllamaEmbeddingModelOnce(
       observedEmbeddingDimensions: null,
       modelExists,
       embeddingSmokeTest: false,
+      latencyMs: Date.now() - startedAt,
       error: null,
     };
   }
@@ -1245,6 +1393,7 @@ async function checkOllamaEmbeddingModelOnce(
     observedEmbeddingDimensions,
     modelExists,
     embeddingSmokeTest,
+    latencyMs: Date.now() - startedAt,
     error: modelExists ? null : `Model '${env.OLLAMA_EMBED_MODEL}' is not available locally.`,
   };
 }
@@ -1326,6 +1475,7 @@ async function getGlossaryHealth(): Promise<RagHealthReport['glossary']> {
 }
 
 async function getScoreFreshnessHealth(): Promise<RagHealthReport['scoreFreshness']> {
+  const evaluationModelName = getEvaluationChatModelName();
   let promptHash: string | null = null;
   try {
     const prompts = await getActivePrompts();
@@ -1338,11 +1488,11 @@ async function getScoreFreshnessHealth(): Promise<RagHealthReport['scoreFreshnes
     ? sql`
         coalesce(score ->> 'evaluationVersion', '') <> ${EVALUATION_VERSION}
         or coalesce(score ->> 'promptHash', '') <> ${promptHash}
-        or coalesce(score ->> 'modelName', '') <> ${env.OLLAMA_CHAT_MODEL}
+        or coalesce(score ->> 'modelName', '') <> ${evaluationModelName}
       `
     : sql`
         coalesce(score ->> 'evaluationVersion', '') <> ${EVALUATION_VERSION}
-        or coalesce(score ->> 'modelName', '') <> ${env.OLLAMA_CHAT_MODEL}
+        or coalesce(score ->> 'modelName', '') <> ${evaluationModelName}
       `;
 
   const rows = await db.execute<{
@@ -1366,7 +1516,7 @@ async function getScoreFreshnessHealth(): Promise<RagHealthReport['scoreFreshnes
   return {
     evaluationVersion: EVALUATION_VERSION,
     promptHash,
-    modelName: env.OLLAMA_CHAT_MODEL,
+    modelName: evaluationModelName,
     translationsWithScores: Number(row?.translations_with_scores ?? 0),
     candidateScores: Number(row?.candidate_scores ?? 0),
     staleCandidateScores: Number(row?.stale_candidate_scores ?? 0),

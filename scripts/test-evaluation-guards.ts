@@ -16,6 +16,7 @@ process.env.RAG_TRUST_MIN_APPROVED_EVIDENCE_COVERAGE = '0.6';
 process.env.RAG_TRUST_MAX_WARNING_RATE = '0.5';
 process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 process.env.OLLAMA_FALLBACK_BASE_URLS = 'http://fallback.local:11434';
+process.env.EVALUATION_CHAT_MODEL = '';
 
 async function main() {
   const {
@@ -65,6 +66,9 @@ async function main() {
     buildEvaluationMetadata,
   } = await import('../lib/evaluation-metadata');
   const {
+    getEvaluationChatModelName,
+  } = await import('../lib/evaluation-model');
+  const {
     getRagContextProfile,
     getRagContextProfileSettings,
   } = await import('../lib/rag-profile');
@@ -107,6 +111,24 @@ async function main() {
     }),
     '/workspace?focusInstanceId=0x00B3DEDB&focusTranslationId=42567&focusPack=BASE_GAME'
   );
+
+  const originalGeneralModel = process.env.OLLAMA_CHAT_MODEL;
+  const originalEvaluationModel = process.env.EVALUATION_CHAT_MODEL;
+  process.env.OLLAMA_CHAT_MODEL = 'general-chat-model:unit';
+  process.env.EVALUATION_CHAT_MODEL = '';
+  assert.equal(getEvaluationChatModelName(), 'general-chat-model:unit');
+  process.env.EVALUATION_CHAT_MODEL = 'fast-evaluator:unit';
+  assert.equal(getEvaluationChatModelName(), 'fast-evaluator:unit');
+  if (originalGeneralModel === undefined) {
+    delete process.env.OLLAMA_CHAT_MODEL;
+  } else {
+    process.env.OLLAMA_CHAT_MODEL = originalGeneralModel;
+  }
+  if (originalEvaluationModel === undefined) {
+    delete process.env.EVALUATION_CHAT_MODEL;
+  } else {
+    process.env.EVALUATION_CHAT_MODEL = originalEvaluationModel;
+  }
 
   const perfectDraft = {
     score: 10,
@@ -1183,6 +1205,12 @@ async function main() {
   const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
   const ragRetrievalSource = readFileSync('services/rag-retrieval.service.ts', 'utf8');
   const ragHealthSource = readFileSync('services/rag-health.service.ts', 'utf8');
+  const ragHealthWarmupRouteSource = readFileSync('app/api/ai/rag-health/warmup/route.ts', 'utf8');
+  const aiTasksPageSource = readFileSync('app/ai-tasks/page.tsx', 'utf8');
+  const envSource = readFileSync('lib/env.ts', 'utf8');
+  const evaluationModelSource = readFileSync('lib/evaluation-model.ts', 'utf8');
+  const evaluationMetadataSource = readFileSync('lib/evaluation-metadata.ts', 'utf8');
+  const ollamaServiceSource = readFileSync('services/ollama.service.ts', 'utf8');
   const semanticMemorySource = readFileSync('services/semantic-memory.service.ts', 'utf8');
   const dictionaryReferenceSource = readFileSync('services/dictionary-reference-memory.service.ts', 'utf8');
   const liveEvaluationRegressionSource = readFileSync('scripts/live-evaluation-regression.ts', 'utf8');
@@ -1226,6 +1254,11 @@ async function main() {
   assert.match(ragRetrievalSource, /getDictionaryReferenceMatches\(\{/);
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.dictionaryVector/);
   assert.match(ragHealthSource, /ollamaChat/);
+  assert.match(ragHealthSource, /warmupRagOllamaModels/);
+  assert.match(ragHealthSource, /RagOllamaWarmupResult/);
+  assert.match(ragHealthSource, /getEvaluationChatModelName/);
+  assert.match(ragHealthSource, /evaluationChatModel/);
+  assert.match(ragHealthSource, /usesDedicatedEvaluationModel/);
   assert.match(ragHealthSource, /evaluationDiagnostics/);
   assert.match(ragHealthSource, /retrievalTraceDiagnostics/);
   assert.match(ragHealthSource, /checkOllamaChatModel/);
@@ -1234,6 +1267,20 @@ async function main() {
   assert.match(ragHealthSource, /rowTimingReports/);
   assert.match(ragHealthSource, /sourceCircuitSummary/);
   assert.match(ragHealthSource, /ragRetrievalTraces\.rerankResult/);
+  assert.match(ragHealthWarmupRouteSource, /POST/);
+  assert.match(ragHealthWarmupRouteSource, /warmupRagOllamaModels/);
+  assert.match(aiTasksPageSource, /Warm up models/);
+  assert.match(aiTasksPageSource, /Last Ollama warmup/);
+  assert.match(aiTasksPageSource, /\/api\/ai\/rag-health\/warmup/);
+  assert.match(aiTasksPageSource, /Evaluation chat model/);
+  assert.match(envSource, /EVALUATION_CHAT_MODEL/);
+  assert.match(envSource, /OLLAMA_WARMUP_TIMEOUT_MS/);
+  assert.match(evaluationModelSource, /getEvaluationChatModelName/);
+  assert.match(evaluationModelSource, /OLLAMA_CHAT_MODEL/);
+  assert.match(evaluationMetadataSource, /getEvaluationChatModelName/);
+  assert.match(ollamaServiceSource, /modelName\?: string/);
+  assert.match(ollamaServiceSource, /getConfiguredEvaluationChatModelName/);
+  assert.match(evaluationServiceSource, /getConfiguredEvaluationChatModelName/);
   assert.match(semanticMemorySource, /signal\?: AbortSignal/);
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);
   assert.match(dictionaryReferenceSource, /timeoutMs\?: number/);

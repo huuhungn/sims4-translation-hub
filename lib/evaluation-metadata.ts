@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { env } from '@/lib/env';
+import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import type { CandidateScore } from '@/types';
 
 export const EVALUATION_VERSION = 'sims4-eval-v3.0';
@@ -91,7 +91,7 @@ export function buildEvaluationMetadata(input: {
   return {
     evaluationVersion: EVALUATION_VERSION,
     promptHash: buildEvaluationPromptHash(input.evaluationPrompt),
-    modelName: env.OLLAMA_CHAT_MODEL,
+    modelName: getEvaluationChatModelName(),
     contextPackHash: buildEvaluationContextPackHash(input.contextPack),
     evaluatedAt: new Date().toISOString(),
     ...ragMetadata,

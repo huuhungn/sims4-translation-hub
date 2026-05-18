@@ -3,6 +3,7 @@ import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
   getChatModel,
+  getConfiguredEvaluationChatModelName,
   runWithOllamaChatSlot,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
@@ -1615,7 +1616,7 @@ function buildManualReviewOnlyContextPack(
   const retrievalTrace = {
     retrievalVersion: RAG_RETRIEVAL_VERSION,
     queryHash: `manual-review:${translation.id ?? translation.instanceId}`,
-    modelName: env.OLLAMA_CHAT_MODEL,
+    modelName: getConfiguredEvaluationChatModelName(),
     embeddingModel: env.OLLAMA_EMBED_MODEL,
     latencyMs: contextBuildMs,
     evidence: [],
@@ -1845,6 +1846,7 @@ export async function evaluateTranslationCandidates(
   });
   const prompts = await getActivePrompts();
   const llm = await getChatModel({
+    modelName: getConfiguredEvaluationChatModelName(),
     timeoutMs: getAiJobLlmTimeoutMs(),
     maxRetries: 0,
     useFallbackBaseUrls: true,
@@ -2116,12 +2118,14 @@ export async function evaluateWorkspaceOptionsBatch(
     const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs();
     const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs();
     const llm = await getChatModel({
+      modelName: getConfiguredEvaluationChatModelName(),
       timeoutMs: batchLlmTimeoutMs,
       maxRetries: 0,
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
     });
     const retryLlm = await getChatModel({
+      modelName: getConfiguredEvaluationChatModelName(),
       timeoutMs: retryLlmTimeoutMs,
       maxRetries: 0,
       useFallbackBaseUrls: true,
@@ -2558,6 +2562,7 @@ export async function evaluateSingleTranslationText(
   });
   const prompts = await getActivePrompts();
   const llm = await getChatModel({
+    modelName: getConfiguredEvaluationChatModelName(),
     timeoutMs: getAiJobLlmTimeoutMs(),
     maxRetries: 0,
     useFallbackBaseUrls: true,
@@ -2717,6 +2722,7 @@ async function invokeTieBreakJudge(input: {
 }): Promise<TieBreakResult | null> {
   try {
     const llm = await getChatModel({
+      modelName: getConfiguredEvaluationChatModelName(),
       timeoutMs: getAiJobLlmTimeoutMs(),
       maxRetries: 0,
       useFallbackBaseUrls: true,

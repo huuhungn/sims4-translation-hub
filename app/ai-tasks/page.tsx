@@ -299,6 +299,7 @@ type RagOllamaHealthReport = {
     observedEmbeddingDimensions: number | null;
     modelExists: boolean;
     embeddingSmokeTest: boolean;
+    latencyMs: number | null;
     error: string | null;
   };
   ollamaChat?: {
@@ -306,6 +307,9 @@ type RagOllamaHealthReport = {
     status: RagHealthStatus;
     baseUrl: string;
     chatModel: string;
+    generalChatModel?: string;
+    evaluationChatModel?: string;
+    usesDedicatedEvaluationModel?: boolean;
     modelExists: boolean;
     chatSmokeTest: boolean;
     latencyMs: number | null;
@@ -349,6 +353,44 @@ type RagOllamaHealthReport = {
 type RagHealthResponse = {
   success: boolean;
   data?: RagOllamaHealthReport;
+  error?: { message?: string };
+};
+
+type RagOllamaWarmupResult = {
+  warmedAt: string;
+  baseUrl: string;
+  chat: {
+    ok: boolean;
+    status: RagHealthStatus;
+    chatModel: string;
+    generalChatModel: string;
+    evaluationChatModel: string;
+    usesDedicatedEvaluationModel: boolean;
+    modelExists: boolean;
+    latencyMs: number | null;
+    error: string | null;
+  };
+  embed: {
+    ok: boolean;
+    embeddingModel: string;
+    modelExists: boolean;
+    observedEmbeddingDimensions: number | null;
+    latencyMs: number | null;
+    error: string | null;
+  };
+};
+
+type RagOllamaWarmupSnapshot = {
+  before: {
+    chatLatencyMs: number | null;
+    embedLatencyMs: number | null;
+  };
+  after: RagOllamaWarmupResult;
+};
+
+type RagOllamaWarmupResponse = {
+  success: boolean;
+  data?: RagOllamaWarmupResult;
   error?: { message?: string };
 };
 
@@ -1485,6 +1527,8 @@ export default function AiTasksPage() {
   const [ragHealth, setRagHealth] = useState<RagOllamaHealthReport | null>(null);
   const [ragHealthLoading, setRagHealthLoading] = useState(false);
   const [ragHealthError, setRagHealthError] = useState<string | null>(null);
+  const [ragWarmupLoading, setRagWarmupLoading] = useState(false);
+  const [lastRagWarmup, setLastRagWarmup] = useState<RagOllamaWarmupSnapshot | null>(null);
 
   const loadJobs = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -1526,6 +1570,31 @@ export default function AiTasksPage() {
       setRagHealthLoading(false);
     }
   }, []);
+
+  const warmupRagOllamaModels = useCallback(async () => {
+    const before = {
+      chatLatencyMs: ragHealth?.ollamaChat?.latencyMs ?? null,
+      embedLatencyMs: ragHealth?.ollama?.latencyMs ?? null,
+    };
+    setRagWarmupLoading(true);
+    setRagHealthError(null);
+    try {
+      const response = await fetch('/api/ai/rag-health/warmup', {
+        method: 'POST',
+        cache: 'no-store',
+      });
+      const payload = (await response.json()) as RagOllamaWarmupResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to warm up Ollama models.'));
+      }
+      setLastRagWarmup({ before, after: payload.data });
+      await loadRagHealth();
+    } catch (error) {
+      setRagHealthError(error instanceof Error ? error.message : 'Failed to warm up Ollama models.');
+    } finally {
+      setRagWarmupLoading(false);
+    }
+  }, [loadRagHealth, ragHealth?.ollama?.latencyMs, ragHealth?.ollamaChat?.latencyMs]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1891,6 +1960,9 @@ export default function AiTasksPage() {
           loading={ragHealthLoading}
           error={ragHealthError}
           onRefresh={() => void loadRagHealth()}
+          warmupLoading={ragWarmupLoading}
+          lastWarmup={lastRagWarmup}
+          onWarmup={() => void warmupRagOllamaModels()}
           onOpenJob={openJobDetailById}
         />
 
@@ -2750,7 +2822,10 @@ function RagOllamaHealthPanel(props: {
   health: RagOllamaHealthReport | null;
   loading: boolean;
   error: string | null;
+  warmupLoading: boolean;
+  lastWarmup: RagOllamaWarmupSnapshot | null;
   onRefresh: () => void;
+  onWarmup: () => void;
   onOpenJob: (jobId: string) => void;
 }) {
   const evaluationDiagnostics = props.health?.evaluationDiagnostics;
@@ -2786,15 +2861,26 @@ function RagOllamaHealthPanel(props: {
             </p>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={props.onRefresh}
-          disabled={props.loading}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <RefreshCcw className={cn('h-4 w-4', props.loading ? 'animate-spin' : '')} />
-          Refresh health
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={props.onWarmup}
+            disabled={props.warmupLoading}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Bot className={cn('h-4 w-4', props.warmupLoading ? 'animate-pulse' : '')} />
+            Warm up models
+          </button>
+          <button
+            type="button"
+            onClick={props.onRefresh}
+            disabled={props.loading}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <RefreshCcw className={cn('h-4 w-4', props.loading ? 'animate-spin' : '')} />
+            Refresh health
+          </button>
+        </div>
       </div>
 
       {props.error ? (
@@ -2805,11 +2891,20 @@ function RagOllamaHealthPanel(props: {
 
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(chat?.status, chat?.ok))}>
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Chat model</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Evaluation chat model</div>
           <div className="mt-1 truncate text-sm font-black">{chat?.chatModel ?? 'Checking...'}</div>
           <div className="mt-1 text-xs font-semibold">
             {chat ? `${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Not loaded'}
           </div>
+          {chat?.usesDedicatedEvaluationModel ? (
+            <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
+              Dedicated evaluator model; general chat uses {chat.generalChatModel}.
+            </div>
+          ) : (
+            <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
+              Same as general chat model.
+            </div>
+          )}
           {chat?.skippedReason || chat?.error ? (
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{chat.skippedReason ?? chat.error}</div>
           ) : null}
@@ -2818,7 +2913,7 @@ function RagOllamaHealthPanel(props: {
           <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Embed model</div>
           <div className="mt-1 truncate text-sm font-black">{embed?.embeddingModel ?? 'Checking...'}</div>
           <div className="mt-1 text-xs font-semibold">
-            {embed ? `${embed.ok ? 'ok' : 'degraded'} | dims ${embed.observedEmbeddingDimensions ?? '-'} / ${embed.expectedEmbeddingDimensions}` : 'Not loaded'}
+            {embed ? `${embed.ok ? 'ok' : 'degraded'} | ${formatLatency(embed.latencyMs)} | dims ${embed.observedEmbeddingDimensions ?? '-'} / ${embed.expectedEmbeddingDimensions}` : 'Not loaded'}
           </div>
           {embed?.error ? <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{embed.error}</div> : null}
         </div>
@@ -2848,6 +2943,23 @@ function RagOllamaHealthPanel(props: {
           </div>
         </div>
       </div>
+
+      {props.lastWarmup ? (
+        <div className="mt-4 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800">
+          <div className="font-black uppercase tracking-[0.16em]">Last Ollama warmup</div>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <span>
+              Chat: {formatLatency(props.lastWarmup.before.chatLatencyMs)} -&gt; {formatLatency(props.lastWarmup.after.chat.latencyMs)}
+              {props.lastWarmup.after.chat.ok ? '' : ` (${props.lastWarmup.after.chat.error ?? 'failed'})`}
+            </span>
+            <span>
+              Embed: {formatLatency(props.lastWarmup.before.embedLatencyMs)} -&gt; {formatLatency(props.lastWarmup.after.embed.latencyMs)}
+              {props.lastWarmup.after.embed.ok ? '' : ` (${props.lastWarmup.after.embed.error ?? 'failed'})`}
+            </span>
+            <span>At {formatDate(props.lastWarmup.after.warmedAt)}</span>
+          </div>
+        </div>
+      ) : null}
 
       {slowestRows.length > 0 ? (
         <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3">

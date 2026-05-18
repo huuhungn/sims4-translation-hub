@@ -51,6 +51,7 @@ export async function deleteTranslationHistory(input: {
 import { scheduleSemanticSync, type SemanticScheduleResult } from './semantic-memory.service';
 import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { env } from '@/lib/env';
+import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import {
   buildEvaluationPromptHash,
   EVALUATION_VERSION,
@@ -327,7 +328,7 @@ async function getEvaluationFreshnessContext(): Promise<EvaluationFreshnessConte
     return {
       evaluationVersion: EVALUATION_VERSION,
       promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
-      modelName: env.OLLAMA_CHAT_MODEL,
+      modelName: getEvaluationChatModelName(),
     };
   } catch {
     return null;

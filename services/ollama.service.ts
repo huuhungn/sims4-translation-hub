@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { env } from '@/lib/env';
+import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import { OllamaError } from '@/lib/errors';
 import { ChatOllama } from '@langchain/ollama';
 
@@ -389,8 +390,10 @@ export async function getChatModel(options: {
   maxRetries?: number;
   useFallbackBaseUrls?: boolean;
   numPredict?: number;
+  modelName?: string;
 } = {}): Promise<ChatOllama> {
-  await verifyModelExists(env.OLLAMA_CHAT_MODEL);
+  const modelName = options.modelName?.trim() || env.OLLAMA_CHAT_MODEL;
+  await verifyModelExists(modelName);
   const timeoutMs = Math.max(5_000, options.timeoutMs ?? env.OLLAMA_TIMEOUT_MS);
   const maxRetries = Math.max(0, options.maxRetries ?? 2);
   const useFallbackBaseUrls = options.useFallbackBaseUrls !== false;
@@ -398,7 +401,7 @@ export async function getChatModel(options: {
 
   if (
     chatModelCache &&
-    chatModelCache.modelName === env.OLLAMA_CHAT_MODEL &&
+    chatModelCache.modelName === modelName &&
     chatModelCache.baseUrl === env.OLLAMA_BASE_URL &&
     chatModelCache.timeoutMs === timeoutMs &&
     chatModelCache.maxRetries === maxRetries &&
@@ -410,7 +413,7 @@ export async function getChatModel(options: {
 
   const instance = new ChatOllama({
     baseUrl: env.OLLAMA_BASE_URL,
-    model: env.OLLAMA_CHAT_MODEL,
+    model: modelName,
     temperature: 0.1, // Low temperature for deterministic evaluation
     numPredict,
     maxRetries,
@@ -419,7 +422,7 @@ export async function getChatModel(options: {
 
   chatModelCache = {
     instance,
-    modelName: env.OLLAMA_CHAT_MODEL,
+    modelName,
     baseUrl: env.OLLAMA_BASE_URL,
     timeoutMs,
     maxRetries,
@@ -428,6 +431,10 @@ export async function getChatModel(options: {
   };
 
   return instance;
+}
+
+export function getConfiguredEvaluationChatModelName(): string {
+  return getEvaluationChatModelName();
 }
 
 let rerankModelCache: {

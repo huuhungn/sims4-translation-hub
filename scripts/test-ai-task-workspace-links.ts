@@ -15,7 +15,10 @@ assert.match(aiTasksPageSource, /const \[open, setOpen\] = useState\(false\)/);
 assert.match(aiTasksPageSource, /document\.addEventListener\('pointerdown', handlePointerDown\)/);
 assert.match(aiTasksPageSource, /event\.key === 'Escape'/);
 assert.match(aiTasksPageSource, /aria-expanded=\{open\}/);
+assert.match(aiTasksPageSource, /onClick=\{closeMenu\}/);
+assert.match(aiTasksPageSource, /role="menu"/);
 assert.doesNotMatch(aiTasksPageSource, /<details className="group\/open/);
+assert.doesNotMatch(aiTasksPageSource, /<summary/);
 assert.match(aiTasksPageSource, /matches\.slice\(0, 50\)|slice\(0, 50\)/);
 assert.match(aiTasksPageSource, /<JobRowOpenMenu translationIds=\{translationIds\} \/>/);
 assert.match(aiTasksPageSource, /function formatStoppedJobProgress/);
@@ -40,5 +43,9 @@ assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /suspe
 assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /deferCounts\?: boolean/);
 assert.match(readFileSync('app/api/workspace/strings/route.ts', 'utf8'), /deferCounts: z\.enum\(\['1', 'true'\]\)\.optional\(\)/);
 assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /countsDeferred: deferCounts/);
+assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /AI Tasks Workspace Navigation Check/);
+assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /Open row\.\.\./);
+assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /Escape/);
+assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /Workspace strings request timed out/);
 
 console.log('AI Task Workspace link source tests passed.');

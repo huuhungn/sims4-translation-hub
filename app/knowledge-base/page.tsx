@@ -83,6 +83,20 @@ type WikiRunSummary = {
   supersededBy?: string | null;
   createdAt: string;
   updatedAt: string;
+  displayGroupKey?: string;
+  bucket?: string;
+};
+
+type WikiRunGroup = {
+  key: string;
+  bucket: string;
+  latest: WikiRunSummary;
+  historyCount: number;
+  runIds: string[];
+  minCreatedAt: string;
+  maxCreatedAt: string;
+  latestRevisionId: number | null;
+  latestRevisionTimestamp: string | null;
 };
 
 type WikiRunsDatabaseSummary = {
@@ -113,6 +127,7 @@ type WikiRunsDatabaseSummary = {
 
 type WikiRunsResponse = {
   runs: WikiRunSummary[];
+  groups?: WikiRunGroup[];
   database: WikiRunsDatabaseSummary | null;
 };
 
@@ -132,6 +147,23 @@ type WikiKnowledgeSample = {
   knowledgeLifecycle: string;
   lastImportState: string;
   summaryPreview: string;
+};
+
+type WikiRunPruneResult = {
+  dryRun: boolean;
+  refused?: boolean;
+  message?: string;
+  scanned?: number;
+  pruned?: number;
+  olderThanDays?: number;
+  keepRecentDeltas?: number;
+  cutoff?: string;
+  candidates?: Array<{
+    id: string;
+    bucket: string;
+    createdAt: string;
+    supersededBy: string;
+  }>;
 };
 
 type WikiRunDetail = {
@@ -369,8 +401,27 @@ async function fetchWikiRuns(limit = 8, includeSuperseded = false): Promise<Wiki
   }
   return {
     runs: payload.data.runs as WikiRunSummary[],
+    groups: Array.isArray(payload.data.groups) ? (payload.data.groups as WikiRunGroup[]) : undefined,
     database: (payload.data.database ?? null) as WikiRunsDatabaseSummary | null,
   };
+}
+
+async function pruneArchivedWikiRuns(input: {
+  dryRun: boolean;
+  confirm?: string;
+  olderThanDays?: number;
+  keepRecentDeltas?: number;
+}): Promise<WikiRunPruneResult> {
+  const response = await fetch('/api/knowledge/wiki-runs/prune-archived', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error?.message ?? 'Failed to prune archived wiki runs.');
+  }
+  return payload.data as WikiRunPruneResult;
 }
 
 async function fetchWikiRunDetail(runId: string, title?: string): Promise<WikiRunDetail> {
@@ -1394,12 +1445,15 @@ function RagQualityLabPanel() {
 
 function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   const [runs, setRuns] = useState<WikiRunSummary[]>([]);
+  const [serverRunGroups, setServerRunGroups] = useState<WikiRunGroup[]>([]);
   const [databaseSummary, setDatabaseSummary] = useState<WikiRunsDatabaseSummary | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [detail, setDetail] = useState<WikiRunDetail | null>(null);
   const [titleQuery, setTitleQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
+  const [isPruning, setIsPruning] = useState(false);
+  const [prunePreview, setPrunePreview] = useState<WikiRunPruneResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [auditNotice, setAuditNotice] = useState<string | null>(null);
   const [showRunHistory, setShowRunHistory] = useState(false);
@@ -1424,6 +1478,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       const nextRuns = payload.runs;
       setDatabaseSummary(payload.database);
       setRuns(nextRuns);
+      setServerRunGroups(payload.groups ?? []);
       const nextSelectedRunId =
         selectedRunId && nextRuns.some((run) => run.id === selectedRunId)
           ? selectedRunId
@@ -1452,7 +1507,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     () => runs.find((run) => run.id === selectedRunId) ?? runs[0] ?? null,
     [runs, selectedRunId]
   );
-  const runGroups = useMemo(() => {
+  const clientRunGroups = useMemo(() => {
     const groups = new Map<string, WikiRunSummary[]>();
     for (const run of runs) {
       const fingerprint = getWikiRunFingerprint(run);
@@ -1471,15 +1526,21 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       showRunHistory
         ? runs.map((run) => ({
             run,
-            historyCount: runGroups.find((group) => group.fingerprint === getWikiRunFingerprint(run))?.runs.length ?? 1,
+            historyCount: clientRunGroups.find((group) => group.fingerprint === getWikiRunFingerprint(run))?.runs.length ?? 1,
             isHistoryCard: true,
           }))
-        : runGroups.map((group) => ({
-            run: group.latest,
-            historyCount: group.runs.length,
-            isHistoryCard: false,
-          })),
-    [runGroups, runs, showRunHistory]
+        : (serverRunGroups.length > 0
+            ? serverRunGroups.map((group) => ({
+                run: group.latest,
+                historyCount: group.historyCount,
+                isHistoryCard: false,
+              }))
+            : clientRunGroups.map((group) => ({
+                run: group.latest,
+                historyCount: group.runs.length,
+                isHistoryCard: false,
+              }))),
+    [clientRunGroups, runs, serverRunGroups, showRunHistory]
   );
   const summary = selectedRun?.summary ?? {};
   const maxRevisionTimestamp =
@@ -1535,6 +1596,52 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       setError(archiveError instanceof Error ? archiveError.message : 'Failed to archive superseded wiki runs.');
     } finally {
       setIsArchiving(false);
+    }
+  };
+
+  const previewPruneArchivedRuns = async () => {
+    setIsPruning(true);
+    setError(null);
+    setAuditNotice(null);
+    try {
+      const result = await pruneArchivedWikiRuns({ dryRun: true, olderThanDays: 30, keepRecentDeltas: 5 });
+      setPrunePreview(result);
+      setAuditNotice(
+        result.pruned && result.pruned > 0
+          ? `${result.pruned.toLocaleString()} archived wiki run(s) are eligible for pruning.`
+          : 'No archived wiki runs are old enough to prune.'
+      );
+    } catch (pruneError) {
+      setError(pruneError instanceof Error ? pruneError.message : 'Failed to preview archived wiki run pruning.');
+    } finally {
+      setIsPruning(false);
+    }
+  };
+
+  const pruneArchivedRuns = async () => {
+    const typed = window.prompt('Type PRUNE_ARCHIVED_WIKI_RUNS to delete old archived wiki run history. Canonical RAG rows and source observations are not deleted.');
+    if (typed !== 'PRUNE_ARCHIVED_WIKI_RUNS') {
+      setAuditNotice('Prune cancelled; confirmation text did not match.');
+      return;
+    }
+
+    setIsPruning(true);
+    setError(null);
+    setAuditNotice(null);
+    try {
+      const result = await pruneArchivedWikiRuns({
+        dryRun: false,
+        confirm: 'PRUNE_ARCHIVED_WIKI_RUNS',
+        olderThanDays: 30,
+        keepRecentDeltas: 5,
+      });
+      setPrunePreview(result);
+      setAuditNotice(`Pruned ${Number(result.pruned ?? 0).toLocaleString()} archived wiki run(s).`);
+      await loadRuns();
+    } catch (pruneError) {
+      setError(pruneError instanceof Error ? pruneError.message : 'Failed to prune archived wiki run history.');
+    } finally {
+      setIsPruning(false);
     }
   };
 
@@ -1618,6 +1725,41 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               >
                 {showRunHistory ? 'Hide archived history' : 'Show archived history'}
               </button>
+            )}
+            {runs.length > 0 && (
+              <details className="rounded-2xl border border-[#E5F0F6] bg-white p-3">
+                <summary className="cursor-pointer text-xs font-black uppercase tracking-wider text-[#0F445B]">
+                  Advanced run cleanup
+                </summary>
+                <p className="mt-2 text-xs font-semibold leading-5 text-[#648496]">
+                  Prune deletes only old archived rows from import-run history. It does not delete canonical RAG rows,
+                  source observations, embeddings, or Docker volumes.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void previewPruneArchivedRuns()}
+                    disabled={isPruning || isLoading}
+                    className="rounded-xl border border-[#BDE0F5] bg-[#F8FAFC] px-3 py-2 text-xs font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Preview prune
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void pruneArchivedRuns()}
+                    disabled={isPruning || isLoading || !(prunePreview?.pruned && prunePreview.pruned > 0)}
+                    className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-black text-[#B91C1C] transition hover:border-[#EF4444] hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Prune archived run history
+                  </button>
+                </div>
+                {prunePreview ? (
+                  <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] font-bold leading-5 text-[#4A6B7C]">
+                    Eligible: {Number(prunePreview.pruned ?? 0).toLocaleString()} / scanned {Number(prunePreview.scanned ?? 0).toLocaleString()}.
+                    Cutoff: {formatAuditDate(prunePreview.cutoff ?? null)}. Keeps latest Full API, latest Dump, and latest 5 Delta groups.
+                  </div>
+                ) : null}
+              </details>
             )}
             {visibleRunCards.map(({ run, historyCount, isHistoryCard }) => (
               <button

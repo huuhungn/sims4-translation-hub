@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
 import {
   buildDictionaryReferenceMissingDiagnostics,
+  getDictionaryReferenceMissingDiagnosticsSamples,
   getDictionaryReferenceIndexOperationalStatus,
   getDictionaryReferenceIndexStatus,
   scheduleDictionaryReferenceReindexAll,
@@ -50,6 +51,12 @@ export async function GET() {
       getDictionaryReferenceIndexOperationalStatus(),
     ]);
 
+    const missingDiagnostics = buildDictionaryReferenceMissingDiagnostics({
+      status,
+      operationalStatus,
+    });
+    missingDiagnostics.samples = await getDictionaryReferenceMissingDiagnosticsSamples(5);
+
     return ok({
       ...status,
       queueStatus,
@@ -59,10 +66,7 @@ export async function GET() {
       latestRun: operationalStatus.latestRun,
       resumableRun: operationalStatus.resumableRun,
       effectiveProgress: operationalStatus.effectiveProgress,
-      missingDiagnostics: buildDictionaryReferenceMissingDiagnostics({
-        status,
-        operationalStatus,
-      }),
+      missingDiagnostics,
       failureBreakdown: operationalStatus.failureSummary.byErrorCode,
       failureSummary: operationalStatus.failureSummary,
       resetAvailability: operationalStatus.resetAvailability,

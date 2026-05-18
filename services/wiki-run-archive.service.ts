@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { sourceImportRuns } from '@/db/schema';
 
@@ -23,6 +23,30 @@ export type WikiRunArchiveResult = {
   duplicateGroups: number;
   kept: number;
   updates: WikiRunArchiveUpdate[];
+};
+
+export type WikiRunPruneOptions = {
+  dryRun?: boolean;
+  olderThanDays?: number;
+  keepRecentDeltas?: number;
+};
+
+export type WikiRunPruneCandidate = {
+  id: string;
+  bucket: string;
+  fingerprint: string;
+  createdAt: Date;
+  supersededBy: string;
+};
+
+export type WikiRunPruneResult = {
+  dryRun: boolean;
+  scanned: number;
+  pruned: number;
+  olderThanDays: number;
+  keepRecentDeltas: number;
+  cutoff: string;
+  candidates: WikiRunPruneCandidate[];
 };
 
 type WikiRunRow = {
@@ -75,6 +99,10 @@ function getWikiRunBucket(row: WikiRunRow): string {
   if (sourceLabel === 'sims_fandom_api' && apiMode === 'full') return 'api_full';
   if (sourceLabel === 'sims_fandom_api' && apiMode === 'delta') return 'api_delta';
   return 'unknown';
+}
+
+function readSupersededBy(row: WikiRunRow): string | null {
+  return readString(asObject(row.summary), 'supersededBy');
 }
 
 export async function archiveSupersededWikiRuns(options: WikiRunArchiveOptions = {}): Promise<WikiRunArchiveResult> {
@@ -198,5 +226,85 @@ export async function archiveSupersededWikiRuns(options: WikiRunArchiveOptions =
     duplicateGroups,
     kept: activeRows.length - updates.length,
     updates,
+  };
+}
+
+export async function pruneArchivedWikiRuns(options: WikiRunPruneOptions = {}): Promise<WikiRunPruneResult> {
+  const dryRun = options.dryRun ?? true;
+  const olderThanDays = Math.max(1, Math.min(3650, options.olderThanDays ?? 30));
+  const keepRecentDeltas = Math.max(1, Math.min(50, options.keepRecentDeltas ?? 5));
+  const cutoffDate = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+
+  const rows = await db
+    .select({
+      id: sourceImportRuns.id,
+      processedCount: sourceImportRuns.processedCount,
+      pendingVectorRefresh: sourceImportRuns.pendingVectorRefresh,
+      summary: sourceImportRuns.summary,
+      createdAt: sourceImportRuns.createdAt,
+    })
+    .from(sourceImportRuns)
+    .where(sql`${sourceImportRuns.sourceKind} = 'knowledge' and ${sourceImportRuns.scopeKey} = 'knowledge:wiki'`)
+    .orderBy(desc(sourceImportRuns.createdAt));
+
+  const keepIds = new Set<string>();
+  const latestByBucket = new Map<string, string>();
+  const deltaGroups = new Map<string, WikiRunRow[]>();
+
+  for (const row of rows) {
+    const bucket = getWikiRunBucket(row);
+    if ((bucket === 'local_dump' || bucket === 'api_full') && !latestByBucket.has(bucket)) {
+      latestByBucket.set(bucket, row.id);
+      keepIds.add(row.id);
+    }
+
+    if (bucket === 'api_delta') {
+      const fingerprint = getWikiRunFingerprint({
+        processedCount: row.processedCount,
+        summary: asObject(row.summary),
+      });
+      const group = deltaGroups.get(fingerprint) ?? [];
+      group.push(row);
+      deltaGroups.set(fingerprint, group);
+    }
+  }
+
+  const latestDeltaGroups = [...deltaGroups.values()]
+    .sort((left, right) => right[0]!.createdAt.getTime() - left[0]!.createdAt.getTime())
+    .slice(0, keepRecentDeltas);
+  for (const group of latestDeltaGroups) {
+    for (const row of group) keepIds.add(row.id);
+  }
+
+  const candidates = rows
+    .filter((row) => {
+      const supersededBy = readSupersededBy(row);
+      return Boolean(supersededBy) && row.createdAt < cutoffDate && !keepIds.has(row.id);
+    })
+    .map((row) => ({
+      id: row.id,
+      bucket: getWikiRunBucket(row),
+      fingerprint: getWikiRunFingerprint({
+        processedCount: row.processedCount,
+        summary: asObject(row.summary),
+      }),
+      createdAt: row.createdAt,
+      supersededBy: readSupersededBy(row) ?? 'unknown',
+    }));
+
+  if (!dryRun && candidates.length > 0) {
+    await db
+      .delete(sourceImportRuns)
+      .where(inArray(sourceImportRuns.id, candidates.map((candidate) => candidate.id)));
+  }
+
+  return {
+    dryRun,
+    scanned: rows.length,
+    pruned: candidates.length,
+    olderThanDays,
+    keepRecentDeltas,
+    cutoff: cutoffDate.toISOString(),
+    candidates,
   };
 }

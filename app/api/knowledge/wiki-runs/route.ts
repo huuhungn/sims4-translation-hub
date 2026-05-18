@@ -54,6 +54,35 @@ function getWikiRunFingerprint(run: {
   ].join('|');
 }
 
+function getWikiRunDisplayGroupKey(run: {
+  processedCount: number;
+  summary: Record<string, unknown>;
+}): string {
+  const sourceLabel = getSummaryString(run.summary, 'sourceLabel') ?? 'unknown_source';
+  const apiMode = getSummaryString(run.summary, 'apiMode') ?? 'local';
+  const pageCount = getSummaryNumber(run.summary, 'pageCount') ?? 'n/a';
+  const chunkCount = getSummaryNumber(run.summary, 'chunkCount') ?? run.processedCount;
+  if (sourceLabel === 'sims_fandom_api' && apiMode === 'delta') {
+    return [
+      sourceLabel,
+      apiMode,
+      getSummaryString(run.summary, 'since') ?? 'unknown_since',
+      pageCount,
+      chunkCount,
+    ].join('|');
+  }
+  return getWikiRunFingerprint(run);
+}
+
+function getWikiRunBucket(summary: Record<string, unknown>): 'local_dump' | 'api_full' | 'api_delta' | 'unknown' {
+  const sourceLabel = getSummaryString(summary, 'sourceLabel');
+  const apiMode = getSummaryString(summary, 'apiMode');
+  if (sourceLabel === 'local_xml_dump') return 'local_dump';
+  if (sourceLabel === 'sims_fandom_api' && apiMode === 'full') return 'api_full';
+  if (sourceLabel === 'sims_fandom_api' && apiMode === 'delta') return 'api_delta';
+  return 'unknown';
+}
+
 function getWikiRunBadge(run: {
   pendingVectorRefresh: boolean;
   summary: Record<string, unknown>;
@@ -174,7 +203,7 @@ export async function GET(request: NextRequest) {
       `),
     ]);
 
-    const runs = rows.map((row) => {
+    const allRuns = rows.map((row) => {
       const summary = asObject(row.summary);
       return {
         ...row,
@@ -187,10 +216,55 @@ export async function GET(request: NextRequest) {
           processedCount: row.processedCount,
           summary,
         }),
+        displayGroupKey: getWikiRunDisplayGroupKey({
+          processedCount: row.processedCount,
+          summary,
+        }),
+        bucket: getWikiRunBucket(summary),
         needsEmbed: row.pendingVectorRefresh,
         supersededBy: getSummaryString(summary, 'supersededBy'),
       };
-    }).filter((run) => includeSuperseded || !run.supersededBy).slice(0, limit);
+    });
+
+    const activeRuns = allRuns.filter((run) => !run.supersededBy);
+    const groupedRuns = new Map<string, typeof allRuns>();
+    for (const run of activeRuns) {
+      const key = run.displayGroupKey;
+      const group = groupedRuns.get(key) ?? [];
+      group.push(run);
+      groupedRuns.set(key, group);
+    }
+
+    const groups = [...groupedRuns.entries()]
+      .map(([key, group]) => {
+        const latest = group[0]!;
+        const createdTimes = group.map((run) => new Date(run.createdAt).getTime()).filter(Number.isFinite);
+        return {
+          key,
+          bucket: latest.bucket,
+          latest,
+          historyCount: group.length,
+          runIds: group.map((run) => run.id),
+          minCreatedAt: new Date(Math.min(...createdTimes)).toISOString(),
+          maxCreatedAt: new Date(Math.max(...createdTimes)).toISOString(),
+          latestRevisionId: getSummaryNumber(latest.summary, 'maxRevisionId'),
+          latestRevisionTimestamp: getSummaryString(latest.summary, 'maxRevisionTimestamp'),
+        };
+      })
+      .sort((left, right) => new Date(right.latest.createdAt).getTime() - new Date(left.latest.createdAt).getTime());
+
+    const latestApiFull = groups.find((group) => group.bucket === 'api_full');
+    const latestLocalDump = groups.find((group) => group.bucket === 'local_dump');
+    const latestDeltas = groups.filter((group) => group.bucket === 'api_delta').slice(0, 3);
+    const unknownGroups = groups.filter((group) => group.bucket === 'unknown');
+    const defaultGroups = [...latestDeltas, latestLocalDump, latestApiFull, ...unknownGroups]
+      .filter((group): group is NonNullable<typeof group> => Boolean(group))
+      .filter((group, index, array) => array.findIndex((candidate) => candidate.key === group.key) === index)
+      .slice(0, limit);
+
+    const runs = includeSuperseded
+      ? allRuns.slice(0, limit)
+      : defaultGroups.map((group) => group.latest);
 
     const latestLocalDumpTimestamp = rows
       .map((row) => asObject(row.summary))
@@ -209,6 +283,7 @@ export async function GET(request: NextRequest) {
 
     return ok({
       runs,
+      groups: includeSuperseded ? groups : defaultGroups,
       database: {
         name: database.database_name,
         physicalDatabaseCount: 1,

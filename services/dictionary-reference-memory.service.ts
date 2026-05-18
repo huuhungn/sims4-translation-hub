@@ -177,6 +177,29 @@ export interface DictionaryReferenceMissingDiagnostics {
   queuedOrRunning: boolean;
   currentRunStatus: DictionaryReferenceIndexRunSummary['status'] | null;
   currentRunId: string | null;
+  samples: DictionaryReferenceMissingDiagnosticsSamples;
+}
+
+export interface DictionaryReferenceMissingDiagnosticsSample {
+  sourceId: string;
+  instanceId: string;
+  instanceIdShort: string;
+  pack: string;
+  locale: string;
+  sourceTextPreview: string;
+  reason: string;
+  errorCode?: string | null;
+  retryable?: boolean | null;
+  runId?: string | null;
+  embeddingInputVersion?: string | null;
+}
+
+export interface DictionaryReferenceMissingDiagnosticsSamples {
+  pendingIndexable: DictionaryReferenceMissingDiagnosticsSample[];
+  retryableFailures: DictionaryReferenceMissingDiagnosticsSample[];
+  quarantinedFailures: DictionaryReferenceMissingDiagnosticsSample[];
+  staleVersion: DictionaryReferenceMissingDiagnosticsSample[];
+  lowInformationSkipped: DictionaryReferenceMissingDiagnosticsSample[];
 }
 
 export interface DictionaryReferenceIndexOperationalStatus {
@@ -240,6 +263,184 @@ export function buildDictionaryReferenceMissingDiagnostics(input: {
     queuedOrRunning: Boolean(currentRun && ['queued', 'running', 'stopping'].includes(currentRun.status)),
     currentRunStatus: currentRun?.status ?? null,
     currentRunId: currentRun?.runId ?? null,
+    samples: {
+      pendingIndexable: [],
+      retryableFailures: [],
+      quarantinedFailures: [],
+      staleVersion: [],
+      lowInformationSkipped: [],
+    },
+  };
+}
+
+export async function getDictionaryReferenceMissingDiagnosticsSamples(
+  limit = 5
+): Promise<DictionaryReferenceMissingDiagnosticsSamples> {
+  const sampleLimit = Math.max(1, Math.min(20, limit));
+  const vectorLocaleConfig = getDictionaryReferenceVectorLocaleConfig();
+  const dictionaryLocaleFilter = vectorLocaleConfig.isAllLocaleVectorIndex
+    ? undefined
+    : inArray(lot51StringSources.lang, vectorLocaleConfig.locales);
+  const failureLocaleFilter = vectorLocaleConfig.isAllLocaleVectorIndex
+    ? undefined
+    : inArray(dictionaryReferenceIndexFailures.locale, vectorLocaleConfig.locales);
+
+  const compactSourcePreview = (value: string | null | undefined) => (value ?? '').slice(0, 180);
+  const compactSourceRow = (row: {
+    sourceId: string;
+    instanceId: string;
+    instanceIdShort: string;
+    pack: string;
+    locale: string;
+    sourceTextPreview: string | null;
+    reason: string;
+    errorCode?: string | null;
+    retryable?: boolean | null;
+    runId?: string | null;
+    embeddingInputVersion?: string | null;
+  }): DictionaryReferenceMissingDiagnosticsSample => ({
+    sourceId: row.sourceId,
+    instanceId: row.instanceId,
+    instanceIdShort: row.instanceIdShort,
+    pack: row.pack,
+    locale: row.locale,
+    sourceTextPreview: compactSourcePreview(row.sourceTextPreview),
+    reason: row.reason,
+    errorCode: row.errorCode ?? null,
+    retryable: row.retryable ?? null,
+    runId: row.runId ?? null,
+    embeddingInputVersion: row.embeddingInputVersion ?? null,
+  });
+
+  const [pendingRows, retryableRows, quarantinedRows, staleRows, lowInformationRows] = await Promise.all([
+    db
+      .select({
+        sourceId: sql<string>`${lot51StringSources.id}::text`,
+        instanceId: lot51StringSources.instanceId,
+        instanceIdShort: lot51StringSources.instanceIdShort,
+        pack: lot51StringSources.pack,
+        locale: lot51StringSources.lang,
+        sourceTextPreview: lot51StringSources.value,
+        reason: sql<string>`'Missing current vector embedding'`,
+      })
+      .from(lot51StringSources)
+      .where(
+        and(
+          dictionaryLocaleFilter,
+          sql`not exists (
+            select 1
+            from ${dictionaryReferenceEmbeddings}
+            where ${dictionaryReferenceEmbeddings.sourceId} = ${lot51StringSources.id}
+              and ${dictionaryReferenceEmbeddings.embeddingModel} = ${env.OLLAMA_EMBED_MODEL}
+              and coalesce(${dictionaryReferenceEmbeddings.embeddingInputVersion}, '') = ${DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION}
+          )`
+        )
+      )
+      .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.lang), asc(lot51StringSources.instanceId))
+      .limit(sampleLimit),
+    db
+      .select({
+        sourceId: sql<string>`${dictionaryReferenceIndexFailures.sourceId}::text`,
+        instanceId: dictionaryReferenceIndexFailures.instanceId,
+        instanceIdShort: dictionaryReferenceIndexFailures.instanceIdShort,
+        pack: dictionaryReferenceIndexFailures.pack,
+        locale: dictionaryReferenceIndexFailures.locale,
+        sourceTextPreview: dictionaryReferenceIndexFailures.sourceTextPreview,
+        reason: sql<string>`'Retryable embedding failure'`,
+        errorCode: dictionaryReferenceIndexFailures.errorCode,
+        retryable: dictionaryReferenceIndexFailures.retryable,
+        runId: dictionaryReferenceIndexFailures.runId,
+        embeddingInputVersion: dictionaryReferenceIndexFailures.embeddingInputVersion,
+      })
+      .from(dictionaryReferenceIndexFailures)
+      .where(
+        and(
+          eq(dictionaryReferenceIndexFailures.embeddingModel, env.OLLAMA_EMBED_MODEL),
+          eq(dictionaryReferenceIndexFailures.retryable, true),
+          failureLocaleFilter
+        )
+      )
+      .orderBy(desc(dictionaryReferenceIndexFailures.lastSeenAt))
+      .limit(sampleLimit),
+    db
+      .select({
+        sourceId: sql<string>`${dictionaryReferenceIndexFailures.sourceId}::text`,
+        instanceId: dictionaryReferenceIndexFailures.instanceId,
+        instanceIdShort: dictionaryReferenceIndexFailures.instanceIdShort,
+        pack: dictionaryReferenceIndexFailures.pack,
+        locale: dictionaryReferenceIndexFailures.locale,
+        sourceTextPreview: dictionaryReferenceIndexFailures.sourceTextPreview,
+        reason: sql<string>`'Quarantined non-retryable embedding failure'`,
+        errorCode: dictionaryReferenceIndexFailures.errorCode,
+        retryable: dictionaryReferenceIndexFailures.retryable,
+        runId: dictionaryReferenceIndexFailures.runId,
+        embeddingInputVersion: dictionaryReferenceIndexFailures.embeddingInputVersion,
+      })
+      .from(dictionaryReferenceIndexFailures)
+      .where(
+        and(
+          eq(dictionaryReferenceIndexFailures.embeddingModel, env.OLLAMA_EMBED_MODEL),
+          eq(dictionaryReferenceIndexFailures.retryable, false),
+          sql`${dictionaryReferenceIndexFailures.errorCode} <> 'skipped_low_information'`,
+          failureLocaleFilter
+        )
+      )
+      .orderBy(desc(dictionaryReferenceIndexFailures.lastSeenAt))
+      .limit(sampleLimit),
+    db
+      .select({
+        sourceId: sql<string>`${lot51StringSources.id}::text`,
+        instanceId: lot51StringSources.instanceId,
+        instanceIdShort: lot51StringSources.instanceIdShort,
+        pack: lot51StringSources.pack,
+        locale: lot51StringSources.lang,
+        sourceTextPreview: lot51StringSources.value,
+        reason: sql<string>`'Embedding input version is stale'`,
+        embeddingInputVersion: dictionaryReferenceEmbeddings.embeddingInputVersion,
+      })
+      .from(dictionaryReferenceEmbeddings)
+      .innerJoin(lot51StringSources, eq(lot51StringSources.id, dictionaryReferenceEmbeddings.sourceId))
+      .where(
+        and(
+          eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL),
+          dictionaryLocaleFilter,
+          sql`coalesce(${dictionaryReferenceEmbeddings.embeddingInputVersion}, '') <> ${DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION}`
+        )
+      )
+      .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.lang), asc(lot51StringSources.instanceId))
+      .limit(sampleLimit),
+    db
+      .select({
+        sourceId: sql<string>`${dictionaryReferenceIndexFailures.sourceId}::text`,
+        instanceId: dictionaryReferenceIndexFailures.instanceId,
+        instanceIdShort: dictionaryReferenceIndexFailures.instanceIdShort,
+        pack: dictionaryReferenceIndexFailures.pack,
+        locale: dictionaryReferenceIndexFailures.locale,
+        sourceTextPreview: dictionaryReferenceIndexFailures.sourceTextPreview,
+        reason: sql<string>`'Low-information row intentionally skipped'`,
+        errorCode: dictionaryReferenceIndexFailures.errorCode,
+        retryable: dictionaryReferenceIndexFailures.retryable,
+        runId: dictionaryReferenceIndexFailures.runId,
+        embeddingInputVersion: dictionaryReferenceIndexFailures.embeddingInputVersion,
+      })
+      .from(dictionaryReferenceIndexFailures)
+      .where(
+        and(
+          eq(dictionaryReferenceIndexFailures.embeddingModel, env.OLLAMA_EMBED_MODEL),
+          eq(dictionaryReferenceIndexFailures.errorCode, 'skipped_low_information'),
+          failureLocaleFilter
+        )
+      )
+      .orderBy(desc(dictionaryReferenceIndexFailures.lastSeenAt))
+      .limit(sampleLimit),
+  ]);
+
+  return {
+    pendingIndexable: pendingRows.map(compactSourceRow),
+    retryableFailures: retryableRows.map(compactSourceRow),
+    quarantinedFailures: quarantinedRows.map(compactSourceRow),
+    staleVersion: staleRows.map(compactSourceRow),
+    lowInformationSkipped: lowInformationRows.map(compactSourceRow),
   };
 }
 

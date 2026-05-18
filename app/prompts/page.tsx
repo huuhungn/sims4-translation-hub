@@ -146,6 +146,29 @@ type DictionaryMissingDiagnostics = {
   queuedOrRunning: boolean;
   currentRunStatus: string | null;
   currentRunId: string | null;
+  samples?: DictionaryMissingDiagnosticsSamples;
+};
+
+type DictionaryMissingDiagnosticsSample = {
+  sourceId: string;
+  instanceId: string;
+  instanceIdShort: string;
+  pack: string;
+  locale: string;
+  sourceTextPreview: string;
+  reason: string;
+  errorCode?: string | null;
+  retryable?: boolean | null;
+  runId?: string | null;
+  embeddingInputVersion?: string | null;
+};
+
+type DictionaryMissingDiagnosticsSamples = {
+  pendingIndexable?: DictionaryMissingDiagnosticsSample[];
+  retryableFailures?: DictionaryMissingDiagnosticsSample[];
+  quarantinedFailures?: DictionaryMissingDiagnosticsSample[];
+  staleVersion?: DictionaryMissingDiagnosticsSample[];
+  lowInformationSkipped?: DictionaryMissingDiagnosticsSample[];
 };
 
 type DictionaryResetAvailability = {
@@ -2197,6 +2220,7 @@ export default function PromptsPage() {
                   ))}
                 </div>
               ) : null}
+              <DictionaryMissingSampleDrilldown samples={dictionaryMissingDiagnostics?.samples} />
             </div>
           )}
           {dictionaryIndex && dictionaryIndex.missingSources === 0 && dictionaryIndex.dictionaryRows > 0 && !hasDictionaryIndexWork ? (
@@ -2435,6 +2459,51 @@ function DictionaryMetricTile({
       <div className="mt-1 truncate text-lg font-black text-foreground">{value}</div>
       <div className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{description}</div>
     </div>
+  );
+}
+
+function DictionaryMissingSampleDrilldown({ samples }: { samples: DictionaryMissingDiagnosticsSamples | undefined }) {
+  if (!samples) return null;
+
+  const groups: Array<{ label: string; rows: DictionaryMissingDiagnosticsSample[] | undefined }> = [
+    { label: 'Pending indexable', rows: samples.pendingIndexable },
+    { label: 'Retryable failures', rows: samples.retryableFailures },
+    { label: 'Quarantined failures', rows: samples.quarantinedFailures },
+    { label: 'Stale version', rows: samples.staleVersion },
+    { label: 'Low-info skipped', rows: samples.lowInformationSkipped },
+  ];
+  const visibleGroups = groups.filter((group) => (group.rows?.length ?? 0) > 0);
+  if (visibleGroups.length === 0) return null;
+
+  return (
+    <details className="mt-3 rounded-lg border border-amber-200 bg-background/70 px-3 py-2">
+      <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.12em] text-amber-900">
+        Sample rows
+      </summary>
+      <div className="mt-3 space-y-3">
+        {visibleGroups.map((group) => (
+          <div key={group.label}>
+            <div className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-700">{group.label}</div>
+            <div className="mt-1 space-y-1">
+              {group.rows!.slice(0, 5).map((sample) => (
+                <div key={`${group.label}:${sample.sourceId}`} className="rounded-lg border border-amber-100 bg-white/70 px-2 py-2 text-[11px] leading-5 text-amber-950">
+                  <div className="font-mono font-black">
+                    {sample.instanceId} · {sample.pack} · {sample.locale}
+                  </div>
+                  <div className="font-semibold text-amber-900">{sample.reason}</div>
+                  {sample.errorCode ? (
+                    <div className="font-mono text-amber-700">
+                      {sample.errorCode}{sample.retryable === null || sample.retryable === undefined ? '' : ` · retryable=${sample.retryable}`}
+                    </div>
+                  ) : null}
+                  <div className="line-clamp-2 text-amber-800">{sample.sourceTextPreview || '(blank preview)'}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 

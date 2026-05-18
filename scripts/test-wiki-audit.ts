@@ -12,6 +12,7 @@ const backfillSource = readFileSync('scripts/backfill-wiki-context-metadata.ts',
 const archiveRunsSource = readFileSync('scripts/archive-superseded-wiki-runs.ts', 'utf8');
 const archiveServiceSource = readFileSync('services/wiki-run-archive.service.ts', 'utf8');
 const archiveRouteSource = readFileSync('app/api/knowledge/wiki-runs/archive-superseded/route.ts', 'utf8');
+const pruneRouteSource = readFileSync('app/api/knowledge/wiki-runs/prune-archived/route.ts', 'utf8');
 const packageSource = readFileSync('package.json', 'utf8');
 
 function testSiteInfoParsing() {
@@ -86,6 +87,9 @@ function testAuditApiRoutes() {
   assert.match(listRouteSource, /Superseded/);
   assert.match(listRouteSource, /getWikiRunFingerprint/);
   assert.match(listRouteSource, /fingerprint: getWikiRunFingerprint/);
+  assert.match(listRouteSource, /getWikiRunDisplayGroupKey/);
+  assert.match(listRouteSource, /groups: includeSuperseded \? groups : defaultGroups/);
+  assert.match(listRouteSource, /latestDeltas/);
   assert.match(listRouteSource, /includeSuperseded/);
   assert.match(listRouteSource, /supersededBy/);
   assert.match(listRouteSource, /current_database\(\)/);
@@ -144,6 +148,11 @@ function testKnowledgeUiAuditPanel() {
   assert.match(pageSource, /Selected Evidence \/ Trace/);
   assert.match(pageSource, /Archive Superseded Runs/);
   assert.match(pageSource, /\/api\/knowledge\/wiki-runs\/archive-superseded/);
+  assert.match(pageSource, /Advanced run cleanup/);
+  assert.match(pageSource, /Preview prune/);
+  assert.match(pageSource, /Prune archived run history/);
+  assert.match(pageSource, /PRUNE_ARCHIVED_WIKI_RUNS/);
+  assert.match(pageSource, /\/api\/knowledge\/wiki-runs\/prune-archived/);
 
   assert.match(backfillSource, /dryRun: true/);
   assert.match(backfillSource, /--write/);
@@ -158,10 +167,17 @@ function testKnowledgeUiAuditPanel() {
   assert.match(archiveServiceSource, /export async function archiveSupersededWikiRuns/);
   assert.match(archiveServiceSource, /duplicate_wiki_run_fingerprint/);
   assert.match(archiveServiceSource, /archive_superseded_wiki_run_policy/);
+  assert.match(archiveServiceSource, /export async function pruneArchivedWikiRuns/);
+  assert.match(archiveServiceSource, /olderThanDays/);
+  assert.match(archiveServiceSource, /keepRecentDeltas/);
+  assert.match(archiveServiceSource, /delete\(sourceImportRuns\)/);
   assert.match(archiveServiceSource, /keepRecentDeltas/);
   assert.match(archiveServiceSource, /supersededBy/);
   assert.match(archiveRouteSource, /archiveSupersededWikiRuns/);
   assert.match(archiveRouteSource, /export async function POST/);
+  assert.match(pruneRouteSource, /PRUNE_ARCHIVED_WIKI_RUNS/);
+  assert.match(pruneRouteSource, /dryRun/);
+  assert.match(pruneRouteSource, /pruneArchivedWikiRuns/);
   assert.match(packageSource, /archive:wiki-runs/);
 }
 

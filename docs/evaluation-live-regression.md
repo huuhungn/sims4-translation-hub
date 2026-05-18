@@ -72,6 +72,17 @@ npm run ops:evaluation-regression -- --profile stress --limit 5 --queue --poll -
 
 The script reads `ADMIN_PASSWORD` from `.env` and uses Basic auth for API calls.
 
+## AI Tasks Workspace Navigation Check
+
+Use this after changing AI Tasks or Workspace focus behavior. It is a live browser/MCP check, not a required CI test.
+
+1. Open `/ai-tasks` and find a multi-row evaluation chunk.
+2. Click `Open row...`; the menu should open and show row links.
+3. Click outside the menu; it should close.
+4. Open it again, press `Escape`; it should close.
+5. Open it again and choose a row link such as `#23881`.
+6. Workspace should navigate to the focused row, show the `Opened ... from AI Tasks.` notice, and must not show `Workspace strings request timed out`.
+
 ## Pass Criteria
 
 - Row `23881` option `SUG-437228` must stay capped/blocked and must not be recommended.

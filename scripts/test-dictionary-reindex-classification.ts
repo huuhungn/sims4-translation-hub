@@ -185,11 +185,16 @@ async function main() {
   assert.equal(diagnostics.quarantinedSources, 1);
   assert.equal(diagnostics.staleVersionSources, 2);
   assert.equal(diagnostics.queuedOrRunning, false);
+  assert.deepEqual(diagnostics.samples.pendingIndexable, []);
   assert.match(routeSource, /missingDiagnostics/);
+  assert.match(routeSource, /getDictionaryReferenceMissingDiagnosticsSamples\(5\)/);
   assert.match(promptPageSource, /Why Missing/);
   assert.match(promptPageSource, /not covered by the current vector index/);
   assert.match(promptPageSource, /This does not mean source rows were deleted/);
   assert.match(promptPageSource, /Next step: run or resume dictionary reindex/);
+  assert.match(promptPageSource, /function DictionaryMissingSampleDrilldown/);
+  assert.match(promptPageSource, /Sample rows/);
+  assert.match(promptPageSource, /Quarantined failures/);
   assert.match(promptPageSource, /Pending indexable/);
   assert.match(promptPageSource, /Low-info skipped/);
   assert.match(promptPageSource, /Retryable failures/);

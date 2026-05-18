@@ -841,6 +841,7 @@ function preserveRawDictionaryTextForEmbedding(value: string): string {
 
 type DictionaryReferenceIndexCancellationOptions = {
   signal?: AbortSignal;
+  timeoutMs?: number;
   assertNotCancelled?: () => Promise<void>;
   runId?: string;
 };
@@ -890,7 +891,7 @@ async function embedDictionaryReferenceText(
     try {
       const embedding = await embedTextWithOllama(
         attempt.text,
-        env.DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS,
+        options.timeoutMs ?? env.DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS,
         { signal: options.signal }
       );
       const warnings = attempt.warning ? [...input.warnings, attempt.warning] : input.warnings;
@@ -3140,6 +3141,8 @@ export async function getDictionaryReferenceMatches(input: {
   englishText: string;
   pack?: string | null;
   limit?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }): Promise<DictionaryReferenceMatch[]> {
   try {
     const limit = normalizeLimit(input.limit, 8, 30);
@@ -3156,7 +3159,10 @@ export async function getDictionaryReferenceMatches(input: {
         limit,
       });
     }
-    const queryEmbedding = await embedDictionaryReferenceText(queryInput);
+    const queryEmbedding = await embedDictionaryReferenceText(queryInput, {
+      timeoutMs: input.timeoutMs,
+      signal: input.signal,
+    });
     const vectorString = buildPgVectorLiteral(queryEmbedding.embedding);
     const annVectorString = buildPgVectorLiteral(queryEmbedding.embedding.slice(0, EMBEDDING_VECTOR_ANN_DIMENSIONS));
     const annDistance = buildDictionaryReferenceAnnDistanceSql(annVectorString);

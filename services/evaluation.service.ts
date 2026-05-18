@@ -12,6 +12,7 @@ import { RunnableSequence } from '@langchain/core/runnables';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import {
   hasStrongApprovedEvidence,
+  RAG_RETRIEVAL_VERSION,
   type RagRetrievalBudgetProfile,
   type RagSourceCircuitBreaker,
 } from './rag-retrieval.service';
@@ -141,6 +142,7 @@ export interface SingleTranslationEvaluationResult {
   contextCompleteness?: CandidateScore['contextCompleteness'];
   contextProfile?: CandidateScore['contextProfile'];
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -154,6 +156,7 @@ export interface SingleTranslationEvaluationResult {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
 export interface WorkspaceOptionBatchEvaluation {
@@ -1557,6 +1560,130 @@ export function getEvaluationPromptMode(
   return profile === 'compact_label' ? 'compact' : 'long_compact';
 }
 
+function getRemainingRowDeadlineMs(rowDeadlineAtMs?: number): number | null {
+  if (!rowDeadlineAtMs || !Number.isFinite(rowDeadlineAtMs)) return null;
+  return Math.max(0, Math.floor(rowDeadlineAtMs - Date.now()));
+}
+
+function getRowDeadlineFallbackReason(rowDeadlineAtMs?: number, minimumRemainingMs = 5_000): string | null {
+  const remainingMs = getRemainingRowDeadlineMs(rowDeadlineAtMs);
+  if (remainingMs === null || remainingMs > minimumRemainingMs) return null;
+  return `row_timeout: ${remainingMs}ms remaining in the per-row evaluation budget`;
+}
+
+function capAttemptTimeoutForRowDeadline(
+  requestedTimeoutMs: number,
+  rowDeadlineAtMs?: number
+): number | null {
+  const remainingMs = getRemainingRowDeadlineMs(rowDeadlineAtMs);
+  if (remainingMs === null) return requestedTimeoutMs;
+  const reserveMs = 1_500;
+  if (remainingMs <= reserveMs + 1_000) return null;
+  return Math.max(1_000, Math.min(requestedTimeoutMs, remainingMs - reserveMs));
+}
+
+function shouldUseManualReviewOnlyContext(reason: string | null, rowDeadlineAtMs?: number): boolean {
+  if (!reason) return false;
+  return Boolean(rowDeadlineAtMs) || reason.includes('long_source_manual_review');
+}
+
+function buildManualReviewOnlyContextPack(
+  translation: TranslationForEvaluation,
+  reason: string,
+  contextBuildMs: number
+): AiContextPack {
+  const contextProfile = getRagContextProfile(translation.englishText);
+  const operationalWarnings = ['row_timeout', reason, 'context_skipped_for_manual_review'];
+  const latencyBreakdown = {
+    glossaryMs: 0,
+    approvedMemoryMs: 0,
+    exactReferenceMs: 0,
+    dictionaryVectorMs: 0,
+    gameKnowledgeMs: 0,
+    rerankMs: 0,
+    totalMs: contextBuildMs,
+    contextBuildMs,
+  };
+  const retrievalPlan = {
+    contextProfile,
+    reason: 'Evaluation row budget requested manual-review fallback before heavy RAG context build.',
+    dictionaryLimit: 0,
+    selectedEvidenceLimit: 0,
+    skippedOptionalSources: ['approved_memory', 'dictionary_vector_lexical', 'game_knowledge', 'cross_encoder_rerank'],
+    routingReasons: ['row_timeout_manual_review_context_skip'],
+  };
+  const retrievalTrace = {
+    retrievalVersion: RAG_RETRIEVAL_VERSION,
+    queryHash: `manual-review:${translation.id ?? translation.instanceId}`,
+    modelName: env.OLLAMA_CHAT_MODEL,
+    embeddingModel: env.OLLAMA_EMBED_MODEL,
+    latencyMs: contextBuildMs,
+    evidence: [],
+    selectedEvidence: [],
+    evidenceWarnings: ['row_timeout_context_skipped'],
+    qualityWarnings: [],
+    operationalWarnings,
+    timedOutSources: [],
+    contextCompleteness: 'degraded_review_required',
+    contextProfile,
+    retrievalPlan,
+    latencyBreakdown,
+    skippedOptionalSources: retrievalPlan.skippedOptionalSources,
+    cacheHits: [],
+    sourceCacheStats: {},
+    rerank: {
+      requested: false,
+      used: false,
+      reason: 'Skipped because row timeout/manual-review fallback was selected before RAG rerank.',
+      selectedIds: [],
+      warning: null,
+      latencyMs: 0,
+    },
+    glossaryMatches: [],
+    approvedMemoryMatches: [],
+    exactDictionaryReferences: [],
+    vectorDictionaryReferences: [],
+  } satisfies AiContextPack['retrievalTrace'];
+
+  return {
+    sourceMeta: [
+      `translationId: ${translation.id ?? 'unknown'}`,
+      `instanceId: ${translation.instanceId}`,
+      `pack: ${translation.dlcTag || translation.sourceScopeKey || 'unknown'}`,
+    ].join('\n'),
+    formatRules: 'Preserve protected syntax exactly. Full RAG context was skipped because this row exceeded the evaluation smoke-test latency budget.',
+    glossaryText: 'None',
+    approvedMemory: 'None',
+    crossLocaleExactReferences: 'None',
+    dictionaryContext: 'None',
+    qualityHintsText: 'Manual review required because evaluation context was skipped for latency.',
+    candidateMemory: 'None',
+    pronounContext: 'None',
+    gameKnowledgeContext: 'None',
+    contextText: 'Manual-review fallback context only.',
+    approvedMemoryMatches: [],
+    exactDictionaryReferences: [],
+    vectorDictionaryReferences: [],
+    gameKnowledgeMatches: [],
+    retrievalTrace,
+    selectedEvidence: [],
+    evidenceWarnings: retrievalTrace.evidenceWarnings,
+    qualityWarnings: [],
+    operationalWarnings,
+    timedOutSources: [],
+    contextCompleteness: 'degraded_review_required',
+    contextProfile,
+    retrievalPlan,
+    latencyBreakdown,
+    skippedOptionalSources: retrievalPlan.skippedOptionalSources,
+    cacheHits: [],
+    sourceCacheStats: {},
+    qualityHints: [],
+    glossaryMatches: [],
+    rerankUsed: false,
+  };
+}
+
 function toCandidateScore(input: {
   id: string;
   text: string;
@@ -1900,23 +2027,34 @@ export async function evaluateWorkspaceOptionsBatch(
     retryLlmTimeoutMs?: number;
     maxLlmOptions?: number;
     forceManualReviewReason?: string;
+    rowDeadlineAtMs?: number;
   } = {}
 ): Promise<WorkspaceOptionBatchEvaluation[]> {
   const evaluationStartedAt = Date.now();
   const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
   if (evaluableOptions.length === 0) return [];
+  const initialRowDeadlineFallbackReason = getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 10_000);
+  const initialForceManualReviewReason =
+    runtime.forceManualReviewReason?.trim() ||
+    initialRowDeadlineFallbackReason ||
+    null;
   const contextBuildStartedAt = Date.now();
-  const rawContextPack = await buildAiContextPack({
-    ...translation,
-    candidates: evaluableOptions.map((option) => option.suggestedText),
-  }, {
-    action: 'candidate_evaluation',
-    persistTrace: true,
-    sourceCircuitBreaker: runtime.sourceCircuitBreaker,
-    budgetProfile: runtime.ragBudgetProfile ?? EVALUATION_RAG_BUDGET_PROFILE,
-    forceSkipGameKnowledge: true,
-  });
-  const contextPack = compactContextPackForEvaluation(rawContextPack, translation.englishText);
+  const contextPack = shouldUseManualReviewOnlyContext(initialForceManualReviewReason, runtime.rowDeadlineAtMs)
+    ? buildManualReviewOnlyContextPack(
+        translation,
+        initialForceManualReviewReason ?? 'row_timeout',
+        Date.now() - contextBuildStartedAt
+      )
+    : compactContextPackForEvaluation(await buildAiContextPack({
+        ...translation,
+        candidates: evaluableOptions.map((option) => option.suggestedText),
+      }, {
+        action: 'candidate_evaluation',
+        persistTrace: true,
+        sourceCircuitBreaker: runtime.sourceCircuitBreaker,
+        budgetProfile: runtime.ragBudgetProfile ?? EVALUATION_RAG_BUDGET_PROFILE,
+        forceSkipGameKnowledge: true,
+      }), translation.englishText);
   const contextBuildMs = Date.now() - contextBuildStartedAt;
   const safetyByOptionKey = new Map(
     evaluableOptions.map((option) => [
@@ -1938,7 +2076,12 @@ export async function evaluateWorkspaceOptionsBatch(
     return true;
   });
   const promptMode = getEvaluationPromptMode(translation.englishText);
-  const forceManualReviewReason = runtime.forceManualReviewReason?.trim() || null;
+  const rowDeadlineFallbackReason =
+    initialRowDeadlineFallbackReason ?? getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 10_000);
+  const forceManualReviewReason =
+    runtime.forceManualReviewReason?.trim() ||
+    rowDeadlineFallbackReason ||
+    null;
   const profileLlmOptionLimit =
     promptMode === 'long_compact'
       ? EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT
@@ -2093,6 +2236,16 @@ Rules:
       llmAttemptCount += 1;
       let rawEvaluationOutput: unknown;
       try {
+        const requestedTimeoutMs = options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs;
+        const effectiveTimeoutMs = capAttemptTimeoutForRowDeadline(
+          requestedTimeoutMs,
+          runtime.rowDeadlineAtMs
+        );
+        if (effectiveTimeoutMs === null) {
+          llmFallbackReason =
+            `${attemptLabel}: ${getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 0) ?? 'row_timeout'}`;
+          return optionsToScore;
+        }
         rawEvaluationOutput = await runEvaluationLlmTaskWithSlot(
           (signal) => {
             if (options.retry) {
@@ -2132,7 +2285,7 @@ Rules:
           },
           {
             label: `Batch option scoring for translation ${translation.id}`,
-            timeoutMs: options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs,
+            timeoutMs: effectiveTimeoutMs,
             onQueueWaitStart: async () => {
               queueWaitStartedAt = Date.now();
               await runtime.onLlmQueueWaitStart?.();
@@ -2351,6 +2504,7 @@ Rules:
         contextCompleteness: candidate.contextCompleteness,
         contextProfile: candidate.contextProfile,
         contextBuildMs: candidate.contextBuildMs,
+        ragOnlyMs: candidate.ragOnlyMs,
         ollamaQueueWaitMs: candidate.ollamaQueueWaitMs,
         llmEvalMs: candidate.llmEvalMs,
         parseMs: candidate.parseMs,
@@ -2364,6 +2518,7 @@ Rules:
         deterministicScoredOptionCount: candidate.deterministicScoredOptionCount,
         missingLlmOptionCount: candidate.missingLlmOptionCount,
         llmFallbackReason: candidate.llmFallbackReason,
+        sourceCacheStats: candidate.sourceCacheStats,
       },
     };
   });

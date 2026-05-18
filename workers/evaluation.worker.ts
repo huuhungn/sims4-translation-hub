@@ -41,7 +41,7 @@ const EVALUATION_RAG_CIRCUIT_THRESHOLDS = {
   cross_encoder_rerank: 1,
 } as const;
 const LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 1_800;
-const ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 1_200;
+const ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 900;
 
 function createEvaluationRagSourceCircuitBreaker(): RagSourceCircuitBreaker {
   return createRagSourceCircuitBreaker({ thresholds: EVALUATION_RAG_CIRCUIT_THRESHOLDS });
@@ -103,6 +103,7 @@ type EvaluationProgress = {
   approvalSummary?: EvaluationApprovalSummary;
   sourceCircuitSummary?: RagSourceCircuitSnapshot;
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -114,6 +115,7 @@ type EvaluationProgress = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  rowTimingReports?: EvaluationRowTimingReport[];
   elapsedMs: number;
   startedAt: string;
 };
@@ -126,6 +128,23 @@ type EvaluationApprovalResult = {
   autoApprovedOptionKey: string | null;
   approvalStatus: EvaluationApprovalStatus;
   blockedReason: string | null;
+  timing?: EvaluationRowTimingReport;
+};
+
+type EvaluationRowTimingReport = {
+  translationId: number;
+  durationMs: number;
+  contextBuildMs?: number;
+  ragOnlyMs?: number;
+  approvedMemoryMs?: number;
+  dictionaryVectorMs?: number;
+  rerankMs?: number;
+  gameKnowledgeMs?: number;
+  llmEvalMs?: number;
+  retryMs?: number;
+  fallbackReason?: string | null;
+  timedOutSources: string[];
+  skippedOptionalSources: string[];
 };
 
 type EvaluationApprovalSummary = {
@@ -145,6 +164,7 @@ function summarizeApprovalResults(results: EvaluationApprovalResult[]): Evaluati
 type EvaluationTimingSummary = Pick<
   EvaluationProgress,
   | 'contextBuildMs'
+  | 'ragOnlyMs'
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
@@ -176,6 +196,56 @@ function summarizeEvaluationTiming(
   };
 }
 
+function getSourceLatency(
+  stats: Awaited<ReturnType<typeof evaluateWorkspaceOptionsBatch>>[number]['result']['sourceCacheStats'],
+  key: string
+): number | undefined {
+  const latency = stats?.[key]?.latencyMs;
+  return typeof latency === 'number' && Number.isFinite(latency) ? latency : undefined;
+}
+
+function summarizeRowTiming(input: {
+  translationId: number;
+  rowStartedAtMs: number;
+  results: Awaited<ReturnType<typeof evaluateWorkspaceOptionsBatch>>;
+  fallbackReason?: string | null;
+}): EvaluationRowTimingReport {
+  const first = input.results[0]?.result;
+  const warnings = new Set<string>();
+  for (const result of input.results) {
+    for (const warning of result.result.operationalWarnings ?? []) {
+      warnings.add(warning);
+    }
+    for (const warning of result.result.evidenceWarnings ?? []) {
+      warnings.add(warning);
+    }
+  }
+  const timedOutSources = [...warnings]
+    .filter((warning) => warning.startsWith('source_timeout:'))
+    .map((warning) => warning.split(':')[1])
+    .filter(Boolean);
+  const skippedOptionalSources = [...warnings]
+    .filter((warning) => warning.startsWith('source_circuit_open:'))
+    .map((warning) => warning.split(':')[1])
+    .filter(Boolean);
+
+  return {
+    translationId: input.translationId,
+    durationMs: Date.now() - input.rowStartedAtMs,
+    contextBuildMs: first?.contextBuildMs,
+    ragOnlyMs: first?.ragOnlyMs,
+    approvedMemoryMs: getSourceLatency(first?.sourceCacheStats, 'approved_memory'),
+    dictionaryVectorMs: getSourceLatency(first?.sourceCacheStats, 'dictionary_vector_lexical'),
+    rerankMs: getSourceLatency(first?.sourceCacheStats, 'cross_encoder_rerank') ?? first?.sourceCacheStats?.rerank?.latencyMs,
+    gameKnowledgeMs: getSourceLatency(first?.sourceCacheStats, 'game_knowledge'),
+    llmEvalMs: first?.llmEvalMs,
+    retryMs: first?.retryMs,
+    fallbackReason: first?.llmFallbackReason ?? input.fallbackReason ?? null,
+    timedOutSources: [...new Set(timedOutSources)],
+    skippedOptionalSources: [...new Set(skippedOptionalSources)],
+  };
+}
+
 async function updateEvaluationProgress(
   job: Job<EvaluationJobData>,
   startedAtMs: number,
@@ -203,6 +273,7 @@ type SingleEvaluationOptions = {
   sourceCircuitBreaker: RagSourceCircuitBreaker;
   rowTimeoutMs: number | null;
   approvalResults?: EvaluationApprovalResult[];
+  rowTimingReports?: EvaluationRowTimingReport[];
 };
 
 async function processSingleEvaluation(
@@ -218,6 +289,8 @@ async function processSingleEvaluation(
     const sourceCircuitBreaker = options.sourceCircuitBreaker;
     const rowTimeoutMs = options.rowTimeoutMs;
     const approvalResults = options.approvalResults;
+    const rowTimingReports = options.rowTimingReports;
+    const rowStartedAtMs = Date.now();
 
     console.log(`[Worker] Processing evaluation job ${job.id} for translation ${translationId}...`);
     await updateEvaluationProgress(job, startedAtMs, {
@@ -247,7 +320,15 @@ async function processSingleEvaluation(
         approvalStatus: 'skipped',
         blockedReason: 'Translation not found',
       };
+      const rowTiming = summarizeRowTiming({
+        translationId,
+        rowStartedAtMs,
+        results: [],
+        fallbackReason: approvalResult.blockedReason,
+      });
+      approvalResult.timing = rowTiming;
       approvalResults?.push(approvalResult);
+      rowTimingReports?.push(rowTiming);
       await updateEvaluationProgress(job, startedAtMs, {
         stage: 'skipped',
         translationId,
@@ -257,11 +338,12 @@ async function processSingleEvaluation(
         approvalResults,
         approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+        rowTimingReports,
       });
       if (clearCancellationOnFinish) {
         await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
       }
-      return { skipped: true, reason: 'Translation not found', ...approvalResult };
+      return { skipped: true, reason: 'Translation not found', rowTimingReports, ...approvalResult };
     }
 
     try {
@@ -294,6 +376,7 @@ async function processSingleEvaluation(
           optionTranslation.englishText,
           rowTimeoutMs
         );
+        const rowDeadlineAtMs = rowTimeoutMs ? rowStartedAtMs + rowTimeoutMs : undefined;
         const batchResults = await evaluateWorkspaceOptionsBatch(optionTranslation, evaluableOptions, {
           sourceCircuitBreaker,
           ragBudgetProfile: getRowRagBudgetProfile(rowTimeoutMs),
@@ -302,6 +385,7 @@ async function processSingleEvaluation(
           retryLlmTimeoutMs: llmTimeouts.retry,
           maxLlmOptions: rowTimeoutMs ? 2 : undefined,
           forceManualReviewReason: forceManualReviewReason ?? undefined,
+          rowDeadlineAtMs,
           onLlmQueueWaitStart: async () => {
             await updateEvaluationProgress(job, startedAtMs, {
               stage: 'waiting_for_ollama_slot',
@@ -328,6 +412,13 @@ async function processSingleEvaluation(
           },
         });
         const timing = summarizeEvaluationTiming(batchResults);
+        const rowTiming = summarizeRowTiming({
+          translationId,
+          rowStartedAtMs,
+          results: batchResults,
+          fallbackReason: forceManualReviewReason,
+        });
+        rowTimingReports?.push(rowTiming);
 
         for (const [index, optionResult] of batchResults.entries()) {
           await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
@@ -372,6 +463,7 @@ async function processSingleEvaluation(
             contextCompleteness: result.contextCompleteness,
             contextProfile: result.contextProfile,
             contextBuildMs: result.contextBuildMs,
+            ragOnlyMs: result.ragOnlyMs,
             ollamaQueueWaitMs: result.ollamaQueueWaitMs,
             llmEvalMs: result.llmEvalMs,
             parseMs: result.parseMs,
@@ -385,6 +477,7 @@ async function processSingleEvaluation(
             deterministicScoredOptionCount: result.deterministicScoredOptionCount,
             missingLlmOptionCount: result.missingLlmOptionCount,
             llmFallbackReason: result.llmFallbackReason,
+            sourceCacheStats: result.sourceCacheStats,
             evaluatedBy: 'system',
           });
           evaluated.push({
@@ -402,6 +495,7 @@ async function processSingleEvaluation(
             optionKey: optionResult.optionKey,
             message: `Recorded score ${index + 1} of ${batchResults.length}`,
             ...timing,
+            rowTimingReports,
           });
         }
 
@@ -432,6 +526,7 @@ async function processSingleEvaluation(
           autoApprovedOptionKey: finalization.autoApprovedOptionKey,
           approvalStatus: finalization.approvalStatus,
           blockedReason: finalization.blockedReason,
+          timing: rowTiming,
         };
         approvalResults?.push(approvalResult);
         await updateEvaluationProgress(job, startedAtMs, {
@@ -446,6 +541,7 @@ async function processSingleEvaluation(
           approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
           ...timing,
+          rowTimingReports,
           finalizeMs,
           totalMs: Date.now() - startedAtMs,
         });
@@ -462,6 +558,8 @@ async function processSingleEvaluation(
           blockedReason: finalization.blockedReason,
           closeTie: finalization.closeTie,
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          rowTiming,
+          rowTimingReports,
           ...timing,
           finalizeMs,
           totalMs: Date.now() - startedAtMs,
@@ -477,7 +575,15 @@ async function processSingleEvaluation(
           approvalStatus: 'skipped',
           blockedReason: 'No candidates to evaluate',
         };
+        const rowTiming = summarizeRowTiming({
+          translationId,
+          rowStartedAtMs,
+          results: [],
+          fallbackReason: approvalResult.blockedReason,
+        });
+        approvalResult.timing = rowTiming;
         approvalResults?.push(approvalResult);
+        rowTimingReports?.push(rowTiming);
         await updateEvaluationProgress(job, startedAtMs, {
           stage: 'skipped',
           translationId,
@@ -487,11 +593,12 @@ async function processSingleEvaluation(
           approvalResults,
           approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          rowTimingReports,
         });
         if (clearCancellationOnFinish) {
           await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
         }
-        return { skipped: true, reason: 'No candidates to evaluate', ...approvalResult };
+        return { skipped: true, reason: 'No candidates to evaluate', rowTimingReports, ...approvalResult };
       }
 
       await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
@@ -659,6 +766,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     if (translationIds.length === 1) {
       const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
       const approvalResults: EvaluationApprovalResult[] = [];
+      const rowTimingReports: EvaluationRowTimingReport[] = [];
       return processSingleEvaluation(job, translationIds[0], {
         autoApprove,
         forceApprove,
@@ -668,12 +776,14 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         sourceCircuitBreaker,
         rowTimeoutMs,
         approvalResults,
+        rowTimingReports,
       });
     }
 
     const results = [];
     const failedIds: Array<{ translationId: number; reason: string }> = [];
     const approvalResults: EvaluationApprovalResult[] = [];
+    const rowTimingReports: EvaluationRowTimingReport[] = [];
     const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
     let completed = 0;
 
@@ -688,6 +798,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         approvalResults,
         approvalSummary: summarizeApprovalResults(approvalResults),
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+        rowTimingReports,
       });
 
       try {
@@ -700,6 +811,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           sourceCircuitBreaker,
           rowTimeoutMs,
           approvalResults,
+          rowTimingReports,
         });
         results.push(result);
       } catch (error) {
@@ -719,6 +831,13 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           approvalStatus: 'skipped',
           blockedReason: reason,
         });
+        rowTimingReports.push({
+          translationId,
+          durationMs: 0,
+          fallbackReason: reason,
+          timedOutSources: [],
+          skippedOptionalSources: [],
+        });
         console.warn(`[Worker] Job ${job.id}: translation ${translationId} failed inside chunk; continuing.`, error);
       } finally {
         completed += 1;
@@ -732,6 +851,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             approvalResults,
             approvalSummary: summarizeApprovalResults(approvalResults),
             sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+            rowTimingReports,
           });
         } else {
           await updateEvaluationProgress(job, startedAtMs, {
@@ -743,6 +863,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             approvalResults,
             approvalSummary: summarizeApprovalResults(approvalResults),
             sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+            rowTimingReports,
           });
         }
       }
@@ -759,6 +880,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       approvalResults,
       approvalSummary,
       sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+      rowTimingReports,
     });
     await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
 
@@ -772,6 +894,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       skippedCount: approvalSummary.skipped,
       approvalResults,
       sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+      rowTimingReports,
       results,
     };
   },

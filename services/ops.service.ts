@@ -123,6 +123,7 @@ export type OpsJobScoreDetail = {
   contextCompleteness?: CandidateScore['contextCompleteness'];
   contextProfile?: CandidateScore['contextProfile'];
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -136,6 +137,7 @@ export type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  sourceCacheStats?: CandidateScore['sourceCacheStats'];
 };
 
 export type OpsJobBatchTranslationDetail = {
@@ -964,6 +966,7 @@ function buildOpsScoreDetails(
       contextCompleteness: score.contextCompleteness,
       contextProfile: score.contextProfile,
       contextBuildMs: score.contextBuildMs,
+      ragOnlyMs: score.ragOnlyMs,
       ollamaQueueWaitMs: score.ollamaQueueWaitMs,
       llmEvalMs: score.llmEvalMs,
       parseMs: score.parseMs,
@@ -977,6 +980,7 @@ function buildOpsScoreDetails(
       deterministicScoredOptionCount: score.deterministicScoredOptionCount,
       missingLlmOptionCount: score.missingLlmOptionCount,
       llmFallbackReason: score.llmFallbackReason ?? null,
+      sourceCacheStats: score.sourceCacheStats,
     };
   });
 }

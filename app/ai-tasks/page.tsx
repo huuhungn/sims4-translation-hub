@@ -142,6 +142,7 @@ type OpsJobScoreDetail = {
   contextCompleteness?: 'complete' | 'degraded_safe' | 'degraded_review_required';
   contextProfile?: 'compact_label' | 'normal_ui' | 'long_marketing_or_tagged';
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -155,6 +156,11 @@ type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  sourceCacheStats?: Record<string, {
+    cacheHit?: boolean;
+    latencyMs?: number;
+    sourceTier?: string;
+  }>;
 };
 
 type EvaluationApprovalResult = {
@@ -163,6 +169,23 @@ type EvaluationApprovalResult = {
   autoApprovedOptionKey: string | null;
   approvalStatus: 'approved' | 'blocked' | 'skipped';
   blockedReason: string | null;
+  timing?: EvaluationRowTimingReport;
+};
+
+type EvaluationRowTimingReport = {
+  translationId: number;
+  durationMs?: number;
+  contextBuildMs?: number;
+  ragOnlyMs?: number;
+  approvedMemoryMs?: number;
+  dictionaryVectorMs?: number;
+  rerankMs?: number;
+  gameKnowledgeMs?: number;
+  llmEvalMs?: number;
+  retryMs?: number;
+  fallbackReason?: string | null;
+  timedOutSources?: string[];
+  skippedOptionalSources?: string[];
 };
 
 type EvaluationApprovalSummary = {
@@ -683,6 +706,96 @@ function buildEvaluationTimingDetail(detail: OpsJobDetail | null): Record<string
     timing.missingLlmOptionCount > 0;
 
   return hasRecordedTiming ? timing : null;
+}
+
+function normalizeRowTimingReport(value: unknown): EvaluationRowTimingReport | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const translationId = Number(record.translationId);
+  if (!Number.isFinite(translationId)) return null;
+  const readMs = (key: keyof EvaluationRowTimingReport): number | undefined => {
+    const parsed = Number(record[key]);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+  };
+  return {
+    translationId,
+    durationMs: readMs('durationMs'),
+    contextBuildMs: readMs('contextBuildMs'),
+    ragOnlyMs: readMs('ragOnlyMs'),
+    approvedMemoryMs: readMs('approvedMemoryMs'),
+    dictionaryVectorMs: readMs('dictionaryVectorMs'),
+    rerankMs: readMs('rerankMs'),
+    gameKnowledgeMs: readMs('gameKnowledgeMs'),
+    llmEvalMs: readMs('llmEvalMs'),
+    retryMs: readMs('retryMs'),
+    fallbackReason: typeof record.fallbackReason === 'string' ? record.fallbackReason : null,
+    timedOutSources: readStringArray(record.timedOutSources),
+    skippedOptionalSources: readStringArray(record.skippedOptionalSources),
+  };
+}
+
+function readEvaluationRowTimingReports(detail: OpsJobDetail | null): EvaluationRowTimingReport[] {
+  if (!detail || detail.job.kind !== 'evaluation') return [];
+  const progressRecord = asRecord(detail.job.progress ?? null);
+  const returnRecord = asRecord(detail.job.returnValue ?? null);
+  const fromReturn = Array.isArray(returnRecord?.rowTimingReports) ? returnRecord.rowTimingReports : [];
+  const fromProgress = Array.isArray(progressRecord?.rowTimingReports) ? progressRecord.rowTimingReports : [];
+  const fromResults = Array.isArray(returnRecord?.results)
+    ? returnRecord.results
+        .map((item) => asRecord(item))
+        .map((item) => item?.rowTiming)
+    : [];
+  const fromApprovals = [
+    ...(Array.isArray(returnRecord?.approvalResults) ? returnRecord.approvalResults : []),
+    ...(Array.isArray(progressRecord?.approvalResults) ? progressRecord.approvalResults : []),
+  ]
+    .map((item) => asRecord(item))
+    .map((item) => item?.timing);
+
+  const byTranslationId = new Map<number, EvaluationRowTimingReport>();
+  for (const report of [...fromProgress, ...fromReturn, ...fromResults, ...fromApprovals]) {
+    const normalized = normalizeRowTimingReport(report);
+    if (!normalized) continue;
+    byTranslationId.set(normalized.translationId, {
+      ...byTranslationId.get(normalized.translationId),
+      ...normalized,
+    });
+  }
+  return [...byTranslationId.values()].sort(
+    (left, right) => (right.durationMs ?? 0) - (left.durationMs ?? 0)
+  );
+}
+
+function buildEvaluationSourceTimingDetail(detail: OpsJobDetail | null): Record<string, unknown> | null {
+  const reports = readEvaluationRowTimingReports(detail);
+  if (reports.length === 0) return null;
+  const timedOutSources = [...new Set(reports.flatMap((report) => report.timedOutSources ?? []))];
+  const skippedOptionalSources = [...new Set(reports.flatMap((report) => report.skippedOptionalSources ?? []))];
+  const fallbackRows = reports
+    .filter((report) => report.fallbackReason)
+    .map((report) => `#${report.translationId}: ${report.fallbackReason}`);
+
+  return {
+    rowCount: reports.length,
+    slowestRows: reports.slice(0, 5).map((report) => ({
+      translationId: report.translationId,
+      total: formatDuration(report.durationMs ?? null),
+      contextBuild: formatDuration(report.contextBuildMs ?? null),
+      rag: formatDuration(report.ragOnlyMs ?? null),
+      approvedMemory: formatDuration(report.approvedMemoryMs ?? null),
+      dictionaryVector: formatDuration(report.dictionaryVectorMs ?? null),
+      rerank: formatDuration(report.rerankMs ?? null),
+      gameKnowledge: formatDuration(report.gameKnowledgeMs ?? null),
+      llmEval: formatDuration(report.llmEvalMs ?? null),
+      retry: formatDuration(report.retryMs ?? null),
+      fallbackReason: report.fallbackReason ?? 'None',
+      timedOutSources: report.timedOutSources ?? [],
+      skippedOptionalSources: report.skippedOptionalSources ?? [],
+    })),
+    timedOutSources,
+    skippedOptionalSources,
+    fallbackRows,
+  };
 }
 
 function formatApprovalSummary(summary: EvaluationApprovalSummary | null): string | null {
@@ -1971,6 +2084,7 @@ function JobDetailDrawer(props: {
   const failureSourceIds = getFailureSourceIds(failureSummary);
   const ragSourceHealth = buildRagSourceHealthDetail(props.detail);
   const evaluationTiming = buildEvaluationTimingDetail(props.detail);
+  const evaluationSourceTiming = buildEvaluationSourceTimingDetail(props.detail);
   const canStopDictionaryRun = Boolean(
     dictionaryRunId &&
       props.detail &&
@@ -2191,6 +2305,11 @@ function JobDetailDrawer(props: {
                   <JobDetailPanel title="Evaluation Timing" value={evaluationTiming} />
                 </div>
               ) : null}
+              {evaluationSourceTiming ? (
+                <div className="lg:col-span-2">
+                  <JobDetailPanel title="Slow Rows / Source Timing" value={evaluationSourceTiming} />
+                </div>
+              ) : null}
               {props.detail.batchTranslations.length > 0 ? (
                 <div className="lg:col-span-2">
                   <BatchTranslationsDetail items={props.detail.batchTranslations} />
@@ -2215,6 +2334,9 @@ function JobDetailDrawer(props: {
               </div>
               <div className="lg:col-span-2">
                 <JobDetailPanel title="Evaluation Timing" value={evaluationTiming ?? 'No evaluation timing recorded.'} />
+              </div>
+              <div className="lg:col-span-2">
+                <JobDetailPanel title="Slow Rows / Source Timing" value={evaluationSourceTiming ?? 'No per-row source timing recorded.'} />
               </div>
               <JobDetailPanel title="Dictionary Index" value={dictionaryIndex ?? 'Dictionary index status unavailable.'} />
               <JobDetailPanel title="Source Meta" value={contextPack?.sourceMeta ?? 'None'} />

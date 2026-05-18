@@ -38,6 +38,11 @@ assert.match(ragQualityRouteSource, /runRagQualityEvaluation/);
 
 assert.match(aiTasksPageSource, /RAG Source Health/);
 assert.match(aiTasksPageSource, /Evaluation Timing/);
+assert.match(aiTasksPageSource, /Slow Rows \/ Source Timing/);
+assert.match(aiTasksPageSource, /rowTimingReports/);
+assert.match(aiTasksPageSource, /approvedMemoryMs/);
+assert.match(aiTasksPageSource, /dictionaryVectorMs/);
+assert.match(aiTasksPageSource, /rerankMs/);
 assert.match(aiTasksPageSource, /sourceCircuitSummary/);
 assert.match(aiTasksPageSource, /timeoutCounts/);
 assert.match(aiTasksPageSource, /openCircuits/);

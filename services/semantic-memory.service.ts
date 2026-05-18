@@ -342,13 +342,17 @@ export async function getSemanticTranslationMatches(
     sourceScopeKey?: string | null;
     limit?: number;
     excludeTranslationId?: number;
+    timeoutMs?: number;
+    signal?: AbortSignal;
   }
   ): Promise<SemanticTranslationMatch[]> {
   try {
     const limit = Math.max(1, options?.limit ?? 5);
     const candidateLimit = Math.max(limit * 3, limit + 5);
     const packContext = options?.dlcTag && options.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(options.dlcTag)}] ` : '';
-    const queryVector = await embedTextWithOllama(packContext + englishText);
+    const queryVector = await embedTextWithOllama(packContext + englishText, options?.timeoutMs, {
+      signal: options?.signal,
+    });
     const vectorString = `[${queryVector.join(',')}]`;
     const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;
 

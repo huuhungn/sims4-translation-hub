@@ -115,6 +115,7 @@ export interface TranslationSuggestionDto {
   contextCompleteness?: CandidateScore['contextCompleteness'];
   contextProfile?: CandidateScore['contextProfile'];
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -128,6 +129,7 @@ export interface TranslationSuggestionDto {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
 export type WorkspaceOptionKind = 'suggestion' | 'history';
@@ -183,6 +185,7 @@ export interface WorkspaceOptionDto {
   contextCompleteness?: CandidateScore['contextCompleteness'];
   contextProfile?: CandidateScore['contextProfile'];
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -196,6 +199,7 @@ export interface WorkspaceOptionDto {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
 const AI_PROCESSING_PLACEHOLDER = 'AI generation in progress...';
@@ -232,6 +236,7 @@ type BaseSuggestionRow = Omit<
   | 'contextCompleteness'
   | 'contextProfile'
   | 'contextBuildMs'
+  | 'ragOnlyMs'
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
@@ -245,6 +250,7 @@ type BaseSuggestionRow = Omit<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'sourceCacheStats'
 >;
 type BaseWorkspaceOptionRow = Omit<
   WorkspaceOptionDto,
@@ -279,6 +285,7 @@ type BaseWorkspaceOptionRow = Omit<
   | 'contextCompleteness'
   | 'contextProfile'
   | 'contextBuildMs'
+  | 'ragOnlyMs'
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
@@ -292,6 +299,7 @@ type BaseWorkspaceOptionRow = Omit<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'sourceCacheStats'
 >;
 
 const suggestionSelect = {
@@ -359,6 +367,7 @@ type WorkspaceOptionScoreFields = Pick<
   | 'contextCompleteness'
   | 'contextProfile'
   | 'contextBuildMs'
+  | 'ragOnlyMs'
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
@@ -372,6 +381,7 @@ type WorkspaceOptionScoreFields = Pick<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'sourceCacheStats'
 >;
 
 function normalizeScorePercent(score: number | null | undefined): number | null {
@@ -585,6 +595,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     contextCompleteness: matchedScore?.contextCompleteness,
     contextProfile: matchedScore?.contextProfile,
     contextBuildMs: matchedScore?.contextBuildMs,
+    ragOnlyMs: matchedScore?.ragOnlyMs,
     ollamaQueueWaitMs: matchedScore?.ollamaQueueWaitMs,
     llmEvalMs: matchedScore?.llmEvalMs,
     parseMs: matchedScore?.parseMs,
@@ -598,6 +609,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     deterministicScoredOptionCount: matchedScore?.deterministicScoredOptionCount,
     missingLlmOptionCount: matchedScore?.missingLlmOptionCount,
     llmFallbackReason: matchedScore?.llmFallbackReason ?? null,
+    sourceCacheStats: matchedScore?.sourceCacheStats,
   };
 }
 
@@ -655,6 +667,7 @@ function attachSuggestionScore(
     contextCompleteness: scored.contextCompleteness,
     contextProfile: scored.contextProfile,
     contextBuildMs: scored.contextBuildMs,
+    ragOnlyMs: scored.ragOnlyMs,
     ollamaQueueWaitMs: scored.ollamaQueueWaitMs,
     llmEvalMs: scored.llmEvalMs,
     parseMs: scored.parseMs,
@@ -668,6 +681,7 @@ function attachSuggestionScore(
     deterministicScoredOptionCount: scored.deterministicScoredOptionCount,
     missingLlmOptionCount: scored.missingLlmOptionCount,
     llmFallbackReason: scored.llmFallbackReason ?? null,
+    sourceCacheStats: scored.sourceCacheStats,
   };
 }
 
@@ -1184,6 +1198,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   contextCompleteness?: CandidateScore['contextCompleteness'];
   contextProfile?: CandidateScore['contextProfile'];
   contextBuildMs?: number;
+  ragOnlyMs?: number;
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
@@ -1197,6 +1212,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  sourceCacheStats?: CandidateScore['sourceCacheStats'];
   evaluatedBy: string;
 }): Promise<WorkspaceOptionDto> {
   const suggestedText = input.suggestedText.trim();
@@ -1298,6 +1314,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         contextCompleteness: input.contextCompleteness,
         contextProfile: input.contextProfile,
         contextBuildMs: input.contextBuildMs,
+        ragOnlyMs: input.ragOnlyMs,
         ollamaQueueWaitMs: input.ollamaQueueWaitMs,
         llmEvalMs: input.llmEvalMs,
         parseMs: input.parseMs,
@@ -1311,6 +1328,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         deterministicScoredOptionCount: input.deterministicScoredOptionCount,
         missingLlmOptionCount: input.missingLlmOptionCount,
         llmFallbackReason: input.llmFallbackReason ?? null,
+        sourceCacheStats: input.sourceCacheStats,
       };
       const sorted = rankCandidateScores([
         ...candidateScores.filter(
@@ -1392,6 +1410,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         contextCompleteness: rankedCurrent.contextCompleteness,
         contextProfile: rankedCurrent.contextProfile,
         contextBuildMs: rankedCurrent.contextBuildMs,
+        ragOnlyMs: rankedCurrent.ragOnlyMs,
         ollamaQueueWaitMs: rankedCurrent.ollamaQueueWaitMs,
         llmEvalMs: rankedCurrent.llmEvalMs,
         parseMs: rankedCurrent.parseMs,
@@ -1405,6 +1424,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         deterministicScoredOptionCount: rankedCurrent.deterministicScoredOptionCount,
         missingLlmOptionCount: rankedCurrent.missingLlmOptionCount,
         llmFallbackReason: rankedCurrent.llmFallbackReason ?? null,
+        sourceCacheStats: rankedCurrent.sourceCacheStats,
       };
     });
   } catch (error) {

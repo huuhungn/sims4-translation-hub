@@ -290,13 +290,14 @@ function stableHash(value: unknown): string {
 async function cached<T>(
   cache: TtlCache<T>,
   key: string,
-  task: () => Promise<T>
+  task: (signal?: AbortSignal) => Promise<T>,
+  signal?: AbortSignal
 ): Promise<{ value: T; cacheHit: boolean }> {
   const cachedValue = cache.get(key);
   if (cachedValue !== undefined) {
     return { value: cachedValue, cacheHit: true };
   }
-  const value = await task();
+  const value = await task(signal);
   cache.set(key, value);
   return { value, cacheHit: false };
 }
@@ -672,14 +673,23 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label = 'RAG operation'): Promise<T> {
+async function withAbortableTimeout<T>(
+  task: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number,
+  label = 'RAG operation'
+): Promise<T> {
+  const controller = new AbortController();
   let timer: NodeJS.Timeout | null = null;
   const timeout = new Promise<T>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms.`)), timeoutMs);
+    timer = setTimeout(() => {
+      const error = new Error(`${label} timed out after ${timeoutMs}ms.`);
+      controller.abort(error);
+      reject(error);
+    }, timeoutMs);
   });
 
   try {
-    return await Promise.race([promise, timeout]);
+    return await Promise.race([task(controller.signal), timeout]);
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -690,11 +700,11 @@ async function runRetrievalSource<T>(
   sourceTier: RagSourceTier,
   fallback: T,
   timeoutMs: number,
-  task: () => Promise<T | { value: T; cacheHit: boolean }>
+  task: (signal: AbortSignal) => Promise<T | { value: T; cacheHit: boolean }>
 ): Promise<{ value: T; diagnostic: RagSourceDiagnostic }> {
   const startedAt = Date.now();
   try {
-    const taskResult = await withTimeout(task(), timeoutMs, `RAG source ${label}`);
+    const taskResult = await withAbortableTimeout(task, timeoutMs, `RAG source ${label}`);
     const value = taskResult && typeof taskResult === 'object' && 'value' in taskResult && 'cacheHit' in taskResult
       ? (taskResult as { value: T; cacheHit: boolean }).value
       : taskResult as T;
@@ -859,16 +869,17 @@ export async function retrieveRagEvidence(
     action: options.action ?? 'context_pack',
   };
 
-  const glossaryTask = () => cached(
+  const glossaryTask = (signal?: AbortSignal) => cached(
     glossaryCache,
     stableHash({
       source: 'glossary',
       ...cacheScope,
       englishText: normalizeText(translation.englishText),
     }),
-    () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText)
+    () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText),
+    signal
   );
-  const approvedMemoryTask = () => cached(
+  const approvedMemoryTask = (signal?: AbortSignal) => cached(
     approvedMemoryCache,
     stableHash({
       source: 'approved_memory',
@@ -885,9 +896,12 @@ export async function retrieveRagEvidence(
       sourceScopeKey: translation.sourceScopeKey,
       limit: 8,
       excludeTranslationId: options.includeSelfMemory ? undefined : translation.id,
-    })
+      timeoutMs: sourceTimeouts.critical,
+      signal,
+    }),
+    signal
   );
-  const exactReferenceTask = () => cached(
+  const exactReferenceTask = (signal?: AbortSignal) => cached(
     exactReferenceCache,
     stableHash({
       source: 'exact_reference',
@@ -899,9 +913,10 @@ export async function retrieveRagEvidence(
       instanceId: translation.instanceId,
       pack: translation.dlcTag ?? translation.sourceScopeKey,
       limit: 12,
-    })
+    }),
+    signal
   );
-  const dictionaryTask = () => cached(
+  const dictionaryTask = (signal?: AbortSignal) => cached(
     dictionaryReferenceCache,
     stableHash({
       source: 'dictionary_vector_lexical',
@@ -915,7 +930,10 @@ export async function retrieveRagEvidence(
       englishText: translation.englishText,
       pack: translation.dlcTag ?? translation.sourceScopeKey,
       limit: dictionaryLimit,
-    })
+      timeoutMs: sourceTimeouts.dictionaryVector,
+      signal,
+    }),
+    signal
   );
 
   const dictionarySourcePromise = sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')

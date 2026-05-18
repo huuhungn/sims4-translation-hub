@@ -122,6 +122,7 @@ async function enqueueChildChunk(
       autoApprove,
       forceApprove,
       forceReevaluateApproved: forceApprove,
+      rowTimeoutMs: data.rowTimeoutMs,
     },
     { jobId: getEvaluationChunkJobId(chunkIndex, chunk) }
   );

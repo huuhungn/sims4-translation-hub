@@ -62,6 +62,7 @@ type WorkspaceListResponse = {
   total?: number;
   filteredTotal?: number;
   scopeTotal?: number;
+  countsDeferred?: boolean;
   page?: number;
   pageSize?: number;
   totalPages?: number;
@@ -110,6 +111,8 @@ export function useWorkspaceList(input: {
   refreshToken?: number;
   limit?: number;
   pageSize?: number;
+  suspend?: boolean;
+  deferCounts?: boolean;
 }) {
   const [page, setPageState] = useState(1);
   const [pageSize, setPageSizeState] = useState(() => clampWorkspacePageSize(input.pageSize ?? input.limit));
@@ -120,6 +123,7 @@ export function useWorkspaceList(input: {
   const sourceStateKey = input.sourceState ?? 'all';
   const aiScoreKey = input.aiScore ?? 'all';
   const contentKey = input.content ?? 'all';
+  const listModeKey = input.deferCounts ? 'deferred-counts' : 'counted';
   const [items, setItems] = useState<WorkspaceListItemHook[]>([]);
   const [totalItems, setTotalItems] = useState(0);
   const [scopeTotal, setScopeTotal] = useState(0);
@@ -142,7 +146,7 @@ export function useWorkspaceList(input: {
     input.projectId && input.fileId
       ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${searchKey}`
       : null;
-  const scopeKey = baseScopeKey ? `${baseScopeKey}:page=${page}:size=${pageSize}` : null;
+  const scopeKey = baseScopeKey ? `${baseScopeKey}:${listModeKey}:page=${page}:size=${pageSize}` : null;
 
   useEffect(() => {
     itemsRef.current = items;
@@ -154,6 +158,15 @@ export function useWorkspaceList(input: {
 
   const loadPage = useCallback(
     async (reason: 'scope' | 'refresh') => {
+      if (input.suspend) {
+        requestSequenceRef.current += 1;
+        requestAbortRef.current?.abort();
+        if (!hasLoadedOnce && itemsRef.current.length === 0) {
+          setListState({ kind: 'loading' });
+        }
+        return;
+      }
+
       if (!input.projectId || !input.fileId) {
         requestSequenceRef.current += 1;
         requestAbortRef.current?.abort();
@@ -231,6 +244,10 @@ export function useWorkspaceList(input: {
           params.set('search', searchKey);
         }
 
+        if (input.deferCounts) {
+          params.set('deferCounts', '1');
+        }
+
         const response = await fetch(`/api/workspace/strings?${params.toString()}`, {
           cache: 'no-store',
           signal: controller.signal,
@@ -295,7 +312,23 @@ export function useWorkspaceList(input: {
         }
       }
     },
-    [baseScopeKey, hasPacksParam, input.fileId, input.projectId, input.sourceState, page, pageSize, packsKey, searchKey, statusKey, aiScoreKey, contentKey]
+    [
+      baseScopeKey,
+      hasLoadedOnce,
+      hasPacksParam,
+      input.deferCounts,
+      input.fileId,
+      input.projectId,
+      input.sourceState,
+      input.suspend,
+      page,
+      pageSize,
+      packsKey,
+      searchKey,
+      statusKey,
+      aiScoreKey,
+      contentKey,
+    ]
   );
 
   useEffect(() => {

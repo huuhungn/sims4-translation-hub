@@ -20,10 +20,11 @@ Do not use `docker compose down -v` for this regression.
 
 ## Dry Report
 
-This does not queue anything.
+This does not queue anything. The default `core` profile is the five-row MCP regression set.
 
 ```powershell
 npm run ops:evaluation-regression
+npm run ops:evaluation-regression -- --profile broad --limit 20
 ```
 
 ## Queue And Poll
@@ -39,6 +40,34 @@ Useful flags:
 ```powershell
 npm run ops:evaluation-regression -- --queue --poll --base-url http://localhost:3000 --timeout-ms 900000 --interval-ms 5000
 npm run ops:evaluation-regression -- --queue --poll --ids 23881,23879,46780,46762,23895
+```
+
+## Broad Evaluate-Only Profile
+
+Use this before expanding auto-approve coverage. It selects current DB rows across moderate DLC descriptions, multiline/tag-heavy strings, placeholders, legal/help text, and glossary-heavy strings. It excludes very large license/copyright boilerplate, defaults to `--chunk-size 2`, caps source length at 1500 characters, and evaluates only by default.
+
+```powershell
+npm run ops:evaluation-regression -- --profile broad --limit 10 --queue --poll --timeout-ms 900000 --interval-ms 5000
+```
+
+Only use this when intentionally testing broad approval behavior:
+
+```powershell
+npm run ops:evaluation-regression -- --profile broad --limit 10 --approve --queue --poll --timeout-ms 900000 --interval-ms 5000
+```
+
+Useful broad controls:
+
+```powershell
+npm run ops:evaluation-regression -- --profile broad --limit 10 --chunk-size 1 --max-source-length 1200 --row-timeout-ms 90000 --queue --poll
+```
+
+## Stress Profile
+
+Use this only to benchmark long/legal/license rows. It is evaluate-only by design and refuses approval mode even if `--approve` is passed.
+
+```powershell
+npm run ops:evaluation-regression -- --profile stress --limit 5 --queue --poll --timeout-ms 900000 --interval-ms 5000
 ```
 
 The script reads `ADMIN_PASSWORD` from `.env` and uses Basic auth for API calls.

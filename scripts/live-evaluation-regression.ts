@@ -1,8 +1,33 @@
 import 'dotenv/config';
+import { sql, type SQL } from 'drizzle-orm';
+import { loadLocalEnvFile } from '../lib/load-local-env';
 
 const DEFAULT_TRANSLATION_IDS = [23881, 23879, 46780, 46762, 23895];
 const ENGLISH_HEAVY_REGRESSION_TRANSLATION_ID = 23881;
 const ENGLISH_HEAVY_REGRESSION_OPTION_KEY = 'SUG-437228';
+const BROAD_PROFILE_MIN_SOURCE_LENGTH = 120;
+const BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 1500;
+const BROAD_PROFILE_DEFAULT_CHUNK_SIZE = 2;
+const BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000;
+const STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 12_000;
+const STRESS_PROFILE_DEFAULT_CHUNK_SIZE = 1;
+const STRESS_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 90_000;
+const BROAD_PROFILE_PATTERNS = [
+  'long_dlc_description',
+  'multiline_or_tags',
+  'placeholder_syntax',
+  'legal_or_help_text',
+  'glossary_locked_terms',
+] as const;
+
+type RegressionProfile = 'core' | 'broad' | 'stress';
+
+type BroadRegressionRow = {
+  translationId: number;
+  pattern: string;
+  sourceLength: number;
+  sourcePreview: string;
+};
 
 type ApiEnvelope<T> = {
   success: boolean;
@@ -37,11 +62,19 @@ type OpsJobDetail = {
 
 type Args = {
   baseUrl: string;
+  profile: RegressionProfile;
   ids: number[];
+  explicitIds: boolean;
+  limit: number;
+  chunkSize: number | null;
+  maxSourceLength: number | null;
+  rowTimeoutMs: number | null;
+  approve: boolean;
   queue: boolean;
   poll: boolean;
   timeoutMs: number;
   intervalMs: number;
+  broadRows: BroadRegressionRow[];
 };
 
 function parseArgs(): Args {
@@ -52,18 +85,66 @@ function parseArgs(): Args {
     return args[index + 1] ?? null;
   };
 
-  const ids = (readValue('--ids') ?? DEFAULT_TRANSLATION_IDS.join(','))
+  const readNumber = (name: string): number | null => {
+    const value = readValue(name);
+    if (value === null) return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const profileValue = readValue('--profile');
+  const profile: RegressionProfile =
+    profileValue === 'stress' ? 'stress' : profileValue === 'broad' ? 'broad' : 'core';
+  const idsValue = readValue('--ids');
+  const ids = (idsValue ?? (profile === 'core' ? DEFAULT_TRANSLATION_IDS.join(',') : ''))
     .split(',')
     .map((value) => Number(value.trim()))
     .filter((value) => Number.isInteger(value) && value > 0);
+  const limit = Math.max(1, Math.min(50, Number(readValue('--limit') ?? 20)));
+  const defaultChunkSize =
+    profile === 'stress'
+      ? STRESS_PROFILE_DEFAULT_CHUNK_SIZE
+      : profile === 'broad'
+        ? BROAD_PROFILE_DEFAULT_CHUNK_SIZE
+        : null;
+  const defaultMaxSourceLength =
+    profile === 'stress'
+      ? STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
+      : profile === 'broad'
+        ? BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
+        : null;
+  const defaultRowTimeoutMs =
+    profile === 'stress'
+      ? STRESS_PROFILE_DEFAULT_ROW_TIMEOUT_MS
+      : profile === 'broad'
+        ? BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS
+        : null;
+  const requestedChunkSize = readNumber('--chunk-size');
+  const requestedMaxSourceLength = readNumber('--max-source-length');
+  const requestedRowTimeoutMs = readNumber('--row-timeout-ms');
+  const approveRequested = args.includes('--approve');
 
   return {
     baseUrl: (readValue('--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
-    ids: ids.length > 0 ? ids : DEFAULT_TRANSLATION_IDS,
+    profile,
+    ids: ids.length > 0 ? ids : profile === 'core' ? DEFAULT_TRANSLATION_IDS : [],
+    explicitIds: idsValue !== null,
+    limit,
+    chunkSize: requestedChunkSize === null
+      ? defaultChunkSize
+      : Math.max(1, Math.min(100, Math.floor(requestedChunkSize))),
+    maxSourceLength: requestedMaxSourceLength === null
+      ? defaultMaxSourceLength
+      : Math.max(BROAD_PROFILE_MIN_SOURCE_LENGTH, Math.floor(requestedMaxSourceLength)),
+    rowTimeoutMs: requestedRowTimeoutMs === null
+      ? defaultRowTimeoutMs
+      : Math.max(10_000, Math.min(10 * 60_000, Math.floor(requestedRowTimeoutMs))),
+    approve: profile === 'stress' ? false : approveRequested || profile === 'core',
     queue: args.includes('--queue'),
     poll: args.includes('--poll'),
     timeoutMs: Number(readValue('--timeout-ms') ?? 15 * 60 * 1000),
     intervalMs: Number(readValue('--interval-ms') ?? 5000),
+    broadRows: [],
   };
 }
 
@@ -102,10 +183,220 @@ async function queueEvaluation(args: Args) {
     method: 'POST',
     body: JSON.stringify({
       translationIds: args.ids,
-      autoApprove: true,
-      forceApprove: true,
+      autoApprove: args.approve,
+      forceApprove: args.approve,
+      ...(args.chunkSize ? { chunkSize: args.chunkSize } : {}),
+      ...(args.rowTimeoutMs ? { rowTimeoutMs: args.rowTimeoutMs } : {}),
     }),
   });
+}
+
+function chunkArray<T>(items: T[], chunkSize: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += chunkSize) {
+    chunks.push(items.slice(index, index + chunkSize));
+  }
+  return chunks;
+}
+
+async function queueEvaluationInScriptChunks(args: Args) {
+  if (!args.chunkSize || args.chunkSize >= args.ids.length) {
+    return queueEvaluation(args);
+  }
+
+  const chunks = chunkArray(args.ids, args.chunkSize);
+  const totals = {
+    requestedCount: 0,
+    eligibleCount: 0,
+    queuedCount: 0,
+    skippedCount: 0,
+    chunkCount: 0,
+  };
+
+  for (const chunk of chunks) {
+    const queued = await queueEvaluation({ ...args, ids: chunk });
+    totals.requestedCount += queued.requestedCount;
+    totals.eligibleCount += queued.eligibleCount;
+    totals.queuedCount += queued.queuedCount;
+    totals.skippedCount += queued.skippedCount;
+    totals.chunkCount += queued.chunkCount;
+  }
+
+  return totals;
+}
+
+type DbExecute = {
+  execute: (query: SQL) => Promise<unknown>;
+};
+
+function normalizeBroadRows(rows: unknown): BroadRegressionRow[] {
+  return Array.isArray(rows)
+    ? rows.flatMap((row) => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return [];
+        const record = row as Record<string, unknown>;
+        const translationId = Number(record.translation_id ?? record.translationId);
+        const sourceLength = Number(record.source_length ?? record.sourceLength);
+        const pattern = typeof record.pattern === 'string' ? record.pattern : 'unknown';
+        const sourcePreview = typeof record.source_preview === 'string'
+          ? record.source_preview
+          : typeof record.sourcePreview === 'string'
+            ? record.sourcePreview
+            : '';
+        if (!Number.isInteger(translationId) || translationId <= 0) return [];
+        return [{
+          translationId,
+          pattern,
+          sourceLength: Number.isFinite(sourceLength) ? sourceLength : 0,
+          sourcePreview,
+        }];
+      })
+    : [];
+}
+
+async function queryBroadPatternRows(
+  db: DbExecute,
+  pattern: string,
+  condition: SQL,
+  limit: number,
+  options: {
+    maxSourceLength: number;
+    excludeBoilerplate: boolean;
+  }
+): Promise<BroadRegressionRow[]> {
+  const rows = await db.execute(sql`
+    select
+      id as translation_id,
+      ${pattern}::text as pattern,
+      length(english_text)::int as source_length,
+      left(regexp_replace(english_text, '\\s+', ' ', 'g'), 180) as source_preview
+    from translations
+    where target_locale = 'Vietnamese'
+      and status <> 'approved'
+      and length(trim(english_text)) > 0
+      and length(english_text) between ${BROAD_PROFILE_MIN_SOURCE_LENGTH} and ${options.maxSourceLength}
+      and (${options.excludeBoilerplate
+        ? sql`not (english_text ilike any(array[
+        '%license agreement%',
+        '%redistribution and use%',
+        '%copyright%',
+        '%for use of openSSL%',
+        '%for use of python%'
+      ]))`
+        : sql`true`})
+      and (
+        jsonb_array_length(coalesce(candidates, '[]'::jsonb)) > 0
+        or nullif(trim(coalesce(ai_suggestion, '')), '') is not null
+        or nullif(trim(coalesce(vietnamese_text, '')), '') is not null
+      )
+      and (${condition})
+    order by length(english_text) desc, updated_at desc, id desc
+    limit ${limit}
+  `);
+  return normalizeBroadRows(rows);
+}
+
+async function selectProfileRegressionRows(
+  profile: Exclude<RegressionProfile, 'core'>,
+  limit: number,
+  maxSourceLength: number
+): Promise<BroadRegressionRow[]> {
+  loadLocalEnvFile();
+  const { db } = await import('../db');
+  const perPatternLimit = Math.max(3, Math.ceil(limit / BROAD_PROFILE_PATTERNS.length) + 2);
+  const excludeBoilerplate = profile === 'broad';
+  const queryOptions = { maxSourceLength, excludeBoilerplate };
+  if (profile === 'stress') {
+    const stressGroups = await Promise.all([
+      queryBroadPatternRows(
+        db,
+        'stress_legal_license',
+        sql`length(english_text) >= 1500 or english_text ilike any(array['%license%', '%copyright%', '%redistribution and use%', '%terms of service%', '%privacy%'])`,
+        perPatternLimit,
+        queryOptions
+      ),
+      queryBroadPatternRows(
+        db,
+        'stress_long_dlc',
+        sql`length(english_text) >= 1500 and coalesce(dlc_tag, source_scope_key, '') <> ''`,
+        perPatternLimit,
+        queryOptions
+      ),
+    ]);
+    const selected: BroadRegressionRow[] = [];
+    const seen = new Set<number>();
+    for (const row of stressGroups.flat()) {
+      if (seen.has(row.translationId)) continue;
+      seen.add(row.translationId);
+      selected.push(row);
+      if (selected.length >= limit) return selected;
+    }
+    return selected;
+  }
+
+  const groups = await Promise.all([
+    queryBroadPatternRows(
+      db,
+      'long_dlc_description',
+      sql`length(english_text) >= 220 and coalesce(dlc_tag, source_scope_key, '') <> ''`,
+      perPatternLimit,
+      queryOptions
+    ),
+    queryBroadPatternRows(
+      db,
+      'multiline_or_tags',
+      sql`english_text like '%' || chr(10) || '%' or english_text ~ '<[^>]+>'`,
+      perPatternLimit,
+      queryOptions
+    ),
+    queryBroadPatternRows(
+      db,
+      'placeholder_syntax',
+      sql`english_text ~ '\\{[0-9][^}]*\\}'`,
+      perPatternLimit,
+      queryOptions
+    ),
+    queryBroadPatternRows(
+      db,
+      'legal_or_help_text',
+      sql`english_text ilike any(array['%legal%', '%privacy%', '%user agreement%', '%terms of service%', '%help%', '%tutorial%'])`,
+      perPatternLimit,
+      queryOptions
+    ),
+    queryBroadPatternRows(
+      db,
+      'glossary_locked_terms',
+      sql`english_text ilike any(array['%Sims%', '%WooHoo%', '%CAS%', '%Build Mode%', '%Live Mode%', '%Aspiration%', '%Lifestyle%'])`,
+      perPatternLimit,
+      queryOptions
+    ),
+  ]);
+
+  const selected: BroadRegressionRow[] = [];
+  const seen = new Set<number>();
+  for (const row of groups.flat()) {
+    if (seen.has(row.translationId)) continue;
+    seen.add(row.translationId);
+    selected.push(row);
+    if (selected.length >= limit) return selected;
+  }
+
+  if (selected.length < limit) {
+    const fallback = await queryBroadPatternRows(
+      db,
+      'long_fallback',
+      sql`length(english_text) >= ${BROAD_PROFILE_MIN_SOURCE_LENGTH}`,
+      limit * 2,
+      queryOptions
+    );
+    for (const row of fallback) {
+      if (seen.has(row.translationId)) continue;
+      seen.add(row.translationId);
+      selected.push(row);
+      if (selected.length >= limit) break;
+    }
+  }
+
+  return selected;
 }
 
 async function listEvaluationJobs(args: Args): Promise<OpsJobRow[]> {
@@ -251,20 +542,64 @@ function assertAllTargetsReported(args: Args, details: OpsJobDetail[]): void {
   }
 }
 
+function assertAllTargetsScored(args: Args, details: OpsJobDetail[]): void {
+  const missing = args.ids.filter((translationId) =>
+    details.every((detail) => getDetailScoresForTranslation(detail, translationId).length === 0)
+  );
+  if (missing.length > 0) {
+    throw new Error(`Evaluation regression did not record scores for: ${missing.join(', ')}`);
+  }
+}
+
 async function main() {
-  const args = parseArgs();
+  const parsedArgs = parseArgs();
+  const broadRows =
+    parsedArgs.profile !== 'core' && !parsedArgs.explicitIds
+      ? await selectProfileRegressionRows(
+          parsedArgs.profile,
+          parsedArgs.limit,
+          parsedArgs.maxSourceLength ?? (
+            parsedArgs.profile === 'stress'
+              ? STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
+              : BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
+          )
+        )
+      : [];
+  const args = {
+    ...parsedArgs,
+    ids: broadRows.length > 0 ? broadRows.map((row) => row.translationId) : parsedArgs.ids,
+    broadRows,
+  };
+
+  if (args.ids.length === 0) {
+    throw new Error('No translation IDs were selected for evaluation regression.');
+  }
+
+  console.log(`Live evaluation regression profile: ${args.profile}`);
   console.log(`Live evaluation regression target: ${args.ids.join(', ')}`);
+  console.log(`Mode: ${args.approve ? 'Evaluate + Approve' : 'Evaluate only'}`);
   console.log(`Base URL: ${args.baseUrl}`);
+  console.log(`Chunk size: ${args.chunkSize ?? 'server default'}`);
+  console.log(`Max source length: ${args.maxSourceLength ?? 'none'}`);
+  console.log(`Row timeout: ${args.rowTimeoutMs ? `${args.rowTimeoutMs}ms` : 'server default'}`);
+  if (args.broadRows.length > 0) {
+    console.log(`${args.profile} profile rows:`);
+    for (const row of args.broadRows) {
+      console.log(`- ${row.pattern} #${row.translationId} len=${row.sourceLength}: ${row.sourcePreview}`);
+    }
+  }
 
   if (!args.queue) {
     console.log('Dry report only. No evaluation job was queued.');
-    console.log('Run with --queue --poll to queue Evaluate + Approve and wait for completion.');
+    console.log(args.profile !== 'core' && !args.approve
+      ? `Run with --queue --poll to queue evaluate-only ${args.profile} regression. Add --approve only when intentionally testing broad approval. Stress refuses approval.`
+      : 'Run with --queue --poll to queue Evaluate + Approve and wait for completion.');
     return;
   }
 
   const queuedAtMs = Date.now();
-  const queued = await queueEvaluation(args);
-  console.log(`Queued Evaluate + Approve: requested=${queued.requestedCount}, eligible=${queued.eligibleCount}, queued=${queued.queuedCount}, skipped=${queued.skippedCount}, chunks=${queued.chunkCount}`);
+  const queued = await queueEvaluationInScriptChunks(args);
+  console.log(`Queued ${args.approve ? 'Evaluate + Approve' : 'Evaluate only'}: requested=${queued.requestedCount}, eligible=${queued.eligibleCount}, queued=${queued.queuedCount}, skipped=${queued.skippedCount}, chunks=${queued.chunkCount}`);
   if (!args.poll) {
     console.log('Queue submitted. Re-run with --poll to wait and print per-row results.');
     return;
@@ -282,7 +617,8 @@ async function main() {
     for (const translationId of args.ids) {
       const scores = getDetailScoresForTranslation(detail, translationId);
       if (scores.length === 0) continue;
-      console.log(`translation ${translationId}: ${topScores(scores).map(formatScore).join(' | ')}`);
+      const broadMeta = args.broadRows.find((row) => row.translationId === translationId);
+      console.log(`translation ${translationId}${broadMeta ? ` [${broadMeta.pattern}]` : ''}: ${topScores(scores).map(formatScore).join(' | ')}`);
       const regression = scores.find((score) => score.optionKey === ENGLISH_HEAVY_REGRESSION_OPTION_KEY);
       if (regression) {
         console.log(`translation ${translationId} regression option: ${formatScore(regression)}`);
@@ -291,7 +627,11 @@ async function main() {
   }
 
   assertEnglishHeavyRegressionBlocked(details);
-  assertAllTargetsReported(args, details);
+  if (args.approve) {
+    assertAllTargetsReported(args, details);
+  } else {
+    assertAllTargetsScored(args, details);
+  }
   const failedCount = details.reduce((sum, detail) => sum + readReturnNumber(detail, 'failedCount'), 0);
   if (failedCount > 0) {
     throw new Error(`Evaluation regression completed with failed row count ${failedCount}.`);

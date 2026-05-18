@@ -19,6 +19,7 @@ export interface EvaluationJobData {
   autoApprove?: boolean;
   forceApprove?: boolean;
   forceReevaluateApproved?: boolean;
+  rowTimeoutMs?: number;
   taskKind?: 'evaluation';
 }
 
@@ -53,6 +54,7 @@ export interface WorkspaceBulkAiJobData {
   chunkSize: number;
   autoApprove?: boolean;
   forceApprove?: boolean;
+  rowTimeoutMs?: number;
 }
 
 export interface WorkspaceAiGenerationJobData {

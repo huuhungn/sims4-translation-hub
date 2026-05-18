@@ -79,6 +79,7 @@ import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
+import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 
 
 
@@ -1433,6 +1434,16 @@ function buildResolvedFocusScopedHref(
   return query ? `${pathname}?${query}` : pathname;
 }
 
+function hasWorkspaceFocusTarget(searchParamsValue: string): boolean {
+  const params = new URLSearchParams(searchParamsValue);
+  return (
+    params.has('focusTranslationId') ||
+    params.has('translationId') ||
+    params.has('focusInstanceId') ||
+    params.has('instanceId')
+  );
+}
+
 async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   const rawBody = await response.text();
@@ -1465,9 +1476,12 @@ function WorkspacePageContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const searchParamsKey = searchParams.toString();
+  const openingWorkspaceFocus = useMemo(() => hasWorkspaceFocusTarget(searchParamsKey), [searchParamsKey]);
   const [listRefreshToken, setListRefreshToken] = useState(0);
   const [detailRefreshToken, setDetailRefreshToken] = useState(0);
   const [suggestionsRefreshToken, setSuggestionsRefreshToken] = useState(0);
+  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItemHook | null>(null);
+  const [highlightedExternalRowId, setHighlightedExternalRowId] = useState<string | null>(null);
   const {
     optionsLoading,
     optionsError,
@@ -1530,6 +1544,8 @@ function WorkspacePageContent() {
     search: deferredSearchQuery,
     refreshToken: listRefreshToken,
     limit: WORKSPACE_DEFAULT_PAGE_SIZE,
+    suspend: openingWorkspaceFocus,
+    deferCounts: openingWorkspaceFocus || focusedExternalItem !== null,
   });
   const initialListLoading = listLoading && items.length === 0 && !hasLoadedList;
   const workspaceRefreshing = listRefetching || (listLoading && hasLoadedList);
@@ -1596,7 +1612,6 @@ function WorkspacePageContent() {
     processingIds,
     preserveMissingSelectedId: true,
   });
-  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItemHook | null>(null);
   const {
     detail,
     detailLoading,
@@ -1885,6 +1900,7 @@ function WorkspacePageContent() {
         setSelectedIds([]);
         setAllWorkspaceSelected(false);
         setSelectedId(payload.data.rowId);
+        setHighlightedExternalRowId(payload.data.rowId);
         setSuccessMessage(`Opened ${payload.data.item.instanceId} from AI Tasks.`);
         router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, payload.data.item), { scroll: false });
       } catch (error) {
@@ -1892,6 +1908,7 @@ function WorkspacePageContent() {
         if (!cancelled) {
           setFocusedExternalItem(null);
           setErrorMessage(error instanceof Error ? error.message : 'Failed to resolve Workspace focus target.');
+          router.replace(buildWorkspaceScopedHref(pathname, searchParamsKey), { scroll: false });
         }
       }
     };
@@ -1970,6 +1987,14 @@ function WorkspacePageContent() {
     [items, pinnedFocusedItem]
   );
   const processingIdSet = useMemo(() => new Set(processingIds), [processingIds]);
+  useEffect(() => {
+    if (!highlightedExternalRowId) return;
+    const timeout = window.setTimeout(() => {
+      setHighlightedExternalRowId((current) => (current === highlightedExternalRowId ? null : current));
+    }, 7000);
+    return () => window.clearTimeout(timeout);
+  }, [highlightedExternalRowId]);
+
   const selectableVisibleItemIds = useMemo(
     () => items.filter((item) => !processingIdSet.has(item.id)).map((item) => item.id),
     [items, processingIdSet]
@@ -4708,12 +4733,13 @@ function WorkspacePageContent() {
     ? null
     : suggestions.find((suggestion) => suggestion.id === editingSuggestionId) ?? null;
   const editingOptionIsApproved = isWorkspaceOptionApproved(detail, editingOption);
-  const activeErrorMessage = errorMessage ?? optionsError ?? listError;
+  const listErrorForDisplay = focusedExternalItem ? null : listError;
+  const activeErrorMessage = errorMessage ?? optionsError ?? listErrorForDisplay;
   const showBulkBar = selectedCount > 0;
   const baseWorkspaceScreenState = useWorkspaceScreenState({
     optionsLoading,
     optionsError,
-    listError,
+    listError: listErrorForDisplay,
     isEmptyModScope,
     selectedProjectId,
     selectedFileId,
@@ -4726,7 +4752,10 @@ function WorkspacePageContent() {
     focusedExternalItem &&
     (baseWorkspaceScreenState === 'empty_filtered' ||
       baseWorkspaceScreenState === 'empty_unsynced' ||
-      baseWorkspaceScreenState === 'empty_truly_empty')
+      baseWorkspaceScreenState === 'empty_truly_empty' ||
+      baseWorkspaceScreenState === 'error' ||
+      baseWorkspaceScreenState === 'loading' ||
+      baseWorkspaceScreenState === 'scope_unresolved')
       ? 'ready'
       : baseWorkspaceScreenState;
   const showWorkspaceEmpty =
@@ -4802,6 +4831,7 @@ function WorkspacePageContent() {
             isActive={selectedId === item.id}
             isSelected={selectedIdSet.has(item.id)}
             isProcessing={rowIsProcessing}
+            isExternalFocusHighlighted={highlightedExternalRowId === item.id}
             aiQueueState={getWorkspaceRowQueueState(rowQueueItem)}
             aiTaskKind={rowQueueItem?.taskKind}
             aiQueueError={rowQueueItem?.errorMessage}
@@ -4823,6 +4853,7 @@ function WorkspacePageContent() {
       queueItemsByTranslationId,
       selectedId,
       selectedIdSet,
+      highlightedExternalRowId,
     ]
   );
   const sourceDiff = useMemo(() => {

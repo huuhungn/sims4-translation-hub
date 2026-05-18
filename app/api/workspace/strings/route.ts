@@ -45,6 +45,7 @@ const searchSchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(1000).optional(),
   pageSize: z.coerce.number().int().min(1).max(1000).optional(),
+  deferCounts: z.enum(['1', 'true']).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -62,6 +63,7 @@ export async function GET(request: NextRequest) {
       page: request.nextUrl.searchParams.get('page') || undefined,
       limit: request.nextUrl.searchParams.get('limit') || undefined,
       pageSize: request.nextUrl.searchParams.get('pageSize') || undefined,
+      deferCounts: request.nextUrl.searchParams.get('deferCounts') || undefined,
     });
 
     const result = await listWorkspaceStrings({
@@ -79,6 +81,7 @@ export async function GET(request: NextRequest) {
       cursor: parsed.cursor,
       page: parsed.page,
       limit: parsed.limit ?? parsed.pageSize,
+      deferCounts: parsed.deferCounts !== undefined,
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {

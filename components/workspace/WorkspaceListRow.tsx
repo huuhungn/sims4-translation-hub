@@ -71,6 +71,7 @@ type WorkspaceListRowProps = {
   aiQueueError?: string | null;
   hasSuggestions: boolean;
   isUnsaved: boolean;
+  isExternalFocusHighlighted?: boolean;
   onRowSelect: (event: React.MouseEvent<HTMLElement>, id: string, index: number) => void;
   onRowToggleSelect: (id: string, index: number) => void;
   onCopyInstanceId: (instanceId: string) => void;
@@ -88,6 +89,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     aiQueueError,
     hasSuggestions,
     isUnsaved,
+    isExternalFocusHighlighted = false,
     onRowSelect,
     onRowToggleSelect,
     onCopyInstanceId,
@@ -125,6 +127,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
           isActive
             ? 'border-blue-400/60 bg-blue-500/16 shadow-xl shadow-blue-500/15 ring-1 ring-blue-400/35'
             : 'border-border bg-card hover:border-border hover:bg-secondary',
+          isExternalFocusHighlighted && 'border-emerald-400/70 bg-emerald-500/12 shadow-xl shadow-emerald-500/20 ring-2 ring-emerald-400/45',
           isQueueBusy && 'opacity-85',
           isFailed && 'border-rose-500/35'
         )}
@@ -138,11 +141,17 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
         <span
           className={cn(
             'pointer-events-none absolute inset-y-1 left-0 z-10 w-1 rounded-r-full transition-all duration-200',
-            isActive ? 'bg-blue-300/90' : accentClassName
+            isExternalFocusHighlighted ? 'bg-emerald-300/95' : isActive ? 'bg-blue-300/90' : accentClassName
           )}
         />
 
-        {isQueueBusy ? (
+        {isExternalFocusHighlighted ? (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 overflow-hidden bg-emerald-200/40">
+            <div className="h-full bg-gradient-to-r from-emerald-300 via-sky-300 to-emerald-300" />
+          </div>
+        ) : null}
+
+        {isQueueBusy && !isExternalFocusHighlighted ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 overflow-hidden bg-white/5">
             <div className="h-full bg-gradient-to-r from-fuchsia-400 via-sky-400 to-emerald-400 opacity-80" />
           </div>

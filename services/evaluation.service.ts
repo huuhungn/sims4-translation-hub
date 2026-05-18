@@ -1413,6 +1413,16 @@ function buildLatencyDeferredWorkspaceDraft(optionKey: string): LlmEvaluationDra
   };
 }
 
+function buildManualReviewDeferredWorkspaceDraft(optionKey: string, reason: string): LlmEvaluationDraft {
+  return {
+    score: 1,
+    rubric: normalizeRubric(null, 1),
+    reasoning:
+      `Workspace option ${optionKey} was not sent to the LLM because ${reason}. ` +
+      'Manual re-evaluation is required.',
+  };
+}
+
 function getWorkspaceOptionLlmPriority(
   option: Pick<WorkspaceOptionDto, 'sourceLabel' | 'kind'>,
   safety: EvaluationSafetyCheck | undefined
@@ -1886,6 +1896,10 @@ export async function evaluateWorkspaceOptionsBatch(
     sourceCircuitBreaker?: RagSourceCircuitBreaker;
     ragBudgetProfile?: RagRetrievalBudgetProfile;
     useForceApprovalSafetyFallback?: boolean;
+    llmTimeoutMs?: number;
+    retryLlmTimeoutMs?: number;
+    maxLlmOptions?: number;
+    forceManualReviewReason?: string;
   } = {}
 ): Promise<WorkspaceOptionBatchEvaluation[]> {
   const evaluationStartedAt = Date.now();
@@ -1924,10 +1938,14 @@ export async function evaluateWorkspaceOptionsBatch(
     return true;
   });
   const promptMode = getEvaluationPromptMode(translation.englishText);
-  const llmOptionLimit =
+  const forceManualReviewReason = runtime.forceManualReviewReason?.trim() || null;
+  const profileLlmOptionLimit =
     promptMode === 'long_compact'
       ? EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT
       : EVALUATION_DEFAULT_LLM_OPTION_LIMIT;
+  const llmOptionLimit = forceManualReviewReason
+    ? 0
+    : Math.max(0, Math.min(profileLlmOptionLimit, runtime.maxLlmOptions ?? profileLlmOptionLimit));
   const prioritizedLlmOptions = candidateLlmOptions
     .map((option, index) => ({
       option,
@@ -1949,17 +1967,19 @@ export async function evaluateWorkspaceOptionsBatch(
   let retryMs = 0;
   let llmAttemptCount = 0;
   let missingLlmOptionCount = 0;
-  let llmFallbackReason: string | null = null;
+  let llmFallbackReason: string | null = forceManualReviewReason;
 
   if (llmOptions.length > 0) {
+    const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs();
+    const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs();
     const llm = await getChatModel({
-      timeoutMs: getAiJobLlmTimeoutMs(),
+      timeoutMs: batchLlmTimeoutMs,
       maxRetries: 0,
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
     });
     const retryLlm = await getChatModel({
-      timeoutMs: getEvaluationWorkspaceRetryLlmTimeoutMs(),
+      timeoutMs: retryLlmTimeoutMs,
       maxRetries: 0,
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT,
@@ -2112,9 +2132,7 @@ Rules:
           },
           {
             label: `Batch option scoring for translation ${translation.id}`,
-            timeoutMs: options.retry
-              ? getEvaluationWorkspaceRetryLlmTimeoutMs()
-              : getEvaluationWorkspaceBatchLlmTimeoutMs(),
+            timeoutMs: options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs,
             onQueueWaitStart: async () => {
               queueWaitStartedAt = Date.now();
               await runtime.onLlmQueueWaitStart?.();
@@ -2201,6 +2219,8 @@ Rules:
           `workspace option(s) omitted by LLM: ${missingLlmOptions.map((option) => option.optionKey).join(', ')}`
       );
     }
+  } else if (forceManualReviewReason && deferredLlmOptionKeys.length > 0) {
+    missingLlmOptionCount = deferredLlmOptionKeys.length;
   }
 
   const evaluationMetadata = buildEvaluationMetadata({
@@ -2241,7 +2261,9 @@ Rules:
     const missingLlmDraft = !parsedScore && !deterministicDraft
       ? (
           deferredLlmOptionKeySet.has(option.optionKey)
-            ? buildLatencyDeferredWorkspaceDraft(option.optionKey)
+            ? forceManualReviewReason
+              ? buildManualReviewDeferredWorkspaceDraft(option.optionKey, forceManualReviewReason)
+              : buildLatencyDeferredWorkspaceDraft(option.optionKey)
             : buildMissingLlmWorkspaceDraft(option.optionKey)
         )
       : null;

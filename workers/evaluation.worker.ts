@@ -29,18 +29,65 @@ import {
 } from '@/lib/job-cancellation';
 import {
   createRagSourceCircuitBreaker,
+  type RagRetrievalBudgetProfile,
   type RagSourceCircuitBreaker,
   type RagSourceCircuitSnapshot,
 } from '@/services/rag-retrieval.service';
+import { decodeSimsText } from '@/lib/textUtils';
 
 const evaluationWorkerConcurrency = Math.max(1, env.EVALUATION_CONCURRENCY);
 const EVALUATION_RAG_CIRCUIT_THRESHOLDS = {
   dictionary_vector_lexical: 1,
   cross_encoder_rerank: 1,
 } as const;
+const LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 1_800;
+const ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 1_200;
 
 function createEvaluationRagSourceCircuitBreaker(): RagSourceCircuitBreaker {
   return createRagSourceCircuitBreaker({ thresholds: EVALUATION_RAG_CIRCUIT_THRESHOLDS });
+}
+
+function asPositiveRowTimeout(value: unknown): number | null {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 10_000) return null;
+  return Math.min(10 * 60_000, Math.floor(parsed));
+}
+
+function getRowLlmTimeouts(rowTimeoutMs: number | null): { batch: number; retry: number } {
+  if (!rowTimeoutMs) {
+    return {
+      batch: getEvaluationWorkspaceBatchLlmTimeoutMs(),
+      retry: Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), 45_000),
+    };
+  }
+
+  return {
+    batch: Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), Math.max(10_000, Math.floor(rowTimeoutMs * 0.35))),
+    retry: Math.min(45_000, Math.max(5_000, Math.floor(rowTimeoutMs * 0.15))),
+  };
+}
+
+function getRowRagBudgetProfile(rowTimeoutMs: number | null): RagRetrievalBudgetProfile {
+  if (!rowTimeoutMs) return EVALUATION_RAG_BUDGET_PROFILE;
+  return {
+    label: 'evaluation_row_deadline',
+    criticalSourceTimeoutMs: Math.min(5_000, Math.max(2_000, Math.floor(rowTimeoutMs * 0.08))),
+    optionalSourceTimeoutMs: Math.min(1_500, Math.max(750, Math.floor(rowTimeoutMs * 0.025))),
+    dictionaryVectorTimeoutMs: Math.min(1_500, Math.max(750, Math.floor(rowTimeoutMs * 0.025))),
+    rerankTimeoutMs: Math.min(1_000, Math.max(500, Math.floor(rowTimeoutMs * 0.015))),
+    gameKnowledgeTimeoutMs: Math.min(1_500, Math.max(750, Math.floor(rowTimeoutMs * 0.025))),
+  };
+}
+
+function getManualReviewReasonForSource(englishText: string, rowTimeoutMs: number | null): string | null {
+  const sourceLength = decodeSimsText(englishText).trim().length;
+  if (sourceLength >= LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH) {
+    return `long_source_manual_review: source length ${sourceLength} exceeds the live regression LLM budget`;
+  }
+  if (rowTimeoutMs && sourceLength >= ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH && rowTimeoutMs <= 90_000) {
+    return `row_timeout: source length ${sourceLength} is above the ${rowTimeoutMs}ms row budget`;
+  }
+  return null;
 }
 
 type EvaluationProgress = {
@@ -51,6 +98,7 @@ type EvaluationProgress = {
   message?: string;
   optionKey?: string;
   expectedTimeoutMs?: number;
+  rowTimeoutMs?: number;
   approvalResults?: EvaluationApprovalResult[];
   approvalSummary?: EvaluationApprovalSummary;
   sourceCircuitSummary?: RagSourceCircuitSnapshot;
@@ -153,6 +201,7 @@ type SingleEvaluationOptions = {
   startedAtMs: number;
   clearCancellationOnFinish: boolean;
   sourceCircuitBreaker: RagSourceCircuitBreaker;
+  rowTimeoutMs: number | null;
   approvalResults?: EvaluationApprovalResult[];
 };
 
@@ -167,6 +216,7 @@ async function processSingleEvaluation(
     const startedAtMs = options.startedAtMs;
     const clearCancellationOnFinish = options.clearCancellationOnFinish;
     const sourceCircuitBreaker = options.sourceCircuitBreaker;
+    const rowTimeoutMs = options.rowTimeoutMs;
     const approvalResults = options.approvalResults;
 
     console.log(`[Worker] Processing evaluation job ${job.id} for translation ${translationId}...`);
@@ -239,10 +289,19 @@ async function processSingleEvaluation(
         });
 
         await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
+        const llmTimeouts = getRowLlmTimeouts(rowTimeoutMs);
+        const forceManualReviewReason = getManualReviewReasonForSource(
+          optionTranslation.englishText,
+          rowTimeoutMs
+        );
         const batchResults = await evaluateWorkspaceOptionsBatch(optionTranslation, evaluableOptions, {
           sourceCircuitBreaker,
-          ragBudgetProfile: EVALUATION_RAG_BUDGET_PROFILE,
+          ragBudgetProfile: getRowRagBudgetProfile(rowTimeoutMs),
           useForceApprovalSafetyFallback: forceApprove,
+          llmTimeoutMs: llmTimeouts.batch,
+          retryLlmTimeoutMs: llmTimeouts.retry,
+          maxLlmOptions: rowTimeoutMs ? 2 : undefined,
+          forceManualReviewReason: forceManualReviewReason ?? undefined,
           onLlmQueueWaitStart: async () => {
             await updateEvaluationProgress(job, startedAtMs, {
               stage: 'waiting_for_ollama_slot',
@@ -250,7 +309,8 @@ async function processSingleEvaluation(
               completed: 0,
               total: evaluableOptions.length,
               message: 'Waiting for local Ollama slot',
-              expectedTimeoutMs: getEvaluationWorkspaceBatchLlmTimeoutMs(),
+              expectedTimeoutMs: llmTimeouts.batch,
+              rowTimeoutMs: rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
             });
           },
@@ -261,7 +321,8 @@ async function processSingleEvaluation(
               completed: 0,
               total: evaluableOptions.length,
               message: `Evaluating ${evaluableOptions.length} options in one AI pass`,
-              expectedTimeoutMs: getEvaluationWorkspaceBatchLlmTimeoutMs(),
+              expectedTimeoutMs: llmTimeouts.batch,
+              rowTimeoutMs: rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
             });
           },
@@ -593,6 +654,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
 
     const autoApprove = job.data.autoApprove ?? true;
     const forceApprove = job.data.forceApprove === true;
+    const rowTimeoutMs = asPositiveRowTimeout(job.data.rowTimeoutMs);
 
     if (translationIds.length === 1) {
       const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
@@ -604,6 +666,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         startedAtMs,
         clearCancellationOnFinish: true,
         sourceCircuitBreaker,
+        rowTimeoutMs,
         approvalResults,
       });
     }
@@ -615,6 +678,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     let completed = 0;
 
     for (const translationId of translationIds) {
+      let stoppedReason: string | null = null;
       await updateEvaluationProgress(job, startedAtMs, {
         stage: 'evaluating_translation_chunk',
         translationId,
@@ -634,18 +698,13 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           startedAtMs,
           clearCancellationOnFinish: false,
           sourceCircuitBreaker,
+          rowTimeoutMs,
           approvalResults,
         });
         results.push(result);
       } catch (error) {
         if (isJobCancellationError(error)) {
-          await updateEvaluationProgress(job, startedAtMs, {
-            stage: 'stopped',
-            translationId,
-            completed,
-            total: translationIds.length,
-            message: error instanceof Error ? error.message : 'Evaluation chunk stopped',
-          });
+          stoppedReason = error instanceof Error ? error.message : 'Evaluation chunk stopped';
           job.discard();
           await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
           throw error;
@@ -663,16 +722,29 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         console.warn(`[Worker] Job ${job.id}: translation ${translationId} failed inside chunk; continuing.`, error);
       } finally {
         completed += 1;
-        await updateEvaluationProgress(job, startedAtMs, {
-          stage: 'evaluating_translation_chunk',
-          translationId,
-          completed,
-          total: translationIds.length,
-          message: `Completed ${completed} of ${translationIds.length} translations`,
-          approvalResults,
-          approvalSummary: summarizeApprovalResults(approvalResults),
-          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
-        });
+        if (stoppedReason) {
+          await updateEvaluationProgress(job, startedAtMs, {
+            stage: 'stopped',
+            translationId,
+            completed,
+            total: translationIds.length,
+            message: `Stopped after ${completed}/${translationIds.length} rows. ${stoppedReason}`,
+            approvalResults,
+            approvalSummary: summarizeApprovalResults(approvalResults),
+            sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          });
+        } else {
+          await updateEvaluationProgress(job, startedAtMs, {
+            stage: 'evaluating_translation_chunk',
+            translationId,
+            completed,
+            total: translationIds.length,
+            message: `Completed ${completed} of ${translationIds.length} translations`,
+            approvalResults,
+            approvalSummary: summarizeApprovalResults(approvalResults),
+            sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          });
+        }
       }
     }
 

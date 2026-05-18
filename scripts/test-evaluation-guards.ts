@@ -1195,12 +1195,28 @@ async function main() {
   assert.match(evaluationServiceSource, /WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT/);
   assert.match(evaluationServiceSource, /shouldUseForceApprovalSafetyFallback/);
   assert.match(evaluationServiceSource, /hasForceApprovalSafetyFallbackCandidate/);
+  assert.match(evaluationServiceSource, /forceManualReviewReason/);
+  assert.match(evaluationServiceSource, /buildManualReviewDeferredWorkspaceDraft/);
+  assert.match(evaluationServiceSource, /llmTimeoutMs/);
   assert.match(evaluationWorkerSource, /useForceApprovalSafetyFallback: forceApprove/);
+  assert.match(evaluationWorkerSource, /rowTimeoutMs/);
+  assert.match(evaluationWorkerSource, /long_source_manual_review/);
+  assert.match(evaluationWorkerSource, /evaluation_row_deadline/);
   assert.match(evaluationWorkerSource, /approvalStatus: 'skipped'/);
   assert.match(evaluationWorkerSource, /failedIds\.push/);
   assert.match(evaluationWorkerSource, /finalizeMs/);
   assert.match(liveEvaluationRegressionSource, /46762/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
+  assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'broad' \| 'stress'/);
+  assert.match(liveEvaluationRegressionSource, /selectProfileRegressionRows/);
+  assert.match(liveEvaluationRegressionSource, /BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 1500/);
+  assert.match(liveEvaluationRegressionSource, /BROAD_PROFILE_DEFAULT_CHUNK_SIZE = 2/);
+  assert.match(liveEvaluationRegressionSource, /STRESS_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
+  assert.match(liveEvaluationRegressionSource, /rowTimeoutMs/);
+  assert.match(liveEvaluationRegressionSource, /license agreement/);
+  assert.match(liveEvaluationRegressionSource, /not \(english_text ilike any/);
+  assert.match(liveEvaluationRegressionSource, /args\.approve \? 'Evaluate \+ Approve' : 'Evaluate only'/);
+  assert.match(liveEvaluationRegressionSource, /assertAllTargetsScored/);
 
   console.log('evaluation guard tests passed');
 }

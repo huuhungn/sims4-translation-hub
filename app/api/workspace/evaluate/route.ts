@@ -54,6 +54,8 @@ const requestSchema = z.object({
   selection: selectionSchema.optional(),
   autoApprove: z.boolean().optional().default(false),
   forceApprove: z.boolean().optional().default(false),
+  chunkSize: z.number().int().min(1).max(100).optional(),
+  rowTimeoutMs: z.number().int().min(10_000).max(10 * 60_000).optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
 });
@@ -107,6 +109,7 @@ export async function POST(request: NextRequest) {
       const queue = getWorkspaceBulkAiQueue();
       const operation = parsed.autoApprove && parsed.forceApprove ? 'evaluate_approve' : 'evaluate';
       const jobId = getWorkspaceBulkAiJobId(operation);
+      const requestedChunkSize = parsed.chunkSize ?? env.EVALUATION_BATCH_SIZE;
       await queue.add(
         'workspace-bulk-ai',
         {
@@ -114,9 +117,10 @@ export async function POST(request: NextRequest) {
           filters: selection.filters as WorkspaceBulkFilterScopeData,
           requestedAt: new Date().toISOString(),
           requestedBy: getEditorId(request),
-          chunkSize: env.EVALUATION_BATCH_SIZE,
+          chunkSize: requestedChunkSize,
           autoApprove: parsed.autoApprove,
           forceApprove: parsed.forceApprove,
+          rowTimeoutMs: parsed.rowTimeoutMs,
         },
         { jobId }
       );
@@ -135,6 +139,8 @@ export async function POST(request: NextRequest) {
           chunkCount: 0,
           autoApprove: parsed.autoApprove,
           forceApprove: parsed.forceApprove,
+          chunkSize: requestedChunkSize,
+          rowTimeoutMs: parsed.rowTimeoutMs ?? null,
         },
       });
     }
@@ -182,7 +188,8 @@ export async function POST(request: NextRequest) {
       queueableIds.push(translation.id);
     }
 
-    const chunks = chunkArray(queueableIds, Math.max(1, env.EVALUATION_BATCH_SIZE));
+    const requestedChunkSize = parsed.chunkSize ?? env.EVALUATION_BATCH_SIZE;
+    const chunks = chunkArray(queueableIds, Math.max(1, requestedChunkSize));
     for (const [index, chunk] of chunks.entries()) {
       await evaluationQueue.add(
         chunk.length === 1 ? 'evaluate' : 'evaluate-chunk',
@@ -191,6 +198,7 @@ export async function POST(request: NextRequest) {
               translationId: chunk[0],
               autoApprove: parsed.autoApprove,
               forceApprove: parsed.forceApprove,
+              rowTimeoutMs: parsed.rowTimeoutMs,
               taskKind: 'evaluation',
             }
           : {
@@ -198,6 +206,7 @@ export async function POST(request: NextRequest) {
               autoApprove: parsed.autoApprove,
               forceApprove: parsed.forceApprove,
               forceReevaluateApproved: parsed.forceApprove,
+              rowTimeoutMs: parsed.rowTimeoutMs,
               taskKind: 'evaluation',
             },
         { jobId: chunk.length === 1 ? getEvaluationRunJobId(chunk[0]) : getEvaluationChunkJobId(index, chunk) }
@@ -216,6 +225,8 @@ export async function POST(request: NextRequest) {
         chunkCount: chunks.length,
         autoApprove: parsed.autoApprove,
         forceApprove: parsed.forceApprove,
+        chunkSize: requestedChunkSize,
+        rowTimeoutMs: parsed.rowTimeoutMs ?? null,
       },
     });
   } catch (error) {

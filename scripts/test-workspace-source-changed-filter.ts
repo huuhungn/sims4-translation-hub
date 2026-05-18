@@ -4,9 +4,19 @@ import { readFileSync } from 'node:fs';
 const workspaceServiceSource = readFileSync('services/workspace.service.ts', 'utf8');
 const workspacePageSource = readFileSync('app/workspace/page.tsx', 'utf8');
 
-const dictionaryChangedHelper = workspaceServiceSource.match(
-  /function buildDictionarySourceChangedWhere[\s\S]*?\n}\n\nfunction buildDictionarySourceStateWhere/
-)?.[0] ?? '';
+function extractSourceRange(source: string, startMarker: string, endMarker: string) {
+  const start = source.indexOf(startMarker);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.notEqual(start, -1, `Missing source marker: ${startMarker}`);
+  assert.notEqual(end, -1, `Missing source marker: ${endMarker}`);
+  return source.slice(start, end);
+}
+
+const dictionaryChangedHelper = extractSourceRange(
+  workspaceServiceSource,
+  'function buildDictionarySourceChangedWhere',
+  'function buildDictionarySourceStateWhere'
+);
 
 assert.match(dictionaryChangedHelper, /exists \(/);
 assert.match(dictionaryChangedHelper, /from "translations" changed_translation/);
@@ -15,9 +25,11 @@ assert.match(dictionaryChangedHelper, /changed_translation\."source_content_hash
 assert.doesNotMatch(dictionaryChangedHelper, /\$\{translations\.sourceContentHashAtLastEdit\}/);
 assert.doesNotMatch(dictionaryChangedHelper, /\$\{translations\.id\}/);
 
-const dictionaryStateHelper = workspaceServiceSource.match(
-  /function buildDictionarySourceStateWhere[\s\S]*?\n}\n\nfunction buildWorkspaceSourceStateWhere/
-)?.[0] ?? '';
+const dictionaryStateHelper = extractSourceRange(
+  workspaceServiceSource,
+  'function buildDictionarySourceStateWhere',
+  'function buildWorkspaceSourceStateWhere'
+);
 
 assert.match(dictionaryStateHelper, /sourceState === 'changed'[\s\S]*buildDictionarySourceChangedWhere\(scope\)/);
 assert.match(dictionaryStateHelper, /sourceState\.startsWith\('target_'\)[\s\S]*translations\.lastTargetImportState/);
@@ -35,5 +47,7 @@ assert.match(workspacePageSource, /Imported draft/);
 assert.match(workspacePageSource, /AI suggestion/);
 assert.match(workspacePageSource, /Version History/);
 assert.match(workspacePageSource, /Translation Memory/);
+assert.match(workspacePageSource, /const shouldDeferWorkspaceCounts[\s\S]*workspaceKind === 'vanilla'/);
+assert.match(workspacePageSource, /deferCounts: shouldDeferWorkspaceCounts/);
 
 console.log('workspace source changed filter tests passed');

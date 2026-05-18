@@ -188,6 +188,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       observations: Array<{
         sourceKey: string;
         chunkIndex: number;
+        totalChunks: number;
         sourceLabel: string;
         sourceMode: string;
         coverageState: string;
@@ -236,6 +237,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         .select({
           sourceKey: gameKnowledgeSourceObservations.sourceKey,
           chunkIndex: gameKnowledgeSourceObservations.chunkIndex,
+          totalChunks: gameKnowledgeSourceObservations.totalChunks,
           sourceLabel: gameKnowledgeSourceObservations.sourceLabel,
           sourceMode: gameKnowledgeSourceObservations.sourceMode,
           coverageState: gameKnowledgeSourceObservations.coverageState,
@@ -264,6 +266,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         observations: observationRows.map((row) => ({
           sourceKey: row.sourceKey,
           chunkIndex: row.chunkIndex,
+          totalChunks: row.totalChunks,
           sourceLabel: row.sourceLabel,
           sourceMode: row.sourceMode,
           coverageState: row.coverageState,

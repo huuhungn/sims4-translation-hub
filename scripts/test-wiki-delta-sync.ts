@@ -99,9 +99,24 @@ function testContextProviderClassificationAndCleaning() {
     'SimNation has a long history and lore across The Sims universe.',
     '[[Category:Lore]]',
   ].join('\n');
+  const lowValueText = [
+    '==Overview==',
+    'The article keeps useful prose for a gameplay mechanic.',
+    '==Gallery==',
+    'Sims Emotions English.png',
+    '==References==',
+    '<ref>Remove this citation.</ref>',
+    'fr:Emotion',
+    '{| class="wikitable"',
+    '|-',
+    '| table junk',
+    '|}',
+  ].join('\n');
 
   assert.equal(cleanWikitext('#REDIRECT [[Bella Goth]]'), '');
   assert.doesNotMatch(cleanWikitext(simText), /ref|File:|Category:/i);
+  assert.match(cleanWikitext(lowValueText), /useful prose/);
+  assert.doesNotMatch(cleanWikitext(lowValueText), /Sims Emotions English\.png|References|fr:Emotion|table junk/i);
   assert.equal(
     classifyWikiContext({
       title: 'Bella Goth',
@@ -128,6 +143,37 @@ function testContextProviderClassificationAndCleaning() {
       categories: ['Lore'],
     }).contextKind,
     'lore'
+  );
+  assert.equal(
+    classifyWikiContext({
+      title: 'Emotion',
+      rawWikitext: [
+        "Emotions are an important gameplay feature introduced in The Sims 4.",
+        '[[Category:Emotions]]',
+        '[[Category:The Sims 4]]',
+        '[[Category:Simology]]',
+      ].join('\n'),
+      cleanText: 'Emotions are an important gameplay feature introduced in The Sims 4.',
+      categories: ['Emotions', 'The Sims 4', 'Simology'],
+    }).contextKind,
+    'gameplay'
+  );
+  const patchClassification = classifyWikiContext({
+    title: 'The Sims 4/Patch 201',
+    rawWikitext: 'The 201st update for The Sims 4 was released in May 2026. [[Category:Patches and updates for The Sims 4]]',
+    cleanText: 'The 201st update for The Sims 4 was released in May 2026.',
+    categories: ['Patches and updates for The Sims 4'],
+  });
+  assert.equal(patchClassification.contextKind, 'gameplay');
+  assert.ok(patchClassification.contextTags.includes('update'));
+  assert.equal(
+    classifyWikiContext({
+      title: 'Perk (disambiguation)',
+      rawWikitext: 'Perk may refer to multiple gameplay systems.',
+      cleanText: 'Perk may refer to multiple gameplay systems.',
+      categories: [],
+    }).contextKind,
+    'unknown'
   );
   assert.match(
     buildGameKnowledgeEmbeddingText({

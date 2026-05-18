@@ -137,6 +137,24 @@ const SIMS4_TEMPLATE_REGEX = /\{\{(?:Sims\s*4|TS4|The\s+Sims\s+4)[^}]*\}\}/i;
 const SIMS4_CATEGORY_REGEX = /\[\[Category:[^\]]*(?:Sims\s*4|TS4|The\s+Sims\s+4)[^\]]*\]\]/gi;
 const SIMS123_ONLY_REGEX = /\{\{(?:Sims\s*[123]|TS[123]|The\s+Sims\s+[123])\}\}/i;
 const MAX_CHUNK_CHARS = 2000;
+const GAMEPLAY_PRIORITY_TITLE_REGEX =
+  /^(?:emotion|emotions|mood|moods|moodlet|moodlets|simology|need|needs|want|wants|fear|fears|create a sim|happy|sad|angry|bored|focused|flirty|inspired|playful|tense|uncomfortable|embarrassed|dazed|confident|fine)$|\/Patch\s+\d+\b|\bpatch(?:es)?\b|\bupdate(?:s)?\b/i;
+const GAMEPLAY_PRIORITY_CATEGORY_REGEX =
+  /^(?:emotion|emotions|mood|moods|moodlet|moodlets|simology|need|needs|want|wants|fear|fears|game mechanics|patches and updates(?: for .*)?)$/i;
+const WORLD_PRIORITY_CATEGORY_REGEX = /^(?:locations?|streets?|transportation|neighborhoods?|worlds?|secret lots)$/i;
+const OBJECT_PRIORITY_CATEGORY_REGEX = /^(?:objects?.*|.* objects|furniture|collectibles?|build mode|buy mode|food|plants|storage objects|bedroom objects|living room objects)$/i;
+const CHARACTER_PRIORITY_CATEGORY_REGEX = /^(?!(?:The Sims|Objects? )\b).*(?:\bSims\b|characters?|families|households|townies|downtownies|NPCs).*$/i;
+const REFERENCE_PRIORITY_TITLE_REGEX = /(?:\bdisambiguation\b|\(disambiguation\)$|^list of\b)/i;
+const REFERENCE_PRIORITY_CATEGORY_REGEX = /^(?:lists?|disambiguation pages?)$/i;
+const LOW_VALUE_SECTION_TITLES = new Set([
+  'references',
+  'reference',
+  'external links',
+  'gallery',
+  'notes',
+  'sources',
+  'see also',
+]);
 
 const KIND_RULES: Array<{ kind: ContextKind; tags: string[]; patterns: RegExp[] }> = [
   {
@@ -144,12 +162,15 @@ const KIND_RULES: Array<{ kind: ContextKind; tags: string[]; patterns: RegExp[] 
     tags: ['character', 'sim', 'household'],
     patterns: [
       /\bpre-made sim\b/i,
+      /\bis a pre-made\b/i,
+      /\bis a (?:pre-made |playable |deceased |non-playable )?(?:sim|pet|nanny|villager|character)\b/i,
+      /\bdowntownie\b/i,
       /\bnpc\b/i,
       /\btownie\b/i,
       /\bhousehold\b/i,
       /\bfamily\b/i,
       /\bsims? in the sims 4\b/i,
-      /\[\[Category:[^\]]*(?:Sims in|Pre-made Sims|Families|Households|NPCs|Townies)[^\]]*\]\]/i,
+      /\[\[Category:[^\]]*(?:Sims in|Pre-made Sims|Families|Households|NPCs|Townies|Villager characters|Characters|Sims wearing|Sims with)[^\]]*\]\]/i,
       /\{\{(?:Sim|Infobox sim|Simbio)[^}]*\}\}/i,
     ],
   },
@@ -161,7 +182,7 @@ const KIND_RULES: Array<{ kind: ContextKind; tags: string[]; patterns: RegExp[] 
       /\bis a neighborhood\b/i,
       /\bworlds? in the sims 4\b/i,
       /\bneighborhoods? in the sims 4\b/i,
-      /\[\[Category:[^\]]*(?:Worlds|Neighborhoods|Lots|Secret lots)[^\]]*\]\]/i,
+      /\[\[Category:[^\]]*(?:Worlds|Neighborhoods|Secret lots|Locations|Streets|Transportation)[^\]]*\]\]/i,
     ],
   },
   {
@@ -187,9 +208,14 @@ const KIND_RULES: Array<{ kind: ContextKind; tags: string[]; patterns: RegExp[] 
       /\bmoodlet\b/i,
       /\binteraction\b/i,
       /\bgameplay\b/i,
+      /\bgame mechanics?\b/i,
+      /\bsimology\b/i,
+      /\bpatch(?:es)? and updates?\b/i,
+      /\bpet(?:s)?\b/i,
+      /\bwild animals?\b/i,
       /\boccult\b/i,
       /\bholiday\b/i,
-      /\[\[Category:[^\]]*(?:Skills|Careers|Traits|Aspirations|Gameplay|Occults|Interactions)[^\]]*\]\]/i,
+      /\[\[Category:[^\]]*(?:Skills|Careers|Traits|Aspirations|Gameplay|Game mechanics|Simology|Emotions|Patches and updates|Occults|Interactions|Pets|Wild animals)[^\]]*\]\]/i,
     ],
   },
   {
@@ -271,12 +297,31 @@ export function extractCategories(wikitext: string): string[] {
   return [...new Set(categories)];
 }
 
+function stripLowValueSections(raw: string): string {
+  const lines = raw.split(/\r?\n/);
+  const output: string[] = [];
+  let skipping = false;
+
+  for (const line of lines) {
+    const heading = line.match(/^\s*={2,6}\s*(.+?)\s*={2,6}\s*$/);
+    if (heading) {
+      const normalizedHeading = heading[1].trim().toLowerCase();
+      skipping = LOW_VALUE_SECTION_TITLES.has(normalizedHeading);
+      if (skipping) continue;
+    }
+    if (!skipping) output.push(line);
+  }
+
+  return output.join('\n');
+}
+
 export function cleanWikitext(raw: string): string {
   let text = raw;
 
   if (/^#REDIRECT/i.test(text.trim())) return '';
 
   text = text.replace(/<!--[\s\S]*?-->/g, '');
+  text = stripLowValueSections(text);
 
   for (let i = 0; i < 4; i++) {
     text = text.replace(/\{\{[^{}]*\}\}/g, '');
@@ -294,8 +339,12 @@ export function cleanWikitext(raw: string): string {
   text = text.replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, '$1');
   text = text.replace(/\[https?:\/\/[^\]]+\]/g, '');
   text = text.replace(/'{2,5}/g, '');
-  text = text.replace(/^={2,6}\s*(.+?)\s*={2,6}$/gm, '$1');
+  text = text.replace(/^={2,6}\s*(.+?)\s*={2,6}$/gm, '\n\n$1\n\n');
   text = text.replace(/^__[^_\n]+__$/gm, '');
+  text = text.replace(/^\s*(?:ar|bg|ca|cs|da|de|el|es|fi|fr|he|hu|it|ja|ko|nl|no|pl|pt|pt-br|ro|ru|sv|th|tr|uk|vi|zh|zh-hans|zh-hant):[^\n]+$/gim, '');
+  text = text.replace(/^\s*(?:File|Image):[^\n]+$/gim, '');
+  text = text.replace(/^\s*[\w .,'()!+\-]+?\.(?:png|jpe?g|gif|webp|svg)\s*$/gim, '');
+  text = text.replace(/^\s*(?:\|-|\|}|\{\||!.*|\|.*)\s*$/gm, '');
   text = text.replace(/[ \t]+/g, ' ');
   text = text.replace(/\n{3,}/g, '\n\n');
 
@@ -396,6 +445,84 @@ export function classifyWikiContext(input: {
     return {
       contextKind: 'world',
       contextTags: [...tags],
+    };
+  }
+
+  if (
+    REFERENCE_PRIORITY_TITLE_REGEX.test(title) ||
+    input.categories.some((category) => REFERENCE_PRIORITY_CATEGORY_REGEX.test(category))
+  ) {
+    tags.add('reference');
+    if (/^list of\b/i.test(title)) tags.add('list');
+    if (/disambiguation/i.test(title) || /may refer to:/i.test(input.cleanText.slice(0, 500))) {
+      tags.add('disambiguation');
+    }
+    for (const category of input.categories.slice(0, 12)) {
+      const normalized = normalizeTag(category);
+      if (normalized) tags.add(normalized);
+    }
+    return {
+      contextKind: 'unknown',
+      contextTags: [...tags].slice(0, 32),
+    };
+  }
+
+  if (input.categories.some((category) => WORLD_PRIORITY_CATEGORY_REGEX.test(category))) {
+    tags.add('world');
+    tags.add('location');
+    for (const category of input.categories.slice(0, 12)) {
+      const normalized = normalizeTag(category);
+      if (normalized) tags.add(normalized);
+    }
+    return {
+      contextKind: 'world',
+      contextTags: [...tags].slice(0, 32),
+    };
+  }
+
+  if (input.categories.some((category) => OBJECT_PRIORITY_CATEGORY_REGEX.test(category))) {
+    tags.add('object');
+    tags.add('item');
+    for (const category of input.categories.slice(0, 12)) {
+      const normalized = normalizeTag(category);
+      if (normalized) tags.add(normalized);
+    }
+    return {
+      contextKind: 'object',
+      contextTags: [...tags].slice(0, 32),
+    };
+  }
+
+  if (
+    GAMEPLAY_PRIORITY_TITLE_REGEX.test(title) ||
+    input.categories.some((category) => GAMEPLAY_PRIORITY_CATEGORY_REGEX.test(category))
+  ) {
+    tags.add('gameplay');
+    tags.add('mechanic');
+    if (/patch|update/i.test(title) || input.categories.some((category) => /patches and updates/i.test(category))) {
+      tags.add('update');
+      tags.add('patch');
+    }
+    for (const category of input.categories.slice(0, 12)) {
+      const normalized = normalizeTag(category);
+      if (normalized) tags.add(normalized);
+    }
+    return {
+      contextKind: 'gameplay',
+      contextTags: [...tags].slice(0, 32),
+    };
+  }
+
+  if (input.categories.some((category) => CHARACTER_PRIORITY_CATEGORY_REGEX.test(category))) {
+    tags.add('character');
+    tags.add('sim');
+    for (const category of input.categories.slice(0, 12)) {
+      const normalized = normalizeTag(category);
+      if (normalized) tags.add(normalized);
+    }
+    return {
+      contextKind: 'character',
+      contextTags: [...tags].slice(0, 32),
     };
   }
 

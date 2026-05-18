@@ -80,6 +80,11 @@ import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestio
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
 import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
+import {
+  buildTranslationReviewAudit,
+  type ReviewGlossaryEntry,
+  type TranslationReviewAudit,
+} from '@/lib/translation-review-audit';
 
 
 
@@ -161,6 +166,7 @@ type WorkspaceDetail = WorkspaceListItem & {
     englishTerm: string;
     vietnameseTerm: string;
     rulesContext: string | null;
+    isLocked?: boolean;
   }>;
   translationMemory: Array<{
     memoryId: number;
@@ -351,6 +357,7 @@ type WorkspaceSuggestion = {
   isRecommended?: boolean;
   rubric?: CandidateScore['rubric'];
   riskFlags?: CandidateScore['riskFlags'];
+  groundingWarnings?: CandidateScore['groundingWarnings'];
   languageStatus?: CandidateScore['languageStatus'];
   formatStatus?: CandidateScore['formatStatus'];
   autoApproveEligible?: boolean;
@@ -369,6 +376,10 @@ type WorkspaceSuggestion = {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ragOnlyMs?: number;
+  llmEvalMs?: number;
   evaluationState?: 'queued' | 'evaluating' | 'failed' | 'completed';
   evaluationError?: string | null;
 };
@@ -647,6 +658,8 @@ function getSuggestionRiskLabel(flag: NonNullable<WorkspaceSuggestion['riskFlags
       return 'Literal mistranslation';
     case 'format_mismatch':
       return 'Format mismatch';
+    case 'grounding_hallucination':
+      return 'Grounding mismatch';
     case 'empty_translation':
       return 'Empty';
     case 'close_tie':
@@ -731,6 +744,146 @@ function formatEvidenceWarning(warning: string): string {
     return `Optional context failed: ${source}.`;
   }
   return warning;
+}
+
+function formatReviewAuditItem(value: string): string {
+  return value.replace(/^(tag|placeholder|token|sims_literal):/, '');
+}
+
+function renderReviewAuditPanel(audit: TranslationReviewAudit | null, title: string) {
+  if (!audit) return null;
+  const protectedIssueCount =
+    audit.protectedSyntax.missing.length +
+    audit.protectedSyntax.unexpected.length +
+    (audit.protectedSyntax.lineBreakMismatch ? 1 : 0);
+  const lockedMissingCount = audit.glossaryAudit.lockedMissing.length;
+  const hasIssues = protectedIssueCount > 0 || lockedMissingCount > 0;
+
+  return (
+    <div
+      className={cn(
+        'mt-3 rounded-xl border px-3 py-2 text-xs leading-5',
+        hasIssues
+          ? 'border-amber-400/35 bg-amber-500/12 text-amber-900'
+          : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-800'
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {hasIssues ? <AlertCircle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+        <span className="font-black uppercase tracking-[0.14em]">{title}</span>
+        <span className="rounded-full border border-current/20 px-2 py-0.5 font-bold">
+          {hasIssues ? `${protectedIssueCount + lockedMissingCount} issue${protectedIssueCount + lockedMissingCount === 1 ? '' : 's'}` : 'Pass'}
+        </span>
+      </div>
+
+      {audit.protectedSyntax.status === 'mismatch' ? (
+        <div className="mt-2 space-y-1">
+          {audit.protectedSyntax.missing.length > 0 ? (
+            <div>
+              <span className="font-bold">Missing syntax:</span>{' '}
+              {audit.protectedSyntax.missing.map(formatReviewAuditItem).join(', ')}
+            </div>
+          ) : null}
+          {audit.protectedSyntax.unexpected.length > 0 ? (
+            <div>
+              <span className="font-bold">Unexpected syntax:</span>{' '}
+              {audit.protectedSyntax.unexpected.map(formatReviewAuditItem).join(', ')}
+            </div>
+          ) : null}
+          {audit.protectedSyntax.lineBreakMismatch ? (
+            <div>
+              <span className="font-bold">Line breaks:</span> source {audit.protectedSyntax.sourceLineBreaks.length}, target {audit.protectedSyntax.targetLineBreaks.length}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {lockedMissingCount > 0 ? (
+        <div className="mt-2">
+          <span className="font-bold">Locked glossary missing:</span>{' '}
+          {audit.glossaryAudit.lockedMissing
+            .map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`)
+            .join('; ')}
+        </div>
+      ) : null}
+
+      {audit.glossaryAudit.referenceMatched.length > 0 ? (
+        <div className="mt-2 text-current/75">
+          <span className="font-bold">Reference terms:</span>{' '}
+          {audit.glossaryAudit.referenceMatched
+            .slice(0, 4)
+            .map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`)
+            .join('; ')}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qualityWarnings: string[]; operationalWarnings: string[] }) {
+  const hasScoreMetadata =
+    suggestion.scoreReasoning ||
+    suggestion.ragEvidenceSummary ||
+    suggestion.autoApproveBlockedReason ||
+    suggestion.groundingWarnings?.length ||
+    splitWarnings.qualityWarnings.length > 0 ||
+    splitWarnings.operationalWarnings.length > 0 ||
+    suggestion.modelName ||
+    suggestion.evaluationVersion ||
+    suggestion.contextCompleteness ||
+    suggestion.contextProfile ||
+    suggestion.llmEvalMs ||
+    suggestion.contextBuildMs ||
+    suggestion.ragOnlyMs;
+
+  if (!hasScoreMetadata) return null;
+
+  return (
+    <details className="mt-3 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+      <summary className="cursor-pointer select-none font-black uppercase tracking-[0.14em] text-foreground">
+        Why this score?
+      </summary>
+      <div className="mt-2 space-y-2">
+        {suggestion.scoreReasoning ? <div>{suggestion.scoreReasoning}</div> : null}
+        {suggestion.ragEvidenceSummary ? (
+          <div>
+            <span className="font-bold">RAG evidence:</span> {suggestion.ragEvidenceSummary}
+          </div>
+        ) : null}
+        {suggestion.autoApproveBlockedReason ? (
+          <div className="text-amber-800">
+            <span className="font-bold">Approval blocker:</span> {suggestion.autoApproveBlockedReason}
+          </div>
+        ) : null}
+        {suggestion.groundingWarnings?.length ? (
+          <div className="text-rose-700">
+            <span className="font-bold">Grounding warnings:</span> {suggestion.groundingWarnings.join('; ')}
+          </div>
+        ) : null}
+        {splitWarnings.qualityWarnings.length > 0 ? (
+          <div className="text-amber-800">
+            <span className="font-bold">Quality warnings:</span>{' '}
+            {splitWarnings.qualityWarnings.map(formatEvidenceWarning).join(' ')}
+          </div>
+        ) : null}
+        {splitWarnings.operationalWarnings.length > 0 ? (
+          <div>
+            <span className="font-bold">Operational warnings:</span>{' '}
+            {splitWarnings.operationalWarnings.map(formatEvidenceWarning).join(' ')}
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+          {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
+          {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}
+          {suggestion.contextCompleteness ? <span>Context: {suggestion.contextCompleteness}</span> : null}
+          {suggestion.contextProfile ? <span>Profile: {suggestion.contextProfile}</span> : null}
+          {typeof suggestion.contextBuildMs === 'number' ? <span>Context {suggestion.contextBuildMs}ms</span> : null}
+          {typeof suggestion.ragOnlyMs === 'number' ? <span>RAG {suggestion.ragOnlyMs}ms</span> : null}
+          {typeof suggestion.llmEvalMs === 'number' ? <span>LLM {suggestion.llmEvalMs}ms</span> : null}
+        </div>
+      </div>
+    </details>
+  );
 }
 
 function getContextCompletenessLabel(value: WorkspaceSuggestion['contextCompleteness']): string | null {
@@ -1133,6 +1286,7 @@ type SourceGlossaryMatch = {
   englishTerm: string;
   vietnameseTerm: string;
   rulesContext: string | null;
+  isLocked?: boolean;
 };
 
 type GlossaryListResponse = {
@@ -1510,6 +1664,8 @@ function WorkspacePageContent() {
     isEmptyModScope,
     scopeKey,
   } = useWorkspaceScope();
+  const shouldDeferWorkspaceCounts =
+    workspaceKind === 'vanilla' || openingWorkspaceFocus || focusedExternalItem !== null;
   const {
     items,
     setItems,
@@ -1545,7 +1701,7 @@ function WorkspacePageContent() {
     refreshToken: listRefreshToken,
     limit: WORKSPACE_DEFAULT_PAGE_SIZE,
     suspend: openingWorkspaceFocus,
-    deferCounts: openingWorkspaceFocus || focusedExternalItem !== null,
+    deferCounts: shouldDeferWorkspaceCounts,
   });
   const initialListLoading = listLoading && items.length === 0 && !hasLoadedList;
   const workspaceRefreshing = listRefetching || (listLoading && hasLoadedList);
@@ -1671,7 +1827,6 @@ function WorkspacePageContent() {
     const loadLockedGlossary = async () => {
       try {
         const params = new URLSearchParams({
-          isLocked: 'true',
           pageSize: '200',
         });
         if (selectedProjectId) {
@@ -1724,6 +1879,7 @@ function WorkspacePageContent() {
           englishTerm,
           vietnameseTerm,
           rulesContext: entry.rulesContext ?? null,
+          isLocked: entry.isLocked !== false,
         });
       }
     }
@@ -1733,10 +1889,63 @@ function WorkspacePageContent() {
     () =>
       activeGlossaryMatches.map((entry) => ({
         ...entry,
-        isLocked: true,
+        isLocked: entry.isLocked !== false,
       })),
     [activeGlossaryMatches]
   );
+  const reviewGlossaryEntries = useMemo<ReviewGlossaryEntry[]>(
+    () => activeGlossaryMatches.map((entry) => ({ ...entry, isLocked: entry.isLocked !== false })),
+    [activeGlossaryMatches]
+  );
+  const approvedReviewAudit = useMemo(
+    () =>
+      detail && (detail.vietnameseText ?? '').trim().length > 0
+        ? buildTranslationReviewAudit({
+            sourceText: detail.sourceText ?? detail.englishText ?? '',
+            targetText: detail.vietnameseText ?? '',
+            glossaryEntries: reviewGlossaryEntries,
+          })
+        : null,
+    [detail, reviewGlossaryEntries]
+  );
+  const draftReviewAudit = useMemo(
+    () =>
+      detail && draftText.trim().length > 0
+        ? buildTranslationReviewAudit({
+            sourceText: detail.sourceText ?? detail.englishText ?? '',
+            targetText: draftText,
+            glossaryEntries: reviewGlossaryEntries,
+          })
+        : null,
+    [detail, draftText, reviewGlossaryEntries]
+  );
+  const suggestionReviewAudits = useMemo(() => {
+    const audits = new Map<string, TranslationReviewAudit>();
+    if (!detail) return audits;
+    const sourceText = detail.sourceText ?? detail.englishText ?? '';
+    for (const suggestion of displaySuggestions) {
+      audits.set(
+        getWorkspaceOptionKey(suggestion),
+        buildTranslationReviewAudit({
+          sourceText,
+          targetText: suggestion.suggestedText ?? '',
+          glossaryEntries: reviewGlossaryEntries,
+        })
+      );
+    }
+    return audits;
+  }, [detail, displaySuggestions, reviewGlossaryEntries]);
+  const reviewIssueSummary = useMemo(() => {
+    const audits = [...suggestionReviewAudits.values()];
+    const formatIssues = audits.filter((audit) => audit.protectedSyntax.status === 'mismatch').length;
+    const glossaryIssues = audits.filter((audit) => audit.glossaryAudit.lockedMissing.length > 0).length;
+    const ragWarnings = displaySuggestions.filter((suggestion) => {
+      const splitWarnings = splitSuggestionEvidenceWarnings(suggestion);
+      return Boolean(suggestion.ragEvidenceSummary) || splitWarnings.qualityWarnings.length > 0 || splitWarnings.operationalWarnings.length > 0;
+    }).length;
+    const safeRecommended = displaySuggestions.filter(isSafeRecommendedWorkspaceOption).length;
+    return { formatIssues, glossaryIssues, ragWarnings, safeRecommended };
+  }, [displaySuggestions, suggestionReviewAudits]);
   const glossarySuggestionsError = semanticContextError;
   const vectorContext = semanticContext.vectorContext;
   const translationMemory = semanticContext.translationMemory;
@@ -5806,7 +6015,7 @@ function WorkspacePageContent() {
                     <div className="mt-4 space-y-3">
                       {activeGlossaryMatches.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                          No locked glossary terms matched this string.
+                          No glossary terms matched this string.
                         </div>
                       ) : (
                         activeGlossaryMatches.map((entry) => (
@@ -5816,8 +6025,13 @@ function WorkspacePageContent() {
                           >
                             <div className="flex items-center justify-between gap-3">
                               <div className="font-semibold text-foreground">{entry.englishTerm}</div>
-                              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
-                                Locked
+                              <span className={cn(
+                                'rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
+                                entry.isLocked === false
+                                  ? 'border-blue-500/30 bg-blue-500/10 text-blue-700'
+                                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+                              )}>
+                                {entry.isLocked === false ? 'Reference' : 'Locked'}
                               </span>
                             </div>
                             <div className="mt-2 text-sm text-emerald-700">{entry.vietnameseTerm}</div>
@@ -6142,6 +6356,7 @@ function WorkspacePageContent() {
                         <div className="text-muted-foreground">No approved translation yet.</div>
                       )}
                     </div>
+                    {renderReviewAuditPanel(approvedReviewAudit, 'Approved Text Audit')}
 
                     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
@@ -6247,6 +6462,7 @@ function WorkspacePageContent() {
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
                     </div>
+                    {renderReviewAuditPanel(draftReviewAudit, 'Draft Audit')}
                   </div>
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
@@ -6545,6 +6761,31 @@ function WorkspacePageContent() {
                       Dictionary and cross-locale references are reference-only; approved memory or evaluated candidate evidence is required before auto-approve can be trusted.
                     </div>
 
+                    <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black uppercase tracking-wide">
+                      <span className={cn(
+                        'rounded-full border px-2.5 py-1',
+                        reviewIssueSummary.formatIssues > 0
+                          ? 'border-rose-400/35 bg-rose-500/12 text-rose-700'
+                          : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700'
+                      )}>
+                        Format Issues {reviewIssueSummary.formatIssues}
+                      </span>
+                      <span className={cn(
+                        'rounded-full border px-2.5 py-1',
+                        reviewIssueSummary.glossaryIssues > 0
+                          ? 'border-amber-400/35 bg-amber-500/12 text-amber-800'
+                          : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700'
+                      )}>
+                        Glossary Issues {reviewIssueSummary.glossaryIssues}
+                      </span>
+                      <span className="rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-blue-700">
+                        RAG Warnings {reviewIssueSummary.ragWarnings}
+                      </span>
+                      <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-700">
+                        Safe Recommended {reviewIssueSummary.safeRecommended}
+                      </span>
+                    </div>
+
                     <div className="mt-4 space-y-3">
 	                      {displaySuggestions.length === 0 ? (
 	                        <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
@@ -6587,6 +6828,7 @@ function WorkspacePageContent() {
 	                              legacyRecommended);
                             const approvalBlocked = !isApprovedSuggestion && hasBlockingRisk;
                             const optionMutationLocked = detailMutationLocked || isProcessingOption;
+                            const suggestionReviewAudit = suggestionReviewAudits.get(workspaceOptionKey) ?? null;
 
 	                          return (
 	                            <div
@@ -6811,11 +7053,8 @@ function WorkspacePageContent() {
                                       keyPrefix: `vietnamese-option-${workspaceOptionKey}`,
                                     })}
 	                              </div>
-	                              {scorePercent !== null && suggestion.scoreReasoning ? (
-	                                <div className="mt-3 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-	                                  {suggestion.scoreReasoning}
-	                                </div>
-	                              ) : null}
+                                {renderReviewAuditPanel(suggestionReviewAudit, 'Format / Glossary Audit')}
+	                              {scorePercent !== null ? renderWhyThisScore(suggestion, splitWarnings) : null}
                                 {suggestion.ragEvidenceSummary ||
                                 contextCompletenessLabel ||
                                 splitWarnings.qualityWarnings.length > 0 ||

@@ -1,17 +1,16 @@
 import { db } from '../../db';
-import { translations, glossary } from '../../db/schema';
-import { eq, and, ilike, notIlike, ne, sql } from 'drizzle-orm';
+import { glossary, translations } from '../../db/schema';
+import { and, eq, ilike, ne, notIlike, sql } from 'drizzle-orm';
 import dotenv from 'dotenv';
 
-// Load environment variables for DB connection
 dotenv.config();
 dotenv.config({ path: '.env.local', override: true });
 
 async function main() {
+  const applyChanges = process.argv.includes('--apply');
   console.log('=== Glossary QA Check ===');
-  console.log('Scanning database for glossary rule violations...');
+  console.log(`Scanning database for glossary rule violations (${applyChanges ? 'apply mode' : 'dry-run mode'}).`);
 
-  // 1. Get all locked glossary terms
   const lockedTerms = await db
     .select({
       id: glossary.id,
@@ -30,18 +29,9 @@ async function main() {
 
   let totalViolations = 0;
 
-  // 2. Check each term
   for (const term of lockedTerms) {
     if (!term.englishTerm || !term.vietnameseTerm) continue;
 
-    // Use SQL wildcards for case-insensitive LIKE search
-    const enSearch = `%${term.englishTerm}%`;
-    const viSearch = `%${term.vietnameseTerm}%`;
-
-    // Find translations that:
-    // - Contain the English term
-    // - DO NOT contain the required Vietnamese term
-    // - Are NOT already marked as needs_review
     const violations = await db
       .select({
         id: translations.id,
@@ -52,41 +42,41 @@ async function main() {
       .from(translations)
       .where(
         and(
-          ilike(translations.englishText, enSearch),
-          notIlike(translations.vietnameseText, viSearch),
+          ilike(translations.englishText, `%${term.englishTerm}%`),
+          notIlike(translations.vietnameseText, `%${term.vietnameseTerm}%`),
           ne(translations.status, 'needs_review')
         )
       );
 
-    if (violations.length > 0) {
-      console.log(`\n⚠️ Rule Violation: "${term.englishTerm}" -> "${term.vietnameseTerm}"`);
-      console.log(`  Found ${violations.length} affected translations.`);
+    if (violations.length === 0) continue;
 
-      // Format the warning message
-      const warningMessage = `[QA Alert] Lỗi Glossary: Bắt buộc phải dịch "${term.englishTerm}" thành "${term.vietnameseTerm}".`;
+    totalViolations += violations.length;
+    console.log(`\nRule violation: "${term.englishTerm}" -> "${term.vietnameseTerm}"`);
+    console.log(`  Found ${violations.length} affected translations.`);
 
-      // Update the violated rows
-      for (const v of violations) {
-        // Append the reason so we don't lose old AI evaluation reasons
-        const newReason = sql`COALESCE(${translations.evaluationReason}, '') || '\n\n' || ${warningMessage}`;
-
-        await db
-          .update(translations)
-          .set({
-            status: 'needs_review',
-            evaluationReason: newReason,
-            updatedAt: new Date(),
-          })
-          .where(eq(translations.id, v.id));
-      }
-
-      totalViolations += violations.length;
-      console.log(`  -> Changed status to 'needs_review' for ${violations.length} rows.`);
+    if (!applyChanges) {
+      console.log('  -> Dry run only. Re-run with --apply to mark rows needs_review.');
+      continue;
     }
+
+    const warningMessage = `[QA Alert] Glossary rule violation: "${term.englishTerm}" must use "${term.vietnameseTerm}".`;
+    for (const violation of violations) {
+      const newReason = sql`COALESCE(${translations.evaluationReason}, '') || '\n\n' || ${warningMessage}`;
+      await db
+        .update(translations)
+        .set({
+          status: 'needs_review',
+          evaluationReason: newReason,
+          updatedAt: new Date(),
+        })
+        .where(eq(translations.id, violation.id));
+    }
+
+    console.log(`  -> Changed status to 'needs_review' for ${violations.length} rows.`);
   }
 
   console.log('\n=== QA Check Complete ===');
-  console.log(`Total rule violations detected and flagged: ${totalViolations}`);
+  console.log(`Total rule violations detected${applyChanges ? ' and flagged' : ''}: ${totalViolations}`);
   process.exit(0);
 }
 

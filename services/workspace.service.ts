@@ -180,6 +180,7 @@ export interface WorkspaceDetail extends WorkspaceListItem {
     englishTerm: string;
     vietnameseTerm: string;
     rulesContext: string | null;
+    isLocked?: boolean;
   }>;
   translationMemory: Array<{
     memoryId: number;
@@ -1542,7 +1543,10 @@ export async function getWorkspaceStringById(
           })
         : [];
       const glossaryMatches = includeSemanticContext
-        ? await getGlossaryMatchesForText(resolvedScope.projectId, sourceRow.value, 12)
+        ? await getGlossaryMatchesForText(resolvedScope.projectId, sourceRow.value, {
+            limit: 20,
+            includeReference: true,
+          })
         : [];
       const vectorContext = translationMemory.slice(0, 4).map((match) => ({
         memoryId: match.memoryId as number,
@@ -1702,7 +1706,10 @@ export async function getWorkspaceStringById(
         })
       : [];
     const glossaryMatches = includeSemanticContext
-      ? await getGlossaryMatchesForText(row.projectId, sourceText, 12)
+      ? await getGlossaryMatchesForText(row.projectId, sourceText, {
+          limit: 20,
+          includeReference: true,
+        })
       : [];
     const vectorContext = translationMemory.slice(0, 4).map((match) => ({
       memoryId: match.memoryId as number,

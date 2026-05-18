@@ -26,6 +26,7 @@
     "test:evaluation-guards": "tsx scripts/test-evaluation-guards.ts",
     "test:dictionary-reindex": "tsx scripts/test-dictionary-reindex-classification.ts",
     "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50",
+    "audit:rag-knowledge": "tsx scripts/audit-rag-knowledge-quality.ts",
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",
     "backfill:wiki-context": "tsx scripts/backfill-wiki-context-metadata.ts --dry-run",
     "archive:wiki-runs": "tsx scripts/archive-superseded-wiki-runs.ts"

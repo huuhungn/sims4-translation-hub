@@ -87,6 +87,32 @@ type ApiChunkResponse = {
   errors?: Array<{ path?: Array<string | number>; message?: string }>;
 } & Record<string, unknown>;
 
+type UploadDiagnosticSample = {
+  index?: number;
+  translationId?: number;
+  instanceId?: string;
+  pack?: string | null;
+  reason?: string;
+  message?: string;
+  importedText?: string;
+  existingText?: string | null;
+  previousText?: string | null;
+  variantCount?: number;
+  variants?: string[];
+};
+
+type UploadDiagnostics = {
+  exactDuplicateSkippedCount: number;
+  keysWithVariantCount: number;
+  variantRecordCount: number;
+  orphanReasonCounts: Record<string, number>;
+  orphanSamples: UploadDiagnosticSample[];
+  protectedApprovedSamples: UploadDiagnosticSample[];
+  updatedSamples: UploadDiagnosticSample[];
+  candidateSamples: UploadDiagnosticSample[];
+  variantSamples: UploadDiagnosticSample[];
+};
+
 type PacksApiResponse = {
   success?: boolean;
   data?: {
@@ -225,7 +251,7 @@ const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
     ],
     summaryFields: [
       { key: 'receivedCount', label: 'Received' },
-      { key: 'processedCount', label: 'Processed Keys' },
+      { key: 'processedCount', label: 'Processed Records' },
       { key: 'matchedSourceCount', label: 'Matched Sources' },
       { key: 'targetInsertedCount', label: 'Targets Inserted' },
       { key: 'targetUpdatedCount', label: 'Targets Updated' },
@@ -281,6 +307,98 @@ function Progress(props: { value: number }) {
     <div className="h-3 overflow-hidden rounded-full bg-muted">
       <div className="h-full rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${props.value}%` }} />
     </div>
+  );
+}
+
+function DiagnosticsDownloadButton({
+  label,
+  filename,
+  samples,
+}: {
+  label: string;
+  filename: string;
+  samples: UploadDiagnosticSample[];
+}) {
+  if (samples.length === 0) {
+    return null;
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      onClick={() => {
+        downloadBlob(
+          new Blob([`\uFEFF${buildDiagnosticSamplesCsv(samples)}`], { type: 'text/csv;charset=utf-8' }),
+          filename
+        );
+      }}
+    >
+      <Download className="h-4 w-4" />
+      {label}
+    </Button>
+  );
+}
+
+function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummary; diagnostics: UploadDiagnostics }) {
+  const inserted = summary.targetInsertedCount ?? 0;
+  const updated = summary.targetUpdatedCount ?? 0;
+  const unchanged = summary.targetUnchangedCount ?? 0;
+  const protectedApproved = summary.protectedApprovedCount ?? 0;
+  const matched = summary.matchedSourceCount ?? 0;
+  const matchedBreakdown = inserted + updated + unchanged + protectedApproved;
+  const orphanReasonEntries = Object.entries(diagnostics.orphanReasonCounts).filter(([, count]) => count > 0);
+
+  return (
+    <Card className="space-y-5 p-5 md:p-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Import Diagnostics</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Matched breakdown: {inserted.toLocaleString()} inserted + {updated.toLocaleString()} updated + {unchanged.toLocaleString()} unchanged + {protectedApproved.toLocaleString()} protected = {matchedBreakdown.toLocaleString()} of {matched.toLocaleString()} matched sources.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <DiagnosticsDownloadButton label="Orphans CSV" filename="vietnamese-import-orphans.csv" samples={diagnostics.orphanSamples} />
+          <DiagnosticsDownloadButton label="Protected CSV" filename="vietnamese-import-protected-approved.csv" samples={diagnostics.protectedApprovedSamples} />
+          <DiagnosticsDownloadButton label="Variants CSV" filename="vietnamese-import-variants.csv" samples={diagnostics.variantSamples} />
+          <DiagnosticsDownloadButton label="Candidates CSV" filename="vietnamese-import-candidates.csv" samples={diagnostics.candidateSamples} />
+        </div>
+      </div>
+
+      {protectedApproved > 0 ? (
+        <div className="rounded-xl border border-badge-emerald-border bg-badge-emerald px-4 py-3 text-sm font-semibold text-badge-emerald-foreground">
+          {protectedApproved.toLocaleString()} approved row(s) were preserved. Imported text was added as human candidates instead of overwriting approved translations.
+        </div>
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ['Exact duplicates skipped', diagnostics.exactDuplicateSkippedCount],
+          ['Keys with variants', diagnostics.keysWithVariantCount],
+          ['Variant records', diagnostics.variantRecordCount],
+          ['Orphan samples', diagnostics.orphanSamples.length],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-border bg-muted px-4 py-3">
+            <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
+            <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
+          </div>
+        ))}
+      </div>
+
+      {orphanReasonEntries.length > 0 ? (
+        <div className="rounded-xl border border-border bg-muted px-4 py-3">
+          <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Orphan reasons</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {orphanReasonEntries.map(([reason, count]) => (
+              <span key={reason} className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground/70">
+                {reason.replace(/_/g, ' ')}: {count.toLocaleString()}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </Card>
   );
 }
 
@@ -523,6 +641,121 @@ function csvEscape(value: unknown): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+function createEmptyUploadDiagnostics(): UploadDiagnostics {
+  return {
+    exactDuplicateSkippedCount: 0,
+    keysWithVariantCount: 0,
+    variantRecordCount: 0,
+    orphanReasonCounts: {},
+    orphanSamples: [],
+    protectedApprovedSamples: [],
+    updatedSamples: [],
+    candidateSamples: [],
+    variantSamples: [],
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function getChunkData(payload: ApiChunkResponse): Record<string, unknown> {
+  return payload.data && isRecord(payload.data) ? payload.data : payload;
+}
+
+function getNumberFromRecord(record: Record<string, unknown>, key: string): number {
+  const value = record[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function normalizeDiagnosticSamples(value: unknown): UploadDiagnosticSample[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter(isRecord).map((sample) => ({
+    index: typeof sample.index === 'number' ? sample.index : undefined,
+    translationId: typeof sample.translationId === 'number' ? sample.translationId : undefined,
+    instanceId: typeof sample.instanceId === 'string' ? sample.instanceId : undefined,
+    pack: typeof sample.pack === 'string' || sample.pack === null ? sample.pack : undefined,
+    reason: typeof sample.reason === 'string' ? sample.reason : undefined,
+    message: typeof sample.message === 'string' ? sample.message : undefined,
+    importedText: typeof sample.importedText === 'string' ? sample.importedText : undefined,
+    existingText: typeof sample.existingText === 'string' || sample.existingText === null ? sample.existingText : undefined,
+    previousText: typeof sample.previousText === 'string' || sample.previousText === null ? sample.previousText : undefined,
+    variantCount: typeof sample.variantCount === 'number' ? sample.variantCount : undefined,
+    variants: Array.isArray(sample.variants) ? sample.variants.filter((item): item is string => typeof item === 'string') : undefined,
+  }));
+}
+
+function appendDiagnosticSamples(target: UploadDiagnosticSample[], incoming: UploadDiagnosticSample[]) {
+  const remaining = Math.max(0, 20 - target.length);
+  if (remaining > 0) {
+    target.push(...incoming.slice(0, remaining));
+  }
+}
+
+function mergeUploadDiagnostics(target: UploadDiagnostics, payload: ApiChunkResponse) {
+  const data = getChunkData(payload);
+  target.exactDuplicateSkippedCount += getNumberFromRecord(data, 'exactDuplicateSkippedCount');
+  target.keysWithVariantCount += getNumberFromRecord(data, 'keysWithVariantCount');
+  target.variantRecordCount += getNumberFromRecord(data, 'variantRecordCount');
+
+  const diagnostics = isRecord(data.diagnostics) ? data.diagnostics : {};
+  const orphanReasonCounts = isRecord(diagnostics.orphanReasonCounts) ? diagnostics.orphanReasonCounts : {};
+  for (const [reason, count] of Object.entries(orphanReasonCounts)) {
+    if (typeof count === 'number' && Number.isFinite(count)) {
+      target.orphanReasonCounts[reason] = (target.orphanReasonCounts[reason] ?? 0) + count;
+    }
+  }
+
+  appendDiagnosticSamples(target.orphanSamples, normalizeDiagnosticSamples(diagnostics.orphanSamples));
+  appendDiagnosticSamples(target.protectedApprovedSamples, normalizeDiagnosticSamples(diagnostics.protectedApprovedSamples));
+  appendDiagnosticSamples(target.updatedSamples, normalizeDiagnosticSamples(diagnostics.updatedSamples));
+  appendDiagnosticSamples(target.candidateSamples, normalizeDiagnosticSamples(diagnostics.candidateSamples));
+  appendDiagnosticSamples(target.variantSamples, normalizeDiagnosticSamples(diagnostics.variantSamples));
+}
+
+function hasUploadDiagnostics(diagnostics: UploadDiagnostics): boolean {
+  return diagnostics.exactDuplicateSkippedCount > 0
+    || diagnostics.keysWithVariantCount > 0
+    || diagnostics.variantRecordCount > 0
+    || Object.values(diagnostics.orphanReasonCounts).some((count) => count > 0)
+    || diagnostics.orphanSamples.length > 0
+    || diagnostics.protectedApprovedSamples.length > 0
+    || diagnostics.updatedSamples.length > 0
+    || diagnostics.candidateSamples.length > 0
+    || diagnostics.variantSamples.length > 0;
+}
+
+function buildDiagnosticSamplesCsv(samples: UploadDiagnosticSample[]): string {
+  const columns = [
+    'index',
+    'translationId',
+    'instanceId',
+    'pack',
+    'reason',
+    'message',
+    'importedText',
+    'existingText',
+    'previousText',
+    'variantCount',
+    'variants',
+  ];
+
+  return [
+    columns.join(','),
+    ...samples.map((sample) =>
+      columns.map((column) => {
+        const value = column === 'variants'
+          ? (sample.variants ?? []).join(' | ')
+          : (sample as Record<string, unknown>)[column];
+        return csvEscape(value);
+      }).join(',')
+    ),
+  ].join('\r\n');
+}
+
 function getTemplateColumns(config: UploadConfig): string[] {
   return config.mode === 'source' ? [...SOURCE_PRIMARY_HEADERS] : [...VIETNAMESE_HEADERS];
 }
@@ -755,7 +988,7 @@ async function postUploadChunk({
 }
 
 function getNumericCounter(payload: ApiChunkResponse, key: string): number {
-  const data = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+  const data = getChunkData(payload);
   const value = (data as Record<string, unknown>)[key];
   if (typeof value === 'boolean') return value ? 1 : 0;
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -778,6 +1011,32 @@ function getRunSnapshotSummary(run: ImportRunSummary): { fullSnapshot?: boolean;
     fileNames: Array.isArray(value.fileNames)
       ? value.fileNames.filter((fileName): fileName is string => typeof fileName === 'string')
       : [],
+  };
+}
+
+function getRunTargetDiagnostics(run: ImportRunSummary): {
+  protectedApprovedCount: number;
+  candidateAddedCount: number;
+  exactDuplicateSkippedCount: number;
+  keysWithVariantCount: number;
+  variantRecordCount: number;
+  orphanReasonCounts: Record<string, number>;
+} | null {
+  if (run.scopeKey !== 'vietnamese-simple:target') {
+    return null;
+  }
+
+  const diagnostics = isRecord(run.summary?.diagnostics) ? run.summary.diagnostics : {};
+  const orphanReasonCounts = isRecord(diagnostics.orphanReasonCounts) ? diagnostics.orphanReasonCounts : {};
+  return {
+    protectedApprovedCount: getNumberFromRecord(run.summary, 'protectedApprovedCount'),
+    candidateAddedCount: getNumberFromRecord(run.summary, 'candidateAddedCount'),
+    exactDuplicateSkippedCount: getNumberFromRecord(run.summary, 'exactDuplicateSkippedCount'),
+    keysWithVariantCount: getNumberFromRecord(run.summary, 'keysWithVariantCount'),
+    variantRecordCount: getNumberFromRecord(run.summary, 'variantRecordCount'),
+    orphanReasonCounts: Object.fromEntries(
+      Object.entries(orphanReasonCounts).filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
+    ) as Record<string, number>,
   };
 }
 
@@ -864,6 +1123,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
             <tbody className="divide-y divide-border">
               {runs.map((run) => {
                 const snapshot = getRunSnapshotSummary(run);
+                const targetDiagnostics = getRunTargetDiagnostics(run);
                 const isExpanded = expandedRunId === run.id;
 
                 return (
@@ -929,6 +1189,23 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                               <div className="font-bold uppercase tracking-widest text-foreground/70">Created</div>
                               <div className="mt-1">{getRunCreatedAt(run)}</div>
                             </div>
+                            {targetDiagnostics ? (
+                              <div className="md:col-span-2 xl:col-span-4">
+                                <div className="font-bold uppercase tracking-widest text-foreground/70">Target Merge Diagnostics</div>
+                                <div className="mt-1">
+                                  {targetDiagnostics.protectedApprovedCount.toLocaleString()} protected approved, {targetDiagnostics.candidateAddedCount.toLocaleString()} candidates added, {targetDiagnostics.exactDuplicateSkippedCount.toLocaleString()} exact duplicates skipped, {targetDiagnostics.keysWithVariantCount.toLocaleString()} variant keys, {targetDiagnostics.variantRecordCount.toLocaleString()} variant records.
+                                </div>
+                                {Object.keys(targetDiagnostics.orphanReasonCounts).length > 0 ? (
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    {Object.entries(targetDiagnostics.orphanReasonCounts).map(([reason, count]) => (
+                                      <span key={reason} className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground/70">
+                                        {reason.replace(/_/g, ' ')}: {count.toLocaleString()}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -961,6 +1238,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
   const [message, setMessage] = useState<UploadMessage | null>(null);
   const [progress, setProgress] = useState<UploadProgressState | null>(null);
   const [summary, setSummary] = useState<UploadSummary | null>(null);
+  const [diagnostics, setDiagnostics] = useState<UploadDiagnostics | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const isAbortedRef = useRef(false);
@@ -1083,6 +1361,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     setMessage(null);
     setProgress(null);
     setSummary(null);
+    setDiagnostics(null);
     setDragActive(false);
   }, []);
 
@@ -1092,6 +1371,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     setFileName(files.length === 1 ? files[0].name : `${files.length} files selected`);
     setMessage(null);
     setSummary(null);
+    setDiagnostics(null);
     setRows([]);
     setPreviewRows([]);
     setPreviewColumns([]);
@@ -1157,12 +1437,14 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     const uploadChunks = chunkRows(uploadRows, CHUNK_SIZE);
     const importRunId = createUploadRunId();
     const totals = Object.fromEntries(config.summaryFields.map((field) => [field.key, 0])) as UploadSummary;
+    const diagnosticsTotals = createEmptyUploadDiagnostics();
     let uploadedRows = 0;
 
     isAbortedRef.current = false;
     setPhase('uploading');
     setMessage(null);
     setSummary(null);
+    setDiagnostics(null);
     setProgress({ currentChunk: 0, totalChunks: uploadChunks.length, uploadedRows: 0, totalRows: uploadRows.length, percentage: 0 });
 
     for (let index = 0; index < uploadChunks.length; index += 1) {
@@ -1255,6 +1537,9 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
       for (const field of config.summaryFields) {
         totals[field.key] = (totals[field.key] ?? 0) + getNumericCounter(payload, field.key);
       }
+      if (config.mode === 'vietnamese') {
+        mergeUploadDiagnostics(diagnosticsTotals, payload);
+      }
 
       uploadedRows = Math.min(uploadRows.length, uploadedRows + chunk.length);
       setProgress({
@@ -1269,6 +1554,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     setProgress({ currentChunk: uploadChunks.length, totalChunks: uploadChunks.length, uploadedRows: uploadRows.length, totalRows: uploadRows.length, percentage: 100 });
     await new Promise((resolve) => window.setTimeout(resolve, 200));
     setSummary(totals);
+    setDiagnostics(config.mode === 'vietnamese' && hasUploadDiagnostics(diagnosticsTotals) ? diagnosticsTotals : null);
     setPhase('success');
     setMessage({ type: 'success', text: `Upload complete. ${uploadRows.length.toLocaleString()} rows were sent in ${uploadChunks.length.toLocaleString()} chunks.` });
     abortRef.current = null;
@@ -1433,6 +1719,10 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
             </div>
           ))}
         </Card>
+      ) : null}
+
+      {config.mode === 'vietnamese' && summary && diagnostics ? (
+        <ImportDiagnosticsCard summary={summary} diagnostics={diagnostics} />
       ) : null}
 
       {validationSummary ? (

@@ -62,6 +62,7 @@ export type WorkspaceDetailHook = WorkspaceListItemHook & {
     englishTerm: string;
     vietnameseTerm: string;
     rulesContext: string | null;
+    isLocked?: boolean;
   }>;
   translationMemory: Array<{
     memoryId: number;

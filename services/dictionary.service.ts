@@ -32,6 +32,7 @@ import {
 import { DEFAULT_PROJECT_KEY, ensureDefaultWorkspaceAssignment } from './project.service';
 
 const DICTIONARY_UPLOAD_CHUNK_SIZE = 1_000;
+const SIMPLE_VIETNAMESE_IMPORT_SAMPLE_LIMIT = 20;
 const ROOT_ARRAY_KEYS = ['items', 'data', 'strings', 'results'] as const;
 const TARGET_LOCALE_NAME = 'Vietnamese';
 
@@ -381,6 +382,16 @@ async function updateSourceImportRunSummary(
   }
 ) {
   const now = new Date();
+  const summary = input.summary
+    ? mergeImportRunSummary(
+        (await db
+          .select({ summary: sourceImportRuns.summary })
+          .from(sourceImportRuns)
+          .where(eq(sourceImportRuns.id, id))
+          .limit(1))[0]?.summary,
+        input.summary
+      )
+    : undefined;
   await db
     .update(sourceImportRuns)
     .set({
@@ -391,7 +402,7 @@ async function updateSourceImportRunSummary(
       staleTranslationsCount: sql`${sourceImportRuns.staleTranslationsCount} + ${input.staleTranslationsCount ?? 0}`,
       orphanCount: sql`${sourceImportRuns.orphanCount} + ${input.orphanCount ?? 0}`,
       pendingVectorRefresh: input.pendingVectorRefresh ? true : sql`${sourceImportRuns.pendingVectorRefresh}`,
-      summary: input.summary ?? sql`${sourceImportRuns.summary}`,
+      summary: summary ?? sql`${sourceImportRuns.summary}`,
       updatedAt: now,
     })
     .where(eq(sourceImportRuns.id, id));
@@ -1976,6 +1987,10 @@ export interface SimpleVietnameseUploadResult {
   orphanCount: number;
   invalidCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
+  exactDuplicateSkippedCount: number;
+  keysWithVariantCount: number;
+  variantRecordCount: number;
+  diagnostics: SimpleVietnameseImportDiagnostics;
 }
 
 export interface SimpleVietnameseUploadOptions {
@@ -1985,17 +2000,152 @@ export interface SimpleVietnameseUploadOptions {
   mode?: 'merge_only' | 'full_snapshot';
 }
 
-type ParsedSimpleVietnameseRow = {
+export type ParsedSimpleVietnameseRow = {
   index: number;
   instanceId: string;
   instanceIdShort: string;
   text: string;
 };
 
-function parseSimpleVietnameseRows(rows: SimpleVietnameseUploadRow[]): {
+type SimpleVietnameseOrphanReason = 'missing_english_source' | 'missing_workspace_pack_file';
+
+export type SimpleVietnameseImportSample = {
+  index?: number;
+  translationId?: number;
+  instanceId: string;
+  pack?: string | null;
+  reason?: SimpleVietnameseOrphanReason;
+  message?: string;
+  importedText?: string;
+  existingText?: string | null;
+  previousText?: string | null;
+  variantCount?: number;
+  variants?: string[];
+};
+
+export type SimpleVietnameseImportDiagnostics = {
+  orphanReasonCounts: Record<SimpleVietnameseOrphanReason, number>;
+  orphanSamples: SimpleVietnameseImportSample[];
+  protectedApprovedSamples: SimpleVietnameseImportSample[];
+  updatedSamples: SimpleVietnameseImportSample[];
+  candidateSamples: SimpleVietnameseImportSample[];
+  variantSamples: SimpleVietnameseImportSample[];
+};
+
+function createSimpleVietnameseImportDiagnostics(): SimpleVietnameseImportDiagnostics {
+  return {
+    orphanReasonCounts: {
+      missing_english_source: 0,
+      missing_workspace_pack_file: 0,
+    },
+    orphanSamples: [],
+    protectedApprovedSamples: [],
+    updatedSamples: [],
+    candidateSamples: [],
+    variantSamples: [],
+  };
+}
+
+function pushSimpleVietnameseSample(
+  target: SimpleVietnameseImportSample[],
+  sample: SimpleVietnameseImportSample
+) {
+  if (target.length >= SIMPLE_VIETNAMESE_IMPORT_SAMPLE_LIMIT) {
+    return;
+  }
+
+  target.push(sample);
+}
+
+function previewImportedText(value: string | null | undefined): string {
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function mergeSampleArrays<T>(left: T[], right: T[]): T[] {
+  return [...left, ...right].slice(0, SIMPLE_VIETNAMESE_IMPORT_SAMPLE_LIMIT);
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function normalizeSimpleVietnameseDiagnostics(value: unknown): SimpleVietnameseImportDiagnostics {
+  const diagnostics = createSimpleVietnameseImportDiagnostics();
+  if (!isRecordValue(value)) {
+    return diagnostics;
+  }
+
+  const orphanReasonCounts = isRecordValue(value.orphanReasonCounts) ? value.orphanReasonCounts : {};
+  diagnostics.orphanReasonCounts.missing_english_source = asNumber(orphanReasonCounts.missing_english_source);
+  diagnostics.orphanReasonCounts.missing_workspace_pack_file = asNumber(orphanReasonCounts.missing_workspace_pack_file);
+  for (const key of ['orphanSamples', 'protectedApprovedSamples', 'updatedSamples', 'candidateSamples', 'variantSamples'] as const) {
+    const samples = Array.isArray(value[key]) ? value[key] : [];
+    diagnostics[key] = samples.filter(isRecordValue).slice(0, SIMPLE_VIETNAMESE_IMPORT_SAMPLE_LIMIT) as SimpleVietnameseImportSample[];
+  }
+
+  return diagnostics;
+}
+
+function mergeSimpleVietnameseDiagnostics(
+  existingValue: unknown,
+  incomingValue: unknown
+): SimpleVietnameseImportDiagnostics {
+  const existing = normalizeSimpleVietnameseDiagnostics(existingValue);
+  const incoming = normalizeSimpleVietnameseDiagnostics(incomingValue);
+  return {
+    orphanReasonCounts: {
+      missing_english_source:
+        existing.orphanReasonCounts.missing_english_source + incoming.orphanReasonCounts.missing_english_source,
+      missing_workspace_pack_file:
+        existing.orphanReasonCounts.missing_workspace_pack_file + incoming.orphanReasonCounts.missing_workspace_pack_file,
+    },
+    orphanSamples: mergeSampleArrays(existing.orphanSamples, incoming.orphanSamples),
+    protectedApprovedSamples: mergeSampleArrays(existing.protectedApprovedSamples, incoming.protectedApprovedSamples),
+    updatedSamples: mergeSampleArrays(existing.updatedSamples, incoming.updatedSamples),
+    candidateSamples: mergeSampleArrays(existing.candidateSamples, incoming.candidateSamples),
+    variantSamples: mergeSampleArrays(existing.variantSamples, incoming.variantSamples),
+  };
+}
+
+function mergeImportRunSummary(
+  existingValue: Record<string, unknown> | null | undefined,
+  incomingValue: Record<string, unknown>
+): Record<string, unknown> {
+  const existing = isRecordValue(existingValue) ? existingValue : {};
+  const merged: Record<string, unknown> = { ...existing, ...incomingValue };
+
+  for (const key of [
+    'protectedApprovedCount',
+    'candidateAddedCount',
+    'exactDuplicateSkippedCount',
+    'keysWithVariantCount',
+    'variantRecordCount',
+  ]) {
+    if (key in incomingValue || key in existing) {
+      merged[key] = asNumber(existing[key]) + asNumber(incomingValue[key]);
+    }
+  }
+
+  if ('diagnostics' in incomingValue || 'diagnostics' in existing) {
+    merged.diagnostics = mergeSimpleVietnameseDiagnostics(existing.diagnostics, incomingValue.diagnostics);
+  }
+
+  return merged;
+}
+
+export function parseSimpleVietnameseRows(rows: SimpleVietnameseUploadRow[]): {
   receivedCount: number;
   invalidCount: number;
   errorsSample: Array<{ index: number; reason: string }>;
+  exactDuplicateSkippedCount: number;
+  keysWithVariantCount: number;
+  variantRecordCount: number;
+  variantSamples: SimpleVietnameseImportSample[];
   records: ParsedSimpleVietnameseRow[];
 } {
   const errorsSample: Array<{ index: number; reason: string }> = [];
@@ -2032,12 +2182,30 @@ function parseSimpleVietnameseRows(rows: SimpleVietnameseUploadRow[]): {
   for (const row of validRows) {
     dedupedByKey.set(row.instanceId + '|' + row.text, row);
   }
+  const dedupedRows = [...dedupedByKey.values()];
+  const variantsByInstanceId = new Map<string, ParsedSimpleVietnameseRow[]>();
+  for (const row of dedupedRows) {
+    const rowsForKey = variantsByInstanceId.get(row.instanceId) ?? [];
+    rowsForKey.push(row);
+    variantsByInstanceId.set(row.instanceId, rowsForKey);
+  }
+  const variantGroups = [...variantsByInstanceId.entries()].filter(([, rowsForKey]) => rowsForKey.length > 1);
+  const variantSamples = variantGroups.slice(0, SIMPLE_VIETNAMESE_IMPORT_SAMPLE_LIMIT).map(([instanceId, rowsForKey]) => ({
+    index: rowsForKey[0]?.index,
+    instanceId,
+    variantCount: rowsForKey.length,
+    variants: rowsForKey.slice(0, 5).map((row) => previewImportedText(row.text)),
+  }));
 
   return {
     receivedCount: rows.length,
     invalidCount: rows.length - validRows.length,
     errorsSample,
-    records: [...dedupedByKey.values()],
+    exactDuplicateSkippedCount: validRows.length - dedupedRows.length,
+    keysWithVariantCount: variantGroups.length,
+    variantRecordCount: variantGroups.reduce((sum, [, rowsForKey]) => sum + rowsForKey.length, 0),
+    variantSamples,
+    records: dedupedRows,
   };
 }
 
@@ -2047,6 +2215,8 @@ export async function ingestSimpleVietnameseTranslations(
 ): Promise<SimpleVietnameseUploadResult> {
   const parsed = parseSimpleVietnameseRows(rows);
   const importRunId = normalizeImportRunId(options.importRunId);
+  const diagnostics = createSimpleVietnameseImportDiagnostics();
+  diagnostics.variantSamples = parsed.variantSamples;
 
   if (parsed.receivedCount === 0 || (parsed.records.length === 0 && parsed.invalidCount > 0)) {
     return {
@@ -2061,6 +2231,10 @@ export async function ingestSimpleVietnameseTranslations(
       orphanCount: parsed.records.length,
       invalidCount: parsed.invalidCount,
       errorsSample: parsed.errorsSample,
+      exactDuplicateSkippedCount: parsed.exactDuplicateSkippedCount,
+      keysWithVariantCount: parsed.keysWithVariantCount,
+      variantRecordCount: parsed.variantRecordCount,
+      diagnostics,
     };
   }
 
@@ -2077,6 +2251,10 @@ export async function ingestSimpleVietnameseTranslations(
       orphanCount: 0,
       invalidCount: parsed.invalidCount,
       errorsSample: parsed.errorsSample,
+      exactDuplicateSkippedCount: parsed.exactDuplicateSkippedCount,
+      keysWithVariantCount: parsed.keysWithVariantCount,
+      variantRecordCount: parsed.variantRecordCount,
+      diagnostics,
     };
   }
 
@@ -2177,6 +2355,14 @@ export async function ingestSimpleVietnameseTranslations(
 
       if (matches.length === 0) {
         orphanCount += 1;
+        diagnostics.orphanReasonCounts.missing_english_source += 1;
+        pushSimpleVietnameseSample(diagnostics.orphanSamples, {
+          index: records[0].index,
+          instanceId,
+          reason: 'missing_english_source',
+          message: `No English source row found for key ${instanceId}.`,
+          importedText: previewImportedText(records.at(-1)?.text),
+        });
         if (errorsSample.length < 20) {
           errorsSample.push({
             index: records[0].index,
@@ -2192,6 +2378,15 @@ export async function ingestSimpleVietnameseTranslations(
 
         if (!file) {
           orphanCount += 1;
+          diagnostics.orphanReasonCounts.missing_workspace_pack_file += 1;
+          pushSimpleVietnameseSample(diagnostics.orphanSamples, {
+            index: records[0].index,
+            instanceId,
+            pack,
+            reason: 'missing_workspace_pack_file',
+            message: `No vanilla workspace file exists for ${instanceId}/${pack}.`,
+            importedText: previewImportedText(records.at(-1)?.text),
+          });
           if (errorsSample.length < 20) {
             errorsSample.push({
               index: records[0].index,
@@ -2241,6 +2436,10 @@ export async function ingestSimpleVietnameseTranslations(
           chunkIndex: options.chunkIndex ?? null,
           totalChunks: options.totalChunks ?? null,
           targetImportMode: options.mode ?? 'merge_only',
+          exactDuplicateSkippedCount: parsed.exactDuplicateSkippedCount,
+          keysWithVariantCount: parsed.keysWithVariantCount,
+          variantRecordCount: parsed.variantRecordCount,
+          diagnostics,
         },
       });
       return {
@@ -2255,6 +2454,10 @@ export async function ingestSimpleVietnameseTranslations(
         orphanCount,
         invalidCount: parsed.invalidCount,
         errorsSample,
+        exactDuplicateSkippedCount: parsed.exactDuplicateSkippedCount,
+        keysWithVariantCount: parsed.keysWithVariantCount,
+        variantRecordCount: parsed.variantRecordCount,
+        diagnostics,
       };
     }
 
@@ -2343,6 +2546,21 @@ export async function ingestSimpleVietnameseTranslations(
             protectedApprovedCount += 1;
             candidateAddedCount += 1;
             suggestionRecordsByTranslationId.set(existing.id, row.allRecords);
+            pushSimpleVietnameseSample(diagnostics.protectedApprovedSamples, {
+              translationId: existing.id,
+              instanceId: row.instanceId,
+              pack: row.sourceScopeKey,
+              existingText: previewImportedText(existing.vietnameseText),
+              importedText: previewImportedText(row.vietnameseText),
+              message: 'Approved translation preserved; imported text added as a candidate.',
+            });
+            pushSimpleVietnameseSample(diagnostics.candidateSamples, {
+              translationId: existing.id,
+              instanceId: row.instanceId,
+              pack: row.sourceScopeKey,
+              importedText: previewImportedText(row.vietnameseText),
+              message: 'Candidate added for approved translation.',
+            });
             await tx
               .update(translations)
               .set({
@@ -2356,6 +2574,21 @@ export async function ingestSimpleVietnameseTranslations(
 
           targetUpdatedCount += 1;
           suggestionRecordsByTranslationId.set(existing.id, row.allRecords);
+          pushSimpleVietnameseSample(diagnostics.updatedSamples, {
+            translationId: existing.id,
+            instanceId: row.instanceId,
+            pack: row.sourceScopeKey,
+            previousText: previewImportedText(existing.vietnameseText),
+            importedText: previewImportedText(row.vietnameseText),
+            message: 'Existing needs-review translation updated from import.',
+          });
+          pushSimpleVietnameseSample(diagnostics.candidateSamples, {
+            translationId: existing.id,
+            instanceId: row.instanceId,
+            pack: row.sourceScopeKey,
+            importedText: previewImportedText(row.vietnameseText),
+            message: 'Human import candidate attached to updated translation.',
+          });
           const [updatedTarget] = await tx
             .update(translations)
             .set({
@@ -2573,6 +2806,10 @@ export async function ingestSimpleVietnameseTranslations(
         protectedApprovedCount,
         candidateAddedCount,
         targetImportMode: options.mode ?? 'merge_only',
+        exactDuplicateSkippedCount: parsed.exactDuplicateSkippedCount,
+        keysWithVariantCount: parsed.keysWithVariantCount,
+        variantRecordCount: parsed.variantRecordCount,
+        diagnostics,
       },
     });
 
@@ -2588,6 +2825,10 @@ export async function ingestSimpleVietnameseTranslations(
       orphanCount,
       invalidCount: parsed.invalidCount,
       errorsSample,
+      exactDuplicateSkippedCount: parsed.exactDuplicateSkippedCount,
+      keysWithVariantCount: parsed.keysWithVariantCount,
+      variantRecordCount: parsed.variantRecordCount,
+      diagnostics,
     };
   } catch (error) {
     throw new DatabaseError('Failed to ingest simple Vietnamese translations', error);

@@ -128,6 +128,13 @@ export type RagHealthReport = {
   canQueueDictionaryReindex: boolean;
   blockers: string[];
   warnings: string[];
+  trustThresholds: {
+    minMemoryRows: number;
+    minEvalCases: number;
+    minRecallAtSelected: number;
+    minApprovedEvidenceCoverage: number;
+    maxWarningRate: number;
+  };
   memoryTrustState: RagMemoryTrustState;
   memoryTrustReasons: string[];
   recommendedNextActions: string[];
@@ -458,6 +465,13 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       canQueueDictionaryReindex: blockers.length === 0,
       blockers,
       warnings,
+      trustThresholds: {
+        minMemoryRows: env.RAG_TRUST_MIN_MEMORY_ROWS,
+        minEvalCases: env.RAG_TRUST_MIN_EVAL_CASES,
+        minRecallAtSelected: env.RAG_TRUST_MIN_RECALL_AT_SELECTED,
+        minApprovedEvidenceCoverage: env.RAG_TRUST_MIN_APPROVED_EVIDENCE_COVERAGE,
+        maxWarningRate: env.RAG_TRUST_MAX_WARNING_RATE,
+      },
       memoryTrustState: memoryTrust.memoryTrustState,
       memoryTrustReasons: memoryTrust.memoryTrustReasons,
       recommendedNextActions: memoryTrust.recommendedNextActions,

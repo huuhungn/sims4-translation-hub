@@ -1,9 +1,10 @@
 import { NextRequest } from 'next/server';
-import { desc, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
 import { gameKnowledgeBase, gameKnowledgeSourceObservations, sourceImportRuns } from '@/db/schema';
 import { fail, ok } from '@/lib/api-response';
+import { buildWikiSourceUrl, SIMS_FANDOM_API_URL } from '@/lib/context-provider/wiki';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,6 +100,160 @@ function getWikiRunBadge(run: {
   if (sourceLabel === 'local_xml_dump') return 'Complete';
   if (!coverageStatus && sourceLabel === 'sims_fandom_api' && apiMode === 'full') return 'Legacy';
   return 'Incomplete';
+}
+
+type RecentChangeForFreshness = {
+  title: string;
+  timestamp: string;
+  revisionId: number | null;
+};
+
+type WikiFreshness = {
+  status: 'up_to_date' | 'behind' | 'needs_delta' | 'unknown';
+  latestDbRevisionTimestamp: string | null;
+  latestRecentChangeTimestamp: string | null;
+  latestRecentChangeTitle: string | null;
+  latestRecentChangeRevisionId: number | null;
+  behindSeconds: number | null;
+  checkedAt: string;
+  error?: string;
+  stalePages: Array<{
+    title: string;
+    apiRevisionId: number | null;
+    apiTimestamp: string;
+    dbRevisionId: number | null;
+    dbTimestamp: string | null;
+    sourceUrl: string;
+  }>;
+};
+
+function isRecentChange(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+async function fetchRecentChangesForFreshness(): Promise<RecentChangeForFreshness[]> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const params = new URLSearchParams({
+      action: 'query',
+      list: 'recentchanges',
+      rcnamespace: '0',
+      rclimit: '10',
+      rcprop: 'title|timestamp|ids',
+      format: 'json',
+      formatversion: '2',
+    });
+    const response = await fetch(`${SIMS_FANDOM_API_URL}?${params.toString()}`, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'sims4-translation-hub-wiki-freshness/1.0',
+      },
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      throw new Error(`MediaWiki recentchanges failed with HTTP ${response.status}`);
+    }
+    const payload = await response.json() as unknown;
+    const root = isRecentChange(payload) ? payload : {};
+    const query = isRecentChange(root.query) ? root.query : {};
+    const recentchanges = Array.isArray(query.recentchanges) ? query.recentchanges : [];
+    return recentchanges
+      .filter(isRecentChange)
+      .map((change) => ({
+        title: typeof change.title === 'string' ? change.title : '',
+        timestamp: typeof change.timestamp === 'string' ? change.timestamp : '',
+        revisionId: typeof change.revid === 'number' ? change.revid : null,
+      }))
+      .filter((change) => change.title && change.timestamp);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function computeFreshnessStatus(behindSeconds: number | null): WikiFreshness['status'] {
+  if (behindSeconds === null) return 'unknown';
+  if (behindSeconds <= 5 * 60) return 'up_to_date';
+  if (behindSeconds <= 60 * 60) return 'behind';
+  return 'needs_delta';
+}
+
+async function buildWikiFreshness(latestDbRevisionTimestamp: string | null): Promise<WikiFreshness> {
+  const checkedAt = new Date().toISOString();
+  try {
+    const recentChanges = await fetchRecentChangesForFreshness();
+    const latest = recentChanges[0] ?? null;
+    const latestDbTime = latestDbRevisionTimestamp ? new Date(latestDbRevisionTimestamp).getTime() : Number.NaN;
+    const latestApiTime = latest?.timestamp ? new Date(latest.timestamp).getTime() : Number.NaN;
+    const behindSeconds = Number.isFinite(latestDbTime) && Number.isFinite(latestApiTime)
+      ? Math.max(0, Math.floor((latestApiTime - latestDbTime) / 1000))
+      : null;
+
+    const titles = [...new Set(recentChanges.map((change) => change.title))];
+    const dbRows = titles.length > 0
+      ? await db
+          .select({
+            title: gameKnowledgeBase.title,
+            dbRevisionId: sql<number | null>`max(${gameKnowledgeBase.wikiRevisionId})::int`,
+            dbTimestamp: sql<string | null>`max(${gameKnowledgeBase.wikiRevisionTimestamp})::text`,
+          })
+          .from(gameKnowledgeBase)
+          .where(and(
+            eq(gameKnowledgeBase.sourceType, 'wiki'),
+            eq(gameKnowledgeBase.knowledgeLifecycle, 'active'),
+            inArray(gameKnowledgeBase.title, titles)
+          ))
+          .groupBy(gameKnowledgeBase.title)
+      : [];
+    const byTitle = new Map(dbRows.map((row) => [row.title, row]));
+    const stalePages = recentChanges
+      .map((change) => {
+        const existing = byTitle.get(change.title);
+        const dbRevisionId = existing?.dbRevisionId ?? null;
+        const dbTimestamp = existing?.dbTimestamp ?? null;
+        const dbTime = dbTimestamp ? new Date(dbTimestamp).getTime() : Number.NaN;
+        const apiTime = new Date(change.timestamp).getTime();
+        const isStale =
+          !existing ||
+          (change.revisionId !== null && (dbRevisionId ?? 0) < change.revisionId) ||
+          (Number.isFinite(apiTime) && (!Number.isFinite(dbTime) || dbTime < apiTime));
+        return isStale
+          ? {
+              title: change.title,
+              apiRevisionId: change.revisionId,
+              apiTimestamp: change.timestamp,
+              dbRevisionId,
+              dbTimestamp,
+              sourceUrl: buildWikiSourceUrl(change.title),
+            }
+          : null;
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .slice(0, 5);
+
+    return {
+      status: computeFreshnessStatus(behindSeconds),
+      latestDbRevisionTimestamp,
+      latestRecentChangeTimestamp: latest?.timestamp ?? null,
+      latestRecentChangeTitle: latest?.title ?? null,
+      latestRecentChangeRevisionId: latest?.revisionId ?? null,
+      behindSeconds,
+      checkedAt,
+      stalePages,
+    };
+  } catch (error) {
+    return {
+      status: 'unknown',
+      latestDbRevisionTimestamp,
+      latestRecentChangeTimestamp: null,
+      latestRecentChangeTitle: null,
+      latestRecentChangeRevisionId: null,
+      behindSeconds: null,
+      checkedAt,
+      error: error instanceof Error ? error.message : String(error),
+      stalePages: [],
+    };
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -280,6 +435,7 @@ export async function GET(request: NextRequest) {
       pending_tuning_embeddings: 0,
       latest_wiki_revision_timestamp: null,
     };
+    const wikiFreshness = await buildWikiFreshness(database.latest_wiki_revision_timestamp);
 
     return ok({
       runs,
@@ -294,6 +450,7 @@ export async function GET(request: NextRequest) {
         pendingTuningEmbeddings: database.pending_tuning_embeddings,
         latestWikiRevisionTimestamp: database.latest_wiki_revision_timestamp,
         latestLocalDumpTimestamp,
+        wikiFreshness,
         activeWikiSourceMix: sourceMixRows.map((row) => ({
           sourceLabel: row.source_label,
           sourceConfidence: row.source_confidence,

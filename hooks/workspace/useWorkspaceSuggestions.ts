@@ -28,6 +28,7 @@ export interface WorkspaceSuggestionHook {
   isRecommended?: boolean;
   rubric?: CandidateScore['rubric'];
   riskFlags?: CandidateScore['riskFlags'];
+  groundingWarnings?: CandidateScore['groundingWarnings'];
   languageStatus?: CandidateScore['languageStatus'];
   formatStatus?: CandidateScore['formatStatus'];
   autoApproveEligible?: boolean;
@@ -46,6 +47,10 @@ export interface WorkspaceSuggestionHook {
   rerankUsed?: boolean;
   retrievalVersion?: string;
   contextCompleteness?: CandidateScore['contextCompleteness'];
+  contextProfile?: CandidateScore['contextProfile'];
+  contextBuildMs?: number;
+  ragOnlyMs?: number;
+  llmEvalMs?: number;
 }
 
 type WorkspaceSuggestionListResponse = {

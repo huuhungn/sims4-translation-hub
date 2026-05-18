@@ -14,6 +14,7 @@ const archiveServiceSource = readFileSync('services/wiki-run-archive.service.ts'
 const archiveRouteSource = readFileSync('app/api/knowledge/wiki-runs/archive-superseded/route.ts', 'utf8');
 const pruneRouteSource = readFileSync('app/api/knowledge/wiki-runs/prune-archived/route.ts', 'utf8');
 const packageSource = readFileSync('package.json', 'utf8');
+const ragKnowledgeAuditSource = readFileSync('scripts/audit-rag-knowledge-quality.ts', 'utf8');
 
 function testSiteInfoParsing() {
   const parsed = parseSiteInfoResponse({
@@ -97,6 +98,12 @@ function testAuditApiRoutes() {
   assert.match(listRouteSource, /activeWikiSourceMix/);
   assert.match(listRouteSource, /currentCoverage/);
   assert.match(listRouteSource, /sourceObservationCoverage/);
+  assert.match(listRouteSource, /fetchRecentChangesForFreshness/);
+  assert.match(listRouteSource, /SIMS_FANDOM_API_URL/);
+  assert.match(listRouteSource, /wikiFreshness/);
+  assert.match(listRouteSource, /stalePages/);
+  assert.match(listRouteSource, /needs_delta/);
+  assert.match(listRouteSource, /latestRecentChangeTimestamp/);
   assert.match(listRouteSource, /does not list separate databases/);
   assert.match(detailRouteSource, /lastImportRunId/);
   assert.match(detailRouteSource, /sampleImportedPages/);
@@ -107,6 +114,7 @@ function testAuditApiRoutes() {
   assert.match(detailRouteSource, /maxRevisionTimestamp/);
   assert.match(detailRouteSource, /titleLookup/);
   assert.match(detailRouteSource, /gameKnowledgeSourceObservations/);
+  assert.match(detailRouteSource, /totalChunks/);
   assert.match(detailRouteSource, /observations/);
   assert.match(detailRouteSource, /ilike/);
 }
@@ -116,6 +124,14 @@ function testKnowledgeUiAuditPanel() {
   assert.match(pageSource, /Fandom Coverage Audit/);
   assert.match(pageSource, /not separate databases/);
   assert.match(pageSource, /Active Database/);
+  assert.match(pageSource, /Wiki Freshness/);
+  assert.match(pageSource, /Stale vs RecentChanges/);
+  assert.match(pageSource, /formatWikiTimestamp/);
+  assert.doesNotMatch(pageSource, /\/ local \{formatAuditDate\(.*wikiRevisionTimestamp/);
+  assert.match(pageSource, /dedupeWikiSamplesByPage/);
+  assert.match(pageSource, /dedupeWikiObservationsByPage/);
+  assert.match(pageSource, /RAG chunks indexed/);
+  assert.doesNotMatch(pageSource, /chunk \{sample\.chunkIndex \+ 1\}\/\{sample\.totalChunks\}/);
   assert.match(pageSource, /Current DB Wiki Time/);
   assert.match(pageSource, /Pending by Source/);
   assert.match(pageSource, /Current Coverage/);
@@ -156,6 +172,9 @@ function testKnowledgeUiAuditPanel() {
 
   assert.match(backfillSource, /dryRun: true/);
   assert.match(backfillSource, /--write/);
+  assert.match(backfillSource, /--all/);
+  assert.match(backfillSource, /--v2-priority/);
+  assert.match(backfillSource, /isV2PriorityRow/);
   assert.match(backfillSource, /classifyWikiContext/);
   assert.match(backfillSource, /buildGameKnowledgeEmbeddingText/);
   assert.match(backfillSource, /shouldResetEmbedding/);
@@ -179,6 +198,11 @@ function testKnowledgeUiAuditPanel() {
   assert.match(pruneRouteSource, /dryRun/);
   assert.match(pruneRouteSource, /pruneArchivedWikiRuns/);
   assert.match(packageSource, /archive:wiki-runs/);
+  assert.match(packageSource, /audit:rag-knowledge/);
+  assert.match(ragKnowledgeAuditSource, /RAG Knowledge Quality Audit/);
+  assert.match(ragKnowledgeAuditSource, /searchGameKnowledge/);
+  assert.match(ragKnowledgeAuditSource, /missing_source_url/);
+  assert.match(ragKnowledgeAuditSource, /low_value_chunk_text/);
 }
 
 testSiteInfoParsing();

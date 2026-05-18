@@ -25,6 +25,12 @@ export interface GlossaryPromptEntry {
   englishTerm: string;
   vietnameseTerm: string;
   rulesContext: string | null;
+  isLocked?: boolean;
+}
+
+export interface GlossaryMatchOptions {
+  limit?: number;
+  includeReference?: boolean;
 }
 
 const RECOMMENDED_SIMS_GLOSSARY_SEED = [
@@ -81,6 +87,96 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED = [
   {
     englishTerm: 'Newcrest',
     vietnameseTerm: 'Newcrest',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Create a Sim',
+    vietnameseTerm: 'Tạo Sim',
+    rulesContext: 'Core Sims 4 mode. Use the established Vietnamese UI phrase.',
+  },
+  {
+    englishTerm: 'Build Mode',
+    vietnameseTerm: 'Chế Độ Xây Dựng',
+    rulesContext: 'Core Sims 4 mode. Use Title Case for UI/menu labels.',
+  },
+  {
+    englishTerm: 'Live Mode',
+    vietnameseTerm: 'Chế Độ Sống',
+    rulesContext: 'Core Sims 4 mode. Use Title Case for UI/menu labels.',
+  },
+  {
+    englishTerm: 'Gallery',
+    vietnameseTerm: 'Thư Viện',
+    rulesContext: 'The Sims 4 online/library feature. Use the common Vietnamese UI term.',
+  },
+  {
+    englishTerm: 'Household',
+    vietnameseTerm: 'Hộ Gia Đình',
+    rulesContext: 'Sims household unit. Prefer this term over literal family-only wording.',
+  },
+  {
+    englishTerm: 'Lot',
+    vietnameseTerm: 'Lô Đất',
+    rulesContext: 'Build/world lot. Use this when the source refers to a place/parcel.',
+  },
+  {
+    englishTerm: 'Trait',
+    vietnameseTerm: 'Đặc Điểm',
+    rulesContext: 'Sim trait. Use Title Case for UI labels.',
+  },
+  {
+    englishTerm: 'Aspiration',
+    vietnameseTerm: 'Khát Vọng',
+    rulesContext: 'Sim aspiration. Use Title Case for UI labels.',
+  },
+  {
+    englishTerm: 'Career',
+    vietnameseTerm: 'Sự Nghiệp',
+    rulesContext: 'Career/profession gameplay label. Use Title Case for UI labels.',
+  },
+  {
+    englishTerm: 'Moodlet',
+    vietnameseTerm: 'Moodlet',
+    rulesContext: 'Sims-specific buff/mood UI concept. Keep unchanged unless a project glossary overrides it.',
+  },
+  {
+    englishTerm: 'Buff',
+    vietnameseTerm: 'Buff',
+    rulesContext: 'Technical gameplay status term. Keep unchanged unless a project glossary overrides it.',
+  },
+  {
+    englishTerm: 'Sulani',
+    vietnameseTerm: 'Sulani',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'San Myshuno',
+    vietnameseTerm: 'San Myshuno',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Windenburg',
+    vietnameseTerm: 'Windenburg',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Forgotten Hollow',
+    vietnameseTerm: 'Forgotten Hollow',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Henford-on-Bagley',
+    vietnameseTerm: 'Henford-on-Bagley',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Chestnut Ridge',
+    vietnameseTerm: 'Chestnut Ridge',
+    rulesContext: 'World/proper noun. Keep unchanged.',
+  },
+  {
+    englishTerm: 'Ciudad Enamorada',
+    vietnameseTerm: 'Ciudad Enamorada',
     rulesContext: 'World/proper noun. Keep unchanged.',
   },
 ] as const;
@@ -323,9 +419,12 @@ export function termAppearsInText(englishTerm: string, englishText: string): boo
 export async function getGlossaryMatchesForText(
   projectId: string | null | undefined,
   englishText: string,
-  limit: number = 25
+  limitOrOptions: number | GlossaryMatchOptions = 25
 ): Promise<GlossaryPromptEntry[]> {
   if (!projectId || !englishText.trim()) return [];
+  const options = typeof limitOrOptions === 'number' ? { limit: limitOrOptions } : limitOrOptions;
+  const limit = options.limit ?? 25;
+  const includeReference = options.includeReference === true;
 
   try {
     const rows = await db
@@ -334,12 +433,13 @@ export async function getGlossaryMatchesForText(
         englishTerm: glossary.englishTerm,
         vietnameseTerm: glossary.vietnameseTerm,
         rulesContext: glossary.rulesContext,
+        isLocked: glossary.isLocked,
       })
       .from(glossary)
       .where(
         and(
           eq(glossary.projectId, projectId),
-          eq(glossary.isLocked, true)
+          includeReference ? undefined : eq(glossary.isLocked, true)
         )
       );
 

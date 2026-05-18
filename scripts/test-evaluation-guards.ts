@@ -78,6 +78,9 @@ async function main() {
     replaceWorkspaceText,
   } = await import('../lib/workspace-text-utils');
   const {
+    buildTranslationReviewAudit,
+  } = await import('../lib/translation-review-audit');
+  const {
     dedupeWorkspaceOptionsForDisplay,
     isForceApprovalEligibleCandidate,
   } = await import('../services/translation-suggestions.service');
@@ -1293,16 +1296,77 @@ async function main() {
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);
   assert.match(dictionaryReferenceSource, /timeoutMs\?: number/);
   assert.match(dictionaryReferenceSource, /embedDictionaryReferenceText\(queryInput, \{/);
+  const auditPass = buildTranslationReviewAudit({
+    sourceText: '<font color="#1E81E6"><b>Hello {0.SimFirstName}</b></font>\nTrait',
+    targetText: '<font color="#1E81E6"><b>Xin chào {0.SimFirstName}</b></font>\nĐặc Điểm',
+    glossaryEntries: [
+      {
+        englishTerm: 'Trait',
+        vietnameseTerm: 'Đặc Điểm',
+        rulesContext: 'Trait label',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.equal(auditPass.protectedSyntax.status, 'pass');
+  assert.deepEqual(auditPass.glossaryAudit.lockedMissing, []);
+  assert.deepEqual(auditPass.reviewBlockers, []);
+
+  const auditBlocked = buildTranslationReviewAudit({
+    sourceText: '<b>Hello {0.SimFirstName}</b>\nTrait',
+    targetText: 'Xin chào Sim Trait',
+    glossaryEntries: [
+      {
+        englishTerm: 'Trait',
+        vietnameseTerm: 'Đặc Điểm',
+        rulesContext: 'Trait label',
+        isLocked: true,
+      },
+      {
+        englishTerm: 'Moodlet',
+        vietnameseTerm: 'Moodlet',
+        rulesContext: 'Reference term',
+        isLocked: false,
+      },
+    ],
+  });
+  assert.equal(auditBlocked.protectedSyntax.status, 'mismatch');
+  assert.ok(auditBlocked.protectedSyntax.missing.some((item) => item.includes('{0.SimFirstName}')));
+  assert.equal(auditBlocked.glossaryAudit.lockedMissing[0]?.englishTerm, 'Trait');
+  assert.ok(auditBlocked.reviewBlockers.includes('format_mismatch'));
+  assert.ok(auditBlocked.reviewBlockers.includes('locked_glossary_missing:Trait'));
+
+  const auditReferenceOnly = buildTranslationReviewAudit({
+    sourceText: 'Moodlet gained',
+    targetText: 'Nhận Moodlet',
+    glossaryEntries: [
+      {
+        englishTerm: 'Moodlet',
+        vietnameseTerm: 'Moodlet',
+        rulesContext: 'Reference term',
+        isLocked: false,
+      },
+    ],
+  });
+  assert.equal(auditReferenceOnly.glossaryAudit.referenceMatched.length, 1);
+  assert.deepEqual(auditReferenceOnly.reviewBlockers, []);
   assert.match(liveEvaluationRegressionSource, /46762/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
-  assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'medium' \| 'broad' \| 'stress'/);
+  assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'medium' \| 'broad' \| 'hardcase' \| 'stress'/);
   assert.match(liveEvaluationRegressionSource, /selectProfileRegressionRows/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_MIN_SOURCE_LENGTH = 500/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 899/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000/);
   assert.match(liveEvaluationRegressionSource, /profile === 'medium'/);
-  assert.match(liveEvaluationRegressionSource, /profile === 'stress' \|\| profile === 'medium' \? false/);
+  assert.match(liveEvaluationRegressionSource, /profile === 'stress' \|\| profile === 'medium' \|\| profile === 'hardcase' \? false/);
+  assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
+  assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000/);
+  assert.match(liveEvaluationRegressionSource, /HARDCASE_ANCHOR_TRANSLATION_IDS = \[23881\]/);
+  assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_PATTERNS/);
+  assert.match(liveEvaluationRegressionSource, /source_copy_english_heavy/);
+  assert.match(liveEvaluationRegressionSource, /section_symbol/);
+  assert.match(liveEvaluationRegressionSource, /dlc_flavor_text/);
   assert.match(liveEvaluationRegressionSource, /BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 1000/);
   assert.match(liveEvaluationRegressionSource, /BROAD_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
   assert.match(liveEvaluationRegressionSource, /BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 60_000/);

@@ -39,6 +39,7 @@ async function suppressExpectedApiError<T>(callback: () => Promise<T>): Promise<
 async function main() {
   const {
     buildDictionarySourceSnapshotPreviewResult,
+    parseSimpleVietnameseRows,
     parseDictionaryUploadPayload,
     shouldMarkMissingSources,
   } = await import('../services/dictionary.service');
@@ -59,6 +60,13 @@ async function main() {
   assert.match(uploadCenterSource, /const CHUNK_SIZE = 1000/);
   assert.match(uploadCenterSource, /const MAX_CHUNK_UPLOAD_ATTEMPTS = 4/);
   assert.match(uploadCenterSource, /Retrying attempt/);
+  assert.match(uploadCenterSource, /Processed Records/);
+  assert.match(uploadCenterSource, /Import Diagnostics/);
+  assert.match(uploadCenterSource, /Orphans CSV/);
+  assert.match(uploadCenterSource, /Protected CSV/);
+  assert.match(uploadCenterSource, /Variants CSV/);
+  assert.match(uploadCenterSource, /Target Merge Diagnostics/);
+  assert.match(uploadCenterSource, /protected approved/);
   assert.doesNotMatch(workspaceServiceSource, /case when \$\{lot51StringSources\.pack\} = 'BASE_GAME'/);
   assert.match(workspaceServiceSource, /gt\(lot51StringSources\.pack, cursor\.pack\)/);
   assert.equal(normalizeLocaleName('CHT_CN'), 'ChineseTraditional');
@@ -94,6 +102,38 @@ async function main() {
   assert.equal(parsedUpload.invalidCount, 0);
   assert.equal(parsedUpload.records[0].value, rawSourceText);
   assert.equal(parsedUpload.records[1].value, encodedTags);
+
+  const parsedVietnamese = parseSimpleVietnameseRows([
+    { Key: '0xABC', 'Translated Text': 'Xin chao &lt;b&gt;Sim&lt;/b&gt;' },
+    { Key: 'ABC', 'Translated Text': 'Xin chao <b>Sim</b>' },
+    { Key: '0xABC', 'Translated Text': 'Ban dich khac' },
+    { Key: '0xDEF', 'Translated Text': 'Dong rieng' },
+    { Key: '', 'Translated Text': 'Thieu key' },
+  ]);
+  assert.equal(parsedVietnamese.receivedCount, 5);
+  assert.equal(parsedVietnamese.invalidCount, 1);
+  assert.equal(parsedVietnamese.records.length, 3);
+  assert.equal(parsedVietnamese.exactDuplicateSkippedCount, 1);
+  assert.equal(parsedVietnamese.keysWithVariantCount, 1);
+  assert.equal(parsedVietnamese.variantRecordCount, 2);
+  assert.deepEqual(
+    parsedVietnamese.records
+      .filter((record) => record.instanceId === '0xABC')
+      .map((record) => record.text),
+    ['Xin chao <b>Sim</b>', 'Ban dich khac']
+  );
+  assert.equal(parsedVietnamese.variantSamples[0]?.instanceId, '0xABC');
+  assert.equal(parsedVietnamese.variantSamples[0]?.variantCount, 2);
+  const manyVariantRows = Array.from({ length: 25 }, (_, index) => ({
+    Key: `0x${(0x1000 + index).toString(16).toUpperCase()}`,
+    'Translated Text': 'A',
+  })).flatMap((row, index) => [
+    row,
+    { ...row, 'Translated Text': `B ${index}` },
+  ]);
+  const manyVariants = parseSimpleVietnameseRows(manyVariantRows);
+  assert.equal(manyVariants.keysWithVariantCount, 25);
+  assert.equal(manyVariants.variantSamples.length, 20);
 
   const ordered = orderDictionarySourceFiles<NamedFile>([
     { name: 'Dictionary_Import_part_003_of_003.csv' },

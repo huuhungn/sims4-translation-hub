@@ -36,6 +36,12 @@ assert.match(workspacePageSource, /highlightedExternalRowId/);
 assert.match(workspacePageSource, /setHighlightedExternalRowId\(payload\.data\.rowId\)/);
 assert.match(workspacePageSource, /isExternalFocusHighlighted=\{highlightedExternalRowId === item\.id\}/);
 assert.doesNotMatch(workspacePageSource, /finally\s*\{[\s\S]*buildWorkspaceScopedHref\(pathname, searchParamsKey\)/);
+assert.match(workspacePageSource, /Format \/ Glossary Audit/);
+assert.match(workspacePageSource, /Why this score\?/);
+assert.match(workspacePageSource, /Draft Audit/);
+assert.match(workspacePageSource, /Approved Text Audit/);
+assert.match(workspacePageSource, /Safe Recommended/);
+assert.match(readFileSync('lib/translation-review-audit.ts', 'utf8'), /buildTranslationReviewAudit/);
 
 assert.match(workspaceScopeHookSource, /hasFocusTarget/);
 assert.match(workspaceScopeHookSource, /if \(hasFocusTarget\) \{\s*return;\s*\}/);

@@ -30,6 +30,11 @@ import {
   type KnowledgeSyncPhase,
   type KnowledgeSyncUiProgress,
 } from '@/lib/knowledge-sync-progress';
+import {
+  buildTranslationReviewAudit,
+  type ReviewGlossaryEntry,
+  type TranslationReviewAudit,
+} from '@/lib/translation-review-audit';
 
 type KnowledgeSyncAction =
   | 'dry_run'
@@ -99,6 +104,25 @@ type WikiRunGroup = {
   latestRevisionTimestamp: string | null;
 };
 
+type WikiFreshness = {
+  status: 'up_to_date' | 'behind' | 'needs_delta' | 'unknown';
+  latestDbRevisionTimestamp: string | null;
+  latestRecentChangeTimestamp: string | null;
+  latestRecentChangeTitle: string | null;
+  latestRecentChangeRevisionId: number | null;
+  behindSeconds: number | null;
+  checkedAt: string;
+  error?: string;
+  stalePages: Array<{
+    title: string;
+    apiRevisionId: number | null;
+    apiTimestamp: string;
+    dbRevisionId: number | null;
+    dbTimestamp: string | null;
+    sourceUrl: string;
+  }>;
+};
+
 type WikiRunsDatabaseSummary = {
   name: string;
   physicalDatabaseCount: number;
@@ -109,6 +133,7 @@ type WikiRunsDatabaseSummary = {
   pendingTuningEmbeddings: number;
   latestWikiRevisionTimestamp: string | null;
   latestLocalDumpTimestamp: string | null;
+  wikiFreshness?: WikiFreshness | null;
   activeWikiSourceMix: Array<{
     sourceLabel: string;
     sourceConfidence?: string | null;
@@ -149,6 +174,8 @@ type WikiKnowledgeSample = {
   summaryPreview: string;
 };
 
+type WikiSourceObservation = NonNullable<NonNullable<WikiRunDetail['titleLookup']>['observations']>[number];
+
 type WikiRunPruneResult = {
   dryRun: boolean;
   refused?: boolean;
@@ -187,6 +214,7 @@ type WikiRunDetail = {
     observations?: Array<{
       sourceKey: string;
       chunkIndex: number;
+      totalChunks: number;
       sourceLabel: string;
       sourceMode: string;
       coverageState: string;
@@ -225,6 +253,7 @@ type RagQualityLabResult = {
   contextPack?: {
     sourceMeta?: string;
     glossaryText?: string;
+    glossaryMatches?: ReviewGlossaryEntry[];
     dictionaryContext?: string;
     gameKnowledgeContext?: string;
     selectedEvidence?: Array<{
@@ -246,7 +275,18 @@ type RagQualityLabResult = {
 };
 
 type RagMaintenanceStatus = {
+  blockers?: string[];
   warnings?: string[];
+  memoryTrustState?: 'bootstrap' | 'trusted';
+  memoryTrustReasons?: string[];
+  recommendedNextActions?: string[];
+  trustThresholds?: {
+    minMemoryRows: number;
+    minEvalCases: number;
+    minRecallAtSelected: number;
+    minApprovedEvidenceCoverage: number;
+    maxWarningRate: number;
+  };
   semanticBackfill?: {
     recommended: boolean;
     missingApprovedMemory: number;
@@ -1012,6 +1052,117 @@ function formatAuditDate(value: string | null | undefined): string {
   });
 }
 
+function formatWikiTimestamp(value: string | null | undefined): string {
+  if (!value) return 'unknown';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.toLocaleString('en-US', {
+    timeZone: 'UTC',
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })} UTC`;
+}
+
+function preferRepresentativeSample(
+  current: WikiKnowledgeSample | undefined,
+  candidate: WikiKnowledgeSample
+): WikiKnowledgeSample {
+  if (!current) return candidate;
+  if (candidate.chunkIndex === 0 && current.chunkIndex !== 0) return candidate;
+  if (candidate.chunkIndex < current.chunkIndex) return candidate;
+  return current;
+}
+
+function getSamplePageKey(sample: WikiKnowledgeSample): string {
+  return [
+    sample.sourceKey,
+    sample.sourceConfidence ?? '',
+    sample.wikiRevisionId ?? '',
+  ].join(':');
+}
+
+function dedupeWikiSamplesByPage(samples: WikiKnowledgeSample[]): WikiKnowledgeSample[] {
+  const grouped = new Map<string, WikiKnowledgeSample>();
+  for (const sample of samples) {
+    const key = getSamplePageKey(sample);
+    grouped.set(key, preferRepresentativeSample(grouped.get(key), sample));
+  }
+  return Array.from(grouped.values());
+}
+
+function preferRepresentativeObservation(
+  current: WikiSourceObservation | undefined,
+  candidate: WikiSourceObservation
+): WikiSourceObservation {
+  if (!current) return candidate;
+  if (candidate.chunkIndex === 0 && current.chunkIndex !== 0) return candidate;
+  if (candidate.chunkIndex < current.chunkIndex) return candidate;
+  return current;
+}
+
+function getObservationPageKey(observation: WikiSourceObservation): string {
+  return [
+    observation.sourceLabel,
+    observation.sourceMode,
+    observation.coverageState,
+    observation.sourceKey,
+    observation.wikiRevisionId ?? '',
+  ].join(':');
+}
+
+function dedupeWikiObservationsByPage(observations: WikiSourceObservation[]): WikiSourceObservation[] {
+  const grouped = new Map<string, WikiSourceObservation>();
+  for (const observation of observations) {
+    const key = getObservationPageKey(observation);
+    grouped.set(key, preferRepresentativeObservation(grouped.get(key), observation));
+  }
+  return Array.from(grouped.values());
+}
+
+function formatChunkCountLabel(totalChunks: number): string | null {
+  return totalChunks > 1 ? `${totalChunks.toLocaleString()} RAG chunks indexed` : null;
+}
+
+function formatFreshnessLag(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return 'unknown';
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
+}
+
+function getFreshnessLabel(status: WikiFreshness['status']): string {
+  switch (status) {
+    case 'up_to_date':
+      return 'Up to date';
+    case 'behind':
+      return 'Behind';
+    case 'needs_delta':
+      return 'Needs Delta';
+    default:
+      return 'Unknown';
+  }
+}
+
+function getFreshnessClassName(status: WikiFreshness['status']): string {
+  switch (status) {
+    case 'up_to_date':
+      return 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]';
+    case 'behind':
+      return 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]';
+    case 'needs_delta':
+      return 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]';
+    default:
+      return 'border-[#CBD5E1] bg-[#F8FAFC] text-[#475569]';
+  }
+}
+
 function getBadgeClassName(badge: WikiRunBadge): string {
   switch (badge) {
     case 'Complete':
@@ -1071,10 +1222,75 @@ function firstLines(value: string | null | undefined, maxLength = 900): string {
   return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
 }
 
+function parseGlossaryTextForAudit(value: string | null | undefined): ReviewGlossaryEntry[] {
+  const text = value?.trim();
+  if (!text || text === 'None') return [];
+  return text
+    .split('\n')
+    .flatMap((line): ReviewGlossaryEntry[] => {
+      const match = line.match(/^\d+\.\s*(.*?)\s*=>\s*(.*?)(?:\s*\|\s*Context:\s*(.*))?$/);
+      if (!match) return [];
+      const entry: ReviewGlossaryEntry = {
+        englishTerm: match[1]?.trim() ?? '',
+        vietnameseTerm: match[2]?.trim() ?? '',
+        rulesContext: match[3]?.trim() || null,
+        isLocked: true,
+      };
+      return entry.englishTerm && entry.vietnameseTerm ? [entry] : [];
+    });
+}
+
+function renderAuditSummary(audit: TranslationReviewAudit | null): string {
+  if (!audit) return 'No target text available for audit.';
+  const blockers = audit.reviewBlockers.length > 0 ? audit.reviewBlockers.join(', ') : 'none';
+  const lockedMissing =
+    audit.glossaryAudit.lockedMissing.length > 0
+      ? audit.glossaryAudit.lockedMissing.map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`).join('; ')
+      : 'none';
+  return [
+    `Protected syntax: ${audit.protectedSyntax.status}`,
+    `Missing syntax: ${audit.protectedSyntax.missing.length > 0 ? audit.protectedSyntax.missing.join(', ') : 'none'}`,
+    `Unexpected syntax: ${audit.protectedSyntax.unexpected.length > 0 ? audit.protectedSyntax.unexpected.join(', ') : 'none'}`,
+    `Locked glossary missing: ${lockedMissing}`,
+    `Review blockers: ${blockers}`,
+  ].join('\n');
+}
+
 function formatMetricPercent(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value)
     ? `${Math.round(value * 100)}%`
     : 'n/a';
+}
+
+function readMetricNumber(metrics: Record<string, unknown>, key: string): number | null {
+  const value = metrics[key];
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function formatMetricThreshold(value: number | null | undefined): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : 'n/a';
+}
+
+function metricPassLabel(ok: boolean): string {
+  return ok ? 'Pass' : 'Needs work';
+}
+
+function MetricStatusPill({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${
+      ok
+        ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#047857]'
+        : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+    }`}>
+      {ok ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+      {label}
+    </span>
+  );
 }
 
 function getWikiRunFingerprint(run: WikiRunSummary): string {
@@ -1168,13 +1384,70 @@ function RagMaintenancePanel() {
   };
 
   const metrics = status?.ragQuality?.latestMetrics?.metrics ?? {};
-  const warningRate = formatMetricPercent(metrics.warningRate);
-  const recallAtSelected = formatMetricPercent(metrics.recallAtSelected);
-  const approvedEvidenceCoverage = formatMetricPercent(metrics.approvedEvidenceCoverage);
+  const warningRateValue = readMetricNumber(metrics, 'warningRate');
+  const operationalWarningRateValue =
+    readMetricNumber(metrics, 'operationalWarningRate') ?? readMetricNumber(metrics, 'rerankFallbackRate') ?? 0;
+  const qualityWarningRateValue =
+    readMetricNumber(metrics, 'qualityWarningRate') ??
+    (warningRateValue === null ? null : Math.max(0, warningRateValue - operationalWarningRateValue));
+  const recallAtSelectedValue = readMetricNumber(metrics, 'recallAtSelected');
+  const approvedEvidenceCoverageValue = readMetricNumber(metrics, 'approvedEvidenceCoverage');
+  const qualityWarningRate = formatMetricPercent(qualityWarningRateValue);
+  const operationalWarningRate = formatMetricPercent(operationalWarningRateValue);
+  const recallAtSelected = formatMetricPercent(recallAtSelectedValue);
+  const approvedEvidenceCoverage = formatMetricPercent(approvedEvidenceCoverageValue);
+  const thresholds = status?.trustThresholds ?? {
+    minMemoryRows: 50,
+    minEvalCases: 50,
+    minRecallAtSelected: 0.6,
+    minApprovedEvidenceCoverage: 0.6,
+    maxWarningRate: 0.5,
+  };
+  const latestMetrics = status?.ragQuality?.latestMetrics ?? null;
+  const latestRunLabel = latestMetrics
+    ? `Run #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString()} case(s) | ${formatAuditDate(latestMetrics.createdAt)}`
+    : 'No persisted run';
+  const evaluationCaseCount =
+    latestMetrics?.evaluatedCases ?? status?.ragQuality?.evaluationCases?.total ?? 0;
   const missingApprovedMemory =
     status?.semanticBackfill?.missingApprovedMemory ??
     status?.semanticMemory?.missingApprovedMemory ??
     0;
+  const thresholdChecks = [
+    {
+      label: `Missing memory ${missingApprovedMemory.toLocaleString()}`,
+      ok: missingApprovedMemory <= 0,
+      detail: '0 required',
+    },
+    {
+      label: `Recall ${recallAtSelected}`,
+      ok: recallAtSelectedValue !== null && recallAtSelectedValue >= thresholds.minRecallAtSelected,
+      detail: `min ${formatMetricThreshold(thresholds.minRecallAtSelected)}`,
+    },
+    {
+      label: `Approved evidence ${approvedEvidenceCoverage}`,
+      ok:
+        approvedEvidenceCoverageValue !== null &&
+        approvedEvidenceCoverageValue >= thresholds.minApprovedEvidenceCoverage,
+      detail: `min ${formatMetricThreshold(thresholds.minApprovedEvidenceCoverage)}`,
+    },
+    {
+      label: `Quality warnings ${qualityWarningRate}`,
+      ok: qualityWarningRateValue !== null && qualityWarningRateValue <= thresholds.maxWarningRate,
+      detail: `max ${formatMetricThreshold(thresholds.maxWarningRate)}`,
+    },
+    {
+      label: `Eval cases ${evaluationCaseCount.toLocaleString()}`,
+      ok: evaluationCaseCount >= thresholds.minEvalCases,
+      detail: `min ${thresholds.minEvalCases.toLocaleString()}`,
+    },
+  ];
+  const topIssues = [
+    ...(status?.blockers ?? []),
+    ...(status?.warnings ?? []),
+    ...(status?.memoryTrustReasons ?? []),
+    ...(status?.recommendedNextActions ?? []),
+  ].filter((value, index, array) => value && array.indexOf(value) === index);
 
   return (
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
@@ -1208,11 +1481,42 @@ function RagMaintenancePanel() {
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 md:grid-cols-5">
         <MetricTile label="Missing Memory" value={formatKnowledgeCount(missingApprovedMemory)} />
-        <MetricTile label="Warning Rate" value={warningRate} />
+        <MetricTile label="Quality Warnings" value={qualityWarningRate} />
+        <MetricTile label="Operational Warnings" value={operationalWarningRate} />
         <MetricTile label="Recall@Selected" value={recallAtSelected} />
         <MetricTile label="Approved Evidence" value={approvedEvidenceCoverage} />
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">
+              Latest persisted RAG quality run
+            </div>
+            <div className="mt-1 text-sm font-black text-[#0F445B]">{latestRunLabel}</div>
+          </div>
+          <MetricStatusPill
+            ok={thresholdChecks.every((item) => item.ok)}
+            label={thresholdChecks.every((item) => item.ok) ? 'Health pass' : 'Needs review'}
+          />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {thresholdChecks.map((item) => (
+            <span
+              key={item.label}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-black ${
+                item.ok
+                  ? 'border-[#A7F3D0] bg-white text-[#047857]'
+                  : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+              }`}
+              title={item.detail}
+            >
+              {metricPassLabel(item.ok)} | {item.label} ({item.detail})
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -1236,6 +1540,23 @@ function RagMaintenancePanel() {
           <Activity className={`h-4 w-4 text-[#0086CE] ${isRunningQuality ? 'animate-pulse' : ''}`} />
           Run RAG Quality
         </button>
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-[#E5F0F6] bg-white p-4">
+        <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">Top Issues</div>
+        {topIssues.length > 0 ? (
+          <div className="mt-2 space-y-1 text-xs font-bold leading-5 text-[#92400E]">
+            {topIssues.slice(0, 4).map((issue) => (
+              <div key={issue} className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2">
+                {issue}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857]">
+            No RAG maintenance issues reported by the latest health check.
+          </div>
+        )}
       </div>
 
       {status?.warnings?.length ? (
@@ -1320,6 +1641,16 @@ function RagQualityLabPanel() {
     ...(result?.contextPack?.qualityWarnings ?? []),
     ...(result?.contextPack?.operationalWarnings ?? []),
   ];
+  const glossaryEntries = result?.contextPack?.glossaryMatches?.length
+    ? result.contextPack.glossaryMatches
+    : parseGlossaryTextForAudit(result?.contextPack?.glossaryText);
+  const reviewAudit = result?.translation?.englishText && result.translation.vietnameseText
+    ? buildTranslationReviewAudit({
+        sourceText: result.translation.englishText,
+        targetText: result.translation.vietnameseText,
+        glossaryEntries,
+      })
+    : null;
 
   return (
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
@@ -1376,6 +1707,13 @@ function RagQualityLabPanel() {
             <div className="mt-3 text-xs font-bold text-[#648496]">
               Translation #{result.translation?.id ?? 'unknown'} · {result.translation?.instanceId ?? 'unknown'} · {result.translation?.dlcTag ?? 'no pack'}
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Review Audit Summary</div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
+              {renderAuditSummary(reviewAudit)}
+            </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
@@ -1564,6 +1902,15 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   const sourceMix = databaseSummary?.activeWikiSourceMix ?? [];
   const currentCoverage = databaseSummary?.currentCoverage ?? [];
   const observationCoverage = databaseSummary?.sourceObservationCoverage ?? [];
+  const titleLookupMatches = detail?.titleLookup
+    ? dedupeWikiSamplesByPage(detail.titleLookup.matches)
+    : [];
+  const titleLookupObservations = detail?.titleLookup?.observations
+    ? dedupeWikiObservationsByPage(detail.titleLookup.observations)
+    : [];
+  const importedPageSamples = detail?.samples.importedPages
+    ? dedupeWikiSamplesByPage(detail.samples.importedPages)
+    : [];
 
   const handleSelectRun = (runId: string) => {
     setSelectedRunId(runId);
@@ -1715,6 +2062,47 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 )}
               </div>
             )}
+            {databaseSummary?.wikiFreshness && (
+              <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="text-xs font-black uppercase tracking-wider text-[#648496]">Wiki Freshness</div>
+                  <span className={`rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${getFreshnessClassName(databaseSummary.wikiFreshness.status)}`}>
+                    {getFreshnessLabel(databaseSummary.wikiFreshness.status)}
+                  </span>
+                </div>
+                <div className="text-xs font-bold leading-5 text-[#4A6B7C]">
+                  DB latest: {formatWikiTimestamp(databaseSummary.wikiFreshness.latestDbRevisionTimestamp)}
+                  <br />
+                  RecentChanges: {formatWikiTimestamp(databaseSummary.wikiFreshness.latestRecentChangeTimestamp)}
+                  {databaseSummary.wikiFreshness.latestRecentChangeTitle
+                    ? ` (${databaseSummary.wikiFreshness.latestRecentChangeTitle})`
+                    : ''}
+                  <br />
+                  Lag: {formatFreshnessLag(databaseSummary.wikiFreshness.behindSeconds)}
+                </div>
+                {databaseSummary.wikiFreshness.error && (
+                  <div className="mt-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#92400E]">
+                    Freshness check failed: {databaseSummary.wikiFreshness.error}
+                  </div>
+                )}
+                {databaseSummary.wikiFreshness.stalePages.length > 0 && (
+                  <div className="mt-3 space-y-1">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#B91C1C]">Stale vs RecentChanges</div>
+                    {databaseSummary.wikiFreshness.stalePages.slice(0, 3).map((page) => (
+                      <a
+                        key={`${page.title}:${page.apiRevisionId ?? page.apiTimestamp}`}
+                        href={page.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-1 text-[11px] font-bold leading-5 text-[#B91C1C] hover:underline"
+                      >
+                        {page.title}: API rev {page.apiRevisionId ?? 'unknown'} / DB rev {page.dbRevisionId ?? 'missing'}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {runs.length > 0 && (
               <button
                 type="button"
@@ -1807,13 +2195,13 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
             <div className="grid gap-3 sm:grid-cols-3">
               <MetricTile label="Latest Revision" value={maxRevisionId ? String(maxRevisionId) : 'unknown'} />
-              <MetricTile label="Latest Time" value={formatAuditDate(maxRevisionTimestamp)} />
+              <MetricTile label="Latest Wiki Time" value={formatWikiTimestamp(maxRevisionTimestamp)} />
               <MetricTile label="Marked Missing" value={formatKnowledgeCount(selectedRun?.missingCount ?? 0)} />
             </div>
 
             {databaseSummary && (
               <div className="grid gap-3 sm:grid-cols-3">
-                <MetricTile label="Current DB Wiki Time" value={formatAuditDate(databaseSummary.latestWikiRevisionTimestamp)} />
+                <MetricTile label="Current DB Wiki Time" value={formatWikiTimestamp(databaseSummary.latestWikiRevisionTimestamp)} />
                 <MetricTile label="Local Dump Time" value={formatAuditDate(databaseSummary.latestLocalDumpTimestamp)} />
                 <MetricTile label="Pending by Source" value={`wiki ${formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)} / tuning ${formatKnowledgeCount(databaseSummary.pendingTuningEmbeddings)}`} />
               </div>
@@ -1886,20 +2274,20 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#0369A1]">
                   Title Lookup: {detail.titleLookup.query}
                 </div>
-                {detail.titleLookup.matches.length > 0 ? (
+                {titleLookupMatches.length > 0 ? (
                   <div className="space-y-2">
-                    {detail.titleLookup.matches.slice(0, 5).map((match) => (
+                    {titleLookupMatches.slice(0, 5).map((match) => (
                       <WikiSampleRow key={match.id} sample={match} />
                     ))}
                   </div>
                 ) : (
                   <div className="text-sm font-bold text-[#0369A1]">No active wiki chunks matched that title.</div>
                 )}
-                {detail.titleLookup.observations && detail.titleLookup.observations.length > 0 && (
+                {titleLookupObservations.length > 0 && (
                   <div className="mt-4 rounded-xl border border-[#BDE0F5] bg-white p-3">
                     <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[#0369A1]">Source Observations</div>
                     <div className="space-y-2">
-                      {detail.titleLookup.observations.slice(0, 6).map((observation) => (
+                      {titleLookupObservations.slice(0, 6).map((observation) => (
                         <div key={`${observation.sourceLabel}:${observation.sourceKey}:${observation.chunkIndex}`} className="rounded-lg border border-[#E5F0F6] bg-[#F8FAFC] p-2">
                           <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#4A6B7C]">
                             <span className="font-black text-[#0F445B]">{observation.title}</span>
@@ -1907,7 +2295,12 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                               {getWikiRunLabel({ sourceLabel: observation.sourceLabel })} / {observation.sourceMode}
                             </span>
                             <span>{observation.coverageState}</span>
-                            <span>rev {observation.wikiRevisionId ?? 'unknown'} - {formatAuditDate(observation.wikiRevisionTimestamp)}</span>
+                            {formatChunkCountLabel(observation.totalChunks) && (
+                              <span>{formatChunkCountLabel(observation.totalChunks)}</span>
+                            )}
+                            <span>
+                              rev {observation.wikiRevisionId ?? 'unknown'} - {formatWikiTimestamp(observation.wikiRevisionTimestamp)}
+                            </span>
                           </div>
                           <div className="mt-1 text-xs font-medium leading-5 text-[#4A6B7C]">{observation.summaryPreview}</div>
                         </div>
@@ -1929,10 +2322,10 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                   )}
                 </div>
                 <div className="space-y-2">
-                  {detail.samples.importedPages.slice(0, 5).map((sample) => (
+                  {importedPageSamples.slice(0, 5).map((sample) => (
                     <WikiSampleRow key={sample.id} sample={sample} />
                   ))}
-                  {detail.samples.importedPages.length === 0 && (
+                  {importedPageSamples.length === 0 && (
                     <div className="text-sm font-bold text-[#648496]">No imported sample rows for this run.</div>
                   )}
                 </div>
@@ -1958,8 +2351,13 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
             {formatSourceConfidence(sample.sourceConfidence)}
           </span>
         )}
+        {formatChunkCountLabel(sample.totalChunks) && (
+          <span className="rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#4A6B7C]">
+            {formatChunkCountLabel(sample.totalChunks)}
+          </span>
+        )}
         <span className="text-xs font-bold text-[#648496]">
-          rev {sample.wikiRevisionId ?? 'unknown'} - {formatAuditDate(sample.wikiRevisionTimestamp)}
+          rev {sample.wikiRevisionId ?? 'unknown'} - {formatWikiTimestamp(sample.wikiRevisionTimestamp)}
         </span>
         {sample.sourceUrl && (
           <a

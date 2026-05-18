@@ -5,6 +5,7 @@ import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
 import { DEFAULT_EVALUATION_PROMPT, DEFAULT_FALLBACK_PROMPT, PROMPT_RECOMMENDED_VERSION } from '@/lib/prompt-defaults';
+import { buildPromptQualityDiagnostics, type PromptDiffPreview } from '@/lib/prompt-diagnostics';
 
 type PromptTemplate = {
   id: string;
@@ -1315,6 +1316,13 @@ export default function PromptsPage() {
     latestDictionaryJob?.status === 'failed' ||
     latestDictionaryProgress?.stoppedEarly
   );
+  const promptDiagnostics = buildPromptQualityDiagnostics({
+    evaluationPrompt: evalPrompt,
+    fallbackPrompt,
+  });
+  const promptHealthPass =
+    promptDiagnostics.evaluation.missingCount === 0 &&
+    promptDiagnostics.fallback.missingCount === 0;
   const describeDictionaryFailure = (errorCode: string): string => {
     if (errorCode === 'embedding_non_finite') {
       return 'Ollama/model returned NaN after all fallback inputs; the source is quarantined and no vector is written.';
@@ -2230,6 +2238,111 @@ export default function PromptsPage() {
           ) : null}
         </section>
 
+        <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Prompt Quality Diagnostics</div>
+              <h2 className="mt-1 text-lg font-black text-foreground">
+                Recommended {promptDiagnostics.recommendedVersion} safety checklist
+              </h2>
+              <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
+                These checks warn about missing evaluator safety concepts or fallback placeholders. They do not block saving; prompt changes remain explicit.
+              </p>
+            </div>
+            <span className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em]',
+              promptHealthPass
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'border-amber-200 bg-amber-50 text-amber-800'
+            )}>
+              {promptHealthPass ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+              {promptHealthPass ? 'Prompt health pass' : 'Prompt warning'}
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+            <div className="rounded-xl border border-border bg-muted/25 p-3">
+              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Evaluation Safety Concepts</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {promptDiagnostics.evaluation.requiredConcepts.map((item) => (
+                  <span
+                    key={item.key}
+                    title={item.detail}
+                    className={cn(
+                      'rounded-full border px-2.5 py-1 text-[11px] font-black',
+                      item.ok
+                        ? 'border-emerald-200 bg-background text-emerald-700'
+                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                    )}
+                  >
+                    {item.ok ? 'OK' : 'Missing'} | {item.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-muted/25 p-3">
+              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Fallback Required Placeholders</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {promptDiagnostics.fallback.requiredPlaceholders.map((item) => (
+                  <span
+                    key={item.key}
+                    title={item.detail}
+                    className={cn(
+                      'rounded-full border px-2.5 py-1 font-mono text-[11px] font-black',
+                      item.ok
+                        ? 'border-emerald-200 bg-background text-emerald-700'
+                        : 'border-amber-200 bg-amber-50 text-amber-800'
+                    )}
+                  >
+                    {item.ok ? 'OK' : 'Missing'} {item.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-muted/25 p-3">
+              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Active Prompt Fingerprint</div>
+              <div className="mt-2 space-y-1 text-xs font-semibold leading-5 text-muted-foreground">
+                <div>
+                  Version:{' '}
+                  <span className="font-mono font-black text-foreground">
+                    {scoreFreshness?.evaluationVersion ?? 'Run Preflight'}
+                  </span>
+                </div>
+                <div>
+                  Hash:{' '}
+                  <span className="font-mono font-black text-foreground">
+                    {scoreFreshness?.promptHash ? scoreFreshness.promptHash.slice(0, 12) : 'Run Preflight'}
+                  </span>
+                </div>
+                <div>
+                  Score freshness:{' '}
+                  <span className={cn('font-black', staleScoreCount > 0 ? 'text-amber-700' : 'text-emerald-700')}>
+                    {scoreFreshnessDetail}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {promptDiagnostics.warnings.length > 0 ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
+              {promptDiagnostics.warnings.slice(0, 4).map((warning) => (
+                <div key={warning}>{warning}</div>
+              ))}
+            </div>
+          ) : null}
+
+          <details className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3">
+            <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+              Recommended prompt diff preview
+            </summary>
+            <div className="mt-3 grid gap-3 lg:grid-cols-2">
+              <PromptDiffCard label="Evaluation Prompt" diff={promptDiagnostics.recommendedDiff.evaluation} />
+              <PromptDiffCard label="Generative Fallback Prompt" diff={promptDiagnostics.recommendedDiff.fallback} />
+            </div>
+          </details>
+        </section>
+
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           <div>
             <div className="mb-3 flex items-center gap-2">
@@ -2504,6 +2617,40 @@ function DictionaryMissingSampleDrilldown({ samples }: { samples: DictionaryMiss
         ))}
       </div>
     </details>
+  );
+}
+
+function PromptDiffCard({ label, diff }: { label: string; diff: PromptDiffPreview }) {
+  return (
+    <div className="rounded-xl border border-border bg-background px-3 py-3 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <div className="font-black text-foreground">{label}</div>
+        <span className={cn(
+          'rounded-full border px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.12em]',
+          diff.matchesRecommended
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+            : 'border-amber-200 bg-amber-50 text-amber-800'
+        )}>
+          {diff.matchesRecommended ? 'Recommended' : 'Custom'}
+        </span>
+      </div>
+      <div className="mt-2 font-mono text-[11px] font-semibold leading-5 text-muted-foreground">
+        Current {diff.currentLength.toLocaleString()} chars / Recommended {diff.recommendedLength.toLocaleString()} chars
+        {diff.firstDifferenceIndex !== null ? ` / first diff @ ${diff.firstDifferenceIndex.toLocaleString()}` : ''}
+      </div>
+      {!diff.matchesRecommended ? (
+        <div className="mt-2 grid gap-2">
+          <div className="rounded-lg border border-amber-100 bg-amber-50/70 px-2 py-2">
+            <div className="font-black uppercase tracking-[0.12em] text-amber-700">Current excerpt</div>
+            <div className="mt-1 line-clamp-3 text-amber-950">{diff.currentExcerpt || '(empty)'}</div>
+          </div>
+          <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-2">
+            <div className="font-black uppercase tracking-[0.12em] text-blue-700">Recommended excerpt</div>
+            <div className="mt-1 line-clamp-3 text-blue-950">{diff.recommendedExcerpt || '(empty)'}</div>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

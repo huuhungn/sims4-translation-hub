@@ -218,6 +218,13 @@
       "when": 1778917200000,
       "tag": "0030_wiki_context_provider_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1779026400000,
+      "tag": "0031_game_knowledge_source_observations",
+      "breakpoints": true
     }
   ]
 }

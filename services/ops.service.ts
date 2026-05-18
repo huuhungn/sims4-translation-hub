@@ -114,6 +114,7 @@ export type OpsJobScoreDetail = {
   reasoning: string;
   rubric: CandidateScore['rubric'];
   riskFlags: CandidateScore['riskFlags'];
+  groundingWarnings?: string[];
   languageStatus: CandidateScore['languageStatus'];
   formatStatus: CandidateScore['formatStatus'];
   isRecommended: boolean;
@@ -125,9 +126,16 @@ export type OpsJobScoreDetail = {
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
   totalMs?: number;
   deterministicOnly?: boolean;
   evaluatedByLlmOptionKeys?: string[];
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
 };
 
 export type OpsJobBatchTranslationDetail = {
@@ -947,6 +955,7 @@ function buildOpsScoreDetails(
       reasoning: score.reasoning,
       rubric: score.rubric ?? null,
       riskFlags: score.riskFlags ?? [],
+      groundingWarnings: score.groundingWarnings ?? [],
       languageStatus: score.languageStatus,
       formatStatus: score.formatStatus,
       isRecommended: Boolean(score.autoApproveEligible),
@@ -958,9 +967,16 @@ function buildOpsScoreDetails(
       ollamaQueueWaitMs: score.ollamaQueueWaitMs,
       llmEvalMs: score.llmEvalMs,
       parseMs: score.parseMs,
+      retryMs: score.retryMs,
+      finalizeMs: score.finalizeMs,
       totalMs: score.totalMs,
       deterministicOnly: score.deterministicOnly,
       evaluatedByLlmOptionKeys: score.evaluatedByLlmOptionKeys,
+      llmAttemptCount: score.llmAttemptCount,
+      llmScoredOptionCount: score.llmScoredOptionCount,
+      deterministicScoredOptionCount: score.deterministicScoredOptionCount,
+      missingLlmOptionCount: score.missingLlmOptionCount,
+      llmFallbackReason: score.llmFallbackReason ?? null,
     };
   });
 }
@@ -979,6 +995,9 @@ function collectValidationWarnings(scores: OpsJobScoreDetail[]): string[] {
     }
     if (score.autoApproveBlockedReason) {
       warnings.add(score.autoApproveBlockedReason);
+    }
+    for (const warning of score.groundingWarnings ?? []) {
+      warnings.add(`grounding:${warning}`);
     }
   }
   return [...warnings];

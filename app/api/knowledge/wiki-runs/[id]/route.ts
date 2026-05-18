@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
-import { gameKnowledgeBase, sourceImportRuns } from '@/db/schema';
+import { gameKnowledgeBase, gameKnowledgeSourceObservations, sourceImportRuns } from '@/db/schema';
 import { fail, ok } from '@/lib/api-response';
 import { NotFoundError } from '@/lib/errors';
 
@@ -35,6 +35,9 @@ function compactKnowledgeRow(row: {
   title: string;
   sourceKey: string;
   sourceUrl: string | null;
+  canonicalSourceLabel: string | null;
+  canonicalSourceMode: string | null;
+  sourceConfidence: string | null;
   wikiRevisionId: number | null;
   wikiRevisionTimestamp: Date | null;
   contextKind: string | null;
@@ -49,6 +52,9 @@ function compactKnowledgeRow(row: {
     title: row.title,
     sourceKey: row.sourceKey,
     sourceUrl: row.sourceUrl,
+    canonicalSourceLabel: row.canonicalSourceLabel,
+    canonicalSourceMode: row.canonicalSourceMode,
+    sourceConfidence: row.sourceConfidence,
     wikiRevisionId: row.wikiRevisionId,
     wikiRevisionTimestamp: row.wikiRevisionTimestamp,
     contextKind: row.contextKind,
@@ -70,6 +76,9 @@ function compactSummarySample(value: unknown, index: number) {
     title,
     sourceKey: readString(sample.sourceKey) ?? `wiki:${title}`,
     sourceUrl: readString(sample.sourceUrl),
+    canonicalSourceLabel: readString(sample.canonicalSourceLabel),
+    canonicalSourceMode: readString(sample.canonicalSourceMode),
+    sourceConfidence: readString(sample.sourceConfidence),
     wikiRevisionId: readNumber(sample.revisionId) ?? readNumber(sample.wikiRevisionId),
     wikiRevisionTimestamp: readString(sample.revisionTimestamp) ?? readString(sample.wikiRevisionTimestamp),
     contextKind: readString(sample.contextKind),
@@ -155,6 +164,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           title: gameKnowledgeBase.title,
           sourceKey: gameKnowledgeBase.sourceKey,
           sourceUrl: gameKnowledgeBase.sourceUrl,
+          canonicalSourceLabel: gameKnowledgeBase.canonicalSourceLabel,
+          canonicalSourceMode: gameKnowledgeBase.canonicalSourceMode,
+          sourceConfidence: gameKnowledgeBase.sourceConfidence,
           wikiRevisionId: gameKnowledgeBase.wikiRevisionId,
           wikiRevisionTimestamp: gameKnowledgeBase.wikiRevisionTimestamp,
           contextKind: gameKnowledgeBase.contextKind,
@@ -170,7 +182,23 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         .limit(50),
     ]);
 
-    let titleLookup: { query: string; matches: ReturnType<typeof compactKnowledgeRow>[] } | null = null;
+    let titleLookup: {
+      query: string;
+      matches: ReturnType<typeof compactKnowledgeRow>[];
+      observations: Array<{
+        sourceKey: string;
+        chunkIndex: number;
+        sourceLabel: string;
+        sourceMode: string;
+        coverageState: string;
+        title: string;
+        sourceUrl: string | null;
+        wikiRevisionId: number | null;
+        wikiRevisionTimestamp: Date | null;
+        contextKind: string | null;
+        summaryPreview: string;
+      }>;
+    } | null = null;
     if (titleQuery) {
       const like = `%${titleQuery}%`;
       const sourceKeyLike = `%wiki:${titleQuery}%`;
@@ -180,6 +208,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           title: gameKnowledgeBase.title,
           sourceKey: gameKnowledgeBase.sourceKey,
           sourceUrl: gameKnowledgeBase.sourceUrl,
+          canonicalSourceLabel: gameKnowledgeBase.canonicalSourceLabel,
+          canonicalSourceMode: gameKnowledgeBase.canonicalSourceMode,
+          sourceConfidence: gameKnowledgeBase.sourceConfidence,
           wikiRevisionId: gameKnowledgeBase.wikiRevisionId,
           wikiRevisionTimestamp: gameKnowledgeBase.wikiRevisionTimestamp,
           contextKind: gameKnowledgeBase.contextKind,
@@ -201,9 +232,48 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         .orderBy(desc(gameKnowledgeBase.wikiRevisionTimestamp), desc(gameKnowledgeBase.updatedAt))
         .limit(20);
 
+      const observationRows = await db
+        .select({
+          sourceKey: gameKnowledgeSourceObservations.sourceKey,
+          chunkIndex: gameKnowledgeSourceObservations.chunkIndex,
+          sourceLabel: gameKnowledgeSourceObservations.sourceLabel,
+          sourceMode: gameKnowledgeSourceObservations.sourceMode,
+          coverageState: gameKnowledgeSourceObservations.coverageState,
+          title: gameKnowledgeSourceObservations.title,
+          sourceUrl: gameKnowledgeSourceObservations.sourceUrl,
+          wikiRevisionId: gameKnowledgeSourceObservations.wikiRevisionId,
+          wikiRevisionTimestamp: gameKnowledgeSourceObservations.wikiRevisionTimestamp,
+          contextKind: gameKnowledgeSourceObservations.contextKind,
+          summary: gameKnowledgeSourceObservations.summary,
+        })
+        .from(gameKnowledgeSourceObservations)
+        .where(
+          sql`${gameKnowledgeSourceObservations.title} ilike ${like}
+            or ${gameKnowledgeSourceObservations.sourceKey} ilike ${sourceKeyLike}
+            or ${gameKnowledgeSourceObservations.sourceUrl} ilike ${like}`
+        )
+        .orderBy(
+          desc(gameKnowledgeSourceObservations.wikiRevisionTimestamp),
+          desc(gameKnowledgeSourceObservations.updatedAt)
+        )
+        .limit(40);
+
       titleLookup = {
         query: titleQuery,
         matches: lookupRows.map(compactKnowledgeRow),
+        observations: observationRows.map((row) => ({
+          sourceKey: row.sourceKey,
+          chunkIndex: row.chunkIndex,
+          sourceLabel: row.sourceLabel,
+          sourceMode: row.sourceMode,
+          coverageState: row.coverageState,
+          title: row.title,
+          sourceUrl: row.sourceUrl,
+          wikiRevisionId: row.wikiRevisionId,
+          wikiRevisionTimestamp: row.wikiRevisionTimestamp,
+          contextKind: row.contextKind,
+          summaryPreview: row.summary.slice(0, 220),
+        })),
       };
     }
 

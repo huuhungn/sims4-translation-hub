@@ -133,6 +133,7 @@ type OpsJobScoreDetail = {
   reasoning: string;
   rubric: unknown;
   riskFlags?: string[];
+  groundingWarnings?: string[];
   languageStatus?: string;
   formatStatus?: string;
   isRecommended: boolean;
@@ -144,9 +145,38 @@ type OpsJobScoreDetail = {
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
   totalMs?: number;
   deterministicOnly?: boolean;
   evaluatedByLlmOptionKeys?: string[];
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
+};
+
+type EvaluationApprovalResult = {
+  translationId: number;
+  recommendedOptionKey: string | null;
+  autoApprovedOptionKey: string | null;
+  approvalStatus: 'approved' | 'blocked' | 'skipped';
+  blockedReason: string | null;
+};
+
+type EvaluationApprovalSummary = {
+  approved: number;
+  blocked: number;
+  skipped: number;
+};
+
+type RagSourceCircuitSummary = {
+  threshold: number | null;
+  thresholds: Record<string, number>;
+  timeoutCounts: Record<string, number>;
+  openSources: string[];
+  lastWarnings: Record<string, string>;
 };
 
 type OpsJobDetail = {
@@ -294,6 +324,256 @@ function readProgressNumber(value: unknown, key: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+function readApprovalSummary(value: unknown): EvaluationApprovalSummary | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const summary = record.approvalSummary;
+  if (summary && typeof summary === 'object' && !Array.isArray(summary)) {
+    const summaryRecord = summary as Record<string, unknown>;
+    const approved = Number(summaryRecord.approved);
+    const blocked = Number(summaryRecord.blocked);
+    const skipped = Number(summaryRecord.skipped);
+    if ([approved, blocked, skipped].every(Number.isFinite)) {
+      return { approved, blocked, skipped };
+    }
+  }
+
+  const approved = Number(record.approvedCount);
+  const blocked = Number(record.blockedCount);
+  const skipped = Number(record.skippedCount);
+  if ([approved, blocked, skipped].every(Number.isFinite)) {
+    return { approved, blocked, skipped };
+  }
+  return null;
+}
+
+function readApprovalResults(value: unknown): EvaluationApprovalResult[] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
+  const record = value as Record<string, unknown>;
+  const raw = Array.isArray(record.approvalResults) ? record.approvalResults : [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+    const itemRecord = item as Record<string, unknown>;
+    const translationId = Number(itemRecord.translationId);
+    const approvalStatus = itemRecord.approvalStatus;
+    if (!Number.isFinite(translationId)) return [];
+    if (approvalStatus !== 'approved' && approvalStatus !== 'blocked' && approvalStatus !== 'skipped') return [];
+    return [{
+      translationId,
+      recommendedOptionKey: typeof itemRecord.recommendedOptionKey === 'string' ? itemRecord.recommendedOptionKey : null,
+      autoApprovedOptionKey: typeof itemRecord.autoApprovedOptionKey === 'string' ? itemRecord.autoApprovedOptionKey : null,
+      approvalStatus,
+      blockedReason: typeof itemRecord.blockedReason === 'string' ? itemRecord.blockedReason : null,
+    }];
+  });
+}
+
+function readStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [];
+}
+
+function readNumberRecord(value: unknown): Record<string, number> {
+  const record = asRecord(value);
+  if (!record) return {};
+  return Object.fromEntries(
+    Object.entries(record)
+      .map(([key, raw]) => [key, Number(raw)] as const)
+      .filter(([, parsed]) => Number.isFinite(parsed))
+  );
+}
+
+function readStringRecord(value: unknown): Record<string, string> {
+  const record = asRecord(value);
+  if (!record) return {};
+  return Object.fromEntries(
+    Object.entries(record).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  );
+}
+
+function readRagSourceCircuitSummary(value: unknown): RagSourceCircuitSummary | null {
+  const record = asRecord(value);
+  const summary = asRecord(record?.sourceCircuitSummary ?? value);
+  if (!summary) return null;
+
+  const threshold = Number(summary.threshold);
+  const parsed: RagSourceCircuitSummary = {
+    threshold: Number.isFinite(threshold) ? threshold : null,
+    thresholds: readNumberRecord(summary.thresholds),
+    timeoutCounts: readNumberRecord(summary.timeoutCounts),
+    openSources: readStringArray(summary.openSources),
+    lastWarnings: readStringRecord(summary.lastWarnings),
+  };
+
+  const hasData =
+    parsed.threshold !== null ||
+    Object.keys(parsed.thresholds).length > 0 ||
+    Object.keys(parsed.timeoutCounts).length > 0 ||
+    parsed.openSources.length > 0 ||
+    Object.keys(parsed.lastWarnings).length > 0;
+  return hasData ? parsed : null;
+}
+
+function formatTimedOutSources(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((source) => asRecord(source))
+    .filter((source): source is Record<string, unknown> => Boolean(source))
+    .map((source) => {
+      const label = typeof source.label === 'string' ? source.label : 'unknown';
+      const tier = typeof source.sourceTier === 'string' ? source.sourceTier : 'unknown';
+      const timeout = typeof source.sourceTimeoutMs === 'number' ? `${formatDuration(source.sourceTimeoutMs)}` : 'unknown timeout';
+      const warning = typeof source.warning === 'string' ? ` | ${source.warning}` : '';
+      return `${label} (${tier}, ${timeout})${warning}`;
+    });
+}
+
+function buildRagSourceHealthDetail(detail: OpsJobDetail | null): Record<string, unknown> | null {
+  if (!detail) return null;
+
+  const contextPack = asRecord(detail.rag.contextPack ?? null);
+  const retrievalPlan = asRecord(contextPack?.retrievalPlan ?? null);
+  const latencyBreakdown = asRecord(contextPack?.latencyBreakdown ?? null);
+  const budgetProfile = asRecord(retrievalPlan?.budgetProfile ?? null);
+  const progressCircuit = readRagSourceCircuitSummary(detail.job.progress);
+  const returnCircuit = readRagSourceCircuitSummary(detail.job.returnValue);
+  const sourceCircuitSummary = returnCircuit ?? progressCircuit;
+  const timedOutSources = formatTimedOutSources(contextPack?.timedOutSources);
+  const skippedOptionalSources = readStringArray(contextPack?.skippedOptionalSources);
+  const qualityWarnings = readStringArray(contextPack?.qualityWarnings);
+  const operationalWarnings = readStringArray(contextPack?.operationalWarnings);
+  const contextCompleteness =
+    typeof contextPack?.contextCompleteness === 'string' ? contextPack.contextCompleteness : null;
+  const contextProfile = typeof contextPack?.contextProfile === 'string' ? contextPack.contextProfile : null;
+
+  if (
+    detail.job.kind !== 'evaluation' &&
+    !sourceCircuitSummary &&
+    !budgetProfile &&
+    timedOutSources.length === 0 &&
+    skippedOptionalSources.length === 0 &&
+    qualityWarnings.length === 0 &&
+    operationalWarnings.length === 0
+  ) {
+    return null;
+  }
+
+  return {
+    contextCompleteness,
+    contextProfile,
+    sourceCircuitSummary: sourceCircuitSummary ?? 'No evaluation circuit summary recorded.',
+    timeoutCounts: sourceCircuitSummary?.timeoutCounts ?? {},
+    openCircuits: sourceCircuitSummary?.openSources ?? [],
+    lastWarningPerSource: sourceCircuitSummary?.lastWarnings ?? {},
+    skippedOptionalSources,
+    timedOutSources,
+    budgetProfile: budgetProfile ?? 'No evaluation budget profile recorded on this context pack.',
+    latencyBreakdown: latencyBreakdown ?? 'No latency breakdown recorded.',
+    qualityWarnings,
+    operationalWarnings,
+    degradedContextReason:
+      [...timedOutSources, ...skippedOptionalSources, ...qualityWarnings, ...operationalWarnings].join('; ') ||
+      'No degraded RAG reason recorded.',
+  };
+}
+
+function readRecordNumber(record: Record<string, unknown> | null, key: string): number | null {
+  const parsed = Number(record?.[key]);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function collectReturnTimingRecords(value: unknown): Array<Record<string, unknown>> {
+  const record = asRecord(value);
+  if (!record) return [];
+  const results = Array.isArray(record.results)
+    ? record.results.map((item) => asRecord(item)).filter((item): item is Record<string, unknown> => Boolean(item))
+    : [];
+  return [record, ...results];
+}
+
+function readTimingNumber(
+  progress: Record<string, unknown> | null,
+  returnRecords: Array<Record<string, unknown>>,
+  scores: OpsJobScoreDetail[],
+  key: keyof OpsJobScoreDetail | string
+): number | null {
+  const fromProgress = readRecordNumber(progress, key);
+  if (fromProgress !== null) return fromProgress;
+  for (const record of returnRecords) {
+    const fromReturn = readRecordNumber(record, key);
+    if (fromReturn !== null) return fromReturn;
+  }
+  for (const score of scores) {
+    const value = score[key as keyof OpsJobScoreDetail];
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function readTimingString(
+  progress: Record<string, unknown> | null,
+  returnRecords: Array<Record<string, unknown>>,
+  scores: OpsJobScoreDetail[],
+  key: keyof OpsJobScoreDetail | string
+): string | null {
+  const fromProgress = progress?.[key];
+  if (typeof fromProgress === 'string' && fromProgress.trim()) return fromProgress;
+  for (const record of returnRecords) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  for (const score of scores) {
+    const value = score[key as keyof OpsJobScoreDetail];
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return null;
+}
+
+function buildEvaluationTimingDetail(detail: OpsJobDetail | null): Record<string, unknown> | null {
+  if (!detail || detail.job.kind !== 'evaluation') return null;
+
+  const progress = asRecord(detail.job.progress ?? null);
+  const returnRecords = collectReturnTimingRecords(detail.job.returnValue);
+  const scores = detail.scores.length > 0
+    ? detail.scores
+    : detail.batchTranslations.flatMap((item) => item.scores);
+
+  const timing = {
+    contextBuild: formatDuration(readTimingNumber(progress, returnRecords, scores, 'contextBuildMs')),
+    ollamaQueueWait: formatDuration(readTimingNumber(progress, returnRecords, scores, 'ollamaQueueWaitMs')),
+    llmEvaluation: formatDuration(readTimingNumber(progress, returnRecords, scores, 'llmEvalMs')),
+    parse: formatDuration(readTimingNumber(progress, returnRecords, scores, 'parseMs')),
+    retry: formatDuration(readTimingNumber(progress, returnRecords, scores, 'retryMs')),
+    finalize: formatDuration(readTimingNumber(progress, returnRecords, scores, 'finalizeMs')),
+    total: formatDuration(
+      readTimingNumber(progress, returnRecords, scores, 'totalMs') ??
+        detail.job.durationMs ??
+        detail.job.ageMs
+    ),
+    llmAttemptCount: readTimingNumber(progress, returnRecords, scores, 'llmAttemptCount') ?? 0,
+    llmScoredOptionCount: readTimingNumber(progress, returnRecords, scores, 'llmScoredOptionCount') ?? 0,
+    deterministicScoredOptionCount:
+      readTimingNumber(progress, returnRecords, scores, 'deterministicScoredOptionCount') ?? 0,
+    missingLlmOptionCount: readTimingNumber(progress, returnRecords, scores, 'missingLlmOptionCount') ?? 0,
+    fallbackReason: readTimingString(progress, returnRecords, scores, 'llmFallbackReason') ?? 'None',
+  };
+
+  const hasRecordedTiming =
+    Object.values(timing).some((value) => typeof value === 'string' && value !== '-' && value !== 'None') ||
+    timing.llmAttemptCount > 0 ||
+    timing.llmScoredOptionCount > 0 ||
+    timing.deterministicScoredOptionCount > 0 ||
+    timing.missingLlmOptionCount > 0;
+
+  return hasRecordedTiming ? timing : null;
+}
+
+function formatApprovalSummary(summary: EvaluationApprovalSummary | null): string | null {
+  if (!summary) return null;
+  return `Approved ${summary.approved}, blocked ${summary.blocked}, skipped ${summary.skipped}`;
+}
+
 function formatJobProgress(job: OpsJobRow): string {
   if (isStoppedJob(job)) {
     return 'Stopped by user';
@@ -304,7 +584,11 @@ function formatJobProgress(job: OpsJobRow): string {
   }
 
   if (job.status === 'completed') {
-    return 'Done';
+    const approvalSummary =
+      job.kind === 'evaluation'
+        ? formatApprovalSummary(readApprovalSummary(job.progress))
+        : null;
+    return approvalSummary ?? 'Done';
   }
 
   if (job.status === 'failed') {
@@ -320,6 +604,13 @@ function formatJobProgress(job: OpsJobRow): string {
   const completed = readProgressNumber(job.progress, 'completed');
   const total = readProgressNumber(job.progress, 'total');
   const stage = typeof record.stage === 'string' ? record.stage.replace(/_/g, ' ') : null;
+  const approvalSummary =
+    job.kind === 'evaluation'
+      ? formatApprovalSummary(readApprovalSummary(job.progress))
+      : null;
+  if (approvalSummary && (record.stage === 'completed' || record.stage === 'finalizing')) {
+    return approvalSummary;
+  }
 
   if (
     job.kind === 'evaluation' &&
@@ -638,6 +929,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
   const translation = detail.translation;
   const dictionaryOperations = asRecord(detail.rag.dictionaryOperations ?? null);
   const contextPack = asRecord(detail.rag.contextPack ?? null);
+  const ragSourceHealth = buildRagSourceHealthDetail(detail);
   const qualityWarnings = Array.isArray(contextPack?.qualityWarnings)
     ? contextPack.qualityWarnings.filter((warning): warning is string => typeof warning === 'string')
     : [];
@@ -732,6 +1024,8 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             typeof score.ollamaQueueWaitMs === 'number' ? `ollama wait ${formatDuration(score.ollamaQueueWaitMs)}` : null,
             typeof score.llmEvalMs === 'number' ? `LLM ${formatDuration(score.llmEvalMs)}` : null,
             typeof score.parseMs === 'number' ? `parse ${formatDuration(score.parseMs)}` : null,
+            typeof score.retryMs === 'number' ? `retry ${formatDuration(score.retryMs)}` : null,
+            typeof score.finalizeMs === 'number' ? `finalize ${formatDuration(score.finalizeMs)}` : null,
             typeof score.totalMs === 'number' ? `total ${formatDuration(score.totalMs)}` : null,
           ].filter(Boolean).join(' | ');
           return [
@@ -740,6 +1034,11 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Context: ${score.contextCompleteness ?? 'unknown'} | Profile: ${score.contextProfile ?? 'unknown'} | Risks: ${risks}`,
             scoreTiming ? `Timing: ${scoreTiming}` : null,
             typeof score.deterministicOnly === 'boolean' ? `Deterministic only: ${score.deterministicOnly ? 'yes' : 'no'}` : null,
+            typeof score.llmAttemptCount === 'number' ? `LLM attempts: ${score.llmAttemptCount}` : null,
+            typeof score.llmScoredOptionCount === 'number' ? `LLM-scored options: ${score.llmScoredOptionCount}` : null,
+            typeof score.deterministicScoredOptionCount === 'number' ? `Deterministic-scored options: ${score.deterministicScoredOptionCount}` : null,
+            typeof score.missingLlmOptionCount === 'number' ? `Missing LLM options: ${score.missingLlmOptionCount}` : null,
+            score.llmFallbackReason ? `LLM fallback: ${score.llmFallbackReason}` : null,
             `Auto-approve eligible: ${score.autoApproveEligible ? 'yes' : 'no'}${blocked}`,
             'Vietnamese:',
             score.text,
@@ -791,6 +1090,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
     scoreLines || 'No options were recorded.',
     '',
     '## RAG Reliability',
+    `RAG source health: ${ragSourceHealth ? formatDetailValue(ragSourceHealth) : 'No RAG source health recorded.'}`,
     `Context completeness: ${contextCompleteness}`,
     `Context profile: ${contextProfile}`,
     `Retrieval plan: ${retrievalPlan ? formatDetailValue(retrievalPlan) : 'unknown'}`,
@@ -1341,6 +1641,7 @@ export default function AiTasksPage() {
                     const canShowDictionaryStop = canShowDictionaryRunStop(job);
                     const canCancelJob = Boolean(job.canCancel && isActionableQueueJob(job));
                     const canShowStopRequested = Boolean(job.cancelRequested && isMutableQueueStatus(job.status));
+                    const approvalSummary = job.kind === 'evaluation' ? readApprovalSummary(job.progress) : null;
                     return (
                       <tr key={rowKey} className="align-top transition-colors hover:bg-accent/35">
                           <td className="max-w-[300px] px-4 py-3">
@@ -1388,6 +1689,19 @@ export default function AiTasksPage() {
                           </td>
                           <td className="max-w-[240px] px-4 py-3">
                             <div className="line-clamp-2 text-xs font-semibold text-foreground/85">{formatJobProgress(job)}</div>
+                            {approvalSummary ? (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-black text-emerald-700">
+                                  Approved {approvalSummary.approved}
+                                </span>
+                                <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-black text-amber-800">
+                                  Blocked {approvalSummary.blocked}
+                                </span>
+                                <span className="rounded-full border border-slate-500/25 bg-slate-500/10 px-2 py-0.5 text-[11px] font-black text-slate-700">
+                                  Skipped {approvalSummary.skipped}
+                                </span>
+                              </div>
+                            ) : null}
                             {percent !== null ? (
                               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                                 <div
@@ -1538,11 +1852,24 @@ function JobDetailDrawer(props: {
   const dictionaryOperations = asRecord(props.detail?.rag.dictionaryOperations ?? null);
   const failureSummary = asRecord(dictionaryOperations?.failureSummary ?? null);
   const failureSourceIds = getFailureSourceIds(failureSummary);
+  const ragSourceHealth = buildRagSourceHealthDetail(props.detail);
+  const evaluationTiming = buildEvaluationTimingDetail(props.detail);
   const canStopDictionaryRun = Boolean(
     dictionaryRunId &&
       props.detail &&
       canShowDictionaryRunStop(props.detail.job)
   );
+  const approvalSummary = props.detail
+    ? readApprovalSummary(props.detail.job.progress) ?? readApprovalSummary(props.detail.job.returnValue)
+    : null;
+  const approvalResults = props.detail
+    ? [
+        ...readApprovalResults(props.detail.job.progress),
+        ...readApprovalResults(props.detail.job.returnValue),
+      ].filter((result, index, all) =>
+        all.findIndex((candidate) => candidate.translationId === result.translationId) === index
+      )
+    : [];
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -1707,6 +2034,12 @@ function JobDetailDrawer(props: {
                       : '-'
                 }
               />
+              {approvalSummary ? (
+                <DetailField
+                  label="Approval result"
+                  value={formatApprovalSummary(approvalSummary) ?? '-'}
+                />
+              ) : null}
               <DetailField
                 label="Dictionary vector index"
                 value={
@@ -1725,6 +2058,16 @@ function JobDetailDrawer(props: {
                   <JobDetailPanel title="Stale Active Warning" value={props.detail.job.staleReason} />
                 </div>
               ) : null}
+              {ragSourceHealth ? (
+                <div className="lg:col-span-2">
+                  <JobDetailPanel title="RAG Source Health" value={ragSourceHealth} />
+                </div>
+              ) : null}
+              {evaluationTiming ? (
+                <div className="lg:col-span-2">
+                  <JobDetailPanel title="Evaluation Timing" value={evaluationTiming} />
+                </div>
+              ) : null}
               {props.detail.batchTranslations.length > 0 ? (
                 <div className="lg:col-span-2">
                   <BatchTranslationsDetail items={props.detail.batchTranslations} />
@@ -1734,11 +2077,22 @@ function JobDetailDrawer(props: {
                   <JobDetailPanel title="English Source" value={props.detail.translation?.englishText ?? 'No translation source was found for this job.'} />
                 </div>
               )}
+              {approvalResults.length > 0 ? (
+                <div className="lg:col-span-2">
+                  <ApprovalResultsDetail items={approvalResults} batchTranslations={props.detail.batchTranslations} />
+                </div>
+              ) : null}
             </div>
           ) : props.activeTab === 'scores' ? (
             <ScoresDetail scores={props.detail.scores} options={props.detail.options} />
           ) : props.activeTab === 'rag' ? (
             <div className="grid gap-3 lg:grid-cols-2">
+              <div className="lg:col-span-2">
+                <JobDetailPanel title="RAG Source Health" value={ragSourceHealth ?? 'No RAG source health recorded.'} />
+              </div>
+              <div className="lg:col-span-2">
+                <JobDetailPanel title="Evaluation Timing" value={evaluationTiming ?? 'No evaluation timing recorded.'} />
+              </div>
               <JobDetailPanel title="Dictionary Index" value={dictionaryIndex ?? 'Dictionary index status unavailable.'} />
               <JobDetailPanel title="Source Meta" value={contextPack?.sourceMeta ?? 'None'} />
               <JobDetailPanel title="Format Rules" value={contextPack?.formatRules ?? 'None'} />
@@ -1818,6 +2172,71 @@ function BatchTranslationsDetail(props: {
   );
 }
 
+function ApprovalResultsDetail(props: {
+  items: EvaluationApprovalResult[];
+  batchTranslations: OpsJobDetail['batchTranslations'];
+}) {
+  const workspaceHrefByTranslationId = new Map(
+    props.batchTranslations.map((item) => [item.translationId, item.workspaceHref])
+  );
+  const needsAttention = props.items.filter((item) => item.approvalStatus !== 'approved');
+  return (
+    <div className="rounded-lg border border-border bg-card p-3">
+      <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Evaluation approvals</div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {props.items.map((item) => {
+          const workspaceHref =
+            workspaceHrefByTranslationId.get(item.translationId) ??
+            buildWorkspaceFocusHref({ translationId: item.translationId });
+          return (
+            <Link
+              key={`${item.translationId}:${item.approvalStatus}`}
+              href={workspaceHref}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-black transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                item.approvalStatus === 'approved'
+                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700'
+                  : item.approvalStatus === 'blocked'
+                    ? 'border-amber-500/25 bg-amber-500/10 text-amber-800'
+                    : 'border-border bg-muted text-muted-foreground'
+              )}
+            >
+              #{item.translationId} {item.approvalStatus}
+              <ExternalLink className="h-3 w-3" />
+            </Link>
+          );
+        })}
+      </div>
+      {needsAttention.length > 0 ? (
+        <div className="mt-3 space-y-2">
+          {needsAttention.map((item) => {
+            const workspaceHref =
+              workspaceHrefByTranslationId.get(item.translationId) ??
+              buildWorkspaceFocusHref({ translationId: item.translationId });
+            return (
+              <div
+                key={item.translationId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900"
+              >
+                <span>
+                  #{item.translationId}: {item.blockedReason ?? (item.approvalStatus === 'blocked' ? 'Blocked by evaluation guard.' : 'Skipped by evaluation worker.')}
+                </span>
+                <Link
+                  href={workspaceHref}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-700/20 bg-background/70 px-2 py-1 font-black text-amber-900 transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Open
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function ScoresDetail(props: {
   scores: OpsJobDetail['scores'];
   options: OpsJobDetail['options'];
@@ -1881,11 +2300,37 @@ function ScoresDetail(props: {
             {score.formatStatus ? <RiskBadge label={`format:${score.formatStatus}`} /> : null}
           </div>
 
+          {(score.groundingWarnings ?? []).length > 0 ? (
+            <div className="mt-3 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-800">
+              Grounding warning: {(score.groundingWarnings ?? []).join(', ')}
+            </div>
+          ) : null}
+
           {score.autoApproveBlockedReason ? (
             <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800">
               {score.autoApproveBlockedReason}
             </div>
           ) : null}
+
+          <div className="mt-3">
+            <JobDetailPanel
+              title="Evaluation Timing"
+              value={{
+                contextBuild: formatDuration(score.contextBuildMs),
+                ollamaQueueWait: formatDuration(score.ollamaQueueWaitMs),
+                llmEvaluation: formatDuration(score.llmEvalMs),
+                parse: formatDuration(score.parseMs),
+                retry: formatDuration(score.retryMs),
+                finalize: formatDuration(score.finalizeMs),
+                total: formatDuration(score.totalMs),
+                llmAttemptCount: score.llmAttemptCount ?? 0,
+                llmScoredOptionCount: score.llmScoredOptionCount ?? 0,
+                deterministicScoredOptionCount: score.deterministicScoredOptionCount ?? 0,
+                missingLlmOptionCount: score.missingLlmOptionCount ?? 0,
+                fallbackReason: score.llmFallbackReason ?? 'None',
+              }}
+            />
+          </div>
 
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <JobDetailPanel title="Reasoning" value={score.reasoning} />

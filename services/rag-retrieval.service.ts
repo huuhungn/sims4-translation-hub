@@ -43,13 +43,37 @@ export type RagEvidenceKind =
 
 export type RagTrustLevel = 'critical' | 'high' | 'medium' | 'reference' | 'candidate';
 export type RagSourceTier = 'critical' | 'optional';
+export type RagOptionalCircuitSource = 'dictionary_vector_lexical' | 'cross_encoder_rerank';
 export type RagContextCompleteness = 'complete' | 'degraded_safe' | 'degraded_review_required';
+
+export interface RagSourceCircuitSnapshot {
+  threshold: number;
+  thresholds: Record<RagOptionalCircuitSource, number>;
+  timeoutCounts: Record<RagOptionalCircuitSource, number>;
+  openSources: RagOptionalCircuitSource[];
+  lastWarnings: Partial<Record<RagOptionalCircuitSource, string>>;
+}
+
+export interface RagSourceCircuitBreaker {
+  shouldSkip(source: RagOptionalCircuitSource): boolean;
+  recordWarning(source: RagOptionalCircuitSource, warning: string | null | undefined): void;
+  snapshot(): RagSourceCircuitSnapshot;
+}
 
 export interface RagTimedOutSource {
   label: string;
   sourceTier: RagSourceTier;
   sourceTimeoutMs: number;
   warning: string;
+}
+
+export interface RagRetrievalBudgetProfile {
+  label?: string;
+  criticalSourceTimeoutMs?: number;
+  optionalSourceTimeoutMs?: number;
+  dictionaryVectorTimeoutMs?: number;
+  rerankTimeoutMs?: number;
+  gameKnowledgeTimeoutMs?: number;
 }
 
 export interface RagSourceDiagnostic {
@@ -78,6 +102,13 @@ export interface RagRetrievalPlan {
   selectedEvidenceLimit: number;
   skippedOptionalSources: string[];
   routingReasons: string[];
+  budgetProfile?: {
+    label: string | null;
+    criticalSourceTimeoutMs: number;
+    optionalSourceTimeoutMs: number;
+    dictionaryVectorTimeoutMs: number;
+    rerankTimeoutMs: number;
+  };
 }
 
 export interface RagSourceCacheStat {
@@ -200,6 +231,57 @@ const glossaryCache = new TtlCache<GlossaryPromptEntry[]>(RAG_CACHE_TTL_MS, RAG_
 const approvedMemoryCache = new TtlCache<SemanticTranslationMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
 const exactReferenceCache = new TtlCache<DictionaryReferenceMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
 const dictionaryReferenceCache = new TtlCache<DictionaryReferenceMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
+
+export function createRagSourceCircuitBreaker(options: {
+  threshold?: number;
+  thresholds?: Partial<Record<RagOptionalCircuitSource, number>>;
+} = {}): RagSourceCircuitBreaker {
+  const threshold = Math.max(1, Math.floor(options.threshold ?? 2));
+  const thresholds: Record<RagOptionalCircuitSource, number> = {
+    dictionary_vector_lexical: Math.max(
+      1,
+      Math.floor(options.thresholds?.dictionary_vector_lexical ?? threshold)
+    ),
+    cross_encoder_rerank: Math.max(
+      1,
+      Math.floor(options.thresholds?.cross_encoder_rerank ?? threshold)
+    ),
+  };
+  const timeoutCounts: Record<RagOptionalCircuitSource, number> = {
+    dictionary_vector_lexical: 0,
+    cross_encoder_rerank: 0,
+  };
+  const openSources = new Set<RagOptionalCircuitSource>();
+  const lastWarnings: Partial<Record<RagOptionalCircuitSource, string>> = {};
+
+  return {
+    shouldSkip(source) {
+      return openSources.has(source);
+    },
+    recordWarning(source, warning) {
+      if (!warning) return;
+      lastWarnings[source] = warning;
+      const isTimeout =
+        warning.startsWith('source_timeout:') ||
+        warning.toLowerCase().includes('timed out') ||
+        warning === 'llm_rerank_fallback';
+      if (!isTimeout) return;
+      timeoutCounts[source] += 1;
+      if (timeoutCounts[source] >= thresholds[source]) {
+        openSources.add(source);
+      }
+    },
+    snapshot() {
+      return {
+        threshold,
+        thresholds: { ...thresholds },
+        timeoutCounts: { ...timeoutCounts },
+        openSources: [...openSources],
+        lastWarnings: { ...lastWarnings },
+      };
+    },
+  };
+}
 
 function stableHash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -388,6 +470,7 @@ function buildEvidence(input: {
 export function isOperationalRagWarning(warning: string): boolean {
   return (
     warning === 'llm_rerank_fallback' ||
+    warning.startsWith('source_circuit_open:') ||
     warning.startsWith('source_timeout:') ||
     warning.startsWith('source_failed:')
   );
@@ -437,10 +520,29 @@ export function splitRagWarnings(warnings: string[], options: {
   return { qualityWarnings, operationalWarnings };
 }
 
-function getSourceTimeouts(baseTimeoutMs: number): Record<RagSourceTier, number> {
+function getSourceTimeouts(
+  baseTimeoutMs: number,
+  budgetProfile?: RagRetrievalBudgetProfile
+): {
+  critical: number;
+  optional: number;
+  dictionaryVector: number;
+  rerank: number;
+} {
+  const critical = asPositiveTimeout(
+    budgetProfile?.criticalSourceTimeoutMs,
+    Math.max(baseTimeoutMs, 10_000)
+  );
+  const optional = asPositiveTimeout(
+    budgetProfile?.optionalSourceTimeoutMs,
+    Math.min(Math.max(baseTimeoutMs, 6_000), 8_000)
+  );
+
   return {
-    critical: Math.max(baseTimeoutMs, 10_000),
-    optional: Math.min(Math.max(baseTimeoutMs, 6_000), 8_000),
+    critical,
+    optional,
+    dictionaryVector: asPositiveTimeout(budgetProfile?.dictionaryVectorTimeoutMs, optional),
+    rerank: asPositiveTimeout(budgetProfile?.rerankTimeoutMs, RAG_RERANK_TIMEOUT_MS),
   };
 }
 
@@ -630,10 +732,29 @@ async function runRetrievalSource<T>(
   }
 }
 
+function skippedOptionalSource<T>(
+  label: RagOptionalCircuitSource,
+  fallback: T,
+  timeoutMs: number
+): { value: T; diagnostic: RagSourceDiagnostic } {
+  return {
+    value: fallback,
+    diagnostic: {
+      label,
+      sourceTier: 'optional',
+      sourceTimeoutMs: timeoutMs,
+      warning: `source_circuit_open:${label}`,
+      latencyMs: 0,
+      cacheHit: false,
+    },
+  };
+}
+
 async function rerankEvidenceWithCrossEncoder(input: {
   translation: AiContextTranslationInput;
   selected: RagEvidenceItem[];
   reason: string;
+  timeoutMs: number;
 }): Promise<{ selected: RagEvidenceItem[]; rerank: RagRerankResult }> {
   const startedAt = Date.now();
   try {
@@ -647,7 +768,7 @@ async function rerankEvidenceWithCrossEncoder(input: {
     const { scores } = await rerankWithCrossEncoder({
       query: input.translation.englishText,
       passages,
-      timeoutMs: RAG_RERANK_TIMEOUT_MS,
+      timeoutMs: input.timeoutMs,
     });
 
     // Pair scores with items and sort descending
@@ -714,17 +835,20 @@ export async function retrieveRagEvidence(
     persistTrace?: boolean;
     vectorTimeoutMs?: number;
     includeSelfMemory?: boolean;
+    sourceCircuitBreaker?: RagSourceCircuitBreaker;
+    budgetProfile?: RagRetrievalBudgetProfile;
   } = {}
 ): Promise<RagRetrievalResult> {
   const startedAt = Date.now();
   const defaultSourceTimeoutMs = asPositiveTimeout(env.RAG_SOURCE_TIMEOUT_MS, 8_000);
   const sourceTimeoutMs = asPositiveTimeout(options.vectorTimeoutMs, defaultSourceTimeoutMs);
-  const sourceTimeouts = getSourceTimeouts(sourceTimeoutMs);
+  const sourceTimeouts = getSourceTimeouts(sourceTimeoutMs, options.budgetProfile);
   const profileInfo = getRagContextProfileInfo(translation.englishText);
   const profileSettings = getRagContextProfileSettings(profileInfo);
   const dictionaryLimit = profileSettings.dictionaryLimit;
   const selectedEvidenceLimit = profileSettings.selectedEvidenceLimit;
   const skippedOptionalSources: string[] = [];
+  const sourceCircuitBreaker = options.sourceCircuitBreaker;
   const cacheScope = {
     projectId: translation.projectId ?? null,
     fileId: translation.fileId ?? null,
@@ -794,6 +918,25 @@ export async function retrieveRagEvidence(
     })
   );
 
+  const dictionarySourcePromise = sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')
+    ? Promise.resolve(
+        skippedOptionalSource(
+          'dictionary_vector_lexical',
+          [] as DictionaryReferenceMatch[],
+          sourceTimeouts.dictionaryVector
+        )
+      )
+    : runRetrievalSource(
+        'dictionary_vector_lexical',
+        'optional',
+        [] as DictionaryReferenceMatch[],
+        sourceTimeouts.dictionaryVector,
+        dictionaryTask
+      );
+  if (sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')) {
+    skippedOptionalSources.push('dictionary_vector_lexical');
+  }
+
   const [
     glossaryResult,
     approvedMemoryResult,
@@ -803,14 +946,9 @@ export async function retrieveRagEvidence(
     runRetrievalSource('glossary', 'critical', [] as GlossaryPromptEntry[], sourceTimeouts.critical, glossaryTask),
     runRetrievalSource('approved_memory', 'critical', [] as SemanticTranslationMatch[], sourceTimeouts.critical, approvedMemoryTask),
     runRetrievalSource('exact_reference', 'critical', [] as DictionaryReferenceMatch[], sourceTimeouts.critical, exactReferenceTask),
-    runRetrievalSource(
-      'dictionary_vector_lexical',
-      'optional',
-      [] as DictionaryReferenceMatch[],
-      sourceTimeouts.optional,
-      dictionaryTask
-    ),
+    dictionarySourcePromise,
   ]);
+  sourceCircuitBreaker?.recordWarning('dictionary_vector_lexical', vectorDictionaryResult.diagnostic.warning);
   const glossaryMatches = glossaryResult.value;
   const approvedMemoryMatches = approvedMemoryResult.value;
   const exactDictionaryReferences = exactDictionaryResult.value;
@@ -927,11 +1065,27 @@ export async function retrieveRagEvidence(
     latencyMs: 0,
   };
 
-  if (rerankDecision.use && selectedEvidence.length > 1) {
+  if (
+    rerankDecision.use &&
+    selectedEvidence.length > 1 &&
+    sourceCircuitBreaker?.shouldSkip('cross_encoder_rerank')
+  ) {
+    skippedOptionalSources.push('cross_encoder_rerank');
+    rerank = {
+      requested: true,
+      used: false,
+      reason: rerankDecision.reason,
+      selectedIds: selectedEvidence.map((item) => item.id),
+      warning: 'source_circuit_open:cross_encoder_rerank',
+      latencyMs: 0,
+    };
+    evidenceWarnings.push('source_circuit_open:cross_encoder_rerank');
+  } else if (rerankDecision.use && selectedEvidence.length > 1) {
     const reranked = await rerankEvidenceWithCrossEncoder({
       translation,
       selected: selectedEvidence,
       reason: rerankDecision.reason ?? 'hybrid rerank requested',
+      timeoutMs: sourceTimeouts.rerank,
     });
     selectedEvidence = reranked.selected.map((item) => ({ ...item, selected: true }));
     rerank = reranked.rerank;
@@ -941,6 +1095,7 @@ export async function retrieveRagEvidence(
     ];
     if (rerank.warning) evidenceWarnings.push('llm_rerank_fallback');
   }
+  sourceCircuitBreaker?.recordWarning('cross_encoder_rerank', rerank.warning);
 
   const warningSplit = splitRagWarnings(evidenceWarnings, {
     selectedEvidence,
@@ -972,6 +1127,15 @@ export async function retrieveRagEvidence(
     selectedEvidenceLimit,
     skippedOptionalSources,
     routingReasons: profileSettings.routingReasons,
+    budgetProfile: options.budgetProfile
+      ? {
+          label: options.budgetProfile.label ?? null,
+          criticalSourceTimeoutMs: sourceTimeouts.critical,
+          optionalSourceTimeoutMs: sourceTimeouts.optional,
+          dictionaryVectorTimeoutMs: sourceTimeouts.dictionaryVector,
+          rerankTimeoutMs: sourceTimeouts.rerank,
+        }
+      : undefined,
   };
   const result: RagRetrievalResult = {
     retrievalVersion: RAG_RETRIEVAL_VERSION,

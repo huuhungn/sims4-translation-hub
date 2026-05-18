@@ -4,9 +4,13 @@ import * as path from 'node:path';
 import {
   buildWikiChunksFromPage,
   buildGameKnowledgeEmbeddingText,
+  buildWikiSourceCoverage,
+  chooseCanonicalWikiObservation,
   cleanWikitext,
   classifyWikiContext,
   computeWikiChunkContentHash,
+  getWikiSourceConfidence,
+  getWikiSourceMode,
   shouldMarkWikiRowMissingForSnapshot,
   shouldPreserveExistingWikiRevision,
   shouldResetWikiEmbeddingForChunk,
@@ -258,6 +262,75 @@ function testEmbeddingResetUsesEmbeddingTextNotImportMetadata() {
   assert.equal(shouldResetWikiEmbeddingForChunk({ existing, next: changedSummary }), true);
 }
 
+function testSourceLedgerCanonicalSelection() {
+  const dumpObservation = {
+    sourceKey: 'wiki:Goth family',
+    chunkIndex: 0,
+    totalChunks: 1,
+    sourceLabel: 'local_xml_dump',
+    sourceMode: 'dump',
+    coverageState: 'observed',
+    title: 'Goth family',
+    summary: 'Dump fallback text.',
+    contentHash: 'dump-hash',
+    wikiRevisionId: 10,
+    wikiRevisionTimestamp: '2026-04-20T00:00:00Z',
+    importRunId: 'dump-run',
+    observedAt: '2026-05-17T01:00:00Z',
+  };
+  const apiObservation = {
+    ...dumpObservation,
+    sourceLabel: 'sims_fandom_api',
+    sourceMode: 'api_full',
+    summary: 'Newer API text.',
+    contentHash: 'api-hash',
+    wikiRevisionId: 20,
+    wikiRevisionTimestamp: '2026-05-16T00:00:00Z',
+    importRunId: 'api-run',
+  };
+  const apiAbsentObservation = {
+    ...apiObservation,
+    coverageState: 'absent_in_complete_source',
+  };
+
+  const apiCanonical = chooseCanonicalWikiObservation([dumpObservation, apiObservation]);
+  assert.equal(apiCanonical?.sourceLabel, 'sims_fandom_api');
+  assert.equal(
+    getWikiSourceConfidence({ canonical: apiCanonical, observations: [dumpObservation, apiObservation] }),
+    'api_current'
+  );
+
+  const fallbackCanonical = chooseCanonicalWikiObservation([dumpObservation, apiAbsentObservation]);
+  assert.equal(fallbackCanonical?.sourceLabel, 'local_xml_dump');
+  assert.equal(
+    getWikiSourceConfidence({
+      canonical: fallbackCanonical,
+      observations: [dumpObservation, apiAbsentObservation],
+    }),
+    'api_missing_preserved'
+  );
+  assert.deepEqual(
+    buildWikiSourceCoverage({
+      canonical: fallbackCanonical,
+      observations: [dumpObservation, apiAbsentObservation],
+      sourceConfidence: 'api_missing_preserved',
+    }).canonical,
+    {
+      sourceLabel: 'local_xml_dump',
+      sourceMode: 'dump',
+      sourceConfidence: 'api_missing_preserved',
+    }
+  );
+  assert.equal(
+    getWikiSourceMode({
+      sourceLabel: 'sims_fandom_api',
+      importMode: 'delta_merge',
+      summary: { apiMode: 'delta' },
+    }),
+    'api_delta'
+  );
+}
+
 async function testDryRunModesDoNotMutate() {
   const chunks = buildWikiChunksFromPage({
     title: 'Delta safety',
@@ -296,11 +369,16 @@ function testMissingAndEmbeddingGuardsAreModeGated() {
   );
 
   assert.match(source, /const shouldMarkMissing =[\s\S]*options\.mode === 'full_snapshot'[\s\S]*options\.allowMarkMissing !== false/);
-  assert.match(source, /if \(shouldMarkMissing\) \{[\s\S]*missingRows/);
-  assert.doesNotMatch(source, /options\.mode === 'delta_merge'[\s\S]{0,250}missingRows/);
+  assert.match(source, /if \(shouldMarkMissing\) \{[\s\S]*absentObservations/);
+  assert.doesNotMatch(source, /options\.mode === 'delta_merge'[\s\S]{0,250}absentObservations/);
   assert.match(source, /shouldPreserveExistingWikiRevision/);
   assert.match(source, /sourceLabel: options\.sourceLabel/);
   assert.match(source, /localSnapshotCutoff/);
+  assert.match(source, /gameKnowledgeSourceObservations/);
+  assert.match(source, /source_observation_ledger/);
+  assert.match(source, /absent_in_complete_source/);
+  assert.match(source, /resolveCanonicalWikiChunk/);
+  assert.match(source, /api_missing_preserved/);
   assert.match(source, /skippedOlderCount/);
   assert.match(source, /embeddingsResetCount/);
   assert.match(source, /pendingEmbeddingCount/);
@@ -315,6 +393,7 @@ async function main() {
   testChunkMetadataAndHashStability();
   testLocalDumpDoesNotDowngradeNewerApiRows();
   testEmbeddingResetUsesEmbeddingTextNotImportMetadata();
+  testSourceLedgerCanonicalSelection();
   await testDryRunModesDoNotMutate();
   testMissingAndEmbeddingGuardsAreModeGated();
 

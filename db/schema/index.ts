@@ -105,3 +105,9 @@ export type { SimsUnmappedDlc, NewSimsUnmappedDlc } from './simsUnmappedDlcs';
 
 export { gameKnowledgeBase } from './gameKnowledgeBase';
 export type { GameKnowledgeEntry, NewGameKnowledgeEntry } from './gameKnowledgeBase';
+
+export { gameKnowledgeSourceObservations } from './gameKnowledgeSourceObservations';
+export type {
+  GameKnowledgeSourceObservation,
+  NewGameKnowledgeSourceObservation,
+} from './gameKnowledgeSourceObservations';

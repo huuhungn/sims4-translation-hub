@@ -41,9 +41,16 @@ export function buildEvaluationMetadata(input: {
     | 'llmEvalMs'
     | 'llmOnlyMs'
     | 'parseMs'
+    | 'retryMs'
+    | 'finalizeMs'
     | 'totalMs'
     | 'deterministicOnly'
     | 'evaluatedByLlmOptionKeys'
+    | 'llmAttemptCount'
+    | 'llmScoredOptionCount'
+    | 'deterministicScoredOptionCount'
+    | 'missingLlmOptionCount'
+    | 'llmFallbackReason'
   >>;
 }): Pick<
   CandidateScore,
@@ -69,9 +76,16 @@ export function buildEvaluationMetadata(input: {
   | 'llmEvalMs'
   | 'llmOnlyMs'
   | 'parseMs'
+  | 'retryMs'
+  | 'finalizeMs'
   | 'totalMs'
   | 'deterministicOnly'
   | 'evaluatedByLlmOptionKeys'
+  | 'llmAttemptCount'
+  | 'llmScoredOptionCount'
+  | 'deterministicScoredOptionCount'
+  | 'missingLlmOptionCount'
+  | 'llmFallbackReason'
 > {
   const ragMetadata = extractRagMetadata(input.contextPack);
   return {

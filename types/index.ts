@@ -35,6 +35,7 @@ export type EvaluationRiskFlag =
   | 'english_dominant'
   | 'mixed_language'
   | 'literal_mistranslation'
+  | 'grounding_hallucination'
   | 'close_tie';
 
 export type EvaluationLanguageStatus = 'vietnamese' | 'mixed' | 'english' | 'source_copy' | 'unknown';
@@ -64,6 +65,7 @@ export interface CandidateScore {
   rank: number;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;
   autoApproveEligible?: boolean;
@@ -88,9 +90,16 @@ export interface CandidateScore {
   llmEvalMs?: number;
   llmOnlyMs?: number;
   parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
   totalMs?: number;
   deterministicOnly?: boolean;
   evaluatedByLlmOptionKeys?: string[];
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
   qualityHints?: string[];
   sourceCacheStats?: Record<string, {
     cacheHit: boolean;

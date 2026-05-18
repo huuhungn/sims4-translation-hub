@@ -94,6 +94,7 @@ export interface TranslationSuggestionDto {
   isRecommended?: boolean;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;
   autoApproveEligible?: boolean;
@@ -117,9 +118,16 @@ export interface TranslationSuggestionDto {
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
   totalMs?: number;
   deterministicOnly?: boolean;
   evaluatedByLlmOptionKeys?: string[];
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
 }
 
 export type WorkspaceOptionKind = 'suggestion' | 'history';
@@ -154,6 +162,7 @@ export interface WorkspaceOptionDto {
   isRecommended?: boolean;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;
   autoApproveEligible?: boolean;
@@ -177,9 +186,16 @@ export interface WorkspaceOptionDto {
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
   totalMs?: number;
   deterministicOnly?: boolean;
   evaluatedByLlmOptionKeys?: string[];
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
 }
 
 const AI_PROCESSING_PLACEHOLDER = 'AI generation in progress...';
@@ -195,6 +211,7 @@ type BaseSuggestionRow = Omit<
   | 'isRecommended'
   | 'rubric'
   | 'riskFlags'
+  | 'groundingWarnings'
   | 'languageStatus'
   | 'formatStatus'
   | 'autoApproveEligible'
@@ -218,9 +235,16 @@ type BaseSuggestionRow = Omit<
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
+  | 'retryMs'
+  | 'finalizeMs'
   | 'totalMs'
   | 'deterministicOnly'
   | 'evaluatedByLlmOptionKeys'
+  | 'llmAttemptCount'
+  | 'llmScoredOptionCount'
+  | 'deterministicScoredOptionCount'
+  | 'missingLlmOptionCount'
+  | 'llmFallbackReason'
 >;
 type BaseWorkspaceOptionRow = Omit<
   WorkspaceOptionDto,
@@ -234,6 +258,7 @@ type BaseWorkspaceOptionRow = Omit<
   | 'isRecommended'
   | 'rubric'
   | 'riskFlags'
+  | 'groundingWarnings'
   | 'languageStatus'
   | 'formatStatus'
   | 'autoApproveEligible'
@@ -257,9 +282,16 @@ type BaseWorkspaceOptionRow = Omit<
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
+  | 'retryMs'
+  | 'finalizeMs'
   | 'totalMs'
   | 'deterministicOnly'
   | 'evaluatedByLlmOptionKeys'
+  | 'llmAttemptCount'
+  | 'llmScoredOptionCount'
+  | 'deterministicScoredOptionCount'
+  | 'missingLlmOptionCount'
+  | 'llmFallbackReason'
 >;
 
 const suggestionSelect = {
@@ -277,6 +309,7 @@ const suggestionSelect = {
 
 const RECOMMENDED_SCORE_PERCENT = 95;
 const AUTO_APPROVE_MARGIN_PERCENT = 4;
+const FORCE_APPROVE_MIN_SCORE_PERCENT = 85;
 type WorkspaceAutoApprovePolicy = 'bootstrap_auto_approved' | 'trusted_rag_evidence';
 type WorkspaceApprovalMode = 'strict_auto' | 'explicit_best';
 
@@ -305,6 +338,7 @@ type WorkspaceOptionScoreFields = Pick<
   | 'isRecommended'
   | 'rubric'
   | 'riskFlags'
+  | 'groundingWarnings'
   | 'languageStatus'
   | 'formatStatus'
   | 'autoApproveEligible'
@@ -328,9 +362,16 @@ type WorkspaceOptionScoreFields = Pick<
   | 'ollamaQueueWaitMs'
   | 'llmEvalMs'
   | 'parseMs'
+  | 'retryMs'
+  | 'finalizeMs'
   | 'totalMs'
   | 'deterministicOnly'
   | 'evaluatedByLlmOptionKeys'
+  | 'llmAttemptCount'
+  | 'llmScoredOptionCount'
+  | 'deterministicScoredOptionCount'
+  | 'missingLlmOptionCount'
+  | 'llmFallbackReason'
 >;
 
 function normalizeScorePercent(score: number | null | undefined): number | null {
@@ -349,9 +390,19 @@ function candidateScorePercent(candidate: CandidateScore | null | undefined): nu
   return normalizeScorePercent(candidate.score);
 }
 
+const HARD_APPROVAL_RISK_FLAGS = new Set<EvaluationRiskFlag>([
+  'empty_translation',
+  'source_copy',
+  'english_dominant',
+  'mixed_language',
+  'format_mismatch',
+  'literal_mistranslation',
+  'grounding_hallucination',
+]);
+
 function hasBlockingRisk(candidate: CandidateScore | null | undefined): boolean {
   if (!candidate) return false;
-  return (candidate.riskFlags ?? []).some((flag) => flag !== 'close_tie');
+  return (candidate.riskFlags ?? []).some((flag) => HARD_APPROVAL_RISK_FLAGS.has(flag));
 }
 
 function hasTrustedRagAutoApproveEvidence(candidate: CandidateScore): boolean {
@@ -383,14 +434,18 @@ function isSafeAutoApprovalCandidate(candidate: CandidateScore, policy?: Workspa
   return true;
 }
 
-function isExplicitApprovalCandidate(candidate: CandidateScore): boolean {
+export function isForceApprovalEligibleCandidate(candidate: CandidateScore): boolean {
   const scorePercent = candidateScorePercent(candidate) ?? 0;
   return (
-    scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
+    scorePercent >= FORCE_APPROVE_MIN_SCORE_PERCENT &&
     !hasBlockingRisk(candidate) &&
     candidate.languageStatus === 'vietnamese' &&
     candidate.formatStatus === 'pass'
   );
+}
+
+function isExplicitApprovalCandidate(candidate: CandidateScore): boolean {
+  return isForceApprovalEligibleCandidate(candidate);
 }
 
 function isApprovalCandidateForMode(
@@ -509,6 +564,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     isRecommended: matchedScore?.autoApproveEligible ?? legacyRecommended,
     rubric: matchedScore?.rubric ?? null,
     riskFlags: matchedScore?.riskFlags ?? [],
+    groundingWarnings: matchedScore?.groundingWarnings ?? [],
     languageStatus: matchedScore?.languageStatus,
     formatStatus: matchedScore?.formatStatus,
     autoApproveEligible: matchedScore?.autoApproveEligible ?? legacyRecommended,
@@ -532,9 +588,16 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     ollamaQueueWaitMs: matchedScore?.ollamaQueueWaitMs,
     llmEvalMs: matchedScore?.llmEvalMs,
     parseMs: matchedScore?.parseMs,
+    retryMs: matchedScore?.retryMs,
+    finalizeMs: matchedScore?.finalizeMs,
     totalMs: matchedScore?.totalMs,
     deterministicOnly: matchedScore?.deterministicOnly,
     evaluatedByLlmOptionKeys: matchedScore?.evaluatedByLlmOptionKeys,
+    llmAttemptCount: matchedScore?.llmAttemptCount,
+    llmScoredOptionCount: matchedScore?.llmScoredOptionCount,
+    deterministicScoredOptionCount: matchedScore?.deterministicScoredOptionCount,
+    missingLlmOptionCount: matchedScore?.missingLlmOptionCount,
+    llmFallbackReason: matchedScore?.llmFallbackReason ?? null,
   };
 }
 
@@ -571,6 +634,7 @@ function attachSuggestionScore(
     isRecommended: scored.isRecommended,
     rubric: scored.rubric,
     riskFlags: scored.riskFlags,
+    groundingWarnings: scored.groundingWarnings,
     languageStatus: scored.languageStatus,
     formatStatus: scored.formatStatus,
     autoApproveEligible: scored.autoApproveEligible,
@@ -594,9 +658,16 @@ function attachSuggestionScore(
     ollamaQueueWaitMs: scored.ollamaQueueWaitMs,
     llmEvalMs: scored.llmEvalMs,
     parseMs: scored.parseMs,
+    retryMs: scored.retryMs,
+    finalizeMs: scored.finalizeMs,
     totalMs: scored.totalMs,
     deterministicOnly: scored.deterministicOnly,
     evaluatedByLlmOptionKeys: scored.evaluatedByLlmOptionKeys,
+    llmAttemptCount: scored.llmAttemptCount,
+    llmScoredOptionCount: scored.llmScoredOptionCount,
+    deterministicScoredOptionCount: scored.deterministicScoredOptionCount,
+    missingLlmOptionCount: scored.missingLlmOptionCount,
+    llmFallbackReason: scored.llmFallbackReason ?? null,
   };
 }
 
@@ -1093,6 +1164,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   reasoning: string;
   rubric?: CandidateEvaluationRubric | null;
   riskFlags?: EvaluationRiskFlag[];
+  groundingWarnings?: string[];
   languageStatus?: EvaluationLanguageStatus;
   formatStatus?: EvaluationFormatStatus;
   autoApproveEligible?: boolean;
@@ -1115,9 +1187,16 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   ollamaQueueWaitMs?: number;
   llmEvalMs?: number;
   parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
   totalMs?: number;
   deterministicOnly?: boolean;
   evaluatedByLlmOptionKeys?: string[];
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
   evaluatedBy: string;
 }): Promise<WorkspaceOptionDto> {
   const suggestedText = input.suggestedText.trim();
@@ -1199,6 +1278,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         rank: 0,
         rubric: input.rubric ?? null,
         riskFlags: input.riskFlags ?? [],
+        groundingWarnings: input.groundingWarnings ?? [],
         languageStatus: input.languageStatus,
         formatStatus: input.formatStatus,
         autoApproveEligible: input.autoApproveEligible ?? false,
@@ -1221,9 +1301,16 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         ollamaQueueWaitMs: input.ollamaQueueWaitMs,
         llmEvalMs: input.llmEvalMs,
         parseMs: input.parseMs,
+        retryMs: input.retryMs,
+        finalizeMs: input.finalizeMs,
         totalMs: input.totalMs,
         deterministicOnly: input.deterministicOnly,
         evaluatedByLlmOptionKeys: input.evaluatedByLlmOptionKeys,
+        llmAttemptCount: input.llmAttemptCount,
+        llmScoredOptionCount: input.llmScoredOptionCount,
+        deterministicScoredOptionCount: input.deterministicScoredOptionCount,
+        missingLlmOptionCount: input.missingLlmOptionCount,
+        llmFallbackReason: input.llmFallbackReason ?? null,
       };
       const sorted = rankCandidateScores([
         ...candidateScores.filter(
@@ -1264,6 +1351,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
           absoluteScore: input.absoluteScore ?? input.scorePercent ?? normalizeScorePercent(input.score),
           qualityVerdict: input.qualityVerdict ?? null,
           riskFlags: input.riskFlags ?? [],
+          groundingWarnings: input.groundingWarnings ?? [],
           autoApproveEligible: input.autoApproveEligible ?? false,
           contextCompleteness: input.contextCompleteness ?? null,
         },
@@ -1283,6 +1371,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         isRecommended: rankedCurrent.autoApproveEligible ?? false,
         rubric: rankedCurrent.rubric ?? null,
         riskFlags: rankedCurrent.riskFlags ?? [],
+        groundingWarnings: rankedCurrent.groundingWarnings ?? [],
         languageStatus: rankedCurrent.languageStatus,
         formatStatus: rankedCurrent.formatStatus,
         autoApproveEligible: rankedCurrent.autoApproveEligible ?? false,
@@ -1306,9 +1395,16 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         ollamaQueueWaitMs: rankedCurrent.ollamaQueueWaitMs,
         llmEvalMs: rankedCurrent.llmEvalMs,
         parseMs: rankedCurrent.parseMs,
+        retryMs: rankedCurrent.retryMs,
+        finalizeMs: rankedCurrent.finalizeMs,
         totalMs: rankedCurrent.totalMs,
         deterministicOnly: rankedCurrent.deterministicOnly,
         evaluatedByLlmOptionKeys: rankedCurrent.evaluatedByLlmOptionKeys,
+        llmAttemptCount: rankedCurrent.llmAttemptCount,
+        llmScoredOptionCount: rankedCurrent.llmScoredOptionCount,
+        deterministicScoredOptionCount: rankedCurrent.deterministicScoredOptionCount,
+        missingLlmOptionCount: rankedCurrent.missingLlmOptionCount,
+        llmFallbackReason: rankedCurrent.llmFallbackReason ?? null,
       };
     });
   } catch (error) {
@@ -1523,8 +1619,12 @@ export async function clearWorkspaceEvaluationScores(input: {
 function getCandidateBlockedReason(candidate: CandidateScore): string | null {
   const flags = candidate.riskFlags ?? [];
   if (flags.includes('empty_translation')) return 'Translation is empty.';
+  if (flags.includes('source_copy')) return 'Candidate copies the English source instead of translating it.';
+  if (flags.includes('english_dominant')) return 'Candidate is still mostly English.';
+  if (flags.includes('mixed_language')) return 'Candidate mixes too much English with Vietnamese.';
   if (flags.includes('format_mismatch')) return 'Candidate changes required Sims 4 tags, placeholders, § literals, separators, or line breaks.';
   if (flags.includes('literal_mistranslation')) return 'Candidate uses a literal translation that changes the intended meaning.';
+  if (flags.includes('grounding_hallucination')) return 'Evaluator reasoning cites translated text that is not present in the candidate.';
   if (flags.includes('close_tie')) return 'Multiple high-scoring options are too close; manual review is required.';
   if (candidate.contextCompleteness === 'degraded_review_required') {
     return 'RAG context is degraded and requires manual review before auto-approve.';
@@ -1633,6 +1733,8 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
   translationId: number;
   recommendedOptionKey: string | null;
   autoApprovedOptionKey: string | null;
+  approvalStatus: 'approved' | 'blocked' | 'skipped';
+  blockedReason: string | null;
   closeTie: boolean;
 }> {
   try {
@@ -1659,6 +1761,8 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
         translationId: input.translationId,
         recommendedOptionKey: null,
         autoApprovedOptionKey: null,
+        approvalStatus: input.autoApprove === true ? 'blocked' : 'skipped',
+        blockedReason: input.autoApprove === true ? 'No workspace option scores were available.' : null,
         closeTie: false,
       };
     }
@@ -1684,6 +1788,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     const topScorePercent = candidateScorePercent(topApprovable) ?? 0;
     const secondScorePercent = candidateScorePercent(secondApprovable) ?? 0;
     const closeTie =
+      approvalMode !== 'explicit_best' &&
       Boolean(topApprovable && secondApprovable) &&
       topScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
       topScorePercent - secondScorePercent < AUTO_APPROVE_MARGIN_PERCENT;
@@ -1783,11 +1888,29 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       await autoApproveWorkspaceOption(recommendedOption, input.evaluatedBy, autoApprovePolicy);
       autoApprovedOptionKey = getWorkspaceOptionKey(recommendedOption);
     }
+    const bestBlockedReason =
+      best ? getCandidateBlockedReasonForPolicy(best, autoApprovePolicy) : null;
+    const approvalStatus =
+      input.autoApprove !== true
+        ? 'skipped'
+        : autoApprovedOptionKey
+          ? 'approved'
+          : 'blocked';
+    const blockedReason =
+      approvalStatus === 'blocked'
+        ? (
+            unresolvedCloseTie
+              ? 'Multiple high-scoring options are too close; manual review is required.'
+              : bestBlockedReason ?? 'No deterministic-safe option met approval criteria.'
+          )
+        : null;
 
     return {
       translationId: input.translationId,
       recommendedOptionKey: recommendedOption ? getWorkspaceOptionKey(recommendedOption) : null,
       autoApprovedOptionKey,
+      approvalStatus,
+      blockedReason,
       closeTie: unresolvedCloseTie,
     };
   } catch (error) {

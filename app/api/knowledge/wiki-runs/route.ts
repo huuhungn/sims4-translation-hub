@@ -2,13 +2,13 @@ import { NextRequest } from 'next/server';
 import { desc, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/db';
-import { gameKnowledgeBase, sourceImportRuns } from '@/db/schema';
+import { gameKnowledgeBase, gameKnowledgeSourceObservations, sourceImportRuns } from '@/db/schema';
 import { fail, ok } from '@/lib/api-response';
 
 export const dynamic = 'force-dynamic';
 
 const limitSchema = z.coerce.number().int().min(1).max(100).default(20);
-const includeSupersededSchema = z.enum(['1', 'true', 'yes']).optional();
+const includeSupersededSchema = z.enum(['1', 'true', 'yes']);
 
 function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -75,10 +75,10 @@ function getWikiRunBadge(run: {
 export async function GET(request: NextRequest) {
   try {
     const limit = limitSchema.parse(request.nextUrl.searchParams.get('limit') ?? undefined);
-    const includeSuperseded = includeSupersededSchema.safeParse(
-      request.nextUrl.searchParams.get('includeSuperseded') ?? undefined
-    ).success;
-    const [rows, databaseRows, sourceMixRows] = await Promise.all([
+    const includeSupersededParam = request.nextUrl.searchParams.get('includeSuperseded');
+    const includeSuperseded = includeSupersededParam !== null &&
+      includeSupersededSchema.safeParse(includeSupersededParam).success;
+    const [rows, databaseRows, sourceMixRows, coverageRows, observationRows] = await Promise.all([
       db
         .select({
           id: sourceImportRuns.id,
@@ -131,17 +131,45 @@ export async function GET(request: NextRequest) {
       `),
       db.execute<{
         source_label: string;
+        source_confidence: string;
         rows: number;
       }>(sql`
         select
-          coalesce(${sourceImportRuns.summary}->>'sourceLabel', 'unknown') as source_label,
+          coalesce(${gameKnowledgeBase.canonicalSourceLabel}, ${sourceImportRuns.summary}->>'sourceLabel', 'unknown') as source_label,
+          coalesce(${gameKnowledgeBase.sourceConfidence}, 'unknown') as source_confidence,
           count(*)::int as rows
         from ${gameKnowledgeBase}
         left join ${sourceImportRuns}
           on ${sourceImportRuns.id} = ${gameKnowledgeBase.lastImportRunId}
         where ${gameKnowledgeBase.sourceType} = 'wiki'
           and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+        group by 1, 2
+        order by rows desc
+      `),
+      db.execute<{
+        source_confidence: string;
+        rows: number;
+      }>(sql`
+        select
+          coalesce(${gameKnowledgeBase.sourceConfidence}, 'unknown') as source_confidence,
+          count(*)::int as rows
+        from ${gameKnowledgeBase}
+        where ${gameKnowledgeBase.sourceType} = 'wiki'
+          and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
         group by 1
+        order by rows desc
+      `),
+      db.execute<{
+        source_label: string;
+        coverage_state: string;
+        rows: number;
+      }>(sql`
+        select
+          ${gameKnowledgeSourceObservations.sourceLabel} as source_label,
+          ${gameKnowledgeSourceObservations.coverageState} as coverage_state,
+          count(*)::int as rows
+        from ${gameKnowledgeSourceObservations}
+        group by 1, 2
         order by rows desc
       `),
     ]);
@@ -193,6 +221,16 @@ export async function GET(request: NextRequest) {
         latestLocalDumpTimestamp,
         activeWikiSourceMix: sourceMixRows.map((row) => ({
           sourceLabel: row.source_label,
+          sourceConfidence: row.source_confidence,
+          rows: row.rows,
+        })),
+        currentCoverage: coverageRows.map((row) => ({
+          sourceConfidence: row.source_confidence,
+          rows: row.rows,
+        })),
+        sourceObservationCoverage: observationRows.map((row) => ({
+          sourceLabel: row.source_label,
+          coverageState: row.coverage_state,
           rows: row.rows,
         })),
       },

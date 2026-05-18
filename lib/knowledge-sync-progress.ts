@@ -20,6 +20,10 @@ export type KnowledgeSyncUiProgress = {
   skippedThisRun: number;
   rate: string;
   etaSeconds: string;
+  currentBatchSize: number | null;
+  batchStrategy: string | null;
+  timeoutCount: number;
+  lastFallbackReason: string;
   lastLog: string;
   counterLabel: string | null;
   isDeterminate: boolean;
@@ -230,6 +234,14 @@ export function buildKnowledgeSyncUiProgress(input: {
   const failed = readKnowledgeProgressNumber(progress, 'failed') ?? 0;
   const skippedThisRun = readKnowledgeProgressNumber(progress, 'skippedThisRun') ?? 0;
   const action = readKnowledgeProgressString(progress, 'action') || null;
+  const currentBatchSize = readKnowledgeProgressNumber(progress, 'currentBatchSize');
+  const batchStrategy = readKnowledgeProgressString(progress, 'batchStrategy') || null;
+  const timeoutCount = readKnowledgeProgressNumber(progress, 'timeoutCount') ?? 0;
+  const lastFallbackReason = readKnowledgeProgressString(progress, 'lastFallbackReason');
+  const workerRowsPerMinute = readKnowledgeProgressNumber(progress, 'rowsPerMinute');
+  const workerEtaSeconds = readKnowledgeProgressNumber(progress, 'etaSeconds');
+  const rate = workerRowsPerMinute !== null ? workerRowsPerMinute.toFixed(2) : input.rate ?? '0';
+  const etaSeconds = workerEtaSeconds !== null ? String(workerEtaSeconds) : input.etaSeconds ?? '0';
 
   if (phase === 'embedding' && total !== null && remaining !== null) {
     return {
@@ -241,8 +253,12 @@ export function buildKnowledgeSyncUiProgress(input: {
       remaining,
       failed,
       skippedThisRun,
-      rate: input.rate ?? '0',
-      etaSeconds: input.etaSeconds ?? '0',
+      rate,
+      etaSeconds,
+      currentBatchSize,
+      batchStrategy,
+      timeoutCount,
+      lastFallbackReason,
       lastLog,
       counterLabel: `${formatKnowledgeCount(Math.max(0, total - remaining))}/${formatKnowledgeCount(total)} embedded, ${formatKnowledgeCount(remaining)} remaining`,
       isDeterminate: total > 0,
@@ -258,8 +274,12 @@ export function buildKnowledgeSyncUiProgress(input: {
     remaining: parsedLog?.remaining ?? remaining,
     failed,
     skippedThisRun,
-    rate: input.rate ?? '0',
-    etaSeconds: input.etaSeconds ?? '0',
+    rate,
+    etaSeconds,
+    currentBatchSize,
+    batchStrategy,
+    timeoutCount,
+    lastFallbackReason,
     lastLog,
     counterLabel: parsedLog?.counterLabel ?? null,
     isDeterminate: parsedLog?.isDeterminate ?? (total !== null && total > 0),

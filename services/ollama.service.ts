@@ -376,6 +376,7 @@ let chatModelCache: {
   timeoutMs: number;
   maxRetries: number;
   useFallbackBaseUrls: boolean;
+  numPredict?: number;
 } | null = null;
 
 /**
@@ -387,11 +388,13 @@ export async function getChatModel(options: {
   timeoutMs?: number;
   maxRetries?: number;
   useFallbackBaseUrls?: boolean;
+  numPredict?: number;
 } = {}): Promise<ChatOllama> {
   await verifyModelExists(env.OLLAMA_CHAT_MODEL);
   const timeoutMs = Math.max(5_000, options.timeoutMs ?? env.OLLAMA_TIMEOUT_MS);
   const maxRetries = Math.max(0, options.maxRetries ?? 2);
   const useFallbackBaseUrls = options.useFallbackBaseUrls !== false;
+  const numPredict = options.numPredict;
 
   if (
     chatModelCache &&
@@ -399,7 +402,8 @@ export async function getChatModel(options: {
     chatModelCache.baseUrl === env.OLLAMA_BASE_URL &&
     chatModelCache.timeoutMs === timeoutMs &&
     chatModelCache.maxRetries === maxRetries &&
-    chatModelCache.useFallbackBaseUrls === useFallbackBaseUrls
+    chatModelCache.useFallbackBaseUrls === useFallbackBaseUrls &&
+    chatModelCache.numPredict === numPredict
   ) {
     return chatModelCache.instance;
   }
@@ -408,6 +412,7 @@ export async function getChatModel(options: {
     baseUrl: env.OLLAMA_BASE_URL,
     model: env.OLLAMA_CHAT_MODEL,
     temperature: 0.1, // Low temperature for deterministic evaluation
+    numPredict,
     maxRetries,
     fetch: createOllamaFetch(timeoutMs, { useFallbackBaseUrls }),
   });
@@ -419,6 +424,7 @@ export async function getChatModel(options: {
     timeoutMs,
     maxRetries,
     useFallbackBaseUrls,
+    numPredict,
   };
 
   return instance;

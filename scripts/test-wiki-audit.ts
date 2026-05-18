@@ -10,6 +10,8 @@ const detailRouteSource = readFileSync('app/api/knowledge/wiki-runs/[id]/route.t
 const pageSource = readFileSync('app/knowledge-base/page.tsx', 'utf8');
 const backfillSource = readFileSync('scripts/backfill-wiki-context-metadata.ts', 'utf8');
 const archiveRunsSource = readFileSync('scripts/archive-superseded-wiki-runs.ts', 'utf8');
+const archiveServiceSource = readFileSync('services/wiki-run-archive.service.ts', 'utf8');
+const archiveRouteSource = readFileSync('app/api/knowledge/wiki-runs/archive-superseded/route.ts', 'utf8');
 const packageSource = readFileSync('package.json', 'utf8');
 
 function testSiteInfoParsing() {
@@ -67,6 +69,10 @@ function testFullSnapshotSafetyGuards() {
   assert.match(upsertSource, /pendingEmbeddingCount/);
   assert.match(upsertSource, /pendingVectorRefresh: pendingEmbeddingCount > 0/);
   assert.match(upsertSource, /shouldResetWikiEmbeddingForChunk/);
+  assert.match(upsertSource, /gameKnowledgeSourceObservations/);
+  assert.match(upsertSource, /source_observation_ledger/);
+  assert.match(upsertSource, /api_observation_wins_when_present_with_dump_fallback/);
+  assert.match(upsertSource, /api_missing_preserved/);
 }
 
 function testAuditApiRoutes() {
@@ -85,6 +91,8 @@ function testAuditApiRoutes() {
   assert.match(listRouteSource, /current_database\(\)/);
   assert.match(listRouteSource, /pending_wiki_embeddings/);
   assert.match(listRouteSource, /activeWikiSourceMix/);
+  assert.match(listRouteSource, /currentCoverage/);
+  assert.match(listRouteSource, /sourceObservationCoverage/);
   assert.match(listRouteSource, /does not list separate databases/);
   assert.match(detailRouteSource, /lastImportRunId/);
   assert.match(detailRouteSource, /sampleImportedPages/);
@@ -94,6 +102,8 @@ function testAuditApiRoutes() {
   assert.match(detailRouteSource, /counterSource/);
   assert.match(detailRouteSource, /maxRevisionTimestamp/);
   assert.match(detailRouteSource, /titleLookup/);
+  assert.match(detailRouteSource, /gameKnowledgeSourceObservations/);
+  assert.match(detailRouteSource, /observations/);
   assert.match(detailRouteSource, /ilike/);
 }
 
@@ -104,6 +114,10 @@ function testKnowledgeUiAuditPanel() {
   assert.match(pageSource, /Active Database/);
   assert.match(pageSource, /Current DB Wiki Time/);
   assert.match(pageSource, /Pending by Source/);
+  assert.match(pageSource, /Current Coverage/);
+  assert.match(pageSource, /Source Observations/);
+  assert.match(pageSource, /Dump fallback/);
+  assert.match(pageSource, /API current/);
   assert.match(pageSource, /\/api\/knowledge\/wiki-runs/);
   assert.match(pageSource, /Check title, e\.g\. The Sims 4: Growing Together/);
   assert.match(pageSource, /Local Wiki Dump/);
@@ -118,11 +132,18 @@ function testKnowledgeUiAuditPanel() {
   assert.match(pageSource, /Current DB Sample/);
   assert.match(pageSource, /siteArticles === null \? 'n\/a'/);
   assert.match(pageSource, /RAG Quality Lab/);
+  assert.match(pageSource, /RAG Maintenance/);
+  assert.match(pageSource, /Backfill Approved Memory/);
+  assert.match(pageSource, /Run RAG Quality/);
   assert.match(pageSource, /\/api\/ai\/debug-bundle/);
   assert.match(pageSource, /\/api\/ai\/context-preview/);
   assert.match(pageSource, /\/api\/ai\/rag-quality/);
+  assert.match(pageSource, /\/api\/ai\/rag-health/);
+  assert.match(pageSource, /\/api\/semantic-memory\/backfill-approved/);
   assert.match(pageSource, /Glossary \/ Locked Terms/);
   assert.match(pageSource, /Selected Evidence \/ Trace/);
+  assert.match(pageSource, /Archive Superseded Runs/);
+  assert.match(pageSource, /\/api\/knowledge\/wiki-runs\/archive-superseded/);
 
   assert.match(backfillSource, /dryRun: true/);
   assert.match(backfillSource, /--write/);
@@ -131,10 +152,16 @@ function testKnowledgeUiAuditPanel() {
   assert.match(backfillSource, /shouldResetEmbedding/);
   assert.match(backfillSource, /embedding: null/);
 
-  assert.match(archiveRunsSource, /duplicate_wiki_run_fingerprint/);
-  assert.match(archiveRunsSource, /supersededBy/);
+  assert.match(archiveRunsSource, /archiveSupersededWikiRuns/);
   assert.match(archiveRunsSource, /--write/);
   assert.match(archiveRunsSource, /No source rows or embeddings are deleted/);
+  assert.match(archiveServiceSource, /export async function archiveSupersededWikiRuns/);
+  assert.match(archiveServiceSource, /duplicate_wiki_run_fingerprint/);
+  assert.match(archiveServiceSource, /archive_superseded_wiki_run_policy/);
+  assert.match(archiveServiceSource, /keepRecentDeltas/);
+  assert.match(archiveServiceSource, /supersededBy/);
+  assert.match(archiveRouteSource, /archiveSupersededWikiRuns/);
+  assert.match(archiveRouteSource, /export async function POST/);
   assert.match(packageSource, /archive:wiki-runs/);
 }
 

@@ -11,7 +11,11 @@ import {
   isJobCancellationError,
 } from '@/lib/job-cancellation';
 import { env } from '@/lib/env';
-import { getGameKnowledgeStats, processEmbeddingBatch } from '@/services/game-knowledge.service';
+import {
+  clearCompletedKnowledgePendingVectorRefresh,
+  getGameKnowledgeStats,
+  processEmbeddingBatch,
+} from '@/services/game-knowledge.service';
 
 const DEFAULT_WIKI_DUMP_PATH = 'Sims4_XML/ALL XML/sims_pages_current.xml';
 const DEFAULT_XML_ROOT = 'Sims4_XML/ALL XML';
@@ -85,27 +89,69 @@ async function embedPendingRows(job: Job<KnowledgeSyncJobData>, batchSize: numbe
   let processed = 0;
   let failed = 0;
   const failedIds = new Set<number>();
+  const batchPlan = buildAdaptiveBatchPlan(batchSize);
+  let batchPlanIndex = 0;
+  let currentBatchSize = batchPlan[batchPlanIndex] ?? batchSize;
+  let timeoutCount = 0;
+  let lastFallbackReason = '';
+  const embedStartedAt = Date.now();
 
-  for (;;) {
-    await assertJobNotCancelled(KNOWLEDGE_SYNC_QUEUE_NAME, jobId);
-    const statsBefore = await getGameKnowledgeStats();
+  const buildEmbeddingProgress = (statsBefore: Awaited<ReturnType<typeof getGameKnowledgeStats>>) => {
     const remaining = Math.max(0, statsBefore.unembedded - failedIds.size);
-    await job.updateProgress({
+    const elapsedMinutes = Math.max(1 / 60, (Date.now() - embedStartedAt) / 60000);
+    const rowsPerMinute = processed > 0 ? processed / elapsedMinutes : 0;
+
+    return {
       stage: 'embedding_changed_missing',
       processed,
       failed,
       remaining,
       total: statsBefore.total,
       skippedThisRun: failedIds.size,
-    });
+      currentBatchSize,
+      batchStrategy: 'adaptive',
+      timeoutCount,
+      lastFallbackReason,
+      rowsPerMinute: Number(rowsPerMinute.toFixed(2)),
+      etaSeconds: rowsPerMinute > 0 ? Math.ceil((remaining / rowsPerMinute) * 60) : 0,
+    };
+  };
 
-    if (remaining <= 0) {
+  for (;;) {
+    await assertJobNotCancelled(KNOWLEDGE_SYNC_QUEUE_NAME, jobId);
+    const statsBefore = await getGameKnowledgeStats();
+    const progress = buildEmbeddingProgress(statsBefore);
+    await job.updateProgress(progress);
+
+    if (progress.remaining <= 0) {
       break;
     }
 
-    const batch = await processEmbeddingBatch(batchSize, {
+    const batch = await processEmbeddingBatch(currentBatchSize, {
       excludeIds: [...failedIds],
+      perRowFallback: currentBatchSize <= 10,
     });
+
+    if (batch.batchErrorCode) {
+      const nextBatchSize = batchPlan[batchPlanIndex + 1];
+      if (nextBatchSize) {
+        batchPlanIndex++;
+        const previousBatchSize = currentBatchSize;
+        currentBatchSize = nextBatchSize;
+        if (batch.batchErrorCode === 'ollama_timeout') {
+          timeoutCount++;
+        }
+        lastFallbackReason = `Batch size ${previousBatchSize} ${batch.batchErrorCode === 'ollama_timeout' ? 'timed out' : 'failed'}; reduced to ${currentBatchSize}.`;
+        await job.updateProgress({
+          ...buildEmbeddingProgress(statsBefore),
+          currentBatchSize,
+          lastFallbackReason,
+          batchErrorMessage: batch.batchErrorMessage ?? '',
+        });
+        continue;
+      }
+    }
+
     processed += batch.processed;
     failed += batch.failed;
     for (const failedId of batch.failedIds) {
@@ -117,7 +163,20 @@ async function embedPendingRows(job: Job<KnowledgeSyncJobData>, batchSize: numbe
     }
   }
 
-  return { processed, failed };
+  return {
+    processed,
+    failed,
+    batchStrategy: 'adaptive',
+    currentBatchSize,
+    timeoutCount,
+    lastFallbackReason,
+  };
+}
+
+function buildAdaptiveBatchPlan(requestedBatchSize: number): number[] {
+  const requested = Math.max(1, Math.min(100, Math.floor(requestedBatchSize)));
+  return [...new Set([requested, 20, 10].filter((value) => value <= requested))]
+    .sort((a, b) => b - a);
 }
 
 export const knowledgeSyncWorker = new Worker<KnowledgeSyncJobData>(
@@ -193,9 +252,14 @@ export const knowledgeSyncWorker = new Worker<KnowledgeSyncJobData>(
       }
 
       const stats = await getGameKnowledgeStats();
+      const pendingVectorRefreshCleared = action === 'embed_changed' ||
+        action === 'upsert_and_embed' ||
+        action === 'sync_wiki_delta_and_embed'
+          ? await clearCompletedKnowledgePendingVectorRefresh(stats)
+          : { wikiRunsCleared: 0, tuningRunsCleared: 0 };
       await clearJobCancellation(KNOWLEDGE_SYNC_QUEUE_NAME, jobId);
-      await job.updateProgress({ stage: 'completed', action, stats, embedResult });
-      return { action, stats, embedResult };
+      await job.updateProgress({ stage: 'completed', action, stats, embedResult, pendingVectorRefreshCleared });
+      return { action, stats, embedResult, pendingVectorRefreshCleared };
     } catch (error) {
       if (isJobCancellationError(error)) {
         job.discard();

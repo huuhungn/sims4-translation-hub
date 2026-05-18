@@ -166,6 +166,19 @@ export interface DictionaryReferenceEffectiveProgress {
   effectiveProcessedPercent: number;
 }
 
+export interface DictionaryReferenceMissingDiagnostics {
+  missingSources: number;
+  pendingIndexableSources: number;
+  lowInformationSources: number;
+  quarantinedSources: number;
+  retryableFailureSources: number;
+  staleVersionSources: number;
+  skippedRunSources: number;
+  queuedOrRunning: boolean;
+  currentRunStatus: DictionaryReferenceIndexRunSummary['status'] | null;
+  currentRunId: string | null;
+}
+
 export interface DictionaryReferenceIndexOperationalStatus {
   latestRun: DictionaryReferenceIndexRunSummary | null;
   currentRun: DictionaryReferenceIndexRunSummary | null;
@@ -207,6 +220,27 @@ export interface DictionaryReferenceIndexStatus {
   staleSources: number;
   byVersion: DictionaryReferenceVersionBreakdown[];
   sanitizerSummary: DictionaryReferenceSanitizerSummary;
+}
+
+export function buildDictionaryReferenceMissingDiagnostics(input: {
+  status: DictionaryReferenceIndexStatus;
+  operationalStatus: DictionaryReferenceIndexOperationalStatus;
+}): DictionaryReferenceMissingDiagnostics {
+  const progress = input.operationalStatus.effectiveProgress;
+  const currentRun = input.operationalStatus.currentRun;
+
+  return {
+    missingSources: input.status.missingSources,
+    pendingIndexableSources: progress.pendingSources,
+    lowInformationSources: progress.lowInformationSources,
+    quarantinedSources: progress.quarantinedSources,
+    retryableFailureSources: progress.retryableFailureSources,
+    staleVersionSources: input.status.staleSources,
+    skippedRunSources: progress.skippedRunSources,
+    queuedOrRunning: Boolean(currentRun && ['queued', 'running', 'stopping'].includes(currentRun.status)),
+    currentRunStatus: currentRun?.status ?? null,
+    currentRunId: currentRun?.runId ?? null,
+  };
 }
 
 export interface DictionaryReferenceIndexFailureFilter {

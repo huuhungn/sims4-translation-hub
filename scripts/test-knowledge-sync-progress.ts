@@ -63,9 +63,30 @@ assert.match(glossarySource, /eq\(gameKnowledgeBase\.knowledgeLifecycle, 'active
 assert.match(embedSource, /eq\(gameKnowledgeBase\.knowledgeLifecycle, 'active'\)/);
 assert.match(gameKnowledgeServiceSource, /excludeIds/);
 assert.match(gameKnowledgeServiceSource, /notInArray\(gameKnowledgeBase\.id, options\.excludeIds\)/);
+assert.match(gameKnowledgeServiceSource, /perRowFallback\?: boolean/);
+assert.match(gameKnowledgeServiceSource, /batchErrorCode\?: 'ollama_timeout' \| 'ollama_batch_error'/);
+assert.match(gameKnowledgeServiceSource, /worker may reduce batch size before fallback/);
 assert.match(gameKnowledgeServiceSource, /falling back to per-row embedding/);
+assert.match(gameKnowledgeServiceSource, /clearCompletedKnowledgePendingVectorRefresh/);
+assert.match(gameKnowledgeServiceSource, /all_active_wiki_embeddings_complete/);
+assert.match(gameKnowledgeServiceSource, /all_active_tuning_embeddings_complete/);
+assert.match(workerSource, /buildAdaptiveBatchPlan/);
+assert.match(workerSource, /\[requested, 20, 10\]/);
+assert.match(workerSource, /currentBatchSize/);
+assert.match(workerSource, /batchStrategy: 'adaptive'/);
+assert.match(workerSource, /timeoutCount/);
+assert.match(workerSource, /lastFallbackReason/);
+assert.match(workerSource, /rowsPerMinute/);
+assert.match(workerSource, /etaSeconds/);
 assert.match(workerSource, /skippedThisRun: failedIds\.size/);
 assert.match(workerSource, /excludeIds: \[\.\.\.failedIds\]/);
+assert.match(workerSource, /pendingVectorRefreshCleared/);
+assert.match(pageSource, /Resume Embed/);
+assert.match(pageSource, /Rows\/min/);
+assert.match(pageSource, /activeProgress\.currentBatchSize/);
+assert.match(pageSource, /activeProgress\.timeoutCount/);
+assert.match(progressHelperSource, /currentBatchSize: number \| null/);
+assert.match(progressHelperSource, /lastFallbackReason: string/);
 
 assert.deepEqual(
   parseKnowledgeSyncLogLine('  [progress] 2,000 pages scanned, 120 accepted, 8 skipped')?.counterLabel,
@@ -110,6 +131,12 @@ const embeddingProgress = buildKnowledgeSyncUiProgress({
     remaining: 20,
     failed: 2,
     skippedThisRun: 1,
+    currentBatchSize: 20,
+    batchStrategy: 'adaptive',
+    timeoutCount: 1,
+    lastFallbackReason: 'Batch size 50 timed out; reduced to 20.',
+    rowsPerMinute: 120,
+    etaSeconds: 10,
     lastLog: 'anything',
   },
   rate: '4.5',
@@ -119,7 +146,11 @@ assert.equal(embeddingProgress.phase, 'embedding');
 assert.equal(embeddingProgress.processed, 80);
 assert.equal(embeddingProgress.failed, 2);
 assert.equal(embeddingProgress.skippedThisRun, 1);
-assert.equal(embeddingProgress.rate, '4.5');
-assert.equal(embeddingProgress.etaSeconds, '5');
+assert.equal(embeddingProgress.currentBatchSize, 20);
+assert.equal(embeddingProgress.batchStrategy, 'adaptive');
+assert.equal(embeddingProgress.timeoutCount, 1);
+assert.equal(embeddingProgress.lastFallbackReason, 'Batch size 50 timed out; reduced to 20.');
+assert.equal(embeddingProgress.rate, '120.00');
+assert.equal(embeddingProgress.etaSeconds, '10');
 
 console.log('knowledge sync progress tests passed');

@@ -87,6 +87,18 @@ export const gameKnowledgeBase = pgTable(
     /** Source license/attribution metadata kept with every synced wiki chunk */
     attribution: jsonb('attribution').$type<Record<string, unknown> | null>(),
 
+    /** Source observation currently selected as canonical for RAG. */
+    canonicalSourceLabel: text('canonical_source_label'),
+
+    /** Import mode/source mode for the canonical observation. */
+    canonicalSourceMode: text('canonical_source_mode'),
+
+    /** Compact coverage state across dump/API observations for audit UI. */
+    sourceCoverage: jsonb('source_coverage').$type<Record<string, unknown> | null>(),
+
+    /** Retrieval confidence for the canonical source, e.g. api_current or dump_fallback. */
+    sourceConfidence: text('source_confidence'),
+
     /** Active Ollama embedding vector */
     embedding: vector4096('embedding'),
 
@@ -118,6 +130,8 @@ export const gameKnowledgeBase = pgTable(
     index('idx_gkb_context_kind').on(table.contextKind),
     index('idx_gkb_wiki_page_id').on(table.wikiPageId),
     index('idx_gkb_wiki_revision_id').on(table.wikiRevisionId),
+    index('idx_gkb_canonical_source_label').on(table.canonicalSourceLabel),
+    index('idx_gkb_source_confidence').on(table.sourceConfidence),
     index('idx_gkb_knowledge_lifecycle').on(table.knowledgeLifecycle),
     index('idx_gkb_last_import_run_id').on(table.lastImportRunId),
     index('idx_gkb_last_import_state').on(table.lastImportState),

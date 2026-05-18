@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import type { AiContextPack } from '../services/ai-context-pack.service';
 import type { DictionaryReferenceMatch } from '../services/dictionary-reference-memory.service';
 import type { GameKnowledgeMatch } from '../services/game-knowledge.service';
@@ -20,6 +21,7 @@ async function main() {
   const {
     applyCandidateCloseTiePolicy,
     compactContextPackForEvaluation,
+    EVALUATION_RAG_BUDGET_PROFILE,
     EvaluationTimeoutError,
     finalizeCandidateEvaluation,
     getEvaluationPromptMode,
@@ -28,9 +30,11 @@ async function main() {
     reconcileWorkspaceOptionBatchScores,
     resolveConsistentTieBreakResults,
     shouldUseDeterministicWorkspaceScore,
+    validateReasoningGroundingWithMetadata,
     withEvaluationLlmTimeout,
   } = await import('../services/evaluation.service');
   const {
+    createRagSourceCircuitBreaker,
     getRagContextCompleteness,
     splitRagWarnings,
   } = await import('../services/rag-retrieval.service');
@@ -71,6 +75,7 @@ async function main() {
   } = await import('../lib/workspace-text-utils');
   const {
     dedupeWorkspaceOptionsForDisplay,
+    isForceApprovalEligibleCandidate,
   } = await import('../services/translation-suggestions.service');
   const {
     buildWorkspaceFocusHref,
@@ -122,6 +127,84 @@ async function main() {
   assert.ok(sourceCopy.riskFlags.includes('source_copy'));
   assert.ok(sourceCopy.scorePercent <= 20);
   assert.equal(sourceCopy.autoApproveEligible, false);
+
+  const row23881Source =
+    'Use this tool to review household stories, neighborhood changes, and long event details before continuing.';
+  const row23881EnglishHeavy =
+    'Use this tool to review household stories, neighborhood changes, and long event details before tiep tuc.';
+  const row23881Vietnamese =
+    'Ban co the xem lai thong tin nay va cac bai hoc huu ich bat cu luc nao tu nut Trung Tam Tro Giup.';
+  const row23881EnglishScore = finalizeCandidateEvaluation(row23881Source, row23881EnglishHeavy, perfectDraft);
+  const row23881VietnameseScore = finalizeCandidateEvaluation(row23881Source, row23881Vietnamese, perfectDraft);
+  assert.ok(
+    row23881EnglishScore.riskFlags.includes('english_dominant') ||
+      row23881EnglishScore.riskFlags.includes('source_copy')
+  );
+  assert.ok(row23881EnglishScore.scorePercent <= 30);
+  assert.equal(row23881EnglishScore.autoApproveEligible, false);
+  assert.ok(row23881VietnameseScore.scorePercent > row23881EnglishScore.scorePercent);
+  assert.equal(row23881VietnameseScore.languageStatus, 'vietnamese');
+  const row23881RankedFixture = [
+    { id: 'SUG-437228', scorePercent: row23881EnglishScore.scorePercent },
+    { id: 'SUG-455071', scorePercent: row23881VietnameseScore.scorePercent },
+  ].sort((left, right) => right.scorePercent - left.scorePercent);
+  assert.equal(row23881RankedFixture[0].id, 'SUG-455071');
+
+  const row23879DegradedSafe = {
+    id: 'SUG-23879',
+    text: row23881Vietnamese,
+    score: 9,
+    scorePercent: 85,
+    absoluteScore: 85,
+    relativeRank: 1,
+    qualityVerdict: 'excellent' as const,
+    reasoning: 'Good Vietnamese candidate with degraded RAG only.',
+    rank: 1,
+    rubric: perfectDraft.rubric,
+    riskFlags: [],
+    languageStatus: 'vietnamese' as const,
+    formatStatus: 'pass' as const,
+    autoApproveEligible: false,
+    autoApproveBlockedReason: 'RAG context is degraded and requires manual review before auto-approve.',
+    contextCompleteness: 'degraded_review_required' as const,
+  };
+  assert.equal(isForceApprovalEligibleCandidate(row23879DegradedSafe), true);
+  assert.equal(isForceApprovalEligibleCandidate({ ...row23879DegradedSafe, scorePercent: 84, absoluteScore: 84 }), false);
+  assert.equal(isForceApprovalEligibleCandidate({ ...row23879DegradedSafe, riskFlags: ['english_dominant'] }), false);
+  assert.equal(isForceApprovalEligibleCandidate({ ...row23879DegradedSafe, riskFlags: ['close_tie'] }), true);
+
+  const groundedHallucination = finalizeCandidateEvaluation(source, goodVietnamese, perfectDraft, {
+    groundingWarnings: ['Trung Tam Tro Giup Sai'],
+  });
+  assert.ok(groundedHallucination.riskFlags.includes('grounding_hallucination'));
+  assert.equal(groundedHallucination.autoApproveEligible, false);
+  assert.ok(groundedHallucination.scorePercent >= 90);
+  const presentReasoningGrounding = validateReasoningGroundingWithMetadata(
+    goodVietnamese,
+    'The phrase "Bai Hoc" appears in the candidate.'
+  );
+  assert.deepEqual(presentReasoningGrounding.groundingWarnings, []);
+  const absentReasoningGrounding = validateReasoningGroundingWithMetadata(
+    goodVietnamese,
+    'The phrase "Trung Tam Tro Giup Sai" appears in the candidate.'
+  );
+  assert.deepEqual(absentReasoningGrounding.groundingWarnings, ['Trung Tam Tro Giup Sai']);
+  const ellipsisGrounding = validateReasoningGroundingWithMetadata(
+    'Trốn thoát khỏi cuộc sống thường nhật và tận hưởng lối sống thư thái giữa những bãi biển.',
+    'The phrase "Trốn thoát khỏi cuộc sống thường nhật..." appears in the candidate.'
+  );
+  assert.deepEqual(ellipsisGrounding.groundingWarnings, []);
+  const englishMetaGrounding = validateReasoningGroundingWithMetadata(
+    'Mở tấm màn bí ẩn để khám phá bí mật về cuộc sống Sim phong phú hơn.',
+    'The evaluator wrote "This candidate is critically flawed because it changes tags like Vĩnh Biệt and Thiện hay Ác in the list."'
+  );
+  assert.deepEqual(englishMetaGrounding.groundingWarnings, []);
+  const crossOptionGrounding = validateReasoningGroundingWithMetadata(
+    'Học hành chăm chỉ và thể hiện tinh thần học đường.',
+    'Compared with another option, "Gặp Gỡ, Giao Lưu, và Khám Phá" is less relevant here.',
+    { referenceTexts: ['Gặp Gỡ, Giao Lưu, và Khám Phá'] }
+  );
+  assert.deepEqual(crossOptionGrounding.groundingWarnings, []);
 
   const simsGlossary = [
     {
@@ -436,8 +519,41 @@ async function main() {
   assert.equal(recoveredBatchScores.optionScores.length, 2);
   assert.equal(recoveredBatchScores.optionScores[0].optionKey, 'suggestion:455063');
   assert.equal(recoveredBatchScores.optionScores[0].score, 90);
+  assert.equal(recoveredBatchScores.optionScores[0].reasoning, 'Strong option.');
   assert.equal(recoveredBatchScores.optionScores[1].optionKey, 'suggestion:109774');
   assert.equal(recoveredBatchScores.optionScores[1].rubric.formatIntegrity, 10);
+  assert.equal(recoveredBatchScores.optionScores[1].reasoning, 'Critical format failure.');
+
+  const malformedBatchWithQualityVerdictTail = `"suggestion:455073": {
+    "score": 95,
+    "rubric": {
+      "meaningAccuracy": 100,
+      "vietnameseNaturalness": 95,
+      "terminologyConsistency": 95,
+      "simsTone": 95,
+      "formatIntegrity": 100,
+      "contextFit": 95
+    },
+    "reasoning": "This candidate is excellent."
+  }, "qualityVerdict": "excellent"}, "suggestion:109757": {
+    "score": 75,
+    "rubric": {
+      "meaningAccuracy": 85,
+      "vietnameseNaturalness": 75,
+      "terminologyConsistency": 85,
+      "simsTone": 75,
+      "formatIntegrity": 90,
+      "contextFit": 85
+    },
+    "reasoning": "Other option mentions \\"Luyen Tap Trong Lop Gap Go\\"."
+  }`;
+  const recoveredQualityTail = parseWorkspaceOptionBatchEvaluationOutput(malformedBatchWithQualityVerdictTail, [
+    'suggestion:455073',
+    'suggestion:109757',
+  ]);
+  assert.equal(recoveredQualityTail.optionScores[0].optionKey, 'suggestion:455073');
+  assert.equal(recoveredQualityTail.optionScores[0].reasoning, 'This candidate is excellent.');
+  assert.ok(!recoveredQualityTail.optionScores[0].reasoning.includes('suggestion:109757'));
 
   const partialBatchReconciliation = reconcileWorkspaceOptionBatchScores(
     { optionScores: [recoveredBatchScores.optionScores[0]] },
@@ -668,6 +784,39 @@ async function main() {
   assert.deepEqual(ragMetadata.qualityWarnings, []);
   assert.deepEqual(ragMetadata.operationalWarnings, [optionalTimeoutWarning]);
   assert.equal(ragMetadata.contextCompleteness, 'degraded_safe');
+
+  const ragCircuit = createRagSourceCircuitBreaker({ threshold: 2 });
+  assert.equal(ragCircuit.shouldSkip('dictionary_vector_lexical'), false);
+  ragCircuit.recordWarning('dictionary_vector_lexical', optionalTimeoutWarning);
+  assert.equal(ragCircuit.shouldSkip('dictionary_vector_lexical'), false);
+  ragCircuit.recordWarning('dictionary_vector_lexical', optionalTimeoutWarning);
+  assert.equal(ragCircuit.shouldSkip('dictionary_vector_lexical'), true);
+  assert.deepEqual(ragCircuit.snapshot().openSources, ['dictionary_vector_lexical']);
+  assert.deepEqual(ragCircuit.snapshot().thresholds, {
+    dictionary_vector_lexical: 2,
+    cross_encoder_rerank: 2,
+  });
+  const evaluationRagCircuit = createRagSourceCircuitBreaker({
+    thresholds: {
+      dictionary_vector_lexical: 1,
+      cross_encoder_rerank: 1,
+    },
+  });
+  evaluationRagCircuit.recordWarning('cross_encoder_rerank', 'source_timeout:cross_encoder_rerank:timed out');
+  evaluationRagCircuit.recordWarning('dictionary_vector_lexical', optionalTimeoutWarning);
+  assert.deepEqual(evaluationRagCircuit.snapshot().openSources.sort(), [
+    'cross_encoder_rerank',
+    'dictionary_vector_lexical',
+  ]);
+  assert.equal(EVALUATION_RAG_BUDGET_PROFILE.label, 'evaluation_fast');
+  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.dictionaryVectorTimeoutMs ?? 0) <= 5000);
+  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.rerankTimeoutMs ?? 0) <= 4000);
+  const circuitSplit = splitRagWarnings(['source_circuit_open:dictionary_vector_lexical'], {
+    selectedEvidence: strongApprovedEvidence,
+    sourceDiagnostics: [],
+  });
+  assert.deepEqual(circuitSplit.qualityWarnings, []);
+  assert.deepEqual(circuitSplit.operationalWarnings, ['source_circuit_open:dictionary_vector_lexical']);
 
   const criticalTimeoutWarning = 'source_timeout:approved_memory:RAG source approved_memory timed out after 10000ms.';
   const criticalSplit = splitRagWarnings([criticalTimeoutWarning], {
@@ -1029,6 +1178,29 @@ async function main() {
   );
   assert.equal(aiSuggestionOnlyMatch[0].optionKey, 'suggestion:1');
   assert.deepEqual(aiSuggestionOnlyMatch[0].originLabels, ['Upload', 'AI']);
+
+  const evaluationServiceSource = readFileSync('services/evaluation.service.ts', 'utf8');
+  const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
+  const liveEvaluationRegressionSource = readFileSync('scripts/live-evaluation-regression.ts', 'utf8');
+  assert.match(evaluationServiceSource, /Keeping unparsed options for the manual-review fallback/);
+  assert.match(evaluationServiceSource, /return optionsToScore/);
+  assert.match(evaluationServiceSource, /EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH/);
+  assert.match(evaluationServiceSource, /long_compact/);
+  assert.match(evaluationServiceSource, /retryEvalPrompt/);
+  assert.match(evaluationServiceSource, /llmAttemptCount/);
+  assert.match(evaluationServiceSource, /llmScoredOptionCount/);
+  assert.match(evaluationServiceSource, /deterministicScoredOptionCount/);
+  assert.match(evaluationServiceSource, /missingLlmOptionCount/);
+  assert.match(evaluationServiceSource, /llmFallbackReason/);
+  assert.match(evaluationServiceSource, /WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT/);
+  assert.match(evaluationServiceSource, /shouldUseForceApprovalSafetyFallback/);
+  assert.match(evaluationServiceSource, /hasForceApprovalSafetyFallbackCandidate/);
+  assert.match(evaluationWorkerSource, /useForceApprovalSafetyFallback: forceApprove/);
+  assert.match(evaluationWorkerSource, /approvalStatus: 'skipped'/);
+  assert.match(evaluationWorkerSource, /failedIds\.push/);
+  assert.match(evaluationWorkerSource, /finalizeMs/);
+  assert.match(liveEvaluationRegressionSource, /46762/);
+  assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
 
   console.log('evaluation guard tests passed');
 }

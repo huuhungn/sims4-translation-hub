@@ -97,6 +97,16 @@ type WikiRunsDatabaseSummary = {
   latestLocalDumpTimestamp: string | null;
   activeWikiSourceMix: Array<{
     sourceLabel: string;
+    sourceConfidence?: string | null;
+    rows: number;
+  }>;
+  currentCoverage?: Array<{
+    sourceConfidence: string;
+    rows: number;
+  }>;
+  sourceObservationCoverage?: Array<{
+    sourceLabel: string;
+    coverageState: string;
     rows: number;
   }>;
 };
@@ -111,6 +121,9 @@ type WikiKnowledgeSample = {
   title: string;
   sourceKey: string;
   sourceUrl: string | null;
+  canonicalSourceLabel?: string | null;
+  canonicalSourceMode?: string | null;
+  sourceConfidence?: string | null;
   wikiRevisionId: number | null;
   wikiRevisionTimestamp: string | null;
   contextKind: string | null;
@@ -139,6 +152,19 @@ type WikiRunDetail = {
   titleLookup: {
     query: string;
     matches: WikiKnowledgeSample[];
+    observations?: Array<{
+      sourceKey: string;
+      chunkIndex: number;
+      sourceLabel: string;
+      sourceMode: string;
+      coverageState: string;
+      title: string;
+      sourceUrl: string | null;
+      wikiRevisionId: number | null;
+      wikiRevisionTimestamp: string | null;
+      contextKind: string | null;
+      summaryPreview: string;
+    }>;
   } | null;
 };
 
@@ -185,6 +211,37 @@ type RagQualityLabResult = {
   latestTrace?: Record<string, unknown> | null;
   renderedFallbackPrompt?: string;
   ragQuality?: Record<string, unknown> | null;
+};
+
+type RagMaintenanceStatus = {
+  warnings?: string[];
+  semanticBackfill?: {
+    recommended: boolean;
+    missingApprovedMemory: number;
+    suggestedLimit: number;
+  };
+  semanticMemory?: {
+    semanticMemoryRows: number;
+    approvedTranslations: number;
+    missingApprovedMemory: number;
+  };
+  ragQuality?: {
+    traces?: {
+      total: number;
+      warningTraces: number;
+      latestAt: string | null;
+    };
+    evaluationCases?: {
+      total: number;
+      latestUpdatedAt: string | null;
+    };
+    latestMetrics?: {
+      runId: number;
+      createdAt: string;
+      evaluatedCases: number;
+      metrics: Record<string, unknown>;
+    } | null;
+  };
 };
 
 type KnowledgeLog = {
@@ -349,6 +406,10 @@ function buildIdleProgress(stats: KnowledgeStats): KnowledgeSyncUiProgress {
     skippedThisRun: 0,
     rate: '0',
     etaSeconds: '0',
+    currentBatchSize: null,
+    batchStrategy: null,
+    timeoutCount: 0,
+    lastFallbackReason: '',
     lastLog: '',
     counterLabel: null,
     isDeterminate: stats.total > 0,
@@ -383,6 +444,7 @@ export default function KnowledgeBasePage() {
     let lastStage = '';
     let lastLog = '';
     let lastCounterLabel = '';
+    let lastFallbackReason = '';
     let lastHeartbeatAt = Date.now();
     let lastEmbeddingLogAt = 0;
     let lastEmbeddingSample: { at: number; remaining: number } | null = null;
@@ -410,9 +472,9 @@ export default function KnowledgeBasePage() {
           if (lastEmbeddingSample && lastEmbeddingSample.remaining > remaining) {
             const rowsDone = lastEmbeddingSample.remaining - remaining;
             const elapsedSeconds = Math.max(1, (now - lastEmbeddingSample.at) / 1000);
-            const rowsPerSecond = rowsDone / elapsedSeconds;
-            rate = rowsPerSecond.toFixed(2);
-            etaSeconds = rowsPerSecond > 0 ? String(Math.ceil(remaining / rowsPerSecond)) : '0';
+            const rowsPerMinute = (rowsDone / elapsedSeconds) * 60;
+            rate = rowsPerMinute.toFixed(2);
+            etaSeconds = rowsPerMinute > 0 ? String(Math.ceil((remaining / rowsPerMinute) * 60)) : '0';
           }
           lastEmbeddingSample = { at: now, remaining };
         }
@@ -442,6 +504,12 @@ export default function KnowledgeBasePage() {
           lastCounterLabel = nextProgress.counterLabel;
           lastHeartbeatAt = Date.now();
           addLog(`${label}: ${nextProgress.counterLabel}`, 'progress');
+        }
+
+        if (nextProgress.lastFallbackReason && nextProgress.lastFallbackReason !== lastFallbackReason) {
+          lastFallbackReason = nextProgress.lastFallbackReason;
+          lastHeartbeatAt = Date.now();
+          addLog(`${label}: ${nextProgress.lastFallbackReason}`, 'warning');
         }
 
         if (
@@ -669,8 +737,13 @@ export default function KnowledgeBasePage() {
               </div>
 
               <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
-                <MetricTile icon={<Activity className="h-4 w-4 text-[#0086CE]" />} label="Speed" value={`${activeProgress.rate}/s`} />
+                <MetricTile icon={<Activity className="h-4 w-4 text-[#0086CE]" />} label="Rows/min" value={activeProgress.rate} />
                 <MetricTile icon={<RefreshCcw className="h-4 w-4 text-[#0086CE]" />} label="ETA" value={Number(activeProgress.etaSeconds) > 0 ? formatElapsed(Number(activeProgress.etaSeconds) * 1000) : '0s'} />
+              </div>
+
+              <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
+                <MetricTile label="Batch" value={activeProgress.currentBatchSize ? String(activeProgress.currentBatchSize) : 'auto'} />
+                <MetricTile label="Timeouts" value={formatKnowledgeCount(activeProgress.timeoutCount)} />
               </div>
 
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
@@ -694,10 +767,26 @@ export default function KnowledgeBasePage() {
                     {activeProgress.counterLabel}
                   </div>
                 )}
+                {activeProgress.lastFallbackReason && (
+                  <div className="mt-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs font-bold text-[#92400E]">
+                    {activeProgress.lastFallbackReason}
+                  </div>
+                )}
               </div>
 
               {!isRunning ? (
                 <div className="grid gap-4 pt-2">
+                  {stats.unembedded > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void queueKnowledgeSync('embed_changed')}
+                      title="Resume embedding only for active knowledge rows that still lack vectors."
+                      className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-[#F0F9FF] px-4 py-3 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-white"
+                    >
+                      <Cpu className="h-4 w-4 text-[#0086CE]" />
+                      Resume Embed ({formatKnowledgeCount(stats.unembedded)})
+                    </button>
+                  )}
                   <ActionGroup
                     title="Recommended"
                     actions={groupedActions.primary}
@@ -798,6 +887,7 @@ export default function KnowledgeBasePage() {
         </div>
 
         <WikiImportAuditPanel refreshNonce={auditRefreshNonce} />
+        <RagMaintenancePanel />
         <RagQualityLabPanel />
       </div>
 
@@ -899,6 +989,23 @@ function getWikiRunLabel(summary: Record<string, unknown>): string {
   return 'Wiki Import';
 }
 
+function formatSourceConfidence(value: string | null | undefined): string {
+  switch (value) {
+    case 'api_current':
+      return 'API current';
+    case 'dump_fallback':
+      return 'Dump fallback';
+    case 'api_missing_preserved':
+      return 'API missing, dump preserved';
+    case 'local_xml_dump':
+      return 'Local Wiki Dump';
+    case 'sims_fandom_api':
+      return 'Sims Fandom API';
+    default:
+      return value ? value.replace(/_/g, ' ') : 'Unknown';
+  }
+}
+
 async function readApiData<T>(response: Response, fallback: string): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
@@ -911,6 +1018,12 @@ function firstLines(value: string | null | undefined, maxLength = 900): string {
   const text = value?.trim();
   if (!text) return 'None available.';
   return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
+}
+
+function formatMetricPercent(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? `${Math.round(value * 100)}%`
+    : 'n/a';
 }
 
 function getWikiRunFingerprint(run: WikiRunSummary): string {
@@ -926,6 +1039,161 @@ function getWikiRunFingerprint(run: WikiRunSummary): string {
       readSummaryString(summary, 'dumpTimestamp') ??
       'n/a',
   ].join('|');
+}
+
+function RagMaintenancePanel() {
+  const [status, setStatus] = useState<RagMaintenanceStatus | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isBackfilling, setIsBackfilling] = useState(false);
+  const [isRunningQuality, setIsRunningQuality] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStatus = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      setStatus(await readApiData<RagMaintenanceStatus>(
+        await fetch('/api/ai/rag-health', { cache: 'no-store' }),
+        'Failed to load RAG maintenance status.'
+      ));
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Failed to load RAG maintenance status.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void loadStatus();
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [loadStatus]);
+
+  const backfillMemory = async () => {
+    setIsBackfilling(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const limit = status?.semanticBackfill?.suggestedLimit ?? 100;
+      await readApiData<Record<string, unknown>>(
+        await fetch('/api/semantic-memory/backfill-approved', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit }),
+        }),
+        'Failed to queue approved memory backfill.'
+      );
+      setNotice(`Backfill Approved Memory queued for up to ${limit.toLocaleString()} approved translation(s).`);
+      await loadStatus();
+    } catch (backfillError) {
+      setError(backfillError instanceof Error ? backfillError.message : 'Failed to queue approved memory backfill.');
+    } finally {
+      setIsBackfilling(false);
+    }
+  };
+
+  const runRagQuality = async () => {
+    setIsRunningQuality(true);
+    setNotice(null);
+    setError(null);
+    try {
+      await readApiData<Record<string, unknown>>(
+        await fetch('/api/ai/rag-quality', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit: 50, persist: true }),
+        }),
+        'Failed to run RAG quality evaluation.'
+      );
+      setNotice('RAG Quality run completed and persisted.');
+      await loadStatus();
+    } catch (qualityError) {
+      setError(qualityError instanceof Error ? qualityError.message : 'Failed to run RAG quality evaluation.');
+    } finally {
+      setIsRunningQuality(false);
+    }
+  };
+
+  const metrics = status?.ragQuality?.latestMetrics?.metrics ?? {};
+  const warningRate = formatMetricPercent(metrics.warningRate);
+  const recallAtSelected = formatMetricPercent(metrics.recallAtSelected);
+  const approvedEvidenceCoverage = formatMetricPercent(metrics.approvedEvidenceCoverage);
+  const missingApprovedMemory =
+    status?.semanticBackfill?.missingApprovedMemory ??
+    status?.semanticMemory?.missingApprovedMemory ??
+    0;
+
+  return (
+    <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">RAG Maintenance</div>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Memory and Quality Health</h2>
+          <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[#4A6B7C]">
+            Run existing maintenance actions from one place: approved memory backfill and persisted RAG quality checks.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadStatus()}
+          disabled={isLoading}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mb-4 rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-3 text-sm font-bold text-[#0F445B]">
+          {notice}
+        </div>
+      )}
+
+      <div className="grid gap-3 md:grid-cols-4">
+        <MetricTile label="Missing Memory" value={formatKnowledgeCount(missingApprovedMemory)} />
+        <MetricTile label="Warning Rate" value={warningRate} />
+        <MetricTile label="Recall@Selected" value={recallAtSelected} />
+        <MetricTile label="Approved Evidence" value={approvedEvidenceCoverage} />
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void backfillMemory()}
+          disabled={isBackfilling || missingApprovedMemory <= 0}
+          title={missingApprovedMemory > 0 ? 'Queue approved translation semantic memory backfill.' : 'Approved semantic memory is current.'}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-[#F0F9FF] px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Database className={`h-4 w-4 text-[#0086CE] ${isBackfilling ? 'animate-pulse' : ''}`} />
+          Backfill Approved Memory
+        </button>
+        <button
+          type="button"
+          onClick={() => void runRagQuality()}
+          disabled={isRunningQuality}
+          title="Run and persist a bounded RAG quality evaluation using existing approved cases."
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Activity className={`h-4 w-4 text-[#0086CE] ${isRunningQuality ? 'animate-pulse' : ''}`} />
+          Run RAG Quality
+        </button>
+      </div>
+
+      {status?.warnings?.length ? (
+        <div className="mt-4 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs font-bold leading-5 text-[#92400E]">
+          {status.warnings.slice(0, 4).join(' | ')}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function RagQualityLabPanel() {
@@ -1131,7 +1399,9 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   const [detail, setDetail] = useState<WikiRunDetail | null>(null);
   const [titleQuery, setTitleQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [auditNotice, setAuditNotice] = useState<string | null>(null);
   const [showRunHistory, setShowRunHistory] = useState(false);
 
   const loadDetail = useCallback(async (runId: string, title = titleQuery) => {
@@ -1147,8 +1417,8 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   }, [titleQuery]);
 
   const loadRuns = useCallback(async () => {
-      setIsLoading(true);
-      setError(null);
+    setIsLoading(true);
+    setError(null);
     try {
       const payload = await fetchWikiRuns(showRunHistory ? 30 : 8, showRunHistory);
       const nextRuns = payload.runs;
@@ -1231,6 +1501,8 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     ? 'Historical Sample'
     : 'Current DB Sample';
   const sourceMix = databaseSummary?.activeWikiSourceMix ?? [];
+  const currentCoverage = databaseSummary?.currentCoverage ?? [];
+  const observationCoverage = databaseSummary?.sourceObservationCoverage ?? [];
 
   const handleSelectRun = (runId: string) => {
     setSelectedRunId(runId);
@@ -1244,6 +1516,28 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     }
   };
 
+  const archiveSupersededRuns = async () => {
+    setIsArchiving(true);
+    setError(null);
+    setAuditNotice(null);
+    try {
+      const response = await fetch('/api/knowledge/wiki-runs/archive-superseded', {
+        method: 'POST',
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || payload?.success === false) {
+        throw new Error(payload?.error?.message ?? 'Failed to archive superseded wiki runs.');
+      }
+      const archived = Number(payload.data?.archived ?? 0);
+      setAuditNotice(archived > 0 ? `Archived ${archived.toLocaleString()} superseded wiki run(s).` : 'No superseded wiki runs needed archiving.');
+      await loadRuns();
+    } catch (archiveError) {
+      setError(archiveError instanceof Error ? archiveError.message : 'Failed to archive superseded wiki runs.');
+    } finally {
+      setIsArchiving(false);
+    }
+  };
+
   return (
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1254,18 +1548,34 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
             These cards are import-run history inside one active Postgres database, not separate databases.
           </p>
         </div>
-        <button
-          onClick={() => void loadRuns()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
-        >
-          <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => void archiveSupersededRuns()}
+            disabled={isArchiving || isLoading}
+            title="Hide older duplicate/policy-superseded wiki import runs. This does not delete RAG rows, source ledger, embeddings, or the database volume."
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Database className={`h-4 w-4 text-[#0086CE] ${isArchiving ? 'animate-pulse' : ''}`} />
+            Archive Superseded Runs
+          </button>
+          <button
+            onClick={() => void loadRuns()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
+          >
+            <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
         <div className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
           {error}
+        </div>
+      )}
+      {auditNotice && (
+        <div className="mb-4 rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-3 text-sm font-bold text-[#0F445B]">
+          {auditNotice}
         </div>
       )}
 
@@ -1290,8 +1600,8 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 {sourceMix.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {sourceMix.slice(0, 4).map((item) => (
-                      <span key={item.sourceLabel} className="rounded-full border border-[#BDE0F5] bg-white px-2.5 py-1 text-[11px] font-black text-[#0F445B]">
-                        {getWikiRunLabel({ sourceLabel: item.sourceLabel })}: {formatKnowledgeCount(item.rows)}
+                      <span key={`${item.sourceLabel}:${item.sourceConfidence ?? 'unknown'}`} className="rounded-full border border-[#BDE0F5] bg-white px-2.5 py-1 text-[11px] font-black text-[#0F445B]">
+                        {formatSourceConfidence(item.sourceConfidence ?? item.sourceLabel)}: {formatKnowledgeCount(item.rows)}
                       </span>
                     ))}
                   </div>
@@ -1367,6 +1677,32 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               </div>
             )}
 
+            {databaseSummary && (
+              <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Current Coverage</div>
+                <div className="flex flex-wrap gap-2">
+                  {currentCoverage.length > 0 ? (
+                    currentCoverage.map((item) => (
+                      <span key={item.sourceConfidence} className="rounded-full border border-[#BDE0F5] bg-white px-3 py-1 text-xs font-black text-[#0F445B]">
+                        {formatSourceConfidence(item.sourceConfidence)}: {formatKnowledgeCount(item.rows)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-sm font-bold text-[#648496]">Coverage ledger has not been populated yet.</span>
+                  )}
+                </div>
+                {observationCoverage.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {observationCoverage.slice(0, 6).map((item) => (
+                      <span key={`${item.sourceLabel}:${item.coverageState}`} className="rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-[11px] font-black text-[#4A6B7C]">
+                        {getWikiRunLabel({ sourceLabel: item.sourceLabel })} {item.coverageState}: {formatKnowledgeCount(item.rows)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {detail && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
                 <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Context Kind Distribution</div>
@@ -1417,6 +1753,26 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 ) : (
                   <div className="text-sm font-bold text-[#0369A1]">No active wiki chunks matched that title.</div>
                 )}
+                {detail.titleLookup.observations && detail.titleLookup.observations.length > 0 && (
+                  <div className="mt-4 rounded-xl border border-[#BDE0F5] bg-white p-3">
+                    <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[#0369A1]">Source Observations</div>
+                    <div className="space-y-2">
+                      {detail.titleLookup.observations.slice(0, 6).map((observation) => (
+                        <div key={`${observation.sourceLabel}:${observation.sourceKey}:${observation.chunkIndex}`} className="rounded-lg border border-[#E5F0F6] bg-[#F8FAFC] p-2">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#4A6B7C]">
+                            <span className="font-black text-[#0F445B]">{observation.title}</span>
+                            <span className="rounded-full bg-white px-2 py-0.5 font-black text-[#0086CE]">
+                              {getWikiRunLabel({ sourceLabel: observation.sourceLabel })} / {observation.sourceMode}
+                            </span>
+                            <span>{observation.coverageState}</span>
+                            <span>rev {observation.wikiRevisionId ?? 'unknown'} - {formatAuditDate(observation.wikiRevisionTimestamp)}</span>
+                          </div>
+                          <div className="mt-1 text-xs font-medium leading-5 text-[#4A6B7C]">{observation.summaryPreview}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1455,8 +1811,13 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
         <span className="rounded-full bg-[#EEF6FB] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#0086CE]">
           {sample.contextKind ?? 'unknown'}
         </span>
+        {sample.sourceConfidence && (
+          <span className="rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#4A6B7C]">
+            {formatSourceConfidence(sample.sourceConfidence)}
+          </span>
+        )}
         <span className="text-xs font-bold text-[#648496]">
-          rev {sample.wikiRevisionId ?? 'unknown'} · {formatAuditDate(sample.wikiRevisionTimestamp)}
+          rev {sample.wikiRevisionId ?? 'unknown'} - {formatAuditDate(sample.wikiRevisionTimestamp)}
         </span>
         {sample.sourceUrl && (
           <a

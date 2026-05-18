@@ -91,6 +91,7 @@ type DictionaryIndexStatus = {
   latestRun?: DictionaryIndexRunSummary | null;
   resumableRun?: DictionaryIndexRunSummary | null;
   effectiveProgress?: DictionaryEffectiveProgress;
+  missingDiagnostics?: DictionaryMissingDiagnostics;
   resetAvailability?: DictionaryResetAvailability;
 };
 
@@ -132,6 +133,19 @@ type DictionaryEffectiveProgress = {
   pendingSources: number;
   coveragePercent: number;
   effectiveProcessedPercent: number;
+};
+
+type DictionaryMissingDiagnostics = {
+  missingSources: number;
+  pendingIndexableSources: number;
+  lowInformationSources: number;
+  quarantinedSources: number;
+  retryableFailureSources: number;
+  staleVersionSources: number;
+  skippedRunSources: number;
+  queuedOrRunning: boolean;
+  currentRunStatus: string | null;
+  currentRunId: string | null;
 };
 
 type DictionaryResetAvailability = {
@@ -1214,6 +1228,7 @@ export default function PromptsPage() {
   const dictionaryPendingSources = dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex?.missingSources ?? 0;
   const dictionaryQuarantinedSources = dictionaryEffectiveProgress?.quarantinedSources ?? quarantinedDictionaryFailures;
   const dictionaryLowInformationSources = dictionaryEffectiveProgress?.lowInformationSources ?? 0;
+  const dictionaryMissingDiagnostics = dictionaryIndex?.missingDiagnostics ?? null;
   const dictionaryRunSkippedSources = dictionaryEffectiveProgress?.skippedRunSources ?? 0;
   const dictionarySkippedSources = dictionaryLowInformationSources + dictionaryRunSkippedSources;
   const dictionarySkipDescription =
@@ -2137,7 +2152,33 @@ export default function PromptsPage() {
           ) : null}
           {dictionaryIndex && dictionaryIndex.missingSources > 0 && (
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
-              {dictionaryIndex.missingSources.toLocaleString()} indexable dictionary rows are not vector-indexed yet. Run this only when Ollama embeddings are available and the queue is not already running.
+              <div className="font-black uppercase tracking-[0.14em]">Why Missing</div>
+              <div className="mt-2">
+                {dictionaryIndex.missingSources.toLocaleString()} indexable dictionary rows are not vector-indexed yet. Run this only when Ollama embeddings are available and the queue is not already running.
+              </div>
+              {dictionaryMissingDiagnostics ? (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    ['Pending indexable', dictionaryMissingDiagnostics.pendingIndexableSources],
+                    ['Low-info skipped', dictionaryMissingDiagnostics.lowInformationSources],
+                    ['Quarantined', dictionaryMissingDiagnostics.quarantinedSources],
+                    ['Retryable failures', dictionaryMissingDiagnostics.retryableFailureSources],
+                    ['Stale version', dictionaryMissingDiagnostics.staleVersionSources],
+                    ['Skipped by run', dictionaryMissingDiagnostics.skippedRunSources],
+                    ['Run active', dictionaryMissingDiagnostics.queuedOrRunning ? 1 : 0],
+                    ['Current run', dictionaryMissingDiagnostics.currentRunStatus ? 1 : 0],
+                  ].map(([label, value]) => (
+                    <div key={String(label)} className="rounded-lg border border-amber-200 bg-background/70 px-3 py-2">
+                      <div className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-700">{label}</div>
+                      <div className="mt-1 font-mono text-sm font-black text-amber-950">
+                        {label === 'Current run'
+                          ? (dictionaryMissingDiagnostics.currentRunStatus ?? 'none')
+                          : Number(value).toLocaleString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           )}
           {dictionaryIndex && dictionaryIndex.missingSources === 0 && dictionaryIndex.dictionaryRows > 0 && !hasDictionaryIndexWork ? (

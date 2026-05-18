@@ -6,7 +6,7 @@
  * for injecting domain-specific context into AI translation prompts.
  */
 import { db } from '@/db';
-import { gameKnowledgeBase } from '@/db/schema';
+import { gameKnowledgeBase, sourceImportRuns } from '@/db/schema';
 import { and, eq, sql, asc, isNotNull, isNull, count, notInArray } from 'drizzle-orm';
 import { DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
@@ -23,6 +23,9 @@ export interface GameKnowledgeMatch {
   contextKind?: ContextKind | null;
   contextTags?: string[] | null;
   sourceUrl?: string | null;
+  canonicalSourceLabel?: string | null;
+  canonicalSourceMode?: string | null;
+  sourceConfidence?: string | null;
   wikiRevisionId?: number | null;
   title: string;
   summary: string;
@@ -124,7 +127,17 @@ export async function searchGameKnowledge(
         END`
       : sql<number>`0`;
 
-    const finalDistance = sql<number>`(${baseDistance} - ${packBoostExpr} - ${categoryBoostExpr} - ${contextKindBoostExpr} - ${tagBoostExpr})`;
+    const sourceConfidenceBoostExpr = sql<number>`CASE
+      WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
+        AND ${gameKnowledgeBase.sourceConfidence} = 'api_current' THEN 0.015
+      WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
+        AND ${gameKnowledgeBase.sourceConfidence} = 'dump_fallback' THEN -0.010
+      WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
+        AND ${gameKnowledgeBase.sourceConfidence} = 'api_missing_preserved' THEN -0.015
+      ELSE 0
+    END`;
+
+    const finalDistance = sql<number>`(${baseDistance} - ${packBoostExpr} - ${categoryBoostExpr} - ${contextKindBoostExpr} - ${tagBoostExpr} - ${sourceConfidenceBoostExpr})`;
 
     const whereConditions = [isNotNull(gameKnowledgeBase.embedding), eq(gameKnowledgeBase.knowledgeLifecycle, 'active')];
     if (sourceType) {
@@ -142,6 +155,9 @@ export async function searchGameKnowledge(
         contextKind: gameKnowledgeBase.contextKind,
         contextTags: gameKnowledgeBase.contextTags,
         sourceUrl: gameKnowledgeBase.sourceUrl,
+        canonicalSourceLabel: gameKnowledgeBase.canonicalSourceLabel,
+        canonicalSourceMode: gameKnowledgeBase.canonicalSourceMode,
+        sourceConfidence: gameKnowledgeBase.sourceConfidence,
         wikiRevisionId: gameKnowledgeBase.wikiRevisionId,
         title: gameKnowledgeBase.title,
         summary: gameKnowledgeBase.summary,
@@ -181,7 +197,9 @@ export function formatGameKnowledgeForPrompt(
       const tagLabel = match.sourceType === 'wiki' && match.contextTags?.length
         ? ` | ${match.contextTags.slice(0, 3).join(', ')}`
         : '';
-      const sourceLabel = match.sourceType === 'wiki' ? ' | source: The Sims Wiki' : '';
+      const sourceLabel = match.sourceType === 'wiki'
+        ? ` | ${match.sourceConfidence ?? 'unknown'} | source: The Sims Wiki`
+        : '';
       const distLabel = `(similarity: ${(1 - match.distance).toFixed(2)})`;
 
       return `${index + 1}. [${typeTag}${packTag}${tagLabel}${sourceLabel}] ${match.title} ${distLabel}\n   ${match.summary.slice(0, 200)}${match.summary.length > 200 ? '...' : ''}`;
@@ -266,11 +284,14 @@ export async function getGameKnowledgeStats(): Promise<{
  */
 export async function processEmbeddingBatch(batchSize: number = 50, options: {
   excludeIds?: number[];
+  perRowFallback?: boolean;
 } = {}): Promise<{
   processed: number;
   failed: number;
   failedIds: number[];
   message?: string;
+  batchErrorCode?: 'ollama_timeout' | 'ollama_batch_error';
+  batchErrorMessage?: string;
 }> {
   try {
     const whereConditions = [
@@ -342,6 +363,22 @@ export async function processEmbeddingBatch(batchSize: number = 50, options: {
         rows.map((row, idx) => saveEmbedding(row.id, embeddings[idx]))
       );
     } catch (batchError) {
+      const batchErrorMessage = formatEmbeddingBatchError(batchError);
+      const batchErrorCode = isEmbeddingTimeout(batchError)
+        ? 'ollama_timeout'
+        : 'ollama_batch_error';
+
+      if (options.perRowFallback === false) {
+        console.warn('Knowledge embedding batch failed; worker may reduce batch size before fallback:', batchError);
+        return {
+          processed: 0,
+          failed: 0,
+          failedIds: [],
+          batchErrorCode,
+          batchErrorMessage,
+        };
+      }
+
       console.warn('Knowledge embedding batch failed; falling back to per-row embedding:', batchError);
 
       for (const row of rows) {
@@ -368,5 +405,60 @@ export async function processEmbeddingBatch(batchSize: number = 50, options: {
   } catch (error) {
     console.error('Failed to process embedding batch:', error);
     throw new DatabaseError('Failed to process embedding batch', error);
+  }
+}
+
+function formatEmbeddingBatchError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function isEmbeddingTimeout(error: unknown): boolean {
+  const message = formatEmbeddingBatchError(error);
+  return /timed?\s*out|timeout|aborted|aborterror|terminated/i.test(message);
+}
+
+export async function clearCompletedKnowledgePendingVectorRefresh(stats?: Awaited<ReturnType<typeof getGameKnowledgeStats>>): Promise<{
+  wikiRunsCleared: number;
+  tuningRunsCleared: number;
+}> {
+  try {
+    const currentStats = stats ?? await getGameKnowledgeStats();
+    const clearedAt = new Date().toISOString();
+
+    const clearScope = async (scopeKey: string, reason: string) => {
+      const clearSummary = JSON.stringify({
+        pendingVectorRefreshClearedAt: clearedAt,
+        pendingVectorRefreshClearedReason: reason,
+      });
+      const rows = await db
+        .update(sourceImportRuns)
+        .set({
+          pendingVectorRefresh: false,
+          summary: sql`${sourceImportRuns.summary} || ${clearSummary}::jsonb`,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(sourceImportRuns.sourceKind, 'knowledge'),
+          eq(sourceImportRuns.scopeKey, scopeKey),
+          eq(sourceImportRuns.pendingVectorRefresh, true)
+        ))
+        .returning({ id: sourceImportRuns.id });
+
+      return rows.length;
+    };
+
+    const wikiRunsCleared = currentStats.unembeddedWiki === 0
+      ? await clearScope('knowledge:wiki', 'all_active_wiki_embeddings_complete')
+      : 0;
+    const tuningRunsCleared = currentStats.unembeddedTuning === 0
+      ? await clearScope('knowledge:tuning', 'all_active_tuning_embeddings_complete')
+      : 0;
+
+    return { wikiRunsCleared, tuningRunsCleared };
+  } catch (error) {
+    throw new DatabaseError('Failed to clear completed knowledge pending-vector flags', error);
   }
 }

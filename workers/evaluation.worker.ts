@@ -1,8 +1,12 @@
 import { Worker, Job } from 'bullmq';
 import { getRedisConnection, EVALUATION_QUEUE_NAME, EvaluationJobData } from '@/lib/queue';
 import { saveTranslationContext } from '@/services/context.service';
-import { evaluateTranslationCandidates } from '@/services/evaluation.service';
-import { evaluateWorkspaceOptionsBatch } from '@/services/evaluation.service';
+import {
+  EVALUATION_RAG_BUDGET_PROFILE,
+  evaluateTranslationCandidates,
+  evaluateWorkspaceOptionsBatch,
+  getEvaluationWorkspaceBatchLlmTimeoutMs,
+} from '@/services/evaluation.service';
 import { generateFallbackTranslation } from '@/services/generation.service';
 import {
   applyCandidateEvaluationResult,
@@ -23,9 +27,21 @@ import {
   clearJobCancellation,
   isJobCancellationError,
 } from '@/lib/job-cancellation';
-import { getAiJobLlmTimeoutMs } from '@/services/ollama.service';
+import {
+  createRagSourceCircuitBreaker,
+  type RagSourceCircuitBreaker,
+  type RagSourceCircuitSnapshot,
+} from '@/services/rag-retrieval.service';
 
 const evaluationWorkerConcurrency = Math.max(1, env.EVALUATION_CONCURRENCY);
+const EVALUATION_RAG_CIRCUIT_THRESHOLDS = {
+  dictionary_vector_lexical: 1,
+  cross_encoder_rerank: 1,
+} as const;
+
+function createEvaluationRagSourceCircuitBreaker(): RagSourceCircuitBreaker {
+  return createRagSourceCircuitBreaker({ thresholds: EVALUATION_RAG_CIRCUIT_THRESHOLDS });
+}
 
 type EvaluationProgress = {
   stage: string;
@@ -35,9 +51,82 @@ type EvaluationProgress = {
   message?: string;
   optionKey?: string;
   expectedTimeoutMs?: number;
+  approvalResults?: EvaluationApprovalResult[];
+  approvalSummary?: EvaluationApprovalSummary;
+  sourceCircuitSummary?: RagSourceCircuitSnapshot;
+  contextBuildMs?: number;
+  ollamaQueueWaitMs?: number;
+  llmEvalMs?: number;
+  parseMs?: number;
+  retryMs?: number;
+  finalizeMs?: number;
+  totalMs?: number;
+  llmAttemptCount?: number;
+  llmScoredOptionCount?: number;
+  deterministicScoredOptionCount?: number;
+  missingLlmOptionCount?: number;
+  llmFallbackReason?: string | null;
   elapsedMs: number;
   startedAt: string;
 };
+
+type EvaluationApprovalStatus = 'approved' | 'blocked' | 'skipped';
+
+type EvaluationApprovalResult = {
+  translationId: number;
+  recommendedOptionKey: string | null;
+  autoApprovedOptionKey: string | null;
+  approvalStatus: EvaluationApprovalStatus;
+  blockedReason: string | null;
+};
+
+type EvaluationApprovalSummary = {
+  approved: number;
+  blocked: number;
+  skipped: number;
+};
+
+function summarizeApprovalResults(results: EvaluationApprovalResult[]): EvaluationApprovalSummary {
+  return {
+    approved: results.filter((result) => result.approvalStatus === 'approved').length,
+    blocked: results.filter((result) => result.approvalStatus === 'blocked').length,
+    skipped: results.filter((result) => result.approvalStatus === 'skipped').length,
+  };
+}
+
+type EvaluationTimingSummary = Pick<
+  EvaluationProgress,
+  | 'contextBuildMs'
+  | 'ollamaQueueWaitMs'
+  | 'llmEvalMs'
+  | 'parseMs'
+  | 'retryMs'
+  | 'totalMs'
+  | 'llmAttemptCount'
+  | 'llmScoredOptionCount'
+  | 'deterministicScoredOptionCount'
+  | 'missingLlmOptionCount'
+  | 'llmFallbackReason'
+>;
+
+function summarizeEvaluationTiming(
+  results: Awaited<ReturnType<typeof evaluateWorkspaceOptionsBatch>>
+): EvaluationTimingSummary {
+  const first = results[0]?.result;
+  return {
+    contextBuildMs: first?.contextBuildMs,
+    ollamaQueueWaitMs: first?.ollamaQueueWaitMs,
+    llmEvalMs: first?.llmEvalMs,
+    parseMs: first?.parseMs,
+    retryMs: first?.retryMs,
+    totalMs: first?.totalMs,
+    llmAttemptCount: first?.llmAttemptCount,
+    llmScoredOptionCount: first?.llmScoredOptionCount,
+    deterministicScoredOptionCount: first?.deterministicScoredOptionCount,
+    missingLlmOptionCount: first?.missingLlmOptionCount,
+    llmFallbackReason: first?.llmFallbackReason,
+  };
+}
 
 async function updateEvaluationProgress(
   job: Job<EvaluationJobData>,
@@ -63,6 +152,8 @@ type SingleEvaluationOptions = {
   jobId: string;
   startedAtMs: number;
   clearCancellationOnFinish: boolean;
+  sourceCircuitBreaker: RagSourceCircuitBreaker;
+  approvalResults?: EvaluationApprovalResult[];
 };
 
 async function processSingleEvaluation(
@@ -75,6 +166,8 @@ async function processSingleEvaluation(
     const jobId = options.jobId;
     const startedAtMs = options.startedAtMs;
     const clearCancellationOnFinish = options.clearCancellationOnFinish;
+    const sourceCircuitBreaker = options.sourceCircuitBreaker;
+    const approvalResults = options.approvalResults;
 
     console.log(`[Worker] Processing evaluation job ${job.id} for translation ${translationId}...`);
     await updateEvaluationProgress(job, startedAtMs, {
@@ -97,17 +190,28 @@ async function processSingleEvaluation(
 
     if (!optionTranslation) {
       console.log(`[Worker] Job ${job.id}: translation ${translationId} was not found. Skipping.`);
+      const approvalResult: EvaluationApprovalResult = {
+        translationId,
+        recommendedOptionKey: null,
+        autoApprovedOptionKey: null,
+        approvalStatus: 'skipped',
+        blockedReason: 'Translation not found',
+      };
+      approvalResults?.push(approvalResult);
       await updateEvaluationProgress(job, startedAtMs, {
         stage: 'skipped',
         translationId,
         completed: 1,
         total: 1,
         message: 'Translation not found',
+        approvalResults,
+        approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
+        sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
       });
       if (clearCancellationOnFinish) {
         await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
       }
-      return { skipped: true, reason: 'Translation not found' };
+      return { skipped: true, reason: 'Translation not found', ...approvalResult };
     }
 
     try {
@@ -136,6 +240,9 @@ async function processSingleEvaluation(
 
         await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
         const batchResults = await evaluateWorkspaceOptionsBatch(optionTranslation, evaluableOptions, {
+          sourceCircuitBreaker,
+          ragBudgetProfile: EVALUATION_RAG_BUDGET_PROFILE,
+          useForceApprovalSafetyFallback: forceApprove,
           onLlmQueueWaitStart: async () => {
             await updateEvaluationProgress(job, startedAtMs, {
               stage: 'waiting_for_ollama_slot',
@@ -143,7 +250,8 @@ async function processSingleEvaluation(
               completed: 0,
               total: evaluableOptions.length,
               message: 'Waiting for local Ollama slot',
-              expectedTimeoutMs: getAiJobLlmTimeoutMs(),
+              expectedTimeoutMs: getEvaluationWorkspaceBatchLlmTimeoutMs(),
+              sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
             });
           },
           onLlmBatchStart: async () => {
@@ -153,10 +261,12 @@ async function processSingleEvaluation(
               completed: 0,
               total: evaluableOptions.length,
               message: `Evaluating ${evaluableOptions.length} options in one AI pass`,
-              expectedTimeoutMs: getAiJobLlmTimeoutMs(),
+              expectedTimeoutMs: getEvaluationWorkspaceBatchLlmTimeoutMs(),
+              sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
             });
           },
         });
+        const timing = summarizeEvaluationTiming(batchResults);
 
         for (const [index, optionResult] of batchResults.entries()) {
           await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
@@ -181,6 +291,7 @@ async function processSingleEvaluation(
             reasoning: result.reasoning,
             rubric: result.rubric,
             riskFlags: result.riskFlags,
+            groundingWarnings: result.groundingWarnings,
             languageStatus: result.languageStatus,
             formatStatus: result.formatStatus,
             autoApproveEligible: result.autoApproveEligible,
@@ -203,9 +314,16 @@ async function processSingleEvaluation(
             ollamaQueueWaitMs: result.ollamaQueueWaitMs,
             llmEvalMs: result.llmEvalMs,
             parseMs: result.parseMs,
+            retryMs: result.retryMs,
+            finalizeMs: result.finalizeMs,
             totalMs: result.totalMs,
             deterministicOnly: result.deterministicOnly,
             evaluatedByLlmOptionKeys: result.evaluatedByLlmOptionKeys,
+            llmAttemptCount: result.llmAttemptCount,
+            llmScoredOptionCount: result.llmScoredOptionCount,
+            deterministicScoredOptionCount: result.deterministicScoredOptionCount,
+            missingLlmOptionCount: result.missingLlmOptionCount,
+            llmFallbackReason: result.llmFallbackReason,
             evaluatedBy: 'system',
           });
           evaluated.push({
@@ -222,6 +340,7 @@ async function processSingleEvaluation(
             total: batchResults.length,
             optionKey: optionResult.optionKey,
             message: `Recorded score ${index + 1} of ${batchResults.length}`,
+            ...timing,
           });
         }
 
@@ -236,12 +355,38 @@ async function processSingleEvaluation(
           message: autoApprove
             ? 'Finalizing recommendation and approval checks'
             : 'Finalizing recommendation',
+          ...timing,
         });
+        const finalizeStartedAt = Date.now();
         const finalization = await finalizeWorkspaceOptionEvaluations({
           translationId,
           evaluatedBy: 'system',
           autoApprove,
           forceApprove,
+        });
+        const finalizeMs = Date.now() - finalizeStartedAt;
+        const approvalResult: EvaluationApprovalResult = {
+          translationId,
+          recommendedOptionKey: finalization.recommendedOptionKey,
+          autoApprovedOptionKey: finalization.autoApprovedOptionKey,
+          approvalStatus: finalization.approvalStatus,
+          blockedReason: finalization.blockedReason,
+        };
+        approvalResults?.push(approvalResult);
+        await updateEvaluationProgress(job, startedAtMs, {
+          stage: 'finalizing',
+          translationId,
+          completed: evaluated.length,
+          total: evaluableOptions.length,
+          message: finalization.autoApprovedOptionKey
+            ? `Approved ${finalization.autoApprovedOptionKey}`
+            : finalization.blockedReason ?? 'Finalized recommendation',
+          approvalResults,
+          approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
+          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          ...timing,
+          finalizeMs,
+          totalMs: Date.now() - startedAtMs,
         });
         if (clearCancellationOnFinish) {
           await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
@@ -252,23 +397,40 @@ async function processSingleEvaluation(
           scores: evaluated,
           recommendedOptionKey: finalization.recommendedOptionKey,
           autoApprovedOptionKey: finalization.autoApprovedOptionKey,
+          approvalStatus: finalization.approvalStatus,
+          blockedReason: finalization.blockedReason,
           closeTie: finalization.closeTie,
+          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          ...timing,
+          finalizeMs,
+          totalMs: Date.now() - startedAtMs,
         };
       }
 
       if (!translation || translation.candidates.length === 0) {
         console.log(`[Worker] Job ${job.id}: no options or legacy candidates found for translation ${translationId}. Skipping.`);
+        const approvalResult: EvaluationApprovalResult = {
+          translationId,
+          recommendedOptionKey: null,
+          autoApprovedOptionKey: null,
+          approvalStatus: 'skipped',
+          blockedReason: 'No candidates to evaluate',
+        };
+        approvalResults?.push(approvalResult);
         await updateEvaluationProgress(job, startedAtMs, {
           stage: 'skipped',
           translationId,
           completed: 1,
           total: 1,
           message: 'No candidates to evaluate',
+          approvalResults,
+          approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
+          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
         });
         if (clearCancellationOnFinish) {
           await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
         }
-        return { skipped: true, reason: 'No candidates to evaluate' };
+        return { skipped: true, reason: 'No candidates to evaluate', ...approvalResult };
       }
 
       await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
@@ -433,17 +595,23 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     const forceApprove = job.data.forceApprove === true;
 
     if (translationIds.length === 1) {
+      const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
+      const approvalResults: EvaluationApprovalResult[] = [];
       return processSingleEvaluation(job, translationIds[0], {
         autoApprove,
         forceApprove,
         jobId,
         startedAtMs,
         clearCancellationOnFinish: true,
+        sourceCircuitBreaker,
+        approvalResults,
       });
     }
 
     const results = [];
     const failedIds: Array<{ translationId: number; reason: string }> = [];
+    const approvalResults: EvaluationApprovalResult[] = [];
+    const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
     let completed = 0;
 
     for (const translationId of translationIds) {
@@ -453,6 +621,9 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         completed,
         total: translationIds.length,
         message: `Evaluating translation ${completed + 1} of ${translationIds.length}`,
+        approvalResults,
+        approvalSummary: summarizeApprovalResults(approvalResults),
+        sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
       });
 
       try {
@@ -462,6 +633,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           jobId,
           startedAtMs,
           clearCancellationOnFinish: false,
+          sourceCircuitBreaker,
+          approvalResults,
         });
         results.push(result);
       } catch (error) {
@@ -480,6 +653,13 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
 
         const reason = error instanceof Error ? error.message : 'Unknown evaluation failure';
         failedIds.push({ translationId, reason });
+        approvalResults.push({
+          translationId,
+          recommendedOptionKey: null,
+          autoApprovedOptionKey: null,
+          approvalStatus: 'skipped',
+          blockedReason: reason,
+        });
         console.warn(`[Worker] Job ${job.id}: translation ${translationId} failed inside chunk; continuing.`, error);
       } finally {
         completed += 1;
@@ -489,16 +669,24 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           completed,
           total: translationIds.length,
           message: `Completed ${completed} of ${translationIds.length} translations`,
+          approvalResults,
+          approvalSummary: summarizeApprovalResults(approvalResults),
+          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
         });
       }
     }
+
+    const approvalSummary = summarizeApprovalResults(approvalResults);
 
     await updateEvaluationProgress(job, startedAtMs, {
       stage: 'completed',
       translationId: translationIds.at(-1) ?? translationIds[0],
       completed,
       total: translationIds.length,
-      message: `Evaluation chunk complete: ${completed - failedIds.length} succeeded, ${failedIds.length} failed`,
+      message: `Evaluation chunk complete: approved ${approvalSummary.approved}, blocked ${approvalSummary.blocked}, skipped ${approvalSummary.skipped}, failed ${failedIds.length}`,
+      approvalResults,
+      approvalSummary,
+      sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
     });
     await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
 
@@ -507,6 +695,11 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       evaluatedCount: completed - failedIds.length,
       failedCount: failedIds.length,
       failedIds,
+      approvedCount: approvalSummary.approved,
+      blockedCount: approvalSummary.blocked,
+      skippedCount: approvalSummary.skipped,
+      approvalResults,
+      sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
       results,
     };
   },

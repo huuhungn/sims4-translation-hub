@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 process.env.SKIP_ENV_VALIDATION = '1';
 
 async function main() {
   const {
+    buildDictionaryReferenceMissingDiagnostics,
     buildDictionaryEmbeddingAttempts,
     buildDictionaryEmbeddingInput,
     classifyDictionaryReferenceIndexError,
@@ -11,6 +13,8 @@ async function main() {
     validateDictionaryEmbeddingVector,
   } = await import('../services/dictionary-reference-memory.service');
   const { EMBEDDING_VECTOR_DIMENSIONS } = await import('../lib/embedding-config');
+  const routeSource = readFileSync('app/api/dictionary/reference-reindex/route.ts', 'utf8');
+  const promptPageSource = readFileSync('app/prompts/page.tsx', 'utf8');
 
   const nan = classifyDictionaryReferenceIndexError(
     new Error('Failed to embed text with Ollama: {"error":"failed to encode response: json: unsupported value: NaN"}')
@@ -113,6 +117,79 @@ async function main() {
   assert.ok(spongeBobSemanticAnchor);
   assert.doesNotMatch(spongeBobSemanticAnchor.text, /\bPerfect\b/i);
   assert.match(spongeBobSemanticAnchor.text, /nightstand|Bikini|jellyfishing/);
+
+  const diagnostics = buildDictionaryReferenceMissingDiagnostics({
+    status: {
+      totalDictionaryRows: 12,
+      dictionaryRows: 10,
+      embeddingRows: 7,
+      indexedSources: 7,
+      missingSources: 3,
+      coveragePercent: 70,
+      embeddingModel: 'test-model',
+      vectorLocales: ['English'],
+      isAllLocaleVectorIndex: false,
+      isVectorReady: false,
+      byLocale: [],
+      byPack: [],
+      embeddingInputVersion: DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+      currentIndexedSources: 7,
+      staleSources: 2,
+      byVersion: [],
+      sanitizerSummary: {
+        currentVersion: DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+        currentIndexedSources: 7,
+        currentEmbeddingRows: 7,
+        staleSources: 2,
+        staleEmbeddingRows: 2,
+        legacyEmbeddingRows: 0,
+        currentCoveragePercent: 70,
+      },
+    },
+    operationalStatus: {
+      latestRun: null,
+      currentRun: null,
+      resumableRun: null,
+      recentRuns: [],
+      failureSummary: {
+        totalFailures: 0,
+        retryableFailures: 0,
+        quarantinedFailures: 0,
+        recentFailures: [],
+        byErrorCode: [],
+      },
+      effectiveProgress: {
+        totalIndexableSources: 10,
+        indexedSources: 7,
+        quarantinedSources: 1,
+        retryableFailureSources: 1,
+        lowInformationSources: 1,
+        skippedRunSources: 1,
+        removedRunSources: 0,
+        failedRunSources: 0,
+        processedEffective: 9,
+        pendingSources: 1,
+        coveragePercent: 70,
+        effectiveProcessedPercent: 90,
+      },
+      resetAvailability: {
+        canReset: true,
+        blockers: [],
+        activeJobs: 0,
+        queuedJobs: 0,
+      },
+    },
+  });
+  assert.equal(diagnostics.pendingIndexableSources, 1);
+  assert.equal(diagnostics.lowInformationSources, 1);
+  assert.equal(diagnostics.quarantinedSources, 1);
+  assert.equal(diagnostics.staleVersionSources, 2);
+  assert.equal(diagnostics.queuedOrRunning, false);
+  assert.match(routeSource, /missingDiagnostics/);
+  assert.match(promptPageSource, /Why Missing/);
+  assert.match(promptPageSource, /Pending indexable/);
+  assert.match(promptPageSource, /Low-info skipped/);
+  assert.match(promptPageSource, /Retryable failures/);
 
   console.log('dictionary reindex classification tests passed');
 }

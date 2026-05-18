@@ -79,7 +79,6 @@ import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
-import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 
 
 
@@ -191,7 +190,10 @@ type WorkspaceFocusResponse = {
   success: boolean;
   data?: {
     rowId: string;
-    item: WorkspaceListItemHook;
+    item: WorkspaceListItemHook & {
+      projectId?: string | null;
+      projectKind?: ProjectKind | null;
+    };
     matchedBy: string;
   };
   error?: { message?: string };
@@ -1398,6 +1400,39 @@ function renderDiffText(
   });
 }
 
+function buildResolvedFocusScopedHref(
+  pathname: string,
+  currentSearchParams: string,
+  item: WorkspaceListItemHook & { projectId?: string | null; projectKind?: ProjectKind | null }
+): string {
+  const currentParams = new URLSearchParams(currentSearchParams);
+  const params = new URLSearchParams();
+  const workspaceKind = item.projectKind ?? (currentParams.get('kind') as ProjectKind | null);
+  const projectId = item.projectId ?? currentParams.get('projectId');
+  const fileId = item.fileId ?? currentParams.get('fileId');
+
+  if (workspaceKind === 'vanilla' || workspaceKind === 'mod') {
+    params.set('kind', workspaceKind);
+  }
+  if (projectId) {
+    params.set('projectId', projectId);
+  }
+  if (fileId) {
+    params.set('fileId', fileId);
+  }
+  if (workspaceKind === 'vanilla') {
+    const pack = item.sourceScopeKind === 'pack'
+      ? item.sourceScopeKey
+      : item.dlcTag || item.entryPack || currentParams.get('packs');
+    if (pack) {
+      params.set('packs', pack);
+    }
+  }
+
+  const query = params.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
 async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   const rawBody = await response.text();
@@ -1851,15 +1886,12 @@ function WorkspacePageContent() {
         setAllWorkspaceSelected(false);
         setSelectedId(payload.data.rowId);
         setSuccessMessage(`Opened ${payload.data.item.instanceId} from AI Tasks.`);
+        router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, payload.data.item), { scroll: false });
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!cancelled) {
           setFocusedExternalItem(null);
           setErrorMessage(error instanceof Error ? error.message : 'Failed to resolve Workspace focus target.');
-        }
-      } finally {
-        if (!cancelled) {
-          router.replace(buildWorkspaceScopedHref(pathname, searchParamsKey), { scroll: false });
         }
       }
     };

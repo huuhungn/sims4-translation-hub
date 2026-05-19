@@ -1208,6 +1208,7 @@ async function main() {
 
   const evaluationServiceSource = readFileSync('services/evaluation.service.ts', 'utf8');
   const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
+  const contextServiceSource = readFileSync('services/context.service.ts', 'utf8');
   const ragRetrievalSource = readFileSync('services/rag-retrieval.service.ts', 'utf8');
   const ragHealthSource = readFileSync('services/rag-health.service.ts', 'utf8');
   const ragHealthWarmupRouteSource = readFileSync('app/api/ai/rag-health/warmup/route.ts', 'utf8');
@@ -1236,6 +1237,8 @@ async function main() {
   assert.match(evaluationServiceSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationServiceSource, /evaluationMode/);
   assert.match(evaluationServiceSource, /qualityFallbackReason/);
+  assert.match(evaluationServiceSource, /EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH/);
+  assert.match(evaluationServiceSource, /Long source text \(\$\{sourceText\.trim\(\)\.length\} chars\) requires manual review before auto-approve/);
   assert.match(evaluationServiceSource, /pronounAdvisoryUsed/);
   assert.match(evaluationServiceSource, /buildDeferredWorkspaceDraft/);
   assert.match(evaluationServiceSource, /quality evaluation prompt budget/);
@@ -1268,6 +1271,9 @@ async function main() {
   assert.match(evaluationWorkerSource, /approvalStatus: 'skipped'/);
   assert.match(evaluationWorkerSource, /failedIds\.push/);
   assert.match(evaluationWorkerSource, /finalizeMs/);
+  assert.match(contextServiceSource, /createHash\('sha256'\)/);
+  assert.match(contextServiceSource, /update\(text\)/);
+  assert.doesNotMatch(contextServiceSource, /slice\(0,\s*512\)/);
   assert.match(ragRetrievalSource, /new AbortController/);
   assert.match(ragRetrievalSource, /controller\.abort/);
   assert.match(ragRetrievalSource, /approved_memory: 0/);
@@ -1277,6 +1283,8 @@ async function main() {
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.critical/);
   assert.match(ragRetrievalSource, /getDictionaryReferenceMatches\(\{/);
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.dictionaryVector/);
+  assert.match(ragRetrievalSource, /getRagCacheDiagnostics/);
+  assert.match(ragRetrievalSource, /recordRagCacheEvent/);
   assert.match(ragHealthSource, /ollamaChat/);
   assert.match(ragHealthSource, /warmupRagOllamaModels/);
   assert.match(ragHealthSource, /RagOllamaWarmupResult/);
@@ -1299,6 +1307,7 @@ async function main() {
   assert.match(ragHealthSource, /checkOllamaChatModel/);
   assert.match(ragHealthSource, /getEvaluationLatencyDiagnostics/);
   assert.match(ragHealthSource, /getRetrievalTraceDiagnostics/);
+  assert.match(ragHealthSource, /cacheDiagnostics/);
   assert.match(ragHealthSource, /rowTimingReports/);
   assert.match(ragHealthSource, /sourceCircuitSummary/);
   assert.match(ragHealthSource, /ragRetrievalTraces\.rerankResult/);
@@ -1308,12 +1317,14 @@ async function main() {
   assert.match(aiTasksPageSource, /Last Ollama warmup/);
   assert.match(aiTasksPageSource, /\/api\/ai\/rag-health\/warmup/);
   assert.match(aiTasksPageSource, /Evaluation chat model/);
+  assert.match(aiTasksPageSource, /Cache hit rate/);
   assert.match(envSource, /EVALUATION_CHAT_MODEL/);
   assert.match(envSource, /OLLAMA_WARMUP_TIMEOUT_MS/);
   assert.match(envSource, /EVALUATION_DEFAULT_MODE/);
   assert.match(envSource, /EVALUATION_QUALITY_ROW_TIMEOUT_MS/);
   assert.match(envSource, /EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH/);
   assert.match(envSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS/);
+  assert.match(envSource, /EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH/);
   assert.match(evaluationModelSource, /getEvaluationChatModelName/);
   assert.match(evaluationModelSource, /OLLAMA_CHAT_MODEL/);
   assert.match(evaluationMetadataSource, /getEvaluationChatModelName/);
@@ -1383,18 +1394,22 @@ async function main() {
   assert.deepEqual(auditReferenceOnly.reviewBlockers, []);
   assert.match(liveEvaluationRegressionSource, /46762/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
-  assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'medium' \| 'broad' \| 'hardcase' \| 'stress'/);
+  assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'quality-small' \| 'medium' \| 'broad' \| 'hardcase' \| 'stress'/);
   assert.match(liveEvaluationRegressionSource, /selectProfileRegressionRows/);
+  assert.match(liveEvaluationRegressionSource, /QUALITY_SMALL_PROFILE_MIN_SOURCE_LENGTH = 250/);
+  assert.match(liveEvaluationRegressionSource, /QUALITY_SMALL_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 700/);
+  assert.match(liveEvaluationRegressionSource, /QUALITY_SMALL_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
+  assert.match(liveEvaluationRegressionSource, /QUALITY_SMALL_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_MIN_SOURCE_LENGTH = 500/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 899/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 180_000/);
-  assert.match(liveEvaluationRegressionSource, /const defaultLimit = profile === 'medium' \? 10 : 20/);
+  assert.match(liveEvaluationRegressionSource, /const defaultLimit = profile === 'quality-small' \? 5 : profile === 'medium' \? 10 : 20/);
   assert.match(liveEvaluationRegressionSource, /type EvaluationMode = 'quality' \| 'balanced' \| 'latency'/);
   assert.match(liveEvaluationRegressionSource, /evaluationMode: args\.evaluationMode/);
   assert.match(liveEvaluationRegressionSource, /Evaluation mode:/);
   assert.match(liveEvaluationRegressionSource, /profile === 'medium'/);
-  assert.match(liveEvaluationRegressionSource, /profile === 'stress' \|\| profile === 'medium' \|\| profile === 'hardcase' \? false/);
+  assert.match(liveEvaluationRegressionSource, /profile === 'stress' \|\| profile === 'medium' \|\| profile === 'quality-small' \|\| profile === 'hardcase' \? false/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_ANCHOR_TRANSLATION_IDS = \[23881\]/);

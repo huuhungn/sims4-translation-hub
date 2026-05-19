@@ -117,6 +117,19 @@ export interface RagSourceCacheStat {
   sourceTier: RagSourceTier;
 }
 
+export interface RagCacheSourceDiagnostics {
+  hits: number;
+  misses: number;
+  total: number;
+  hitRate: number;
+  cacheable: boolean;
+}
+
+export interface RagCacheDiagnostics {
+  checkedAt: string;
+  sources: Record<string, RagCacheSourceDiagnostics>;
+}
+
 export interface RagEvidenceItem {
   id: string;
   kind: RagEvidenceKind;
@@ -231,6 +244,36 @@ const glossaryCache = new TtlCache<GlossaryPromptEntry[]>(RAG_CACHE_TTL_MS, RAG_
 const approvedMemoryCache = new TtlCache<SemanticTranslationMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
 const exactReferenceCache = new TtlCache<DictionaryReferenceMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
 const dictionaryReferenceCache = new TtlCache<DictionaryReferenceMatch[]>(RAG_CACHE_TTL_MS, RAG_CACHE_MAX_ENTRIES);
+const ragCacheCounters = new Map<string, { hits: number; misses: number; cacheable: boolean }>();
+
+function recordRagCacheEvent(source: string, cacheHit: boolean, cacheable = true): void {
+  const current = ragCacheCounters.get(source) ?? { hits: 0, misses: 0, cacheable };
+  current.cacheable = current.cacheable && cacheable;
+  if (cacheHit) current.hits += 1;
+  else current.misses += 1;
+  ragCacheCounters.set(source, current);
+}
+
+export function getRagCacheDiagnostics(): RagCacheDiagnostics {
+  return {
+    checkedAt: new Date().toISOString(),
+    sources: Object.fromEntries(
+      [...ragCacheCounters.entries()].map(([source, counters]) => {
+        const total = counters.hits + counters.misses;
+        return [
+          source,
+          {
+            hits: counters.hits,
+            misses: counters.misses,
+            total,
+            hitRate: total > 0 ? counters.hits / total : 0,
+            cacheable: counters.cacheable,
+          },
+        ];
+      })
+    ),
+  };
+}
 
 export function createRagSourceCircuitBreaker(options: {
   threshold?: number;
@@ -716,6 +759,7 @@ async function runRetrievalSource<T>(
     const cacheHit = Boolean(
       taskResult && typeof taskResult === 'object' && 'cacheHit' in taskResult && (taskResult as { cacheHit?: unknown }).cacheHit
     );
+    recordRagCacheEvent(label, cacheHit);
     return {
       value,
       diagnostic: {
@@ -733,6 +777,7 @@ async function runRetrievalSource<T>(
       ? `source_timeout:${label}:${message}`
       : `source_failed:${label}:${message}`;
     console.warn(`[RAGRetrieval] ${label} source failed; using fallback.`, error);
+    recordRagCacheEvent(label, false);
     return {
       value: fallback,
       diagnostic: {
@@ -786,6 +831,7 @@ async function rerankEvidenceWithCrossEncoder(input: {
       passages,
       timeoutMs: input.timeoutMs,
     });
+    recordRagCacheEvent('cross_encoder_rerank', false, false);
 
     // Pair scores with items and sort descending
     const scoredCandidates = input.selected.map((item, index) => ({
@@ -810,6 +856,7 @@ async function rerankEvidenceWithCrossEncoder(input: {
     };
   } catch (error) {
     console.warn('[RAGRetrieval] Cross-encoder rerank failed, using original order.', error);
+    recordRagCacheEvent('cross_encoder_rerank', false, false);
     return {
       selected: input.selected,
       rerank: {

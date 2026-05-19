@@ -9,6 +9,10 @@ const BROAD_PROFILE_MIN_SOURCE_LENGTH = 120;
 const BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 1000;
 const BROAD_PROFILE_DEFAULT_CHUNK_SIZE = 1;
 const BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 60_000;
+const QUALITY_SMALL_PROFILE_MIN_SOURCE_LENGTH = 250;
+const QUALITY_SMALL_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 700;
+const QUALITY_SMALL_PROFILE_DEFAULT_CHUNK_SIZE = 1;
+const QUALITY_SMALL_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000;
 const MEDIUM_PROFILE_MIN_SOURCE_LENGTH = 500;
 const MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 899;
 const MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1;
@@ -33,6 +37,12 @@ const MEDIUM_PROFILE_PATTERNS = [
   'placeholder_syntax',
   'glossary_locked_terms',
 ] as const;
+const QUALITY_SMALL_PROFILE_PATTERNS = [
+  'moderate_dlc_description',
+  'multiline_or_tags',
+  'placeholder_syntax',
+  'glossary_locked_terms',
+] as const;
 const HARDCASE_PROFILE_PATTERNS = [
   'source_copy_english_heavy',
   'placeholder_syntax',
@@ -42,7 +52,7 @@ const HARDCASE_PROFILE_PATTERNS = [
   'dlc_flavor_text',
 ] as const;
 
-type RegressionProfile = 'core' | 'medium' | 'broad' | 'hardcase' | 'stress';
+type RegressionProfile = 'core' | 'quality-small' | 'medium' | 'broad' | 'hardcase' | 'stress';
 type EvaluationMode = 'quality' | 'balanced' | 'latency';
 
 type BroadRegressionRow = {
@@ -124,6 +134,8 @@ function parseArgs(): Args {
         ? 'hardcase'
       : profileValue === 'broad'
         ? 'broad'
+        : profileValue === 'quality-small'
+          ? 'quality-small'
         : profileValue === 'medium'
           ? 'medium'
           : 'core';
@@ -132,13 +144,15 @@ function parseArgs(): Args {
     .split(',')
     .map((value) => Number(value.trim()))
     .filter((value) => Number.isInteger(value) && value > 0);
-  const defaultLimit = profile === 'medium' ? 10 : 20;
+  const defaultLimit = profile === 'quality-small' ? 5 : profile === 'medium' ? 10 : 20;
   const limit = Math.max(1, Math.min(50, Number(readValue('--limit') ?? defaultLimit)));
   const defaultChunkSize =
     profile === 'stress'
       ? STRESS_PROFILE_DEFAULT_CHUNK_SIZE
       : profile === 'hardcase'
         ? HARDCASE_PROFILE_DEFAULT_CHUNK_SIZE
+      : profile === 'quality-small'
+        ? QUALITY_SMALL_PROFILE_DEFAULT_CHUNK_SIZE
       : profile === 'medium'
         ? MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE
       : profile === 'broad'
@@ -149,6 +163,8 @@ function parseArgs(): Args {
       ? STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
       : profile === 'hardcase'
         ? HARDCASE_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
+      : profile === 'quality-small'
+        ? QUALITY_SMALL_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
       : profile === 'medium'
         ? MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH
       : profile === 'broad'
@@ -159,6 +175,8 @@ function parseArgs(): Args {
       ? STRESS_PROFILE_DEFAULT_ROW_TIMEOUT_MS
       : profile === 'hardcase'
         ? HARDCASE_PROFILE_DEFAULT_ROW_TIMEOUT_MS
+      : profile === 'quality-small'
+        ? QUALITY_SMALL_PROFILE_DEFAULT_ROW_TIMEOUT_MS
       : profile === 'medium'
         ? MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS
       : profile === 'broad'
@@ -191,12 +209,12 @@ function parseArgs(): Args {
       : Math.max(1, Math.min(100, Math.floor(requestedChunkSize))),
     maxSourceLength: requestedMaxSourceLength === null
       ? defaultMaxSourceLength
-      : Math.max(profile === 'medium' ? MEDIUM_PROFILE_MIN_SOURCE_LENGTH : BROAD_PROFILE_MIN_SOURCE_LENGTH, Math.floor(requestedMaxSourceLength)),
+      : Math.max(profile === 'medium' ? MEDIUM_PROFILE_MIN_SOURCE_LENGTH : profile === 'quality-small' ? QUALITY_SMALL_PROFILE_MIN_SOURCE_LENGTH : BROAD_PROFILE_MIN_SOURCE_LENGTH, Math.floor(requestedMaxSourceLength)),
     rowTimeoutMs: requestedRowTimeoutMs === null
       ? defaultRowTimeoutMs
       : Math.max(10_000, Math.min(10 * 60_000, Math.floor(requestedRowTimeoutMs))),
     evaluationMode,
-    approve: profile === 'stress' || profile === 'medium' || profile === 'hardcase' ? false : approveRequested || profile === 'core',
+    approve: profile === 'stress' || profile === 'medium' || profile === 'quality-small' || profile === 'hardcase' ? false : approveRequested || profile === 'core',
     queue: args.includes('--queue'),
     poll: args.includes('--poll'),
     timeoutMs: Number(readValue('--timeout-ms') ?? 15 * 60 * 1000),
@@ -396,18 +414,24 @@ async function selectProfileRegressionRows(
   loadLocalEnvFile();
   const { db } = await import('../db');
   const patterns =
-    profile === 'medium'
+    profile === 'quality-small'
+      ? QUALITY_SMALL_PROFILE_PATTERNS
+      : profile === 'medium'
       ? MEDIUM_PROFILE_PATTERNS
       : profile === 'hardcase'
         ? HARDCASE_PROFILE_PATTERNS
         : BROAD_PROFILE_PATTERNS;
   const perPatternLimit = Math.max(3, Math.ceil(limit / patterns.length) + 2);
-  const excludeBoilerplate = profile === 'broad' || profile === 'medium' || profile === 'hardcase';
+  const excludeBoilerplate = profile === 'broad' || profile === 'medium' || profile === 'quality-small' || profile === 'hardcase';
   const queryOptions = {
-    minSourceLength: profile === 'medium' ? MEDIUM_PROFILE_MIN_SOURCE_LENGTH : BROAD_PROFILE_MIN_SOURCE_LENGTH,
+    minSourceLength: profile === 'medium'
+      ? MEDIUM_PROFILE_MIN_SOURCE_LENGTH
+      : profile === 'quality-small'
+        ? QUALITY_SMALL_PROFILE_MIN_SOURCE_LENGTH
+        : BROAD_PROFILE_MIN_SOURCE_LENGTH,
     maxSourceLength,
     excludeBoilerplate,
-    excludeLegalAndLicenseBoilerplate: profile === 'medium' || profile === 'hardcase',
+    excludeLegalAndLicenseBoilerplate: profile === 'medium' || profile === 'quality-small' || profile === 'hardcase',
   };
   if (profile === 'stress') {
     const stressGroups = await Promise.all([
@@ -490,8 +514,10 @@ async function selectProfileRegressionRows(
   const profileGroups = [
     queryBroadPatternRows(
       db,
-      'long_dlc_description',
-      sql`length(english_text) >= 220 and coalesce(dlc_tag, source_scope_key, '') <> ''`,
+      profile === 'quality-small' ? 'moderate_dlc_description' : 'long_dlc_description',
+      profile === 'quality-small'
+        ? sql`length(english_text) between ${QUALITY_SMALL_PROFILE_MIN_SOURCE_LENGTH} and ${QUALITY_SMALL_PROFILE_DEFAULT_MAX_SOURCE_LENGTH} and coalesce(dlc_tag, source_scope_key, '') <> ''`
+        : sql`length(english_text) >= 220 and coalesce(dlc_tag, source_scope_key, '') <> ''`,
       perPatternLimit,
       queryOptions
     ),
@@ -509,7 +535,7 @@ async function selectProfileRegressionRows(
       perPatternLimit,
       queryOptions
     ),
-    ...(profile === 'medium'
+    ...(profile === 'medium' || profile === 'quality-small'
       ? []
       : [
           queryBroadPatternRows(
@@ -611,7 +637,13 @@ function getEffectivePollTimeoutMs(args: Args): number {
   const requestedTimeoutMs = Math.max(30_000, args.timeoutMs);
   if (!args.poll || args.evaluationMode !== 'quality') return requestedTimeoutMs;
 
-  const rowTimeoutMs = args.rowTimeoutMs ?? (args.profile === 'medium' ? MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS : null);
+  const rowTimeoutMs = args.rowTimeoutMs ?? (
+    args.profile === 'medium'
+      ? MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS
+      : args.profile === 'quality-small'
+        ? QUALITY_SMALL_PROFILE_DEFAULT_ROW_TIMEOUT_MS
+        : null
+  );
   if (!rowTimeoutMs || args.ids.length === 0) return requestedTimeoutMs;
 
   const estimatedSequentialBudgetMs = args.ids.length * rowTimeoutMs + Math.min(5 * 60_000, Math.max(60_000, args.ids.length * 15_000));
@@ -693,6 +725,7 @@ function formatScore(score: Record<string, unknown>): string {
 function defaultMaxSourceLengthForProfile(profile: RegressionProfile): number {
   if (profile === 'stress') return STRESS_PROFILE_DEFAULT_MAX_SOURCE_LENGTH;
   if (profile === 'hardcase') return HARDCASE_PROFILE_DEFAULT_MAX_SOURCE_LENGTH;
+  if (profile === 'quality-small') return QUALITY_SMALL_PROFILE_DEFAULT_MAX_SOURCE_LENGTH;
   if (profile === 'medium') return MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH;
   return BROAD_PROFILE_DEFAULT_MAX_SOURCE_LENGTH;
 }
@@ -781,7 +814,7 @@ async function main() {
   if (!args.queue) {
     console.log('Dry report only. No evaluation job was queued.');
     console.log(args.profile !== 'core' && !args.approve
-      ? `Run with --queue --poll to queue evaluate-only ${args.profile} regression. Add --approve only when intentionally testing broad approval. Medium, hardcase, and stress refuse approval.`
+      ? `Run with --queue --poll to queue evaluate-only ${args.profile} regression. Add --approve only when intentionally testing broad approval. Quality-small, medium, hardcase, and stress refuse approval.`
       : 'Run with --queue --poll to queue Evaluate + Approve and wait for completion.');
     return;
   }

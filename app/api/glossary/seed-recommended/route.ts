@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 
 const seedSchema = z.object({
   projectId: z.string().uuid().optional(),
+  dryRun: z.boolean().optional(),
 });
 
 function getEditorId(request: NextRequest): string {
@@ -16,8 +17,8 @@ function getEditorId(request: NextRequest): string {
 export async function POST(request: NextRequest) {
   try {
     const body = await parseJson(request, seedSchema);
-    const result = await seedRecommendedSimsGlossary(body.projectId, getEditorId(request));
-    return ok(result, { status: 201 });
+    const result = await seedRecommendedSimsGlossary(body.projectId, getEditorId(request), { dryRun: body.dryRun });
+    return ok(result, { status: body.dryRun ? 200 : 201 });
   } catch (error) {
     return fail(error);
   }

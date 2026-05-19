@@ -363,6 +363,16 @@ type RagOllamaHealthReport = {
     sourceLatency: Record<string, RagHealthSourceStats>;
     rerankFallbacks: number;
   };
+  cacheDiagnostics?: {
+    checkedAt: string;
+    sources: Record<string, {
+      hits: number;
+      misses: number;
+      total: number;
+      hitRate: number;
+      cacheable: boolean;
+    }>;
+  };
   recommendations?: string[];
 };
 
@@ -594,6 +604,11 @@ function formatLatency(value: number | null | undefined): string {
   if (!Number.isFinite(value) || value === null || value === undefined || value < 0) return '-';
   if (value < 1000) return `${Math.round(value)}ms`;
   return formatDuration(value);
+}
+
+function formatPercent(value: number | null | undefined): string {
+  if (!Number.isFinite(value) || value === null || value === undefined || value < 0) return '-';
+  return `${Math.round(value * 100)}%`;
 }
 
 function getHealthStatusTone(status: RagHealthStatus | null | undefined, ok?: boolean): string {
@@ -2887,6 +2902,14 @@ function RagOllamaHealthPanel(props: {
   const topLatency =
     getHighestP95Entry(evaluationDiagnostics?.sourceLatency) ??
     getHighestP95Entry(retrievalTraceDiagnostics?.sourceLatency);
+  const cacheSources = props.health?.cacheDiagnostics?.sources ?? {};
+  const cacheSourceValues = Object.values(cacheSources);
+  const cacheTotal = cacheSourceValues.reduce((sum, source) => sum + (source.total ?? 0), 0);
+  const cacheHits = cacheSourceValues.reduce((sum, source) => sum + (source.hits ?? 0), 0);
+  const cacheHitRate = cacheTotal > 0 ? cacheHits / cacheTotal : null;
+  const approvedMemoryCache = cacheSources.approved_memory;
+  const dictionaryCache = cacheSources.dictionary_vector_lexical;
+  const rerankCache = cacheSources.cross_encoder_rerank;
   const slowestRows = evaluationDiagnostics?.slowestRows ?? [];
   const healthSummary = topEvaluationTimeout
     ? `${formatSourceName(topEvaluationTimeout[0])}: ${topEvaluationTimeout[1]} timeout${topEvaluationTimeout[1] === 1 ? '' : 's'}`
@@ -2939,7 +2962,7 @@ function RagOllamaHealthPanel(props: {
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
         <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(chat?.status, chat?.ok))}>
           <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Evaluation chat model</div>
           <div className="mt-1 truncate text-sm font-black">{chat?.chatModel ?? 'Checking...'}</div>
@@ -2996,6 +3019,20 @@ function RagOllamaHealthPanel(props: {
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
             {topLatency ? `${topLatency[1].samples.toLocaleString()} sample${topLatency[1].samples === 1 ? '' : 's'}` : 'Run evaluation to collect samples'}
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Cache hit rate</div>
+          <div className="mt-1 text-sm font-black text-foreground">
+            {formatPercent(cacheHitRate)}
+          </div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            {cacheTotal > 0 ? `${cacheHits.toLocaleString()} / ${cacheTotal.toLocaleString()} source checks` : 'No cache samples yet'}
+          </div>
+          <div className="mt-1 space-y-0.5 text-[11px] font-semibold text-muted-foreground">
+            <div>Approved memory: {formatPercent(approvedMemoryCache?.hitRate)}</div>
+            <div>Dictionary: {formatPercent(dictionaryCache?.hitRate)}</div>
+            <div>Rerank: {rerankCache?.cacheable === false ? 'not cacheable' : formatPercent(rerankCache?.hitRate)}</div>
           </div>
         </div>
       </div>

@@ -380,6 +380,9 @@ type WorkspaceSuggestion = {
   contextBuildMs?: number;
   ragOnlyMs?: number;
   llmEvalMs?: number;
+  retryMs?: number;
+  evaluationMode?: CandidateScore['evaluationMode'];
+  qualityFallbackReason?: string | null;
   evaluationState?: 'queued' | 'evaluating' | 'failed' | 'completed';
   evaluationError?: string | null;
 };
@@ -697,6 +700,37 @@ function getSuggestionScoreTitle(suggestion: WorkspaceSuggestion): string {
   return parts.join('\n') || 'AI evaluation score';
 }
 
+function formatScoreTraceMs(value: number | null | undefined): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  if (value < 1000) return `${Math.round(value)}ms`;
+  return `${(value / 1000).toFixed(1)}s`;
+}
+
+function formatTraceToken(value: string): string {
+  return value.replace(/_/g, ' ');
+}
+
+function getSuggestionHardBlockers(suggestion: WorkspaceSuggestion): string[] {
+  const blockers = new Set<string>();
+  if (suggestion.autoApproveBlockedReason) {
+    blockers.add(suggestion.autoApproveBlockedReason);
+  }
+  for (const flag of suggestion.riskFlags ?? []) {
+    if (flag === 'close_tie') continue;
+    blockers.add(getSuggestionRiskLabel(flag));
+  }
+  if (suggestion.formatStatus === 'mismatch') {
+    blockers.add('Protected syntax mismatch');
+  }
+  if (suggestion.languageStatus === 'source_copy') {
+    blockers.add('Source copy');
+  }
+  for (const warning of suggestion.groundingWarnings ?? []) {
+    blockers.add(`Grounding: ${warning}`);
+  }
+  return Array.from(blockers);
+}
+
 function isOperationalEvidenceWarning(warning: string): boolean {
   return (
     warning === 'llm_rerank_fallback' ||
@@ -821,20 +855,31 @@ function renderReviewAuditPanel(audit: TranslationReviewAudit | null, title: str
 }
 
 function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qualityWarnings: string[]; operationalWarnings: string[] }) {
+  const scorePercent = getSuggestionScorePercent(suggestion);
+  const hardBlockers = getSuggestionHardBlockers(suggestion);
+  const timingItems = [
+    suggestion.contextBuildMs !== undefined ? `Context ${formatScoreTraceMs(suggestion.contextBuildMs)}` : null,
+    suggestion.ragOnlyMs !== undefined ? `RAG ${formatScoreTraceMs(suggestion.ragOnlyMs)}` : null,
+    suggestion.llmEvalMs !== undefined ? `LLM ${formatScoreTraceMs(suggestion.llmEvalMs)}` : null,
+    suggestion.retryMs !== undefined ? `Retry ${formatScoreTraceMs(suggestion.retryMs)}` : null,
+  ].filter((item): item is string => Boolean(item));
   const hasScoreMetadata =
+    scorePercent !== null ||
+    suggestion.qualityVerdict ||
+    suggestion.autoApproveEligible !== undefined ||
+    hardBlockers.length > 0 ||
     suggestion.scoreReasoning ||
     suggestion.ragEvidenceSummary ||
-    suggestion.autoApproveBlockedReason ||
-    suggestion.groundingWarnings?.length ||
     splitWarnings.qualityWarnings.length > 0 ||
     splitWarnings.operationalWarnings.length > 0 ||
     suggestion.modelName ||
     suggestion.evaluationVersion ||
+    suggestion.ragTrustLevel ||
     suggestion.contextCompleteness ||
     suggestion.contextProfile ||
-    suggestion.llmEvalMs ||
-    suggestion.contextBuildMs ||
-    suggestion.ragOnlyMs;
+    suggestion.evaluationMode ||
+    suggestion.qualityFallbackReason ||
+    timingItems.length > 0;
 
   if (!hasScoreMetadata) return null;
 
@@ -843,43 +888,91 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
       <summary className="cursor-pointer select-none font-black uppercase tracking-[0.14em] text-foreground">
         Why this score?
       </summary>
-      <div className="mt-2 space-y-2">
-        {suggestion.scoreReasoning ? <div>{suggestion.scoreReasoning}</div> : null}
-        {suggestion.ragEvidenceSummary ? (
-          <div>
-            <span className="font-bold">RAG evidence:</span> {suggestion.ragEvidenceSummary}
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="rounded-lg border border-border bg-background px-3 py-2">
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Verdict</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {scorePercent !== null ? (
+              <span className={cn('rounded-full border px-2 py-0.5 font-black', getSuggestionScoreBadgeClass(scorePercent))}>
+                {Math.round(scorePercent)}/100
+              </span>
+            ) : null}
+            {suggestion.qualityVerdict ? (
+              <span className="rounded-full border border-border bg-muted px-2 py-0.5 font-bold text-foreground">
+                {formatTraceToken(suggestion.qualityVerdict)}
+              </span>
+            ) : null}
+            {suggestion.autoApproveEligible !== undefined ? (
+              <span className={cn(
+                'rounded-full border px-2 py-0.5 font-bold',
+                suggestion.autoApproveEligible
+                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700'
+                  : 'border-amber-500/25 bg-amber-500/10 text-amber-800'
+              )}>
+                {suggestion.autoApproveEligible ? 'Eligible' : 'Not eligible'}
+              </span>
+            ) : null}
           </div>
-        ) : null}
-        {suggestion.autoApproveBlockedReason ? (
-          <div className="text-amber-800">
-            <span className="font-bold">Approval blocker:</span> {suggestion.autoApproveBlockedReason}
+          {suggestion.scoreReasoning ? (
+            <div className="mt-2 text-foreground/80">{suggestion.scoreReasoning}</div>
+          ) : null}
+        </div>
+
+        <div className="rounded-lg border border-border bg-background px-3 py-2">
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Hard blockers</div>
+          {hardBlockers.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-rose-700">
+              {hardBlockers.map((blocker) => (
+                <li key={blocker}>- {blocker}</li>
+              ))}
+            </ul>
+          ) : (
+            <div className="mt-2 text-emerald-700">None recorded.</div>
+          )}
+        </div>
+
+        <div className="rounded-lg border border-border bg-background px-3 py-2">
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">RAG evidence</div>
+          <div className="mt-2 space-y-1">
+            {suggestion.ragTrustLevel ? <div><span className="font-bold">Trust:</span> {formatTraceToken(suggestion.ragTrustLevel)}</div> : null}
+            {suggestion.contextCompleteness ? <div><span className="font-bold">Completeness:</span> {formatTraceToken(suggestion.contextCompleteness)}</div> : null}
+            {suggestion.contextProfile ? <div><span className="font-bold">Profile:</span> {formatTraceToken(suggestion.contextProfile)}</div> : null}
+            {suggestion.ragEvidenceSummary ? (
+              <div><span className="font-bold">Evidence:</span> {suggestion.ragEvidenceSummary}</div>
+            ) : (
+              <div className="text-muted-foreground">No concise evidence summary recorded.</div>
+            )}
           </div>
-        ) : null}
-        {suggestion.groundingWarnings?.length ? (
-          <div className="text-rose-700">
-            <span className="font-bold">Grounding warnings:</span> {suggestion.groundingWarnings.join('; ')}
+        </div>
+
+        <div className="rounded-lg border border-border bg-background px-3 py-2">
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Warnings</div>
+          {splitWarnings.qualityWarnings.length > 0 ? (
+            <div className="mt-2 text-amber-800">
+              <span className="font-bold">Quality:</span>{' '}
+              {splitWarnings.qualityWarnings.map(formatEvidenceWarning).join(' ')}
+            </div>
+          ) : null}
+          {splitWarnings.operationalWarnings.length > 0 ? (
+            <div className="mt-2 text-slate-600">
+              <span className="font-bold">Operational:</span>{' '}
+              {splitWarnings.operationalWarnings.map(formatEvidenceWarning).join(' ')}
+            </div>
+          ) : null}
+          {splitWarnings.qualityWarnings.length === 0 && splitWarnings.operationalWarnings.length === 0 ? (
+            <div className="mt-2 text-emerald-700">None recorded.</div>
+          ) : null}
+        </div>
+
+        <div className="rounded-lg border border-border bg-background px-3 py-2 md:col-span-2">
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Timing</div>
+          <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            {suggestion.evaluationMode ? <span>Mode: {suggestion.evaluationMode}</span> : null}
+            {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
+            {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}
+            {timingItems.map((item) => <span key={item}>{item}</span>)}
+            {suggestion.qualityFallbackReason ? <span>Fallback: {suggestion.qualityFallbackReason}</span> : null}
           </div>
-        ) : null}
-        {splitWarnings.qualityWarnings.length > 0 ? (
-          <div className="text-amber-800">
-            <span className="font-bold">Quality warnings:</span>{' '}
-            {splitWarnings.qualityWarnings.map(formatEvidenceWarning).join(' ')}
-          </div>
-        ) : null}
-        {splitWarnings.operationalWarnings.length > 0 ? (
-          <div>
-            <span className="font-bold">Operational warnings:</span>{' '}
-            {splitWarnings.operationalWarnings.map(formatEvidenceWarning).join(' ')}
-          </div>
-        ) : null}
-        <div className="flex flex-wrap gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
-          {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}
-          {suggestion.contextCompleteness ? <span>Context: {suggestion.contextCompleteness}</span> : null}
-          {suggestion.contextProfile ? <span>Profile: {suggestion.contextProfile}</span> : null}
-          {typeof suggestion.contextBuildMs === 'number' ? <span>Context {suggestion.contextBuildMs}ms</span> : null}
-          {typeof suggestion.ragOnlyMs === 'number' ? <span>RAG {suggestion.ragOnlyMs}ms</span> : null}
-          {typeof suggestion.llmEvalMs === 'number' ? <span>LLM {suggestion.llmEvalMs}ms</span> : null}
         </div>
       </div>
     </details>
@@ -6812,6 +6905,7 @@ function WorkspacePageContent() {
                               suggestion.autoApproveEligible !== undefined ||
                               suggestion.isScoreStale !== undefined;
                             const hasBlockingRisk = hasBlockingEvaluationRisk(suggestion);
+                            const scoreCardBlockers = getSuggestionHardBlockers(suggestion);
                             const legacyRecommended =
                               !suggestion.isScoreStale &&
                               !hasEvaluationMetadata &&
@@ -7045,6 +7139,13 @@ function WorkspacePageContent() {
                                   </button>
                                 </div>
                               </div>
+                              {scoreCardBlockers.length > 0 ? (
+                                <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold leading-5 text-amber-900">
+                                  <span className="font-black">Blocked / review reason:</span>{' '}
+                                  {scoreCardBlockers.slice(0, 3).join('; ')}
+                                  {scoreCardBlockers.length > 3 ? ` +${scoreCardBlockers.length - 3} more` : ''}
+                                </div>
+                              ) : null}
 	                              <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-foreground">
 	                                {isProcessingOption
 	                                  ? 'AI suggestion is queued or generating. You can continue editing other rows while this finishes.'

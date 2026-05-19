@@ -53,6 +53,7 @@ const envSchema = z.object({
   EVALUATION_QUALITY_ROW_TIMEOUT_MS: z.coerce.number().int().min(30_000).default(180_000),
   EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH: z.coerce.number().int().min(500).default(2_500),
   EVALUATION_QUALITY_MAX_LLM_OPTIONS: z.coerce.number().int().min(1).max(5).default(3),
+  EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH: z.coerce.number().int().min(100).default(700),
   EVALUATION_LONG_ROW_MIN_LENGTH: z.coerce.number().int().min(100).default(700),
   EVALUATION_LONG_ROW_LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).default(15_000),
   EVALUATION_APPROVED_MEMORY_CIRCUIT_THRESHOLD: z.coerce.number().int().min(1).default(2),

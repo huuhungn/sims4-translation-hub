@@ -1793,9 +1793,19 @@ export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): Cand
 
 function applyRagEvidenceGateToCandidate<TCandidate extends CandidateScore>(
   candidate: TCandidate,
-  contextPack: Awaited<ReturnType<typeof buildAiContextPack>>
+  contextPack: Awaited<ReturnType<typeof buildAiContextPack>>,
+  sourceText: string
 ): TCandidate {
   if (!candidate.autoApproveEligible) return candidate;
+  const longSourceReviewThreshold = env.EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH;
+  if ((candidate.evaluationMode ?? 'quality') === 'quality' && sourceText.trim().length >= longSourceReviewThreshold) {
+    return {
+      ...candidate,
+      autoApproveEligible: false,
+      autoApproveBlockedReason: `Long source text (${sourceText.trim().length} chars) requires manual review before auto-approve.`,
+      reasoning: `Long source text requires manual review before auto-approve. ${candidate.reasoning}`.trim(),
+    };
+  }
   if (candidate.qualityFallbackReason) {
     return {
       ...candidate,
@@ -1842,9 +1852,19 @@ function applyRagEvidenceGateToCandidate<TCandidate extends CandidateScore>(
 
 function applyRagEvidenceGateToSingleResult(
   result: SingleTranslationEvaluationResult,
-  contextPack: Awaited<ReturnType<typeof buildAiContextPack>>
+  contextPack: Awaited<ReturnType<typeof buildAiContextPack>>,
+  sourceText: string
 ): SingleTranslationEvaluationResult {
   if (!result.autoApproveEligible) return result;
+  const longSourceReviewThreshold = env.EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH;
+  if ((result.evaluationMode ?? 'quality') === 'quality' && sourceText.trim().length >= longSourceReviewThreshold) {
+    return {
+      ...result,
+      autoApproveEligible: false,
+      autoApproveBlockedReason: `Long source text (${sourceText.trim().length} chars) requires manual review before auto-approve.`,
+      reasoning: `Long source text requires manual review before auto-approve. ${result.reasoning}`.trim(),
+    };
+  }
   if (contextPack.contextCompleteness === 'degraded_review_required') {
     return {
       ...result,
@@ -2038,7 +2058,7 @@ Rules:
       ...candidate,
       rank: rankedById.get(candidate.id) ?? scoredCandidates.length,
       relativeRank: rankedById.get(candidate.id) ?? scoredCandidates.length,
-    }, contextPack)
+    }, contextPack, translation.englishText)
   );
 
   const winner = sortedByScore[0] ?? candidateScores[0];
@@ -2523,7 +2543,7 @@ Rules:
         ...candidate,
         rank: rankedById.get(candidate.id) ?? scoredOptions.length,
         relativeRank: rankedById.get(candidate.id) ?? scoredOptions.length,
-      }, contextPack)
+      }, contextPack, translation.englishText)
     )
   );
   const gatedById = new Map(gatedOptions.map((candidate) => [candidate.id, candidate]));
@@ -2734,7 +2754,8 @@ DO NOT provide any other text.
       glossaryMatches: contextPack.glossaryMatches,
       groundingWarnings: grounded.groundingWarnings,
     }),
-    contextPack
+    contextPack,
+    englishText
   );
   return {
     ...finalized,

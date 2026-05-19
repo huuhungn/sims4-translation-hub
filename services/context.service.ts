@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { db } from '@/db';
 import { translationContexts } from '@/db/schema';
 import { env } from '@/lib/env';
@@ -45,7 +46,8 @@ const embeddingCache = new Map<string, EmbeddingCacheEntry>();
 const embeddingInFlight = new Map<string, Promise<number[]>>();
 
 function getEmbeddingCacheKey(text: string): string {
-  return `${env.OLLAMA_EMBED_MODEL}:${text.trim().slice(0, 512)}`;
+  const fullTextHash = createHash('sha256').update(text).digest('hex');
+  return `${env.OLLAMA_EMBED_MODEL}:${fullTextHash}`;
 }
 
 function pruneEmbeddingCache(): void {

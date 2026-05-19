@@ -30,7 +30,7 @@ import { listOpsJobs } from './ops.service';
 import { createOllamaFetch, getOllamaChatSlotSnapshot } from './ollama.service';
 import { embedTextWithOllama } from './context.service';
 import { getActivePrompts } from './prompt.service';
-import { RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.service';
+import { getRagCacheDiagnostics, RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.service';
 
 const OLLAMA_EMBEDDING_WARMUP_ATTEMPTS = 4;
 const OLLAMA_EMBEDDING_WARMUP_DELAYS_MS = [900, 1_500, 2_500];
@@ -256,6 +256,7 @@ export type RagHealthReport = {
       skippedOptionalSources: string[];
     }>;
   };
+  cacheDiagnostics: ReturnType<typeof getRagCacheDiagnostics>;
   retrievalTraceDiagnostics: {
     traceCount: number;
     latestAt: string | null;
@@ -360,6 +361,7 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       scoreFreshness,
       ragQuality,
       evaluationDiagnostics,
+      cacheDiagnostics,
       retrievalTraceDiagnostics,
       ollamaChat,
     ] = await Promise.all([
@@ -374,6 +376,7 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       getScoreFreshnessHealth(),
       getRagQualityHealth(),
       getEvaluationLatencyDiagnostics(),
+      getRagCacheDiagnostics(),
       getRetrievalTraceDiagnostics(),
       checkOllamaChatModel({ skipSmokeTest: skipOllamaSmokeTest, queueActivity: workspaceAiQueueActivity }),
     ]);
@@ -502,6 +505,7 @@ export async function getRagHealthReport(options: RagHealthOptions = {}): Promis
       scoreFreshness,
       ragQuality,
       evaluationDiagnostics,
+      cacheDiagnostics,
       retrievalTraceDiagnostics,
       recommendations,
     };

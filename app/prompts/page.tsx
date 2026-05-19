@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw, Eye, Database, Play, ExternalLink, Loader2, XCircle, BookOpen, Ban, Trash2, Clipboard, X } from 'lucide-react';
+import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw, Eye, Database, Play, ExternalLink, Loader2, XCircle, BookOpen, Ban, Trash2, Clipboard, X, Search } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
 import { DEFAULT_EVALUATION_PROMPT, DEFAULT_FALLBACK_PROMPT, PROMPT_RECOMMENDED_VERSION } from '@/lib/prompt-defaults';
@@ -219,6 +219,30 @@ type DictionaryIndexFailureSummary = {
   }>;
 };
 
+type GlossarySeedPreview = {
+  dryRun: boolean;
+  createdCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  toInsert?: Array<{
+    englishTerm: string;
+    vietnameseTerm: string;
+    rulesContext: string;
+    isLocked?: boolean;
+  }>;
+  alreadyPresent?: string[];
+  skippedAmbiguous?: Array<{
+    englishTerm: string;
+    reason: string;
+  }>;
+  affectedRows?: Array<{
+    englishTerm: string;
+    approvedCount: number;
+    reviewCount: number;
+    totalCount: number;
+  }>;
+};
+
 type DictionaryIndexOperationalStatus = {
   latestRun: DictionaryIndexRunSummary | null;
   currentRun: DictionaryIndexRunSummary | null;
@@ -401,6 +425,7 @@ export default function PromptsPage() {
   const [ragHealthLoading, setRagHealthLoading] = useState(false);
   const [runningQualityEval, setRunningQualityEval] = useState(false);
   const [seedingGlossary, setSeedingGlossary] = useState(false);
+  const [glossarySeedPreview, setGlossarySeedPreview] = useState<GlossarySeedPreview | null>(null);
   const [backfillingSemantic, setBackfillingSemantic] = useState(false);
   const [stoppingRun, setStoppingRun] = useState(false);
   const [resettingDictionary, setResettingDictionary] = useState(false);
@@ -897,7 +922,7 @@ export default function PromptsPage() {
     }
   };
 
-  const seedRecommendedGlossary = async () => {
+  const seedRecommendedGlossary = async (dryRun: boolean = false) => {
     setSeedingGlossary(true);
     try {
       const response = await fetch('/api/glossary/seed-recommended', {
@@ -906,7 +931,7 @@ export default function PromptsPage() {
           'Content-Type': 'application/json',
           'x-editor-id': 'admin@sims4.local',
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ dryRun }),
       });
       const data = await response.json();
       if (!data.success) {
@@ -914,11 +939,19 @@ export default function PromptsPage() {
         return;
       }
 
-      setMessage({
-        type: 'success',
-        text: `Glossary seed finished: ${data.data.createdCount} created, ${data.data.updatedCount} updated, ${data.data.skippedCount} skipped.`,
-      });
-      void loadRagHealth({ silent: true });
+      setGlossarySeedPreview(data.data);
+      if (dryRun) {
+        setMessage({
+          type: 'success',
+          text: `Glossary seed dry-run: ${(data.data.toInsert?.length ?? 0).toLocaleString()} terms to insert, ${(data.data.alreadyPresent?.length ?? 0).toLocaleString()} already present, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.`,
+        });
+      } else {
+        setMessage({
+          type: 'success',
+          text: `Glossary seed finished: ${data.data.createdCount} created, ${data.data.updatedCount} updated, ${data.data.skippedCount} skipped.`,
+        });
+        void loadRagHealth({ silent: true });
+      }
     } catch {
       setMessage({ type: 'error', text: 'Failed to seed glossary.' });
     } finally {
@@ -1806,7 +1839,16 @@ export default function PromptsPage() {
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={seedRecommendedGlossary}
+                  onClick={() => void seedRecommendedGlossary(true)}
+                  disabled={seedingGlossary}
+                  className={actionButtonClass('neutral')}
+                >
+                  {seedingGlossary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  Preview Sims Terms
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void seedRecommendedGlossary(false)}
                   disabled={seedingGlossary}
                   className={actionButtonClass('purple')}
                 >
@@ -1831,6 +1873,32 @@ export default function PromptsPage() {
               <p className={cn('mt-2 text-xs font-semibold leading-5', semanticBackfillRecommended ? 'text-cyan-700' : 'text-muted-foreground')}>
                 {semanticBackfillHelper}
               </p>
+              {glossarySeedPreview ? (
+                <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-xs font-semibold leading-5 text-purple-900">
+                  <div className="font-black uppercase tracking-[0.14em]">Glossary seed report</div>
+                  <div className="mt-2">
+                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString()} to insert, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString()} already present, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.
+                  </div>
+                  {glossarySeedPreview.toInsert?.length ? (
+                    <div className="mt-2">
+                      <span className="font-black">Next terms:</span>{' '}
+                      {glossarySeedPreview.toInsert.slice(0, 5).map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}${entry.isLocked === false ? ' (reference)' : ' (locked)'}`).join('; ')}
+                    </div>
+                  ) : null}
+                  {glossarySeedPreview.affectedRows?.length ? (
+                    <div className="mt-2">
+                      <span className="font-black">Would affect:</span>{' '}
+                      {glossarySeedPreview.affectedRows.slice(0, 5).map((row) => `${row.englishTerm}: ${row.totalCount}`).join('; ')} rows
+                    </div>
+                  ) : null}
+                  {glossarySeedPreview.skippedAmbiguous?.length ? (
+                    <div className="mt-2">
+                      <span className="font-black">Skipped ambiguous:</span>{' '}
+                      {glossarySeedPreview.skippedAmbiguous.map((entry) => entry.englishTerm).join(', ')}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             <div className="rounded-2xl border border-rose-200/70 bg-rose-500/5 p-4">

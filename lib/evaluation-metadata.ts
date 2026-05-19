@@ -51,6 +51,10 @@ export function buildEvaluationMetadata(input: {
     | 'deterministicScoredOptionCount'
     | 'missingLlmOptionCount'
     | 'llmFallbackReason'
+    | 'evaluationMode'
+    | 'pronounAdvisoryUsed'
+    | 'retrySkipped'
+    | 'qualityFallbackReason'
   >>;
 }): Pick<
   CandidateScore,
@@ -86,6 +90,10 @@ export function buildEvaluationMetadata(input: {
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'evaluationMode'
+  | 'pronounAdvisoryUsed'
+  | 'retrySkipped'
+  | 'qualityFallbackReason'
 > {
   const ragMetadata = extractRagMetadata(input.contextPack);
   return {

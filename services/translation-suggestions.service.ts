@@ -130,6 +130,10 @@ export interface TranslationSuggestionDto {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: CandidateScore['evaluationMode'];
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
@@ -200,6 +204,10 @@ export interface WorkspaceOptionDto {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: CandidateScore['evaluationMode'];
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
@@ -251,6 +259,10 @@ type BaseSuggestionRow = Omit<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'evaluationMode'
+  | 'pronounAdvisoryUsed'
+  | 'retrySkipped'
+  | 'qualityFallbackReason'
   | 'sourceCacheStats'
 >;
 type BaseWorkspaceOptionRow = Omit<
@@ -300,6 +312,10 @@ type BaseWorkspaceOptionRow = Omit<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'evaluationMode'
+  | 'pronounAdvisoryUsed'
+  | 'retrySkipped'
+  | 'qualityFallbackReason'
   | 'sourceCacheStats'
 >;
 
@@ -382,6 +398,10 @@ type WorkspaceOptionScoreFields = Pick<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'evaluationMode'
+  | 'pronounAdvisoryUsed'
+  | 'retrySkipped'
+  | 'qualityFallbackReason'
   | 'sourceCacheStats'
 >;
 
@@ -610,6 +630,10 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     deterministicScoredOptionCount: matchedScore?.deterministicScoredOptionCount,
     missingLlmOptionCount: matchedScore?.missingLlmOptionCount,
     llmFallbackReason: matchedScore?.llmFallbackReason ?? null,
+    evaluationMode: matchedScore?.evaluationMode,
+    pronounAdvisoryUsed: matchedScore?.pronounAdvisoryUsed,
+    retrySkipped: matchedScore?.retrySkipped,
+    qualityFallbackReason: matchedScore?.qualityFallbackReason ?? null,
     sourceCacheStats: matchedScore?.sourceCacheStats,
   };
 }
@@ -682,6 +706,10 @@ function attachSuggestionScore(
     deterministicScoredOptionCount: scored.deterministicScoredOptionCount,
     missingLlmOptionCount: scored.missingLlmOptionCount,
     llmFallbackReason: scored.llmFallbackReason ?? null,
+    evaluationMode: scored.evaluationMode,
+    pronounAdvisoryUsed: scored.pronounAdvisoryUsed,
+    retrySkipped: scored.retrySkipped,
+    qualityFallbackReason: scored.qualityFallbackReason ?? null,
     sourceCacheStats: scored.sourceCacheStats,
   };
 }
@@ -1213,6 +1241,10 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: CandidateScore['evaluationMode'];
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
   evaluatedBy: string;
 }): Promise<WorkspaceOptionDto> {
@@ -1329,6 +1361,10 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         deterministicScoredOptionCount: input.deterministicScoredOptionCount,
         missingLlmOptionCount: input.missingLlmOptionCount,
         llmFallbackReason: input.llmFallbackReason ?? null,
+        evaluationMode: input.evaluationMode,
+        pronounAdvisoryUsed: input.pronounAdvisoryUsed,
+        retrySkipped: input.retrySkipped,
+        qualityFallbackReason: input.qualityFallbackReason ?? null,
         sourceCacheStats: input.sourceCacheStats,
       };
       const sorted = rankCandidateScores([
@@ -1425,6 +1461,10 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         deterministicScoredOptionCount: rankedCurrent.deterministicScoredOptionCount,
         missingLlmOptionCount: rankedCurrent.missingLlmOptionCount,
         llmFallbackReason: rankedCurrent.llmFallbackReason ?? null,
+        evaluationMode: rankedCurrent.evaluationMode,
+        pronounAdvisoryUsed: rankedCurrent.pronounAdvisoryUsed,
+        retrySkipped: rankedCurrent.retrySkipped,
+        qualityFallbackReason: rankedCurrent.qualityFallbackReason ?? null,
         sourceCacheStats: rankedCurrent.sourceCacheStats,
       };
     });

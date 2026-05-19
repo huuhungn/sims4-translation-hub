@@ -100,6 +100,10 @@ export interface CandidateScore {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   qualityHints?: string[];
   sourceCacheStats?: Record<string, {
     cacheHit: boolean;

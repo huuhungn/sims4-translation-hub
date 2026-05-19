@@ -5,6 +5,7 @@ import { clearWorkspaceEvaluationScores, listWorkspaceOptions } from '@/services
 import { formatErrorResponse } from '@/lib/errors';
 import { collectTranslationIdsFromJob, getEvaluationChunkJobId, getEvaluationRunJobId, getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import { env } from '@/lib/env';
+import { normalizeEvaluationMode } from '@/lib/evaluation-mode';
 import type { EvaluationJobData, WorkspaceBulkFilterScopeData } from '@/lib/queue';
 
 export const dynamic = 'force-dynamic';
@@ -56,6 +57,7 @@ const requestSchema = z.object({
   forceApprove: z.boolean().optional().default(false),
   chunkSize: z.number().int().min(1).max(100).optional(),
   rowTimeoutMs: z.number().int().min(10_000).max(10 * 60_000).optional(),
+  evaluationMode: z.enum(['quality', 'balanced', 'latency']).optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
 });
@@ -99,6 +101,7 @@ function getEditorId(request: NextRequest): string {
 export async function POST(request: NextRequest) {
   try {
     const parsed = requestSchema.parse(await request.json());
+    const evaluationMode = normalizeEvaluationMode(parsed.evaluationMode, env.EVALUATION_DEFAULT_MODE);
     const selection = parsed.selection ?? {
       mode: 'ids' as const,
       translationIds: parsed.translationIds ?? [],
@@ -121,6 +124,7 @@ export async function POST(request: NextRequest) {
           autoApprove: parsed.autoApprove,
           forceApprove: parsed.forceApprove,
           rowTimeoutMs: parsed.rowTimeoutMs,
+          evaluationMode,
         },
         { jobId }
       );
@@ -141,6 +145,7 @@ export async function POST(request: NextRequest) {
           forceApprove: parsed.forceApprove,
           chunkSize: requestedChunkSize,
           rowTimeoutMs: parsed.rowTimeoutMs ?? null,
+          evaluationMode,
         },
       });
     }
@@ -199,6 +204,7 @@ export async function POST(request: NextRequest) {
               autoApprove: parsed.autoApprove,
               forceApprove: parsed.forceApprove,
               rowTimeoutMs: parsed.rowTimeoutMs,
+              evaluationMode,
               taskKind: 'evaluation',
             }
           : {
@@ -207,6 +213,7 @@ export async function POST(request: NextRequest) {
               forceApprove: parsed.forceApprove,
               forceReevaluateApproved: parsed.forceApprove,
               rowTimeoutMs: parsed.rowTimeoutMs,
+              evaluationMode,
               taskKind: 'evaluation',
             },
         { jobId: chunk.length === 1 ? getEvaluationRunJobId(chunk[0]) : getEvaluationChunkJobId(index, chunk) }
@@ -227,6 +234,7 @@ export async function POST(request: NextRequest) {
         forceApprove: parsed.forceApprove,
         chunkSize: requestedChunkSize,
         rowTimeoutMs: parsed.rowTimeoutMs ?? null,
+        evaluationMode,
       },
     });
   } catch (error) {

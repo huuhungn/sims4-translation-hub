@@ -22,6 +22,7 @@ import {
   clearWorkspaceEvaluationScores,
 } from '@/services/translation-suggestions.service';
 import { env } from '@/lib/env';
+import { normalizeEvaluationMode, type EvaluationMode } from '@/lib/evaluation-mode';
 import {
   assertJobNotCancelled,
   clearJobCancellation,
@@ -54,17 +55,36 @@ function asPositiveRowTimeout(value: unknown): number | null {
   return Math.min(10 * 60_000, Math.floor(parsed));
 }
 
+function getDefaultEvaluationMode(): EvaluationMode {
+  return normalizeEvaluationMode(env.EVALUATION_DEFAULT_MODE, 'quality');
+}
+
+function getEffectiveRowTimeoutMs(value: unknown, evaluationMode: EvaluationMode): number | null {
+  const parsed = asPositiveRowTimeout(value);
+  if (parsed) return parsed;
+  return evaluationMode === 'quality' ? env.EVALUATION_QUALITY_ROW_TIMEOUT_MS : null;
+}
+
 function getSourceLength(value: string): number {
   return decodeSimsText(value).trim().length;
 }
 
-function isLatencySensitiveEvaluationSource(englishText: string, rowTimeoutMs: number | null): boolean {
+function isLatencySensitiveEvaluationSource(
+  englishText: string,
+  rowTimeoutMs: number | null,
+  evaluationMode: EvaluationMode
+): boolean {
+  if (evaluationMode !== 'latency') return false;
   return getSourceLength(englishText) >= env.EVALUATION_LONG_ROW_MIN_LENGTH ||
     Boolean(rowTimeoutMs && rowTimeoutMs <= 120_000);
 }
 
-function getRowLlmTimeouts(rowTimeoutMs: number | null, englishText: string): { batch: number; retry: number } {
-  const longRow = isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs);
+function getRowLlmTimeouts(
+  rowTimeoutMs: number | null,
+  englishText: string,
+  evaluationMode: EvaluationMode
+): { batch: number; retry: number } {
+  const longRow = isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs, evaluationMode);
   const longRowBatchTimeoutMs = Math.min(
     getEvaluationWorkspaceBatchLlmTimeoutMs(),
     env.EVALUATION_LONG_ROW_LLM_TIMEOUT_MS
@@ -84,7 +104,27 @@ function getRowLlmTimeouts(rowTimeoutMs: number | null, englishText: string): { 
   };
 }
 
-function getRowRagBudgetProfile(rowTimeoutMs: number | null): RagRetrievalBudgetProfile {
+function getRowRagBudgetProfile(rowTimeoutMs: number | null, evaluationMode: EvaluationMode): RagRetrievalBudgetProfile {
+  if (evaluationMode === 'quality') {
+    return {
+      label: 'evaluation_quality',
+      criticalSourceTimeoutMs: 10_000,
+      optionalSourceTimeoutMs: 4_000,
+      dictionaryVectorTimeoutMs: 4_000,
+      rerankTimeoutMs: 3_500,
+      gameKnowledgeTimeoutMs: 6_000,
+    };
+  }
+  if (evaluationMode === 'balanced') {
+    return {
+      label: 'evaluation_balanced',
+      criticalSourceTimeoutMs: 8_000,
+      optionalSourceTimeoutMs: 3_000,
+      dictionaryVectorTimeoutMs: 3_000,
+      rerankTimeoutMs: 2_500,
+      gameKnowledgeTimeoutMs: 4_000,
+    };
+  }
   if (!rowTimeoutMs) return EVALUATION_RAG_BUDGET_PROFILE;
   return {
     label: 'evaluation_row_deadline',
@@ -96,19 +136,37 @@ function getRowRagBudgetProfile(rowTimeoutMs: number | null): RagRetrievalBudget
   };
 }
 
-function getManualReviewReasonForSource(englishText: string, rowTimeoutMs: number | null): string | null {
+function getManualReviewReasonForSource(
+  englishText: string,
+  rowTimeoutMs: number | null,
+  evaluationMode: EvaluationMode
+): string | null {
   const sourceLength = getSourceLength(englishText);
+  if (evaluationMode === 'quality') {
+    if (sourceLength >= env.EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH) {
+      return `quality_fallback_reason: source length ${sourceLength} exceeds the quality evaluation LLM budget`;
+    }
+    if (rowTimeoutMs && sourceLength >= ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH && rowTimeoutMs <= 90_000) {
+      return `quality_fallback_reason: source length ${sourceLength} is above the ${rowTimeoutMs}ms row budget`;
+    }
+    return null;
+  }
   if (sourceLength >= LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH) {
-    return `long_source_manual_review: source length ${sourceLength} exceeds the live regression LLM budget`;
+    return `latency_fallback_reason: source length ${sourceLength} exceeds the live regression LLM budget`;
   }
   if (rowTimeoutMs && sourceLength >= ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH && rowTimeoutMs <= 90_000) {
-    return `row_timeout: source length ${sourceLength} is above the ${rowTimeoutMs}ms row budget`;
+    return `latency_fallback_reason: source length ${sourceLength} is above the ${rowTimeoutMs}ms row budget`;
   }
   return null;
 }
 
-function getMaxLlmOptionsForSource(englishText: string, rowTimeoutMs: number | null): number | undefined {
-  if (isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs)) return 1;
+function getMaxLlmOptionsForSource(
+  englishText: string,
+  rowTimeoutMs: number | null,
+  evaluationMode: EvaluationMode
+): number | undefined {
+  if (evaluationMode === 'quality') return env.EVALUATION_QUALITY_MAX_LLM_OPTIONS;
+  if (isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs, evaluationMode)) return 1;
   if (rowTimeoutMs) return 2;
   return undefined;
 }
@@ -139,6 +197,7 @@ type EvaluationProgress = {
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
   rowTimingReports?: EvaluationRowTimingReport[];
+  evaluationMode?: EvaluationMode;
   elapsedMs: number;
   startedAt: string;
 };
@@ -166,6 +225,12 @@ type EvaluationRowTimingReport = {
   llmEvalMs?: number;
   retryMs?: number;
   fallbackReason?: string | null;
+  evaluationMode?: EvaluationMode;
+  pronounAdvisoryUsed?: boolean;
+  llmScoredOptionCount?: number;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
+  approvedMemoryCircuitOpen?: boolean;
   timedOutSources: string[];
   skippedOptionalSources: string[];
 };
@@ -231,6 +296,8 @@ function summarizeRowTiming(input: {
   translationId: number;
   rowStartedAtMs: number;
   results: Awaited<ReturnType<typeof evaluateWorkspaceOptionsBatch>>;
+  evaluationMode: EvaluationMode;
+  sourceCircuitSummary?: RagSourceCircuitSnapshot;
   fallbackReason?: string | null;
 }): EvaluationRowTimingReport {
   const first = input.results[0]?.result;
@@ -264,6 +331,12 @@ function summarizeRowTiming(input: {
     llmEvalMs: first?.llmEvalMs,
     retryMs: first?.retryMs,
     fallbackReason: first?.llmFallbackReason ?? input.fallbackReason ?? null,
+    evaluationMode: first?.evaluationMode ?? input.evaluationMode,
+    pronounAdvisoryUsed: first?.pronounAdvisoryUsed,
+    llmScoredOptionCount: first?.llmScoredOptionCount,
+    retrySkipped: first?.retrySkipped,
+    qualityFallbackReason: first?.qualityFallbackReason ?? null,
+    approvedMemoryCircuitOpen: Boolean(input.sourceCircuitSummary?.openSources.includes('approved_memory')),
     timedOutSources: [...new Set(timedOutSources)],
     skippedOptionalSources: [...new Set(skippedOptionalSources)],
   };
@@ -295,6 +368,7 @@ type SingleEvaluationOptions = {
   clearCancellationOnFinish: boolean;
   sourceCircuitBreaker: RagSourceCircuitBreaker;
   rowTimeoutMs: number | null;
+  evaluationMode: EvaluationMode;
   approvalResults?: EvaluationApprovalResult[];
   rowTimingReports?: EvaluationRowTimingReport[];
 };
@@ -311,6 +385,7 @@ async function processSingleEvaluation(
     const clearCancellationOnFinish = options.clearCancellationOnFinish;
     const sourceCircuitBreaker = options.sourceCircuitBreaker;
     const rowTimeoutMs = options.rowTimeoutMs;
+    const evaluationMode = options.evaluationMode;
     const approvalResults = options.approvalResults;
     const rowTimingReports = options.rowTimingReports;
     const rowStartedAtMs = Date.now();
@@ -347,6 +422,8 @@ async function processSingleEvaluation(
         translationId,
         rowStartedAtMs,
         results: [],
+        evaluationMode,
+        sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
         fallbackReason: approvalResult.blockedReason,
       });
       approvalResult.timing = rowTiming;
@@ -362,6 +439,7 @@ async function processSingleEvaluation(
         approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
         rowTimingReports,
+        evaluationMode,
       });
       if (clearCancellationOnFinish) {
         await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
@@ -391,26 +469,30 @@ async function processSingleEvaluation(
           completed: 0,
           total: evaluableOptions.length,
           message: 'Building shared evaluation context',
+          evaluationMode,
         });
 
         await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
-        const llmTimeouts = getRowLlmTimeouts(rowTimeoutMs, optionTranslation.englishText);
+        const llmTimeouts = getRowLlmTimeouts(rowTimeoutMs, optionTranslation.englishText, evaluationMode);
         const forceManualReviewReason = getManualReviewReasonForSource(
           optionTranslation.englishText,
-          rowTimeoutMs
+          rowTimeoutMs,
+          evaluationMode
         );
         const rowDeadlineAtMs = rowTimeoutMs ? rowStartedAtMs + rowTimeoutMs : undefined;
+        const latencySensitive = isLatencySensitiveEvaluationSource(optionTranslation.englishText, rowTimeoutMs, evaluationMode);
         const batchResults = await evaluateWorkspaceOptionsBatch(optionTranslation, evaluableOptions, {
           sourceCircuitBreaker,
-          ragBudgetProfile: getRowRagBudgetProfile(rowTimeoutMs),
+          ragBudgetProfile: getRowRagBudgetProfile(rowTimeoutMs, evaluationMode),
           useForceApprovalSafetyFallback: forceApprove,
           llmTimeoutMs: llmTimeouts.batch,
           retryLlmTimeoutMs: llmTimeouts.retry,
-          maxLlmOptions: getMaxLlmOptionsForSource(optionTranslation.englishText, rowTimeoutMs),
-          skipLlmRetry: llmTimeouts.retry <= 0 || isLatencySensitiveEvaluationSource(optionTranslation.englishText, rowTimeoutMs),
-          forceSkipPronounAdvisory: isLatencySensitiveEvaluationSource(optionTranslation.englishText, rowTimeoutMs),
+          maxLlmOptions: getMaxLlmOptionsForSource(optionTranslation.englishText, rowTimeoutMs, evaluationMode),
+          skipLlmRetry: llmTimeouts.retry <= 0 || latencySensitive,
+          forceSkipPronounAdvisory: latencySensitive,
           forceManualReviewReason: forceManualReviewReason ?? undefined,
           rowDeadlineAtMs,
+          evaluationMode,
           onLlmQueueWaitStart: async () => {
             await updateEvaluationProgress(job, startedAtMs, {
               stage: 'waiting_for_ollama_slot',
@@ -421,6 +503,7 @@ async function processSingleEvaluation(
               expectedTimeoutMs: llmTimeouts.batch,
               rowTimeoutMs: rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+              evaluationMode,
             });
           },
           onLlmBatchStart: async () => {
@@ -433,6 +516,7 @@ async function processSingleEvaluation(
               expectedTimeoutMs: llmTimeouts.batch,
               rowTimeoutMs: rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+              evaluationMode,
             });
           },
         });
@@ -441,6 +525,8 @@ async function processSingleEvaluation(
           translationId,
           rowStartedAtMs,
           results: batchResults,
+          evaluationMode,
+          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
           fallbackReason: forceManualReviewReason,
         });
         rowTimingReports?.push(rowTiming);
@@ -502,6 +588,10 @@ async function processSingleEvaluation(
             deterministicScoredOptionCount: result.deterministicScoredOptionCount,
             missingLlmOptionCount: result.missingLlmOptionCount,
             llmFallbackReason: result.llmFallbackReason,
+            evaluationMode: result.evaluationMode,
+            pronounAdvisoryUsed: result.pronounAdvisoryUsed,
+            retrySkipped: result.retrySkipped,
+            qualityFallbackReason: result.qualityFallbackReason,
             sourceCacheStats: result.sourceCacheStats,
             evaluatedBy: 'system',
           });
@@ -521,6 +611,7 @@ async function processSingleEvaluation(
             message: `Recorded score ${index + 1} of ${batchResults.length}`,
             ...timing,
             rowTimingReports,
+            evaluationMode,
           });
         }
 
@@ -536,6 +627,7 @@ async function processSingleEvaluation(
             ? 'Finalizing recommendation and approval checks'
             : 'Finalizing recommendation',
           ...timing,
+          evaluationMode,
         });
         const finalizeStartedAt = Date.now();
         const finalization = await finalizeWorkspaceOptionEvaluations({
@@ -567,6 +659,7 @@ async function processSingleEvaluation(
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
           ...timing,
           rowTimingReports,
+          evaluationMode,
           finalizeMs,
           totalMs: Date.now() - startedAtMs,
         });
@@ -604,6 +697,8 @@ async function processSingleEvaluation(
           translationId,
           rowStartedAtMs,
           results: [],
+          evaluationMode,
+          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
           fallbackReason: approvalResult.blockedReason,
         });
         approvalResult.timing = rowTiming;
@@ -619,6 +714,7 @@ async function processSingleEvaluation(
           approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
           rowTimingReports,
+          evaluationMode,
         });
         if (clearCancellationOnFinish) {
           await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
@@ -786,7 +882,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
 
     const autoApprove = job.data.autoApprove ?? true;
     const forceApprove = job.data.forceApprove === true;
-    const rowTimeoutMs = asPositiveRowTimeout(job.data.rowTimeoutMs);
+    const evaluationMode = normalizeEvaluationMode(job.data.evaluationMode, getDefaultEvaluationMode());
+    const rowTimeoutMs = getEffectiveRowTimeoutMs(job.data.rowTimeoutMs, evaluationMode);
 
     if (translationIds.length === 1) {
       const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
@@ -800,6 +897,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         clearCancellationOnFinish: true,
         sourceCircuitBreaker,
         rowTimeoutMs,
+        evaluationMode,
         approvalResults,
         rowTimingReports,
       });
@@ -824,6 +922,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         approvalSummary: summarizeApprovalResults(approvalResults),
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
         rowTimingReports,
+        evaluationMode,
       });
 
       try {
@@ -835,6 +934,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           clearCancellationOnFinish: false,
           sourceCircuitBreaker,
           rowTimeoutMs,
+          evaluationMode,
           approvalResults,
           rowTimingReports,
         });
@@ -860,6 +960,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           translationId,
           durationMs: 0,
           fallbackReason: reason,
+          evaluationMode,
           timedOutSources: [],
           skippedOptionalSources: [],
         });
@@ -877,6 +978,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             approvalSummary: summarizeApprovalResults(approvalResults),
             sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
             rowTimingReports,
+            evaluationMode,
           });
         } else {
           await updateEvaluationProgress(job, startedAtMs, {
@@ -889,6 +991,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             approvalSummary: summarizeApprovalResults(approvalResults),
             sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
             rowTimingReports,
+            evaluationMode,
           });
         }
       }
@@ -906,6 +1009,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       approvalSummary,
       sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
       rowTimingReports,
+      evaluationMode,
     });
     await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
 
@@ -920,6 +1024,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       approvalResults,
       sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
       rowTimingReports,
+      evaluationMode,
       results,
     };
   },

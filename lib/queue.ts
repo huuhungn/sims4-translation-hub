@@ -1,6 +1,7 @@
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { env } from '@/lib/env';
+import type { EvaluationMode } from '@/lib/evaluation-mode';
 
 export const EVALUATION_QUEUE_NAME = 'translation-evaluator';
 export const SEMANTIC_INDEX_QUEUE_NAME = 'semantic-index';
@@ -20,6 +21,7 @@ export interface EvaluationJobData {
   forceApprove?: boolean;
   forceReevaluateApproved?: boolean;
   rowTimeoutMs?: number;
+  evaluationMode?: EvaluationMode;
   taskKind?: 'evaluation';
 }
 
@@ -55,6 +57,7 @@ export interface WorkspaceBulkAiJobData {
   autoApprove?: boolean;
   forceApprove?: boolean;
   rowTimeoutMs?: number;
+  evaluationMode?: EvaluationMode;
 }
 
 export interface WorkspaceAiGenerationJobData {

@@ -25,6 +25,7 @@ import {
 import { getRagContextProfile } from '@/lib/rag-profile';
 import { env } from '@/lib/env';
 import { buildEvaluationMetadata } from '@/lib/evaluation-metadata';
+import type { EvaluationMode } from '@/lib/evaluation-mode';
 import type {
   CandidateEvaluationRubric,
   CandidateScore,
@@ -157,6 +158,10 @@ export interface SingleTranslationEvaluationResult {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: EvaluationMode;
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
@@ -1407,12 +1412,15 @@ function buildMissingLlmWorkspaceDraft(optionKey: string): LlmEvaluationDraft {
   };
 }
 
-function buildLatencyDeferredWorkspaceDraft(optionKey: string): LlmEvaluationDraft {
+function buildDeferredWorkspaceDraft(optionKey: string, evaluationMode: EvaluationMode): LlmEvaluationDraft {
+  const modeReason = evaluationMode === 'quality'
+    ? 'the quality-first evaluator had already selected the strongest LLM-scored options'
+    : 'the long-source evaluation latency budget was reached';
   return {
     score: 1,
     rubric: normalizeRubric(null, 1),
     reasoning:
-      `Workspace option ${optionKey} was not sent to the LLM because the long-source evaluation latency budget was reached. ` +
+      `Workspace option ${optionKey} was not sent to the LLM because ${modeReason}. ` +
       'Manual re-evaluation is required.',
   };
 }
@@ -1514,13 +1522,17 @@ function takeReferenceLines(value: string, referencePrefix: string, maxReference
   return selected.join('\n').trim() || 'None';
 }
 
-function applyCharacterBudget(value: string, maxChars: number): string {
+function applyCharacterBudget(value: string, maxChars: number, reason = 'evaluation prompt budget'): string {
   if (value === 'None' || value.length <= maxChars) return value;
   const clipped = value.slice(0, Math.max(0, maxChars - 80)).replace(/\s+\S*$/, '').trim();
-  return `${clipped}\n[context clipped for evaluation latency budget]`;
+  return `${clipped}\n[context clipped for ${reason}]`;
 }
 
-export function compactContextPackForEvaluation(contextPack: AiContextPack, englishText: string): AiContextPack {
+export function compactContextPackForEvaluation(
+  contextPack: AiContextPack,
+  englishText: string,
+  evaluationMode: EvaluationMode = 'latency'
+): AiContextPack {
   if (!isCompactEvaluationSource(englishText, contextPack)) {
     return contextPack;
   }
@@ -1530,23 +1542,29 @@ export function compactContextPackForEvaluation(contextPack: AiContextPack, engl
   const isLongSource =
     profile === 'long_marketing_or_tagged' ||
     sourceLength >= EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH;
+  const qualityMode = evaluationMode === 'quality';
   const veryLongSource = sourceLength >= Number(env.EVALUATION_LONG_ROW_MIN_LENGTH ?? 700);
+  const qualityVeryLongSource = sourceLength >= Number(env.EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH ?? 2_500);
+  const budgetReason = qualityMode ? 'quality evaluation prompt budget' : 'evaluation latency budget';
   const approvedMemory = applyCharacterBudget(
     takeNumberedBlocks(contextPack.approvedMemory, 2),
-    veryLongSource ? 900 : 1_400
+    qualityMode ? (qualityVeryLongSource ? 1_400 : 1_800) : (veryLongSource ? 900 : 1_400),
+    budgetReason
   );
   const crossLocaleExactReferences = isLongSource
     ? applyCharacterBudget(
         takeReferenceLines(contextPack.crossLocaleExactReferences, '[cross-locale-', 3),
-        veryLongSource ? 700 : 1_000
+        qualityMode ? (qualityVeryLongSource ? 1_000 : 1_200) : (veryLongSource ? 700 : 1_000),
+        budgetReason
       )
     : contextPack.crossLocaleExactReferences;
   const dictionaryContext = applyCharacterBudget(
     takeDictionaryReferences(contextPack.dictionaryContext, 3),
-    veryLongSource ? 700 : 1_000
+    qualityMode ? (qualityVeryLongSource ? 1_000 : 1_200) : (veryLongSource ? 700 : 1_000),
+    budgetReason
   );
   const gameKnowledgeContext = 'None';
-  const candidateMemory = isLongSource ? 'None' : contextPack.candidateMemory;
+  const candidateMemory = isLongSource && (!qualityMode || qualityVeryLongSource) ? 'None' : contextPack.candidateMemory;
   const contextText = [
     approvedMemory,
     crossLocaleExactReferences,
@@ -1624,7 +1642,7 @@ function buildManualReviewOnlyContextPack(
   };
   const retrievalPlan = {
     contextProfile,
-    reason: 'Evaluation row budget requested manual-review fallback before heavy RAG context build.',
+    reason: 'Evaluation requested manual-review fallback before heavy RAG context build.',
     dictionaryLimit: 0,
     selectedEvidenceLimit: 0,
     skippedOptionalSources: ['approved_memory', 'dictionary_vector_lexical', 'game_knowledge', 'cross_encoder_rerank'],
@@ -1669,7 +1687,7 @@ function buildManualReviewOnlyContextPack(
       `instanceId: ${translation.instanceId}`,
       `pack: ${translation.dlcTag || translation.sourceScopeKey || 'unknown'}`,
     ].join('\n'),
-    formatRules: 'Preserve protected syntax exactly. Full RAG context was skipped because this row exceeded the evaluation smoke-test latency budget.',
+    formatRules: 'Preserve protected syntax exactly. Full RAG context was skipped because this row exceeded the evaluation budget.',
     glossaryText: 'None',
     approvedMemory: 'None',
     crossLocaleExactReferences: 'None',
@@ -1778,6 +1796,14 @@ function applyRagEvidenceGateToCandidate<TCandidate extends CandidateScore>(
   contextPack: Awaited<ReturnType<typeof buildAiContextPack>>
 ): TCandidate {
   if (!candidate.autoApproveEligible) return candidate;
+  if (candidate.qualityFallbackReason) {
+    return {
+      ...candidate,
+      autoApproveEligible: false,
+      autoApproveBlockedReason: 'Quality-first evaluation fell back to manual review before auto-approve.',
+      reasoning: `Quality-first evaluation fell back to manual review: ${candidate.qualityFallbackReason}. ${candidate.reasoning}`.trim(),
+    };
+  }
   if (contextPack.contextCompleteness === 'degraded_review_required') {
     return {
       ...candidate,
@@ -2049,9 +2075,11 @@ export async function evaluateWorkspaceOptionsBatch(
     forceSkipPronounAdvisory?: boolean;
     forceManualReviewReason?: string;
     rowDeadlineAtMs?: number;
+    evaluationMode?: EvaluationMode;
   } = {}
 ): Promise<WorkspaceOptionBatchEvaluation[]> {
   const evaluationStartedAt = Date.now();
+  const evaluationMode = runtime.evaluationMode ?? 'quality';
   const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
   if (evaluableOptions.length === 0) return [];
   const initialRowDeadlineFallbackReason = getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 10_000);
@@ -2076,7 +2104,7 @@ export async function evaluateWorkspaceOptionsBatch(
         budgetProfile: runtime.ragBudgetProfile ?? EVALUATION_RAG_BUDGET_PROFILE,
         forceSkipGameKnowledge: true,
         forceSkipPronounAdvisory: runtime.forceSkipPronounAdvisory === true,
-      }), translation.englishText);
+      }), translation.englishText, evaluationMode);
   const contextBuildMs = Date.now() - contextBuildStartedAt;
   const safetyByOptionKey = new Map(
     evaluableOptions.map((option) => [
@@ -2133,6 +2161,7 @@ export async function evaluateWorkspaceOptionsBatch(
   let llmAttemptCount = 0;
   let missingLlmOptionCount = 0;
   let llmFallbackReason: string | null = forceManualReviewReason;
+  let retrySkipped = false;
 
   if (llmOptions.length > 0) {
     const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs();
@@ -2383,6 +2412,7 @@ Rules:
         retry: true,
       });
     } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
+      retrySkipped = true;
       llmFallbackReason =
         llmFallbackReason ??
         `LLM retry skipped for latency-sensitive row; ${missingLlmOptions.length} option score(s) require manual review.`;
@@ -2404,6 +2434,12 @@ Rules:
     missingLlmOptionCount = deferredLlmOptionKeys.length;
   }
 
+  const deferredFallbackReason = deferredLlmOptionKeys.length > 0
+    ? `Deferred ${deferredLlmOptionKeys.length} option(s) due ${
+        evaluationMode === 'quality' ? 'quality LLM option budget' : 'long-source LLM latency budget'
+      }: ${deferredLlmOptionKeys.join(', ')}`
+    : null;
+  const finalLlmFallbackReason = llmFallbackReason ?? deferredFallbackReason;
   const evaluationMetadata = buildEvaluationMetadata({
     evaluationPrompt: prompts.evaluationPrompt,
     contextPack,
@@ -2422,11 +2458,11 @@ Rules:
       llmScoredOptionCount: evaluatedByLlmOptionKeys.length,
       deterministicScoredOptionCount: evaluableOptions.length - llmOptions.length,
       missingLlmOptionCount,
-      llmFallbackReason:
-        llmFallbackReason ??
-        (deferredLlmOptionKeys.length > 0
-          ? `Deferred ${deferredLlmOptionKeys.length} option(s) due long-source LLM latency budget: ${deferredLlmOptionKeys.join(', ')}`
-          : null),
+      llmFallbackReason: finalLlmFallbackReason,
+      evaluationMode,
+      pronounAdvisoryUsed: runtime.forceSkipPronounAdvisory !== true,
+      retrySkipped,
+      qualityFallbackReason: evaluationMode === 'quality' ? finalLlmFallbackReason : null,
     },
   });
 
@@ -2444,7 +2480,7 @@ Rules:
           deferredLlmOptionKeySet.has(option.optionKey)
             ? forceManualReviewReason
               ? buildManualReviewDeferredWorkspaceDraft(option.optionKey, forceManualReviewReason)
-              : buildLatencyDeferredWorkspaceDraft(option.optionKey)
+              : buildDeferredWorkspaceDraft(option.optionKey, evaluationMode)
             : buildMissingLlmWorkspaceDraft(option.optionKey)
         )
       : null;
@@ -2546,6 +2582,10 @@ Rules:
         deterministicScoredOptionCount: candidate.deterministicScoredOptionCount,
         missingLlmOptionCount: candidate.missingLlmOptionCount,
         llmFallbackReason: candidate.llmFallbackReason,
+        evaluationMode: candidate.evaluationMode,
+        pronounAdvisoryUsed: candidate.pronounAdvisoryUsed,
+        retrySkipped: candidate.retrySkipped,
+        qualityFallbackReason: candidate.qualityFallbackReason,
         sourceCacheStats: candidate.sourceCacheStats,
       },
     };

@@ -240,6 +240,8 @@ export type RagHealthReport = {
     openCircuitCounts: Record<string, number>;
     fallbackRows: number;
     rowTimeoutRows: number;
+    qualityFallbackRows: number;
+    latencyFallbackRows: number;
     approvedMemorySkippedRows: number;
     sourceLatency: Record<RagDiagnosticSource, SourceLatencyStats>;
     slowestRows: Array<{
@@ -247,7 +249,9 @@ export type RagHealthReport = {
       jobId: string;
       status: string;
       durationMs: number;
+      evaluationMode?: 'quality' | 'balanced' | 'latency';
       fallbackReason: string | null;
+      qualityFallbackReason?: string | null;
       timedOutSources: string[];
       skippedOptionalSources: string[];
     }>;
@@ -590,7 +594,9 @@ type SourceLatencyAccumulator = {
 type RowTimingReport = {
   translationId: number;
   durationMs: number;
+  evaluationMode?: 'quality' | 'balanced' | 'latency';
   fallbackReason: string | null;
+  qualityFallbackReason?: string | null;
   timedOutSources: string[];
   skippedOptionalSources: string[];
   approvedMemoryMs: number | null;
@@ -696,8 +702,15 @@ function normalizeRowTimingReport(value: unknown): RowTimingReport | null {
   return {
     translationId,
     durationMs: readNumber(record.durationMs) ?? 0,
+    evaluationMode:
+      record.evaluationMode === 'quality' || record.evaluationMode === 'balanced' || record.evaluationMode === 'latency'
+        ? record.evaluationMode
+        : undefined,
     fallbackReason: typeof record.fallbackReason === 'string' && record.fallbackReason.trim()
       ? record.fallbackReason
+      : null,
+    qualityFallbackReason: typeof record.qualityFallbackReason === 'string' && record.qualityFallbackReason.trim()
+      ? record.qualityFallbackReason
       : null,
     timedOutSources: readStringArray(record.timedOutSources),
     skippedOptionalSources: readStringArray(record.skippedOptionalSources),
@@ -768,6 +781,8 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
   const slowestRows: RagHealthReport['evaluationDiagnostics']['slowestRows'] = [];
   let fallbackRows = 0;
   let rowTimeoutRows = 0;
+  let qualityFallbackRows = 0;
+  let latencyFallbackRows = 0;
   let approvedMemorySkippedRows = 0;
 
   for (const job of evaluationJobs.jobs) {
@@ -789,6 +804,12 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
       if (report.fallbackReason) {
         fallbackRows += 1;
       }
+      if (report.qualityFallbackReason || report.fallbackReason?.includes('quality_fallback_reason')) {
+        qualityFallbackRows += 1;
+      }
+      if (report.fallbackReason?.includes('latency_fallback_reason') || report.fallbackReason?.includes('long_source_manual_review')) {
+        latencyFallbackRows += 1;
+      }
       if (
         report.fallbackReason?.includes('row_timeout') ||
         report.fallbackReason?.includes('long_source_manual_review')
@@ -803,7 +824,9 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
         jobId: job.id,
         status: job.status,
         durationMs: report.durationMs,
+        evaluationMode: report.evaluationMode,
         fallbackReason: report.fallbackReason,
+        qualityFallbackReason: report.qualityFallbackReason,
         timedOutSources: report.timedOutSources,
         skippedOptionalSources: report.skippedOptionalSources,
       });
@@ -824,6 +847,8 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
     openCircuitCounts,
     fallbackRows,
     rowTimeoutRows,
+    qualityFallbackRows,
+    latencyFallbackRows,
     approvedMemorySkippedRows,
     sourceLatency: summarizeSourceLatency(sourceLatency),
     slowestRows: slowestRows.slice(0, 8),

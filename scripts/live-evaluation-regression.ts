@@ -12,7 +12,7 @@ const BROAD_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 60_000;
 const MEDIUM_PROFILE_MIN_SOURCE_LENGTH = 500;
 const MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 899;
 const MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1;
-const MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 90_000;
+const MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const HARDCASE_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 1500;
 const HARDCASE_PROFILE_DEFAULT_CHUNK_SIZE = 1;
 const HARDCASE_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000;
@@ -43,6 +43,7 @@ const HARDCASE_PROFILE_PATTERNS = [
 ] as const;
 
 type RegressionProfile = 'core' | 'medium' | 'broad' | 'hardcase' | 'stress';
+type EvaluationMode = 'quality' | 'balanced' | 'latency';
 
 type BroadRegressionRow = {
   translationId: number;
@@ -91,6 +92,7 @@ type Args = {
   chunkSize: number | null;
   maxSourceLength: number | null;
   rowTimeoutMs: number | null;
+  evaluationMode: EvaluationMode;
   approve: boolean;
   queue: boolean;
   poll: boolean;
@@ -130,7 +132,8 @@ function parseArgs(): Args {
     .split(',')
     .map((value) => Number(value.trim()))
     .filter((value) => Number.isInteger(value) && value > 0);
-  const limit = Math.max(1, Math.min(50, Number(readValue('--limit') ?? 20)));
+  const defaultLimit = profile === 'medium' ? 10 : 20;
+  const limit = Math.max(1, Math.min(50, Number(readValue('--limit') ?? defaultLimit)));
   const defaultChunkSize =
     profile === 'stress'
       ? STRESS_PROFILE_DEFAULT_CHUNK_SIZE
@@ -165,6 +168,17 @@ function parseArgs(): Args {
   const requestedMaxSourceLength = readNumber('--max-source-length');
   const requestedRowTimeoutMs = readNumber('--row-timeout-ms');
   const approveRequested = args.includes('--approve');
+  const defaultEvaluationMode: EvaluationMode =
+    profile === 'broad' || profile === 'hardcase' || profile === 'stress'
+      ? 'latency'
+      : 'quality';
+  const evaluationMode: EvaluationMode = args.includes('--latency')
+    ? 'latency'
+    : args.includes('--balanced')
+      ? 'balanced'
+      : args.includes('--quality')
+        ? 'quality'
+        : defaultEvaluationMode;
 
   return {
     baseUrl: (readValue('--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
@@ -181,6 +195,7 @@ function parseArgs(): Args {
     rowTimeoutMs: requestedRowTimeoutMs === null
       ? defaultRowTimeoutMs
       : Math.max(10_000, Math.min(10 * 60_000, Math.floor(requestedRowTimeoutMs))),
+    evaluationMode,
     approve: profile === 'stress' || profile === 'medium' || profile === 'hardcase' ? false : approveRequested || profile === 'core',
     queue: args.includes('--queue'),
     poll: args.includes('--poll'),
@@ -229,6 +244,7 @@ async function queueEvaluation(args: Args) {
       forceApprove: args.approve,
       ...(args.chunkSize ? { chunkSize: args.chunkSize } : {}),
       ...(args.rowTimeoutMs ? { rowTimeoutMs: args.rowTimeoutMs } : {}),
+      evaluationMode: args.evaluationMode,
     }),
   });
 }
@@ -569,7 +585,8 @@ function isTerminal(status: string): boolean {
 
 async function waitForRegressionJobs(args: Args, queuedAtMs: number): Promise<OpsJobRow[]> {
   const targetIds = new Set(args.ids);
-  const deadline = Date.now() + Math.max(30_000, args.timeoutMs);
+  const effectiveTimeoutMs = getEffectivePollTimeoutMs(args);
+  const deadline = Date.now() + effectiveTimeoutMs;
   let latest: OpsJobRow[] = [];
 
   while (Date.now() < deadline) {
@@ -588,6 +605,17 @@ async function waitForRegressionJobs(args: Args, queuedAtMs: number): Promise<Op
   }
 
   throw new Error(`Timed out waiting for live evaluation jobs. Last seen: ${latest.map((job) => `${job.id}:${job.status}`).join(', ') || 'none'}`);
+}
+
+function getEffectivePollTimeoutMs(args: Args): number {
+  const requestedTimeoutMs = Math.max(30_000, args.timeoutMs);
+  if (!args.poll || args.evaluationMode !== 'quality') return requestedTimeoutMs;
+
+  const rowTimeoutMs = args.rowTimeoutMs ?? (args.profile === 'medium' ? MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS : null);
+  if (!rowTimeoutMs || args.ids.length === 0) return requestedTimeoutMs;
+
+  const estimatedSequentialBudgetMs = args.ids.length * rowTimeoutMs + Math.min(5 * 60_000, Math.max(60_000, args.ids.length * 15_000));
+  return Math.max(requestedTimeoutMs, estimatedSequentialBudgetMs);
 }
 
 function readRecord(value: unknown): Record<string, unknown> | null {
@@ -742,6 +770,7 @@ async function main() {
   console.log(`Chunk size: ${args.chunkSize ?? 'server default'}`);
   console.log(`Max source length: ${args.maxSourceLength ?? 'none'}`);
   console.log(`Row timeout: ${args.rowTimeoutMs ? `${args.rowTimeoutMs}ms` : 'server default'}`);
+  console.log(`Evaluation mode: ${args.evaluationMode}`);
   if (args.broadRows.length > 0) {
     console.log(`${args.profile} profile rows:`);
     for (const row of args.broadRows) {
@@ -763,6 +792,10 @@ async function main() {
   if (!args.poll) {
     console.log('Queue submitted. Re-run with --poll to wait and print per-row results.');
     return;
+  }
+  const effectivePollTimeoutMs = getEffectivePollTimeoutMs(args);
+  if (effectivePollTimeoutMs > Math.max(30_000, args.timeoutMs)) {
+    console.log(`Poll timeout extended to ${effectivePollTimeoutMs}ms for quality-mode sequential row budgets.`);
   }
 
   const jobs = await waitForRegressionJobs(args, queuedAtMs);

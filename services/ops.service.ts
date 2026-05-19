@@ -137,6 +137,10 @@ export type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: CandidateScore['evaluationMode'];
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
 };
 
@@ -980,6 +984,10 @@ function buildOpsScoreDetails(
       deterministicScoredOptionCount: score.deterministicScoredOptionCount,
       missingLlmOptionCount: score.missingLlmOptionCount,
       llmFallbackReason: score.llmFallbackReason ?? null,
+      evaluationMode: score.evaluationMode,
+      pronounAdvisoryUsed: score.pronounAdvisoryUsed,
+      retrySkipped: score.retrySkipped,
+      qualityFallbackReason: score.qualityFallbackReason ?? null,
       sourceCacheStats: score.sourceCacheStats,
     };
   });

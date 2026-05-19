@@ -156,6 +156,10 @@ type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  pronounAdvisoryUsed?: boolean;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
   sourceCacheStats?: Record<string, {
     cacheHit?: boolean;
     latencyMs?: number;
@@ -184,6 +188,12 @@ type EvaluationRowTimingReport = {
   llmEvalMs?: number;
   retryMs?: number;
   fallbackReason?: string | null;
+  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  pronounAdvisoryUsed?: boolean;
+  llmScoredOptionCount?: number;
+  retrySkipped?: boolean;
+  qualityFallbackReason?: string | null;
+  approvedMemoryCircuitOpen?: boolean;
   timedOutSources?: string[];
   skippedOptionalSources?: string[];
 };
@@ -329,6 +339,8 @@ type RagOllamaHealthReport = {
     openCircuitCounts: Record<string, number>;
     fallbackRows: number;
     rowTimeoutRows: number;
+    qualityFallbackRows?: number;
+    latencyFallbackRows?: number;
     approvedMemorySkippedRows?: number;
     sourceLatency: Record<string, RagHealthSourceStats>;
     slowestRows: Array<{
@@ -336,7 +348,9 @@ type RagOllamaHealthReport = {
       jobId: string;
       status: string;
       durationMs: number;
+      evaluationMode?: 'quality' | 'balanced' | 'latency';
       fallbackReason: string | null;
+      qualityFallbackReason?: string | null;
       timedOutSources: string[];
       skippedOptionalSources: string[];
     }>;
@@ -821,6 +835,25 @@ function readTimingString(
   return null;
 }
 
+function readTimingBoolean(
+  progress: Record<string, unknown> | null,
+  returnRecords: Array<Record<string, unknown>>,
+  scores: OpsJobScoreDetail[],
+  key: keyof OpsJobScoreDetail | string
+): boolean | null {
+  const fromProgress = progress?.[key];
+  if (typeof fromProgress === 'boolean') return fromProgress;
+  for (const record of returnRecords) {
+    const value = record[key];
+    if (typeof value === 'boolean') return value;
+  }
+  for (const score of scores) {
+    const value = score[key as keyof OpsJobScoreDetail];
+    if (typeof value === 'boolean') return value;
+  }
+  return null;
+}
+
 function buildEvaluationTimingDetail(detail: OpsJobDetail | null): Record<string, unknown> | null {
   if (!detail || detail.job.kind !== 'evaluation') return null;
 
@@ -848,6 +881,10 @@ function buildEvaluationTimingDetail(detail: OpsJobDetail | null): Record<string
       readTimingNumber(progress, returnRecords, scores, 'deterministicScoredOptionCount') ?? 0,
     missingLlmOptionCount: readTimingNumber(progress, returnRecords, scores, 'missingLlmOptionCount') ?? 0,
     fallbackReason: readTimingString(progress, returnRecords, scores, 'llmFallbackReason') ?? 'None',
+    evaluationMode: readTimingString(progress, returnRecords, scores, 'evaluationMode') ?? 'unknown',
+    pronounAdvisoryUsed: readTimingBoolean(progress, returnRecords, scores, 'pronounAdvisoryUsed') ?? null,
+    retrySkipped: readTimingBoolean(progress, returnRecords, scores, 'retrySkipped') ?? null,
+    qualityFallbackReason: readTimingString(progress, returnRecords, scores, 'qualityFallbackReason') ?? 'None',
   };
 
   const hasRecordedTiming =
@@ -881,6 +918,15 @@ function normalizeRowTimingReport(value: unknown): EvaluationRowTimingReport | n
     llmEvalMs: readMs('llmEvalMs'),
     retryMs: readMs('retryMs'),
     fallbackReason: typeof record.fallbackReason === 'string' ? record.fallbackReason : null,
+    evaluationMode:
+      record.evaluationMode === 'quality' || record.evaluationMode === 'balanced' || record.evaluationMode === 'latency'
+        ? record.evaluationMode
+        : undefined,
+    pronounAdvisoryUsed: typeof record.pronounAdvisoryUsed === 'boolean' ? record.pronounAdvisoryUsed : undefined,
+    llmScoredOptionCount: readMs('llmScoredOptionCount'),
+    retrySkipped: typeof record.retrySkipped === 'boolean' ? record.retrySkipped : undefined,
+    qualityFallbackReason: typeof record.qualityFallbackReason === 'string' ? record.qualityFallbackReason : null,
+    approvedMemoryCircuitOpen: typeof record.approvedMemoryCircuitOpen === 'boolean' ? record.approvedMemoryCircuitOpen : undefined,
     timedOutSources: readStringArray(record.timedOutSources),
     skippedOptionalSources: readStringArray(record.skippedOptionalSources),
   };
@@ -2930,6 +2976,9 @@ function RagOllamaHealthPanel(props: {
             {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} fallback rows | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} row timeouts
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
+            Quality fallback: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString()} | Latency fallback: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString()}
+          </div>
+          <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
             Approved memory skipped: {(evaluationDiagnostics?.approvedMemorySkippedRows ?? 0).toLocaleString()}
           </div>
         </div>
@@ -2983,7 +3032,7 @@ function RagOllamaHealthPanel(props: {
                   <div className="text-xs font-bold text-muted-foreground">{formatLatency(row.durationMs)}</div>
                 </div>
                 <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                  Fallback: {row.fallbackReason ?? 'none'} | Timed out: {formatTimingSourceList(row.timedOutSources)}
+                  Mode: {row.evaluationMode ?? 'unknown'} | Fallback: {row.qualityFallbackReason ?? row.fallbackReason ?? 'none'} | Timed out: {formatTimingSourceList(row.timedOutSources)}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Link
@@ -3098,9 +3147,15 @@ function EvaluationSourceTimingPanel(props: {
                 <span>Rerank: {formatDuration(report.rerankMs ?? null)}</span>
                 <span>LLM eval: {formatDuration(report.llmEvalMs ?? null)}</span>
                 <span>Retry: {formatDuration(report.retryMs ?? null)}</span>
+                <span>Mode: {report.evaluationMode ?? 'unknown'}</span>
+                <span>LLM-scored: {typeof report.llmScoredOptionCount === 'number' ? report.llmScoredOptionCount : '-'}</span>
+                <span>Pronoun advisory: {report.pronounAdvisoryUsed === undefined ? '-' : report.pronounAdvisoryUsed ? 'used' : 'skipped'}</span>
+                <span>Retry: {report.retrySkipped === undefined ? '-' : report.retrySkipped ? 'skipped' : 'allowed'}</span>
               </div>
               <div className="mt-2 space-y-1 text-xs leading-5 text-foreground/80">
                 <div><span className="font-bold text-muted-foreground">Fallback reason:</span> {report.fallbackReason ?? 'None'}</div>
+                <div><span className="font-bold text-muted-foreground">Quality fallback:</span> {report.qualityFallbackReason ?? 'None'}</div>
+                <div><span className="font-bold text-muted-foreground">Approved-memory circuit:</span> {report.approvedMemoryCircuitOpen ? 'open' : 'closed'}</div>
                 <div><span className="font-bold text-muted-foreground">Timed-out sources:</span> {timedOut}</div>
                 <div><span className="font-bold text-muted-foreground">Skipped sources:</span> {skipped}</div>
               </div>

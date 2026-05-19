@@ -37,6 +37,7 @@ import { decodeSimsText } from '@/lib/textUtils';
 
 const evaluationWorkerConcurrency = Math.max(1, env.EVALUATION_CONCURRENCY);
 const EVALUATION_RAG_CIRCUIT_THRESHOLDS = {
+  approved_memory: env.EVALUATION_APPROVED_MEMORY_CIRCUIT_THRESHOLD,
   dictionary_vector_lexical: 1,
   cross_encoder_rerank: 1,
 } as const;
@@ -53,17 +54,33 @@ function asPositiveRowTimeout(value: unknown): number | null {
   return Math.min(10 * 60_000, Math.floor(parsed));
 }
 
-function getRowLlmTimeouts(rowTimeoutMs: number | null): { batch: number; retry: number } {
+function getSourceLength(value: string): number {
+  return decodeSimsText(value).trim().length;
+}
+
+function isLatencySensitiveEvaluationSource(englishText: string, rowTimeoutMs: number | null): boolean {
+  return getSourceLength(englishText) >= env.EVALUATION_LONG_ROW_MIN_LENGTH ||
+    Boolean(rowTimeoutMs && rowTimeoutMs <= 120_000);
+}
+
+function getRowLlmTimeouts(rowTimeoutMs: number | null, englishText: string): { batch: number; retry: number } {
+  const longRow = isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs);
+  const longRowBatchTimeoutMs = Math.min(
+    getEvaluationWorkspaceBatchLlmTimeoutMs(),
+    env.EVALUATION_LONG_ROW_LLM_TIMEOUT_MS
+  );
   if (!rowTimeoutMs) {
     return {
-      batch: getEvaluationWorkspaceBatchLlmTimeoutMs(),
-      retry: Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), 45_000),
+      batch: longRow ? longRowBatchTimeoutMs : getEvaluationWorkspaceBatchLlmTimeoutMs(),
+      retry: longRow ? 0 : Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), 45_000),
     };
   }
 
   return {
-    batch: Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), Math.max(10_000, Math.floor(rowTimeoutMs * 0.35))),
-    retry: Math.min(45_000, Math.max(5_000, Math.floor(rowTimeoutMs * 0.15))),
+    batch: longRow
+      ? longRowBatchTimeoutMs
+      : Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), Math.max(10_000, Math.floor(rowTimeoutMs * 0.35))),
+    retry: longRow ? 0 : Math.min(45_000, Math.max(5_000, Math.floor(rowTimeoutMs * 0.15))),
   };
 }
 
@@ -80,7 +97,7 @@ function getRowRagBudgetProfile(rowTimeoutMs: number | null): RagRetrievalBudget
 }
 
 function getManualReviewReasonForSource(englishText: string, rowTimeoutMs: number | null): string | null {
-  const sourceLength = decodeSimsText(englishText).trim().length;
+  const sourceLength = getSourceLength(englishText);
   if (sourceLength >= LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH) {
     return `long_source_manual_review: source length ${sourceLength} exceeds the live regression LLM budget`;
   }
@@ -88,6 +105,12 @@ function getManualReviewReasonForSource(englishText: string, rowTimeoutMs: numbe
     return `row_timeout: source length ${sourceLength} is above the ${rowTimeoutMs}ms row budget`;
   }
   return null;
+}
+
+function getMaxLlmOptionsForSource(englishText: string, rowTimeoutMs: number | null): number | undefined {
+  if (isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs)) return 1;
+  if (rowTimeoutMs) return 2;
+  return undefined;
 }
 
 type EvaluationProgress = {
@@ -371,7 +394,7 @@ async function processSingleEvaluation(
         });
 
         await assertJobNotCancelled(EVALUATION_QUEUE_NAME, jobId);
-        const llmTimeouts = getRowLlmTimeouts(rowTimeoutMs);
+        const llmTimeouts = getRowLlmTimeouts(rowTimeoutMs, optionTranslation.englishText);
         const forceManualReviewReason = getManualReviewReasonForSource(
           optionTranslation.englishText,
           rowTimeoutMs
@@ -383,7 +406,9 @@ async function processSingleEvaluation(
           useForceApprovalSafetyFallback: forceApprove,
           llmTimeoutMs: llmTimeouts.batch,
           retryLlmTimeoutMs: llmTimeouts.retry,
-          maxLlmOptions: rowTimeoutMs ? 2 : undefined,
+          maxLlmOptions: getMaxLlmOptionsForSource(optionTranslation.englishText, rowTimeoutMs),
+          skipLlmRetry: llmTimeouts.retry <= 0 || isLatencySensitiveEvaluationSource(optionTranslation.englishText, rowTimeoutMs),
+          forceSkipPronounAdvisory: isLatencySensitiveEvaluationSource(optionTranslation.englishText, rowTimeoutMs),
           forceManualReviewReason: forceManualReviewReason ?? undefined,
           rowDeadlineAtMs,
           onLlmQueueWaitStart: async () => {

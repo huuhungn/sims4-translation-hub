@@ -485,7 +485,7 @@ const SCORE_WEIGHTS: Record<keyof CandidateEvaluationRubric, number> = {
 const WORKSPACE_BATCH_EVAL_NUM_PREDICT = 2800;
 const WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT = 900;
 const EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH = 180;
-const EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT = 3;
+const EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT = 2;
 const EVALUATION_DEFAULT_LLM_OPTION_LIMIT = 5;
 const EVALUATION_WORKSPACE_BATCH_LLM_TIMEOUT_MS = 90_000;
 const EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS = 45_000;
@@ -1514,20 +1514,37 @@ function takeReferenceLines(value: string, referencePrefix: string, maxReference
   return selected.join('\n').trim() || 'None';
 }
 
+function applyCharacterBudget(value: string, maxChars: number): string {
+  if (value === 'None' || value.length <= maxChars) return value;
+  const clipped = value.slice(0, Math.max(0, maxChars - 80)).replace(/\s+\S*$/, '').trim();
+  return `${clipped}\n[context clipped for evaluation latency budget]`;
+}
+
 export function compactContextPackForEvaluation(contextPack: AiContextPack, englishText: string): AiContextPack {
   if (!isCompactEvaluationSource(englishText, contextPack)) {
     return contextPack;
   }
 
   const profile = getRagContextProfile(englishText);
+  const sourceLength = decodeSimsText(englishText).trim().length;
   const isLongSource =
     profile === 'long_marketing_or_tagged' ||
-    decodeSimsText(englishText).trim().length >= EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH;
-  const approvedMemory = takeNumberedBlocks(contextPack.approvedMemory, 2);
+    sourceLength >= EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH;
+  const veryLongSource = sourceLength >= Number(env.EVALUATION_LONG_ROW_MIN_LENGTH ?? 700);
+  const approvedMemory = applyCharacterBudget(
+    takeNumberedBlocks(contextPack.approvedMemory, 2),
+    veryLongSource ? 900 : 1_400
+  );
   const crossLocaleExactReferences = isLongSource
-    ? takeReferenceLines(contextPack.crossLocaleExactReferences, '[cross-locale-', 3)
+    ? applyCharacterBudget(
+        takeReferenceLines(contextPack.crossLocaleExactReferences, '[cross-locale-', 3),
+        veryLongSource ? 700 : 1_000
+      )
     : contextPack.crossLocaleExactReferences;
-  const dictionaryContext = takeDictionaryReferences(contextPack.dictionaryContext, 3);
+  const dictionaryContext = applyCharacterBudget(
+    takeDictionaryReferences(contextPack.dictionaryContext, 3),
+    veryLongSource ? 700 : 1_000
+  );
   const gameKnowledgeContext = 'None';
   const candidateMemory = isLongSource ? 'None' : contextPack.candidateMemory;
   const contextText = [
@@ -2028,6 +2045,8 @@ export async function evaluateWorkspaceOptionsBatch(
     llmTimeoutMs?: number;
     retryLlmTimeoutMs?: number;
     maxLlmOptions?: number;
+    skipLlmRetry?: boolean;
+    forceSkipPronounAdvisory?: boolean;
     forceManualReviewReason?: string;
     rowDeadlineAtMs?: number;
   } = {}
@@ -2056,6 +2075,7 @@ export async function evaluateWorkspaceOptionsBatch(
         sourceCircuitBreaker: runtime.sourceCircuitBreaker,
         budgetProfile: runtime.ragBudgetProfile ?? EVALUATION_RAG_BUDGET_PROFILE,
         forceSkipGameKnowledge: true,
+        forceSkipPronounAdvisory: runtime.forceSkipPronounAdvisory === true,
       }), translation.englishText);
   const contextBuildMs = Date.now() - contextBuildStartedAt;
   const safetyByOptionKey = new Map(
@@ -2358,10 +2378,14 @@ Rules:
     };
 
     let missingLlmOptions = await invokeWorkspaceOptionScores(llmOptions, 'batch option scoring');
-    if (missingLlmOptions.length > 0) {
+    if (missingLlmOptions.length > 0 && !runtime.skipLlmRetry) {
       missingLlmOptions = await invokeWorkspaceOptionScores(missingLlmOptions, 'batch option scoring retry', {
         retry: true,
       });
+    } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
+      llmFallbackReason =
+        llmFallbackReason ??
+        `LLM retry skipped for latency-sensitive row; ${missingLlmOptions.length} option score(s) require manual review.`;
     }
 
     missingLlmOptionCount = missingLlmOptions.length;

@@ -236,9 +236,11 @@ export type RagHealthReport = {
     recentJobCount: number;
     queueHealth: QueueHealth;
     timeoutCounts: Record<string, number>;
+    timeoutSourceLeader: { source: string; count: number } | null;
     openCircuitCounts: Record<string, number>;
     fallbackRows: number;
     rowTimeoutRows: number;
+    approvedMemorySkippedRows: number;
     sourceLatency: Record<RagDiagnosticSource, SourceLatencyStats>;
     slowestRows: Array<{
       translationId: number;
@@ -766,6 +768,7 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
   const slowestRows: RagHealthReport['evaluationDiagnostics']['slowestRows'] = [];
   let fallbackRows = 0;
   let rowTimeoutRows = 0;
+  let approvedMemorySkippedRows = 0;
 
   for (const job of evaluationJobs.jobs) {
     const circuit = readCircuitSummary(job.progress);
@@ -792,6 +795,9 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
       ) {
         rowTimeoutRows += 1;
       }
+      if (report.skippedOptionalSources.includes('approved_memory')) {
+        approvedMemorySkippedRows += 1;
+      }
       slowestRows.push({
         translationId: report.translationId,
         jobId: job.id,
@@ -805,14 +811,20 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
   }
 
   slowestRows.sort((left, right) => right.durationMs - left.durationMs);
+  const timeoutSourceLeader = Object.entries(timeoutCounts)
+    .sort((left, right) => right[1] - left[1])[0] ?? null;
 
   return {
     recentJobCount: evaluationJobs.jobs.length,
     queueHealth: evaluationJobs.queueHealth,
     timeoutCounts,
+    timeoutSourceLeader: timeoutSourceLeader
+      ? { source: timeoutSourceLeader[0], count: timeoutSourceLeader[1] }
+      : null,
     openCircuitCounts,
     fallbackRows,
     rowTimeoutRows,
+    approvedMemorySkippedRows,
     sourceLatency: summarizeSourceLatency(sourceLatency),
     slowestRows: slowestRows.slice(0, 8),
   };

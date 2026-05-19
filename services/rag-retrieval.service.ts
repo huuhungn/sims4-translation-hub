@@ -43,7 +43,7 @@ export type RagEvidenceKind =
 
 export type RagTrustLevel = 'critical' | 'high' | 'medium' | 'reference' | 'candidate';
 export type RagSourceTier = 'critical' | 'optional';
-export type RagOptionalCircuitSource = 'dictionary_vector_lexical' | 'cross_encoder_rerank';
+export type RagOptionalCircuitSource = 'approved_memory' | 'dictionary_vector_lexical' | 'cross_encoder_rerank';
 export type RagContextCompleteness = 'complete' | 'degraded_safe' | 'degraded_review_required';
 
 export interface RagSourceCircuitSnapshot {
@@ -238,6 +238,10 @@ export function createRagSourceCircuitBreaker(options: {
 } = {}): RagSourceCircuitBreaker {
   const threshold = Math.max(1, Math.floor(options.threshold ?? 2));
   const thresholds: Record<RagOptionalCircuitSource, number> = {
+    approved_memory: Math.max(
+      1,
+      Math.floor(options.thresholds?.approved_memory ?? threshold)
+    ),
     dictionary_vector_lexical: Math.max(
       1,
       Math.floor(options.thresholds?.dictionary_vector_lexical ?? threshold)
@@ -248,6 +252,7 @@ export function createRagSourceCircuitBreaker(options: {
     ),
   };
   const timeoutCounts: Record<RagOptionalCircuitSource, number> = {
+    approved_memory: 0,
     dictionary_vector_lexical: 0,
     cross_encoder_rerank: 0,
   };
@@ -745,13 +750,14 @@ async function runRetrievalSource<T>(
 function skippedOptionalSource<T>(
   label: RagOptionalCircuitSource,
   fallback: T,
-  timeoutMs: number
+  timeoutMs: number,
+  sourceTier: RagSourceTier = 'optional'
 ): { value: T; diagnostic: RagSourceDiagnostic } {
   return {
     value: fallback,
     diagnostic: {
       label,
-      sourceTier: 'optional',
+      sourceTier,
       sourceTimeoutMs: timeoutMs,
       warning: `source_circuit_open:${label}`,
       latencyMs: 0,
@@ -936,6 +942,26 @@ export async function retrieveRagEvidence(
     signal
   );
 
+  const approvedMemorySourcePromise = sourceCircuitBreaker?.shouldSkip('approved_memory')
+    ? Promise.resolve(
+        skippedOptionalSource(
+          'approved_memory',
+          [] as SemanticTranslationMatch[],
+          sourceTimeouts.critical,
+          'critical'
+        )
+      )
+    : runRetrievalSource(
+        'approved_memory',
+        'critical',
+        [] as SemanticTranslationMatch[],
+        sourceTimeouts.critical,
+        approvedMemoryTask
+      );
+  if (sourceCircuitBreaker?.shouldSkip('approved_memory')) {
+    skippedOptionalSources.push('approved_memory');
+  }
+
   const dictionarySourcePromise = sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')
     ? Promise.resolve(
         skippedOptionalSource(
@@ -962,10 +988,11 @@ export async function retrieveRagEvidence(
     vectorDictionaryResult,
   ] = await Promise.all([
     runRetrievalSource('glossary', 'critical', [] as GlossaryPromptEntry[], sourceTimeouts.critical, glossaryTask),
-    runRetrievalSource('approved_memory', 'critical', [] as SemanticTranslationMatch[], sourceTimeouts.critical, approvedMemoryTask),
+    approvedMemorySourcePromise,
     runRetrievalSource('exact_reference', 'critical', [] as DictionaryReferenceMatch[], sourceTimeouts.critical, exactReferenceTask),
     dictionarySourcePromise,
   ]);
+  sourceCircuitBreaker?.recordWarning('approved_memory', approvedMemoryResult.diagnostic.warning);
   sourceCircuitBreaker?.recordWarning('dictionary_vector_lexical', vectorDictionaryResult.diagnostic.warning);
   const glossaryMatches = glossaryResult.value;
   const approvedMemoryMatches = approvedMemoryResult.value;

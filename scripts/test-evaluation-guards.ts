@@ -818,11 +818,13 @@ async function main() {
   assert.equal(ragCircuit.shouldSkip('dictionary_vector_lexical'), true);
   assert.deepEqual(ragCircuit.snapshot().openSources, ['dictionary_vector_lexical']);
   assert.deepEqual(ragCircuit.snapshot().thresholds, {
+    approved_memory: 2,
     dictionary_vector_lexical: 2,
     cross_encoder_rerank: 2,
   });
   const evaluationRagCircuit = createRagSourceCircuitBreaker({
     thresholds: {
+      approved_memory: 2,
       dictionary_vector_lexical: 1,
       cross_encoder_rerank: 1,
     },
@@ -1230,6 +1232,8 @@ async function main() {
   assert.match(evaluationServiceSource, /WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT/);
   assert.match(evaluationServiceSource, /shouldUseForceApprovalSafetyFallback/);
   assert.match(evaluationServiceSource, /hasForceApprovalSafetyFallbackCandidate/);
+  assert.match(evaluationServiceSource, /skipLlmRetry/);
+  assert.match(evaluationServiceSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationServiceSource, /forceManualReviewReason/);
   assert.match(evaluationServiceSource, /buildManualReviewDeferredWorkspaceDraft/);
   assert.match(evaluationServiceSource, /llmTimeoutMs/);
@@ -1241,6 +1245,8 @@ async function main() {
   assert.match(evaluationServiceSource, /shouldUseManualReviewOnlyContext/);
   assert.match(evaluationWorkerSource, /useForceApprovalSafetyFallback: forceApprove/);
   assert.match(evaluationWorkerSource, /rowTimeoutMs/);
+  assert.match(evaluationWorkerSource, /isLatencySensitiveEvaluationSource/);
+  assert.match(evaluationWorkerSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationWorkerSource, /long_source_manual_review/);
   assert.match(evaluationWorkerSource, /evaluation_row_deadline/);
   assert.match(evaluationWorkerSource, /ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 900/);
@@ -1252,6 +1258,9 @@ async function main() {
   assert.match(evaluationWorkerSource, /finalizeMs/);
   assert.match(ragRetrievalSource, /new AbortController/);
   assert.match(ragRetrievalSource, /controller\.abort/);
+  assert.match(ragRetrievalSource, /approved_memory: 0/);
+  assert.match(ragRetrievalSource, /sourceCircuitBreaker\?\.shouldSkip\('approved_memory'\)/);
+  assert.match(ragRetrievalSource, /source_circuit_open:\$\{label\}/);
   assert.match(ragRetrievalSource, /getSemanticTranslationMatches\(translation\.englishText, \{/);
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.critical/);
   assert.match(ragRetrievalSource, /getDictionaryReferenceMatches\(\{/);
@@ -1270,6 +1279,8 @@ async function main() {
   assert.match(ragHealthSource, /listOpsJobs\(\{ kind: 'bulk_ai'/);
   assert.match(ragHealthSource, /status: 'skipped_busy'/);
   assert.match(ragHealthSource, /evaluationDiagnostics/);
+  assert.match(ragHealthSource, /timeoutSourceLeader/);
+  assert.match(ragHealthSource, /approvedMemorySkippedRows/);
   assert.match(ragHealthSource, /retrievalTraceDiagnostics/);
   assert.match(ragHealthSource, /checkOllamaChatModel/);
   assert.match(ragHealthSource, /getEvaluationLatencyDiagnostics/);
@@ -1294,8 +1305,10 @@ async function main() {
   assert.match(evaluationServiceSource, /getConfiguredEvaluationChatModelName/);
   assert.match(semanticMemorySource, /signal\?: AbortSignal/);
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);
+  assert.match(semanticMemorySource, /options\?\.signal\?\.aborted/);
   assert.match(dictionaryReferenceSource, /timeoutMs\?: number/);
   assert.match(dictionaryReferenceSource, /embedDictionaryReferenceText\(queryInput, \{/);
+  assert.match(dictionaryReferenceSource, /input\.signal\?\.aborted/);
   const auditPass = buildTranslationReviewAudit({
     sourceText: '<font color="#1E81E6"><b>Hello {0.SimFirstName}</b></font>\nTrait',
     targetText: '<font color="#1E81E6"><b>Xin chào {0.SimFirstName}</b></font>\nĐặc Điểm',
@@ -1357,7 +1370,7 @@ async function main() {
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_MIN_SOURCE_LENGTH = 500/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_MAX_SOURCE_LENGTH = 899/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
-  assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000/);
+  assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 90_000/);
   assert.match(liveEvaluationRegressionSource, /profile === 'medium'/);
   assert.match(liveEvaluationRegressionSource, /profile === 'stress' \|\| profile === 'medium' \|\| profile === 'hardcase' \? false/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_CHUNK_SIZE = 1/);

@@ -325,9 +325,11 @@ type RagOllamaHealthReport = {
       completed: number;
     };
     timeoutCounts: Record<string, number>;
+    timeoutSourceLeader?: { source: string; count: number } | null;
     openCircuitCounts: Record<string, number>;
     fallbackRows: number;
     rowTimeoutRows: number;
+    approvedMemorySkippedRows?: number;
     sourceLatency: Record<string, RagHealthSourceStats>;
     slowestRows: Array<{
       translationId: number;
@@ -2832,7 +2834,9 @@ function RagOllamaHealthPanel(props: {
   const retrievalTraceDiagnostics = props.health?.retrievalTraceDiagnostics;
   const chat = props.health?.ollamaChat;
   const embed = props.health?.ollama;
-  const topEvaluationTimeout = getTopCountEntry(evaluationDiagnostics?.timeoutCounts);
+  const topEvaluationTimeout = evaluationDiagnostics?.timeoutSourceLeader
+    ? [evaluationDiagnostics.timeoutSourceLeader.source, evaluationDiagnostics.timeoutSourceLeader.count] as const
+    : getTopCountEntry(evaluationDiagnostics?.timeoutCounts);
   const topTraceTimeout = getTopCountEntry(retrievalTraceDiagnostics?.timeoutCounts);
   const topLatency =
     getHighestP95Entry(evaluationDiagnostics?.sourceLatency) ??
@@ -2924,6 +2928,9 @@ function RagOllamaHealthPanel(props: {
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
             {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} fallback rows | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} row timeouts
+          </div>
+          <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
+            Approved memory skipped: {(evaluationDiagnostics?.approvedMemorySkippedRows ?? 0).toLocaleString()}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">

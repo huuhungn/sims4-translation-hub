@@ -94,6 +94,7 @@ export interface BuildAiContextPackOptions {
   sourceCircuitBreaker?: RagSourceCircuitBreaker;
   budgetProfile?: RagRetrievalBudgetProfile;
   forceSkipGameKnowledge?: boolean;
+  forceSkipPronounAdvisory?: boolean;
 }
 
 function noneIfEmpty(value: string): string {
@@ -364,6 +365,7 @@ export async function buildAiContextPack(
   const profileInfo = getRagContextProfileInfo(translation.englishText);
   const profileSettings = getRagContextProfileSettings(profileInfo);
   const forceSkipGameKnowledge = options.forceSkipGameKnowledge === true;
+  const forceSkipPronounAdvisory = options.forceSkipPronounAdvisory === true;
   const skipGameKnowledge =
     forceSkipGameKnowledge ||
     !profileSettings.allowGameKnowledge ||
@@ -377,10 +379,12 @@ export async function buildAiContextPack(
         sourceCircuitBreaker: options.sourceCircuitBreaker,
         budgetProfile: options.budgetProfile,
       }),
-      buildPronounAdvisoryContext(translation.englishText).catch((error) => {
-        console.warn('[AIContextPack] Failed to load pronoun guidance.', error);
-        return 'None';
-      }),
+      forceSkipPronounAdvisory
+        ? Promise.resolve('None')
+        : buildPronounAdvisoryContext(translation.englishText).catch((error) => {
+            console.warn('[AIContextPack] Failed to load pronoun guidance.', error);
+            return 'None';
+          }),
       skipGameKnowledge
         ? Promise.resolve({
             matches: [],
@@ -451,6 +455,7 @@ export async function buildAiContextPack(
             : `game_knowledge skipped: ${profileInfo.reason}`,
         ]
       : []),
+    ...(forceSkipPronounAdvisory ? ['pronoun_advisory skipped: evaluation latency budget'] : []),
   ];
   const latencyBreakdown = {
     ...retrievalResult.latencyBreakdown,

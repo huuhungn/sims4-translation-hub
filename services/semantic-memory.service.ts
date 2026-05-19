@@ -459,6 +459,9 @@ export async function getSemanticTranslationMatches(
     appendRows(fallbackRows);
     return results;
   } catch (error) {
+    if (options?.signal?.aborted) {
+      throw options.signal.reason ?? error;
+    }
     console.warn('[SemanticMemory] Failed to retrieve semantic matches (Ollama down or DB error). Returning empty context.', error instanceof Error ? error.message : String(error));
     return [];
   }

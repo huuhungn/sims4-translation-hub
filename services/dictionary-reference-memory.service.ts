@@ -3226,6 +3226,9 @@ export async function getDictionaryReferenceMatches(input: {
 
     return results;
   } catch (error) {
+    if (input.signal?.aborted || isJobCancellationError(error)) {
+      throw error;
+    }
     console.warn('[DictionaryReference] Failed to retrieve vector dictionary references.', error instanceof Error ? error.message : String(error));
     try {
       return await getLexicalDictionaryReferenceMatches({

@@ -152,6 +152,9 @@ assert.match(workspacePageSource, /Deep Evaluate available/);
 assert.match(workspacePageSource, /Fix candidate first/);
 assert.match(workspacePageSource, /shouldOfferDeepEvaluate/);
 assert.match(workspacePageSource, /thinking enabled and longer timeout/);
+assert.match(workspacePageSource, /getWorkspaceFocusSourceLabel/);
+assert.match(workspacePageSource, /Glossary Review/);
+assert.match(workspacePageSource, /from \$\{focusSourceLabel\}/);
 assert.match(workspacePageSource, /Blocked \/ review reason:/);
 assert.match(workspacePageSource, /getSuggestionHardBlockers/);
 
@@ -222,6 +225,8 @@ assert.match(glossaryImpactAuditServiceSource, /termAppearsInSource/);
 assert.match(glossaryImpactAuditServiceSource, /approvedIssueRowIds/);
 assert.match(glossaryImpactAuditServiceSource, /buildGlossaryImpactWorkspaceHref/);
 assert.match(glossaryImpactAuditServiceSource, /focusTranslationId/);
+assert.match(glossaryImpactAuditServiceSource, /focusSource/);
+assert.match(glossaryImpactAuditServiceSource, /glossary_review/);
 assert.match(glossaryImpactAuditRouteSource, /GET/);
 assert.match(glossaryImpactAuditRouteSource, /sampleLimit/);
 assert.match(glossaryImpactAuditRouteSource, /includeEvidence/);

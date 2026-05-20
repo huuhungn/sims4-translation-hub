@@ -1817,6 +1817,13 @@ function hasWorkspaceFocusTarget(searchParamsValue: string): boolean {
   );
 }
 
+function getWorkspaceFocusSourceLabel(source: string | null): string {
+  if (source === 'glossary_review') {
+    return 'Glossary Review';
+  }
+  return 'AI Tasks';
+}
+
 async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   const rawBody = await response.text();
@@ -2280,6 +2287,7 @@ function WorkspacePageContent() {
     const focusSourceScopeKey = params.get('focusSourceScopeKey');
     const focusProjectId = params.get('projectId');
     const focusFileId = params.get('fileId');
+    const focusSource = params.get('focusSource');
 
     if (!focusTranslationId && !focusInstanceId) {
       return null;
@@ -2293,6 +2301,7 @@ function WorkspacePageContent() {
       focusSourceScopeKey ?? '',
       focusProjectId ?? '',
       focusFileId ?? '',
+      focusSource ?? '',
     ].join('|');
 
     return {
@@ -2304,6 +2313,7 @@ function WorkspacePageContent() {
       focusSourceScopeKey,
       focusProjectId,
       focusFileId,
+      focusSource,
     };
   }, [searchParamsKey]);
 
@@ -2355,7 +2365,8 @@ function WorkspacePageContent() {
         setAllWorkspaceSelected(false);
         setSelectedId(payload.data.rowId);
         setHighlightedExternalRowId(payload.data.rowId);
-        setSuccessMessage(`Opened ${payload.data.item.instanceId} from AI Tasks.`);
+        const focusSourceLabel = getWorkspaceFocusSourceLabel(workspaceFocusRequest.focusSource);
+        setSuccessMessage(`Opened ${payload.data.item.instanceId} from ${focusSourceLabel}.`);
         skipNextFocusScopeResetRef.current = true;
         router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, payload.data.item), { scroll: false });
       } catch (error) {

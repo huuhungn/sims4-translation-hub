@@ -170,6 +170,7 @@ export function buildGlossaryImpactWorkspaceHref(row: {
 }): string {
   const params = new URLSearchParams({
     focusTranslationId: String(row.id),
+    focusSource: 'glossary_review',
   });
   if (row.instanceId) params.set('focusInstanceId', row.instanceId);
   if (row.dlcTag) params.set('focusPack', row.dlcTag);

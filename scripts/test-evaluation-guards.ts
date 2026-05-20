@@ -1420,6 +1420,107 @@ async function main() {
   });
   assert.equal(auditReferenceOnly.glossaryAudit.referenceMatched.length, 1);
   assert.deepEqual(auditReferenceOnly.reviewBlockers, []);
+
+  const moodletLockedPass = buildTranslationReviewAudit({
+    sourceText: 'Moodlet gained',
+    targetText: 'Nhan Moodlet',
+    glossaryEntries: [
+      {
+        englishTerm: 'Moodlet',
+        vietnameseTerm: 'Moodlet',
+        rulesContext: 'Sims-specific temporary mood/buff UI concept. Keep unchanged.',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.deepEqual(moodletLockedPass.glossaryAudit.lockedMissing, []);
+  assert.deepEqual(moodletLockedPass.reviewBlockers, []);
+
+  const moodletTranslatedVariant = buildTranslationReviewAudit({
+    sourceText: 'Moodlet gained',
+    targetText: 'Nhan Tam Trang moi',
+    glossaryEntries: [
+      {
+        englishTerm: 'Moodlet',
+        vietnameseTerm: 'Moodlet',
+        rulesContext: 'Sims-specific temporary mood/buff UI concept. Keep unchanged.',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.equal(moodletTranslatedVariant.glossaryAudit.lockedMissing[0]?.englishTerm, 'Moodlet');
+  assert.ok(moodletTranslatedVariant.reviewBlockers.includes('locked_glossary_missing:Moodlet'));
+
+  const traitSentenceCasePass = buildTranslationReviewAudit({
+    sourceText: 'Trait',
+    targetText: 'dac diem',
+    glossaryEntries: [
+      {
+        englishTerm: 'Trait',
+        vietnameseTerm: 'Dac Diem',
+        rulesContext: 'Trait label',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.deepEqual(traitSentenceCasePass.glossaryAudit.lockedMissing, []);
+
+  const aspirationSentenceCasePass = buildTranslationReviewAudit({
+    sourceText: 'Aspiration',
+    targetText: 'khat vong',
+    glossaryEntries: [
+      {
+        englishTerm: 'Aspiration',
+        vietnameseTerm: 'Khat Vong',
+        rulesContext: 'Aspiration label',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.deepEqual(aspirationSentenceCasePass.glossaryAudit.lockedMissing, []);
+
+  const lotIdiomIgnored = buildTranslationReviewAudit({
+    sourceText: 'That is a lot of clutter.',
+    targetText: 'Do la rat nhieu do lon xon.',
+    glossaryEntries: [
+      {
+        englishTerm: 'Lot',
+        vietnameseTerm: 'Lo Dat',
+        rulesContext: 'Build/world parcel term.',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.deepEqual(lotIdiomIgnored.glossaryAudit.lockedMissing, []);
+  assert.deepEqual(lotIdiomIgnored.reviewBlockers, []);
+
+  const lotGameplayContextPass = buildTranslationReviewAudit({
+    sourceText: 'No traits are assigned to this lot.',
+    targetText: 'Khong co dac diem nao duoc gan cho lo dat nay.',
+    glossaryEntries: [
+      {
+        englishTerm: 'Lot',
+        vietnameseTerm: 'Lo Dat',
+        rulesContext: 'Build/world parcel term.',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.deepEqual(lotGameplayContextPass.glossaryAudit.lockedMissing, []);
+
+  const lotsGameplayContextPass = buildTranslationReviewAudit({
+    sourceText: 'Explore and save inspiring new Lots.',
+    targetText: 'Kham pha va luu cac lo dat moi day cam hung.',
+    glossaryEntries: [
+      {
+        englishTerm: 'Lot',
+        vietnameseTerm: 'Lo Dat',
+        rulesContext: 'Build/world parcel term.',
+        isLocked: true,
+      },
+    ],
+  });
+  assert.deepEqual(lotsGameplayContextPass.glossaryAudit.lockedMissing, []);
   assert.match(liveEvaluationRegressionSource, /46762/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
   assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'quality-small' \| 'medium' \| 'broad' \| 'hardcase' \| 'stress'/);

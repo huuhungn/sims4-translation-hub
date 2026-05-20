@@ -52,10 +52,30 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function isLotTerm(value: string): boolean {
+  return value.trim().toLocaleLowerCase('en-US') === 'lot';
+}
+
+function hasSimsLotUsage(text: string): boolean {
+  for (const match of text.matchAll(/\bLots?\b/gi)) {
+    const index = match.index ?? 0;
+    const before = text.slice(Math.max(0, index - 16), index);
+    const after = text.slice(index + match[0].length, index + match[0].length + 16);
+    if (/\ba\s+$/i.test(before)) continue;
+    if (/^\s+of\b/i.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
 function termAppearsInText(termInput: string, textInput: string): boolean {
   const term = decodeSimsText(termInput).trim();
   const text = decodeSimsText(textInput).trim();
   if (!term || !text) return false;
+
+  if (isLotTerm(term)) {
+    return hasSimsLotUsage(text);
+  }
 
   const lowerTerm = term.toLocaleLowerCase('vi-VN');
   const lowerText = text.toLocaleLowerCase('vi-VN');

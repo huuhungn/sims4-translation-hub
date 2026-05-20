@@ -17,7 +17,12 @@ function getEditorId(request: NextRequest): string {
 export async function POST(request: NextRequest) {
   try {
     const body = await parseJson(request, seedSchema);
-    const result = await seedRecommendedSimsGlossary(body.projectId, getEditorId(request), { dryRun: body.dryRun });
+    const editorId = getEditorId(request);
+    const result = await seedRecommendedSimsGlossary(
+      body.projectId,
+      body.dryRun ? editorId : 'recommended-glossary-seed',
+      { dryRun: body.dryRun }
+    );
     return ok(result, { status: body.dryRun ? 200 : 201 });
   } catch (error) {
     return fail(error);

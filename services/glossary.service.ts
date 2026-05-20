@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
-import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { ensureDefaultProject, ensureProjectById } from './project.service';
 
@@ -40,6 +40,22 @@ type RecommendedSimsGlossarySeedEntry = {
   isLocked?: boolean;
 };
 
+type RecommendedSimsGlossarySeedUpdate = RecommendedSimsGlossarySeedEntry & {
+  id: number;
+  createdBy: string;
+  previousVietnameseTerm: string;
+  previousRulesContext: string | null;
+  previousIsLocked: boolean;
+};
+
+type PreservedManualGlossarySeedEntry = {
+  englishTerm: string;
+  currentVietnameseTerm: string;
+  recommendedVietnameseTerm: string;
+  createdBy: string;
+  reason: string;
+};
+
 type AmbiguousSimsGlossarySeedEntry = {
   englishTerm: string;
   reason: string;
@@ -54,12 +70,12 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
   {
     englishTerm: 'Sim',
     vietnameseTerm: 'Sim',
-    rulesContext: 'Game identity/proper term. Keep unchanged unless user glossary says otherwise.',
+    rulesContext: 'Core The Sims identity term. Keep unchanged.',
   },
   {
     englishTerm: 'Sims',
     vietnameseTerm: 'Sims',
-    rulesContext: 'Plural game identity/proper term. Keep unchanged unless user glossary says otherwise.',
+    rulesContext: 'Plural core The Sims identity term. Keep unchanged.',
   },
   {
     englishTerm: 'Simoleon',
@@ -85,6 +101,11 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     englishTerm: 'The Sims 4',
     vietnameseTerm: 'The Sims 4',
     rulesContext: 'Game title. Keep unchanged.',
+  },
+  {
+    englishTerm: 'The Sims™ 4',
+    vietnameseTerm: 'The Sims™ 4',
+    rulesContext: 'Official game title with trademark symbol. Keep unchanged.',
   },
   {
     englishTerm: 'Willow Creek',
@@ -129,17 +150,17 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
   {
     englishTerm: 'Lot',
     vietnameseTerm: 'Lô Đất',
-    rulesContext: 'Build/world lot. Use this when the source refers to a place/parcel.',
+    rulesContext: 'Build/world parcel term. Use only when the source refers to a playable place/parcel, not the idiom "a lot".',
   },
   {
     englishTerm: 'Trait',
     vietnameseTerm: 'Đặc Điểm',
-    rulesContext: 'Sim trait. Use Title Case for UI labels.',
+    rulesContext: 'Sim trait/gameplay attribute. Use Đặc Điểm in UI labels; sentence-case usage is acceptable in prose.',
   },
   {
     englishTerm: 'Aspiration',
     vietnameseTerm: 'Khát Vọng',
-    rulesContext: 'Sim aspiration. Use Title Case for UI labels.',
+    rulesContext: 'Sim aspiration/long-term goal category. Use Khát Vọng in UI labels; sentence-case usage is acceptable in prose.',
   },
   {
     englishTerm: 'Career',
@@ -149,12 +170,7 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
   {
     englishTerm: 'Moodlet',
     vietnameseTerm: 'Moodlet',
-    rulesContext: 'Sims-specific buff/mood UI concept. Keep unchanged unless a project glossary overrides it.',
-  },
-  {
-    englishTerm: 'Buff',
-    vietnameseTerm: 'Buff',
-    rulesContext: 'Technical gameplay status term. Keep unchanged unless a project glossary overrides it.',
+    rulesContext: 'Sims-specific temporary mood/buff UI concept. Keep the gameplay term Moodlet unchanged.',
   },
   {
     englishTerm: 'Sulani',
@@ -195,13 +211,11 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     englishTerm: 'Manage Worlds',
     vietnameseTerm: 'Quản Lý Thế Giới',
     rulesContext: 'Core Sims 4 menu action. Use Title Case for UI labels.',
-    isLocked: false,
   },
   {
     englishTerm: 'Build/Buy',
     vietnameseTerm: 'Xây Dựng/Mua Sắm',
     rulesContext: 'Combined build and buy mode label. Use for UI/menu labels.',
-    isLocked: false,
   },
   {
     englishTerm: 'CAS',
@@ -212,19 +226,16 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     englishTerm: 'Needs',
     vietnameseTerm: 'Nhu Cầu',
     rulesContext: 'Core Sim motives panel label. Use Title Case for UI labels.',
-    isLocked: false,
   },
   {
     englishTerm: 'Skill',
     vietnameseTerm: 'Kỹ Năng',
     rulesContext: 'Gameplay skill label. Use Title Case for UI labels.',
-    isLocked: false,
   },
   {
     englishTerm: 'Milestone',
     vietnameseTerm: 'Cột Mốc',
     rulesContext: 'Life-event/gameplay milestone label.',
-    isLocked: false,
   },
   {
     englishTerm: 'Werewolf',
@@ -264,6 +275,18 @@ const AMBIGUOUS_SIMS_GLOSSARY_SEED: readonly AmbiguousSimsGlossarySeedEntry[] = 
   {
     englishTerm: 'Romance',
     reason: 'Can be a category, tone, relationship state, or pack/flavor text; avoid locking globally.',
+  },
+  {
+    englishTerm: 'Mood',
+    reason: 'Can mean player tone, emotional state, UI category, or flavor prose; do not lock globally.',
+  },
+  {
+    englishTerm: 'Emotion',
+    reason: 'Can be an emotion system term or ordinary prose. Prefer context-aware review instead of a global lock.',
+  },
+  {
+    englishTerm: 'Buff',
+    reason: 'Technical gameplay term, status effect, or ordinary adjective; seed manually per context.',
   },
 ] as const;
 
@@ -392,23 +415,24 @@ async function getRecommendedGlossaryAffectedRows(
 }>> {
   const rows = await Promise.all(
     entries.slice(0, 50).map(async (entry) => {
-      const [match] = await db
+      const candidates = await db
         .select({
-          totalCount: sql<number>`count(*)::int`,
-          approvedCount: sql<number>`count(*) filter (where ${translations.status} = 'approved')::int`,
-          reviewCount: sql<number>`count(*) filter (where ${translations.status} <> 'approved')::int`,
+          status: translations.status,
+          englishText: translations.englishText,
         })
         .from(translations)
         .where(and(
           eq(translations.projectId, projectId),
           ilike(translations.englishText, `%${entry.englishTerm}%`)
         ));
+      const matches = candidates.filter((row) => termAppearsInText(entry.englishTerm, row.englishText));
+      const approvedCount = matches.filter((row) => row.status === 'approved').length;
 
       return {
         englishTerm: entry.englishTerm,
-        approvedCount: Number(match?.approvedCount ?? 0),
-        reviewCount: Number(match?.reviewCount ?? 0),
-        totalCount: Number(match?.totalCount ?? 0),
+        approvedCount,
+        reviewCount: matches.length - approvedCount,
+        totalCount: matches.length,
       };
     })
   );
@@ -417,6 +441,34 @@ async function getRecommendedGlossaryAffectedRows(
     .filter((row) => row.totalCount > 0)
     .sort((left, right) => right.totalCount - left.totalCount)
     .slice(0, 20);
+}
+
+function normalizeRecommendedSeedText(value: string | null | undefined): string {
+  return (value ?? '').trim().replace(/\s+/g, ' ');
+}
+
+function seedEntryMatchesExisting(
+  existing: Pick<typeof glossary.$inferSelect, 'vietnameseTerm' | 'rulesContext' | 'isLocked'>,
+  entry: RecommendedSimsGlossarySeedEntry
+): boolean {
+  return (
+    normalizeRecommendedSeedText(existing.vietnameseTerm) === normalizeRecommendedSeedText(entry.vietnameseTerm) &&
+    normalizeRecommendedSeedText(existing.rulesContext) === normalizeRecommendedSeedText(entry.rulesContext) &&
+    existing.isLocked === (entry.isLocked ?? true)
+  );
+}
+
+function canUpgradeRecommendedGlossaryRow(
+  existing: Pick<typeof glossary.$inferSelect, 'createdBy' | 'rulesContext'>
+): boolean {
+  const createdBy = existing.createdBy.trim().toLocaleLowerCase('en-US');
+  const rulesContext = existing.rulesContext?.trim() ?? '';
+  return (
+    createdBy === 'system' ||
+    createdBy === 'recommended-glossary-seed' ||
+    rulesContext.startsWith('Auto-imported') ||
+    rulesContext.includes('Recommended Sims glossary seed')
+  );
 }
 
 export async function seedRecommendedSimsGlossary(
@@ -431,6 +483,8 @@ export async function seedRecommendedSimsGlossary(
   skippedCount: number;
   entries: Array<typeof glossary.$inferSelect>;
   toInsert: RecommendedSimsGlossarySeedEntry[];
+  toUpdate: RecommendedSimsGlossarySeedUpdate[];
+  preservedManual: PreservedManualGlossarySeedEntry[];
   alreadyPresent: string[];
   skippedAmbiguous: AmbiguousSimsGlossarySeedEntry[];
   affectedRows: Array<{
@@ -447,13 +501,54 @@ export async function seedRecommendedSimsGlossary(
   try {
     const existing = await db
       .select({
+        id: glossary.id,
         englishTerm: glossary.englishTerm,
+        vietnameseTerm: glossary.vietnameseTerm,
+        rulesContext: glossary.rulesContext,
+        isLocked: glossary.isLocked,
+        createdBy: glossary.createdBy,
       })
       .from(glossary)
       .where(and(eq(glossary.projectId, projectId), inArray(glossary.englishTerm, englishTerms)));
-    const existingTerms = new Set(existing.map((row) => row.englishTerm));
-    const missing = RECOMMENDED_SIMS_GLOSSARY_SEED.filter((entry) => !existingTerms.has(entry.englishTerm));
-    const affectedRows = await getRecommendedGlossaryAffectedRows(projectId, missing);
+    const existingByTerm = new Map(existing.map((row) => [row.englishTerm, row]));
+    const missing = RECOMMENDED_SIMS_GLOSSARY_SEED.filter((entry) => !existingByTerm.has(entry.englishTerm));
+    const updateCandidates = RECOMMENDED_SIMS_GLOSSARY_SEED.flatMap((entry) => {
+      const current = existingByTerm.get(entry.englishTerm);
+      if (!current || seedEntryMatchesExisting(current, entry)) return [];
+      const update: RecommendedSimsGlossarySeedUpdate = {
+        ...entry,
+        id: current.id,
+        createdBy: current.createdBy,
+        previousVietnameseTerm: current.vietnameseTerm,
+        previousRulesContext: current.rulesContext,
+        previousIsLocked: current.isLocked,
+      };
+      return [update];
+    });
+    const toUpdate = updateCandidates.filter((entry) =>
+      canUpgradeRecommendedGlossaryRow({
+        createdBy: entry.createdBy,
+        rulesContext: entry.previousRulesContext,
+      })
+    );
+    const updateIds = new Set(toUpdate.map((entry) => entry.id));
+    const preservedManual = updateCandidates
+      .filter((entry) => !updateIds.has(entry.id))
+      .map((entry) => ({
+        englishTerm: entry.englishTerm,
+        currentVietnameseTerm: entry.previousVietnameseTerm,
+        recommendedVietnameseTerm: entry.vietnameseTerm,
+        createdBy: entry.createdBy,
+        reason: 'Manual/admin glossary row preserved; seed did not overwrite it.',
+      }));
+    const alreadyPresent = existing
+      .filter((row) => {
+        const recommended = RECOMMENDED_SIMS_GLOSSARY_SEED.find((entry) => entry.englishTerm === row.englishTerm);
+        return recommended ? seedEntryMatchesExisting(row, recommended) : false;
+      })
+      .map((row) => row.englishTerm)
+      .sort((left, right) => left.localeCompare(right));
+    const affectedRows = await getRecommendedGlossaryAffectedRows(projectId, [...missing, ...toUpdate]);
 
     const created =
       dryRun || missing.length === 0
@@ -474,16 +569,34 @@ export async function seedRecommendedSimsGlossary(
               target: [glossary.projectId, glossary.englishTerm],
             })
             .returning();
+    const updated: Array<typeof glossary.$inferSelect> = [];
+    if (!dryRun) {
+      for (const entry of toUpdate) {
+        const [row] = await db
+          .update(glossary)
+          .set({
+            vietnameseTerm: entry.vietnameseTerm,
+            rulesContext: entry.rulesContext,
+            isLocked: entry.isLocked ?? true,
+            updatedAt: new Date(),
+          })
+          .where(eq(glossary.id, entry.id))
+          .returning();
+        if (row) updated.push(row);
+      }
+    }
 
     return {
       projectId,
       dryRun,
       createdCount: created.length,
-      updatedCount: 0,
-      skippedCount: existingTerms.size + AMBIGUOUS_SIMS_GLOSSARY_SEED.length,
-      entries: created,
+      updatedCount: updated.length,
+      skippedCount: alreadyPresent.length + preservedManual.length + AMBIGUOUS_SIMS_GLOSSARY_SEED.length,
+      entries: [...created, ...updated],
       toInsert: [...missing],
-      alreadyPresent: Array.from(existingTerms).sort((left, right) => left.localeCompare(right)),
+      toUpdate,
+      preservedManual,
+      alreadyPresent,
       skippedAmbiguous: [...AMBIGUOUS_SIMS_GLOSSARY_SEED],
       affectedRows,
     };
@@ -540,10 +653,30 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function isLotTerm(value: string): boolean {
+  return value.trim().toLocaleLowerCase('en-US') === 'lot';
+}
+
+function hasSimsLotUsage(text: string): boolean {
+  for (const match of text.matchAll(/\bLots?\b/gi)) {
+    const index = match.index ?? 0;
+    const before = text.slice(Math.max(0, index - 16), index);
+    const after = text.slice(index + match[0].length, index + match[0].length + 16);
+    if (/\ba\s+$/i.test(before)) continue;
+    if (/^\s+of\b/i.test(after)) continue;
+    return true;
+  }
+  return false;
+}
+
 export function termAppearsInText(englishTerm: string, englishText: string): boolean {
   const term = englishTerm.trim();
   const text = englishText.trim();
   if (!term || !text) return false;
+
+  if (isLotTerm(term)) {
+    return hasSimsLotUsage(text);
+  }
 
   const lowerTerm = term.toLowerCase();
   const lowerText = text.toLowerCase();

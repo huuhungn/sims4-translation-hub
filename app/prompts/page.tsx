@@ -230,6 +230,22 @@ type GlossarySeedPreview = {
     rulesContext: string;
     isLocked?: boolean;
   }>;
+  toUpdate?: Array<{
+    englishTerm: string;
+    vietnameseTerm: string;
+    previousVietnameseTerm: string;
+    rulesContext: string;
+    previousRulesContext: string | null;
+    isLocked?: boolean;
+    previousIsLocked: boolean;
+  }>;
+  preservedManual?: Array<{
+    englishTerm: string;
+    currentVietnameseTerm: string;
+    recommendedVietnameseTerm: string;
+    createdBy: string;
+    reason: string;
+  }>;
   alreadyPresent?: string[];
   skippedAmbiguous?: Array<{
     englishTerm: string;
@@ -943,7 +959,7 @@ export default function PromptsPage() {
       if (dryRun) {
         setMessage({
           type: 'success',
-          text: `Glossary seed dry-run: ${(data.data.toInsert?.length ?? 0).toLocaleString()} terms to insert, ${(data.data.alreadyPresent?.length ?? 0).toLocaleString()} already present, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.`,
+          text: `Glossary seed dry-run: ${(data.data.toInsert?.length ?? 0).toLocaleString()} to insert, ${(data.data.toUpdate?.length ?? 0).toLocaleString()} system rows to update, ${(data.data.preservedManual?.length ?? 0).toLocaleString()} manual rows preserved, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.`,
         });
       } else {
         setMessage({
@@ -1877,12 +1893,24 @@ export default function PromptsPage() {
                 <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-xs font-semibold leading-5 text-purple-900">
                   <div className="font-black uppercase tracking-[0.14em]">Glossary seed report</div>
                   <div className="mt-2">
-                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString()} to insert, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString()} already present, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.
+                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString()} to insert, {(glossarySeedPreview.toUpdate?.length ?? 0).toLocaleString()} system rows to update, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString()} already present, {(glossarySeedPreview.preservedManual?.length ?? 0).toLocaleString()} manual rows preserved, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.
                   </div>
                   {glossarySeedPreview.toInsert?.length ? (
                     <div className="mt-2">
                       <span className="font-black">Next terms:</span>{' '}
                       {glossarySeedPreview.toInsert.slice(0, 5).map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}${entry.isLocked === false ? ' (reference)' : ' (locked)'}`).join('; ')}
+                    </div>
+                  ) : null}
+                  {glossarySeedPreview.toUpdate?.length ? (
+                    <div className="mt-2">
+                      <span className="font-black">System updates:</span>{' '}
+                      {glossarySeedPreview.toUpdate.slice(0, 5).map((entry) => `${entry.englishTerm}: ${entry.previousVietnameseTerm} -> ${entry.vietnameseTerm}`).join('; ')}
+                    </div>
+                  ) : null}
+                  {glossarySeedPreview.preservedManual?.length ? (
+                    <div className="mt-2">
+                      <span className="font-black">Preserved manual:</span>{' '}
+                      {glossarySeedPreview.preservedManual.slice(0, 5).map((entry) => `${entry.englishTerm}: kept ${entry.currentVietnameseTerm}`).join('; ')}
                     </div>
                   ) : null}
                   {glossarySeedPreview.affectedRows?.length ? (

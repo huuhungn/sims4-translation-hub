@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { env } from '@/lib/env';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
 import { RunnableSequence } from '@langchain/core/runnables';
@@ -51,9 +52,56 @@ const BATCH_TRANSLATION_VALIDATION_VERSION = 'batch-translation-deterministic-v1
 type BatchValidationGlossaryMatch = Pick<AiContextPack['glossaryMatches'][number], 'englishTerm' | 'vietnameseTerm'>;
 
 export type BatchTranslationRuntimeHooks = {
+  onContextRowStart?: (completed: number, total: number, translationId: number) => void | Promise<void>;
+  onContextRowComplete?: (completed: number, total: number, translationId: number) => void | Promise<void>;
   onLlmQueueWaitStart?: () => void | Promise<void>;
   onLlmStart?: () => void | Promise<void>;
+  onLlmHeartbeat?: (llmElapsedMs: number) => void | Promise<void>;
+  onFallbackRowStart?: (completed: number, total: number, translationId: number) => void | Promise<void>;
+  onFallbackRowComplete?: (completed: number, total: number, translationId: number) => void | Promise<void>;
 };
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.max(1, Math.min(items.length, Math.floor(concurrency)));
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const index = nextIndex;
+        nextIndex += 1;
+        results[index] = await mapper(items[index] as T, index);
+      }
+    })
+  );
+
+  return results;
+}
+
+function getBatchTranslateContextConcurrency(): number {
+  return Math.max(1, Math.min(10, Math.floor(Number(env.BATCH_TRANSLATE_CONTEXT_CONCURRENCY) || 1)));
+}
+
+function getBatchTranslateFallbackConcurrency(): number {
+  return Math.max(1, Math.min(10, Math.floor(Number(env.BATCH_TRANSLATE_FALLBACK_CONCURRENCY) || 1)));
+}
+
+function getBatchTranslateLlmTimeoutMs(): number {
+  return Math.max(60_000, Math.min(getAiJobLlmTimeoutMs(), Math.floor(Number(env.BATCH_TRANSLATE_LLM_TIMEOUT_MS) || 600_000)));
+}
+
+function getBatchTranslateBatchRetryAttempts(): number {
+  return Math.max(1, Math.min(3, Math.floor(Number(env.BATCH_TRANSLATE_BATCH_RETRY_ATTEMPTS) || 1)));
+}
+
+function getBatchTranslateFallbackRowTimeoutMs(): number {
+  return Math.max(60_000, Math.min(getAiJobLlmTimeoutMs(), Math.floor(Number(env.BATCH_TRANSLATE_FALLBACK_ROW_TIMEOUT_MS) || 600_000)));
+}
 
 function buildBatchValidationRubric(scorePercent: number, formatStatus: CandidateScore['formatStatus']): NonNullable<CandidateScore['rubric']> {
   const score = Math.max(0, Math.min(100, Math.round(scorePercent)));
@@ -143,18 +191,24 @@ export async function generateBatchTranslations(
 
   const prompts = await getActivePrompts();
   const llm = await getChatModel({
-    timeoutMs: getAiJobLlmTimeoutMs(),
+    timeoutMs: getBatchTranslateLlmTimeoutMs(),
     maxRetries: 0,
     useFallbackBaseUrls: true,
   });
   const parser = StructuredOutputParser.fromZodSchema(batchTranslationSchema);
 
-  const items = await Promise.all(
-    translations.map(async (translation) => {
+  let completedContexts = 0;
+  const items = await mapWithConcurrency(
+    translations,
+    getBatchTranslateContextConcurrency(),
+    async (translation) => {
+      await runtime.onContextRowStart?.(completedContexts, translations.length, translation.id);
       const contextPack = await buildAiContextPack(translation, {
         action: 'batch_translation',
         persistTrace: true,
       });
+      completedContexts += 1;
+      await runtime.onContextRowComplete?.(completedContexts, translations.length, translation.id);
 
       return {
         translationId: translation.id,
@@ -172,7 +226,7 @@ export async function generateBatchTranslations(
         pronounContext: contextPack.pronounContext,
         glossaryMatches: contextPack.glossaryMatches,
       };
-    })
+    }
   );
 
   const prompt = PromptTemplate.fromTemplate(`
@@ -198,12 +252,16 @@ Items:
 {format_instructions}
 `);
 
-  const chain = RunnableSequence.from([prompt, llm, parser]).withRetry({
-    stopAfterAttempt: 2,
-    onFailedAttempt: (error) => {
-      console.warn('[BatchTranslate] Batch prompt failed, retrying...', error.message);
-    },
-  });
+  const baseChain = RunnableSequence.from([prompt, llm, parser]);
+  const chain =
+    getBatchTranslateBatchRetryAttempts() > 1
+      ? baseChain.withRetry({
+          stopAfterAttempt: getBatchTranslateBatchRetryAttempts(),
+          onFailedAttempt: (error) => {
+            console.warn('[BatchTranslate] Batch prompt failed, retrying...', error.message);
+          },
+        })
+      : baseChain;
 
   const itemsText = items
     .map(
@@ -235,12 +293,22 @@ pronounGuidance: ${item.pronounContext}
 
   await runtime.onLlmQueueWaitStart?.();
   const parsed = await runWithOllamaChatSlot(
-    () =>
-      chain.invoke({
-        customGuidance: prompts.fallbackPrompt,
-        itemsText,
-        format_instructions: parser.getFormatInstructions(),
-      }),
+    async () => {
+      const llmStartedAtMs = Date.now();
+      const heartbeat = setInterval(() => {
+        void runtime.onLlmHeartbeat?.(Date.now() - llmStartedAtMs);
+      }, 15_000);
+
+      try {
+        return await chain.invoke({
+          customGuidance: prompts.fallbackPrompt,
+          itemsText,
+          format_instructions: parser.getFormatInstructions(),
+        });
+      } finally {
+        clearInterval(heartbeat);
+      }
+    },
     {
       label: 'Batch translation generation',
       queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
@@ -281,9 +349,13 @@ export async function generateBatchTranslationsWithFallback(
   } catch (error) {
     console.warn('[BatchTranslate] Falling back to per-row generation after batch failure.', error);
 
-    const fallbackResults = await Promise.all(
-      translations.map(async (translation) => {
+    let completedFallbackRows = 0;
+    const fallbackResults = await mapWithConcurrency(
+      translations,
+      getBatchTranslateFallbackConcurrency(),
+      async (translation) => {
         try {
+          await runtime.onFallbackRowStart?.(completedFallbackRows, translations.length, translation.id);
           const text = await generateFallbackTranslation(
             {
               id: translation.id,
@@ -302,7 +374,10 @@ export async function generateBatchTranslationsWithFallback(
               candidates: [],
               candidateScores: null,
             },
-            runtime
+            {
+              llmTimeoutMs: getBatchTranslateFallbackRowTimeoutMs(),
+              ollamaChatQueueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+            }
           );
 
           const validationContext = await buildAiContextPack(translation, {
@@ -315,6 +390,8 @@ export async function generateBatchTranslationsWithFallback(
             'Generated via per-row fallback after batch prompt failure.',
             { glossaryMatches: validationContext.glossaryMatches }
           );
+          completedFallbackRows += 1;
+          await runtime.onFallbackRowComplete?.(completedFallbackRows, translations.length, translation.id);
 
           return {
             translationId: translation.id,
@@ -329,7 +406,7 @@ export async function generateBatchTranslationsWithFallback(
           );
           throw fallbackError;
         }
-      })
+      }
     );
 
     return fallbackResults;

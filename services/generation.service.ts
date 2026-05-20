@@ -13,6 +13,8 @@ import type { TranslationForEvaluation } from './translation.service';
 export type GenerationRuntimeHooks = {
   onLlmQueueWaitStart?: () => void | Promise<void>;
   onLlmStart?: () => void | Promise<void>;
+  llmTimeoutMs?: number;
+  ollamaChatQueueTimeoutMs?: number | null;
 };
 
 function extractTextContent(content: unknown): string {
@@ -57,7 +59,7 @@ export async function generateFallbackTranslation(
 
   const prompts = await getActivePrompts();
   const llm = await getChatModel({
-    timeoutMs: getAiJobLlmTimeoutMs(),
+    timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
     maxRetries: 0,
     useFallbackBaseUrls: true,
   });
@@ -79,7 +81,7 @@ Context usage rule:
     () => llm.invoke(guardedPrompt),
     {
       label: `Fallback generation for translation ${translation.id}`,
-      queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+      queueTimeoutMs: runtime.ollamaChatQueueTimeoutMs ?? getAiJobOllamaChatQueueTimeoutMs(),
       onAcquired: runtime.onLlmStart,
     }
   );

@@ -4,6 +4,7 @@ import { listTranslationsForBatchTranslation } from '@/services/translation.serv
 import { AppError, DatabaseError } from '@/lib/errors';
 import { collectTranslationIdsFromJob, getBatchTranslateJobId, getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import type { WorkspaceBulkFilterScopeData } from '@/lib/queue';
+import { env } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,11 +51,16 @@ const selectionSchema = z.discriminatedUnion('mode', [
 const requestSchema = z.object({
   translationIds: z.array(z.number().int().positive()).min(1).max(1000).optional(),
   selection: selectionSchema.optional(),
+  chunkSize: z.number().int().positive().max(50).optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
 });
 
-const CHUNK_SIZE = 20;
+function getRequestedChunkSize(value: number | undefined): number {
+  const fallback = Number(env.BATCH_TRANSLATE_CHUNK_SIZE);
+  const chunkSize = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return Math.max(1, Math.min(50, Math.floor(chunkSize)));
+}
 
 function chunkArray<T>(items: T[], chunkSize: number): T[][] {
   const chunks: T[][] = [];
@@ -87,6 +93,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (selection.mode === 'filter') {
+      const chunkSize = getRequestedChunkSize(parsed.chunkSize);
       stage = 'queue-init';
       const { getWorkspaceBulkAiQueue } = await import('@/lib/queue');
       const queue = getWorkspaceBulkAiQueue();
@@ -98,7 +105,7 @@ export async function POST(request: NextRequest) {
           filters: selection.filters as WorkspaceBulkFilterScopeData,
           requestedAt: new Date().toISOString(),
           requestedBy: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
-          chunkSize: CHUNK_SIZE,
+          chunkSize,
         },
         { jobId }
       );
@@ -117,6 +124,7 @@ export async function POST(request: NextRequest) {
     }
 
     const uniqueIds = [...new Set(selection.translationIds)];
+    const chunkSize = getRequestedChunkSize(parsed.chunkSize);
     stage = 'queue-init';
     const { getEvaluationQueue, getWorkspaceAiGenerationQueue, getWorkspaceBatchTranslateQueue } = await import('@/lib/queue');
     const evaluationQueue = getEvaluationQueue();
@@ -153,7 +161,7 @@ export async function POST(request: NextRequest) {
 
     const eligibleRows = candidateRows.filter((row) => !queuedIds.has(row.id));
     const acceptedIds = eligibleRows.map((row) => row.id);
-    const chunks = chunkArray(acceptedIds, CHUNK_SIZE);
+    const chunks = chunkArray(acceptedIds, chunkSize);
     console.log('[API /workspace/batch-translate POST] Accepted ids:', acceptedIds);
     console.log('[API /workspace/batch-translate POST] Chunk count:', chunks.length);
 
@@ -185,6 +193,7 @@ export async function POST(request: NextRequest) {
         acceptedIds,
         skippedCount: uniqueIds.length - acceptedIds.length,
         chunkCount: chunks.length,
+        chunkSize,
       },
     });
   } catch (error) {

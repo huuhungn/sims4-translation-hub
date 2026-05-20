@@ -24,7 +24,6 @@ import {
 } from '@/services/workspace.service';
 
 const BULK_RESOLVE_PAGE_SIZE = 1000;
-const TRANSLATE_CHUNK_SIZE = 20;
 
 type WorkspaceBulkAiProgress = {
   stage: 'resolving_scope' | 'enqueueing_chunks' | 'completed' | 'failed' | 'stopped';
@@ -55,7 +54,7 @@ function chunkArray<T>(items: T[], chunkSize: number): T[][] {
 
 function getOperationChunkSize(data: WorkspaceBulkAiJobData): number {
   if (data.operation === 'batch_translate') {
-    return TRANSLATE_CHUNK_SIZE;
+    return Math.max(1, Math.min(50, Math.floor(data.chunkSize || env.BATCH_TRANSLATE_CHUNK_SIZE)));
   }
   return Math.max(1, Math.min(100, Math.floor(data.chunkSize || env.EVALUATION_BATCH_SIZE)));
 }

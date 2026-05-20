@@ -57,10 +57,30 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
     try {
       await assertJobNotCancelled(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
       const results = await generateBatchTranslationsWithFallback(translations, {
+        onContextRowStart: async (completed, total, translationId) => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'building_context',
+            completed,
+            total,
+            translationId,
+            message: `Building translation context ${Math.min(completed + 1, total)}/${total}`,
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
+        onContextRowComplete: async (completed, total, translationId) => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'building_context',
+            completed,
+            total,
+            translationId,
+            message: `Built translation context ${completed}/${total}`,
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
         onLlmQueueWaitStart: async () => {
           await updateBatchTranslateProgress(job, {
             stage: 'waiting_for_ollama_slot',
-            completed: 0,
+            completed: translations.length,
             total: translations.length,
             message: 'Waiting for local Ollama slot',
             elapsedMs: Date.now() - startedAtMs,
@@ -69,9 +89,39 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
         onLlmStart: async () => {
           await updateBatchTranslateProgress(job, {
             stage: 'generating_batch',
-            completed: 0,
+            completed: translations.length,
             total: translations.length,
             message: 'Generating batch translations',
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
+        onLlmHeartbeat: async (llmElapsedMs) => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'generating_batch',
+            completed: translations.length,
+            total: translations.length,
+            message: `Generating batch translations (${Math.round(llmElapsedMs / 1000)}s)`,
+            llmElapsedMs,
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
+        onFallbackRowStart: async (completed, total, translationId) => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'generating_fallback',
+            completed,
+            total,
+            translationId,
+            message: `Generating fallback translation ${Math.min(completed + 1, total)}/${total}`,
+            elapsedMs: Date.now() - startedAtMs,
+          });
+        },
+        onFallbackRowComplete: async (completed, total, translationId) => {
+          await updateBatchTranslateProgress(job, {
+            stage: 'generating_fallback',
+            completed,
+            total,
+            translationId,
+            message: `Generated fallback translation ${completed}/${total}`,
             elapsedMs: Date.now() - startedAtMs,
           });
         },

@@ -171,10 +171,46 @@ export async function runWithOllamaChatSlot<T>(
 ): Promise<T> {
   const release = await acquireOllamaChatSlot(options);
   try {
+    await unloadEmbeddingModelBeforeChat(options.label);
     await options.onAcquired?.();
     return await task();
   } finally {
     release();
+  }
+}
+
+async function unloadEmbeddingModelBeforeChat(label?: string): Promise<void> {
+  if (env.OLLAMA_UNLOAD_EMBED_BEFORE_CHAT !== '1') {
+    return;
+  }
+
+  if (!env.OLLAMA_EMBED_MODEL || env.OLLAMA_EMBED_MODEL === getEvaluationChatModelName() || env.OLLAMA_EMBED_MODEL === env.OLLAMA_CHAT_MODEL) {
+    return;
+  }
+
+  try {
+    const ollamaFetch = createOllamaFetch(env.OLLAMA_MODEL_UNLOAD_TIMEOUT_MS, { useFallbackBaseUrls: true });
+    const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: env.OLLAMA_EMBED_MODEL,
+        prompt: '',
+        stream: false,
+        keep_alive: 0,
+      }),
+    });
+
+    if (!response.ok) {
+      console.warn(
+        `[Ollama] Failed to unload embedding model before chat${label ? ` (${label})` : ''}: ${response.status} ${response.statusText}`
+      );
+    }
+  } catch (error) {
+    console.warn(
+      `[Ollama] Failed to unload embedding model before chat${label ? ` (${label})` : ''}.`,
+      error
+    );
   }
 }
 

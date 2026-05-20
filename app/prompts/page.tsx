@@ -227,6 +227,8 @@ const GLOSSARY_IMPACT_FILTERS: Array<{ value: GlossaryImpactFilter; label: strin
   { value: 'operational_timeout', label: 'Operational timeout' },
 ];
 const GLOSSARY_IMPACT_QUEUE_STORAGE_PREFIX = 'sims4.glossaryImpactReview.nextIndex';
+const GLOSSARY_IMPACT_BATCH_STORAGE_PREFIX = 'sims4.glossaryImpactReview.batchIndex';
+const GLOSSARY_IMPACT_BATCH_SIZE = 10;
 
 type GlossarySeedPreview = {
   dryRun: boolean;
@@ -1131,18 +1133,20 @@ export default function PromptsPage() {
     }
   };
 
-  const deepEvaluateSelectedGlossaryRows = async () => {
-    if (selectedGlossaryImpactRows.length === 0) {
+  const queueGlossaryImpactDeepEvaluate = async (translationIds: number[], label: string) => {
+    const uniqueTranslationIds = [...new Set(translationIds)].slice(0, 50);
+    if (uniqueTranslationIds.length === 0) {
       setMessage({ type: 'error', text: 'Select at least one glossary impact row before Deep Evaluate.' });
-      return;
+      return false;
     }
+
     setDeepEvaluatingGlossaryRows(true);
     try {
       const response = await fetch('/api/workspace/evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          translationIds: selectedGlossaryImpactRows,
+          translationIds: uniqueTranslationIds,
           autoApprove: false,
           forceApprove: false,
           evaluationMode: 'deep',
@@ -1153,17 +1157,55 @@ export default function PromptsPage() {
       const data = await response.json();
       if (!data.success) {
         setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue Deep Evaluate.' });
-        return;
+        return false;
       }
       setMessage({
         type: 'success',
-        text: `Deep Evaluate queued for ${selectedGlossaryImpactRows.length.toLocaleString()} glossary row(s). It is evaluate-only and will not approve rows.`,
+        text: `Deep Evaluate queued for ${uniqueTranslationIds.length.toLocaleString()} ${label} row(s). It is evaluate-only and will not approve rows.`,
       });
-      setSelectedGlossaryImpactRows([]);
+      return true;
     } catch {
       setMessage({ type: 'error', text: 'Failed to queue Deep Evaluate.' });
+      return false;
     } finally {
       setDeepEvaluatingGlossaryRows(false);
+    }
+  };
+
+  const deepEvaluateSelectedGlossaryRows = async () => {
+    const queued = await queueGlossaryImpactDeepEvaluate(selectedGlossaryImpactRows, 'selected glossary');
+    if (queued) {
+      setSelectedGlossaryImpactRows([]);
+    }
+  };
+
+  const deepEvaluateNextGlossaryImpactBatch = async () => {
+    if (filteredGlossaryImpactRows.length === 0) {
+      setMessage({ type: 'error', text: 'No visible glossary issue is available for the active filter.' });
+      return;
+    }
+
+    const storageKey = getGlossaryImpactBatchStorageKey(glossaryImpactFilter);
+    const rawIndex = window.sessionStorage.getItem(storageKey);
+    const previousIndex = rawIndex === null ? -1 : Number(rawIndex);
+    const startIndex = Number.isFinite(previousIndex)
+      ? (Math.floor(previousIndex) + 1) % filteredGlossaryImpactRows.length
+      : 0;
+    const batchRows = collectGlossaryImpactBatchRows(
+      filteredGlossaryImpactRows,
+      startIndex,
+      GLOSSARY_IMPACT_BATCH_SIZE
+    );
+    const queued = await queueGlossaryImpactDeepEvaluate(
+      batchRows.map((row) => row.id),
+      `${getGlossaryImpactFilterLabel(glossaryImpactFilter).toLowerCase()} batch`
+    );
+    if (queued) {
+      const lastBatchRow = batchRows.at(-1);
+      const lastIndex = lastBatchRow
+        ? filteredGlossaryImpactRows.findIndex((row) => row.id === lastBatchRow.id)
+        : startIndex;
+      window.sessionStorage.setItem(storageKey, String(Math.max(0, lastIndex)));
     }
   };
 
@@ -2197,6 +2239,16 @@ export default function PromptsPage() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => void deepEvaluateNextGlossaryImpactBatch()}
+                        disabled={deepEvaluatingGlossaryRows || filteredGlossaryImpactRows.length === 0}
+                        title={`Queue the next ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length).toLocaleString()} visible glossary row(s) from the active filter. This is evaluate-only.`}
+                        className={actionButtonClass('purple')}
+                      >
+                        {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                        Deep Evaluate next {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length)}
+                      </button>
+                      <button
+                        type="button"
                         onClick={openNextGlossaryImpactIssue}
                         disabled={filteredGlossaryImpactRows.length === 0}
                         className={actionButtonClass('cyan')}
@@ -3045,6 +3097,34 @@ function actionButtonClass(tone: ActionTone = 'neutral'): string {
 
 function getGlossaryImpactQueueStorageKey(filter: GlossaryImpactFilter): string {
   return `${GLOSSARY_IMPACT_QUEUE_STORAGE_PREFIX}:${filter}`;
+}
+
+function getGlossaryImpactBatchStorageKey(filter: GlossaryImpactFilter): string {
+  return `${GLOSSARY_IMPACT_BATCH_STORAGE_PREFIX}:${filter}`;
+}
+
+function collectGlossaryImpactBatchRows<T extends { id: number }>(
+  rows: T[],
+  startIndex: number,
+  maxRows: number
+): T[] {
+  if (rows.length === 0 || maxRows <= 0) return [];
+  const normalizedStart = ((Math.floor(startIndex) % rows.length) + rows.length) % rows.length;
+  const selected: T[] = [];
+  const seenIds = new Set<number>();
+
+  for (let offset = 0; offset < rows.length && selected.length < maxRows; offset += 1) {
+    const row = rows[(normalizedStart + offset) % rows.length];
+    if (!row || seenIds.has(row.id)) continue;
+    seenIds.add(row.id);
+    selected.push(row);
+  }
+
+  return selected;
+}
+
+function getGlossaryImpactFilterLabel(filter: GlossaryImpactFilter): string {
+  return GLOSSARY_IMPACT_FILTERS.find((item) => item.value === filter)?.label ?? 'Glossary impact';
 }
 
 function formatGlossaryEvidenceScore(evidence: GlossaryImpactEvaluationEvidence): string {

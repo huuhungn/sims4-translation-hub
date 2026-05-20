@@ -259,6 +259,48 @@ type GlossarySeedPreview = {
   }>;
 };
 
+type GlossaryImpactSeverity = 'ok' | 'needs_review' | 'approved_review';
+
+type GlossaryImpactSampleRow = {
+  id: number;
+  instanceId: string;
+  status: string;
+  pack: string;
+  severity: GlossaryImpactSeverity;
+  variant: string | null;
+  sourcePreview: string;
+  vietnamesePreview: string;
+  workspaceHref: string;
+};
+
+type GlossaryImpactTermResult = {
+  englishTerm: string;
+  canonicalVietnamese: string;
+  sourceHits: number;
+  canonicalPresent: number;
+  canonicalMissing: number;
+  approvedReview: number;
+  needsReview: number;
+  variantCounts: Record<string, number>;
+  approvedIssueRowIds: number[];
+  needsReviewRowIds: number[];
+  samples: GlossaryImpactSampleRow[];
+};
+
+type GlossaryImpactAuditResult = {
+  generatedAt: string;
+  sampleLimit: number;
+  terms: GlossaryImpactTermResult[];
+  totals: {
+    sourceHits: number;
+    canonicalPresent: number;
+    canonicalMissing: number;
+    approvedReview: number;
+    needsReview: number;
+    approvedIssueRowIds: number[];
+  };
+};
+
 type DictionaryIndexOperationalStatus = {
   latestRun: DictionaryIndexRunSummary | null;
   currentRun: DictionaryIndexRunSummary | null;
@@ -442,6 +484,10 @@ export default function PromptsPage() {
   const [runningQualityEval, setRunningQualityEval] = useState(false);
   const [seedingGlossary, setSeedingGlossary] = useState(false);
   const [glossarySeedPreview, setGlossarySeedPreview] = useState<GlossarySeedPreview | null>(null);
+  const [glossaryImpactAudit, setGlossaryImpactAudit] = useState<GlossaryImpactAuditResult | null>(null);
+  const [loadingGlossaryImpact, setLoadingGlossaryImpact] = useState(false);
+  const [selectedGlossaryImpactRows, setSelectedGlossaryImpactRows] = useState<number[]>([]);
+  const [deepEvaluatingGlossaryRows, setDeepEvaluatingGlossaryRows] = useState(false);
   const [backfillingSemantic, setBackfillingSemantic] = useState(false);
   const [stoppingRun, setStoppingRun] = useState(false);
   const [resettingDictionary, setResettingDictionary] = useState(false);
@@ -975,6 +1021,78 @@ export default function PromptsPage() {
     }
   };
 
+  const loadGlossaryImpactAudit = async () => {
+    setLoadingGlossaryImpact(true);
+    try {
+      const response = await fetch('/api/glossary/impact-audit?sampleLimit=20');
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load glossary impact audit.' });
+        return;
+      }
+      setGlossaryImpactAudit(data.data);
+      setSelectedGlossaryImpactRows([]);
+      const approvedRows = Number(data.data?.totals?.approvedReview ?? 0);
+      const needsReviewRows = Number(data.data?.totals?.needsReview ?? 0);
+      setMessage({
+        type: 'success',
+        text: `Glossary impact audit loaded: ${approvedRows.toLocaleString()} approved row(s), ${needsReviewRows.toLocaleString()} non-approved row(s) need review.`,
+      });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to load glossary impact audit.' });
+    } finally {
+      setLoadingGlossaryImpact(false);
+    }
+  };
+
+  const toggleGlossaryImpactRow = (translationId: number) => {
+    setSelectedGlossaryImpactRows((current) =>
+      current.includes(translationId)
+        ? current.filter((id) => id !== translationId)
+        : [...current, translationId]
+    );
+  };
+
+  const selectGlossaryImpactRows = (translationIds: number[]) => {
+    setSelectedGlossaryImpactRows([...new Set(translationIds)].slice(0, 50));
+  };
+
+  const deepEvaluateSelectedGlossaryRows = async () => {
+    if (selectedGlossaryImpactRows.length === 0) {
+      setMessage({ type: 'error', text: 'Select at least one glossary impact row before Deep Evaluate.' });
+      return;
+    }
+    setDeepEvaluatingGlossaryRows(true);
+    try {
+      const response = await fetch('/api/workspace/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          translationIds: selectedGlossaryImpactRows,
+          autoApprove: false,
+          forceApprove: false,
+          evaluationMode: 'deep',
+          chunkSize: 1,
+          rowTimeoutMs: 600000,
+        }),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue Deep Evaluate.' });
+        return;
+      }
+      setMessage({
+        type: 'success',
+        text: `Deep Evaluate queued for ${selectedGlossaryImpactRows.length.toLocaleString()} glossary row(s). It is evaluate-only and will not approve rows.`,
+      });
+      setSelectedGlossaryImpactRows([]);
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to queue Deep Evaluate.' });
+    } finally {
+      setDeepEvaluatingGlossaryRows(false);
+    }
+  };
+
   const backfillApprovedSemanticMemory = async () => {
     setBackfillingSemantic(true);
     try {
@@ -1381,6 +1499,16 @@ export default function PromptsPage() {
     }
     return 'This source is tracked separately so the reindex run can continue without poisoning vector data.';
   };
+  const glossaryImpactRows = glossaryImpactAudit?.terms.flatMap((term) =>
+    term.samples.map((sample) => ({ ...sample, englishTerm: term.englishTerm, canonicalVietnamese: term.canonicalVietnamese }))
+  ) ?? [];
+  const approvedGlossaryImpactRowIds = glossaryImpactRows
+    .filter((row) => row.severity === 'approved_review')
+    .map((row) => row.id);
+  const sampleGlossaryImpactRowIds = glossaryImpactAudit?.terms.flatMap((term) =>
+    term.samples.slice(0, 5).map((sample) => sample.id)
+  ) ?? [];
+  const selectedGlossaryImpactCount = selectedGlossaryImpactRows.length;
 
   return (
     <div className="p-10 max-w-6xl mx-auto space-y-8 relative z-10">
@@ -1873,6 +2001,15 @@ export default function PromptsPage() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => void loadGlossaryImpactAudit()}
+                  disabled={loadingGlossaryImpact}
+                  className={actionButtonClass('neutral')}
+                >
+                  {loadingGlossaryImpact ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  Review Glossary Impact
+                </button>
+                <button
+                  type="button"
                   onClick={backfillApprovedSemanticMemory}
                   disabled={backfillingSemantic || !semanticBackfillRecommended}
                   aria-label="Backfill approved semantic translation memory"
@@ -1925,6 +2062,101 @@ export default function PromptsPage() {
                       {glossarySeedPreview.skippedAmbiguous.map((entry) => entry.englishTerm).join(', ')}
                     </div>
                   ) : null}
+                </div>
+              ) : null}
+              {glossaryImpactAudit ? (
+                <div className="mt-4 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-xs font-semibold leading-5 text-cyan-950">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                    <div>
+                      <div className="font-black uppercase tracking-[0.14em]">Glossary Impact Review</div>
+                      <div className="mt-2 text-cyan-900">
+                        {glossaryImpactAudit.totals.approvedReview.toLocaleString()} approved row(s) and {glossaryImpactAudit.totals.needsReview.toLocaleString()} non-approved row(s) need terminology review. Deep Evaluate is evaluate-only.
+                      </div>
+                      <div className="mt-1 text-[11px] text-cyan-800">
+                        Generated {new Date(glossaryImpactAudit.generatedAt).toLocaleString()} · sample limit {glossaryImpactAudit.sampleLimit.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => selectGlossaryImpactRows(approvedGlossaryImpactRowIds)}
+                        disabled={approvedGlossaryImpactRowIds.length === 0}
+                        className={actionButtonClass('neutral')}
+                      >
+                        Select approved issues
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectGlossaryImpactRows(sampleGlossaryImpactRowIds)}
+                        disabled={sampleGlossaryImpactRowIds.length === 0}
+                        className={actionButtonClass('neutral')}
+                      >
+                        Select 20-row sample
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deepEvaluateSelectedGlossaryRows()}
+                        disabled={deepEvaluatingGlossaryRows || selectedGlossaryImpactCount === 0}
+                        className={actionButtonClass('blue')}
+                      >
+                        {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                        Deep Evaluate selected ({selectedGlossaryImpactCount})
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid gap-2 md:grid-cols-4">
+                    {glossaryImpactAudit.terms.map((term) => (
+                      <div key={term.englishTerm} className="rounded-lg border border-cyan-200 bg-white/70 px-3 py-2">
+                        <div className="font-black text-foreground">{term.englishTerm} -&gt; {term.canonicalVietnamese}</div>
+                        <div className="mt-1 text-[11px] text-cyan-800">
+                          {term.canonicalPresent.toLocaleString()} pass / {term.canonicalMissing.toLocaleString()} missing
+                        </div>
+                        <div className="mt-1 text-[11px] text-cyan-800">
+                          Approved {term.approvedReview.toLocaleString()} · review {term.needsReview.toLocaleString()}
+                        </div>
+                        <div className="mt-1 text-[11px] text-cyan-700">
+                          {Object.entries(term.variantCounts).slice(0, 3).map(([label, count]) => `${label}: ${count}`).join('; ') || 'No variants detected'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {glossaryImpactRows.length ? (
+                    <div className="mt-4 max-h-72 overflow-y-auto rounded-lg border border-cyan-200 bg-white/70">
+                      {glossaryImpactRows.map((row) => {
+                        const selected = selectedGlossaryImpactRows.includes(row.id);
+                        return (
+                          <div key={`${row.englishTerm}-${row.id}`} className="grid gap-2 border-b border-cyan-100 px-3 py-2 last:border-b-0 md:grid-cols-[auto_minmax(7rem,0.25fr)_minmax(0,1fr)_auto] md:items-start">
+                            <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.1em] text-cyan-900">
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                onChange={() => toggleGlossaryImpactRow(row.id)}
+                                className="h-4 w-4 rounded border-cyan-300 text-cyan-700"
+                              />
+                              #{row.id}
+                            </label>
+                            <div>
+                              <div className="font-black text-foreground">{row.englishTerm}</div>
+                              <div className="text-[11px] uppercase tracking-[0.1em] text-cyan-700">{row.severity}</div>
+                              <div className="text-[11px] text-cyan-700">{row.variant ?? 'missing canonical'}</div>
+                            </div>
+                            <div className="min-w-0 text-[11px] leading-5 text-cyan-950">
+                              <div className="truncate"><span className="font-black">Source:</span> {row.sourcePreview}</div>
+                              <div className="truncate"><span className="font-black">VI:</span> {row.vietnamesePreview}</div>
+                            </div>
+                            <a href={row.workspaceHref} className={actionButtonClass('blue')}>
+                              <ExternalLink className="h-4 w-4" />
+                              Workspace
+                            </a>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-lg border border-cyan-200 bg-white/70 px-3 py-2 text-cyan-800">
+                      No sampled rows need follow-up.
+                    </div>
+                  )}
                 </div>
               ) : null}
             </div>

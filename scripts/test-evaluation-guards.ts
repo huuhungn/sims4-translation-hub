@@ -81,6 +81,11 @@ async function main() {
     buildTranslationReviewAudit,
   } = await import('../lib/translation-review-audit');
   const {
+    hasSimsLotUsage,
+    termAppearsInSource,
+    targetHasCanonical,
+  } = await import('../services/glossary-impact-audit.service');
+  const {
     dedupeWorkspaceOptionsForDisplay,
     isForceApprovalEligibleCandidate,
   } = await import('../services/translation-suggestions.service');
@@ -1521,6 +1526,12 @@ async function main() {
     ],
   });
   assert.deepEqual(lotsGameplayContextPass.glossaryAudit.lockedMissing, []);
+  assert.equal(termAppearsInSource('Trait', 'Portrait reference image'), false);
+  assert.equal(termAppearsInSource('Trait', 'Trait reference label'), true);
+  assert.equal(hasSimsLotUsage('That is a lot of clutter.'), false);
+  assert.equal(hasSimsLotUsage('There are lots of rewards.'), false);
+  assert.equal(hasSimsLotUsage('No traits are assigned to this lot.'), true);
+  assert.equal(targetHasCanonical('day la dac diem tot', 'Dac Diem'), true);
   assert.match(liveEvaluationRegressionSource, /46762/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
   assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'quality-small' \| 'medium' \| 'broad' \| 'hardcase' \| 'stress'/);

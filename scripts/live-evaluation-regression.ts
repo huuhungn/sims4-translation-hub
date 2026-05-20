@@ -81,6 +81,8 @@ type OpsJobRow = {
   returnValue?: unknown;
   failedReason?: string | null;
 };
+type OpsJobStatus = 'completed' | 'failed' | 'active' | 'waiting' | 'delayed';
+const TERMINAL_JOB_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 
 type OpsJobDetail = {
   job: OpsJobRow & { returnValue?: unknown };
@@ -584,8 +586,13 @@ async function selectProfileRegressionRows(
   return selected;
 }
 
-async function listEvaluationJobs(args: Args): Promise<OpsJobRow[]> {
-  const data = await apiFetch<{ jobs: OpsJobRow[] }>(args, '/api/ops/jobs?kind=evaluation&limit=200', {
+async function listEvaluationJobs(args: Args, status?: OpsJobStatus, limit = 200): Promise<OpsJobRow[]> {
+  const params = new URLSearchParams({
+    kind: 'evaluation',
+    limit: String(Math.max(1, Math.min(200, limit))),
+  });
+  if (status) params.set('status', status);
+  const data = await apiFetch<{ jobs: OpsJobRow[] }>(args, `/api/ops/jobs?${params.toString()}`, {
     cache: 'no-store',
   });
   return data.jobs;
@@ -606,27 +613,36 @@ function createdAfter(row: OpsJobRow, sinceMs: number): boolean {
 }
 
 function isTerminal(status: string): boolean {
-  return status === 'completed' || status === 'failed';
+  return TERMINAL_JOB_STATUSES.has(status as OpsJobStatus);
 }
 
-async function waitForRegressionJobs(args: Args, queuedAtMs: number): Promise<OpsJobRow[]> {
+function uniqueJobs(jobs: OpsJobRow[]): OpsJobRow[] {
+  const byId = new Map<string, OpsJobRow>();
+  for (const job of jobs) byId.set(job.id, job);
+  return [...byId.values()];
+}
+
+async function waitForRegressionJobs(args: Args, queuedAtMs: number, expectedJobCount: number): Promise<OpsJobRow[]> {
   const targetIds = new Set(args.ids);
   const effectiveTimeoutMs = getEffectivePollTimeoutMs(args);
   const deadline = Date.now() + effectiveTimeoutMs;
   let latest: OpsJobRow[] = [];
+  const statusesToPoll: OpsJobStatus[] = ['completed', 'failed', 'active', 'waiting', 'delayed'];
+  const listLimit = Math.min(200, Math.max(expectedJobCount + 20, 50));
 
   while (Date.now() < deadline) {
-    latest = (await listEvaluationJobs(args))
+    const statusRows = await Promise.all(statusesToPoll.map((status) => listEvaluationJobs(args, status, listLimit)));
+    latest = uniqueJobs(statusRows.flat())
       .filter((job) => idsOverlap(job, targetIds) && createdAfter(job, queuedAtMs))
       .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
 
     const covered = new Set(latest.flatMap((job) => job.translationIds ?? []).filter((id) => targetIds.has(id)));
     const allTargetsCovered = args.ids.every((id) => covered.has(id));
-    const allTerminal = latest.length > 0 && latest.every((job) => isTerminal(job.status));
+    const allTerminal = latest.length >= expectedJobCount && latest.every((job) => isTerminal(job.status));
     if (allTargetsCovered && allTerminal) return latest;
 
-    const statuses = latest.map((job) => `${job.id}:${job.status}`).join(', ') || 'none found yet';
-    console.log(`[wait] evaluation jobs: ${statuses}`);
+    const statusSummary = latest.map((job) => `${job.id}:${job.status}`).join(', ') || 'none found yet';
+    console.log(`[wait] evaluation jobs: ${statusSummary}`);
     await new Promise((resolve) => setTimeout(resolve, Math.max(1000, args.intervalMs)));
   }
 
@@ -831,7 +847,7 @@ async function main() {
     console.log(`Poll timeout extended to ${effectivePollTimeoutMs}ms for quality-mode sequential row budgets.`);
   }
 
-  const jobs = await waitForRegressionJobs(args, queuedAtMs);
+  const jobs = await waitForRegressionJobs(args, queuedAtMs, queued.chunkCount);
   const details = await Promise.all(jobs.map((job) => getJobDetail(args, job.id)));
   for (const detail of details) {
     console.log(`\nJob ${detail.job.id} status=${detail.job.status} durationMs=${detail.job.durationMs ?? 'unknown'}`);

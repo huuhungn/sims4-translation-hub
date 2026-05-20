@@ -56,6 +56,7 @@ export interface CandidateEvaluationRubric {
 export interface CandidateScore {
   id: string;
   text: string;
+  scoreStatus?: 'scored' | 'not_scored';
   score: number;
   scorePercent?: number | null;
   absoluteScore?: number | null;

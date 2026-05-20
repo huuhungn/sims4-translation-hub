@@ -9,6 +9,10 @@ async function main() {
     classifyApprovedQualityRow,
     parseSweepArgs,
   } = await import('./ops/approved-quality-sweep');
+  const {
+    isFallbackScoreNeedingReevaluation,
+    parseReevaluateFallbackArgs,
+  } = await import('./ops/reevaluate-fallback-scores');
 
   const freshness = {
     evaluationVersion: 'sims4-eval-v3.0',
@@ -166,12 +170,68 @@ async function main() {
   assert.equal(parsedRepair.repairLimit, 5);
   assert.equal(parsedRepair.chunkSize, 2);
 
+  assert.equal(isFallbackScoreNeedingReevaluation({
+    id: 'SUG-1',
+    text: 'Xin chÃ o',
+    score: 1,
+    scorePercent: 1,
+    absoluteScore: 1,
+    rank: 1,
+    reasoning: 'fallback',
+    llmFallbackReason: 'Unable to parse workspace option batch evaluation output.',
+  }), true);
+  assert.equal(isFallbackScoreNeedingReevaluation({
+    id: 'SUG-2',
+    text: 'Xin chÃ o',
+    score: 1,
+    scoreStatus: 'not_scored',
+    rank: 1,
+    reasoning: 'fallback',
+    qualityFallbackReason: 'retry needed',
+  }), false);
+  assert.equal(isFallbackScoreNeedingReevaluation({
+    id: 'SUG-3',
+    text: 'English copy',
+    score: 1,
+    scorePercent: 1,
+    absoluteScore: 1,
+    rank: 1,
+    reasoning: 'real hard blocker',
+    riskFlags: ['english_dominant'],
+  }), false);
+  const parsedFallbackDryRun = parseReevaluateFallbackArgs([]);
+  assert.equal(parsedFallbackDryRun.dryRun, true);
+  assert.equal(parsedFallbackDryRun.queue, false);
+  assert.equal(parsedFallbackDryRun.chunkSize, 1);
+  const parsedFallbackQueue = parseReevaluateFallbackArgs(['--queue', '--poll', '--mark-not-scored', '--limit', '96', '--chunk-size', '2', '--row-timeout-ms', '180000']);
+  assert.equal(parsedFallbackQueue.dryRun, false);
+  assert.equal(parsedFallbackQueue.queue, true);
+  assert.equal(parsedFallbackQueue.poll, true);
+  assert.equal(parsedFallbackQueue.markNotScored, true);
+  assert.equal(parsedFallbackQueue.limit, 96);
+  assert.equal(parsedFallbackQueue.chunkSize, 2);
+  assert.equal(parsedFallbackQueue.rowTimeoutMs, 180000);
+
   const source = readFileSync('scripts/ops/approved-quality-sweep.ts', 'utf8');
+  const fallbackSource = readFileSync('scripts/ops/reevaluate-fallback-scores.ts', 'utf8');
+  assert.match(source, /function runEvaluationRepairPass/);
+  assert.match(source, /const firstPass = await runEvaluationRepairPass/);
+  assert.match(source, /const generationTargetIds = targetIds\.filter\(\(id\) => !approvedIds\.has\(id\)\)/);
   assert.match(source, /\/api\/workspace\/batch-translate/);
   assert.match(source, /\/api\/workspace\/evaluate/);
   assert.match(source, /autoApprove: true/);
   assert.match(source, /forceApprove: true/);
+  assert.match(source, /evaluationMode: 'quality'/);
+  assert.match(source, /Repair Details/);
   assert.doesNotMatch(source, /\.update\(translations\)/);
+  assert.match(fallbackSource, /\/api\/workspace\/evaluate/);
+  assert.match(fallbackSource, /autoApprove: false/);
+  assert.match(fallbackSource, /forceApprove: false/);
+  assert.match(fallbackSource, /evaluationMode: 'quality'/);
+  assert.match(fallbackSource, /scoreStatus === 'not_scored'/);
+  assert.match(fallbackSource, /markLegacyFallbackScoresNotScored/);
+  assert.match(fallbackSource, /statusRows/);
+  assert.match(fallbackSource, /'completed', 'failed', 'active', 'waiting', 'delayed'/);
 
   console.log('approved quality sweep tests passed.');
 }

@@ -6,7 +6,10 @@ export const dynamic = 'force-dynamic';
 
 const syncSchema = z.object({
   dryRun: z.boolean().optional(),
+  previewOnly: z.boolean().optional(),
   includeSteam: z.boolean().optional(),
+  includeEaStore: z.boolean().optional(),
+  includeModdersReference: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {

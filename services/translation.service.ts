@@ -579,12 +579,18 @@ function rankCandidateScores(scores: CandidateScore[]): CandidateScore[] {
   return [...scores]
     .sort((left, right) => {
       const leftScore =
+        left.scoreStatus === 'not_scored'
+          ? -1
+          :
         typeof left.absoluteScore === 'number'
           ? left.absoluteScore
           : typeof left.scorePercent === 'number'
             ? left.scorePercent
             : left.score * 10;
       const rightScore =
+        right.scoreStatus === 'not_scored'
+          ? -1
+          :
         typeof right.absoluteScore === 'number'
           ? right.absoluteScore
           : typeof right.scorePercent === 'number'

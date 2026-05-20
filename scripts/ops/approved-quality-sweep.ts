@@ -79,9 +79,21 @@ type SweepSummary = {
   failedCount: number;
   topReasons: Array<{ reason: string; count: number }>;
   examples: ApprovedQualityFinding[];
+  repairDetails: ApprovedSweepRepairDetail[];
   reportPath: string | null;
   startedAt: string;
   finishedAt: string;
+};
+
+export type ApprovedQualityAuditResult = {
+  auditedCount: number;
+  passedCount: number;
+  flaggedCount: number;
+  severeCount: number;
+  warningCount: number;
+  topReasons: Array<{ reason: string; count: number }>;
+  findings: ApprovedQualityFinding[];
+  generatedAt: string;
 };
 
 type BatchTranslateQueueResponse = {
@@ -97,6 +109,33 @@ type EvaluationQueueResponse = {
   queuedCount: number;
   skippedCount: number;
   chunkCount: number;
+};
+
+type EvaluationApprovalStatus = 'approved' | 'blocked' | 'skipped';
+
+type EvaluationApprovalResult = {
+  translationId: number;
+  approvalStatus: EvaluationApprovalStatus;
+  recommendedOptionKey?: string | null;
+  autoApprovedOptionKey?: string | null;
+  blockedReason?: string | null;
+};
+
+type EvaluationRepairPassResult = {
+  queuedCount: number;
+  jobIds: Array<string | number>;
+  failedCount: number;
+  approvedIds: number[];
+  blockedOrSkippedIds: number[];
+  missingResultIds: number[];
+  results: EvaluationApprovalResult[];
+};
+
+type ApprovedSweepRepairDetail = {
+  translationId: number;
+  stage: 'eval_existing' | 'generate_then_eval';
+  status: 'reapproved' | 'manual_review' | 'failed';
+  reason: string | null;
 };
 
 const DEFAULT_REPAIR_LIMIT = 200;
@@ -409,11 +448,25 @@ async function waitForJobs(input: {
   throw new Error(`Timed out waiting for ${input.kind} jobs. Last seen: ${latest.map((job) => `${job.id}:${job.status}`).join(', ') || 'none'}`);
 }
 
-function readApprovalResults(value: unknown): Array<Record<string, unknown>> {
+function readApprovalResults(value: unknown): EvaluationApprovalResult[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [];
   const raw = (value as { approvalResults?: unknown }).approvalResults;
   return Array.isArray(raw)
-    ? raw.filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object' && !Array.isArray(item)))
+    ? raw.flatMap((item): EvaluationApprovalResult[] => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+        const record = item as Record<string, unknown>;
+        const translationId = Number(record.translationId);
+        const approvalStatus = record.approvalStatus;
+        if (!Number.isInteger(translationId) || translationId <= 0) return [];
+        if (approvalStatus !== 'approved' && approvalStatus !== 'blocked' && approvalStatus !== 'skipped') return [];
+        return [{
+          translationId,
+          approvalStatus,
+          recommendedOptionKey: typeof record.recommendedOptionKey === 'string' ? record.recommendedOptionKey : null,
+          autoApprovedOptionKey: typeof record.autoApprovedOptionKey === 'string' ? record.autoApprovedOptionKey : null,
+          blockedReason: typeof record.blockedReason === 'string' ? record.blockedReason : null,
+        }];
+      })
     : [];
 }
 
@@ -422,6 +475,7 @@ async function runRepair(args: SweepArgs, findings: ApprovedQualityFinding[]): P
   reapprovedCount: number;
   manualReviewCount: number;
   failedCount: number;
+  repairDetails: ApprovedSweepRepairDetail[];
 }> {
   const targetIds = findings
     .filter((finding) => finding.needsRepair)
@@ -434,61 +488,162 @@ async function runRepair(args: SweepArgs, findings: ApprovedQualityFinding[]): P
       reapprovedCount: 0,
       manualReviewCount: findings.filter((finding) => finding.needsRepair).length,
       failedCount: 0,
+      repairDetails: [],
     };
   }
 
   const timeoutMs = args.maxRuntimeMinutes * 60_000;
-  const translateQueuedAt = Date.now();
-  const translateResponse = await apiPost<BatchTranslateQueueResponse>(args, '/api/workspace/batch-translate', { translationIds: targetIds });
-  await waitForJobs({
-    kind: 'batch_translate',
-    targetIds: translateResponse.acceptedIds,
-    queuedAtMs: translateQueuedAt,
-    timeoutMs,
-    intervalMs: 5000,
-    expectedJobCount: translateResponse.chunkCount,
-  });
-
-  const evalQueuedAt = Date.now();
-  const evalResponse = await apiPost<EvaluationQueueResponse>(args, '/api/workspace/evaluate', {
-    translationIds: targetIds,
-    autoApprove: true,
-    forceApprove: true,
-    chunkSize: args.chunkSize,
-    rowTimeoutMs: args.rowTimeoutMs,
-  });
-  const evalJobs = await waitForJobs({
-    kind: 'evaluation',
+  const repairDetails: ApprovedSweepRepairDetail[] = [];
+  const firstPass = await runEvaluationRepairPass({
+    args,
     targetIds,
-    queuedAtMs: evalQueuedAt,
     timeoutMs,
-    intervalMs: 5000,
-    expectedJobCount: evalResponse.chunkCount,
-    requireFullCoverage: evalResponse.queuedCount === targetIds.length,
   });
+  const approvedIds = new Set(firstPass.approvedIds);
+  let failedCount = firstPass.failedCount;
 
-  let reapprovedCount = 0;
-  let manualReviewCount = 0;
-  const failedCount = evalJobs.filter((job) => job.status === 'failed').length;
-
-  for (const job of evalJobs) {
-    if (job.status === 'failed') continue;
-    const detail = await getOpsJobDetail(job.id);
-    const results = [
-      ...readApprovalResults(detail.job.progress),
-      ...readApprovalResults(detail.job.returnValue),
-    ];
-    for (const result of results) {
-      if (result.approvalStatus === 'approved') reapprovedCount += 1;
-      if (result.approvalStatus === 'blocked' || result.approvalStatus === 'skipped') manualReviewCount += 1;
+  for (const result of firstPass.results) {
+    if (result.approvalStatus === 'approved') {
+      repairDetails.push({
+        translationId: result.translationId,
+        stage: 'eval_existing',
+        status: 'reapproved',
+        reason: result.autoApprovedOptionKey ?? result.recommendedOptionKey ?? null,
+      });
     }
   }
+
+  const generationTargetIds = targetIds.filter((id) => !approvedIds.has(id));
+
+  if (generationTargetIds.length > 0) {
+    const translateQueuedAt = Date.now();
+    const translateResponse = await apiPost<BatchTranslateQueueResponse>(args, '/api/workspace/batch-translate', { translationIds: generationTargetIds });
+    await waitForJobs({
+      kind: 'batch_translate',
+      targetIds: translateResponse.acceptedIds,
+      queuedAtMs: translateQueuedAt,
+      timeoutMs,
+      intervalMs: 5000,
+      expectedJobCount: translateResponse.chunkCount,
+      requireFullCoverage: translateResponse.acceptedIds.length === generationTargetIds.length,
+    });
+
+    const secondPass = await runEvaluationRepairPass({
+      args,
+      targetIds: generationTargetIds,
+      timeoutMs,
+    });
+    failedCount += secondPass.failedCount;
+    for (const id of secondPass.approvedIds) {
+      approvedIds.add(id);
+    }
+    for (const result of secondPass.results) {
+      repairDetails.push({
+        translationId: result.translationId,
+        stage: 'generate_then_eval',
+        status: result.approvalStatus === 'approved' ? 'reapproved' : 'manual_review',
+        reason: result.approvalStatus === 'approved'
+          ? result.autoApprovedOptionKey ?? result.recommendedOptionKey ?? null
+          : result.blockedReason ?? 'Evaluation did not approve a deterministic-safe replacement.',
+      });
+    }
+    for (const id of secondPass.missingResultIds) {
+      repairDetails.push({
+        translationId: id,
+        stage: 'generate_then_eval',
+        status: 'manual_review',
+        reason: 'No terminal evaluation result was reported after generation.',
+      });
+    }
+  }
+
+  for (const id of generationTargetIds) {
+    if (repairDetails.some((detail) => detail.translationId === id)) continue;
+    repairDetails.push({
+      translationId: id,
+      stage: 'generate_then_eval',
+      status: 'manual_review',
+      reason: 'No safe replacement was approved.',
+    });
+  }
+
+  const reapprovedCount = approvedIds.size;
+  const manualReviewCount = targetIds.filter((id) => !approvedIds.has(id)).length;
 
   return {
     repairQueuedCount: targetIds.length,
     reapprovedCount,
     manualReviewCount,
     failedCount,
+    repairDetails,
+  };
+}
+
+async function runEvaluationRepairPass(input: {
+  args: SweepArgs;
+  targetIds: number[];
+  timeoutMs: number;
+}): Promise<EvaluationRepairPassResult> {
+  if (input.targetIds.length === 0) {
+    return {
+      queuedCount: 0,
+      jobIds: [],
+      failedCount: 0,
+      approvedIds: [],
+      blockedOrSkippedIds: [],
+      missingResultIds: [],
+      results: [],
+    };
+  }
+
+  const evalQueuedAt = Date.now();
+  const evalResponse = await apiPost<EvaluationQueueResponse>(input.args, '/api/workspace/evaluate', {
+    translationIds: input.targetIds,
+    autoApprove: true,
+    forceApprove: true,
+    chunkSize: input.args.chunkSize,
+    rowTimeoutMs: input.args.rowTimeoutMs,
+    evaluationMode: 'quality',
+  });
+  const evalJobs = await waitForJobs({
+    kind: 'evaluation',
+    targetIds: input.targetIds,
+    queuedAtMs: evalQueuedAt,
+    timeoutMs: input.timeoutMs,
+    intervalMs: 5000,
+    expectedJobCount: evalResponse.chunkCount,
+    requireFullCoverage: evalResponse.queuedCount === input.targetIds.length,
+  });
+
+  const failedCount = evalJobs.filter((job) => job.status === 'failed').length;
+  const results: EvaluationApprovalResult[] = [];
+
+  for (const job of evalJobs) {
+    if (job.status === 'failed') continue;
+    const detail = await getOpsJobDetail(job.id);
+    results.push(
+      ...readApprovalResults(detail.job.progress),
+      ...readApprovalResults(detail.job.returnValue),
+    );
+  }
+
+  const resultIds = new Set(results.map((result) => result.translationId));
+  const approvedIds = [...new Set(results
+    .filter((result) => result.approvalStatus === 'approved')
+    .map((result) => result.translationId))];
+  const blockedOrSkippedIds = [...new Set(results
+    .filter((result) => result.approvalStatus === 'blocked' || result.approvalStatus === 'skipped')
+    .map((result) => result.translationId))];
+  const missingResultIds = input.targetIds.filter((id) => !resultIds.has(id));
+
+  return {
+    queuedCount: evalResponse.queuedCount,
+    jobIds: evalJobs.map((job) => job.id),
+    failedCount,
+    approvedIds,
+    blockedOrSkippedIds,
+    missingResultIds,
+    results,
   };
 }
 
@@ -518,6 +673,15 @@ function buildMarkdownReport(summary: SweepSummary): string {
       ? summary.topReasons.map((item) => `- ${item.reason}: ${item.count}`)
       : ['- none']),
     '',
+    '## Repair Details',
+    '',
+    ...(summary.repairDetails.length
+      ? summary.repairDetails.slice(0, 100).map((detail) =>
+          `- #${detail.translationId}: ${detail.status} via ${detail.stage}${detail.reason ? ` - ${detail.reason}` : ''}`
+        )
+      : ['- none']),
+    summary.repairDetails.length > 100 ? `- ... ${summary.repairDetails.length - 100} more` : '',
+    '',
     '## Examples',
     '',
     ...(summary.examples.length
@@ -544,18 +708,11 @@ async function writeReport(summary: SweepSummary, requestedPath: string | null):
 export async function runApprovedQualitySweep(args: SweepArgs): Promise<SweepSummary> {
   loadLocalEnvFile();
   const startedAt = new Date().toISOString();
-  const [rows, freshness] = await Promise.all([
-    listApprovedRows(args.limit),
-    buildFreshnessContext(),
-  ]);
-  const glossaryByProject = await loadGlossaryEntries(rows.map((row) => row.projectId));
-  const findings = rows.map((row) =>
-    classifyApprovedQualityRow({
-      row,
-      glossaryEntries: row.projectId ? glossaryByProject.get(row.projectId) ?? [] : [],
-      freshness,
-    })
-  );
+  const audit = await buildApprovedQualityAudit({
+    limit: args.limit,
+    includePasses: true,
+  });
+  const findings = audit.findings;
   const flagged = findings.filter((finding) => finding.severity !== 'pass');
   const severe = findings.filter((finding) => finding.severity === 'severe');
   const warningOnly = findings.filter((finding) => finding.severity === 'warning');
@@ -573,14 +730,49 @@ export async function runApprovedQualitySweep(args: SweepArgs): Promise<SweepSum
     reapprovedCount: repair.reapprovedCount,
     manualReviewCount: repair.manualReviewCount,
     failedCount: repair.failedCount,
-    topReasons: buildReasonCounts(flagged),
+    topReasons: audit.topReasons,
     examples: [...severe, ...warningOnly].slice(0, 20),
+    repairDetails: repair.repairDetails,
     reportPath: null,
     startedAt,
     finishedAt,
   };
   const reportPath = await writeReport(summary, args.reportPath);
   return { ...summary, reportPath };
+}
+
+export async function buildApprovedQualityAudit(options: {
+  limit?: number | null;
+  includePasses?: boolean;
+  maxFindings?: number;
+} = {}): Promise<ApprovedQualityAuditResult> {
+  loadLocalEnvFile();
+  const [rows, freshness] = await Promise.all([
+    listApprovedRows(options.limit ?? null),
+    buildFreshnessContext(),
+  ]);
+  const glossaryByProject = await loadGlossaryEntries(rows.map((row) => row.projectId));
+  const allFindings = rows.map((row) =>
+    classifyApprovedQualityRow({
+      row,
+      glossaryEntries: row.projectId ? glossaryByProject.get(row.projectId) ?? [] : [],
+      freshness,
+    })
+  );
+  const flagged = allFindings.filter((finding) => finding.severity !== 'pass');
+  const returnedFindings = options.includePasses ? allFindings : flagged;
+  const maxFindings = options.maxFindings ?? returnedFindings.length;
+
+  return {
+    auditedCount: allFindings.length,
+    passedCount: allFindings.length - flagged.length,
+    flaggedCount: flagged.length,
+    severeCount: allFindings.filter((finding) => finding.severity === 'severe').length,
+    warningCount: allFindings.filter((finding) => finding.severity === 'warning').length,
+    topReasons: buildReasonCounts(flagged),
+    findings: returnedFindings.slice(0, maxFindings),
+    generatedAt: new Date().toISOString(),
+  };
 }
 
 async function main() {

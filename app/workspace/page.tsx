@@ -263,6 +263,38 @@ type WorkspaceEvaluateResponse = {
   error?: { message?: string };
 };
 
+type ApprovedQualityFinding = {
+  translationId: number;
+  severity: 'pass' | 'warning' | 'severe';
+  reasons: string[];
+  severeReasons: string[];
+  warningReasons: string[];
+  sourcePreview: string;
+  approvedPreview: string;
+  languageStatus: string;
+  formatStatus: string;
+  riskFlags: string[];
+  lockedMissing: string[];
+  autoApproveBlockedReason: string | null;
+  staleCandidateScore: boolean;
+  needsRepair: boolean;
+};
+
+type ApprovedQualityAuditResponse = {
+  success: boolean;
+  data?: {
+    auditedCount: number;
+    passedCount: number;
+    flaggedCount: number;
+    severeCount: number;
+    warningCount: number;
+    topReasons: Array<{ reason: string; count: number }>;
+    findings: ApprovedQualityFinding[];
+    generatedAt: string;
+  };
+  error?: { message?: string };
+};
+
 type WorkspaceBatchTranslateResponse = {
   success: boolean;
   data?: {
@@ -347,6 +379,9 @@ type WorkspaceSuggestion = {
   version?: number | null;
   editedBy?: string | null;
   editSource?: string | null;
+  scoreStatus?: CandidateScore['scoreStatus'];
+  isNotScored?: boolean;
+  notScoredReason?: string | null;
   score?: number | null;
   scorePercent?: number | null;
   absoluteScore?: number | null;
@@ -382,6 +417,7 @@ type WorkspaceSuggestion = {
   llmEvalMs?: number;
   retryMs?: number;
   evaluationMode?: CandidateScore['evaluationMode'];
+  llmFallbackReason?: string | null;
   qualityFallbackReason?: string | null;
   evaluationState?: 'queued' | 'evaluating' | 'failed' | 'completed';
   evaluationError?: string | null;
@@ -572,19 +608,6 @@ const sourceFilterOptions: WorkspaceSourceFilter[] = [
   'target_candidate_added',
   'target_new',
 ];
-const workspaceFilterPresets: Array<{
-  id: string;
-  label: string;
-  status: WorkspaceFilter;
-  source: WorkspaceSourceFilter;
-  aiScore: WorkspaceAiScoreFilter;
-  content: WorkspaceContentFilter;
-}> = [
-  { id: 'needs-review', label: 'Needs Review', status: 'needs_review', source: 'all', aiScore: 'all', content: 'all' },
-  { id: 'source-changed', label: 'Source Changed', status: 'all', source: 'changed', aiScore: 'all', content: 'all' },
-  { id: 'missing', label: 'Missing', status: 'all', source: 'missing', aiScore: 'all', content: 'all' },
-  { id: 'pending-best', label: 'Pending Best', status: 'needs_review', source: 'all', aiScore: 'high_confidence', content: 'has_content' },
-];
 const EDIT_HISTORY_LIMIT = 500;
 const RECOMMENDED_SCORE_PERCENT = 95;
 const WORKSPACE_LIST_INCREASE_VIEWPORT_BY = { top: 600, bottom: 1200 };
@@ -628,8 +651,9 @@ function getPaginationWindow(page: number, totalPages: number): number[] {
 }
 
 function getSuggestionScorePercent(
-  suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent' | 'absoluteScore'>
+  suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent' | 'absoluteScore' | 'scoreStatus' | 'isNotScored' | 'llmFallbackReason' | 'qualityFallbackReason'>
 ): number | null {
+  if (isSuggestionNotScored(suggestion)) return null;
   if (typeof suggestion.absoluteScore === 'number' && Number.isFinite(suggestion.absoluteScore)) {
     return Math.max(0, Math.min(100, suggestion.absoluteScore));
   }
@@ -640,6 +664,26 @@ function getSuggestionScorePercent(
     return Math.max(0, Math.min(100, suggestion.score <= 10 ? suggestion.score * 10 : suggestion.score));
   }
   return null;
+}
+
+function isSuggestionNotScored(
+  suggestion: Pick<WorkspaceSuggestion, 'score' | 'scorePercent' | 'absoluteScore' | 'scoreStatus' | 'isNotScored' | 'llmFallbackReason' | 'qualityFallbackReason'>
+): boolean {
+  if (suggestion.isNotScored || suggestion.scoreStatus === 'not_scored') return true;
+  const rawScore =
+    typeof suggestion.absoluteScore === 'number'
+      ? suggestion.absoluteScore
+      : typeof suggestion.scorePercent === 'number'
+        ? suggestion.scorePercent
+        : typeof suggestion.score === 'number'
+          ? suggestion.score <= 10 ? suggestion.score * 10 : suggestion.score
+          : null;
+  return Boolean(suggestion.llmFallbackReason || suggestion.qualityFallbackReason) && rawScore !== null && rawScore <= 1;
+}
+
+function getSuggestionNotScoredReason(suggestion: WorkspaceSuggestion): string | null {
+  if (!isSuggestionNotScored(suggestion)) return null;
+  return suggestion.notScoredReason ?? suggestion.qualityFallbackReason ?? suggestion.llmFallbackReason ?? 'The evaluator did not return a usable score.';
 }
 
 function getSuggestionScoreBadgeClass(scorePercent: number | null): string {
@@ -683,12 +727,16 @@ function hasBlockingEvaluationRisk(suggestion: WorkspaceSuggestion): boolean {
 
 function isSafeRecommendedWorkspaceOption(suggestion: WorkspaceSuggestion): boolean {
   if (suggestion.status === 'processing' || suggestion.status === 'failed') return false;
+  if (isSuggestionNotScored(suggestion)) return false;
   if (suggestion.isScoreStale) return false;
   if (hasBlockingEvaluationRisk(suggestion)) return false;
   return suggestion.autoApproveEligible === true || suggestion.isRecommended === true;
 }
 
 function getSuggestionScoreTitle(suggestion: WorkspaceSuggestion): string {
+  if (isSuggestionNotScored(suggestion)) {
+    return `Not scored: ${getSuggestionNotScoredReason(suggestion) ?? 'retry evaluation before review.'}`;
+  }
   const rubric = suggestion.rubric;
   const parts = [
     suggestion.scoreReasoning,
@@ -856,6 +904,8 @@ function renderReviewAuditPanel(audit: TranslationReviewAudit | null, title: str
 
 function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qualityWarnings: string[]; operationalWarnings: string[] }) {
   const scorePercent = getSuggestionScorePercent(suggestion);
+  const isNotScored = isSuggestionNotScored(suggestion);
+  const notScoredReason = getSuggestionNotScoredReason(suggestion);
   const hardBlockers = getSuggestionHardBlockers(suggestion);
   const timingItems = [
     suggestion.contextBuildMs !== undefined ? `Context ${formatScoreTraceMs(suggestion.contextBuildMs)}` : null,
@@ -864,6 +914,7 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
     suggestion.retryMs !== undefined ? `Retry ${formatScoreTraceMs(suggestion.retryMs)}` : null,
   ].filter((item): item is string => Boolean(item));
   const hasScoreMetadata =
+    isNotScored ||
     scorePercent !== null ||
     suggestion.qualityVerdict ||
     suggestion.autoApproveEligible !== undefined ||
@@ -886,12 +937,17 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
   return (
     <details className="mt-3 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
       <summary className="cursor-pointer select-none font-black uppercase tracking-[0.14em] text-foreground">
-        Why this score?
+        {isNotScored ? 'Why not scored?' : 'Why this score?'}
       </summary>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border border-border bg-background px-3 py-2">
           <div className="font-black uppercase tracking-[0.14em] text-foreground">Verdict</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {isNotScored ? (
+              <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 font-black text-slate-700">
+                Not scored
+              </span>
+            ) : null}
             {scorePercent !== null ? (
               <span className={cn('rounded-full border px-2 py-0.5 font-black', getSuggestionScoreBadgeClass(scorePercent))}>
                 {Math.round(scorePercent)}/100
@@ -913,6 +969,9 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
               </span>
             ) : null}
           </div>
+          {isNotScored && notScoredReason ? (
+            <div className="mt-2 text-amber-800">Retry needed: {notScoredReason}</div>
+          ) : null}
           {suggestion.scoreReasoning ? (
             <div className="mt-2 text-foreground/80">{suggestion.scoreReasoning}</div>
           ) : null}
@@ -1757,8 +1816,26 @@ function WorkspacePageContent() {
     isEmptyModScope,
     scopeKey,
   } = useWorkspaceScope();
+  const workspacePackFilter = useMemo(() => {
+    if (workspaceKind !== 'vanilla') return undefined;
+    const selected = [...new Set(selectedPackKeys.map((pack) => pack.trim()).filter(Boolean))];
+    if (selected.length === 0) return [];
+    const available = [...new Set(fileOptions.map((option) => option.sourceScopeKey).filter(Boolean))];
+    const allAvailableSelected =
+      available.length > 0 &&
+      selected.length >= available.length &&
+      available.every((pack) => selected.includes(pack));
+
+    return allAvailableSelected ? undefined : selected;
+  }, [fileOptions, selectedPackKeys, workspaceKind]);
+  const hasActiveWorkspaceFilter =
+    statusFilter !== 'all' ||
+    sourceFilter !== 'all' ||
+    aiScoreFilter !== 'all' ||
+    contentFilter !== 'all' ||
+    deferredSearchQuery.trim().length > 0;
   const shouldDeferWorkspaceCounts =
-    workspaceKind === 'vanilla' || openingWorkspaceFocus || focusedExternalItem !== null;
+    (workspaceKind === 'vanilla' && !hasActiveWorkspaceFilter) || openingWorkspaceFocus || focusedExternalItem !== null;
   const {
     items,
     setItems,
@@ -1767,6 +1844,8 @@ function WorkspacePageContent() {
     page: workspacePage,
     pageSize: workspacePageSize,
     totalPages: workspaceTotalPages,
+    countsExact,
+    countsPending,
     emptyReason,
     resolvedScope,
     listLoading,
@@ -1785,7 +1864,7 @@ function WorkspacePageContent() {
   } = useWorkspaceList({
     projectId: selectedProjectId,
     fileId: selectedFileId,
-    packs: workspaceKind === 'vanilla' ? selectedPackKeys : undefined,
+    packs: workspacePackFilter,
     status: statusFilter,
     sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
     aiScore: aiScoreFilter,
@@ -2053,6 +2132,11 @@ function WorkspacePageContent() {
   const [bulkBatchTranslating, setBulkBatchTranslating] = useState(false);
   const [bulkUnapproving, setBulkUnapproving] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [approvedAuditLoading, setApprovedAuditLoading] = useState(false);
+  const [approvedAuditEvaluating, setApprovedAuditEvaluating] = useState(false);
+  const [approvedAudit, setApprovedAudit] = useState<ApprovedQualityAuditResponse['data'] | null>(null);
+  const [approvedAuditError, setApprovedAuditError] = useState<string | null>(null);
+  const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
   const [approvingSuggestionId, setApprovingSuggestionId] = useState<number | null>(null);
   const [deletingSuggestionId, setDeletingSuggestionId] = useState<number | null>(null);
@@ -2090,6 +2174,7 @@ function WorkspacePageContent() {
   const selectedIdRef = useRef<string | null>(null);
   const focusRequestKeyRef = useRef<string | null>(null);
   const focusScopeResetKeyRef = useRef<string | null>(null);
+  const skipNextFocusScopeResetRef = useRef(false);
   const detailRef = useRef<WorkspaceDetail | null>(null);
   const handledQueueCompletionRef = useRef<Set<string>>(new Set());
   const detailQueueLifecycleRef = useRef<QueueCompletionTask | null>(null);
@@ -2204,6 +2289,7 @@ function WorkspacePageContent() {
         setSelectedId(payload.data.rowId);
         setHighlightedExternalRowId(payload.data.rowId);
         setSuccessMessage(`Opened ${payload.data.item.instanceId} from AI Tasks.`);
+        skipNextFocusScopeResetRef.current = true;
         router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, payload.data.item), { scroll: false });
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
@@ -2521,8 +2607,55 @@ function WorkspacePageContent() {
     [detail]
   );
   const selectedCount = allWorkspaceSelected ? totalItems : selectedIds.length;
+  const approvedWarningIds = useMemo(
+    () =>
+      approvedAudit?.findings
+        .filter((finding) => finding.severity === 'warning')
+        .map((finding) => finding.translationId) ?? [],
+    [approvedAudit]
+  );
+  const approvedWarningQueueProgress = useMemo(() => {
+    const progress = {
+      total: approvedWarningIds.length,
+      completed: 0,
+      running: 0,
+      queued: 0,
+      failed: 0,
+      known: 0,
+    };
+
+    for (const translationId of approvedWarningIds) {
+      const item = queueItemsByTranslationId.get(translationId);
+      if (!item || item.taskKind !== 'evaluation') continue;
+      progress.known += 1;
+      if (item.state === 'completed') progress.completed += 1;
+      if (item.state === 'generating') progress.running += 1;
+      if (item.state === 'queued') progress.queued += 1;
+      if (item.state === 'failed') progress.failed += 1;
+    }
+
+    return progress;
+  }, [approvedWarningIds, queueItemsByTranslationId]);
+  const approvedWarningProgressText =
+    approvedWarningQueueProgress.total > 0 && approvedWarningQueueProgress.known > 0
+      ? `Rescore: ${approvedWarningQueueProgress.completed}/${approvedWarningQueueProgress.total} done${
+          approvedWarningQueueProgress.running > 0 ? `, ${approvedWarningQueueProgress.running} running` : ''
+        }${approvedWarningQueueProgress.queued > 0 ? `, ${approvedWarningQueueProgress.queued} queued` : ''}${
+          approvedWarningQueueProgress.failed > 0 ? `, ${approvedWarningQueueProgress.failed} failed` : ''
+        }`
+      : approvedAudit?.warningCount
+        ? 'Rescore: not queued'
+        : 'Rescore: clear';
+  useEffect(() => {
+    if (statusFilter !== 'approved' || approvedWarningIds.length === 0) return;
+    trackTranslationIds(approvedWarningIds);
+  }, [approvedWarningIds, statusFilter, trackTranslationIds]);
   const canSelectAcrossWorkspace =
-    sourceFilter === 'all' && allVisibleSelected && !allWorkspaceSelected && totalItems > selectableVisibleItemIds.length;
+    countsExact &&
+    sourceFilter === 'all' &&
+    allVisibleSelected &&
+    !allWorkspaceSelected &&
+    totalItems > selectableVisibleItemIds.length;
   const visibleStart = totalItems === 0 ? 0 : (workspacePage - 1) * workspacePageSize + 1;
   const visibleEnd = totalItems === 0 ? 0 : Math.min(totalItems, visibleStart + items.length - 1);
   const paginationPages = useMemo(
@@ -2636,6 +2769,10 @@ function WorkspacePageContent() {
     }
     if (focusScopeResetKeyRef.current !== resetKey) {
       focusScopeResetKeyRef.current = resetKey;
+      if (skipNextFocusScopeResetRef.current) {
+        skipNextFocusScopeResetRef.current = false;
+        return;
+      }
       setFocusedExternalItem(null);
     }
   }, [
@@ -3232,14 +3369,6 @@ function WorkspacePageContent() {
     clearSelectionState();
   }, [clearSelectionState]);
 
-  const applyFilterPreset = useCallback((preset: typeof workspaceFilterPresets[number]) => {
-    clearSelection();
-    setStatusFilter(preset.status);
-    setSourceFilter(preset.source);
-    setAiScoreFilter(preset.aiScore);
-    setContentFilter(preset.content);
-  }, [clearSelection, setAiScoreFilter, setContentFilter, setSourceFilter, setStatusFilter]);
-
   const goToWorkspacePage = useCallback(
     (nextPage: number) => {
       const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
@@ -3435,6 +3564,56 @@ function WorkspacePageContent() {
     } catch (error) {
       clearProcessing(trackedRowIds);
       throw error;
+    }
+  };
+
+  const loadApprovedQualityAudit = async () => {
+    setApprovedAuditLoading(true);
+    setApprovedAuditError(null);
+    try {
+      const response = await fetch('/api/workspace/approved-quality-audit?maxFindings=1000', {
+        cache: 'no-store',
+      });
+      const payload = await readJsonResponse<ApprovedQualityAuditResponse>(
+        response,
+        '/api/workspace/approved-quality-audit'
+      );
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessageFromPayload(payload, 'Failed to load approved quality audit'));
+      }
+      setApprovedAudit(payload.data);
+    } catch (error) {
+      setApprovedAuditError(error instanceof Error ? error.message : 'Failed to load approved quality audit');
+    } finally {
+      setApprovedAuditLoading(false);
+    }
+  };
+
+  const handleEvaluateApprovedWarnings = async () => {
+    if (!approvedAudit || approvedAuditEvaluating) return;
+    const warningIds = approvedAudit.findings
+      .filter((finding) => finding.severity === 'warning')
+      .map((finding) => finding.translationId);
+
+    if (warningIds.length === 0) {
+      setSuccessMessage('No approved warning rows need evaluation.');
+      return;
+    }
+
+    setApprovedAuditEvaluating(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const result = await queueEvaluationJobs(warningIds);
+      setSuccessMessage(
+        result.queuedCount > 0
+          ? `Queued evaluate-only scoring for ${result.queuedCount} approved warning row${result.queuedCount === 1 ? '' : 's'}. Review scores before reapproving anything.`
+          : 'No approved warning rows were queued for evaluation.'
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue approved warning evaluations');
+    } finally {
+      setApprovedAuditEvaluating(false);
     }
   };
 
@@ -4139,7 +4318,7 @@ function WorkspacePageContent() {
     filters: {
       projectId: selectedProjectId ?? undefined,
       fileId: selectedFileId ?? undefined,
-      packs: workspaceKind === 'vanilla' ? selectedPackKeys : undefined,
+      packs: workspacePackFilter,
       status: statusFilter !== 'all' ? statusFilter : undefined,
       sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
       aiScore: aiScoreFilter !== 'all' ? aiScoreFilter : undefined,
@@ -4151,11 +4330,10 @@ function WorkspacePageContent() {
     contentFilter,
     deferredSearchQuery,
     selectedFileId,
-    selectedPackKeys,
     selectedProjectId,
     sourceFilter,
     statusFilter,
-    workspaceKind,
+    workspacePackFilter,
   ]);
 
   const queueEvaluationFilterScope = async (
@@ -5178,9 +5356,6 @@ function WorkspacePageContent() {
                 Translator Workspace
               </div>
               <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground">Sims 4 Localization Workspace</h1>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                Review AI drafts, apply terminology rules, and approve strings for export-ready STBL generation.
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-3">
@@ -5639,30 +5814,6 @@ function WorkspacePageContent() {
                     </select>
                   </label>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {workspaceFilterPresets.map((preset) => {
-                    const active =
-                      statusFilter === preset.status &&
-                      sourceFilter === preset.source &&
-                      aiScoreFilter === preset.aiScore &&
-                      contentFilter === preset.content;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => applyFilterPreset(preset)}
-                        className={cn(
-                          'rounded-lg border px-2.5 py-1.5 text-[11px] font-black uppercase tracking-[0.12em] transition',
-                          active
-                            ? 'border-blue-400 bg-blue-500 text-white'
-                            : 'border-border bg-background text-muted-foreground hover:border-blue-300 hover:text-foreground'
-                        )}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                </div>
                 <div className="flex items-center gap-2">
                   <input
                     type="search"
@@ -5676,9 +5827,74 @@ function WorkspacePageContent() {
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-blue-500/50 focus:outline-none"
                   />
                 </div>
-                <div className="rounded-lg border border-border bg-background/70 px-3 py-2 text-[11px] font-semibold leading-4 text-muted-foreground">
-                  Shortcuts: Tab/Shift+Tab moves rows, Enter approves the top visible safe option, Ctrl+Enter approves the recommended/best safe option and moves next.
-                </div>
+                {statusFilter === 'approved' ? (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-[11px] font-semibold text-amber-950 shadow-sm">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-black">
+                        Approved audit: {approvedAudit ? `${approvedAudit.auditedCount} checked` : 'not scanned'}
+                      </span>
+                      <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-black text-emerald-800">
+                        {approvedAudit ? `${approvedAudit.severeCount} severe` : '0 severe'}
+                      </span>
+                      <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-black">
+                        {approvedAudit ? `${approvedAudit.warningCount} warnings` : 'warnings unknown'}
+                      </span>
+                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-black text-blue-800">
+                        {approvedWarningProgressText}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setApprovedQualityActionsOpen((current) => !current)}
+                        className="ml-auto inline-flex items-center rounded-md border border-amber-300 bg-white px-2 py-0.5 font-black uppercase tracking-[0.1em] text-amber-900 transition hover:bg-amber-100"
+                        aria-expanded={approvedQualityActionsOpen}
+                      >
+                        Quality actions
+                      </button>
+                    </div>
+                    {approvedAuditError ? (
+                      <div className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 font-semibold text-rose-700">
+                        {approvedAuditError}
+                      </div>
+                    ) : null}
+                    {approvedQualityActionsOpen ? (
+                      <div className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void loadApprovedQualityAudit()}
+                            disabled={approvedAuditLoading}
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {approvedAuditLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
+                            Scan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleEvaluateApprovedWarnings()}
+                            disabled={!approvedAudit || approvedAudit.warningCount === 0 || approvedAuditEvaluating}
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-600 bg-amber-600 px-2.5 py-1 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {approvedAuditEvaluating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                            Evaluate warnings
+                          </button>
+                        </div>
+                        {approvedAudit ? (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {approvedAudit.topReasons.slice(0, 5).map((item) => (
+                              <span key={item.reason} className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold">
+                                {item.reason.replaceAll('_', ' ')}: {item.count}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="mt-2 text-amber-900/80">
+                            Scan approved rows to find deterministic warnings before re-evaluating them.
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
                 {canSelectAcrossWorkspace ? (
                   <div className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-950 shadow-sm">
                     All {selectableVisibleItemIds.length} rows on this page are selected.
@@ -5689,6 +5905,11 @@ function WorkspacePageContent() {
                     >
                       Select all {totalItems} rows in current filters
                     </button>
+                  </div>
+                ) : null}
+                {!countsExact && allVisibleSelected ? (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
+                    All {selectableVisibleItemIds.length} rows on this page are selected. Counting the full filtered total...
                   </div>
                 ) : null}
                 {allWorkspaceSelected ? (
@@ -5858,8 +6079,17 @@ function WorkspacePageContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs text-muted-foreground">
                   Showing <span className="font-semibold text-foreground">{visibleStart}</span> to{' '}
-                  <span className="font-semibold text-foreground">{visibleEnd}</span> of{' '}
-                  <span className="font-semibold text-foreground">{totalItems}</span> results
+                  <span className="font-semibold text-foreground">{visibleEnd}</span>{' '}
+                  {countsExact ? (
+                    <>
+                      of <span className="font-semibold text-foreground">{totalItems}</span> results
+                    </>
+                  ) : (
+                    <>
+                      counting total
+                      {countsPending ? <span className="ml-1 text-blue-600">...</span> : null}
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
@@ -6949,7 +7179,14 @@ function WorkspacePageContent() {
                                       {label}
                                     </span>
                                   ))}
-	                                  {scorePercent !== null ? (
+                                  {isSuggestionNotScored(suggestion) ? (
+                                    <span
+                                      className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-700"
+                                      title={getSuggestionScoreTitle(suggestion)}
+                                    >
+                                      Not scored
+                                    </span>
+                                  ) : scorePercent !== null ? (
 	                                    <span
 	                                      className={cn(
 	                                        'rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
@@ -7155,7 +7392,7 @@ function WorkspacePageContent() {
                                     })}
 	                              </div>
                                 {renderReviewAuditPanel(suggestionReviewAudit, 'Format / Glossary Audit')}
-	                              {scorePercent !== null ? renderWhyThisScore(suggestion, splitWarnings) : null}
+	                              {scorePercent !== null || isSuggestionNotScored(suggestion) ? renderWhyThisScore(suggestion, splitWarnings) : null}
                                 {suggestion.ragEvidenceSummary ||
                                 contextCompletenessLabel ||
                                 splitWarnings.qualityWarnings.length > 0 ||

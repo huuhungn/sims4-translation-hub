@@ -127,8 +127,13 @@ assert.match(aiTasksPageSource, /timeoutCounts/);
 assert.match(aiTasksPageSource, /openCircuits/);
 assert.match(aiTasksPageSource, /retryMs/);
 assert.match(aiTasksPageSource, /llmAttemptCount/);
+assert.match(aiTasksPageSource, /Scored \{scoredCount\}, Not scored \{notScoredCount\}/);
+assert.match(aiTasksPageSource, /formatOpsScoreLabel/);
 
 assert.match(workspacePageSource, /Why this score\?/);
+assert.match(workspacePageSource, /Why not scored\?/);
+assert.match(workspacePageSource, /Not scored/);
+assert.match(workspacePageSource, /Retry needed/);
 assert.match(workspacePageSource, /Verdict/);
 assert.match(workspacePageSource, /Hard blockers/);
 assert.match(workspacePageSource, /RAG evidence/);

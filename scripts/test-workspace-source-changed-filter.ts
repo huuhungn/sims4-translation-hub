@@ -34,10 +34,13 @@ const dictionaryStateHelper = extractSourceRange(
 assert.match(dictionaryStateHelper, /sourceState === 'changed'[\s\S]*buildDictionarySourceChangedWhere\(scope\)/);
 assert.match(dictionaryStateHelper, /sourceState\.startsWith\('target_'\)[\s\S]*translations\.lastTargetImportState/);
 
-assert.match(workspacePageSource, /workspaceFilterPresets/);
 assert.match(workspacePageSource, /Needs Review/);
 assert.match(workspacePageSource, /Source Changed/);
-assert.match(workspacePageSource, /Pending Best/);
+assert.match(workspacePageSource, /High Confidence \(>= 85\)/);
+assert.match(workspacePageSource, /Translated Rows/);
+assert.doesNotMatch(workspacePageSource, /workspaceFilterPresets/);
+assert.doesNotMatch(workspacePageSource, /applyFilterPreset/);
+assert.doesNotMatch(workspacePageSource, /Pending Best/);
 assert.match(workspacePageSource, /function isSafeRecommendedWorkspaceOption/);
 assert.match(workspacePageSource, /key === 'enter'[\s\S]*handleApproveRecommendedAndAdvanceRef\.current/);
 assert.match(workspacePageSource, /No safe recommended\/best option is available for Ctrl\+Enter/);

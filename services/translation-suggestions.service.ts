@@ -85,6 +85,9 @@ export interface TranslationSuggestionDto {
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
+  scoreStatus?: CandidateScore['scoreStatus'];
+  isNotScored?: boolean;
+  notScoredReason?: string | null;
   score?: number | null;
   scorePercent?: number | null;
   absoluteScore?: number | null;
@@ -159,6 +162,9 @@ export interface WorkspaceOptionDto {
   version?: number | null;
   editedBy?: string | null;
   editSource?: string | null;
+  scoreStatus?: CandidateScore['scoreStatus'];
+  isNotScored?: boolean;
+  notScoredReason?: string | null;
   score?: number | null;
   scorePercent?: number | null;
   absoluteScore?: number | null;
@@ -215,6 +221,9 @@ const AI_PROCESSING_PLACEHOLDER = 'AI generation in progress...';
 type BaseSuggestionRow = Omit<
   TranslationSuggestionDto,
   | 'score'
+  | 'scoreStatus'
+  | 'isNotScored'
+  | 'notScoredReason'
   | 'scorePercent'
   | 'absoluteScore'
   | 'relativeRank'
@@ -268,6 +277,9 @@ type BaseSuggestionRow = Omit<
 type BaseWorkspaceOptionRow = Omit<
   WorkspaceOptionDto,
   | 'score'
+  | 'scoreStatus'
+  | 'isNotScored'
+  | 'notScoredReason'
   | 'scorePercent'
   | 'absoluteScore'
   | 'relativeRank'
@@ -354,6 +366,9 @@ async function getEvaluationFreshnessContext(): Promise<EvaluationFreshnessConte
 type WorkspaceOptionScoreFields = Pick<
   WorkspaceOptionDto,
   | 'score'
+  | 'scoreStatus'
+  | 'isNotScored'
+  | 'notScoredReason'
   | 'scorePercent'
   | 'absoluteScore'
   | 'relativeRank'
@@ -410,7 +425,7 @@ function normalizeScorePercent(score: number | null | undefined): number | null 
   return Math.max(0, Math.min(100, score <= 10 ? score * 10 : score));
 }
 
-function candidateScorePercent(candidate: CandidateScore | null | undefined): number | null {
+function rawCandidateScorePercent(candidate: CandidateScore | null | undefined): number | null {
   if (!candidate) return null;
   if (typeof candidate.absoluteScore === 'number' && Number.isFinite(candidate.absoluteScore)) {
     return Math.max(0, Math.min(100, candidate.absoluteScore));
@@ -419,6 +434,27 @@ function candidateScorePercent(candidate: CandidateScore | null | undefined): nu
     return Math.max(0, Math.min(100, candidate.scorePercent));
   }
   return normalizeScorePercent(candidate.score);
+}
+
+function candidateHasFallbackReason(candidate: CandidateScore | null | undefined): boolean {
+  return Boolean(candidate?.llmFallbackReason || candidate?.qualityFallbackReason);
+}
+
+function isCandidateNotScored(candidate: CandidateScore | null | undefined): boolean {
+  if (!candidate) return false;
+  if (candidate.scoreStatus === 'not_scored') return true;
+  const scorePercent = rawCandidateScorePercent(candidate);
+  return candidateHasFallbackReason(candidate) && scorePercent !== null && scorePercent <= 1;
+}
+
+function getCandidateNotScoredReason(candidate: CandidateScore | null | undefined): string | null {
+  if (!isCandidateNotScored(candidate)) return null;
+  return candidate?.qualityFallbackReason ?? candidate?.llmFallbackReason ?? 'The evaluator did not return a usable score.';
+}
+
+function candidateScorePercent(candidate: CandidateScore | null | undefined): number | null {
+  if (isCandidateNotScored(candidate)) return null;
+  return rawCandidateScorePercent(candidate);
 }
 
 const HARD_APPROVAL_RISK_FLAGS = new Set<EvaluationRiskFlag>([
@@ -437,6 +473,7 @@ function hasBlockingRisk(candidate: CandidateScore | null | undefined): boolean 
 }
 
 function hasTrustedRagAutoApproveEvidence(candidate: CandidateScore): boolean {
+  if (isCandidateNotScored(candidate)) return false;
   const evidenceSummary = candidate.ragEvidenceSummary?.toLowerCase() ?? '';
   const warnings = candidate.evidenceWarnings ?? [];
   return (
@@ -450,6 +487,7 @@ function hasTrustedRagAutoApproveEvidence(candidate: CandidateScore): boolean {
 }
 
 function isSafeAutoApprovalCandidate(candidate: CandidateScore, policy?: WorkspaceAutoApprovePolicy): boolean {
+  if (isCandidateNotScored(candidate)) return false;
   const scorePercent = candidateScorePercent(candidate) ?? 0;
   const baseSafe =
     scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
@@ -466,6 +504,7 @@ function isSafeAutoApprovalCandidate(candidate: CandidateScore, policy?: Workspa
 }
 
 export function isForceApprovalEligibleCandidate(candidate: CandidateScore): boolean {
+  if (isCandidateNotScored(candidate)) return false;
   const scorePercent = candidateScorePercent(candidate) ?? 0;
   return (
     scorePercent >= FORCE_APPROVE_MIN_SCORE_PERCENT &&
@@ -520,7 +559,7 @@ function getCandidateScoreSummary(scores: CandidateScore[]): {
   confidenceScore: number | null;
   evaluationReason: string | null;
 } {
-  const [best] = rankCandidateScores(scores);
+  const best = rankCandidateScores(scores).find((candidate) => !isCandidateNotScored(candidate));
   return {
     confidenceScore: best?.score ?? null,
     evaluationReason: best?.reasoning ?? null,
@@ -582,24 +621,32 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
   const rawScore = matchedScore?.score ?? fallbackScore ?? null;
   const scorePercent = matchedScore ? candidateScorePercent(matchedScore) : normalizeScorePercent(rawScore);
   const legacyRecommended = scorePercent !== null && scorePercent >= RECOMMENDED_SCORE_PERCENT;
+  const isNotScored = Boolean(matchedScore && isCandidateNotScored(matchedScore));
+  const notScoredReason = matchedScore ? getCandidateNotScoredReason(matchedScore) : null;
 
   return {
     ...option,
     score: rawScore,
+    scoreStatus: matchedScore?.scoreStatus ?? (isNotScored ? 'not_scored' : matchedScore ? 'scored' : undefined),
+    isNotScored,
+    notScoredReason,
     scorePercent,
-    absoluteScore: matchedScore?.absoluteScore ?? scorePercent,
+    absoluteScore: isNotScored ? null : matchedScore?.absoluteScore ?? scorePercent,
     relativeRank: matchedScore?.relativeRank ?? matchedScore?.rank ?? null,
     qualityVerdict: matchedScore?.qualityVerdict,
     scoreReasoning: matchedScore?.reasoning ?? (fallbackScore !== null ? scoring.evaluationReason : null),
     scoreRank: matchedScore?.rank ?? null,
-    isRecommended: matchedScore?.autoApproveEligible ?? legacyRecommended,
+    isRecommended: isNotScored ? false : matchedScore?.autoApproveEligible ?? legacyRecommended,
     rubric: matchedScore?.rubric ?? null,
     riskFlags: matchedScore?.riskFlags ?? [],
     groundingWarnings: matchedScore?.groundingWarnings ?? [],
     languageStatus: matchedScore?.languageStatus,
     formatStatus: matchedScore?.formatStatus,
-    autoApproveEligible: matchedScore?.autoApproveEligible ?? legacyRecommended,
-    autoApproveBlockedReason: matchedScore?.autoApproveBlockedReason ?? null,
+    autoApproveEligible: isNotScored ? false : matchedScore?.autoApproveEligible ?? legacyRecommended,
+    autoApproveBlockedReason:
+      isNotScored
+        ? 'The evaluator did not return a usable score; retry evaluation before approval.'
+        : matchedScore?.autoApproveBlockedReason ?? null,
     evaluationVersion: matchedScore?.evaluationVersion,
     promptHash: matchedScore?.promptHash ?? null,
     modelName: matchedScore?.modelName ?? null,
@@ -661,6 +708,9 @@ function attachSuggestionScore(
     createdBy: suggestion.createdBy,
     createdAt: suggestion.createdAt,
     updatedAt: suggestion.updatedAt,
+    scoreStatus: scored.scoreStatus,
+    isNotScored: scored.isNotScored,
+    notScoredReason: scored.notScoredReason,
     score: scored.score,
     scorePercent: scored.scorePercent,
     absoluteScore: scored.absoluteScore,
@@ -1199,6 +1249,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   translationId: number;
   optionKey: string;
   suggestedText: string;
+  scoreStatus?: CandidateScore['scoreStatus'];
   score: number;
   scorePercent?: number | null;
   absoluteScore?: number | null;
@@ -1318,6 +1369,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
       const nextScore: CandidateScore = {
         id: optionRef.scoreId,
         text: suggestedText,
+        scoreStatus: input.scoreStatus ?? 'scored',
         score: input.score,
         scorePercent: input.scorePercent ?? normalizeScorePercent(input.score),
         absoluteScore: input.absoluteScore ?? input.scorePercent ?? normalizeScorePercent(input.score),
@@ -1385,10 +1437,15 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         .set({
           candidateScores: sorted,
           confidenceScore:
-            translation.confidenceScore === null
-              ? input.score
-              : Math.max(translation.confidenceScore, input.score),
-          evaluationReason: input.reasoning,
+            nextScore.scoreStatus === 'not_scored'
+              ? translation.confidenceScore
+              : translation.confidenceScore === null
+                ? input.score
+                : Math.max(translation.confidenceScore, input.score),
+          evaluationReason:
+            nextScore.scoreStatus === 'not_scored'
+              ? translation.evaluationReason
+              : input.reasoning,
           evaluatedAt: now,
           updatedAt: now,
         })
@@ -1401,6 +1458,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         details: {
           translationId: input.translationId,
           optionKey: input.optionKey,
+          scoreStatus: nextScore.scoreStatus,
           score: input.score,
           scorePercent: input.scorePercent ?? normalizeScorePercent(input.score),
           absoluteScore: input.absoluteScore ?? input.scorePercent ?? normalizeScorePercent(input.score),
@@ -1416,9 +1474,12 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
 
       return {
         ...option,
+        scoreStatus: rankedCurrent.scoreStatus ?? (isCandidateNotScored(rankedCurrent) ? 'not_scored' : 'scored'),
+        isNotScored: isCandidateNotScored(rankedCurrent),
+        notScoredReason: getCandidateNotScoredReason(rankedCurrent),
         score: rankedCurrent.score,
         scorePercent: candidateScorePercent(rankedCurrent),
-        absoluteScore: rankedCurrent.absoluteScore ?? candidateScorePercent(rankedCurrent),
+        absoluteScore: isCandidateNotScored(rankedCurrent) ? null : rankedCurrent.absoluteScore ?? candidateScorePercent(rankedCurrent),
         relativeRank: rankedCurrent.relativeRank ?? rankedCurrent.rank,
         qualityVerdict: rankedCurrent.qualityVerdict,
         scoreReasoning: rankedCurrent.reasoning,

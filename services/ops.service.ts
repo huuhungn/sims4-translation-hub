@@ -105,6 +105,9 @@ export type OpsJobScoreDetail = {
   source: WorkspaceOptionDto['source'] | null;
   sourceLabel: string | null;
   text: string;
+  scoreStatus?: CandidateScore['scoreStatus'];
+  isNotScored?: boolean;
+  notScoredReason?: string | null;
   score: number;
   scorePercent: number | null;
   absoluteScore: number | null;
@@ -946,15 +949,28 @@ function buildOpsScoreDetails(
   const optionByScoreId = new Map(options.map((option) => [getOptionScoreId(option), option]));
   return (translation?.candidateScores ?? []).map((score) => {
     const option = optionByScoreId.get(score.id) ?? findOptionByScoreText(options, score.text);
+    const rawScorePercent =
+      typeof score.absoluteScore === 'number'
+        ? score.absoluteScore
+        : typeof score.scorePercent === 'number'
+          ? score.scorePercent
+          : score.score * 10;
+    const isNotScored = score.scoreStatus === 'not_scored' ||
+      (Boolean(score.llmFallbackReason || score.qualityFallbackReason) && rawScorePercent <= 1);
     return {
       optionKey: option?.optionKey ?? null,
       kind: option?.kind ?? null,
       source: option?.source ?? null,
       sourceLabel: option?.sourceLabel ?? null,
       text: score.text,
+      scoreStatus: score.scoreStatus ?? (isNotScored ? 'not_scored' : 'scored'),
+      isNotScored,
+      notScoredReason: isNotScored
+        ? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'The evaluator did not return a usable score.'
+        : null,
       score: score.score,
-      scorePercent: typeof score.scorePercent === 'number' ? score.scorePercent : null,
-      absoluteScore: typeof score.absoluteScore === 'number' ? score.absoluteScore : null,
+      scorePercent: isNotScored ? null : typeof score.scorePercent === 'number' ? score.scorePercent : null,
+      absoluteScore: isNotScored ? null : typeof score.absoluteScore === 'number' ? score.absoluteScore : null,
       relativeRank: typeof score.relativeRank === 'number' ? score.relativeRank : null,
       qualityVerdict: score.qualityVerdict,
       rank: score.rank,
@@ -964,8 +980,8 @@ function buildOpsScoreDetails(
       groundingWarnings: score.groundingWarnings ?? [],
       languageStatus: score.languageStatus,
       formatStatus: score.formatStatus,
-      isRecommended: Boolean(score.autoApproveEligible),
-      autoApproveEligible: Boolean(score.autoApproveEligible),
+      isRecommended: isNotScored ? false : Boolean(score.autoApproveEligible),
+      autoApproveEligible: isNotScored ? false : Boolean(score.autoApproveEligible),
       autoApproveBlockedReason: score.autoApproveBlockedReason ?? null,
       contextCompleteness: score.contextCompleteness,
       contextProfile: score.contextProfile,

@@ -1,14 +1,55 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { parseEaStoreCategoryHtml, parseModdersReferencePackDataHtml } from '../services/pack-sync.service';
 
 const packSyncSource = readFileSync('services/pack-sync.service.ts', 'utf8');
 const packsExplorerSource = readFileSync('components/packs/PacksExplorer.tsx', 'utf8');
 const simsReferenceSource = readFileSync('lib/sims-reference.ts', 'utf8');
 const packOverridesSource = readFileSync('data/pack-overrides.json', 'utf8');
 const unmappedMapRouteSource = readFileSync('app/api/packs/unmapped/[id]/map/route.ts', 'utf8');
+const packSyncRouteSource = readFileSync('app/api/packs/sync/route.ts', 'utf8');
+
+const moddersFixture = `
+  Pack Group ID Number Name Release Date
+  SP78 0x77 119 Lady Bridgerton’s Masquerade Ball Fashion Kit May 14, 2026
+  SP79 0x78 120 Lady Bridgerton’s Masquerade Ballroom Kit May 14, 2026
+  EP21 0x8D 141 Royalty & Legacy RL Feb 12, 2026
+`;
+const moddersRows = parseModdersReferencePackDataHtml(moddersFixture);
+assert.equal(moddersRows.find((row) => row.packCode === 'SP78')?.groupId, '0x77');
+assert.equal(moddersRows.find((row) => row.packCode === 'SP79')?.releaseDate, '2026-05-14');
+assert.equal(moddersRows.find((row) => row.packCode === 'EP21')?.abbreviation, 'RL');
+
+const eaStoreFixture = `
+  <a href="/games/the-sims/the-sims-4/buy/addon/the-sims-4-lady-bridgertons-masquerade-ball-fashion-kit">
+    <img src="/media/bridgerton-fashion.jpg" alt="Fashion kit art" />
+    Kit Fashion & Style The Sims™ 4 Lady Bridgerton’s Masquerade Ball Fashion Kit $ 10 .95
+  </a>
+`;
+const eaStoreRows = parseEaStoreCategoryHtml(
+  eaStoreFixture,
+  'https://www.ea.com/games/the-sims/the-sims-4/store/categories/kits',
+  'kit',
+  'Kits'
+);
+assert.equal(eaStoreRows[0]?.name, 'The Sims™ 4 Lady Bridgerton’s Masquerade Ball Fashion Kit');
+assert.equal(eaStoreRows[0]?.imageUrl, 'https://www.ea.com/media/bridgerton-fashion.jpg');
 
 assert.match(packSyncSource, /function applyPackSyncProtection/);
 assert.match(packSyncSource, /function hasSteamMetadata/);
+assert.match(packSyncSource, /MODDERS_REFERENCE_PACK_DATA_URL/);
+assert.match(packSyncSource, /EA_STORE_CATEGORY_URLS/);
+assert.match(packSyncSource, /parseModdersReferencePackDataHtml/);
+assert.match(packSyncSource, /parseEaStoreCategoryHtml/);
+assert.match(packSyncSource, /includeEaStore/);
+assert.match(packSyncSource, /includeModdersReference/);
+assert.match(packSyncSource, /sourceCoverage/);
+assert.match(packSyncSource, /sourceConflicts/);
+assert.match(packSyncSource, /preservedFields/);
+assert.match(packSyncSource, /const STEAM_FETCH_CONCURRENCY = 2/);
+assert.match(packSyncSource, /STEAM_FETCH_RETRY_DELAYS_MS/);
+assert.match(packSyncSource, /parseRetryAfterMs\(response\.headers\.get\('retry-after'\)\)/);
+assert.match(packSyncSource, /response\.status !== 429/);
 assert.match(packSyncSource, /const shouldPreserveSteamMetadata = hasSteamMetadata\(existing\) && !hasSteamMetadata\(next\)/);
 assert.match(packSyncSource, /steamAppId: preserveExistingWhenMissing\(next\.steamAppId, existing\.steamAppId\)/);
 assert.match(packSyncSource, /headerImage: preserveExistingWhenMissing\(next\.headerImage, existing\.headerImage\)/);
@@ -47,6 +88,11 @@ assert.match(packsExplorerSource, /function extractErrorDetailsMessage/);
 assert.match(packsExplorerSource, /payload\?\.error\?\.details/);
 assert.match(packsExplorerSource, /function PackSyncDetailPanel/);
 assert.match(packsExplorerSource, /Sync Details/);
+assert.match(packsExplorerSource, /Source Coverage/);
+assert.match(packsExplorerSource, /Source Conflicts/);
+assert.match(packsExplorerSource, /Preserved Manual Fields/);
+assert.match(packsExplorerSource, /Preview Sync/);
+assert.match(packsExplorerSource, /Apply Previewed Sync/);
 assert.match(packsExplorerSource, /label: 'Updated'/);
 assert.match(packsExplorerSource, /label: 'Inserted'/);
 assert.match(packsExplorerSource, /\{group\.label\} Packs/);
@@ -66,5 +112,8 @@ assert.match(unmappedMapRouteSource, /case when \$\{simsPacks\.syncSource\} = 'm
 assert.match(unmappedMapRouteSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then coalesce\(\$\{simsPacks\.steamAppId\}, \$\{dlc\.steamAppId\}\) else \$\{dlc\.steamAppId\} end/);
 assert.match(unmappedMapRouteSource, /case when \$\{simsPacks\.syncSource\} = 'manual' then coalesce\(\$\{simsPacks\.headerImage\}, \$\{dlc\.headerImage\}\) else \$\{dlc\.headerImage\} end/);
 assert.doesNotMatch(unmappedMapRouteSource, /headerImage: dlc\.headerImage,\s*syncSource: 'manual',\s*updatedAt/s);
+assert.match(packSyncRouteSource, /includeEaStore/);
+assert.match(packSyncRouteSource, /includeModdersReference/);
+assert.match(packSyncRouteSource, /previewOnly/);
 
 console.log('pack sync safety tests passed');

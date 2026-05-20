@@ -61,10 +61,48 @@ type SyncApiResponse = {
     insertedCount: number;
     updatedCount: number;
     unchangedCount: number;
-    insertedPacks?: Array<{ packCode: string; name: string; changedFields: string[] }>;
-    updatedPacks?: Array<{ packCode: string; name: string; changedFields: string[] }>;
+    insertedPacks?: Array<{
+      packCode: string;
+      name: string;
+      changedFields: string[];
+      fieldSources?: Record<string, string>;
+      sourceLabels?: string[];
+      preservedFields?: Array<{ field: string; source: string; reason: string }>;
+    }>;
+    updatedPacks?: Array<{
+      packCode: string;
+      name: string;
+      changedFields: string[];
+      fieldSources?: Record<string, string>;
+      sourceLabels?: string[];
+      preservedFields?: Array<{ field: string; source: string; reason: string }>;
+    }>;
     unmappedSteamDlc: Array<{ steamAppId: number; name: string }>;
     failedFetches: Array<{ steamAppId: number; reason: string }>;
+    sourceCoverage?: Array<{
+      source: string;
+      status: 'ok' | 'skipped' | 'failed';
+      fetchedCount: number;
+      matchedCount: number;
+      sourceUrl?: string;
+      message?: string;
+    }>;
+    sourceConflicts?: Array<{
+      source: string;
+      field: string;
+      reason: string;
+      packCode?: string;
+      title?: string;
+      sourceUrl?: string;
+      existingValue?: string | number | null;
+      incomingValue?: string | number | null;
+    }>;
+    preservedFields?: Array<{
+      packCode: string;
+      field: string;
+      source: string;
+      reason: string;
+    }>;
   };
   error?: ApiErrorShape;
 };
@@ -142,6 +180,17 @@ const PACK_SYNC_FIELD_LABELS: Record<string, string> = {
   syncSource: 'sync source',
 };
 
+const PACK_SYNC_SOURCE_LABELS: Record<string, string> = {
+  registry: 'Registry',
+  seed: 'Registry',
+  override: 'Override',
+  steam: 'Steam',
+  modders_reference: 'Modders Ref',
+  ea_store: 'EA Store',
+  manual: 'Manual',
+  ea_dlc_unlocker: 'EA DLC Unlocker',
+};
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function formatDate(value: string | null): string {
@@ -178,7 +227,7 @@ function extractApiError(payload: { error?: ApiErrorShape } | null, fallback: st
 }
 
 function formatPackSyncChanges(
-  changes: Array<{ packCode: string; name: string; changedFields: string[] }> | undefined,
+  changes: Array<{ packCode: string; name: string; changedFields: string[]; fieldSources?: Record<string, string> }> | undefined,
   label: string
 ): string {
   if (!changes || changes.length === 0) return '';
@@ -198,6 +247,11 @@ function formatPackSyncChanges(
   return `${label}: ${visibleChanges.join('; ')}${overflow}.`;
 }
 
+function formatSourceLabel(value: string | null | undefined): string {
+  if (!value) return 'Registry';
+  return PACK_SYNC_SOURCE_LABELS[value] ?? value.replace(/_/g, ' ');
+}
+
 function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
   if (!result) return null;
 
@@ -206,12 +260,52 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
     { label: 'Inserted', rows: result.insertedPacks ?? [] },
   ].filter((group) => group.rows.length > 0);
 
-  if (changedGroups.length === 0 && result.failedFetches.length === 0) return null;
+  const sourceCoverage = result.sourceCoverage ?? [];
+  const sourceConflicts = result.sourceConflicts ?? [];
+  const preservedFields = result.preservedFields ?? [];
+
+  if (
+    changedGroups.length === 0 &&
+    result.failedFetches.length === 0 &&
+    sourceCoverage.length === 0 &&
+    sourceConflicts.length === 0 &&
+    preservedFields.length === 0
+  ) return null;
 
   return (
     <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
       <div className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Sync Details</div>
       <div className="grid gap-3 md:grid-cols-2">
+        {sourceCoverage.length > 0 ? (
+          <div className="rounded-xl border border-border bg-background/70 p-3 md:col-span-2">
+            <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-foreground/70">
+              Source Coverage
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {sourceCoverage.map((source) => (
+                <div key={`${source.source}-${source.sourceUrl ?? source.message ?? 'source'}`} className="rounded-lg border border-border bg-card px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-foreground">{formatSourceLabel(source.source)}</span>
+                    <span
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.14em]',
+                        source.status === 'ok' && 'bg-emerald-50 text-emerald-700',
+                        source.status === 'skipped' && 'bg-slate-100 text-slate-600',
+                        source.status === 'failed' && 'bg-rose-50 text-rose-700'
+                      )}
+                    >
+                      {source.status}
+                    </span>
+                  </div>
+                  <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                    {source.matchedCount.toLocaleString()} matched / {source.fetchedCount.toLocaleString()} fetched
+                  </div>
+                  {source.message ? <div className="mt-1 line-clamp-2 text-[11px] text-muted-foreground/80">{source.message}</div> : null}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {changedGroups.map((group) => (
           <div key={group.label} className="rounded-xl border border-border bg-background/70 p-3">
             <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-foreground/70">
@@ -223,8 +317,21 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
                   <span className="font-black text-foreground">{change.packCode}</span> - {change.name}
                   {change.changedFields.length > 0 ? (
                     <span className="ml-1 text-muted-foreground/80">
-                      ({change.changedFields.map((field) => PACK_SYNC_FIELD_LABELS[field] ?? field).join(', ')})
+                      ({change.changedFields.map((field) => {
+                        const fieldLabel = PACK_SYNC_FIELD_LABELS[field] ?? field;
+                        const sourceLabel = formatSourceLabel(change.fieldSources?.[field]);
+                        return `${fieldLabel}: ${sourceLabel}`;
+                      }).join(', ')})
                     </span>
+                  ) : null}
+                  {change.sourceLabels && change.sourceLabels.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {change.sourceLabels.map((source) => (
+                        <span key={`${change.packCode}-${source}`} className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">
+                          {formatSourceLabel(source)}
+                        </span>
+                      ))}
+                    </div>
                   ) : null}
                 </div>
               ))}
@@ -245,6 +352,40 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
                   <span className="font-black">{failure.steamAppId}</span>: {failure.reason}
                 </div>
               ))}
+            </div>
+          </div>
+        ) : null}
+        {preservedFields.length > 0 ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-emerald-900">
+              Preserved Manual Fields
+            </div>
+            <div className="space-y-2">
+              {preservedFields.slice(0, 8).map((field, index) => (
+                <div key={`${field.packCode}-${field.field}-${index}`} className="text-xs font-semibold leading-5 text-emerald-900">
+                  <span className="font-black">{field.packCode}</span>: kept {PACK_SYNC_FIELD_LABELS[field.field] ?? field.field} from {field.reason === 'manual_row' ? 'manual row' : 'existing DB'} instead of {formatSourceLabel(field.source)}.
+                </div>
+              ))}
+              {preservedFields.length > 8 ? (
+                <div className="text-xs font-bold text-emerald-900">+{preservedFields.length - 8} more preserved field(s)</div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+        {sourceConflicts.length > 0 ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-amber-900">
+              Source Conflicts
+            </div>
+            <div className="space-y-2">
+              {sourceConflicts.slice(0, 8).map((conflict, index) => (
+                <div key={`${conflict.source}-${conflict.packCode ?? conflict.title ?? index}-${index}`} className="text-xs font-semibold leading-5 text-amber-900">
+                  <span className="font-black">{conflict.packCode ?? conflict.title ?? formatSourceLabel(conflict.source)}</span>: {conflict.reason}
+                </div>
+              ))}
+              {sourceConflicts.length > 8 ? (
+                <div className="text-xs font-bold text-amber-900">+{sourceConflicts.length - 8} more conflict(s)</div>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -646,11 +787,11 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
         <div>
           <h2 className="text-lg font-black tracking-tight text-foreground">{pack.name}</h2>
           <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-muted-foreground">
-            {pack.description || 'Metadata will appear here after the next Steam enrichment sync. The local pack-code registry still keeps this pack available for filtering and workspace mapping.'}
+            {pack.description || 'Metadata will appear here after the next source enrichment sync. The local pack-code registry still keeps this pack available for filtering and workspace mapping.'}
           </p>
         </div>
         <div className="flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
-          <span>{pack.syncSource.includes('steam') ? 'Steam enriched' : pack.syncSource === 'manual' ? 'Manual edit' : 'Seed registry'}</span>
+          <span>{pack.syncSource === 'manual' ? 'Manual edit' : pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference') || pack.syncSource.includes('steam') ? 'Source enriched' : 'Seed registry'}</span>
           {storeHref ? (
             <a href={storeHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-600 hover:text-sky-700">
               {pack.customStoreUrl ? 'Custom store' : 'Store'} <ExternalLink className="h-3.5 w-3.5" />
@@ -683,6 +824,7 @@ export function PacksExplorer({
   const [editingPack, setEditingPack] = useState<SimsPackDto | null>(null);
   const [notice, setNotice] = useState<{ tone: 'info' | 'error' | 'success'; text: string } | null>(null);
   const [lastSyncResult, setLastSyncResult] = useState<PackSyncDetails | null>(null);
+  const [syncPreviewReady, setSyncPreviewReady] = useState(false);
 
   const typeOptions = useMemo(() => {
     const seen = new Set<SimsPackType>(availableTypes.length > 0 ? availableTypes : packs.map((pack) => pack.packType));
@@ -725,40 +867,59 @@ export function PacksExplorer({
     setPacks((current) => current.map((pack) => (pack.id === updatedPack.id ? updatedPack : pack)));
     setAvailableTypes((current) => [...new Set([...current, updatedPack.packType])]);
     setLastSyncResult(null);
+    setSyncPreviewReady(false);
     setNotice({ tone: 'success', text: `${updatedPack.packCode} was updated.` });
   };
 
   const handlePackDeleted = (deletedPack: SimsPackDto) => {
     setPacks((current) => current.filter((pack) => pack.id !== deletedPack.id));
     setLastSyncResult(null);
+    setSyncPreviewReady(false);
     setNotice({ tone: 'success', text: `${deletedPack.packCode} was deleted from the catalog.` });
   };
 
-  const handleSync = async () => {
+  const handleSync = async (mode: 'preview' | 'apply' = 'preview') => {
     if (isSyncing) return;
+    const isPreview = mode === 'preview';
     setIsSyncing(true);
     setLastSyncResult(null);
-    setNotice({ tone: 'info', text: 'Syncing local pack registry and Steam metadata...' });
+    setNotice({
+      tone: 'info',
+      text: isPreview
+        ? 'Previewing multi-source pack sync from registry, Steam, EA Store, and Modders Reference...'
+        : 'Applying multi-source pack sync...',
+    });
 
     try {
       const response = await fetch('/api/packs/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          dryRun: isPreview,
+          previewOnly: isPreview,
+          includeSteam: true,
+          includeEaStore: true,
+          includeModdersReference: true,
+        }),
       });
       const payload = (await response.json().catch(() => null)) as SyncApiResponse | null;
       if (!response.ok || !payload?.success || !payload.data) {
         throw new Error(extractApiError(payload, `Pack sync failed (HTTP ${response.status}).`));
       }
 
-      await reloadPacks();
+      if (!isPreview) {
+        await reloadPacks();
+      }
       setLastSyncResult(payload.data);
+      setSyncPreviewReady(isPreview);
       const updatedDetails = formatPackSyncChanges(payload.data.updatedPacks, 'Updated');
       const insertedDetails = formatPackSyncChanges(payload.data.insertedPacks, 'Inserted');
       setNotice({
-        tone: 'success',
+        tone: isPreview ? 'info' : 'success',
         text: [
-          `Pack sync complete: ${payload.data.insertedCount} inserted, ${payload.data.updatedCount} updated, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs.`,
+          isPreview
+            ? `Preview ready: ${payload.data.insertedCount} would insert, ${payload.data.updatedCount} would update, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs. Review details, then apply if the changes look right.`
+            : `Pack sync complete: ${payload.data.insertedCount} inserted, ${payload.data.updatedCount} updated, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs.`,
           updatedDetails,
           insertedDetails,
         ].filter(Boolean).join(' '),
@@ -773,6 +934,7 @@ export function PacksExplorer({
   const handleClearAll = async () => {
     if (isClearing || isSyncing) return;
     setLastSyncResult(null);
+    setSyncPreviewReady(false);
     const manualCount = packs.filter((pack) => pack.syncSource === 'manual').length;
     const syncedCount = Math.max(0, packs.length - manualCount);
     if (!clearArmed) {
@@ -829,18 +991,29 @@ export function PacksExplorer({
                 Pack codes, release metadata, and artwork in one catalog.
               </h1>
               <p className="mt-5 max-w-3xl text-base leading-8 text-muted-foreground">
-                Browse the local EA pack-code registry enriched with Steam metadata. The registry remains the identity source, so Workspace filtering stays stable even when store metadata changes.
+                Browse the local EA pack-code registry enriched with Steam, EA Store, and Modders Reference metadata. The registry remains the identity source, so Workspace filtering stays stable even when store metadata changes.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => void handleSync()}
+                  onClick={() => void handleSync('preview')}
                   disabled={isSyncing || isClearing}
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshCw className={cn('h-4 w-4', isSyncing && 'animate-spin')} />
-                  {isSyncing ? 'Syncing...' : 'Sync Pack Metadata'}
+                  {isSyncing ? 'Checking...' : 'Preview Sync'}
                 </button>
+                {syncPreviewReady ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleSync('apply')}
+                    disabled={isSyncing || isClearing}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-black text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <RefreshCw className={cn('h-4 w-4', isSyncing && 'animate-spin')} />
+                    Apply Previewed Sync
+                  </button>
+                ) : null}
                 <Link
                   href="/packs/unmapped"
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 transition hover:border-border hover:bg-muted"
@@ -878,8 +1051,8 @@ export function PacksExplorer({
                   <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Pack Types</div>
                 </div>
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
-                  <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam')).length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Steam Enriched</div>
+                  <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam') || pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference')).length.toLocaleString()}</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Source Enriched</div>
                 </div>
               </div>
             </div>
@@ -979,8 +1152,8 @@ export function PacksExplorer({
               <button type="button" onClick={resetFilters} className="min-h-11 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 hover:bg-muted">
                 Clear filters
               </button>
-              <button type="button" onClick={() => void handleSync()} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground hover:bg-primary/90">
-                Sync catalog
+              <button type="button" onClick={() => void handleSync('preview')} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground hover:bg-primary/90">
+                Preview sync
               </button>
             </div>
           </section>

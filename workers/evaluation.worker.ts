@@ -84,22 +84,29 @@ function getRowLlmTimeouts(
   englishText: string,
   evaluationMode: EvaluationMode
 ): { batch: number; retry: number } {
+  if (evaluationMode === 'quality') {
+    return {
+      batch: getEvaluationWorkspaceBatchLlmTimeoutMs('quality'),
+      retry: getEvaluationWorkspaceBatchLlmTimeoutMs('quality'),
+    };
+  }
+
   const longRow = isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs, evaluationMode);
   const longRowBatchTimeoutMs = Math.min(
-    getEvaluationWorkspaceBatchLlmTimeoutMs(),
+    getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode),
     env.EVALUATION_LONG_ROW_LLM_TIMEOUT_MS
   );
   if (!rowTimeoutMs) {
     return {
-      batch: longRow ? longRowBatchTimeoutMs : getEvaluationWorkspaceBatchLlmTimeoutMs(),
-      retry: longRow ? 0 : Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), 45_000),
+      batch: longRow ? longRowBatchTimeoutMs : getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode),
+      retry: longRow ? 0 : Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode), 45_000),
     };
   }
 
   return {
     batch: longRow
       ? longRowBatchTimeoutMs
-      : Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(), Math.max(10_000, Math.floor(rowTimeoutMs * 0.35))),
+      : Math.min(getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode), Math.max(10_000, Math.floor(rowTimeoutMs * 0.35))),
     retry: longRow ? 0 : Math.min(45_000, Math.max(5_000, Math.floor(rowTimeoutMs * 0.15))),
   };
 }
@@ -143,12 +150,6 @@ function getManualReviewReasonForSource(
 ): string | null {
   const sourceLength = getSourceLength(englishText);
   if (evaluationMode === 'quality') {
-    if (sourceLength >= env.EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH) {
-      return `quality_fallback_reason: source length ${sourceLength} exceeds the quality evaluation LLM budget`;
-    }
-    if (rowTimeoutMs && sourceLength >= ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH && rowTimeoutMs <= 90_000) {
-      return `quality_fallback_reason: source length ${sourceLength} is above the ${rowTimeoutMs}ms row budget`;
-    }
     return null;
   }
   if (sourceLength >= LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH) {
@@ -479,7 +480,11 @@ async function processSingleEvaluation(
           rowTimeoutMs,
           evaluationMode
         );
-        const rowDeadlineAtMs = rowTimeoutMs ? rowStartedAtMs + rowTimeoutMs : undefined;
+        const rowDeadlineAtMs = evaluationMode === 'quality'
+          ? undefined
+          : rowTimeoutMs
+            ? rowStartedAtMs + rowTimeoutMs
+            : undefined;
         const latencySensitive = isLatencySensitiveEvaluationSource(optionTranslation.englishText, rowTimeoutMs, evaluationMode);
         const batchResults = await evaluateWorkspaceOptionsBatch(optionTranslation, evaluableOptions, {
           sourceCircuitBreaker,
@@ -501,7 +506,7 @@ async function processSingleEvaluation(
               total: evaluableOptions.length,
               message: 'Waiting for local Ollama slot',
               expectedTimeoutMs: llmTimeouts.batch,
-              rowTimeoutMs: rowTimeoutMs ?? undefined,
+              rowTimeoutMs: evaluationMode === 'quality' ? undefined : rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
               evaluationMode,
             });
@@ -514,7 +519,7 @@ async function processSingleEvaluation(
               total: evaluableOptions.length,
               message: `Evaluating ${evaluableOptions.length} options in one AI pass`,
               expectedTimeoutMs: llmTimeouts.batch,
-              rowTimeoutMs: rowTimeoutMs ?? undefined,
+              rowTimeoutMs: evaluationMode === 'quality' ? undefined : rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
               evaluationMode,
             });
@@ -546,6 +551,7 @@ async function processSingleEvaluation(
             translationId,
             optionKey: optionResult.optionKey,
             suggestedText: optionResult.suggestedText,
+            scoreStatus: result.scoreStatus,
             score: result.score,
             scorePercent: result.scorePercent,
             absoluteScore: result.absoluteScore,
@@ -597,6 +603,9 @@ async function processSingleEvaluation(
           });
           evaluated.push({
             optionKey: scored.optionKey,
+            scoreStatus: scored.scoreStatus,
+            isNotScored: scored.isNotScored,
+            notScoredReason: scored.notScoredReason,
             score: scored.score,
             scorePercent: scored.scorePercent,
             absoluteScore: scored.absoluteScore,

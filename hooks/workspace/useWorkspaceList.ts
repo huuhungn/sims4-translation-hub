@@ -73,6 +73,28 @@ type WorkspaceListResponse = {
   error?: { message?: string };
 };
 
+type WorkspaceCountsResponse = {
+  success: boolean;
+  total?: number;
+  filteredTotal?: number;
+  scopeTotal?: number;
+  pageSize?: number;
+  totalPages?: number;
+  emptyReason?: WorkspaceEmptyReason;
+  resolvedScope?: ResolvedWorkspaceScope;
+  countsOnly?: boolean;
+  error?: { message?: string };
+};
+
+type ExactWorkspaceCounts = {
+  key: string;
+  filteredTotal?: number;
+  scopeTotal?: number;
+  totalPages?: number;
+  emptyReason?: WorkspaceEmptyReason;
+  resolvedScope?: ResolvedWorkspaceScope;
+};
+
 export type WorkspaceListState =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -82,6 +104,7 @@ export type WorkspaceListState =
   | { kind: 'error'; message: string };
 
 const WORKSPACE_LIST_TIMEOUT_MS = 15000;
+const WORKSPACE_COUNTS_TIMEOUT_MS = 30000;
 const DEFAULT_WORKSPACE_PAGE_SIZE = 50;
 const MIN_WORKSPACE_PAGE_SIZE = 10;
 const MAX_WORKSPACE_PAGE_SIZE = 500;
@@ -133,10 +156,17 @@ export function useWorkspaceList(input: {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [listState, setListState] = useState<WorkspaceListState>({ kind: 'idle' });
+  const [countsExact, setCountsExact] = useState(true);
+  const [countsPending, setCountsPending] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [optimisticProcessingIds, setOptimisticProcessingIds] = useState<string[]>([]);
   const requestAbortRef = useRef<AbortController | null>(null);
+  const countAbortRef = useRef<AbortController | null>(null);
   const requestSequenceRef = useRef(0);
+  const countSequenceRef = useRef(0);
+  const currentCountScopeKeyRef = useRef<string | null>(null);
+  const pendingCountKeyRef = useRef<string | null>(null);
+  const exactCountsRef = useRef<ExactWorkspaceCounts | null>(null);
   const itemsRef = useRef<WorkspaceListItemHook[]>([]);
   const emptyReasonRef = useRef<WorkspaceEmptyReason>('none');
   const hasMountedRefreshRef = useRef(false);
@@ -146,7 +176,12 @@ export function useWorkspaceList(input: {
     input.projectId && input.fileId
       ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${searchKey}`
       : null;
+  const countScopeKey = baseScopeKey ? `${baseScopeKey}:size=${pageSize}` : null;
   const scopeKey = baseScopeKey ? `${baseScopeKey}:${listModeKey}:page=${page}:size=${pageSize}` : null;
+
+  useEffect(() => {
+    currentCountScopeKeyRef.current = countScopeKey;
+  }, [countScopeKey]);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -161,6 +196,10 @@ export function useWorkspaceList(input: {
       if (input.suspend) {
         requestSequenceRef.current += 1;
         requestAbortRef.current?.abort();
+        countSequenceRef.current += 1;
+        countAbortRef.current?.abort();
+        pendingCountKeyRef.current = null;
+        setCountsPending(false);
         if (!hasLoadedOnce && itemsRef.current.length === 0) {
           setListState({ kind: 'loading' });
         }
@@ -170,6 +209,10 @@ export function useWorkspaceList(input: {
       if (!input.projectId || !input.fileId) {
         requestSequenceRef.current += 1;
         requestAbortRef.current?.abort();
+        countSequenceRef.current += 1;
+        countAbortRef.current?.abort();
+        pendingCountKeyRef.current = null;
+        exactCountsRef.current = null;
         lastLoadedBaseScopeKeyRef.current = null;
         startTransition(() => {
           setItems([]);
@@ -178,6 +221,8 @@ export function useWorkspaceList(input: {
           setTotalPages(1);
           setNextCursor(null);
           setHasMore(false);
+          setCountsExact(true);
+          setCountsPending(false);
           setEmptyReason('none');
           setResolvedScope(null);
           setListState({ kind: 'idle' });
@@ -266,29 +311,132 @@ export function useWorkspaceList(input: {
         const nextFilteredTotal = payload.filteredTotal ?? payload.total ?? nextItems.length;
         const nextScopeTotal = payload.scopeTotal ?? nextFilteredTotal;
         const nextTotalPages = Math.max(1, payload.totalPages ?? (Math.ceil(nextFilteredTotal / pageSize) || 1));
+        const exactCounts =
+          input.deferCounts && exactCountsRef.current?.key === countScopeKey ? exactCountsRef.current : null;
+        const displayFilteredTotal = exactCounts?.filteredTotal ?? nextFilteredTotal;
+        const displayScopeTotal = exactCounts?.scopeTotal ?? nextScopeTotal;
+        const displayTotalPages = exactCounts?.totalPages ?? nextTotalPages;
+        const hasExactCounts = !input.deferCounts || exactCounts !== null;
         const nextEmptyReason =
-          nextItems.length === 0 ? payload.emptyReason ?? (nextScopeTotal > 0 ? 'filtered' : 'truly_empty') : 'none';
+          nextItems.length === 0
+            ? exactCounts?.emptyReason ?? payload.emptyReason ?? (displayScopeTotal > 0 ? 'filtered' : 'truly_empty')
+            : 'none';
 
-        if (page > nextTotalPages) {
-          setPageState(nextTotalPages);
+        if (page > displayTotalPages) {
+          setPageState(displayTotalPages);
           return;
         }
 
         startTransition(() => {
           if (requestSequenceRef.current !== requestId) return;
           setItems(nextItems);
-          setTotalItems(nextFilteredTotal);
-          setScopeTotal(nextScopeTotal);
-          setTotalPages(nextTotalPages);
-          setResolvedScope(payload.resolvedScope ?? null);
+          setTotalItems(displayFilteredTotal);
+          setScopeTotal(displayScopeTotal);
+          setTotalPages(displayTotalPages);
+          setCountsExact(hasExactCounts);
+          setCountsPending(Boolean(input.deferCounts) && !hasExactCounts);
+          setResolvedScope(exactCounts?.resolvedScope ?? payload.resolvedScope ?? null);
           setNextCursor(payload.nextCursor ?? null);
-          setHasMore(page < nextTotalPages);
+          setHasMore(page < displayTotalPages);
           setEmptyReason(nextEmptyReason);
           setHasLoadedOnce(true);
           setListState(
             nextItems.length > 0 ? { kind: 'ready' } : { kind: 'empty', emptyReason: nextEmptyReason }
           );
         });
+
+        if (input.deferCounts && countScopeKey) {
+          if (pendingCountKeyRef.current === countScopeKey) {
+            return;
+          }
+          const countRequestId = countSequenceRef.current + 1;
+          countSequenceRef.current = countRequestId;
+          countAbortRef.current?.abort();
+          const countController = new AbortController();
+          countAbortRef.current = countController;
+          pendingCountKeyRef.current = countScopeKey;
+          const countTimeout = window.setTimeout(() => {
+            countController.abort();
+          }, WORKSPACE_COUNTS_TIMEOUT_MS);
+          const countParams = new URLSearchParams(params);
+          countParams.delete('page');
+          countParams.delete('cursor');
+          countParams.delete('deferCounts');
+          countParams.set('countsOnly', '1');
+
+          void fetch(`/api/workspace/strings?${countParams.toString()}`, {
+            cache: 'no-store',
+            signal: countController.signal,
+          })
+            .then(async (countResponse) => {
+              const countPayload = (await countResponse.json()) as WorkspaceCountsResponse;
+              if (
+                currentCountScopeKeyRef.current !== countScopeKey ||
+                countSequenceRef.current !== countRequestId ||
+                !countResponse.ok ||
+                !countPayload.success
+              ) {
+                return;
+              }
+
+              const exactFilteredTotal = countPayload.filteredTotal ?? countPayload.total;
+              const exactScopeTotal = countPayload.scopeTotal ?? exactFilteredTotal;
+              const exactTotalPages =
+                countPayload.totalPages ??
+                (exactFilteredTotal !== undefined
+                  ? Math.max(1, Math.ceil(exactFilteredTotal / pageSize))
+                  : undefined);
+              exactCountsRef.current = {
+                key: countScopeKey,
+                filteredTotal: exactFilteredTotal,
+                scopeTotal: exactScopeTotal,
+                totalPages: exactTotalPages,
+                emptyReason: countPayload.emptyReason,
+                resolvedScope: countPayload.resolvedScope,
+              };
+
+              startTransition(() => {
+                if (
+                  currentCountScopeKeyRef.current !== countScopeKey ||
+                  countSequenceRef.current !== countRequestId
+                ) {
+                  return;
+                }
+                if (exactFilteredTotal !== undefined) {
+                  setTotalItems(exactFilteredTotal);
+                }
+                if (exactScopeTotal !== undefined) {
+                  setScopeTotal(exactScopeTotal);
+                }
+                if (exactTotalPages !== undefined) {
+                  setTotalPages(exactTotalPages);
+                  setHasMore(page < exactTotalPages);
+                }
+                setCountsExact(true);
+                setCountsPending(false);
+                if (countPayload.emptyReason) {
+                  setEmptyReason(countPayload.emptyReason);
+                }
+                if (countPayload.resolvedScope) {
+                  setResolvedScope(countPayload.resolvedScope);
+                }
+              });
+            })
+            .catch((error) => {
+              if (error instanceof Error && error.name === 'AbortError') return;
+              setCountsPending(false);
+              console.warn('Workspace count request failed; keeping deferred totals.', error);
+            })
+            .finally(() => {
+              window.clearTimeout(countTimeout);
+              if (countAbortRef.current === countController) {
+                countAbortRef.current = null;
+              }
+              if (pendingCountKeyRef.current === countScopeKey) {
+                pendingCountKeyRef.current = null;
+              }
+            });
+        }
       } catch (error) {
         if (requestSequenceRef.current !== requestId) {
           return;
@@ -300,11 +448,13 @@ export function useWorkspaceList(input: {
 
         const message =
           timedOut
-            ? 'Workspace strings request timed out. The page is still usable; retry the workspace load.'
+            ? itemsRef.current.length > 0
+              ? 'Workspace strings request timed out. Keeping the last loaded page; retry when ready.'
+              : 'Workspace strings request timed out. The page is still usable; retry the workspace load.'
             : error instanceof Error
               ? error.message
               : 'Failed to load workspace strings.';
-        setListState({ kind: 'error', message });
+        setListState(itemsRef.current.length > 0 ? { kind: 'ready' } : { kind: 'error', message });
       } finally {
         window.clearTimeout(timeout);
         if (requestAbortRef.current === controller) {
@@ -314,6 +464,7 @@ export function useWorkspaceList(input: {
     },
     [
       baseScopeKey,
+      countScopeKey,
       hasLoadedOnce,
       hasPacksParam,
       input.deferCounts,
@@ -339,6 +490,7 @@ export function useWorkspaceList(input: {
     return () => {
       window.clearTimeout(kickoff);
       requestAbortRef.current?.abort();
+      countAbortRef.current?.abort();
     };
   }, [loadPage, scopeKey]);
 
@@ -466,6 +618,8 @@ export function useWorkspaceList(input: {
     page,
     pageSize,
     totalPages,
+    countsExact,
+    countsPending,
     emptyReason,
     resolvedScope,
     nextCursor,

@@ -116,6 +116,7 @@ export interface CandidateEvaluationResult {
 }
 
 export interface SingleTranslationEvaluationResult {
+  scoreStatus?: CandidateScore['scoreStatus'];
   score: number;
   scorePercent: number;
   absoluteScore: number;
@@ -253,6 +254,7 @@ type LlmEvaluationDraft = {
   reasoning: string;
   rubric?: CandidateEvaluationRubric | null;
   qualityVerdict?: EvaluationQualityVerdict;
+  scoreStatus?: CandidateScore['scoreStatus'];
 };
 
 type EvaluationGlossaryMatch = Pick<AiContextPack['glossaryMatches'][number], 'englishTerm' | 'vietnameseTerm'>;
@@ -503,11 +505,17 @@ export const EVALUATION_RAG_BUDGET_PROFILE: RagRetrievalBudgetProfile = {
   gameKnowledgeTimeoutMs: 6_000,
 };
 
-export function getEvaluationWorkspaceBatchLlmTimeoutMs(): number {
+export function getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
+  if (evaluationMode === 'quality') {
+    return getAiJobLlmTimeoutMs();
+  }
   return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_LLM_TIMEOUT_MS);
 }
 
-export function getEvaluationWorkspaceRetryLlmTimeoutMs(): number {
+export function getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
+  if (evaluationMode === 'quality') {
+    return getAiJobLlmTimeoutMs();
+  }
   return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS);
 }
 
@@ -1406,6 +1414,7 @@ function buildForceApprovalSafetyFallbackWorkspaceDraft(optionKey: string): LlmE
 
 function buildMissingLlmWorkspaceDraft(optionKey: string): LlmEvaluationDraft {
   return {
+    scoreStatus: 'not_scored',
     score: 1,
     rubric: normalizeRubric(null, 1),
     reasoning: `LLM did not return a score for workspace option ${optionKey}. Manual re-evaluation is required.`,
@@ -1417,6 +1426,7 @@ function buildDeferredWorkspaceDraft(optionKey: string, evaluationMode: Evaluati
     ? 'the quality-first evaluator had already selected the strongest LLM-scored options'
     : 'the long-source evaluation latency budget was reached';
   return {
+    scoreStatus: 'not_scored',
     score: 1,
     rubric: normalizeRubric(null, 1),
     reasoning:
@@ -1427,6 +1437,7 @@ function buildDeferredWorkspaceDraft(optionKey: string, evaluationMode: Evaluati
 
 function buildManualReviewDeferredWorkspaceDraft(optionKey: string, reason: string): LlmEvaluationDraft {
   return {
+    scoreStatus: 'not_scored',
     score: 1,
     rubric: normalizeRubric(null, 1),
     reasoning:
@@ -1726,10 +1737,13 @@ function toCandidateScore(input: {
   finalized: SingleTranslationEvaluationResult;
   rank?: number;
   metadata?: ReturnType<typeof buildEvaluationMetadata>;
+  scoreStatus?: CandidateScore['scoreStatus'];
 }): CandidateScore {
+  const scoreStatus = input.scoreStatus ?? 'scored';
   return {
     id: input.id,
     text: input.text,
+    scoreStatus,
     score: input.finalized.score,
     scorePercent: input.finalized.scorePercent,
     absoluteScore: input.finalized.absoluteScore,
@@ -1742,13 +1756,17 @@ function toCandidateScore(input: {
     groundingWarnings: input.finalized.groundingWarnings ?? [],
     languageStatus: input.finalized.languageStatus,
     formatStatus: input.finalized.formatStatus,
-    autoApproveEligible: input.finalized.autoApproveEligible,
-    autoApproveBlockedReason: input.finalized.autoApproveBlockedReason,
+    autoApproveEligible: scoreStatus === 'not_scored' ? false : input.finalized.autoApproveEligible,
+    autoApproveBlockedReason:
+      scoreStatus === 'not_scored'
+        ? 'The evaluator did not return a usable score; retry evaluation before approval.'
+        : input.finalized.autoApproveBlockedReason,
     ...input.metadata,
   };
 }
 
 function getCandidateScorePercent(candidate: CandidateScore): number {
+  if (candidate.scoreStatus === 'not_scored') return 0;
   return clampPercent(candidate.absoluteScore ?? candidate.scorePercent ?? candidate.score * 10);
 }
 
@@ -2153,9 +2171,11 @@ export async function evaluateWorkspaceOptionsBatch(
     rowDeadlineFallbackReason ||
     null;
   const profileLlmOptionLimit =
-    promptMode === 'long_compact'
-      ? EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT
-      : EVALUATION_DEFAULT_LLM_OPTION_LIMIT;
+    evaluationMode === 'quality'
+      ? Math.max(EVALUATION_DEFAULT_LLM_OPTION_LIMIT, runtime.maxLlmOptions ?? EVALUATION_DEFAULT_LLM_OPTION_LIMIT)
+      : promptMode === 'long_compact'
+        ? EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT
+        : EVALUATION_DEFAULT_LLM_OPTION_LIMIT;
   const llmOptionLimit = forceManualReviewReason
     ? 0
     : Math.max(0, Math.min(profileLlmOptionLimit, runtime.maxLlmOptions ?? profileLlmOptionLimit));
@@ -2184,14 +2204,16 @@ export async function evaluateWorkspaceOptionsBatch(
   let retrySkipped = false;
 
   if (llmOptions.length > 0) {
-    const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs();
-    const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs();
+    const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
+    const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
     const llm = await getChatModel({
       modelName: getConfiguredEvaluationChatModelName(),
       timeoutMs: batchLlmTimeoutMs,
       maxRetries: 0,
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
+      format: 'json',
+      think: false,
     });
     const retryLlm = await getChatModel({
       modelName: getConfiguredEvaluationChatModelName(),
@@ -2199,6 +2221,8 @@ export async function evaluateWorkspaceOptionsBatch(
       maxRetries: 0,
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT,
+      format: 'json',
+      think: false,
     });
     const parser = StructuredOutputParser.fromZodSchema(workspaceOptionBatchEvaluationSchema);
 
@@ -2294,10 +2318,17 @@ Rules:
       attemptLabel: string,
       options: { retry?: boolean } = {}
     ): Promise<typeof llmOptions> => {
+      const llmOptionKeyByOptionKey = new Map(
+        optionsToScore.map((option, index) => [option.optionKey, `opt_${index + 1}`])
+      );
+      const optionKeyByLlmOptionKey = new Map(
+        [...llmOptionKeyByOptionKey.entries()].map(([optionKey, llmOptionKey]) => [llmOptionKey, optionKey])
+      );
       const validOptionKeys = optionsToScore.map((option) => option.optionKey);
+      const validLlmOptionKeys = optionsToScore.map((option) => llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey);
       const optionsText = optionsToScore
         .map((option, index) => [
-          `[${index + 1}] optionKey=${option.optionKey}`,
+          `[${index + 1}] optionKey=${llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey}`,
           `Source: ${option.sourceLabel || option.kind}`,
           `VI: ${option.suggestedText}`,
         ].join('\n'))
@@ -2328,7 +2359,7 @@ Rules:
                   formatRules: contextPack.formatRules,
                   glossaryText: contextPack.glossaryText,
                   optionsText,
-                  validOptionKeys: validOptionKeys.join(', '),
+                  validOptionKeys: validLlmOptionKeys.join(', '),
                   format_instructions: parser.getFormatInstructions(),
                 },
                 { signal }
@@ -2350,7 +2381,7 @@ Rules:
                 glossaryText: contextPack.glossaryText,
                 pronounContext: contextPack.pronounContext,
                 optionsText,
-                validOptionKeys: validOptionKeys.join(', '),
+                validOptionKeys: validLlmOptionKeys.join(', '),
                 format_instructions: parser.getFormatInstructions(),
               },
               { signal }
@@ -2394,7 +2425,7 @@ Rules:
       const parseStartedAt = Date.now();
       let parsed: WorkspaceOptionBatchParsed;
       try {
-        parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validOptionKeys);
+        parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validLlmOptionKeys);
       } catch (error) {
         parseMs += Date.now() - parseStartedAt;
         const reason = error instanceof Error ? error.message : 'Unknown workspace option batch parse failure';
@@ -2405,6 +2436,12 @@ Rules:
         );
         return optionsToScore;
       }
+      parsed = {
+        optionScores: parsed.optionScores.map((score) => ({
+          ...score,
+          optionKey: optionKeyByLlmOptionKey.get(score.optionKey) ?? score.optionKey,
+        })),
+      };
       parseMs += Date.now() - parseStartedAt;
       const reconciled = reconcileWorkspaceOptionBatchScores(
         parsed,
@@ -2431,6 +2468,18 @@ Rules:
       missingLlmOptions = await invokeWorkspaceOptionScores(missingLlmOptions, 'batch option scoring retry', {
         retry: true,
       });
+      if (evaluationMode === 'quality' && missingLlmOptions.length > 1) {
+        const stillMissingAfterSingleOptionRescue: typeof llmOptions = [];
+        for (const option of missingLlmOptions) {
+          const missingSingleOption = await invokeWorkspaceOptionScores(
+            [option],
+            `single-option quality rescue for ${option.optionKey}`,
+            { retry: true }
+          );
+          stillMissingAfterSingleOptionRescue.push(...missingSingleOption);
+        }
+        missingLlmOptions = stillMissingAfterSingleOptionRescue;
+      }
     } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
       retrySkipped = true;
       llmFallbackReason =
@@ -2506,6 +2555,8 @@ Rules:
       : null;
     const rawReasoning =
       parsedScore?.reasoning ?? deterministicDraft?.reasoning ?? missingLlmDraft?.reasoning ?? 'No reasoning provided.';
+    const scoreStatus: CandidateScore['scoreStatus'] =
+      parsedScore || deterministicDraft ? 'scored' : missingLlmDraft?.scoreStatus ?? 'scored';
     const grounded = parsedScore
       ? validateReasoningGroundingWithMetadata(option.suggestedText, rawReasoning, {
           referenceTexts: evaluableOptions
@@ -2517,6 +2568,7 @@ Rules:
     return toCandidateScore({
       id: option.optionKey,
       text: option.suggestedText,
+      scoreStatus,
       finalized: finalizeCandidateEvaluation(translation.englishText, option.suggestedText, {
         score: parsedScore?.score ?? deterministicDraft?.score ?? missingLlmDraft?.score ?? 1,
         rubric: parsedScore?.rubric ?? deterministicDraft?.rubric ?? missingLlmDraft?.rubric,
@@ -2559,6 +2611,7 @@ Rules:
       suggestedText: option.suggestedText,
       result: {
         score: candidate.score,
+        scoreStatus: candidate.scoreStatus,
         scorePercent,
         absoluteScore: candidate.absoluteScore ?? scorePercent,
         relativeRank: candidate.relativeRank ?? candidate.rank,

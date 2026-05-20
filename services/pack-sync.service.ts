@@ -16,7 +16,32 @@ const EXCLUDED_STEAM_APP_IDS = [
   1271137, // P.R.I.M.A 3000 (base game reward, not a DLC)
 ];
 const STEAM_APPDETAILS_URL = 'https://store.steampowered.com/api/appdetails';
-const STEAM_FETCH_CONCURRENCY = 6;
+const MODDERS_REFERENCE_PACK_DATA_URL = 'https://thesims4moddersreference.org/reference/pack_data/';
+const EA_STORE_CATEGORY_URLS: Array<{ sourceUrl: string; packType: SimsPackType; categoryLabel: string }> = [
+  {
+    sourceUrl: 'https://www.ea.com/games/the-sims/the-sims-4/store/categories/expansion-packs',
+    packType: 'expansion',
+    categoryLabel: 'Expansion Packs',
+  },
+  {
+    sourceUrl: 'https://www.ea.com/games/the-sims/the-sims-4/store/categories/game-packs',
+    packType: 'game_pack',
+    categoryLabel: 'Game Packs',
+  },
+  {
+    sourceUrl: 'https://www.ea.com/games/the-sims/the-sims-4/store/categories/stuff-packs',
+    packType: 'stuff_pack',
+    categoryLabel: 'Stuff Packs',
+  },
+  {
+    sourceUrl: 'https://www.ea.com/games/the-sims/the-sims-4/store/categories/kits',
+    packType: 'kit',
+    categoryLabel: 'Kits',
+  },
+];
+const EXTERNAL_SOURCE_TIMEOUT_MS = 8000;
+const STEAM_FETCH_CONCURRENCY = 2;
+const STEAM_FETCH_RETRY_DELAYS_MS = [1500, 4000, 8000];
 const SIMS_BRAND_PREFIX = 'The Sims\u2122 4';
 const DEFAULT_PACK_TYPE_ORDER: SimsPackType[] = [
   'expansion',
@@ -67,6 +92,63 @@ type SimsPackOverride = {
   description?: string | null;
   packType?: SimsPackType;
   themeColor?: string;
+};
+
+type PackMetadataSource = 'registry' | 'override' | 'steam' | 'modders_reference' | 'ea_store' | 'manual';
+
+export type PackSyncPreservedField = {
+  packCode: string;
+  field: string;
+  source: PackMetadataSource | string;
+  reason: 'manual_row' | 'existing_value';
+};
+
+export type PackSourceCoverage = {
+  source: PackMetadataSource | 'ea_dlc_unlocker';
+  status: 'ok' | 'skipped' | 'failed';
+  fetchedCount: number;
+  matchedCount: number;
+  sourceUrl?: string;
+  message?: string;
+};
+
+export type PackSourceConflict = {
+  source: PackMetadataSource | string;
+  field: string;
+  reason: string;
+  packCode?: string;
+  title?: string;
+  sourceUrl?: string;
+  existingValue?: string | number | null;
+  incomingValue?: string | number | null;
+};
+
+export type ModdersReferencePack = {
+  packCode: string;
+  groupId: string;
+  number: number;
+  name: string;
+  abbreviation: string | null;
+  releaseDate: string | null;
+  sourceUrl: string;
+};
+
+export type EaStoreProduct = {
+  name: string;
+  normalizedName: string;
+  packType: SimsPackType;
+  categoryLabel: string;
+  productUrl: string;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  sourceUrl: string;
+};
+
+type PackExternalSources = {
+  moddersByCode: Map<string, ModdersReferencePack>;
+  eaByCode: Map<string, EaStoreProduct>;
+  coverage: PackSourceCoverage[];
+  conflicts: PackSourceConflict[];
 };
 
 export type PackSortKey = 'releaseDate' | 'name' | 'packCode' | 'packType';
@@ -125,6 +207,9 @@ export type PackSyncPackChange = {
   packCode: string;
   name: string;
   changedFields: string[];
+  fieldSources?: Record<string, string>;
+  sourceLabels?: string[];
+  preservedFields?: PackSyncPreservedField[];
 };
 
 export type PackSyncResult = {
@@ -135,6 +220,9 @@ export type PackSyncResult = {
   updatedPacks: PackSyncPackChange[];
   unmappedSteamDlc: UnmappedSteamDlc[];
   failedFetches: FailedSteamFetch[];
+  sourceCoverage: PackSourceCoverage[];
+  sourceConflicts: PackSourceConflict[];
+  preservedFields: PackSyncPreservedField[];
   syncedAt: string;
 };
 
@@ -240,7 +328,7 @@ function normalizeReleaseDate(value: string | null | undefined): string | null {
     december: 12,
   };
 
-  const steamMatch = raw.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  const steamMatch = raw.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s*(\d{4})$/);
   if (steamMatch) {
     const [, monthName, dayText, yearText] = steamMatch;
     const month = monthMap[monthName.toLowerCase()];
@@ -257,6 +345,191 @@ function normalizeReleaseDate(value: string | null | undefined): string | null {
 function parseSteamReleaseDate(value: SteamReleaseDate | undefined): string | null {
   if (!value?.date || value.coming_soon) return null;
   return normalizeReleaseDate(value.date);
+}
+
+function htmlToPlainText(value: string): string {
+  return decodeHtmlEntities(value)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|tr|th|td|h[1-6]|a)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\u00a0/g, ' ')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function absolutizeUrl(value: string, baseUrl: string): string {
+  try {
+    return new URL(value, baseUrl).toString();
+  } catch {
+    return value;
+  }
+}
+
+async function fetchTextWithTimeout(url: string, timeoutMs = EXTERNAL_SOURCE_TIMEOUT_MS): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: {
+        Accept: 'text/html,application/xhtml+xml',
+        'User-Agent': 'sims4-translation-hub/pack-sync',
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return await response.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(value: string | null): number | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.min(seconds * 1000, 15000);
+  }
+
+  const dateMs = Date.parse(value);
+  if (Number.isFinite(dateMs)) {
+    return Math.min(Math.max(0, dateMs - Date.now()), 15000);
+  }
+
+  return null;
+}
+
+function normalizeModdersPackCode(value: string): string {
+  const raw = value.trim().toUpperCase();
+  return raw === 'BG' ? 'BASE_GAME' : raw;
+}
+
+function splitModdersNameAndAbbreviation(value: string): { name: string; abbreviation: string | null } {
+  const raw = value.replace(/\s+/g, ' ').trim();
+  const abbreviationMatch = raw.match(/\s+([A-Z][A-Z0-9]{0,6}(?:\s*\/\s*[A-Z][A-Z0-9]{0,6})?)$/);
+  if (!abbreviationMatch) {
+    return { name: raw, abbreviation: null };
+  }
+
+  const abbreviation = abbreviationMatch[1].replace(/\s+/g, ' ').trim();
+  const name = raw.slice(0, abbreviationMatch.index).trim();
+  return { name: name || raw, abbreviation: name ? abbreviation : null };
+}
+
+export function parseModdersReferencePackDataHtml(html: string, sourceUrl = MODDERS_REFERENCE_PACK_DATA_URL): ModdersReferencePack[] {
+  const tableRows: ModdersReferencePack[] = [];
+  const tableRowPattern = /<tr>\s*<td>(BG|EP\d{2}|GP\d{2}|SP\d{2}|FP\d{2}|EC\d{2})<\/td>\s*<td>(0x[0-9a-fA-F]+)<\/td>\s*<td>(\d+)<\/td>\s*<td>([\s\S]*?)<\/td>\s*<td>([\s\S]*?)<\/td>\s*<td>([\s\S]*?)<\/td>/gi;
+  const seenTableRows = new Set<string>();
+  for (const match of html.matchAll(tableRowPattern)) {
+    const [, rawPackCode, groupId, numberText, nameCell, abbreviationCell, releaseDateCell] = match;
+    const packCode = normalizeModdersPackCode(rawPackCode);
+    if (seenTableRows.has(packCode)) continue;
+    seenTableRows.add(packCode);
+
+    tableRows.push({
+      packCode,
+      groupId,
+      number: Number(numberText),
+      name: htmlToPlainText(nameCell).replace(/\n+/g, ' ').trim(),
+      abbreviation: htmlToPlainText(abbreviationCell).replace(/\n+/g, ' ').trim() || null,
+      releaseDate: normalizeReleaseDate(htmlToPlainText(releaseDateCell).replace(/\n+/g, ' ').trim()),
+      sourceUrl,
+    });
+  }
+
+  if (tableRows.length > 0) {
+    return tableRows;
+  }
+
+  const plainText = htmlToPlainText(html);
+  const datePattern = '(Jan|January|Feb|February|Mar|March|Apr|April|May|Jun|June|Jul|July|Aug|August|Sep|Sept|September|Oct|October|Nov|November|Dec|December)\\.?\\s+\\d{1,2},?\\s+\\d{4}';
+  const rowPattern = new RegExp(`\\b(BG|EP\\d{2}|GP\\d{2}|SP\\d{2}|FP\\d{2}|EC\\d{2})\\s+(0x[0-9a-fA-F]+)\\s+(\\d+)\\s+([^\\n]+?)\\s+(${datePattern})\\b`, 'g');
+  const rows: ModdersReferencePack[] = [];
+  const seen = new Set<string>();
+
+  for (const match of plainText.matchAll(rowPattern)) {
+    const [, rawPackCode, groupId, numberText, rawName, releaseDateText] = match;
+    const packCode = normalizeModdersPackCode(rawPackCode);
+    if (seen.has(packCode)) continue;
+    seen.add(packCode);
+
+    const { name, abbreviation } = splitModdersNameAndAbbreviation(rawName);
+    rows.push({
+      packCode,
+      groupId,
+      number: Number(numberText),
+      name,
+      abbreviation,
+      releaseDate: normalizeReleaseDate(releaseDateText),
+      sourceUrl,
+    });
+  }
+
+  return rows;
+}
+
+function stripPriceFromEaText(value: string): string {
+  return value
+    .replace(/(?:[$€£¥₩]\s*)?\d[\d\s.,]*(?:₫|[$€£¥₩])?\s*$/g, '')
+    .replace(/\bFree\b$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractEaProductName(value: string): string | null {
+  const text = stripPriceFromEaText(decodeHtmlEntities(value));
+  const match = text.match(/The Sims(?:\u2122|™|Â®|\u00ae)?\s*4\s+(.+)$/i);
+  if (!match) return null;
+  return ensureSimsBrandName(match[1]).trim();
+}
+
+export function parseEaStoreCategoryHtml(
+  html: string,
+  sourceUrl: string,
+  packType: SimsPackType,
+  categoryLabel: string
+): EaStoreProduct[] {
+  const products: EaStoreProduct[] = [];
+  const seen = new Set<string>();
+  const anchorPattern = /<a\b[^>]*href=["']([^"']*\/games\/the-sims\/the-sims-4\/buy\/addon\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+
+  for (const match of html.matchAll(anchorPattern)) {
+    const [, href, body] = match;
+    const text = htmlToPlainText(body).replace(/\n+/g, ' ').trim();
+    const name = extractEaProductName(text);
+    if (!name) continue;
+
+    const productUrl = absolutizeUrl(href, sourceUrl);
+    const normalizedName = normalizePackMatchText(name);
+    const key = `${packType}:${normalizedName}:${productUrl}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const imageMatch = body.match(/<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/i);
+    const altMatch = body.match(/<img\b[^>]*\balt=["']([^"']*)["'][^>]*>/i);
+    products.push({
+      name,
+      normalizedName,
+      packType,
+      categoryLabel,
+      productUrl,
+      imageUrl: imageMatch?.[1] ? absolutizeUrl(decodeHtmlEntities(imageMatch[1]), sourceUrl) : null,
+      imageAlt: altMatch?.[1] ? decodeHtmlEntities(altMatch[1]).trim() || null : null,
+      sourceUrl,
+    });
+  }
+
+  return products;
 }
 
 function ensureSimsBrandName(value: string | null | undefined): string {
@@ -368,22 +641,33 @@ function buildSteamUrl(appId: number, filters = 'basic,release_date,price_overvi
 }
 
 async function fetchSteamAppDetails(appId: number): Promise<SteamAppDetails | null> {
-  const response = await fetch(buildSteamUrl(appId), {
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-      'User-Agent': 'sims4-translation-hub/pack-sync',
-    },
-  });
+  let lastStatus: number | null = null;
+  for (let attempt = 0; attempt <= STEAM_FETCH_RETRY_DELAYS_MS.length; attempt += 1) {
+    const response = await fetch(buildSteamUrl(appId), {
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'sims4-translation-hub/pack-sync',
+      },
+    });
 
-  if (!response.ok) {
-    throw new Error(`Steam appdetails returned HTTP ${response.status}`);
+    if (response.ok) {
+      const payload = (await response.json()) as SteamAppResponse;
+      const node = payload[String(appId)];
+      if (!node?.success || !node.data) return null;
+      return node.data;
+    }
+
+    lastStatus = response.status;
+    if (response.status !== 429 || attempt >= STEAM_FETCH_RETRY_DELAYS_MS.length) {
+      throw new Error(`Steam appdetails returned HTTP ${response.status}`);
+    }
+
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
+    await sleep(retryAfterMs ?? STEAM_FETCH_RETRY_DELAYS_MS[attempt]);
   }
 
-  const payload = (await response.json()) as SteamAppResponse;
-  const node = payload[String(appId)];
-  if (!node?.success || !node.data) return null;
-  return node.data;
+  throw new Error(`Steam appdetails returned HTTP ${lastStatus ?? 'unknown'}`);
 }
 
 async function runWithConcurrency<T>(
@@ -451,6 +735,154 @@ async function fetchSteamDlcCatalog(): Promise<{
   return { detailsByAppId, failedFetches };
 }
 
+async function fetchModdersReferencePacks(): Promise<ModdersReferencePack[]> {
+  const html = await fetchTextWithTimeout(MODDERS_REFERENCE_PACK_DATA_URL);
+  return parseModdersReferencePackDataHtml(html, MODDERS_REFERENCE_PACK_DATA_URL);
+}
+
+async function fetchEaStoreProducts(): Promise<EaStoreProduct[]> {
+  const products: EaStoreProduct[] = [];
+  await runWithConcurrency(EA_STORE_CATEGORY_URLS, 2, async (category) => {
+    const html = await fetchTextWithTimeout(category.sourceUrl);
+    products.push(...parseEaStoreCategoryHtml(html, category.sourceUrl, category.packType, category.categoryLabel));
+  });
+  return products;
+}
+
+function resolveEaStoreProducts(
+  products: EaStoreProduct[],
+  registry: SimsPackRegistryEntry[],
+  conflicts: PackSourceConflict[]
+): Map<string, EaStoreProduct> {
+  const aliasMap = buildAliasMap(registry);
+  const byCode = new Map<string, EaStoreProduct>();
+
+  for (const product of products) {
+    const registryEntry = aliasMap.get(product.normalizedName);
+    if (!registryEntry) {
+      conflicts.push({
+        source: 'ea_store',
+        field: 'packCode',
+        reason: 'No high-confidence pack-code match. EA Store is not used as an identity source.',
+        title: product.name,
+        sourceUrl: product.productUrl,
+      });
+      continue;
+    }
+
+    if (registryEntry.packType !== product.packType) {
+      conflicts.push({
+        source: 'ea_store',
+        field: 'packType',
+        reason: 'EA Store category did not match the local registry type.',
+        packCode: registryEntry.packCode,
+        title: product.name,
+        sourceUrl: product.productUrl,
+        existingValue: registryEntry.packType,
+        incomingValue: product.packType,
+      });
+      continue;
+    }
+
+    if (byCode.has(registryEntry.packCode)) {
+      conflicts.push({
+        source: 'ea_store',
+        field: 'packCode',
+        reason: 'Multiple EA Store products matched the same pack code; keeping the first confident match.',
+        packCode: registryEntry.packCode,
+        title: product.name,
+        sourceUrl: product.productUrl,
+      });
+      continue;
+    }
+
+    byCode.set(registryEntry.packCode, product);
+  }
+
+  return byCode;
+}
+
+async function fetchExternalPackSources(options: {
+  includeEaStore?: boolean;
+  includeModdersReference?: boolean;
+  registry: SimsPackRegistryEntry[];
+}): Promise<PackExternalSources> {
+  const conflicts: PackSourceConflict[] = [];
+  const coverage: PackSourceCoverage[] = [];
+  const moddersByCode = new Map<string, ModdersReferencePack>();
+  const eaByCode = new Map<string, EaStoreProduct>();
+
+  if (options.includeModdersReference === false) {
+    coverage.push({
+      source: 'modders_reference',
+      status: 'skipped',
+      fetchedCount: 0,
+      matchedCount: 0,
+      sourceUrl: MODDERS_REFERENCE_PACK_DATA_URL,
+      message: 'Disabled by request.',
+    });
+  } else {
+    try {
+      const rows = await fetchModdersReferencePacks();
+      for (const row of rows) {
+        moddersByCode.set(row.packCode, row);
+      }
+      const registryCodes = new Set(options.registry.map((entry) => entry.packCode));
+      coverage.push({
+        source: 'modders_reference',
+        status: 'ok',
+        fetchedCount: rows.length,
+        matchedCount: rows.filter((row) => registryCodes.has(row.packCode)).length,
+        sourceUrl: MODDERS_REFERENCE_PACK_DATA_URL,
+      });
+    } catch (error) {
+      coverage.push({
+        source: 'modders_reference',
+        status: 'failed',
+        fetchedCount: 0,
+        matchedCount: 0,
+        sourceUrl: MODDERS_REFERENCE_PACK_DATA_URL,
+        message: error instanceof Error ? error.message : 'Failed to fetch Modders Reference pack data.',
+      });
+    }
+  }
+
+  if (options.includeEaStore === false) {
+    coverage.push({
+      source: 'ea_store',
+      status: 'skipped',
+      fetchedCount: 0,
+      matchedCount: 0,
+      message: 'Disabled by request.',
+    });
+  } else {
+    try {
+      const products = await fetchEaStoreProducts();
+      const resolved = resolveEaStoreProducts(products, options.registry, conflicts);
+      for (const [packCode, product] of resolved) {
+        eaByCode.set(packCode, product);
+      }
+      coverage.push({
+        source: 'ea_store',
+        status: 'ok',
+        fetchedCount: products.length,
+        matchedCount: resolved.size,
+        message: `${EA_STORE_CATEGORY_URLS.length} category pages checked.`,
+      });
+    } catch (error) {
+      coverage.push({
+        source: 'ea_store',
+        status: 'failed',
+        fetchedCount: 0,
+        matchedCount: 0,
+        message: error instanceof Error ? error.message : 'Failed to fetch EA Store category data.',
+      });
+    }
+  }
+
+  return { moddersByCode, eaByCode, coverage, conflicts };
+}
+
 function buildPackRows(
   detailsByAppId: Map<number, SteamAppDetails>,
   syncedAt: Date,
@@ -490,6 +922,25 @@ function buildPackRows(
     const steam = steamByRegistryCode.get(entry.packCode);
     const hasOverrideReleaseDate = override ? Object.prototype.hasOwnProperty.call(override, 'releaseDate') : false;
     const baseName = override?.name ?? steam?.name ?? entry.name;
+    const sourceLabels = [
+      'registry',
+      override ? 'override' : null,
+      steam ? 'steam' : null,
+    ].filter((source): source is string => Boolean(source));
+    const fieldSources: Record<string, string> = {
+      packType: override?.packType ? 'override' : 'registry',
+      name: override?.name ? 'override' : steam?.name ? 'steam' : 'registry',
+      slug: 'registry',
+      steamAppId: override?.steamAppId ? 'override' : steam?.steam_appid ? 'steam' : entry.steamAppId ? 'registry' : 'registry',
+      releaseDate: hasOverrideReleaseDate ? 'override' : steam?.release_date ? 'steam' : 'registry',
+      headerImage: override?.headerImage ? 'override' : steam?.header_image ? 'steam' : 'registry',
+      customStoreUrl: override?.customStoreUrl ? 'override' : 'registry',
+      capsuleImage: steam?.capsule_image || steam?.capsule_imagev5 ? 'steam' : 'registry',
+      description: override?.description ? 'override' : steam?.short_description || steam?.about_the_game || steam?.detailed_description ? 'steam' : 'registry',
+      priceFinal: steam?.price_overview?.final ? 'steam' : 'registry',
+      priceCurrency: steam?.price_overview?.currency ? 'steam' : 'registry',
+      themeColor: override?.themeColor ? 'override' : 'registry',
+    };
     return {
       packCode: entry.packCode,
       packType: override?.packType ?? entry.packType,
@@ -506,7 +957,7 @@ function buildPackRows(
       themeColor: override?.themeColor ?? entry.themeColor,
       isActive: true,
       syncSource: override && steam ? 'override+steam' : override ? 'override' : steam ? 'seed+steam' : 'seed',
-      rawMetadata: steam || override ? { steam: steam ?? null, override: override ?? null } : null,
+      rawMetadata: { steam: steam ?? null, override: override ?? null, sourceLabels, fieldSources },
       lastSyncedAt: syncedAt,
       updatedAt: syncedAt,
     } satisfies NewSimsPack;
@@ -515,6 +966,130 @@ function buildPackRows(
   return {
     rows,
     unmappedSteamDlc: unmappedSteamDlc.filter((item) => !matchedSteamAppIds.has(item.steamAppId)),
+  };
+}
+
+function metadataObject(row: Pick<SimsPack | NewSimsPack, 'rawMetadata'>): Record<string, unknown> {
+  const metadata = row.rawMetadata;
+  return metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+    ? { ...(metadata as Record<string, unknown>) }
+    : {};
+}
+
+function getMetadataStringArray(metadata: Record<string, unknown>, key: string): string[] {
+  const value = metadata[key];
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function getFieldSourceMap(metadata: Record<string, unknown>): Record<string, string> {
+  const value = metadata.fieldSources;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  );
+}
+
+function setPackMetadataSource(row: NewSimsPack, source: PackMetadataSource, data: unknown): NewSimsPack {
+  const metadata = metadataObject(row);
+  const sourceLabels = new Set(getMetadataStringArray(metadata, 'sourceLabels'));
+  sourceLabels.add(source);
+  metadata[source] = data ?? null;
+  metadata.sourceLabels = [...sourceLabels];
+  return { ...row, rawMetadata: metadata };
+}
+
+function setPackFieldSource(row: NewSimsPack, field: string, source: PackMetadataSource): NewSimsPack {
+  const metadata = metadataObject(row);
+  const fieldSources = getFieldSourceMap(metadata);
+  fieldSources[field] = source;
+  metadata.fieldSources = fieldSources;
+  return { ...row, rawMetadata: metadata };
+}
+
+function getPackSourceLabels(row: NewSimsPack | SimsPack): string[] {
+  const metadata = metadataObject(row);
+  return getMetadataStringArray(metadata, 'sourceLabels');
+}
+
+function getPackFieldSources(row: NewSimsPack | SimsPack): Record<string, string> {
+  return getFieldSourceMap(metadataObject(row));
+}
+
+function applyExternalSourceMetadata(row: NewSimsPack, sources: PackExternalSources): NewSimsPack {
+  let next = row;
+  const modders = sources.moddersByCode.get(row.packCode);
+  const eaStore = sources.eaByCode.get(row.packCode);
+
+  if (modders) {
+    next = setPackMetadataSource(next, 'modders_reference', modders);
+    if (!next.releaseDate && modders.releaseDate) {
+      next = {
+        ...next,
+        releaseDate: modders.releaseDate,
+      };
+      next = setPackFieldSource(next, 'releaseDate', 'modders_reference');
+    } else if (next.releaseDate && modders.releaseDate && next.releaseDate !== modders.releaseDate) {
+      sources.conflicts.push({
+        source: 'modders_reference',
+        field: 'releaseDate',
+        reason: 'Modders Reference release date differs from the current resolved pack row; keeping existing value.',
+        packCode: row.packCode,
+        sourceUrl: modders.sourceUrl,
+        existingValue: next.releaseDate,
+        incomingValue: modders.releaseDate,
+      });
+    }
+  }
+
+  if (eaStore) {
+    next = setPackMetadataSource(next, 'ea_store', eaStore);
+    if (!next.customStoreUrl) {
+      next = {
+        ...next,
+        customStoreUrl: eaStore.productUrl,
+      };
+      next = setPackFieldSource(next, 'customStoreUrl', 'ea_store');
+    } else if (next.customStoreUrl !== eaStore.productUrl) {
+      sources.conflicts.push({
+        source: 'ea_store',
+        field: 'customStoreUrl',
+        reason: 'EA Store URL differs from the current custom/store URL; keeping existing value.',
+        packCode: row.packCode,
+        title: eaStore.name,
+        sourceUrl: eaStore.productUrl,
+        existingValue: next.customStoreUrl,
+        incomingValue: eaStore.productUrl,
+      });
+    }
+
+    if (!next.headerImage && eaStore.imageUrl) {
+      next = {
+        ...next,
+        headerImage: eaStore.imageUrl,
+      };
+      next = setPackFieldSource(next, 'headerImage', 'ea_store');
+    }
+
+    const currentNameKey = normalizePackMatchText(next.name);
+    if (eaStore.normalizedName !== currentNameKey) {
+      sources.conflicts.push({
+        source: 'ea_store',
+        field: 'name',
+        reason: 'EA Store display name differs from the current registry/Steam name; keeping current identity label.',
+        packCode: row.packCode,
+        title: eaStore.name,
+        sourceUrl: eaStore.productUrl,
+        existingValue: next.name,
+        incomingValue: eaStore.name,
+      });
+    }
+  }
+
+  const labels = getPackSourceLabels(next).filter((source) => source !== 'registry');
+  const syncSource = labels.length > 0 ? labels.join('+') : (next.syncSource ?? 'seed');
+  return {
+    ...next,
+    syncSource,
   };
 }
 
@@ -591,6 +1166,34 @@ function applyPackSyncProtection(existing: SimsPack, next: NewSimsPack): NewSims
   };
 }
 
+function collectPreservedFields(existing: SimsPack, incoming: NewSimsPack, resolved: NewSimsPack): PackSyncPreservedField[] {
+  const preserved: PackSyncPreservedField[] = [];
+  const incomingFieldSources = getPackFieldSources(incoming);
+  const checkFields: Array<keyof Pick<NewSimsPack, 'name' | 'slug' | 'steamAppId' | 'headerImage' | 'customStoreUrl'>> = [
+    'name',
+    'slug',
+    'steamAppId',
+    'headerImage',
+    'customStoreUrl',
+  ];
+
+  for (const field of checkFields) {
+    const incomingValue = incoming[field] ?? null;
+    const resolvedValue = resolved[field] ?? null;
+    const existingValue = existing[field] ?? null;
+    if (incomingValue !== null && incomingValue !== existingValue && resolvedValue === existingValue) {
+      preserved.push({
+        packCode: existing.packCode,
+        field,
+        source: incomingFieldSources[field] ?? 'registry',
+        reason: existing.syncSource === 'manual' ? 'manual_row' : 'existing_value',
+      });
+    }
+  }
+
+  return preserved;
+}
+
 async function mirrorDlcCatalog(rows: NewSimsPack[]) {
   if (rows.length === 0) return;
 
@@ -640,14 +1243,16 @@ async function saveUnmappedDlcs(dlcs: UnmappedSteamDlc[], syncedAt: Date) {
     });
 }
 
-export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: boolean } = {}): Promise<PackSyncResult> {
+export async function syncSimsPacks(options: {
+  dryRun?: boolean;
+  previewOnly?: boolean;
+  includeSteam?: boolean;
+  includeEaStore?: boolean;
+  includeModdersReference?: boolean;
+} = {}): Promise<PackSyncResult> {
   const syncedAt = new Date();
 
   try {
-    const steamResult = options.includeSteam === false
-      ? { detailsByAppId: new Map<number, SteamAppDetails>(), failedFetches: [] as FailedSteamFetch[] }
-      : await fetchSteamDlcCatalog();
-
     const localPacks = await parseEaDlcUnlockerConfig();
     const extendedRegistry = [...SIMS_PACK_REGISTRY];
     for (const lp of localPacks) {
@@ -663,12 +1268,50 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
       }
     }
 
+    const steamResult = options.includeSteam === false
+      ? { detailsByAppId: new Map<number, SteamAppDetails>(), failedFetches: [] as FailedSteamFetch[] }
+      : await fetchSteamDlcCatalog();
+    const externalSources = await fetchExternalPackSources({
+      includeEaStore: options.includeEaStore,
+      includeModdersReference: options.includeModdersReference,
+      registry: extendedRegistry,
+    });
+
+    const sourceCoverage: PackSourceCoverage[] = [
+      {
+        source: 'steam',
+        status: options.includeSteam === false ? 'skipped' : steamResult.detailsByAppId.size > 0 ? 'ok' : 'failed',
+        fetchedCount: steamResult.detailsByAppId.size,
+        matchedCount: 0,
+        sourceUrl: STEAM_APPDETAILS_URL,
+        message: options.includeSteam === false ? 'Disabled by request.' : steamResult.failedFetches.length > 0 ? `${steamResult.failedFetches.length} Steam fetch warning(s).` : undefined,
+      },
+      {
+        source: 'ea_dlc_unlocker',
+        status: 'ok',
+        fetchedCount: localPacks.length,
+        matchedCount: localPacks.filter((pack) => Boolean(pack.packCode)).length,
+        message: 'Local EA DLC Unlocker config used only to extend missing local pack-code identities.',
+      },
+      ...externalSources.coverage,
+    ];
+
     const { rows, unmappedSteamDlc } = buildPackRows(steamResult.detailsByAppId, syncedAt, extendedRegistry);
+    const enrichedRows = rows.map((row) => applyExternalSourceMetadata(row, externalSources));
+    sourceCoverage[0] = {
+      ...sourceCoverage[0],
+      matchedCount: enrichedRows.filter((row) => metadataObject(row).steam).length,
+    };
+    const externalRowsByCode = new Map(enrichedRows.map((row) => [row.packCode, row]));
     const existingRows = await db.select().from(simsPacks);
     const existingByCode = new Map(existingRows.map((row) => [row.packCode, row]));
-    const protectedRows = rows.map((row) => {
+    const preservedFields: PackSyncPreservedField[] = [];
+    const protectedRows = enrichedRows.map((row) => {
       const existing = existingByCode.get(row.packCode);
-      return existing ? applyPackSyncProtection(existing, row) : row;
+      if (!existing) return row;
+      const protectedRow = applyPackSyncProtection(existing, row);
+      preservedFields.push(...collectPreservedFields(existing, row, protectedRow));
+      return protectedRow;
     });
     const mappedSteamAppIds = new Set(
       [...existingRows, ...protectedRows]
@@ -691,20 +1334,26 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
           packCode: row.packCode,
           name: row.name,
           changedFields: Object.keys(comparablePack(row)),
+          fieldSources: getPackFieldSources(row),
+          sourceLabels: getPackSourceLabels(row),
         });
       } else if (packsEqual(existing, row)) {
         unchangedCount += 1;
       } else {
+        const changedFields = changedPackFields(existing, row);
         updatedCount += 1;
         updatedPacks.push({
           packCode: row.packCode,
           name: row.name,
-          changedFields: changedPackFields(existing, row),
+          changedFields,
+          fieldSources: getPackFieldSources(externalRowsByCode.get(row.packCode) ?? row),
+          sourceLabels: getPackSourceLabels(externalRowsByCode.get(row.packCode) ?? row),
+          preservedFields: preservedFields.filter((field) => field.packCode === row.packCode),
         });
       }
     }
 
-    if (!options.dryRun && protectedRows.length > 0) {
+    if (!options.dryRun && !options.previewOnly && protectedRows.length > 0) {
       await db
         .insert(simsPacks)
         .values(protectedRows)
@@ -757,6 +1406,9 @@ export async function syncSimsPacks(options: { dryRun?: boolean; includeSteam?: 
       updatedPacks,
       unmappedSteamDlc: visibleUnmappedSteamDlc,
       failedFetches: steamResult.failedFetches,
+      sourceCoverage,
+      sourceConflicts: externalSources.conflicts,
+      preservedFields,
       syncedAt: syncedAt.toISOString(),
     };
   } catch (error) {

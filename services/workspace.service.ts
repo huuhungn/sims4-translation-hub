@@ -480,7 +480,11 @@ function buildWorkspaceSourceStateWhere(sourceState: WorkspaceSourceStateFilter)
 function buildAiScoreWhere(aiScore: WorkspaceAiScoreFilter) {
   const hasScore = sql`(
     ${translations.confidenceScore} is not null
-    or jsonb_array_length(coalesce(${translations.candidateScores}, '[]'::jsonb)) > 0
+    or exists (
+      select 1
+      from jsonb_array_elements(coalesce(${translations.candidateScores}, '[]'::jsonb)) as score_item(value)
+      where coalesce(score_item.value ->> 'scoreStatus', 'scored') <> 'not_scored'
+    )
   )`;
   const scorePercent = sql<number | null>`coalesce(
     (
@@ -496,6 +500,7 @@ function buildAiScoreWhere(aiScore: WorkspaceAiScoreFilter) {
         end
       )
       from jsonb_array_elements(coalesce(${translations.candidateScores}, '[]'::jsonb)) as score_item(value)
+      where coalesce(score_item.value ->> 'scoreStatus', 'scored') <> 'not_scored'
     ),
     ${translations.confidenceScore} * 10
   )`;
@@ -1098,6 +1103,131 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 
     if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
       const deferCounts = options.deferCounts === true;
+      const approvedTargetFirst =
+        options.status === 'approved' &&
+        !options.sourceState &&
+        (!options.content || options.content === 'all' || options.content === 'has_content');
+
+      if (approvedTargetFirst) {
+        const packs = [...new Set((options.packs ?? []).map((pack) => pack.trim()).filter(Boolean))];
+        const whereClauses = [
+          eq(translations.projectId, resolvedScope.projectId),
+          eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE),
+          eq(translations.sourceScopeKind, 'pack'),
+          eq(translations.status, 'approved'),
+          isNotNull(translations.vietnameseText),
+          ne(translations.vietnameseText, ''),
+        ];
+
+        if (options.packs && packs.length === 0) {
+          whereClauses.push(sql`false`);
+        } else if (packs.length > 0) {
+          whereClauses.push(inArray(translations.sourceScopeKey, packs));
+        }
+
+        if (options.aiScore) {
+          const aiWhere = buildAiScoreWhere(options.aiScore);
+          if (aiWhere) whereClauses.push(aiWhere);
+        }
+
+        const trimmedSearch = options.search?.trim();
+        if (trimmedSearch) {
+          const wildcard = `%${trimmedSearch}%`;
+          whereClauses.push(
+            or(
+              ilike(translations.instanceId, wildcard),
+              ilike(translations.stringKey, wildcard),
+              ilike(translations.englishText, wildcard),
+              ilike(translations.vietnameseText, wildcard),
+              ilike(lot51StringSources.value, wildcard)
+            )!
+          );
+        }
+
+        const approvedWhere = and(...whereClauses);
+        const rowsQuery = db
+          .select({
+            id: translations.id,
+            sourceId: translations.sourceId,
+            dictionarySourceId: lot51StringSources.id,
+            entryKey: translations.entryKey,
+            entryPack: translations.entryPack,
+            sourceInstanceId: lot51StringSources.instanceId,
+            instanceId: translations.instanceId,
+            sourcePack: lot51StringSources.pack,
+            dlcTag: translations.dlcTag,
+            sourceScopeKind: translations.sourceScopeKind,
+            sourceScopeKey: translations.sourceScopeKey,
+            sourceLabel: sql<string | null>`coalesce(${translations.sourceLabel}, ${projectFiles.title})`,
+            stringKey: translations.stringKey,
+            sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+            sourceTextAtLastReview: translations.sourceTextAtLastReview,
+            sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, 'active')`,
+            sourceImportState: lot51StringSources.lastImportState,
+            targetImportState: translations.lastTargetImportState,
+            sourceMissingSince: lot51StringSources.missingSince,
+            sourceContentChanged: sql<boolean>`case
+              when ${translations.sourceContentHashAtLastEdit} is null then false
+              when ${lot51StringSources.contentHash} is null then false
+              else ${translations.sourceContentHashAtLastEdit} <> ${lot51StringSources.contentHash}
+            end`,
+            englishText: translations.englishText,
+            vietnameseText: translations.vietnameseText,
+            aiSuggestion: translations.aiSuggestion,
+            status: translations.status,
+            ...suggestionSelects,
+            confidenceScore: translations.confidenceScore,
+            version: translations.version,
+            lastEditedBy: translations.lastEditedBy,
+            updatedAt: translations.updatedAt,
+            fileId: projectFiles.id,
+            fileSlug: projectFiles.slug,
+            fileTitle: projectFiles.title,
+          })
+          .from(translations)
+          .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+          .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
+          .where(approvedWhere)
+          .orderBy(asc(translations.sourceScopeKey), asc(translations.instanceId), asc(translations.id))
+          .limit(pageSize + 1)
+          .offset(offset);
+
+        const [rows, filteredCountRows] = deferCounts
+          ? [await rowsQuery, []]
+          : await Promise.all([
+              rowsQuery,
+              db.select({ total: count() }).from(translations).leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id)).where(approvedWhere),
+            ]);
+
+        const visibleRows = rows.slice(0, pageSize);
+        const hasMore = rows.length > pageSize;
+        const inferredTotal = offset + visibleRows.length + (hasMore ? 1 : 0);
+        const filteredTotal = deferCounts ? inferredTotal : Number(filteredCountRows[0]?.total ?? 0);
+        const lastRow = visibleRows.at(-1);
+        const nextCursor = hasMore && lastRow?.sourcePack && lastRow.sourceInstanceId && lastRow.dictionarySourceId
+          ? encodeWorkspaceSourceCursor({
+              pack: lastRow.sourcePack,
+              instanceId: lastRow.sourceInstanceId,
+              sourceId: lastRow.dictionarySourceId,
+            })
+          : null;
+
+        return {
+          resolvedScope,
+          data: visibleRows.map(toWorkspaceListItem),
+          nextCursor,
+          hasMore,
+          page,
+          pageSize,
+          total: filteredTotal,
+          scopeTotal: filteredTotal,
+          filteredTotal,
+          emptyReason: filteredTotal > 0 ? 'none' : 'filtered',
+          totalPages: deferCounts ? Math.max(page, page + (hasMore ? 1 : 0)) : Math.max(1, Math.ceil(filteredTotal / pageSize)),
+          countsDeferred: deferCounts,
+        };
+      }
+
       const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
       const visibleWhere = buildVanillaSourceWhereClause({
         resolvedScope,
@@ -1350,6 +1480,141 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     };
   } catch (error) {
     throw new DatabaseError('Failed to list workspace strings', error);
+  }
+}
+
+export async function countWorkspaceStrings(options: WorkspaceListOptions = {}): Promise<{
+  resolvedScope: ResolvedWorkspaceScope;
+  total: number;
+  scopeTotal: number;
+  filteredTotal: number;
+  emptyReason: WorkspaceEmptyReason;
+  totalPages: number;
+  pageSize: number;
+}> {
+  const pageSize = getPageSize(options.limit ?? options.pageSize);
+
+  try {
+    const resolvedScope = await resolveWorkspaceAssignment({
+      projectId: options.projectId,
+      fileId: options.fileId,
+    });
+
+    if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
+      const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
+      const visibleWhere = buildVanillaSourceWhereClause({
+        resolvedScope,
+        packs: options.packs,
+        status: options.status,
+        sourceState: options.sourceState,
+        aiScore: options.aiScore,
+        content: options.content,
+        search: options.search,
+      });
+
+      const [scopeCountRows, filteredCountRows] = await Promise.all([
+        db
+          .select({ total: count() })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(baseSourceWhere),
+        db
+          .select({ total: count() })
+          .from(lot51StringSources)
+          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+          .where(visibleWhere),
+      ]);
+
+      const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
+      const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
+      const total = filteredTotal;
+      const hasFilters =
+        Boolean(options.status) ||
+        Boolean(options.sourceState) ||
+        Boolean(options.aiScore && options.aiScore !== 'all') ||
+        Boolean(options.content && options.content !== 'all') ||
+        Boolean(options.search?.trim());
+      const emptyReason: WorkspaceEmptyReason =
+        filteredTotal > 0
+          ? 'none'
+          : scopeTotal > 0
+            ? 'filtered'
+            : hasFilters
+              ? 'filtered'
+              : 'truly_empty';
+
+      return {
+        resolvedScope,
+        total,
+        scopeTotal,
+        filteredTotal,
+        emptyReason,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        pageSize,
+      };
+    }
+
+    const baseScopeWhere = buildWorkspaceScopeWhere(resolvedScope);
+    const visibleWhere = buildWorkspaceWhereClause({
+      resolvedScope,
+      status: options.status,
+      sourceState: options.sourceState,
+      aiScore: options.aiScore,
+      content: options.content,
+      search: options.search,
+    });
+
+    const [scopeCountRows, filteredCountRows] = await Promise.all([
+      db.select({ total: count() }).from(translations).where(baseScopeWhere),
+      db
+        .select({ total: count() })
+        .from(translations)
+        .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+        .leftJoin(
+          projectSourceStrings,
+          and(
+            eq(projectSourceStrings.fileId, translations.fileId),
+            eq(projectSourceStrings.instanceId, translations.instanceId),
+            eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+            eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+          )
+        )
+        .where(visibleWhere),
+    ]);
+
+    const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
+    const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
+    const total = filteredTotal;
+    const hasFilters =
+      Boolean(options.status) ||
+      Boolean(options.sourceState) ||
+      Boolean(options.aiScore && options.aiScore !== 'all') ||
+      Boolean(options.content && options.content !== 'all') ||
+      Boolean(options.search?.trim());
+    const emptyReason: WorkspaceEmptyReason =
+      filteredTotal > 0
+        ? 'none'
+        : scopeTotal > 0
+          ? 'filtered'
+          : hasFilters
+            ? 'filtered'
+            : resolvedScope.workspaceKind === 'vanilla'
+              ? 'unsynced'
+              : 'truly_empty';
+
+    return {
+      resolvedScope,
+      total,
+      scopeTotal,
+      filteredTotal,
+      emptyReason,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      pageSize,
+    };
+  } catch (error) {
+    throw new DatabaseError('Failed to count workspace strings', error);
   }
 }
 

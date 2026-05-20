@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
+  countWorkspaceStrings,
   listWorkspaceStrings,
   type WorkspaceAiScoreFilter,
   type WorkspaceContentFilter,
@@ -46,6 +47,7 @@ const searchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).optional(),
   pageSize: z.coerce.number().int().min(1).max(1000).optional(),
   deferCounts: z.enum(['1', 'true']).optional(),
+  countsOnly: z.enum(['1', 'true']).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -64,9 +66,10 @@ export async function GET(request: NextRequest) {
       limit: request.nextUrl.searchParams.get('limit') || undefined,
       pageSize: request.nextUrl.searchParams.get('pageSize') || undefined,
       deferCounts: request.nextUrl.searchParams.get('deferCounts') || undefined,
+      countsOnly: request.nextUrl.searchParams.get('countsOnly') || undefined,
     });
 
-    const result = await listWorkspaceStrings({
+    const queryInput = {
       projectId: parsed.projectId,
       fileId: parsed.fileId,
       packs: parsed.packs !== undefined
@@ -78,9 +81,18 @@ export async function GET(request: NextRequest) {
       content: parsed.content as WorkspaceContentFilter | undefined,
       editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
       search: parsed.search,
+      limit: parsed.limit ?? parsed.pageSize,
+    };
+
+    if (parsed.countsOnly !== undefined) {
+      const counts = await countWorkspaceStrings(queryInput);
+      return NextResponse.json({ success: true, ...counts, countsOnly: true });
+    }
+
+    const result = await listWorkspaceStrings({
+      ...queryInput,
       cursor: parsed.cursor,
       page: parsed.page,
-      limit: parsed.limit ?? parsed.pageSize,
       deferCounts: parsed.deferCounts !== undefined,
     });
     return NextResponse.json({ success: true, ...result });

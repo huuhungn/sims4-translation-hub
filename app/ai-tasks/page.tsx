@@ -124,6 +124,9 @@ type OpsJobScoreDetail = {
   source: string | null;
   sourceLabel: string | null;
   text: string;
+  scoreStatus?: 'scored' | 'not_scored';
+  isNotScored?: boolean;
+  notScoredReason?: string | null;
   score: number;
   scorePercent: number | null;
   absoluteScore: number | null;
@@ -167,6 +170,23 @@ type OpsJobScoreDetail = {
   }>;
 };
 
+function isOpsScoreNotScored(score: OpsJobScoreDetail): boolean {
+  if (score.isNotScored || score.scoreStatus === 'not_scored') return true;
+  const rawScore =
+    typeof score.absoluteScore === 'number'
+      ? score.absoluteScore
+      : typeof score.scorePercent === 'number'
+        ? score.scorePercent
+        : score.score * 10;
+  return Boolean(score.llmFallbackReason || score.qualityFallbackReason) && rawScore <= 1;
+}
+
+function formatOpsScoreLabel(score: OpsJobScoreDetail): string {
+  return isOpsScoreNotScored(score)
+    ? 'Not scored'
+    : `AI Score ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`;
+}
+
 type EvaluationApprovalResult = {
   translationId: number;
   recommendedOptionKey: string | null;
@@ -202,6 +222,14 @@ type EvaluationApprovalSummary = {
   approved: number;
   blocked: number;
   skipped: number;
+};
+
+type EvaluationSummaryDisplay = {
+  progressText: string;
+  approvedLabel: string;
+  blockedLabel: string;
+  skippedLabel: string;
+  skippedTone: 'neutral' | 'scored';
 };
 
 type RagSourceCircuitSummary = {
@@ -850,6 +878,36 @@ function readTimingString(
   return null;
 }
 
+function isEvaluateOnlyJob(job: Pick<OpsJobRow, 'kind' | 'data'>): boolean {
+  if (job.kind !== 'evaluation') return false;
+  const data = asRecord(job.data);
+  return data?.autoApprove === false;
+}
+
+function getEvaluationSummaryDisplay(
+  summary: EvaluationApprovalSummary,
+  evaluateOnly: boolean
+): EvaluationSummaryDisplay {
+  if (evaluateOnly) {
+    const scored = summary.approved + summary.blocked + summary.skipped;
+    return {
+      progressText: `Scored ${scored}, approval not requested`,
+      approvedLabel: 'Approved 0',
+      blockedLabel: 'Blocked 0',
+      skippedLabel: `Scored ${scored}`,
+      skippedTone: 'scored',
+    };
+  }
+
+  return {
+    progressText: `Approved ${summary.approved}, blocked ${summary.blocked}, skipped ${summary.skipped}`,
+    approvedLabel: `Approved ${summary.approved}`,
+    blockedLabel: `Blocked ${summary.blocked}`,
+    skippedLabel: `Skipped ${summary.skipped}`,
+    skippedTone: 'neutral',
+  };
+}
+
 function readTimingBoolean(
   progress: Record<string, unknown> | null,
   returnRecords: Array<Record<string, unknown>>,
@@ -988,9 +1046,9 @@ function formatTimingSourceList(values: string[] | undefined): string {
   return values && values.length > 0 ? values.join(', ') : 'none';
 }
 
-function formatApprovalSummary(summary: EvaluationApprovalSummary | null): string | null {
+function formatApprovalSummary(summary: EvaluationApprovalSummary | null, evaluateOnly = false): string | null {
   if (!summary) return null;
-  return `Approved ${summary.approved}, blocked ${summary.blocked}, skipped ${summary.skipped}`;
+  return getEvaluationSummaryDisplay(summary, evaluateOnly).progressText;
 }
 
 function formatStoppedJobProgress(job: OpsJobRow): string {
@@ -1014,7 +1072,7 @@ function formatJobProgress(job: OpsJobRow): string {
   if (job.status === 'completed') {
     const approvalSummary =
       job.kind === 'evaluation'
-        ? formatApprovalSummary(readApprovalSummary(job.progress))
+        ? formatApprovalSummary(readApprovalSummary(job.progress), isEvaluateOnlyJob(job))
         : null;
     return approvalSummary ?? 'Done';
   }
@@ -1034,7 +1092,7 @@ function formatJobProgress(job: OpsJobRow): string {
   const stage = typeof record.stage === 'string' ? record.stage.replace(/_/g, ' ') : null;
   const approvalSummary =
     job.kind === 'evaluation'
-      ? formatApprovalSummary(readApprovalSummary(job.progress))
+      ? formatApprovalSummary(readApprovalSummary(job.progress), isEvaluateOnlyJob(job))
       : null;
   if (approvalSummary && (record.stage === 'completed' || record.stage === 'finalizing')) {
     return approvalSummary;
@@ -1419,7 +1477,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             ? item.scores.map((score) => {
                 const risks = (score.riskFlags ?? []).length > 0 ? (score.riskFlags ?? []).join(', ') : 'none';
                 return [
-                  `#### Score ${score.optionKey ?? `rank-${score.rank}`} | ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`,
+                  `#### Score ${score.optionKey ?? `rank-${score.rank}`} | ${formatOpsScoreLabel(score)}`,
                   `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Risks: ${risks}`,
                   score.autoApproveBlockedReason ? `Blocked: ${score.autoApproveBlockedReason}` : null,
                   'Vietnamese:',
@@ -1457,7 +1515,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             typeof score.totalMs === 'number' ? `total ${formatDuration(score.totalMs)}` : null,
           ].filter(Boolean).join(' | ');
           return [
-            `### Option ${score.optionKey ?? `rank-${score.rank}`} | Rank ${score.rank} | Score ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`,
+            `### Option ${score.optionKey ?? `rank-${score.rank}`} | Rank ${score.rank} | ${formatOpsScoreLabel(score)}`,
             `Source: ${score.sourceLabel ?? score.source ?? 'unknown'}`,
             `Language: ${score.languageStatus ?? 'unknown'} | Format: ${score.formatStatus ?? 'unknown'} | Context: ${score.contextCompleteness ?? 'unknown'} | Profile: ${score.contextProfile ?? 'unknown'} | Risks: ${risks}`,
             scoreTiming ? `Timing: ${scoreTiming}` : null,
@@ -1467,6 +1525,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
             typeof score.deterministicScoredOptionCount === 'number' ? `Deterministic-scored options: ${score.deterministicScoredOptionCount}` : null,
             typeof score.missingLlmOptionCount === 'number' ? `Missing LLM options: ${score.missingLlmOptionCount}` : null,
             score.llmFallbackReason ? `LLM fallback: ${score.llmFallbackReason}` : null,
+            isOpsScoreNotScored(score) ? `Not scored reason: ${score.notScoredReason ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'retry evaluation'}` : null,
             `Auto-approve eligible: ${score.autoApproveEligible ? 'yes' : 'no'}${blocked}`,
             'Vietnamese:',
             score.text,
@@ -2149,6 +2208,9 @@ export default function AiTasksPage() {
                     const canCancelJob = Boolean(job.canCancel && isActionableQueueJob(job));
                     const canShowStopRequested = Boolean(job.cancelRequested && isMutableQueueStatus(job.status));
                     const approvalSummary = job.kind === 'evaluation' ? readApprovalSummary(job.progress) : null;
+                    const approvalDisplay = approvalSummary
+                      ? getEvaluationSummaryDisplay(approvalSummary, isEvaluateOnlyJob(job))
+                      : null;
                     return (
                       <tr key={rowKey} className="align-top transition-colors hover:bg-accent/35">
                           <td className="max-w-[300px] px-4 py-3">
@@ -2196,16 +2258,23 @@ export default function AiTasksPage() {
                           </td>
                           <td className="max-w-[240px] px-4 py-3">
                             <div className="line-clamp-2 text-xs font-semibold text-foreground/85">{formatJobProgress(job)}</div>
-                            {approvalSummary ? (
+                            {approvalDisplay ? (
                               <div className="mt-2 flex flex-wrap gap-1.5">
                                 <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-black text-emerald-700">
-                                  Approved {approvalSummary.approved}
+                                  {approvalDisplay.approvedLabel}
                                 </span>
                                 <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-black text-amber-800">
-                                  Blocked {approvalSummary.blocked}
+                                  {approvalDisplay.blockedLabel}
                                 </span>
-                                <span className="rounded-full border border-slate-500/25 bg-slate-500/10 px-2 py-0.5 text-[11px] font-black text-slate-700">
-                                  Skipped {approvalSummary.skipped}
+                                <span
+                                  className={cn(
+                                    'rounded-full border px-2 py-0.5 text-[11px] font-black',
+                                    approvalDisplay.skippedTone === 'scored'
+                                      ? 'border-blue-500/25 bg-blue-500/10 text-blue-700'
+                                      : 'border-slate-500/25 bg-slate-500/10 text-slate-700'
+                                  )}
+                                >
+                                  {approvalDisplay.skippedLabel}
                                 </span>
                               </div>
                             ) : null}
@@ -2362,6 +2431,7 @@ function JobDetailDrawer(props: {
   const approvalSummary = props.detail
     ? readApprovalSummary(props.detail.job.progress) ?? readApprovalSummary(props.detail.job.returnValue)
     : null;
+  const detailEvaluateOnly = props.detail ? isEvaluateOnlyJob(props.detail.job) : false;
   const approvalResults = props.detail
     ? [
         ...readApprovalResults(props.detail.job.progress),
@@ -2536,8 +2606,8 @@ function JobDetailDrawer(props: {
               />
               {approvalSummary ? (
                 <DetailField
-                  label="Approval result"
-                  value={formatApprovalSummary(approvalSummary) ?? '-'}
+                  label={detailEvaluateOnly ? 'Evaluation result' : 'Approval result'}
+                  value={formatApprovalSummary(approvalSummary, detailEvaluateOnly) ?? '-'}
                 />
               ) : null}
               {isStoppedJob(props.detail.job) ? (
@@ -2590,7 +2660,11 @@ function JobDetailDrawer(props: {
               )}
               {approvalResults.length > 0 ? (
                 <div className="lg:col-span-2">
-                  <ApprovalResultsDetail items={approvalResults} batchTranslations={props.detail.batchTranslations} />
+                  <ApprovalResultsDetail
+                    items={approvalResults}
+                    batchTranslations={props.detail.batchTranslations}
+                    approveRequested={!detailEvaluateOnly}
+                  />
                 </div>
               ) : null}
             </div>
@@ -2689,19 +2763,28 @@ function BatchTranslationsDetail(props: {
 function ApprovalResultsDetail(props: {
   items: EvaluationApprovalResult[];
   batchTranslations: OpsJobDetail['batchTranslations'];
+  approveRequested: boolean;
 }) {
   const workspaceHrefByTranslationId = new Map(
     props.batchTranslations.map((item) => [item.translationId, item.workspaceHref])
   );
-  const needsAttention = props.items.filter((item) => item.approvalStatus !== 'approved');
+  const needsAttention = props.items.filter((item) =>
+    props.approveRequested ? item.approvalStatus !== 'approved' : item.approvalStatus === 'blocked'
+  );
   return (
     <div className="rounded-lg border border-border bg-card p-3">
-      <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Evaluation approvals</div>
+      <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">
+        {props.approveRequested ? 'Evaluation approvals' : 'Evaluate-only results'}
+      </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {props.items.map((item) => {
           const workspaceHref =
             workspaceHrefByTranslationId.get(item.translationId) ??
             buildWorkspaceFocusHref({ translationId: item.translationId });
+          const displayStatus =
+            !props.approveRequested && item.approvalStatus === 'skipped'
+              ? 'scored'
+              : item.approvalStatus;
           return (
             <Link
               key={`${item.translationId}:${item.approvalStatus}`}
@@ -2712,10 +2795,12 @@ function ApprovalResultsDetail(props: {
                   ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700'
                   : item.approvalStatus === 'blocked'
                     ? 'border-amber-500/25 bg-amber-500/10 text-amber-800'
-                    : 'border-border bg-muted text-muted-foreground'
+                    : props.approveRequested
+                      ? 'border-border bg-muted text-muted-foreground'
+                      : 'border-blue-500/25 bg-blue-500/10 text-blue-700'
               )}
             >
-              #{item.translationId} {item.approvalStatus}
+              #{item.translationId} {displayStatus}
               <ExternalLink className="h-3 w-3" />
             </Link>
           );
@@ -2733,7 +2818,7 @@ function ApprovalResultsDetail(props: {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900"
               >
                 <span>
-                  #{item.translationId}: {item.blockedReason ?? (item.approvalStatus === 'blocked' ? 'Blocked by evaluation guard.' : 'Skipped by evaluation worker.')}
+                  #{item.translationId}: {item.blockedReason ?? (item.approvalStatus === 'blocked' ? 'Blocked by evaluation guard.' : props.approveRequested ? 'Skipped by evaluation worker.' : 'Scored only; approval was not requested for this run.')}
                 </span>
                 <Link
                   href={workspaceHref}
@@ -2772,8 +2857,14 @@ function ScoresDetail(props: {
     );
   }
 
+  const notScoredCount = props.scores.filter(isOpsScoreNotScored).length;
+  const scoredCount = props.scores.length - notScoredCount;
+
   return (
     <div className="space-y-3">
+      <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs font-bold text-muted-foreground">
+        Scored {scoredCount}, Not scored {notScoredCount}
+      </div>
       {props.scores.map((score) => (
         <div key={`${score.optionKey ?? score.text}:${score.rank}`} className="rounded-lg border border-border bg-card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2781,8 +2872,13 @@ function ScoresDetail(props: {
               <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-black text-muted-foreground">
                 Rank #{score.rank}
               </span>
-              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-black text-emerald-700">
-                AI Score {score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100
+              <span className={cn(
+                'rounded-full border px-2 py-0.5 text-xs font-black',
+                isOpsScoreNotScored(score)
+                  ? 'border-slate-300 bg-slate-100 text-slate-700'
+                  : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700'
+              )}>
+                {formatOpsScoreLabel(score)}
               </span>
               {score.isRecommended ? (
                 <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-black text-amber-800">
@@ -2801,6 +2897,12 @@ function ScoresDetail(props: {
           <div className="mt-3 whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-sm font-semibold text-foreground">
             {score.text}
           </div>
+          {isOpsScoreNotScored(score) ? (
+            <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
+              <span className="font-black">Retry needed:</span>{' '}
+              {score.notScoredReason ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'The evaluator did not return a usable score.'}
+            </div>
+          ) : null}
 
           <div className="mt-3 flex flex-wrap gap-1.5">
             {(score.riskFlags ?? []).length > 0 ? (

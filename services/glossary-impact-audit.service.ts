@@ -1,7 +1,8 @@
 import { db } from '@/db';
 import { translations } from '@/db/schema';
 import { ilike, inArray } from 'drizzle-orm';
-import type { TranslationStatus } from '@/types';
+import { buildProtectedSyntaxAudit } from '@/lib/translation-review-audit';
+import type { CandidateScore, TranslationStatus } from '@/types';
 
 export type GlossaryImpactSeverity = 'ok' | 'needs_review' | 'approved_review';
 
@@ -25,6 +26,35 @@ export type GlossaryImpactSampleRow = {
   sourcePreview: string;
   vietnamesePreview: string;
   workspaceHref: string;
+  evaluationEvidence?: GlossaryImpactEvaluationEvidence | null;
+};
+
+export type GlossaryImpactRecommendedAction =
+  | 'keep'
+  | 'edit_candidate'
+  | 'generate_ai_translate'
+  | 'deep_evaluate_again'
+  | 'manual_review';
+
+export type GlossaryImpactEvaluationEvidence = {
+  scoreState: 'scored' | 'not_scored' | 'missing';
+  latestMode: CandidateScore['evaluationMode'] | 'unknown';
+  thinkingEnabled: boolean | null;
+  optionKey: string | null;
+  scorePercent: number | null;
+  scoreStatus: CandidateScore['scoreStatus'] | 'missing';
+  qualityVerdict: CandidateScore['qualityVerdict'] | null;
+  recommendedTextPreview: string | null;
+  hardBlockers: string[];
+  glossaryLockedMissing: string[];
+  protectedSyntaxStatus: 'pass' | 'mismatch';
+  groundingWarnings: string[];
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+  timedOutSources: string[];
+  skippedOptionalSources: string[];
+  durationMs: number | null;
+  recommendedNextAction: GlossaryImpactRecommendedAction;
 };
 
 export type GlossaryImpactTermResult = {
@@ -59,10 +89,20 @@ export type GlossaryImpactAuditOptions = {
   sampleLimit?: number;
   terms?: string[];
   statuses?: string[];
+  includeEvidence?: boolean;
 };
 
 const DEFAULT_SAMPLE_LIMIT = 20;
 const MAX_SAMPLE_LIMIT = 200;
+const HARD_BLOCKER_FLAGS = new Set([
+  'source_copy',
+  'english_dominant',
+  'mixed_language',
+  'format_mismatch',
+  'empty_translation',
+  'literal_mistranslation',
+  'grounding_hallucination',
+]);
 
 export const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
   {
@@ -136,6 +176,21 @@ export function buildGlossaryImpactWorkspaceHref(row: {
   return `/workspace?${params.toString()}`;
 }
 
+export function formatGlossaryImpactRecommendedAction(action: GlossaryImpactRecommendedAction): string {
+  switch (action) {
+    case 'keep':
+      return 'Keep current candidate unless human review disagrees.';
+    case 'edit_candidate':
+      return 'Edit or replace the candidate, then evaluate again.';
+    case 'generate_ai_translate':
+      return 'Generate a new AI suggestion before evaluation.';
+    case 'deep_evaluate_again':
+      return 'Run Deep Evaluate again; no reliable score is available.';
+    case 'manual_review':
+      return 'Manual review recommended before approval.';
+  }
+}
+
 export async function getGlossaryImpactAudit(
   options: GlossaryImpactAuditOptions = {}
 ): Promise<GlossaryImpactAuditResult> {
@@ -144,7 +199,8 @@ export async function getGlossaryImpactAudit(
   const terms = await Promise.all(
     selectedTerms.map((term) => auditTerm(term, {
       sampleLimit,
-    statuses: normalizeStatuses(options.statuses),
+      statuses: normalizeStatuses(options.statuses),
+      includeEvidence: Boolean(options.includeEvidence),
     }))
   );
 
@@ -195,11 +251,12 @@ export function renderGlossaryImpactAuditMarkdown(result: GlossaryImpactAuditRes
       continue;
     }
 
-    lines.push('| Row | Status | Pack | Severity | Variant | Source | Vietnamese |');
-    lines.push('| --- | --- | --- | --- | --- | --- | --- |');
+    lines.push('| Row | Status | Pack | Severity | Variant | Score | Mode | Hard blockers | Glossary | Format | Grounding | Operational | Timeout | Next action | Source | Vietnamese |');
+    lines.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
     for (const sample of term.samples) {
+      const evidence = sample.evaluationEvidence;
       lines.push(
-        `| ${sample.id} | ${sample.status} | ${sample.pack} | ${sample.severity} | ${sample.variant ?? ''} | ${escapeMarkdownTable(sample.sourcePreview)} | ${escapeMarkdownTable(sample.vietnamesePreview)} |`
+        `| ${sample.id} | ${sample.status} | ${sample.pack} | ${sample.severity} | ${sample.variant ?? ''} | ${formatEvidenceScore(evidence)} | ${evidence?.latestMode ?? ''} | ${formatEvidenceList(evidence?.hardBlockers)} | ${formatEvidenceList(evidence?.glossaryLockedMissing)} | ${evidence?.protectedSyntaxStatus ?? ''} | ${formatEvidenceList(evidence?.groundingWarnings)} | ${formatEvidenceList(evidence?.operationalWarnings)} | ${formatEvidenceList(evidence?.timedOutSources)} | ${evidence ? formatGlossaryImpactRecommendedAction(evidence.recommendedNextAction) : ''} | ${escapeMarkdownTable(sample.sourcePreview)} | ${escapeMarkdownTable(sample.vietnamesePreview)} |`
       );
     }
     lines.push('');
@@ -213,6 +270,7 @@ async function auditTerm(
   options: {
     sampleLimit: number;
     statuses: TranslationStatus[] | null;
+    includeEvidence: boolean;
   }
 ): Promise<GlossaryImpactTermResult> {
   const rows = await db
@@ -223,6 +281,7 @@ async function auditTerm(
       dlcTag: translations.dlcTag,
       englishText: translations.englishText,
       vietnameseText: translations.vietnameseText,
+      candidateScores: translations.candidateScores,
     })
     .from(translations)
     .where(
@@ -243,7 +302,7 @@ async function auditTerm(
   const affectedRows: GlossaryImpactSampleRow[] = [];
 
   for (const row of sourceRows) {
-    const result = classifyRow(config, row);
+    const result = classifyRow(config, row, options.includeEvidence);
     if (result.canonicalPresent) {
       canonicalPresent += 1;
     }
@@ -289,26 +348,227 @@ function classifyRow(config: GlossaryImpactTermConfig, row: {
   dlcTag: string | null;
   englishText: string;
   vietnameseText: string;
-}): { canonicalPresent: boolean; variant: string | null; severity: GlossaryImpactSeverity; affectedRow: GlossaryImpactSampleRow } {
+  candidateScores: CandidateScore[] | null;
+}, includeEvidence: boolean): { canonicalPresent: boolean; variant: string | null; severity: GlossaryImpactSeverity; affectedRow: GlossaryImpactSampleRow } {
   const canonicalPresent = targetHasCanonical(row.vietnameseText, config.canonicalVietnamese);
   const variant = config.variantPatterns.find((candidate) => candidate.pattern.test(row.vietnameseText))?.label ?? null;
   const severity: GlossaryImpactSeverity = canonicalPresent ? 'ok' : row.status === 'approved' ? 'approved_review' : 'needs_review';
+  const affectedRow: GlossaryImpactSampleRow = {
+    id: row.id,
+    instanceId: row.instanceId,
+    status: row.status,
+    pack: row.dlcTag ?? 'BASE_GAME',
+    severity,
+    variant,
+    sourcePreview: previewText(row.englishText),
+    vietnamesePreview: previewText(row.vietnameseText),
+    workspaceHref: buildGlossaryImpactWorkspaceHref(row),
+  };
+  if (includeEvidence) {
+    affectedRow.evaluationEvidence = buildEvaluationEvidence({
+      englishTerm: config.englishTerm,
+      canonicalVietnamese: config.canonicalVietnamese,
+      sourceText: row.englishText,
+      currentVietnameseText: row.vietnameseText,
+      candidateScores: row.candidateScores,
+    });
+  }
   return {
     canonicalPresent,
     variant,
     severity,
-    affectedRow: {
-      id: row.id,
-      instanceId: row.instanceId,
-      status: row.status,
-      pack: row.dlcTag ?? 'BASE_GAME',
-      severity,
-      variant,
-      sourcePreview: previewText(row.englishText),
-      vietnamesePreview: previewText(row.vietnameseText),
-      workspaceHref: buildGlossaryImpactWorkspaceHref(row),
-    },
+    affectedRow,
   };
+}
+
+function buildEvaluationEvidence(input: {
+  englishTerm: string;
+  canonicalVietnamese: string;
+  sourceText: string;
+  currentVietnameseText: string;
+  candidateScores: CandidateScore[] | null;
+}): GlossaryImpactEvaluationEvidence | null {
+  const scores = normalizeCandidateScores(input.candidateScores);
+  if (scores.length === 0) {
+    const audit = buildProtectedSyntaxAudit(input.sourceText, input.currentVietnameseText);
+    return {
+      scoreState: 'missing',
+      latestMode: 'unknown',
+      thinkingEnabled: null,
+      optionKey: null,
+      scorePercent: null,
+      scoreStatus: 'missing',
+      qualityVerdict: null,
+      recommendedTextPreview: null,
+      hardBlockers: audit.status === 'mismatch' ? ['format_mismatch'] : [],
+      glossaryLockedMissing: [input.englishTerm],
+      protectedSyntaxStatus: audit.status,
+      groundingWarnings: [],
+      qualityWarnings: [],
+      operationalWarnings: [],
+      timedOutSources: [],
+      skippedOptionalSources: [],
+      durationMs: null,
+      recommendedNextAction: 'generate_ai_translate',
+    };
+  }
+
+  const selected = selectBestEvidenceScore(scores);
+  const percent = getScorePercent(selected);
+  const protectedSyntax = buildProtectedSyntaxAudit(input.sourceText, selected.text || input.currentVietnameseText);
+  const candidateGlossaryMissing = targetHasCanonical(selected.text, input.canonicalVietnamese) ? [] : [input.englishTerm];
+  const hardBlockers = collectHardBlockers(selected, protectedSyntax.status);
+  const operationalWarnings = collectOperationalWarnings(selected);
+  const timedOutSources = collectTimedOutSources(operationalWarnings);
+  const skippedOptionalSources = collectSkippedOptionalSources(operationalWarnings);
+  const scoreState = isNotScored(selected) ? 'not_scored' : 'scored';
+
+  return {
+    scoreState,
+    latestMode: selected.evaluationMode ?? 'unknown',
+    thinkingEnabled: typeof selected.thinkingEnabled === 'boolean' ? selected.thinkingEnabled : null,
+    optionKey: selected.id ?? null,
+    scorePercent: scoreState === 'scored' ? percent : null,
+    scoreStatus: selected.scoreStatus ?? scoreState,
+    qualityVerdict: selected.qualityVerdict ?? null,
+    recommendedTextPreview: previewText(selected.text),
+    hardBlockers,
+    glossaryLockedMissing: candidateGlossaryMissing,
+    protectedSyntaxStatus: protectedSyntax.status,
+    groundingWarnings: selected.groundingWarnings ?? [],
+    qualityWarnings: selected.qualityWarnings ?? [],
+    operationalWarnings,
+    timedOutSources,
+    skippedOptionalSources,
+    durationMs: getScoreDurationMs(selected),
+    recommendedNextAction: recommendNextAction({
+      scoreState,
+      scorePercent: percent,
+      hardBlockers,
+      glossaryLockedMissing: candidateGlossaryMissing,
+      groundingWarnings: selected.groundingWarnings ?? [],
+      operationalWarnings,
+    }),
+  };
+}
+
+function normalizeCandidateScores(value: CandidateScore[] | null | undefined): CandidateScore[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((score): score is CandidateScore =>
+    Boolean(score && typeof score === 'object' && typeof score.id === 'string' && typeof score.text === 'string')
+  );
+}
+
+function selectBestEvidenceScore(scores: CandidateScore[]): CandidateScore {
+  const byDeep = scores.filter((score) => score.evaluationMode === 'deep');
+  const candidates = byDeep.length > 0 ? byDeep : scores;
+  return [...candidates].sort((left, right) => {
+    const leftScored = isNotScored(left) ? 0 : 1;
+    const rightScored = isNotScored(right) ? 0 : 1;
+    if (leftScored !== rightScored) return rightScored - leftScored;
+    return (getScorePercent(right) ?? -1) - (getScorePercent(left) ?? -1);
+  })[0] ?? scores[0];
+}
+
+function getScorePercent(score: CandidateScore): number | null {
+  if (isNotScored(score)) return null;
+  if (typeof score.absoluteScore === 'number' && Number.isFinite(score.absoluteScore)) return score.absoluteScore;
+  if (typeof score.scorePercent === 'number' && Number.isFinite(score.scorePercent)) return score.scorePercent;
+  if (typeof score.score === 'number' && Number.isFinite(score.score)) return score.score <= 10 ? score.score * 10 : score.score;
+  return null;
+}
+
+function isNotScored(score: CandidateScore): boolean {
+  const percent =
+    typeof score.absoluteScore === 'number'
+      ? score.absoluteScore
+      : typeof score.scorePercent === 'number'
+        ? score.scorePercent
+        : score.score * 10;
+  return score.scoreStatus === 'not_scored' ||
+    (Boolean(score.llmFallbackReason || score.qualityFallbackReason) && Number.isFinite(percent) && percent <= 1);
+}
+
+function collectHardBlockers(score: CandidateScore, protectedSyntaxStatus: 'pass' | 'mismatch'): string[] {
+  const blockers = new Set<string>();
+  for (const flag of score.riskFlags ?? []) {
+    if (HARD_BLOCKER_FLAGS.has(flag)) blockers.add(flag);
+  }
+  if (protectedSyntaxStatus === 'mismatch' || score.formatStatus === 'mismatch') {
+    blockers.add('format_mismatch');
+  }
+  if (score.languageStatus === 'source_copy') {
+    blockers.add('source_copy');
+  }
+  if (score.languageStatus === 'english') {
+    blockers.add('english_dominant');
+  }
+  for (const warning of score.groundingWarnings ?? []) {
+    if (warning) blockers.add('grounding_hallucination');
+  }
+  return [...blockers];
+}
+
+function collectOperationalWarnings(score: CandidateScore): string[] {
+  const warnings = new Set<string>();
+  for (const warning of score.operationalWarnings ?? []) warnings.add(warning);
+  for (const warning of score.evidenceWarnings ?? []) {
+    if (
+      warning.startsWith('source_timeout:') ||
+      warning.startsWith('source_failed:') ||
+      warning.startsWith('source_circuit_open:') ||
+      warning === 'llm_rerank_fallback'
+    ) {
+      warnings.add(warning);
+    }
+  }
+  if (score.llmFallbackReason) warnings.add(score.llmFallbackReason);
+  if (score.qualityFallbackReason) warnings.add(score.qualityFallbackReason);
+  return [...warnings];
+}
+
+function collectTimedOutSources(warnings: string[]): string[] {
+  return [
+    ...new Set(warnings
+      .filter((warning) => warning.startsWith('source_timeout:'))
+      .map((warning) => warning.split(':')[1])
+      .filter(Boolean)),
+  ];
+}
+
+function collectSkippedOptionalSources(warnings: string[]): string[] {
+  return [
+    ...new Set(warnings
+      .filter((warning) => warning.startsWith('source_circuit_open:'))
+      .map((warning) => warning.split(':')[1])
+      .filter(Boolean)),
+  ];
+}
+
+function getScoreDurationMs(score: CandidateScore): number | null {
+  if (typeof score.totalMs === 'number' && Number.isFinite(score.totalMs)) return score.totalMs;
+  if (typeof score.llmEvalMs === 'number' && Number.isFinite(score.llmEvalMs)) {
+    return (score.contextBuildMs ?? 0) + score.llmEvalMs + (score.retryMs ?? 0) + (score.finalizeMs ?? 0);
+  }
+  return null;
+}
+
+function recommendNextAction(input: {
+  scoreState: 'scored' | 'not_scored' | 'missing';
+  scorePercent: number | null;
+  hardBlockers: string[];
+  glossaryLockedMissing: string[];
+  groundingWarnings: string[];
+  operationalWarnings: string[];
+}): GlossaryImpactRecommendedAction {
+  if (input.scoreState === 'missing') return 'generate_ai_translate';
+  if (input.scoreState === 'not_scored') return 'deep_evaluate_again';
+  if (input.hardBlockers.length > 0 || input.glossaryLockedMissing.length > 0) return 'edit_candidate';
+  if (input.groundingWarnings.length > 0) return 'manual_review';
+  if (input.operationalWarnings.length > 0) return 'manual_review';
+  if ((input.scorePercent ?? 0) >= 90) return 'keep';
+  if ((input.scorePercent ?? 0) < 50) return 'generate_ai_translate';
+  return 'manual_review';
 }
 
 function normalizeSampleLimit(sampleLimit: number | undefined): number {
@@ -356,4 +616,15 @@ function escapeRegExp(value: string): string {
 
 function escapeMarkdownTable(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+}
+
+function formatEvidenceScore(evidence: GlossaryImpactEvaluationEvidence | null | undefined): string {
+  if (!evidence) return '';
+  if (evidence.scoreState !== 'scored') return evidence.scoreState;
+  return evidence.scorePercent === null ? 'scored' : `${Math.round(evidence.scorePercent)}/100`;
+}
+
+function formatEvidenceList(values: string[] | null | undefined): string {
+  if (!values?.length) return '';
+  return values.map(escapeMarkdownTable).join(', ');
 }

@@ -11,6 +11,7 @@ type Args = {
   sampleLimit: number;
   output: string | null;
   json: boolean;
+  includeEvidence: boolean;
   terms?: string[];
   statuses?: string[];
 };
@@ -28,6 +29,7 @@ function parseArgs(): Args {
     sampleLimit: Number.isFinite(sampleLimit) && sampleLimit > 0 ? Math.min(Math.floor(sampleLimit), 200) : DEFAULT_SAMPLE_LIMIT,
     output: getValue('--output'),
     json: hasFlag('--json'),
+    includeEvidence: hasFlag('--include-evidence'),
     terms: parseCsv(getValue('--terms')),
     statuses: parseCsv(getValue('--status')),
   };
@@ -48,6 +50,7 @@ async function main() {
     sampleLimit: args.sampleLimit,
     terms: args.terms,
     statuses: args.statuses,
+    includeEvidence: args.includeEvidence,
   });
 
   if (args.json) {

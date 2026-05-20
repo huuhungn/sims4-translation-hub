@@ -1221,6 +1221,7 @@ async function main() {
   const envSource = readFileSync('lib/env.ts', 'utf8');
   const evaluationModelSource = readFileSync('lib/evaluation-model.ts', 'utf8');
   const evaluationMetadataSource = readFileSync('lib/evaluation-metadata.ts', 'utf8');
+  const glossaryImpactAuditServiceSource = readFileSync('services/glossary-impact-audit.service.ts', 'utf8');
   const ollamaServiceSource = readFileSync('services/ollama.service.ts', 'utf8');
   const semanticMemorySource = readFileSync('services/semantic-memory.service.ts', 'utf8');
   const dictionaryReferenceSource = readFileSync('services/dictionary-reference-memory.service.ts', 'utf8');
@@ -1311,6 +1312,12 @@ async function main() {
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.dictionaryVector/);
   assert.match(ragRetrievalSource, /getRagCacheDiagnostics/);
   assert.match(ragRetrievalSource, /recordRagCacheEvent/);
+  assert.match(glossaryImpactAuditServiceSource, /GlossaryImpactEvaluationEvidence/);
+  assert.match(glossaryImpactAuditServiceSource, /recommendedNextAction/);
+  assert.match(glossaryImpactAuditServiceSource, /HARD_BLOCKER_FLAGS/);
+  assert.match(glossaryImpactAuditServiceSource, /source_circuit_open:/);
+  assert.match(glossaryImpactAuditServiceSource, /format_mismatch/);
+  assert.match(glossaryImpactAuditServiceSource, /grounding_hallucination/);
   assert.match(ragHealthSource, /ollamaChat/);
   assert.match(ragHealthSource, /warmupRagOllamaModels/);
   assert.match(ragHealthSource, /RagOllamaWarmupResult/);

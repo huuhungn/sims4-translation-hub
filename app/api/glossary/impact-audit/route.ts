@@ -9,6 +9,7 @@ const querySchema = z.object({
   sampleLimit: z.coerce.number().int().min(1).max(200).optional(),
   terms: z.string().trim().optional(),
   status: z.string().trim().optional(),
+  includeEvidence: z.coerce.boolean().optional(),
 });
 
 function parseCsv(value: string | undefined): string[] | undefined {
@@ -22,11 +23,13 @@ export async function GET(request: NextRequest) {
       sampleLimit: request.nextUrl.searchParams.get('sampleLimit') ?? undefined,
       terms: request.nextUrl.searchParams.get('terms') ?? undefined,
       status: request.nextUrl.searchParams.get('status') ?? undefined,
+      includeEvidence: request.nextUrl.searchParams.get('includeEvidence') ?? undefined,
     });
     const result = await getGlossaryImpactAudit({
       sampleLimit: parsed.sampleLimit,
       terms: parseCsv(parsed.terms),
       statuses: parseCsv(parsed.status),
+      includeEvidence: parsed.includeEvidence,
     });
     return ok(result);
   } catch (error) {

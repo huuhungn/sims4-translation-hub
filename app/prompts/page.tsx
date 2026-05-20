@@ -219,6 +219,14 @@ type DictionaryIndexFailureSummary = {
   }>;
 };
 
+const GLOSSARY_IMPACT_FILTERS: Array<{ value: GlossaryImpactFilter; label: string }> = [
+  { value: 'all', label: 'All sampled' },
+  { value: 'approved_issues', label: 'Approved issues' },
+  { value: 'needs_canonical', label: 'Needs canonical term' },
+  { value: 'not_scored', label: 'Not scored' },
+  { value: 'operational_timeout', label: 'Operational timeout' },
+];
+
 type GlossarySeedPreview = {
   dryRun: boolean;
   createdCount: number;
@@ -260,6 +268,34 @@ type GlossarySeedPreview = {
 };
 
 type GlossaryImpactSeverity = 'ok' | 'needs_review' | 'approved_review';
+type GlossaryImpactFilter = 'all' | 'approved_issues' | 'needs_canonical' | 'not_scored' | 'operational_timeout';
+type GlossaryImpactRecommendedAction =
+  | 'keep'
+  | 'edit_candidate'
+  | 'generate_ai_translate'
+  | 'deep_evaluate_again'
+  | 'manual_review';
+
+type GlossaryImpactEvaluationEvidence = {
+  scoreState: 'scored' | 'not_scored' | 'missing';
+  latestMode: string;
+  thinkingEnabled: boolean | null;
+  optionKey: string | null;
+  scorePercent: number | null;
+  scoreStatus: 'scored' | 'not_scored' | 'missing';
+  qualityVerdict: string | null;
+  recommendedTextPreview: string | null;
+  hardBlockers: string[];
+  glossaryLockedMissing: string[];
+  protectedSyntaxStatus: 'pass' | 'mismatch';
+  groundingWarnings: string[];
+  qualityWarnings: string[];
+  operationalWarnings: string[];
+  timedOutSources: string[];
+  skippedOptionalSources: string[];
+  durationMs: number | null;
+  recommendedNextAction: GlossaryImpactRecommendedAction;
+};
 
 type GlossaryImpactSampleRow = {
   id: number;
@@ -271,6 +307,7 @@ type GlossaryImpactSampleRow = {
   sourcePreview: string;
   vietnamesePreview: string;
   workspaceHref: string;
+  evaluationEvidence?: GlossaryImpactEvaluationEvidence | null;
 };
 
 type GlossaryImpactTermResult = {
@@ -487,6 +524,7 @@ export default function PromptsPage() {
   const [glossaryImpactAudit, setGlossaryImpactAudit] = useState<GlossaryImpactAuditResult | null>(null);
   const [loadingGlossaryImpact, setLoadingGlossaryImpact] = useState(false);
   const [selectedGlossaryImpactRows, setSelectedGlossaryImpactRows] = useState<number[]>([]);
+  const [glossaryImpactFilter, setGlossaryImpactFilter] = useState<GlossaryImpactFilter>('all');
   const [deepEvaluatingGlossaryRows, setDeepEvaluatingGlossaryRows] = useState(false);
   const [backfillingSemantic, setBackfillingSemantic] = useState(false);
   const [stoppingRun, setStoppingRun] = useState(false);
@@ -1024,7 +1062,7 @@ export default function PromptsPage() {
   const loadGlossaryImpactAudit = async () => {
     setLoadingGlossaryImpact(true);
     try {
-      const response = await fetch('/api/glossary/impact-audit?sampleLimit=20');
+      const response = await fetch('/api/glossary/impact-audit?sampleLimit=20&includeEvidence=true');
       const data = await response.json();
       if (!data.success) {
         setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load glossary impact audit.' });
@@ -1502,6 +1540,25 @@ export default function PromptsPage() {
   const glossaryImpactRows = glossaryImpactAudit?.terms.flatMap((term) =>
     term.samples.map((sample) => ({ ...sample, englishTerm: term.englishTerm, canonicalVietnamese: term.canonicalVietnamese }))
   ) ?? [];
+  const filteredGlossaryImpactRows = glossaryImpactRows.filter((row) => {
+    const evidence = row.evaluationEvidence;
+    if (glossaryImpactFilter === 'approved_issues') return row.severity === 'approved_review';
+    if (glossaryImpactFilter === 'needs_canonical') return row.severity !== 'ok';
+    if (glossaryImpactFilter === 'not_scored') return evidence?.scoreState === 'not_scored' || evidence?.scoreState === 'missing';
+    if (glossaryImpactFilter === 'operational_timeout') {
+      return Boolean(evidence?.timedOutSources.length || evidence?.skippedOptionalSources.length);
+    }
+    return true;
+  });
+  const glossaryImpactFilterCounts: Record<GlossaryImpactFilter, number> = {
+    all: glossaryImpactRows.length,
+    approved_issues: glossaryImpactRows.filter((row) => row.severity === 'approved_review').length,
+    needs_canonical: glossaryImpactRows.filter((row) => row.severity !== 'ok').length,
+    not_scored: glossaryImpactRows.filter((row) => row.evaluationEvidence?.scoreState === 'not_scored' || row.evaluationEvidence?.scoreState === 'missing').length,
+    operational_timeout: glossaryImpactRows.filter((row) =>
+      Boolean(row.evaluationEvidence?.timedOutSources.length || row.evaluationEvidence?.skippedOptionalSources.length)
+    ).length,
+  };
   const approvedGlossaryImpactRowIds = glossaryImpactRows
     .filter((row) => row.severity === 'approved_review')
     .map((row) => row.id);
@@ -2120,10 +2177,31 @@ export default function PromptsPage() {
                       </div>
                     ))}
                   </div>
-                  {glossaryImpactRows.length ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {GLOSSARY_IMPACT_FILTERS.map((filter) => (
+                      <button
+                        key={filter.value}
+                        type="button"
+                        onClick={() => setGlossaryImpactFilter(filter.value)}
+                        className={cn(
+                          'inline-flex min-h-8 items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-[0.1em] transition',
+                          glossaryImpactFilter === filter.value
+                            ? 'border-cyan-700 bg-cyan-700 text-white'
+                            : 'border-cyan-200 bg-white/70 text-cyan-800 hover:bg-cyan-100'
+                        )}
+                      >
+                        {filter.label}
+                        <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] text-cyan-900">
+                          {glossaryImpactFilterCounts[filter.value].toLocaleString()}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  {filteredGlossaryImpactRows.length ? (
                     <div className="mt-4 max-h-72 overflow-y-auto rounded-lg border border-cyan-200 bg-white/70">
-                      {glossaryImpactRows.map((row) => {
+                      {filteredGlossaryImpactRows.map((row) => {
                         const selected = selectedGlossaryImpactRows.includes(row.id);
+                        const evidence = row.evaluationEvidence;
                         return (
                           <div key={`${row.englishTerm}-${row.id}`} className="grid gap-2 border-b border-cyan-100 px-3 py-2 last:border-b-0 md:grid-cols-[auto_minmax(7rem,0.25fr)_minmax(0,1fr)_auto] md:items-start">
                             <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.1em] text-cyan-900">
@@ -2143,6 +2221,36 @@ export default function PromptsPage() {
                             <div className="min-w-0 text-[11px] leading-5 text-cyan-950">
                               <div className="truncate"><span className="font-black">Source:</span> {row.sourcePreview}</div>
                               <div className="truncate"><span className="font-black">VI:</span> {row.vietnamesePreview}</div>
+                              {evidence ? (
+                                <div className="mt-1 flex flex-wrap gap-1.5 text-[10px]">
+                                  <span className={cn('rounded-full border px-2 py-0.5 font-black', glossaryEvidenceToneClass(evidence))}>
+                                    {formatGlossaryEvidenceScore(evidence)}
+                                  </span>
+                                  <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 font-black text-cyan-800">
+                                    mode {evidence.latestMode}
+                                  </span>
+                                  {evidence.hardBlockers.length ? (
+                                    <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 font-black text-rose-700">
+                                      hard blocker
+                                    </span>
+                                  ) : null}
+                                  {evidence.glossaryLockedMissing.length ? (
+                                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-black text-amber-800">
+                                      glossary issue
+                                    </span>
+                                  ) : null}
+                                  {evidence.timedOutSources.length || evidence.skippedOptionalSources.length ? (
+                                    <span className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 font-black text-orange-800">
+                                      operational timeout
+                                    </span>
+                                  ) : null}
+                                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-black text-slate-700">
+                                    {formatGlossaryImpactAction(evidence.recommendedNextAction)}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="mt-1 text-[10px] font-bold text-cyan-700">Evidence not loaded for this row.</div>
+                              )}
                             </div>
                             <a href={row.workspaceHref} className={actionButtonClass('blue')}>
                               <ExternalLink className="h-4 w-4" />
@@ -2154,7 +2262,7 @@ export default function PromptsPage() {
                     </div>
                   ) : (
                     <div className="mt-4 rounded-lg border border-cyan-200 bg-white/70 px-3 py-2 text-cyan-800">
-                      No sampled rows need follow-up.
+                      No sampled rows match this glossary filter.
                     </div>
                   )}
                 </div>
@@ -2878,6 +2986,37 @@ function actionButtonClass(tone: ActionTone = 'neutral'): string {
     case 'neutral':
     default:
       return cn(base, 'border-border bg-card text-foreground hover:bg-muted');
+  }
+}
+
+function formatGlossaryEvidenceScore(evidence: GlossaryImpactEvaluationEvidence): string {
+  if (evidence.scoreState === 'missing') return 'not scored';
+  if (evidence.scoreState === 'not_scored') return 'retry needed';
+  return typeof evidence.scorePercent === 'number' ? `${Math.round(evidence.scorePercent)}/100` : 'scored';
+}
+
+function glossaryEvidenceToneClass(evidence: GlossaryImpactEvaluationEvidence): string {
+  if (evidence.scoreState !== 'scored') return 'border-amber-200 bg-amber-50 text-amber-800';
+  if (evidence.hardBlockers.length > 0) return 'border-rose-200 bg-rose-50 text-rose-700';
+  if (evidence.glossaryLockedMissing.length > 0 || evidence.groundingWarnings.length > 0) {
+    return 'border-amber-200 bg-amber-50 text-amber-800';
+  }
+  if ((evidence.scorePercent ?? 0) >= 90) return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  return 'border-cyan-200 bg-cyan-50 text-cyan-800';
+}
+
+function formatGlossaryImpactAction(action: GlossaryImpactRecommendedAction): string {
+  switch (action) {
+    case 'keep':
+      return 'keep';
+    case 'edit_candidate':
+      return 'edit candidate';
+    case 'generate_ai_translate':
+      return 'AI Translate';
+    case 'deep_evaluate_again':
+      return 'Deep Evaluate again';
+    case 'manual_review':
+      return 'manual review';
   }
 }
 

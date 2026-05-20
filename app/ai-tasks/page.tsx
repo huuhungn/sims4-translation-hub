@@ -1602,7 +1602,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
     `Context profile: ${contextProfile}`,
     `Retrieval plan: ${retrievalPlan ? formatDetailValue(retrievalPlan) : 'unknown'}`,
     `Latency breakdown: ${latencySummary}`,
-    `Skipped optional sources: ${skippedOptionalSources.length > 0 ? skippedOptionalSources.join(', ') : 'none'}`,
+    `Skipped optional source after timeout: ${skippedOptionalSources.length > 0 ? skippedOptionalSources.join(', ') : 'none'}`,
     `Cache hits: ${cacheHits.length > 0 ? cacheHits.join(', ') : 'none'}`,
     `Quality warnings: ${qualityWarnings.length > 0 ? qualityWarnings.join('; ') : 'none'}`,
     `Operational warnings: ${operationalWarnings.length > 0 ? operationalWarnings.join('; ') : 'none'}`,
@@ -3288,7 +3288,7 @@ function EvaluationSourceTimingPanel(props: {
         <div>
           <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Slow Rows / Source Timing</div>
           <p className="mt-1 text-xs font-semibold text-muted-foreground">
-            {reports.length} row{reports.length === 1 ? '' : 's'} recorded. Fallback rows: {fallbackCount}. Timed-out sources: {formatTimingSourceList(timedOutSources)}. Skipped sources: {formatTimingSourceList(skippedOptionalSources)}.
+            {reports.length} row{reports.length === 1 ? '' : 's'} recorded. Fallback rows: {fallbackCount}. Timed-out sources: {formatTimingSourceList(timedOutSources)}. Skipped optional source after timeout: {formatTimingSourceList(skippedOptionalSources)}.
           </p>
         </div>
       </div>
@@ -3328,7 +3328,7 @@ function EvaluationSourceTimingPanel(props: {
                 <div><span className="font-bold text-muted-foreground">Quality fallback:</span> {report.qualityFallbackReason ?? 'None'}</div>
                 <div><span className="font-bold text-muted-foreground">Approved-memory circuit:</span> {report.approvedMemoryCircuitOpen ? 'open' : 'closed'}</div>
                 <div><span className="font-bold text-muted-foreground">Timed-out sources:</span> {timedOut}</div>
-                <div><span className="font-bold text-muted-foreground">Skipped sources:</span> {skipped}</div>
+                <div><span className="font-bold text-muted-foreground">Skipped optional source after timeout:</span> {skipped}</div>
               </div>
             </div>
           );

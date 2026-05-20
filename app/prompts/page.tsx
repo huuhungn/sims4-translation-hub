@@ -228,6 +228,7 @@ const GLOSSARY_IMPACT_FILTERS: Array<{ value: GlossaryImpactFilter; label: strin
 ];
 const GLOSSARY_IMPACT_QUEUE_STORAGE_PREFIX = 'sims4.glossaryImpactReview.nextIndex';
 const GLOSSARY_IMPACT_BATCH_STORAGE_PREFIX = 'sims4.glossaryImpactReview.batchIndex';
+const GLOSSARY_IMPACT_TRANSLATE_STORAGE_PREFIX = 'sims4.glossaryImpactReview.translateIndex';
 const GLOSSARY_IMPACT_BATCH_SIZE = 10;
 
 type GlossarySeedPreview = {
@@ -529,6 +530,7 @@ export default function PromptsPage() {
   const [selectedGlossaryImpactRows, setSelectedGlossaryImpactRows] = useState<number[]>([]);
   const [glossaryImpactFilter, setGlossaryImpactFilter] = useState<GlossaryImpactFilter>('all');
   const [deepEvaluatingGlossaryRows, setDeepEvaluatingGlossaryRows] = useState(false);
+  const [translatingGlossaryRows, setTranslatingGlossaryRows] = useState(false);
   const [backfillingSemantic, setBackfillingSemantic] = useState(false);
   const [stoppingRun, setStoppingRun] = useState(false);
   const [resettingDictionary, setResettingDictionary] = useState(false);
@@ -1209,6 +1211,70 @@ export default function PromptsPage() {
     }
   };
 
+  const queueGlossaryImpactAiTranslate = async (translationIds: number[], label: string) => {
+    const uniqueTranslationIds = [...new Set(translationIds)].slice(0, 50);
+    if (uniqueTranslationIds.length === 0) {
+      setMessage({ type: 'error', text: 'No visible glossary row needs AI Translate before review.' });
+      return false;
+    }
+
+    setTranslatingGlossaryRows(true);
+    try {
+      const response = await fetch('/api/workspace/batch-translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ translationIds: uniqueTranslationIds }),
+      });
+      const data = await response.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue AI Translate.' });
+        return false;
+      }
+      const acceptedCount = Number(data.data?.acceptedCount ?? uniqueTranslationIds.length);
+      const skippedCount = Number(data.data?.skippedCount ?? 0);
+      setMessage({
+        type: 'success',
+        text: `AI Translate queued for ${acceptedCount.toLocaleString()} ${label} row(s); ${skippedCount.toLocaleString()} already queued/skipped. Deep Evaluate after suggestions finish.`,
+      });
+      return true;
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to queue AI Translate.' });
+      return false;
+    } finally {
+      setTranslatingGlossaryRows(false);
+    }
+  };
+
+  const translateNextGlossaryImpactBatch = async () => {
+    const translateRows = filteredGlossaryImpactRows.filter(isGlossaryImpactTranslateCandidate);
+    if (translateRows.length === 0) {
+      setMessage({
+        type: 'error',
+        text: 'No visible glossary row needs AI Translate. Use Deep Evaluate for rows that already have candidates.',
+      });
+      return;
+    }
+
+    const storageKey = getGlossaryImpactTranslateStorageKey(glossaryImpactFilter);
+    const rawIndex = window.sessionStorage.getItem(storageKey);
+    const previousIndex = rawIndex === null ? -1 : Number(rawIndex);
+    const startIndex = Number.isFinite(previousIndex)
+      ? (Math.floor(previousIndex) + 1) % translateRows.length
+      : 0;
+    const batchRows = collectGlossaryImpactBatchRows(translateRows, startIndex, GLOSSARY_IMPACT_BATCH_SIZE);
+    const queued = await queueGlossaryImpactAiTranslate(
+      batchRows.map((row) => row.id),
+      `${getGlossaryImpactFilterLabel(glossaryImpactFilter).toLowerCase()}`
+    );
+    if (queued) {
+      const lastBatchRow = batchRows.at(-1);
+      const lastIndex = lastBatchRow
+        ? translateRows.findIndex((row) => row.id === lastBatchRow.id)
+        : startIndex;
+      window.sessionStorage.setItem(storageKey, String(Math.max(0, lastIndex)));
+    }
+  };
+
   const backfillApprovedSemanticMemory = async () => {
     setBackfillingSemantic(true);
     try {
@@ -1644,6 +1710,8 @@ export default function PromptsPage() {
     term.samples.slice(0, 5).map((sample) => sample.id)
   ) ?? [];
   const selectedGlossaryImpactCount = selectedGlossaryImpactRows.length;
+  const visibleGlossaryTranslateRows = filteredGlossaryImpactRows.filter(isGlossaryImpactTranslateCandidate);
+  const visibleGlossaryTranslateCount = visibleGlossaryTranslateRows.length;
 
   return (
     <div className="p-10 max-w-6xl mx-auto space-y-8 relative z-10">
@@ -2246,6 +2314,16 @@ export default function PromptsPage() {
                       >
                         {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                         Deep Evaluate next {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length)}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void translateNextGlossaryImpactBatch()}
+                        disabled={translatingGlossaryRows || visibleGlossaryTranslateCount === 0}
+                        title={`Queue AI Translate for the next ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount).toLocaleString()} visible row(s) whose evidence recommends AI Translate before review.`}
+                        className={actionButtonClass('emerald')}
+                      >
+                        {translatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                        AI Translate next {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount)}
                       </button>
                       <button
                         type="button"
@@ -3103,6 +3181,10 @@ function getGlossaryImpactBatchStorageKey(filter: GlossaryImpactFilter): string 
   return `${GLOSSARY_IMPACT_BATCH_STORAGE_PREFIX}:${filter}`;
 }
 
+function getGlossaryImpactTranslateStorageKey(filter: GlossaryImpactFilter): string {
+  return `${GLOSSARY_IMPACT_TRANSLATE_STORAGE_PREFIX}:${filter}`;
+}
+
 function collectGlossaryImpactBatchRows<T extends { id: number }>(
   rows: T[],
   startIndex: number,
@@ -3121,6 +3203,11 @@ function collectGlossaryImpactBatchRows<T extends { id: number }>(
   }
 
   return selected;
+}
+
+function isGlossaryImpactTranslateCandidate(row: GlossaryImpactSampleRow): boolean {
+  const action = row.evaluationEvidence?.recommendedNextAction;
+  return action === 'generate_ai_translate';
 }
 
 function getGlossaryImpactFilterLabel(filter: GlossaryImpactFilter): string {

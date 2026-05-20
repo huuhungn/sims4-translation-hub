@@ -282,6 +282,8 @@ async function auditTerm(
       dlcTag: translations.dlcTag,
       englishText: translations.englishText,
       vietnameseText: translations.vietnameseText,
+      aiSuggestion: translations.aiSuggestion,
+      candidates: translations.candidates,
       candidateScores: translations.candidateScores,
     })
     .from(translations)
@@ -349,6 +351,8 @@ function classifyRow(config: GlossaryImpactTermConfig, row: {
   dlcTag: string | null;
   englishText: string;
   vietnameseText: string;
+  aiSuggestion: string | null;
+  candidates: string[];
   candidateScores: CandidateScore[] | null;
 }, includeEvidence: boolean): { canonicalPresent: boolean; variant: string | null; severity: GlossaryImpactSeverity; affectedRow: GlossaryImpactSampleRow } {
   const canonicalPresent = targetHasCanonical(row.vietnameseText, config.canonicalVietnamese);
@@ -371,6 +375,7 @@ function classifyRow(config: GlossaryImpactTermConfig, row: {
       canonicalVietnamese: config.canonicalVietnamese,
       sourceText: row.englishText,
       currentVietnameseText: row.vietnameseText,
+      hasCandidateOptions: hasGlossaryReviewCandidateOptions(row),
       candidateScores: row.candidateScores,
     });
   }
@@ -387,6 +392,7 @@ function buildEvaluationEvidence(input: {
   canonicalVietnamese: string;
   sourceText: string;
   currentVietnameseText: string;
+  hasCandidateOptions: boolean;
   candidateScores: CandidateScore[] | null;
 }): GlossaryImpactEvaluationEvidence | null {
   const scores = normalizeCandidateScores(input.candidateScores);
@@ -410,7 +416,7 @@ function buildEvaluationEvidence(input: {
       timedOutSources: [],
       skippedOptionalSources: [],
       durationMs: null,
-      recommendedNextAction: 'generate_ai_translate',
+      recommendedNextAction: input.hasCandidateOptions ? 'deep_evaluate_again' : 'generate_ai_translate',
     };
   }
 
@@ -449,8 +455,19 @@ function buildEvaluationEvidence(input: {
       glossaryLockedMissing: candidateGlossaryMissing,
       groundingWarnings: selected.groundingWarnings ?? [],
       operationalWarnings,
+      hasCandidateOptions: input.hasCandidateOptions,
     }),
   };
+}
+
+function hasGlossaryReviewCandidateOptions(row: {
+  aiSuggestion: string | null;
+  candidates: string[] | null;
+}): boolean {
+  if (typeof row.aiSuggestion === 'string' && row.aiSuggestion.trim().length > 0) return true;
+  return Array.isArray(row.candidates) && row.candidates.some((candidate) =>
+    typeof candidate === 'string' && candidate.trim().length > 0
+  );
 }
 
 function normalizeCandidateScores(value: CandidateScore[] | null | undefined): CandidateScore[] {
@@ -561,8 +578,11 @@ function recommendNextAction(input: {
   glossaryLockedMissing: string[];
   groundingWarnings: string[];
   operationalWarnings: string[];
+  hasCandidateOptions?: boolean;
 }): GlossaryImpactRecommendedAction {
-  if (input.scoreState === 'missing') return 'generate_ai_translate';
+  if (input.scoreState === 'missing') {
+    return input.hasCandidateOptions ? 'deep_evaluate_again' : 'generate_ai_translate';
+  }
   if (input.scoreState === 'not_scored') return 'deep_evaluate_again';
   if (input.hardBlockers.length > 0 || input.glossaryLockedMissing.length > 0) return 'edit_candidate';
   if (input.groundingWarnings.length > 0) return 'manual_review';

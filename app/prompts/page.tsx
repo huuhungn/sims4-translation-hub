@@ -226,6 +226,7 @@ const GLOSSARY_IMPACT_FILTERS: Array<{ value: GlossaryImpactFilter; label: strin
   { value: 'not_scored', label: 'Not scored' },
   { value: 'operational_timeout', label: 'Operational timeout' },
 ];
+const GLOSSARY_IMPACT_QUEUE_STORAGE_PREFIX = 'sims4.glossaryImpactReview.nextIndex';
 
 type GlossarySeedPreview = {
   dryRun: boolean;
@@ -1093,6 +1094,41 @@ export default function PromptsPage() {
 
   const selectGlossaryImpactRows = (translationIds: number[]) => {
     setSelectedGlossaryImpactRows([...new Set(translationIds)].slice(0, 50));
+  };
+
+  const openNextGlossaryImpactIssue = () => {
+    if (filteredGlossaryImpactRows.length === 0) {
+      setMessage({ type: 'error', text: 'No visible glossary issue is available for the active filter.' });
+      return;
+    }
+
+    const storageKey = getGlossaryImpactQueueStorageKey(glossaryImpactFilter);
+    const rawIndex = window.sessionStorage.getItem(storageKey);
+    const previousIndex = rawIndex === null ? -1 : Number(rawIndex);
+    const nextIndex = Number.isFinite(previousIndex)
+      ? (Math.floor(previousIndex) + 1) % filteredGlossaryImpactRows.length
+      : 0;
+    const nextRow = filteredGlossaryImpactRows[nextIndex] ?? filteredGlossaryImpactRows[0];
+    window.sessionStorage.setItem(storageKey, String(nextIndex));
+    window.location.assign(nextRow.workspaceHref);
+  };
+
+  const copyVisibleGlossaryImpactRowIds = async () => {
+    if (filteredGlossaryImpactRows.length === 0) {
+      setMessage({ type: 'error', text: 'No visible glossary row IDs to copy for the active filter.' });
+      return;
+    }
+
+    const rowIds = filteredGlossaryImpactRows.map((row) => row.id).join(',');
+    try {
+      await navigator.clipboard.writeText(rowIds);
+      setMessage({
+        type: 'success',
+        text: `Copied ${filteredGlossaryImpactRows.length.toLocaleString()} visible glossary row ID(s) for ${glossaryImpactFilter.replace(/_/g, ' ')}.`,
+      });
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to copy visible glossary row IDs.' });
+    }
   };
 
   const deepEvaluateSelectedGlossaryRows = async () => {
@@ -2159,6 +2195,24 @@ export default function PromptsPage() {
                         {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                         Deep Evaluate selected ({selectedGlossaryImpactCount})
                       </button>
+                      <button
+                        type="button"
+                        onClick={openNextGlossaryImpactIssue}
+                        disabled={filteredGlossaryImpactRows.length === 0}
+                        className={actionButtonClass('cyan')}
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        Open next issue
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void copyVisibleGlossaryImpactRowIds()}
+                        disabled={filteredGlossaryImpactRows.length === 0}
+                        className={actionButtonClass('neutral')}
+                      >
+                        <Clipboard className="h-4 w-4" />
+                        Copy visible row IDs
+                      </button>
                     </div>
                   </div>
                   <div className="mt-4 grid gap-2 md:grid-cols-4">
@@ -2987,6 +3041,10 @@ function actionButtonClass(tone: ActionTone = 'neutral'): string {
     default:
       return cn(base, 'border-border bg-card text-foreground hover:bg-muted');
   }
+}
+
+function getGlossaryImpactQueueStorageKey(filter: GlossaryImpactFilter): string {
+  return `${GLOSSARY_IMPACT_QUEUE_STORAGE_PREFIX}:${filter}`;
 }
 
 function formatGlossaryEvidenceScore(evidence: GlossaryImpactEvaluationEvidence): string {

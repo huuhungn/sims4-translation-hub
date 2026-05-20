@@ -57,7 +57,7 @@ const requestSchema = z.object({
   forceApprove: z.boolean().optional().default(false),
   chunkSize: z.number().int().min(1).max(100).optional(),
   rowTimeoutMs: z.number().int().min(10_000).max(10 * 60_000).optional(),
-  evaluationMode: z.enum(['quality', 'balanced', 'latency']).optional(),
+  evaluationMode: z.enum(['quality', 'balanced', 'latency', 'deep']).optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
 });
@@ -102,6 +102,8 @@ export async function POST(request: NextRequest) {
   try {
     const parsed = requestSchema.parse(await request.json());
     const evaluationMode = normalizeEvaluationMode(parsed.evaluationMode, env.EVALUATION_DEFAULT_MODE);
+    const effectiveAutoApprove = evaluationMode === 'deep' ? false : parsed.autoApprove;
+    const effectiveForceApprove = evaluationMode === 'deep' ? false : parsed.forceApprove;
     const selection = parsed.selection ?? {
       mode: 'ids' as const,
       translationIds: parsed.translationIds ?? [],
@@ -110,7 +112,7 @@ export async function POST(request: NextRequest) {
     if (selection.mode === 'filter') {
       const { getWorkspaceBulkAiQueue } = await import('@/lib/queue');
       const queue = getWorkspaceBulkAiQueue();
-      const operation = parsed.autoApprove && parsed.forceApprove ? 'evaluate_approve' : 'evaluate';
+      const operation = effectiveAutoApprove && effectiveForceApprove ? 'evaluate_approve' : 'evaluate';
       const jobId = getWorkspaceBulkAiJobId(operation);
       const requestedChunkSize = parsed.chunkSize ?? env.EVALUATION_BATCH_SIZE;
       await queue.add(
@@ -121,8 +123,8 @@ export async function POST(request: NextRequest) {
           requestedAt: new Date().toISOString(),
           requestedBy: getEditorId(request),
           chunkSize: requestedChunkSize,
-          autoApprove: parsed.autoApprove,
-          forceApprove: parsed.forceApprove,
+          autoApprove: effectiveAutoApprove,
+          forceApprove: effectiveForceApprove,
           rowTimeoutMs: parsed.rowTimeoutMs,
           evaluationMode,
         },
@@ -141,8 +143,8 @@ export async function POST(request: NextRequest) {
           skippedCount: 0,
           clearedEvaluationCount: 0,
           chunkCount: 0,
-          autoApprove: parsed.autoApprove,
-          forceApprove: parsed.forceApprove,
+          autoApprove: effectiveAutoApprove,
+          forceApprove: effectiveForceApprove,
           chunkSize: requestedChunkSize,
           rowTimeoutMs: parsed.rowTimeoutMs ?? null,
           evaluationMode,
@@ -201,17 +203,17 @@ export async function POST(request: NextRequest) {
         chunk.length === 1
           ? {
               translationId: chunk[0],
-              autoApprove: parsed.autoApprove,
-              forceApprove: parsed.forceApprove,
+              autoApprove: effectiveAutoApprove,
+              forceApprove: effectiveForceApprove,
               rowTimeoutMs: parsed.rowTimeoutMs,
               evaluationMode,
               taskKind: 'evaluation',
             }
           : {
               translationIds: chunk,
-              autoApprove: parsed.autoApprove,
-              forceApprove: parsed.forceApprove,
-              forceReevaluateApproved: parsed.forceApprove,
+              autoApprove: effectiveAutoApprove,
+              forceApprove: effectiveForceApprove,
+              forceReevaluateApproved: effectiveForceApprove,
               rowTimeoutMs: parsed.rowTimeoutMs,
               evaluationMode,
               taskKind: 'evaluation',
@@ -230,8 +232,8 @@ export async function POST(request: NextRequest) {
         skippedCount: uniqueIds.length - queueableIds.length,
         clearedEvaluationCount,
         chunkCount: chunks.length,
-        autoApprove: parsed.autoApprove,
-        forceApprove: parsed.forceApprove,
+        autoApprove: effectiveAutoApprove,
+        forceApprove: effectiveForceApprove,
         chunkSize: requestedChunkSize,
         rowTimeoutMs: parsed.rowTimeoutMs ?? null,
         evaluationMode,

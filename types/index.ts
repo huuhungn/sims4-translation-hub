@@ -101,7 +101,9 @@ export interface CandidateScore {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
-  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;

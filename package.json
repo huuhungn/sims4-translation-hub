@@ -31,6 +31,7 @@
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",
     "ops:approved-quality-sweep": "tsx scripts/ops/approved-quality-sweep.ts",
     "ops:reevaluate-fallback-scores": "tsx scripts/ops/reevaluate-fallback-scores.ts",
+    "ops:evaluation-quality-review": "tsx scripts/ops/evaluation-quality-review.ts",
     "backfill:wiki-context": "tsx scripts/backfill-wiki-context-metadata.ts --dry-run",
     "archive:wiki-runs": "tsx scripts/archive-superseded-wiki-runs.ts"
   },

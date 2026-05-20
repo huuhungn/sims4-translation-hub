@@ -457,6 +457,62 @@ export async function getChatModel(options: {
   return instance;
 }
 
+export async function invokeOllamaChatText(input: {
+  prompt: string;
+  timeoutMs?: number;
+  useFallbackBaseUrls?: boolean;
+  numPredict?: number;
+  modelName?: string;
+  format?: string | Record<string, unknown>;
+  think?: boolean;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const modelName = input.modelName?.trim() || env.OLLAMA_CHAT_MODEL;
+  await verifyModelExists(modelName);
+
+  const timeoutMs = Math.max(5_000, input.timeoutMs ?? env.OLLAMA_TIMEOUT_MS);
+  const ollamaFetch = createOllamaFetch(timeoutMs, {
+    useFallbackBaseUrls: input.useFallbackBaseUrls !== false,
+  });
+  const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    signal: input.signal,
+    body: JSON.stringify({
+      model: modelName,
+      stream: false,
+      format: input.format,
+      think: input.think,
+      messages: [
+        {
+          role: 'user',
+          content: input.prompt,
+        },
+      ],
+      options: {
+        temperature: 0.1,
+        num_predict: input.numPredict,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new OllamaError(`Ollama chat failed: ${response.status} ${response.statusText}. ${body}`);
+  }
+
+  const data = await response.json() as {
+    message?: {
+      content?: unknown;
+    };
+    response?: unknown;
+  };
+  const content = data.message?.content ?? data.response;
+  return typeof content === 'string' ? content.trim() : String(content ?? '').trim();
+}
+
 export function getConfiguredEvaluationChatModelName(): string {
   return getEvaluationChatModelName();
 }

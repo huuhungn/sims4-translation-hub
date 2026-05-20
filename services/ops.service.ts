@@ -141,6 +141,8 @@ export type OpsJobScoreDetail = {
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
   evaluationMode?: CandidateScore['evaluationMode'];
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
@@ -1001,6 +1003,8 @@ function buildOpsScoreDetails(
       missingLlmOptionCount: score.missingLlmOptionCount,
       llmFallbackReason: score.llmFallbackReason ?? null,
       evaluationMode: score.evaluationMode,
+      thinkingEnabled: score.thinkingEnabled,
+      deepEvaluateReason: score.deepEvaluateReason ?? null,
       pronounAdvisoryUsed: score.pronounAdvisoryUsed,
       retrySkipped: score.retrySkipped,
       qualityFallbackReason: score.qualityFallbackReason ?? null,

@@ -134,6 +134,8 @@ export interface TranslationSuggestionDto {
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
   evaluationMode?: CandidateScore['evaluationMode'];
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
@@ -211,6 +213,8 @@ export interface WorkspaceOptionDto {
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
   evaluationMode?: CandidateScore['evaluationMode'];
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
@@ -678,6 +682,8 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     missingLlmOptionCount: matchedScore?.missingLlmOptionCount,
     llmFallbackReason: matchedScore?.llmFallbackReason ?? null,
     evaluationMode: matchedScore?.evaluationMode,
+    thinkingEnabled: matchedScore?.thinkingEnabled,
+    deepEvaluateReason: matchedScore?.deepEvaluateReason ?? null,
     pronounAdvisoryUsed: matchedScore?.pronounAdvisoryUsed,
     retrySkipped: matchedScore?.retrySkipped,
     qualityFallbackReason: matchedScore?.qualityFallbackReason ?? null,
@@ -1293,6 +1299,8 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
   evaluationMode?: CandidateScore['evaluationMode'];
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
@@ -1414,6 +1422,8 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         missingLlmOptionCount: input.missingLlmOptionCount,
         llmFallbackReason: input.llmFallbackReason ?? null,
         evaluationMode: input.evaluationMode,
+        thinkingEnabled: input.thinkingEnabled,
+        deepEvaluateReason: input.deepEvaluateReason ?? null,
         pronounAdvisoryUsed: input.pronounAdvisoryUsed,
         retrySkipped: input.retrySkipped,
         qualityFallbackReason: input.qualityFallbackReason ?? null,
@@ -1523,6 +1533,8 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         missingLlmOptionCount: rankedCurrent.missingLlmOptionCount,
         llmFallbackReason: rankedCurrent.llmFallbackReason ?? null,
         evaluationMode: rankedCurrent.evaluationMode,
+        thinkingEnabled: rankedCurrent.thinkingEnabled,
+        deepEvaluateReason: rankedCurrent.deepEvaluateReason ?? null,
         pronounAdvisoryUsed: rankedCurrent.pronounAdvisoryUsed,
         retrySkipped: rankedCurrent.retrySkipped,
         qualityFallbackReason: rankedCurrent.qualityFallbackReason ?? null,

@@ -53,7 +53,7 @@ const HARDCASE_PROFILE_PATTERNS = [
 ] as const;
 
 type RegressionProfile = 'core' | 'quality-small' | 'medium' | 'broad' | 'hardcase' | 'stress';
-type EvaluationMode = 'quality' | 'balanced' | 'latency';
+type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 
 type BroadRegressionRow = {
   translationId: number;
@@ -194,6 +194,8 @@ function parseArgs(): Args {
       : 'quality';
   const evaluationMode: EvaluationMode = args.includes('--latency')
     ? 'latency'
+    : args.includes('--deep')
+      ? 'deep'
     : args.includes('--balanced')
       ? 'balanced'
       : args.includes('--quality')
@@ -216,7 +218,9 @@ function parseArgs(): Args {
       ? defaultRowTimeoutMs
       : Math.max(10_000, Math.min(10 * 60_000, Math.floor(requestedRowTimeoutMs))),
     evaluationMode,
-    approve: profile === 'stress' || profile === 'medium' || profile === 'quality-small' || profile === 'hardcase' ? false : approveRequested || profile === 'core',
+    approve: evaluationMode === 'deep' || profile === 'stress' || profile === 'medium' || profile === 'quality-small' || profile === 'hardcase'
+      ? false
+      : approveRequested || profile === 'core',
     queue: args.includes('--queue'),
     poll: args.includes('--poll'),
     timeoutMs: Number(readValue('--timeout-ms') ?? 15 * 60 * 1000),

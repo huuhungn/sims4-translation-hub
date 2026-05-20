@@ -259,6 +259,8 @@ type WorkspaceEvaluateResponse = {
     bulkJobId?: string;
     autoApprove?: boolean;
     forceApprove?: boolean;
+    rowTimeoutMs?: number | null;
+    evaluationMode?: CandidateScore['evaluationMode'];
   };
   error?: { message?: string };
 };
@@ -417,6 +419,8 @@ type WorkspaceSuggestion = {
   llmEvalMs?: number;
   retryMs?: number;
   evaluationMode?: CandidateScore['evaluationMode'];
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   llmFallbackReason?: string | null;
   qualityFallbackReason?: string | null;
   evaluationState?: 'queued' | 'evaluating' | 'failed' | 'completed';
@@ -807,6 +811,67 @@ function splitSuggestionEvidenceWarnings(suggestion: WorkspaceSuggestion): {
   };
 }
 
+const DEEP_EVALUATE_FIX_FIRST_RISKS = new Set([
+  'source_copy',
+  'english_dominant',
+  'mixed_language',
+  'format_mismatch',
+  'empty_translation',
+  'literal_mistranslation',
+]);
+
+function shouldFixCandidateBeforeDeepEvaluate(suggestion: WorkspaceSuggestion): boolean {
+  if (suggestion.formatStatus === 'mismatch') return true;
+  if (suggestion.languageStatus === 'source_copy' || suggestion.languageStatus === 'english') return true;
+  return (suggestion.riskFlags ?? []).some((flag) => DEEP_EVALUATE_FIX_FIRST_RISKS.has(flag));
+}
+
+function hasOperationalTimeoutEvidence(suggestion: WorkspaceSuggestion, splitWarnings: { operationalWarnings: string[] }): boolean {
+  const warnings = [
+    ...splitWarnings.operationalWarnings,
+    ...(suggestion.evidenceWarnings ?? []),
+    ...(suggestion.operationalWarnings ?? []),
+  ];
+  return Boolean(suggestion.llmFallbackReason || suggestion.qualityFallbackReason) ||
+    warnings.some((warning) =>
+      warning === 'llm_rerank_fallback' ||
+      warning.startsWith('source_timeout:') ||
+      warning.startsWith('source_failed:')
+    );
+}
+
+function shouldOfferDeepEvaluate(
+  suggestion: WorkspaceSuggestion,
+  splitWarnings: { operationalWarnings: string[] }
+): boolean {
+  if (shouldFixCandidateBeforeDeepEvaluate(suggestion)) return false;
+  return (
+    isSuggestionNotScored(suggestion) ||
+    hasOperationalTimeoutEvidence(suggestion, splitWarnings) ||
+    (suggestion.groundingWarnings ?? []).length > 0 ||
+    (suggestion.riskFlags ?? []).includes('grounding_hallucination') ||
+    /manual review|degraded|context|rag/i.test(suggestion.autoApproveBlockedReason ?? '')
+  );
+}
+
+function getSuggestionReviewStateLabel(
+  suggestion: WorkspaceSuggestion,
+  splitWarnings: { operationalWarnings: string[] }
+): string | null {
+  if (isSuggestionNotScored(suggestion)) return 'Not scored';
+  if (shouldFixCandidateBeforeDeepEvaluate(suggestion)) return 'Fix candidate first';
+  if (hasOperationalTimeoutEvidence(suggestion, splitWarnings)) return 'Operational timeout';
+  if (shouldOfferDeepEvaluate(suggestion, splitWarnings)) return 'Deep Evaluate available';
+  if (hasBlockingEvaluationRisk(suggestion)) return 'Hard blocker';
+  return null;
+}
+
+function getSuggestionReviewStateBadgeClass(label: string): string {
+  if (label === 'Deep Evaluate available') return 'border-blue-400/35 bg-blue-500/12 text-blue-700';
+  if (label === 'Operational timeout' || label === 'Not scored') return 'border-amber-400/35 bg-amber-500/12 text-amber-800';
+  return 'border-rose-400/35 bg-rose-500/12 text-rose-700';
+}
+
 function formatEvidenceWarning(warning: string): string {
   if (warning === 'no_approved_memory_evidence') {
     return 'Manual review required: no approved memory evidence.';
@@ -1027,10 +1092,12 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
           <div className="font-black uppercase tracking-[0.14em] text-foreground">Timing</div>
           <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
             {suggestion.evaluationMode ? <span>Mode: {suggestion.evaluationMode}</span> : null}
+            {suggestion.thinkingEnabled !== undefined ? <span>Thinking: {suggestion.thinkingEnabled ? 'on' : 'off'}</span> : null}
             {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
             {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}
             {timingItems.map((item) => <span key={item}>{item}</span>)}
             {suggestion.qualityFallbackReason ? <span>Fallback: {suggestion.qualityFallbackReason}</span> : null}
+            {suggestion.deepEvaluateReason ? <span>{suggestion.deepEvaluateReason}</span> : null}
           </div>
         </div>
       </div>
@@ -3512,7 +3579,12 @@ function WorkspacePageContent() {
 
   const queueEvaluationJobs = async (
     translationIds: number[],
-    options: { autoApprove?: boolean; forceApprove?: boolean } = {}
+    options: {
+      autoApprove?: boolean;
+      forceApprove?: boolean;
+      rowTimeoutMs?: number;
+      evaluationMode?: CandidateScore['evaluationMode'];
+    } = {}
   ) => {
     const trackedIds = [...new Set(translationIds)];
     const trackedRowIds = trackedIds.map((id) => `target:${id}`);
@@ -3534,6 +3606,8 @@ function WorkspacePageContent() {
           translationIds: queueableIds,
           autoApprove: options.autoApprove === true,
           forceApprove: options.forceApprove === true,
+          rowTimeoutMs: options.rowTimeoutMs,
+          evaluationMode: options.evaluationMode,
         }),
       });
 
@@ -3920,7 +3994,12 @@ function WorkspacePageContent() {
   };
 
   const handleEvaluateActiveOptions = async (
-    options: { autoApprove?: boolean; forceApprove?: boolean } = {}
+    options: {
+      autoApprove?: boolean;
+      forceApprove?: boolean;
+      rowTimeoutMs?: number;
+      evaluationMode?: CandidateScore['evaluationMode'];
+    } = {}
   ) => {
     if (!detail || !selectedId || evaluatingSuggestionId !== null || detailMutationLocked) return;
 
@@ -3947,7 +4026,7 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `${options.autoApprove ? 'Queued AI evaluation + approval' : 'Queued AI evaluation'} for ${result.eligibleCount} option set${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
+          ? `${options.evaluationMode === 'deep' ? 'Queued Deep Evaluate (evaluate-only)' : options.autoApprove ? 'Queued AI evaluation + approval' : 'Queued AI evaluation'} for ${result.eligibleCount} option set${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
           : result.clearedEvaluationCount
             ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'}, but no new AI evaluation job was queued.`
             : 'No new AI evaluation jobs were queued for this row.'
@@ -6478,6 +6557,16 @@ function WorkspacePageContent() {
                   </button>
                   <button
 	                    type="button"
+	                    onClick={() => void handleEvaluateActiveOptions({ evaluationMode: 'deep', rowTimeoutMs: 600_000 })}
+	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
+	                    className={cn(actionButtonBase, actionButtonVariants.secondary)}
+	                    title="Manual evaluate-only pass with thinking enabled and longer timeout for difficult rows"
+	                  >
+                    {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}
+                    Deep Evaluate
+                  </button>
+                  <button
+	                    type="button"
 	                    onClick={() => void handleEvaluateActiveOptions({ autoApprove: true, forceApprove: true })}
 	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
 	                    className={cn(actionButtonBase, actionButtonVariants.primary)}
@@ -7136,6 +7225,8 @@ function WorkspacePageContent() {
                               suggestion.isScoreStale !== undefined;
                             const hasBlockingRisk = hasBlockingEvaluationRisk(suggestion);
                             const scoreCardBlockers = getSuggestionHardBlockers(suggestion);
+                            const reviewStateLabel = getSuggestionReviewStateLabel(suggestion, splitWarnings);
+                            const offerDeepEvaluate = shouldOfferDeepEvaluate(suggestion, splitWarnings);
                             const legacyRecommended =
                               !suggestion.isScoreStale &&
                               !hasEvaluationMetadata &&
@@ -7243,6 +7334,24 @@ function WorkspacePageContent() {
                                       {getSuggestionRiskLabel(flag)}
                                     </span>
                                   ))}
+                                  {reviewStateLabel ? (
+                                    <span
+                                      className={cn(
+                                        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
+                                        getSuggestionReviewStateBadgeClass(reviewStateLabel)
+                                      )}
+                                      title={
+                                        reviewStateLabel === 'Fix candidate first'
+                                          ? 'Deep Evaluate will not fix deterministic candidate problems such as source-copy, English-dominant text, or protected syntax mismatch.'
+                                          : reviewStateLabel === 'Deep Evaluate available'
+                                            ? 'This row has review/operational uncertainty; run Deep Evaluate for a slower thinking-enabled score.'
+                                            : undefined
+                                      }
+                                    >
+                                      {reviewStateLabel === 'Deep Evaluate available' ? <BookOpen className="h-3 w-3" /> : null}
+                                      {reviewStateLabel}
+                                    </span>
+                                  ) : null}
                                   {suggestion.version ? (
                                     <span className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                                       Version {suggestion.version}
@@ -7305,6 +7414,18 @@ function WorkspacePageContent() {
                                     )}
                                     {evaluatingSuggestionId === suggestion.id ? 'Evaluating...' : 'Evaluate'}
                                   </button>
+                                  {offerDeepEvaluate ? (
+                                    <button
+		                                    type="button"
+		                                    onClick={() => void handleEvaluateActiveOptions({ evaluationMode: 'deep', rowTimeoutMs: 600_000 })}
+		                                    disabled={optionMutationLocked || detailEvaluationBusy || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
+		                                    className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
+                                      title="Queue a thinking-enabled evaluate-only pass for this row. It cannot approve automatically."
+		                                  >
+                                      <BookOpen className="h-4 w-4" />
+                                      Deep
+                                    </button>
+                                  ) : null}
                                   {scorePercent !== null ? (
                                     <button
                                       type="button"

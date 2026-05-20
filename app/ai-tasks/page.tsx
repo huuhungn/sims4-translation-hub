@@ -159,7 +159,9 @@ type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
-  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
@@ -208,7 +210,8 @@ type EvaluationRowTimingReport = {
   llmEvalMs?: number;
   retryMs?: number;
   fallbackReason?: string | null;
-  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+  thinkingEnabled?: boolean;
   pronounAdvisoryUsed?: boolean;
   llmScoredOptionCount?: number;
   retrySkipped?: boolean;
@@ -353,6 +356,12 @@ type RagOllamaHealthReport = {
     latencyMs: number | null;
     skippedReason: string | null;
     error: string | null;
+    localChatSlots?: {
+      active: number;
+      waiting: number;
+      maxConcurrent: number;
+    };
+    loadedModelStatus?: 'loaded' | 'not_loaded' | 'unknown';
   };
   evaluationDiagnostics?: {
     recentJobCount: number;
@@ -361,6 +370,15 @@ type RagOllamaHealthReport = {
       waiting: number;
       failed: number;
       completed: number;
+    };
+    localChatSlots?: {
+      active: number;
+      waiting: number;
+      maxConcurrent: number;
+    };
+    evaluationQueue?: {
+      active: number;
+      waiting: number;
     };
     timeoutCounts: Record<string, number>;
     timeoutSourceLeader?: { source: string; count: number } | null;
@@ -376,7 +394,8 @@ type RagOllamaHealthReport = {
       jobId: string;
       status: string;
       durationMs: number;
-      evaluationMode?: 'quality' | 'balanced' | 'latency';
+      evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+      thinkingEnabled?: boolean;
       fallbackReason: string | null;
       qualityFallbackReason?: string | null;
       timedOutSources: string[];
@@ -992,9 +1011,10 @@ function normalizeRowTimingReport(value: unknown): EvaluationRowTimingReport | n
     retryMs: readMs('retryMs'),
     fallbackReason: typeof record.fallbackReason === 'string' ? record.fallbackReason : null,
     evaluationMode:
-      record.evaluationMode === 'quality' || record.evaluationMode === 'balanced' || record.evaluationMode === 'latency'
+      record.evaluationMode === 'quality' || record.evaluationMode === 'balanced' || record.evaluationMode === 'latency' || record.evaluationMode === 'deep'
         ? record.evaluationMode
         : undefined,
+    thinkingEnabled: typeof record.thinkingEnabled === 'boolean' ? record.thinkingEnabled : undefined,
     pronounAdvisoryUsed: typeof record.pronounAdvisoryUsed === 'boolean' ? record.pronounAdvisoryUsed : undefined,
     llmScoredOptionCount: readMs('llmScoredOptionCount'),
     retrySkipped: typeof record.retrySkipped === 'boolean' ? record.retrySkipped : undefined,
@@ -2939,11 +2959,14 @@ function ScoresDetail(props: {
                 retry: formatDuration(score.retryMs),
                 finalize: formatDuration(score.finalizeMs),
                 total: formatDuration(score.totalMs),
+                mode: score.evaluationMode ?? 'unknown',
+                thinking: score.thinkingEnabled === true ? 'enabled' : score.thinkingEnabled === false ? 'disabled' : 'unknown',
                 llmAttemptCount: score.llmAttemptCount ?? 0,
                 llmScoredOptionCount: score.llmScoredOptionCount ?? 0,
                 deterministicScoredOptionCount: score.deterministicScoredOptionCount ?? 0,
                 missingLlmOptionCount: score.missingLlmOptionCount ?? 0,
                 fallbackReason: score.llmFallbackReason ?? 'None',
+                deepEvaluateReason: score.deepEvaluateReason ?? 'None',
               }}
             />
           </div>
@@ -3071,6 +3094,11 @@ function RagOllamaHealthPanel(props: {
           <div className="mt-1 text-xs font-semibold">
             {chat ? `${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Not loaded'}
           </div>
+          {chat?.loadedModelStatus ? (
+            <div className="mt-1 text-[11px] font-semibold opacity-85">
+              Loaded model: {chat.loadedModelStatus.replace(/_/g, ' ')} | local slots {chat.localChatSlots?.active ?? 0}/{chat.localChatSlots?.maxConcurrent ?? 1}, waiting {chat.localChatSlots?.waiting ?? 0}
+            </div>
+          ) : null}
           {chat?.usesDedicatedEvaluationModel ? (
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
               Dedicated evaluator model; general chat uses {chat.generalChatModel}.
@@ -3099,6 +3127,9 @@ function RagOllamaHealthPanel(props: {
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
             {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} fallback rows | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} row timeouts
+          </div>
+          <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
+            Queue: {evaluationDiagnostics?.evaluationQueue?.active ?? evaluationDiagnostics?.queueHealth.active ?? 0} active, {evaluationDiagnostics?.evaluationQueue?.waiting ?? evaluationDiagnostics?.queueHealth.waiting ?? 0} waiting | chat slots {evaluationDiagnostics?.localChatSlots?.active ?? 0}/{evaluationDiagnostics?.localChatSlots?.maxConcurrent ?? 1}
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
             Quality fallback: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString()} | Latency fallback: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString()}
@@ -3171,7 +3202,7 @@ function RagOllamaHealthPanel(props: {
                   <div className="text-xs font-bold text-muted-foreground">{formatLatency(row.durationMs)}</div>
                 </div>
                 <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                  Mode: {row.evaluationMode ?? 'unknown'} | Fallback: {row.qualityFallbackReason ?? row.fallbackReason ?? 'none'} | Timed out: {formatTimingSourceList(row.timedOutSources)}
+                  Mode: {row.evaluationMode ?? 'unknown'} | Thinking: {row.thinkingEnabled === true ? 'on' : row.thinkingEnabled === false ? 'off' : 'unknown'} | Fallback: {row.qualityFallbackReason ?? row.fallbackReason ?? 'none'} | Timed out: {formatTimingSourceList(row.timedOutSources)}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Link
@@ -3287,6 +3318,7 @@ function EvaluationSourceTimingPanel(props: {
                 <span>LLM eval: {formatDuration(report.llmEvalMs ?? null)}</span>
                 <span>Retry: {formatDuration(report.retryMs ?? null)}</span>
                 <span>Mode: {report.evaluationMode ?? 'unknown'}</span>
+                <span>Thinking: {report.thinkingEnabled === undefined ? '-' : report.thinkingEnabled ? 'enabled' : 'disabled'}</span>
                 <span>LLM-scored: {typeof report.llmScoredOptionCount === 'number' ? report.llmScoredOptionCount : '-'}</span>
                 <span>Pronoun advisory: {report.pronounAdvisoryUsed === undefined ? '-' : report.pronounAdvisoryUsed ? 'used' : 'skipped'}</span>
                 <span>Retry: {report.retrySkipped === undefined ? '-' : report.retrySkipped ? 'skipped' : 'allowed'}</span>

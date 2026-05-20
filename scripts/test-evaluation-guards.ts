@@ -1220,6 +1220,8 @@ async function main() {
   const semanticMemorySource = readFileSync('services/semantic-memory.service.ts', 'utf8');
   const dictionaryReferenceSource = readFileSync('services/dictionary-reference-memory.service.ts', 'utf8');
   const liveEvaluationRegressionSource = readFileSync('scripts/live-evaluation-regression.ts', 'utf8');
+  const workspaceEvaluateRouteSource = readFileSync('app/api/workspace/evaluate/route.ts', 'utf8');
+  const evaluationQualityReviewSource = readFileSync('scripts/ops/evaluation-quality-review.ts', 'utf8');
   assert.match(evaluationServiceSource, /Keeping unparsed options for the manual-review fallback/);
   assert.match(evaluationServiceSource, /return optionsToScore/);
   assert.match(evaluationServiceSource, /EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH/);
@@ -1231,7 +1233,7 @@ async function main() {
   assert.match(evaluationServiceSource, /missingLlmOptionCount/);
   assert.match(evaluationServiceSource, /llmFallbackReason/);
   assert.match(evaluationServiceSource, /getEvaluationWorkspaceBatchLlmTimeoutMs\(evaluationMode: EvaluationMode = 'quality'\)/);
-  assert.match(evaluationServiceSource, /if \(evaluationMode === 'quality'\) \{\s*return getAiJobLlmTimeoutMs\(\);/);
+  assert.match(evaluationServiceSource, /evaluationMode === 'quality' \|\| evaluationMode === 'deep'[\s\S]*return getAiJobLlmTimeoutMs\(\);/);
   assert.match(evaluationServiceSource, /getEvaluationWorkspaceRetryLlmTimeoutMs\(evaluationMode: EvaluationMode = 'quality'\)/);
   assert.match(evaluationServiceSource, /single-option quality rescue/);
   assert.match(evaluationServiceSource, /stillMissingAfterSingleOptionRescue/);
@@ -1240,7 +1242,9 @@ async function main() {
   assert.match(evaluationServiceSource, /`opt_\$\{index \+ 1\}`/);
   assert.match(evaluationServiceSource, /optionKeyByLlmOptionKey\.get\(score\.optionKey\)/);
   assert.match(evaluationServiceSource, /format: 'json'/);
-  assert.match(evaluationServiceSource, /think: false/);
+  assert.match(evaluationServiceSource, /const thinkingEnabled = evaluationMode === 'deep'/);
+  assert.match(evaluationServiceSource, /think: thinkingEnabled/);
+  assert.match(evaluationServiceSource, /deepEvaluateReason/);
   assert.match(evaluationServiceSource, /WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT/);
   assert.match(evaluationServiceSource, /shouldUseForceApprovalSafetyFallback/);
   assert.match(evaluationServiceSource, /hasForceApprovalSafetyFallbackCandidate/);
@@ -1271,7 +1275,10 @@ async function main() {
   assert.match(evaluationWorkerSource, /EVALUATION_QUALITY_ROW_TIMEOUT_MS/);
   assert.match(evaluationWorkerSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS/);
   assert.match(evaluationServiceSource, /EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH/);
-  assert.match(evaluationWorkerSource, /evaluationMode === 'quality'[\s\S]*batch: getEvaluationWorkspaceBatchLlmTimeoutMs\('quality'\)/);
+  assert.match(evaluationWorkerSource, /evaluationMode === 'quality' \|\| evaluationMode === 'deep'[\s\S]*batch: getEvaluationWorkspaceBatchLlmTimeoutMs\(evaluationMode\)/);
+  assert.match(evaluationWorkerSource, /evaluation_deep/);
+  assert.match(evaluationWorkerSource, /EVALUATION_DEEP_ROW_TIMEOUT_MS/);
+  assert.match(evaluationWorkerSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS/);
   assert.match(evaluationWorkerSource, /const rowDeadlineAtMs = evaluationMode === 'quality'[\s\S]*\? undefined/);
   assert.match(evaluationWorkerSource, /evaluation_quality/);
   assert.match(evaluationWorkerSource, /forceSkipPronounAdvisory/);
@@ -1314,6 +1321,9 @@ async function main() {
   assert.match(ragHealthSource, /status: 'skipped_busy'/);
   assert.match(ragHealthSource, /evaluationDiagnostics/);
   assert.match(ragHealthSource, /timeoutSourceLeader/);
+  assert.match(ragHealthSource, /loadedModelStatus/);
+  assert.match(ragHealthSource, /localChatSlots/);
+  assert.match(ragHealthSource, /evaluationQueue/);
   assert.match(ragHealthSource, /approvedMemorySkippedRows/);
   assert.match(ragHealthSource, /qualityFallbackRows/);
   assert.match(ragHealthSource, /latencyFallbackRows/);
@@ -1340,6 +1350,8 @@ async function main() {
   assert.match(envSource, /EVALUATION_QUALITY_ROW_TIMEOUT_MS/);
   assert.match(envSource, /EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH/);
   assert.match(envSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(8\)/);
+  assert.match(envSource, /EVALUATION_DEEP_ROW_TIMEOUT_MS/);
+  assert.match(envSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS/);
   assert.match(envSource, /EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH/);
   assert.match(evaluationModelSource, /getEvaluationChatModelName/);
   assert.match(evaluationModelSource, /OLLAMA_CHAT_MODEL/);
@@ -1421,11 +1433,12 @@ async function main() {
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
   assert.match(liveEvaluationRegressionSource, /MEDIUM_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 180_000/);
   assert.match(liveEvaluationRegressionSource, /const defaultLimit = profile === 'quality-small' \? 5 : profile === 'medium' \? 10 : 20/);
-  assert.match(liveEvaluationRegressionSource, /type EvaluationMode = 'quality' \| 'balanced' \| 'latency'/);
+  assert.match(liveEvaluationRegressionSource, /type EvaluationMode = 'quality' \| 'balanced' \| 'latency' \| 'deep'/);
+  assert.match(liveEvaluationRegressionSource, /args\.includes\('--deep'\)/);
   assert.match(liveEvaluationRegressionSource, /evaluationMode: args\.evaluationMode/);
   assert.match(liveEvaluationRegressionSource, /Evaluation mode:/);
   assert.match(liveEvaluationRegressionSource, /profile === 'medium'/);
-  assert.match(liveEvaluationRegressionSource, /profile === 'stress' \|\| profile === 'medium' \|\| profile === 'quality-small' \|\| profile === 'hardcase' \? false/);
+  assert.match(liveEvaluationRegressionSource, /evaluationMode === 'deep' \|\| profile === 'stress'/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_CHUNK_SIZE = 1/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_PROFILE_DEFAULT_ROW_TIMEOUT_MS = 120_000/);
   assert.match(liveEvaluationRegressionSource, /HARDCASE_ANCHOR_TRANSLATION_IDS = \[23881\]/);
@@ -1444,6 +1457,12 @@ async function main() {
   assert.match(liveEvaluationRegressionSource, /not \(english_text ilike any/);
   assert.match(liveEvaluationRegressionSource, /args\.approve \? 'Evaluate \+ Approve' : 'Evaluate only'/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsScored/);
+  assert.match(workspaceEvaluateRouteSource, /evaluationMode: z\.enum\(\['quality', 'balanced', 'latency', 'deep'\]\)/);
+  assert.match(workspaceEvaluateRouteSource, /effectiveAutoApprove = evaluationMode === 'deep' \? false : parsed\.autoApprove/);
+  assert.match(workspaceEvaluateRouteSource, /effectiveForceApprove = evaluationMode === 'deep' \? false : parsed\.forceApprove/);
+  assert.match(evaluationQualityReviewSource, /Evaluation Quality Review/);
+  assert.match(evaluationQualityReviewSource, /KNOWN_QUALITY_TARGETS/);
+  assert.match(evaluationQualityReviewSource, /Recommended next action/);
 
   console.log('evaluation guard tests passed');
 }

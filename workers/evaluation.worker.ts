@@ -62,6 +62,7 @@ function getDefaultEvaluationMode(): EvaluationMode {
 function getEffectiveRowTimeoutMs(value: unknown, evaluationMode: EvaluationMode): number | null {
   const parsed = asPositiveRowTimeout(value);
   if (parsed) return parsed;
+  if (evaluationMode === 'deep') return env.EVALUATION_DEEP_ROW_TIMEOUT_MS;
   return evaluationMode === 'quality' ? env.EVALUATION_QUALITY_ROW_TIMEOUT_MS : null;
 }
 
@@ -84,10 +85,10 @@ function getRowLlmTimeouts(
   englishText: string,
   evaluationMode: EvaluationMode
 ): { batch: number; retry: number } {
-  if (evaluationMode === 'quality') {
+  if (evaluationMode === 'quality' || evaluationMode === 'deep') {
     return {
-      batch: getEvaluationWorkspaceBatchLlmTimeoutMs('quality'),
-      retry: getEvaluationWorkspaceBatchLlmTimeoutMs('quality'),
+      batch: getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode),
+      retry: getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode),
     };
   }
 
@@ -122,6 +123,16 @@ function getRowRagBudgetProfile(rowTimeoutMs: number | null, evaluationMode: Eva
       gameKnowledgeTimeoutMs: 6_000,
     };
   }
+  if (evaluationMode === 'deep') {
+    return {
+      label: 'evaluation_deep',
+      criticalSourceTimeoutMs: 30_000,
+      optionalSourceTimeoutMs: 15_000,
+      dictionaryVectorTimeoutMs: 15_000,
+      rerankTimeoutMs: 10_000,
+      gameKnowledgeTimeoutMs: 15_000,
+    };
+  }
   if (evaluationMode === 'balanced') {
     return {
       label: 'evaluation_balanced',
@@ -149,7 +160,7 @@ function getManualReviewReasonForSource(
   evaluationMode: EvaluationMode
 ): string | null {
   const sourceLength = getSourceLength(englishText);
-  if (evaluationMode === 'quality') {
+  if (evaluationMode === 'quality' || evaluationMode === 'deep') {
     return null;
   }
   if (sourceLength >= LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH) {
@@ -167,6 +178,7 @@ function getMaxLlmOptionsForSource(
   evaluationMode: EvaluationMode
 ): number | undefined {
   if (evaluationMode === 'quality') return env.EVALUATION_QUALITY_MAX_LLM_OPTIONS;
+  if (evaluationMode === 'deep') return env.EVALUATION_DEEP_MAX_LLM_OPTIONS;
   if (isLatencySensitiveEvaluationSource(englishText, rowTimeoutMs, evaluationMode)) return 1;
   if (rowTimeoutMs) return 2;
   return undefined;
@@ -197,6 +209,7 @@ type EvaluationProgress = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  thinkingEnabled?: boolean;
   rowTimingReports?: EvaluationRowTimingReport[];
   evaluationMode?: EvaluationMode;
   elapsedMs: number;
@@ -227,6 +240,7 @@ type EvaluationRowTimingReport = {
   retryMs?: number;
   fallbackReason?: string | null;
   evaluationMode?: EvaluationMode;
+  thinkingEnabled?: boolean;
   pronounAdvisoryUsed?: boolean;
   llmScoredOptionCount?: number;
   retrySkipped?: boolean;
@@ -264,6 +278,7 @@ type EvaluationTimingSummary = Pick<
   | 'deterministicScoredOptionCount'
   | 'missingLlmOptionCount'
   | 'llmFallbackReason'
+  | 'thinkingEnabled'
 >;
 
 function summarizeEvaluationTiming(
@@ -282,6 +297,7 @@ function summarizeEvaluationTiming(
     deterministicScoredOptionCount: first?.deterministicScoredOptionCount,
     missingLlmOptionCount: first?.missingLlmOptionCount,
     llmFallbackReason: first?.llmFallbackReason,
+    thinkingEnabled: first?.thinkingEnabled,
   };
 }
 
@@ -333,6 +349,7 @@ function summarizeRowTiming(input: {
     retryMs: first?.retryMs,
     fallbackReason: first?.llmFallbackReason ?? input.fallbackReason ?? null,
     evaluationMode: first?.evaluationMode ?? input.evaluationMode,
+    thinkingEnabled: first?.thinkingEnabled,
     pronounAdvisoryUsed: first?.pronounAdvisoryUsed,
     llmScoredOptionCount: first?.llmScoredOptionCount,
     retrySkipped: first?.retrySkipped,
@@ -595,6 +612,8 @@ async function processSingleEvaluation(
             missingLlmOptionCount: result.missingLlmOptionCount,
             llmFallbackReason: result.llmFallbackReason,
             evaluationMode: result.evaluationMode,
+            thinkingEnabled: result.thinkingEnabled,
+            deepEvaluateReason: result.deepEvaluateReason,
             pronounAdvisoryUsed: result.pronounAdvisoryUsed,
             retrySkipped: result.retrySkipped,
             qualityFallbackReason: result.qualityFallbackReason,

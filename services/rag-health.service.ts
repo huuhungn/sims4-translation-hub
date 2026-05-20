@@ -162,6 +162,8 @@ export type RagHealthReport = {
     latencyMs: number | null;
     skippedReason: string | null;
     error: string | null;
+    localChatSlots: ReturnType<typeof getOllamaChatSlotSnapshot>;
+    loadedModelStatus: 'loaded' | 'not_loaded' | 'unknown';
   };
   dictionaryWorker: {
     ok: boolean;
@@ -235,6 +237,8 @@ export type RagHealthReport = {
   evaluationDiagnostics: {
     recentJobCount: number;
     queueHealth: QueueHealth;
+    localChatSlots: ReturnType<typeof getOllamaChatSlotSnapshot>;
+    evaluationQueue: WorkspaceAiQueueActivity;
     timeoutCounts: Record<string, number>;
     timeoutSourceLeader: { source: string; count: number } | null;
     openCircuitCounts: Record<string, number>;
@@ -249,7 +253,8 @@ export type RagHealthReport = {
       jobId: string;
       status: string;
       durationMs: number;
-      evaluationMode?: 'quality' | 'balanced' | 'latency';
+      evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+      thinkingEnabled?: boolean;
       fallbackReason: string | null;
       qualityFallbackReason?: string | null;
       timedOutSources: string[];
@@ -598,7 +603,8 @@ type SourceLatencyAccumulator = {
 type RowTimingReport = {
   translationId: number;
   durationMs: number;
-  evaluationMode?: 'quality' | 'balanced' | 'latency';
+  evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+  thinkingEnabled?: boolean;
   fallbackReason: string | null;
   qualityFallbackReason?: string | null;
   timedOutSources: string[];
@@ -707,9 +713,10 @@ function normalizeRowTimingReport(value: unknown): RowTimingReport | null {
     translationId,
     durationMs: readNumber(record.durationMs) ?? 0,
     evaluationMode:
-      record.evaluationMode === 'quality' || record.evaluationMode === 'balanced' || record.evaluationMode === 'latency'
+      record.evaluationMode === 'quality' || record.evaluationMode === 'balanced' || record.evaluationMode === 'latency' || record.evaluationMode === 'deep'
         ? record.evaluationMode
         : undefined,
+    thinkingEnabled: typeof record.thinkingEnabled === 'boolean' ? record.thinkingEnabled : undefined,
     fallbackReason: typeof record.fallbackReason === 'string' && record.fallbackReason.trim()
       ? record.fallbackReason
       : null,
@@ -778,7 +785,11 @@ function addRowTimingToSourceLatency(
 }
 
 async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evaluationDiagnostics']> {
-  const evaluationJobs = await listOpsJobs({ kind: 'evaluation', limit: EVALUATION_HEALTH_JOB_LIMIT });
+  const [evaluationJobs, evaluationQueue] = await Promise.all([
+    listOpsJobs({ kind: 'evaluation', limit: EVALUATION_HEALTH_JOB_LIMIT }),
+    getWorkspaceAiQueueActivity(),
+  ]);
+  const localChatSlots = getOllamaChatSlotSnapshot();
   const timeoutCounts: Record<string, number> = {};
   const openCircuitCounts: Record<string, number> = {};
   const sourceLatency = createSourceLatencyAccumulators();
@@ -829,6 +840,7 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
         status: job.status,
         durationMs: report.durationMs,
         evaluationMode: report.evaluationMode,
+        thinkingEnabled: report.thinkingEnabled,
         fallbackReason: report.fallbackReason,
         qualityFallbackReason: report.qualityFallbackReason,
         timedOutSources: report.timedOutSources,
@@ -844,6 +856,8 @@ async function getEvaluationLatencyDiagnostics(): Promise<RagHealthReport['evalu
   return {
     recentJobCount: evaluationJobs.jobs.length,
     queueHealth: evaluationJobs.queueHealth,
+    localChatSlots,
+    evaluationQueue,
     timeoutCounts,
     timeoutSourceLeader: timeoutSourceLeader
       ? { source: timeoutSourceLeader[0], count: timeoutSourceLeader[1] }
@@ -1000,6 +1014,8 @@ async function checkOllamaChatModel(input: {
         baseUrl: env.OLLAMA_BASE_URL,
         ...commonModelFields,
         modelExists,
+        localChatSlots: localSlots,
+        loadedModelStatus: 'not_loaded',
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
         skippedReason: null,
@@ -1014,6 +1030,8 @@ async function checkOllamaChatModel(input: {
         baseUrl: env.OLLAMA_BASE_URL,
         ...commonModelFields,
         modelExists,
+        localChatSlots: localSlots,
+        loadedModelStatus: 'unknown',
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
         skippedReason: busyReason ?? `AI queue busy: ${input.queueActivity.active} active, ${input.queueActivity.waiting} queued.`,
@@ -1029,6 +1047,8 @@ async function checkOllamaChatModel(input: {
         baseUrl: env.OLLAMA_BASE_URL,
         ...commonModelFields,
         modelExists,
+        localChatSlots: localSlots,
+        loadedModelStatus: 'not_loaded',
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
         skippedReason: `Model '${chatModel}' is installed but not currently loaded. Use Warm up models before evaluation to load it intentionally.`,
@@ -1059,6 +1079,8 @@ async function checkOllamaChatModel(input: {
       baseUrl: env.OLLAMA_BASE_URL,
       ...commonModelFields,
       modelExists,
+      localChatSlots: localSlots,
+      loadedModelStatus: 'loaded',
       chatSmokeTest: true,
       latencyMs: Date.now() - startedAt,
       skippedReason: null,
@@ -1072,6 +1094,8 @@ async function checkOllamaChatModel(input: {
       baseUrl: env.OLLAMA_BASE_URL,
       ...commonModelFields,
       modelExists,
+      localChatSlots: localSlots,
+      loadedModelStatus: 'unknown',
       chatSmokeTest: false,
       latencyMs: Date.now() - startedAt,
       skippedReason: null,

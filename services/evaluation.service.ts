@@ -4,6 +4,7 @@ import {
   getAiJobOllamaChatQueueTimeoutMs,
   getChatModel,
   getConfiguredEvaluationChatModelName,
+  invokeOllamaChatText,
   runWithOllamaChatSlot,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
@@ -160,6 +161,8 @@ export interface SingleTranslationEvaluationResult {
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
   evaluationMode?: EvaluationMode;
+  thinkingEnabled?: boolean;
+  deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
@@ -506,14 +509,14 @@ export const EVALUATION_RAG_BUDGET_PROFILE: RagRetrievalBudgetProfile = {
 };
 
 export function getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
-  if (evaluationMode === 'quality') {
+  if (evaluationMode === 'quality' || evaluationMode === 'deep') {
     return getAiJobLlmTimeoutMs();
   }
   return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_LLM_TIMEOUT_MS);
 }
 
 export function getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
-  if (evaluationMode === 'quality') {
+  if (evaluationMode === 'quality' || evaluationMode === 'deep') {
     return getAiJobLlmTimeoutMs();
   }
   return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS);
@@ -1553,10 +1556,14 @@ export function compactContextPackForEvaluation(
   const isLongSource =
     profile === 'long_marketing_or_tagged' ||
     sourceLength >= EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH;
-  const qualityMode = evaluationMode === 'quality';
+  const qualityMode = evaluationMode === 'quality' || evaluationMode === 'deep';
   const veryLongSource = sourceLength >= Number(env.EVALUATION_LONG_ROW_MIN_LENGTH ?? 700);
   const qualityVeryLongSource = sourceLength >= Number(env.EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH ?? 2_500);
-  const budgetReason = qualityMode ? 'quality evaluation prompt budget' : 'evaluation latency budget';
+  const budgetReason = evaluationMode === 'deep'
+    ? 'deep evaluation prompt budget'
+    : qualityMode
+      ? 'quality evaluation prompt budget'
+      : 'evaluation latency budget';
   const approvedMemory = applyCharacterBudget(
     takeNumberedBlocks(contextPack.approvedMemory, 2),
     qualityMode ? (qualityVeryLongSource ? 1_400 : 1_800) : (veryLongSource ? 900 : 1_400),
@@ -2171,7 +2178,9 @@ export async function evaluateWorkspaceOptionsBatch(
     rowDeadlineFallbackReason ||
     null;
   const profileLlmOptionLimit =
-    evaluationMode === 'quality'
+    evaluationMode === 'deep'
+      ? Math.max(3, runtime.maxLlmOptions ?? env.EVALUATION_DEEP_MAX_LLM_OPTIONS)
+      : evaluationMode === 'quality'
       ? Math.max(EVALUATION_DEFAULT_LLM_OPTION_LIMIT, runtime.maxLlmOptions ?? EVALUATION_DEFAULT_LLM_OPTION_LIMIT)
       : promptMode === 'long_compact'
         ? EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT
@@ -2194,6 +2203,7 @@ export async function evaluateWorkspaceOptionsBatch(
   const prompts = await getActivePrompts();
   const parsedByOptionKey = new Map<string, WorkspaceOptionParsedScore>();
   const evaluatedByLlmOptionKeys: string[] = [];
+  const thinkingEnabled = evaluationMode === 'deep';
   let ollamaQueueWaitMs = 0;
   let llmEvalMs = 0;
   let parseMs = 0;
@@ -2213,7 +2223,7 @@ export async function evaluateWorkspaceOptionsBatch(
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
       format: 'json',
-      think: false,
+      think: thinkingEnabled,
     });
     const retryLlm = await getChatModel({
       modelName: getConfiguredEvaluationChatModelName(),
@@ -2222,7 +2232,7 @@ export async function evaluateWorkspaceOptionsBatch(
       useFallbackBaseUrls: true,
       numPredict: WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT,
       format: 'json',
-      think: false,
+      think: thinkingEnabled,
     });
     const parser = StructuredOutputParser.fromZodSchema(workspaceOptionBatchEvaluationSchema);
 
@@ -2351,39 +2361,67 @@ Rules:
           return optionsToScore;
         }
         rawEvaluationOutput = await runEvaluationLlmTaskWithSlot(
-          (signal) => {
+          async (signal) => {
             if (options.retry) {
+              const promptInput = {
+                englishText: translation.englishText,
+                formatRules: contextPack.formatRules,
+                glossaryText: contextPack.glossaryText,
+                optionsText,
+                validOptionKeys: validLlmOptionKeys.join(', '),
+                format_instructions: parser.getFormatInstructions(),
+              };
+              if (thinkingEnabled) {
+                const prompt = await retryEvalPrompt.format(promptInput);
+                return invokeOllamaChatText({
+                  prompt,
+                  modelName: getConfiguredEvaluationChatModelName(),
+                  timeoutMs: effectiveTimeoutMs,
+                  useFallbackBaseUrls: true,
+                  numPredict: WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT,
+                  format: 'json',
+                  think: thinkingEnabled,
+                  signal,
+                });
+              }
               return retryChain.invoke(
-                {
-                  englishText: translation.englishText,
-                  formatRules: contextPack.formatRules,
-                  glossaryText: contextPack.glossaryText,
-                  optionsText,
-                  validOptionKeys: validLlmOptionKeys.join(', '),
-                  format_instructions: parser.getFormatInstructions(),
-                },
+                promptInput,
                 { signal }
               );
             }
 
+            const promptInput = {
+              customGuidance: prompts.evaluationPrompt,
+              englishText: translation.englishText,
+              promptMode,
+              sourceMeta: contextPack.sourceMeta,
+              formatRules: contextPack.formatRules,
+              approvedMemory: contextPack.approvedMemory,
+              crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
+              dictionaryContext: contextPack.dictionaryContext,
+              qualityHintsText: contextPack.qualityHintsText,
+              candidateMemory: contextPack.candidateMemory,
+              glossaryText: contextPack.glossaryText,
+              pronounContext: contextPack.pronounContext,
+              optionsText,
+              validOptionKeys: validLlmOptionKeys.join(', '),
+              format_instructions: parser.getFormatInstructions(),
+            };
+            if (thinkingEnabled) {
+              const prompt = await evalPrompt.format(promptInput);
+              return invokeOllamaChatText({
+                prompt,
+                modelName: getConfiguredEvaluationChatModelName(),
+                timeoutMs: effectiveTimeoutMs,
+                useFallbackBaseUrls: true,
+                numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
+                format: 'json',
+                think: thinkingEnabled,
+                signal,
+              });
+            }
             return chain.invoke(
-              {
-                customGuidance: prompts.evaluationPrompt,
-                englishText: translation.englishText,
-                promptMode,
-                sourceMeta: contextPack.sourceMeta,
-                formatRules: contextPack.formatRules,
-                approvedMemory: contextPack.approvedMemory,
-                crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
-                dictionaryContext: contextPack.dictionaryContext,
-                qualityHintsText: contextPack.qualityHintsText,
-                candidateMemory: contextPack.candidateMemory,
-                glossaryText: contextPack.glossaryText,
-                pronounContext: contextPack.pronounContext,
-                optionsText,
-                validOptionKeys: validLlmOptionKeys.join(', '),
-                format_instructions: parser.getFormatInstructions(),
-              },
+              promptInput,
               { signal }
             );
           },
@@ -2468,7 +2506,7 @@ Rules:
       missingLlmOptions = await invokeWorkspaceOptionScores(missingLlmOptions, 'batch option scoring retry', {
         retry: true,
       });
-      if (evaluationMode === 'quality' && missingLlmOptions.length > 1) {
+      if ((evaluationMode === 'quality' || evaluationMode === 'deep') && missingLlmOptions.length > 1) {
         const stillMissingAfterSingleOptionRescue: typeof llmOptions = [];
         for (const option of missingLlmOptions) {
           const missingSingleOption = await invokeWorkspaceOptionScores(
@@ -2505,7 +2543,11 @@ Rules:
 
   const deferredFallbackReason = deferredLlmOptionKeys.length > 0
     ? `Deferred ${deferredLlmOptionKeys.length} option(s) due ${
-        evaluationMode === 'quality' ? 'quality LLM option budget' : 'long-source LLM latency budget'
+        evaluationMode === 'deep'
+          ? 'deep-evaluate LLM option budget'
+          : evaluationMode === 'quality'
+            ? 'quality LLM option budget'
+            : 'long-source LLM latency budget'
       }: ${deferredLlmOptionKeys.join(', ')}`
     : null;
   const finalLlmFallbackReason = llmFallbackReason ?? deferredFallbackReason;
@@ -2529,9 +2571,11 @@ Rules:
       missingLlmOptionCount,
       llmFallbackReason: finalLlmFallbackReason,
       evaluationMode,
+      thinkingEnabled,
+      deepEvaluateReason: evaluationMode === 'deep' ? 'Manual Deep Evaluate uses thinking-enabled scoring and evaluate-only safety.' : null,
       pronounAdvisoryUsed: runtime.forceSkipPronounAdvisory !== true,
       retrySkipped,
-      qualityFallbackReason: evaluationMode === 'quality' ? finalLlmFallbackReason : null,
+      qualityFallbackReason: evaluationMode === 'quality' || evaluationMode === 'deep' ? finalLlmFallbackReason : null,
     },
   });
 
@@ -2656,6 +2700,8 @@ Rules:
         missingLlmOptionCount: candidate.missingLlmOptionCount,
         llmFallbackReason: candidate.llmFallbackReason,
         evaluationMode: candidate.evaluationMode,
+        thinkingEnabled: candidate.thinkingEnabled,
+        deepEvaluateReason: candidate.deepEvaluateReason,
         pronounAdvisoryUsed: candidate.pronounAdvisoryUsed,
         retrySkipped: candidate.retrySkipped,
         qualityFallbackReason: candidate.qualityFallbackReason,

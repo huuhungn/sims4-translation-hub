@@ -3056,6 +3056,22 @@ function buildLexicalDictionaryTerms(englishText: string): string[] {
     .slice(0, 8);
 }
 
+function shouldUseLexicalDictionaryPreflight(englishText: string, terms: string[]): boolean {
+  if (terms.length === 0) return false;
+  const compactText = compactDictionaryTextForEmbedding(englishText);
+  return compactText.length <= 140 || terms.length <= 4;
+}
+
+function hasEnoughLexicalDictionaryPreflightMatches(
+  matches: DictionaryReferenceMatch[],
+  limit: number,
+  termCount: number
+): boolean {
+  if (termCount <= 1) return false;
+  const requiredMatches = Math.min(limit, Math.max(2, Math.min(4, termCount + 1)));
+  return matches.length >= requiredMatches;
+}
+
 function shouldBlendLexicalDictionaryMatches(matches: DictionaryReferenceMatch[], limit: number): boolean {
   if (matches.length < limit) return true;
   const bestDistance = matches.find((match) => match.matchType === 'vector')?.distance;
@@ -3159,6 +3175,20 @@ export async function getDictionaryReferenceMatches(input: {
         limit,
       });
     }
+
+    const lexicalTerms = buildLexicalDictionaryTerms(input.englishText);
+    let prefetchedLexicalRows: DictionaryReferenceMatch[] = [];
+    if (shouldUseLexicalDictionaryPreflight(input.englishText, lexicalTerms)) {
+      prefetchedLexicalRows = await getLexicalDictionaryReferenceMatches({
+        englishText: input.englishText,
+        pack: input.pack,
+        limit: Math.min(limit, 6),
+      });
+      if (hasEnoughLexicalDictionaryPreflightMatches(prefetchedLexicalRows, limit, lexicalTerms.length)) {
+        return prefetchedLexicalRows.slice(0, limit);
+      }
+    }
+
     const queryEmbedding = await embedDictionaryReferenceText(queryInput, {
       timeoutMs: input.timeoutMs,
       signal: input.signal,
@@ -3194,16 +3224,17 @@ export async function getDictionaryReferenceMatches(input: {
     }
 
     if (shouldBlendLexicalDictionaryMatches(results, limit)) {
-      const lexicalTerms = buildLexicalDictionaryTerms(input.englishText);
       if (results.length >= limit && shouldKeepTopVectorBeforeLexical(results[0], lexicalTerms)) {
         return results;
       }
-      const lexicalRows = await getLexicalDictionaryReferenceMatches({
-        englishText: input.englishText,
-        pack: input.pack,
-        limit: Math.min(limit, 4),
-        excludeSourceIds: seen,
-      });
+      const lexicalRows = prefetchedLexicalRows.length > 0
+        ? prefetchedLexicalRows.filter((match) => !seen.has(match.sourceId)).slice(0, Math.min(limit, 4))
+        : await getLexicalDictionaryReferenceMatches({
+          englishText: input.englishText,
+          pack: input.pack,
+          limit: Math.min(limit, 4),
+          excludeSourceIds: seen,
+        });
       if (lexicalRows.length > 0) {
         const strongVectorPrefix = shouldKeepTopVectorBeforeLexical(results[0], lexicalTerms) ? results.slice(0, 1) : [];
         const lexicalSeen = new Set(strongVectorPrefix.map((match) => match.sourceId));

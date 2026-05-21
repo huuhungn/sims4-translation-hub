@@ -1413,6 +1413,10 @@ async function main() {
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);
   assert.match(semanticMemorySource, /options\?\.signal\?\.aborted/);
   assert.match(dictionaryReferenceSource, /timeoutMs\?: number/);
+  assert.match(dictionaryReferenceSource, /shouldUseLexicalDictionaryPreflight/);
+  assert.match(dictionaryReferenceSource, /hasEnoughLexicalDictionaryPreflightMatches/);
+  assert.match(dictionaryReferenceSource, /prefetchedLexicalRows/);
+  assert.match(dictionaryReferenceSource, /return prefetchedLexicalRows\.slice\(0, limit\)/);
   assert.match(dictionaryReferenceSource, /embedDictionaryReferenceText\(queryInput, \{/);
   assert.match(dictionaryReferenceSource, /input\.signal\?\.aborted/);
   const auditPass = buildTranslationReviewAudit({

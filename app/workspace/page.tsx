@@ -6187,11 +6187,14 @@ function WorkspacePageContent() {
                     <>
                       of <span className="font-semibold text-foreground">{totalItems}</span> results
                     </>
-                  ) : (
+                  ) : countsPending ? (
                     <>
-                      counting total
-                      {countsPending ? <span className="ml-1 text-blue-600">...</span> : null}
+                      counting total<span className="ml-1 text-blue-600">...</span>
                     </>
+                  ) : (
+                    <span title="Exact total count is temporarily unavailable; the current page is still usable.">
+                      total unavailable
+                    </span>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">

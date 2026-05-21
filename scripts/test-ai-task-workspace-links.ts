@@ -44,6 +44,8 @@ assert.match(workspacePageSource, /return allAvailableSelected \? undefined : se
 assert.match(workspacePageSource, /packs: workspacePackFilter/);
 assert.match(workspacePageSource, /countsExact/);
 assert.match(workspacePageSource, /counting total/);
+assert.match(workspacePageSource, /total unavailable/);
+assert.match(workspacePageSource, /Exact total count is temporarily unavailable/);
 assert.match(workspacePageSource, /Counting the full filtered total/);
 assert.match(workspacePageSource, /Approved audit:/);
 assert.match(workspacePageSource, /Quality actions/);
@@ -86,6 +88,11 @@ assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /count
 assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /countsPending/);
 assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /countsOnly', '1'/);
 assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /WORKSPACE_COUNTS_TIMEOUT_MS/);
+assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /WORKSPACE_COUNTS_MAX_RETRIES = 2/);
+assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /fetchWorkspaceCountsWithRetry/);
+assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /isTransientWorkspaceCountStatus/);
+assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /!countResponse\.ok \|\| !countPayload\.success/);
+assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /setCountsPending\(false\);\s*console\.warn\('Workspace count request failed; keeping deferred totals\.'/);
 assert.match(readFileSync('hooks/workspace/useWorkspaceList.ts', 'utf8'), /Keeping the last loaded page/);
 assert.match(readFileSync('app/api/workspace/strings/route.ts', 'utf8'), /deferCounts: z\.enum\(\['1', 'true'\]\)\.optional\(\)/);
 assert.match(readFileSync('app/api/workspace/strings/route.ts', 'utf8'), /countsOnly: z\.enum\(\['1', 'true'\]\)\.optional\(\)/);

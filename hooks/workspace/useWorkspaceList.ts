@@ -105,6 +105,8 @@ export type WorkspaceListState =
 
 const WORKSPACE_LIST_TIMEOUT_MS = 15000;
 const WORKSPACE_COUNTS_TIMEOUT_MS = 30000;
+const WORKSPACE_COUNTS_MAX_RETRIES = 2;
+const WORKSPACE_COUNTS_RETRY_DELAY_MS = 350;
 const DEFAULT_WORKSPACE_PAGE_SIZE = 50;
 const MIN_WORKSPACE_PAGE_SIZE = 10;
 const MAX_WORKSPACE_PAGE_SIZE = 500;
@@ -112,6 +114,87 @@ const MAX_WORKSPACE_PAGE_SIZE = 500;
 function clampWorkspacePageSize(value: number | undefined): number {
   if (!value || !Number.isFinite(value)) return DEFAULT_WORKSPACE_PAGE_SIZE;
   return Math.min(MAX_WORKSPACE_PAGE_SIZE, Math.max(MIN_WORKSPACE_PAGE_SIZE, Math.floor(value)));
+}
+
+function createWorkspaceCountAbortError(): Error {
+  const error = new Error('Workspace count request was cancelled.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function isTransientWorkspaceCountStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+function isRetryableWorkspaceCountError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === 'AbortError') return true;
+  const status = (error as Error & { status?: number }).status;
+  return typeof status === 'number' && isTransientWorkspaceCountStatus(status);
+}
+
+function waitForWorkspaceCountRetry(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+async function fetchWorkspaceCountsWithRetry(input: {
+  url: string;
+  parentSignal: AbortSignal;
+  isCurrent: () => boolean;
+}): Promise<WorkspaceCountsResponse> {
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= WORKSPACE_COUNTS_MAX_RETRIES; attempt += 1) {
+    if (input.parentSignal.aborted || !input.isCurrent()) {
+      throw createWorkspaceCountAbortError();
+    }
+
+    const attemptController = new AbortController();
+    const abortAttempt = () => attemptController.abort();
+    input.parentSignal.addEventListener('abort', abortAttempt, { once: true });
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      attemptController.abort();
+    }, WORKSPACE_COUNTS_TIMEOUT_MS);
+
+    try {
+      const countResponse = await fetch(input.url, {
+        cache: 'no-store',
+        signal: attemptController.signal,
+      });
+      const countPayload = (await countResponse.json()) as WorkspaceCountsResponse;
+
+      if (!countResponse.ok || !countPayload.success) {
+        const error = new Error(
+          countPayload.error?.message || `Workspace count request failed with HTTP ${countResponse.status}.`
+        ) as Error & { status?: number };
+        error.status = countResponse.status;
+        throw error;
+      }
+
+      return countPayload;
+    } catch (error) {
+      if (input.parentSignal.aborted || !input.isCurrent()) {
+        throw createWorkspaceCountAbortError();
+      }
+
+      lastError = timedOut ? new Error('Workspace count request timed out.') : error;
+      if (attempt < WORKSPACE_COUNTS_MAX_RETRIES && isRetryableWorkspaceCountError(error)) {
+        await waitForWorkspaceCountRetry(WORKSPACE_COUNTS_RETRY_DELAY_MS * (attempt + 1));
+        continue;
+      }
+
+      throw lastError;
+    } finally {
+      window.clearTimeout(timeout);
+      input.parentSignal.removeEventListener('abort', abortAttempt);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Workspace count request failed.');
 }
 
 export function useWorkspaceList(input: {
@@ -355,27 +438,22 @@ export function useWorkspaceList(input: {
           const countController = new AbortController();
           countAbortRef.current = countController;
           pendingCountKeyRef.current = countScopeKey;
-          const countTimeout = window.setTimeout(() => {
-            countController.abort();
-          }, WORKSPACE_COUNTS_TIMEOUT_MS);
           const countParams = new URLSearchParams(params);
           countParams.delete('page');
           countParams.delete('cursor');
           countParams.delete('deferCounts');
           countParams.set('countsOnly', '1');
+          const countUrl = `/api/workspace/strings?${countParams.toString()}`;
+          const isCurrentCountRequest = () =>
+            currentCountScopeKeyRef.current === countScopeKey && countSequenceRef.current === countRequestId;
 
-          void fetch(`/api/workspace/strings?${countParams.toString()}`, {
-            cache: 'no-store',
-            signal: countController.signal,
+          void fetchWorkspaceCountsWithRetry({
+            url: countUrl,
+            parentSignal: countController.signal,
+            isCurrent: isCurrentCountRequest,
           })
-            .then(async (countResponse) => {
-              const countPayload = (await countResponse.json()) as WorkspaceCountsResponse;
-              if (
-                currentCountScopeKeyRef.current !== countScopeKey ||
-                countSequenceRef.current !== countRequestId ||
-                !countResponse.ok ||
-                !countPayload.success
-              ) {
+            .then((countPayload) => {
+              if (!isCurrentCountRequest()) {
                 return;
               }
 
@@ -396,10 +474,7 @@ export function useWorkspaceList(input: {
               };
 
               startTransition(() => {
-                if (
-                  currentCountScopeKeyRef.current !== countScopeKey ||
-                  countSequenceRef.current !== countRequestId
-                ) {
+                if (!isCurrentCountRequest()) {
                   return;
                 }
                 if (exactFilteredTotal !== undefined) {
@@ -428,7 +503,6 @@ export function useWorkspaceList(input: {
               console.warn('Workspace count request failed; keeping deferred totals.', error);
             })
             .finally(() => {
-              window.clearTimeout(countTimeout);
               if (countAbortRef.current === countController) {
                 countAbortRef.current = null;
               }

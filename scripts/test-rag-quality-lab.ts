@@ -308,6 +308,9 @@ assert.match(qualityEvaluationRunSource, /gt\(translations\.id, args\.startAfter
 assert.match(qualityEvaluationRunSource, /Start after ID:/);
 assert.match(qualityEvaluationRunSource, /autoApprove: false/);
 assert.match(qualityEvaluationRunSource, /forceApprove: false/);
+assert.match(qualityEvaluationRunSource, /function hasHardBlocker/);
+assert.match(qualityEvaluationRunSource, /best_candidate_hard_blocker/);
+assert.doesNotMatch(qualityEvaluationRunSource, /scores\.some\(\(score\) => \(score\.riskFlags \?\? \[\]\)\.some/);
 assert.match(qualityEvaluationRunSource, /inFlightRunCircuitKey/);
 assert.match(qualityEvaluationRunSource, /getJobRunCircuitKey/);
 assert.match(qualityEvaluationRunSource, /getJobRunCircuitKey\(job\) === runCircuitKey/);

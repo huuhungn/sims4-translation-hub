@@ -209,6 +209,12 @@ function bestScored(scores: CandidateScore[]): CandidateScore | null {
     .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0] ?? null;
 }
 
+function hasHardBlocker(score: CandidateScore): boolean {
+  if ((score.riskFlags ?? []).some((flag) => HARD_BLOCKERS.has(flag))) return true;
+  if (score.formatStatus === 'mismatch') return true;
+  return score.languageStatus === 'english' || score.languageStatus === 'source_copy';
+}
+
 function increment(map: Map<string, number>, key: string) {
   map.set(key, (map.get(key) ?? 0) + 1);
 }
@@ -444,11 +450,16 @@ function collectReportStats(rows: QualityRunRow[]) {
       if (score.languageStatus === 'english' || score.languageStatus === 'source_copy') increment(hardBlockers, score.languageStatus);
     }
 
-    const rowHasIssue = !best || (best && (scorePercent(best) ?? 0) < 75) || scores.some((score) => (score.riskFlags ?? []).some((flag) => HARD_BLOCKERS.has(flag)));
+    const bestScorePercent = best ? scorePercent(best) : null;
+    const rowHasIssue = !best || (bestScorePercent ?? 0) < 75 || (best ? hasHardBlocker(best) : false);
     if (rowHasIssue) {
       manualReviewRows.push({
         id: row.id,
-        reason: !best ? 'not_scored' : `best_score_${Math.round(scorePercent(best) ?? 0)}`,
+        reason: !best
+          ? 'not_scored'
+          : hasHardBlocker(best)
+            ? 'best_candidate_hard_blocker'
+            : `best_score_${Math.round(bestScorePercent ?? 0)}`,
         preview: compactPreview(row.englishText),
       });
     }

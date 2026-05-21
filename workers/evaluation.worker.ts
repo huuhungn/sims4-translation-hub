@@ -44,9 +44,62 @@ const EVALUATION_RAG_CIRCUIT_THRESHOLDS = {
 } as const;
 const LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 1_800;
 const ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 900;
+const EVALUATION_RUN_CIRCUIT_TTL_SECONDS = 12 * 60 * 60;
 
-function createEvaluationRagSourceCircuitBreaker(): RagSourceCircuitBreaker {
-  return createRagSourceCircuitBreaker({ thresholds: EVALUATION_RAG_CIRCUIT_THRESHOLDS });
+function createEvaluationRagSourceCircuitBreaker(initialSnapshot?: Partial<RagSourceCircuitSnapshot> | null): RagSourceCircuitBreaker {
+  return createRagSourceCircuitBreaker({
+    thresholds: EVALUATION_RAG_CIRCUIT_THRESHOLDS,
+    initialSnapshot: initialSnapshot ?? undefined,
+  });
+}
+
+function normalizeRunCircuitKey(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 120);
+}
+
+function getRunCircuitRedisKey(runCircuitKey: string): string {
+  return `${EVALUATION_QUEUE_NAME}:run-circuit:${runCircuitKey}`;
+}
+
+function isRagCircuitSnapshot(value: unknown): value is Partial<RagSourceCircuitSnapshot> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Partial<RagSourceCircuitSnapshot>;
+  return Boolean(record.timeoutCounts || record.openSources || record.lastWarnings);
+}
+
+async function loadRunCircuitSnapshot(runCircuitKey: string | null): Promise<Partial<RagSourceCircuitSnapshot> | null> {
+  if (!runCircuitKey) return null;
+  try {
+    const raw = await getRedisConnection().get(getRunCircuitRedisKey(runCircuitKey));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isRagCircuitSnapshot(parsed) ? parsed : null;
+  } catch (error) {
+    console.warn(`[Worker] Failed to load evaluation run circuit '${runCircuitKey}'.`, error);
+    return null;
+  }
+}
+
+async function persistRunCircuitSnapshot(
+  runCircuitKey: string | null,
+  sourceCircuitBreaker: RagSourceCircuitBreaker
+): Promise<RagSourceCircuitSnapshot> {
+  const snapshot = sourceCircuitBreaker.snapshot();
+  if (!runCircuitKey) return snapshot;
+  try {
+    await getRedisConnection().set(
+      getRunCircuitRedisKey(runCircuitKey),
+      JSON.stringify(snapshot),
+      'EX',
+      EVALUATION_RUN_CIRCUIT_TTL_SECONDS
+    );
+  } catch (error) {
+    console.warn(`[Worker] Failed to persist evaluation run circuit '${runCircuitKey}'.`, error);
+  }
+  return snapshot;
 }
 
 function asPositiveRowTimeout(value: unknown): number | null {
@@ -212,6 +265,8 @@ type EvaluationProgress = {
   thinkingEnabled?: boolean;
   rowTimingReports?: EvaluationRowTimingReport[];
   evaluationMode?: EvaluationMode;
+  runCircuitKey?: string;
+  runCircuitSummary?: RagSourceCircuitSnapshot;
   elapsedMs: number;
   startedAt: string;
 };
@@ -248,6 +303,7 @@ type EvaluationRowTimingReport = {
   approvedMemoryCircuitOpen?: boolean;
   timedOutSources: string[];
   skippedOptionalSources: string[];
+  runCircuitKey?: string;
 };
 
 type EvaluationApprovalSummary = {
@@ -316,6 +372,7 @@ function summarizeRowTiming(input: {
   evaluationMode: EvaluationMode;
   sourceCircuitSummary?: RagSourceCircuitSnapshot;
   fallbackReason?: string | null;
+  runCircuitKey?: string | null;
 }): EvaluationRowTimingReport {
   const first = input.results[0]?.result;
   const warnings = new Set<string>();
@@ -357,6 +414,7 @@ function summarizeRowTiming(input: {
     approvedMemoryCircuitOpen: Boolean(input.sourceCircuitSummary?.openSources.includes('approved_memory')),
     timedOutSources: [...new Set(timedOutSources)],
     skippedOptionalSources: [...new Set(skippedOptionalSources)],
+    runCircuitKey: input.runCircuitKey ?? undefined,
   };
 }
 
@@ -385,6 +443,7 @@ type SingleEvaluationOptions = {
   startedAtMs: number;
   clearCancellationOnFinish: boolean;
   sourceCircuitBreaker: RagSourceCircuitBreaker;
+  runCircuitKey: string | null;
   rowTimeoutMs: number | null;
   evaluationMode: EvaluationMode;
   approvalResults?: EvaluationApprovalResult[];
@@ -402,6 +461,7 @@ async function processSingleEvaluation(
     const startedAtMs = options.startedAtMs;
     const clearCancellationOnFinish = options.clearCancellationOnFinish;
     const sourceCircuitBreaker = options.sourceCircuitBreaker;
+    const runCircuitKey = options.runCircuitKey;
     const rowTimeoutMs = options.rowTimeoutMs;
     const evaluationMode = options.evaluationMode;
     const approvalResults = options.approvalResults;
@@ -443,6 +503,7 @@ async function processSingleEvaluation(
         evaluationMode,
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
         fallbackReason: approvalResult.blockedReason,
+        runCircuitKey,
       });
       approvalResult.timing = rowTiming;
       approvalResults?.push(approvalResult);
@@ -456,6 +517,8 @@ async function processSingleEvaluation(
         approvalResults,
         approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+        runCircuitKey: runCircuitKey ?? undefined,
+        runCircuitSummary: sourceCircuitBreaker.snapshot(),
         rowTimingReports,
         evaluationMode,
       });
@@ -525,6 +588,8 @@ async function processSingleEvaluation(
               expectedTimeoutMs: llmTimeouts.batch,
               rowTimeoutMs: evaluationMode === 'quality' ? undefined : rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+              runCircuitKey: runCircuitKey ?? undefined,
+              runCircuitSummary: sourceCircuitBreaker.snapshot(),
               evaluationMode,
             });
           },
@@ -538,18 +603,22 @@ async function processSingleEvaluation(
               expectedTimeoutMs: llmTimeouts.batch,
               rowTimeoutMs: evaluationMode === 'quality' ? undefined : rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+              runCircuitKey: runCircuitKey ?? undefined,
+              runCircuitSummary: sourceCircuitBreaker.snapshot(),
               evaluationMode,
             });
           },
         });
+        const runCircuitSummary = await persistRunCircuitSnapshot(runCircuitKey, sourceCircuitBreaker);
         const timing = summarizeEvaluationTiming(batchResults);
         const rowTiming = summarizeRowTiming({
           translationId,
           rowStartedAtMs,
           results: batchResults,
           evaluationMode,
-          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          sourceCircuitSummary: runCircuitSummary,
           fallbackReason: forceManualReviewReason,
+          runCircuitKey,
         });
         rowTimingReports?.push(rowTiming);
 
@@ -611,6 +680,7 @@ async function processSingleEvaluation(
             deterministicScoredOptionCount: result.deterministicScoredOptionCount,
             missingLlmOptionCount: result.missingLlmOptionCount,
             llmFallbackReason: result.llmFallbackReason,
+            notScoredReasonCategory: result.notScoredReasonCategory,
             evaluationMode: result.evaluationMode,
             thinkingEnabled: result.thinkingEnabled,
             deepEvaluateReason: result.deepEvaluateReason,
@@ -684,7 +754,9 @@ async function processSingleEvaluation(
             : finalization.blockedReason ?? 'Finalized recommendation',
           approvalResults,
           approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
-          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          sourceCircuitSummary: runCircuitSummary,
+          runCircuitKey: runCircuitKey ?? undefined,
+          runCircuitSummary,
           ...timing,
           rowTimingReports,
           evaluationMode,
@@ -703,7 +775,9 @@ async function processSingleEvaluation(
           approvalStatus: finalization.approvalStatus,
           blockedReason: finalization.blockedReason,
           closeTie: finalization.closeTie,
-          sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          sourceCircuitSummary: runCircuitSummary,
+          runCircuitKey,
+          runCircuitSummary,
           rowTiming,
           rowTimingReports,
           ...timing,
@@ -728,6 +802,7 @@ async function processSingleEvaluation(
           evaluationMode,
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
           fallbackReason: approvalResult.blockedReason,
+          runCircuitKey,
         });
         approvalResult.timing = rowTiming;
         approvalResults?.push(approvalResult);
@@ -741,6 +816,8 @@ async function processSingleEvaluation(
           approvalResults,
           approvalSummary: approvalResults ? summarizeApprovalResults(approvalResults) : summarizeApprovalResults([approvalResult]),
           sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+          runCircuitKey: runCircuitKey ?? undefined,
+          runCircuitSummary: sourceCircuitBreaker.snapshot(),
           rowTimingReports,
           evaluationMode,
         });
@@ -912,9 +989,11 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     const forceApprove = job.data.forceApprove === true;
     const evaluationMode = normalizeEvaluationMode(job.data.evaluationMode, getDefaultEvaluationMode());
     const rowTimeoutMs = getEffectiveRowTimeoutMs(job.data.rowTimeoutMs, evaluationMode);
+    const runCircuitKey = normalizeRunCircuitKey(job.data.runCircuitKey);
+    const initialRunCircuitSnapshot = await loadRunCircuitSnapshot(runCircuitKey);
 
     if (translationIds.length === 1) {
-      const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
+      const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker(initialRunCircuitSnapshot);
       const approvalResults: EvaluationApprovalResult[] = [];
       const rowTimingReports: EvaluationRowTimingReport[] = [];
       return processSingleEvaluation(job, translationIds[0], {
@@ -924,6 +1003,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         startedAtMs,
         clearCancellationOnFinish: true,
         sourceCircuitBreaker,
+        runCircuitKey,
         rowTimeoutMs,
         evaluationMode,
         approvalResults,
@@ -935,7 +1015,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     const failedIds: Array<{ translationId: number; reason: string }> = [];
     const approvalResults: EvaluationApprovalResult[] = [];
     const rowTimingReports: EvaluationRowTimingReport[] = [];
-    const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker();
+    const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker(initialRunCircuitSnapshot);
     let completed = 0;
 
     for (const translationId of translationIds) {
@@ -949,6 +1029,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         approvalResults,
         approvalSummary: summarizeApprovalResults(approvalResults),
         sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+        runCircuitKey: runCircuitKey ?? undefined,
+        runCircuitSummary: sourceCircuitBreaker.snapshot(),
         rowTimingReports,
         evaluationMode,
       });
@@ -961,6 +1043,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           startedAtMs,
           clearCancellationOnFinish: false,
           sourceCircuitBreaker,
+          runCircuitKey,
           rowTimeoutMs,
           evaluationMode,
           approvalResults,
@@ -989,6 +1072,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           durationMs: 0,
           fallbackReason: reason,
           evaluationMode,
+          runCircuitKey: runCircuitKey ?? undefined,
           timedOutSources: [],
           skippedOptionalSources: [],
         });
@@ -1005,6 +1089,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             approvalResults,
             approvalSummary: summarizeApprovalResults(approvalResults),
             sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+            runCircuitKey: runCircuitKey ?? undefined,
+            runCircuitSummary: sourceCircuitBreaker.snapshot(),
             rowTimingReports,
             evaluationMode,
           });
@@ -1018,6 +1104,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
             approvalResults,
             approvalSummary: summarizeApprovalResults(approvalResults),
             sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+            runCircuitKey: runCircuitKey ?? undefined,
+            runCircuitSummary: sourceCircuitBreaker.snapshot(),
             rowTimingReports,
             evaluationMode,
           });
@@ -1036,6 +1124,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       approvalResults,
       approvalSummary,
       sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+      runCircuitKey: runCircuitKey ?? undefined,
+      runCircuitSummary: sourceCircuitBreaker.snapshot(),
       rowTimingReports,
       evaluationMode,
     });
@@ -1051,6 +1141,8 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       skippedCount: approvalSummary.skipped,
       approvalResults,
       sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+      runCircuitKey,
+      runCircuitSummary: sourceCircuitBreaker.snapshot(),
       rowTimingReports,
       evaluationMode,
       results,

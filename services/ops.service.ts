@@ -140,6 +140,7 @@ export type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
@@ -1002,6 +1003,7 @@ function buildOpsScoreDetails(
       deterministicScoredOptionCount: score.deterministicScoredOptionCount,
       missingLlmOptionCount: score.missingLlmOptionCount,
       llmFallbackReason: score.llmFallbackReason ?? null,
+      notScoredReasonCategory: score.notScoredReasonCategory,
       evaluationMode: score.evaluationMode,
       thinkingEnabled: score.thinkingEnabled,
       deepEvaluateReason: score.deepEvaluateReason ?? null,

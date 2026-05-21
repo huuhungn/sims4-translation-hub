@@ -685,7 +685,7 @@ function readCircuitSummary(value: unknown): {
   openSources: string[];
 } | null {
   const record = asRecord(value);
-  const summary = asRecord(record?.sourceCircuitSummary ?? value);
+  const summary = asRecord(record?.runCircuitSummary ?? record?.sourceCircuitSummary ?? value);
   if (!summary) return null;
 
   const timeoutCountsRaw = asRecord(summary.timeoutCounts);

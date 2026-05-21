@@ -159,6 +159,7 @@ type OpsJobScoreDetail = {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: 'llm_stream_error' | 'llm_timeout' | 'parse_error' | 'row_timeout';
   evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
@@ -181,6 +182,14 @@ function isOpsScoreNotScored(score: OpsJobScoreDetail): boolean {
         ? score.scorePercent
         : score.score * 10;
   return Boolean(score.llmFallbackReason || score.qualityFallbackReason) && rawScore <= 1;
+}
+
+function formatNotScoredCategory(category: OpsJobScoreDetail['notScoredReasonCategory']): string {
+  if (category === 'llm_stream_error') return 'Not scored: LLM stream error';
+  if (category === 'llm_timeout') return 'Not scored: LLM timeout';
+  if (category === 'parse_error') return 'Not scored: parse error';
+  if (category === 'row_timeout') return 'Not scored: row timeout';
+  return 'Not scored';
 }
 
 function formatOpsScoreLabel(score: OpsJobScoreDetail): string {
@@ -759,7 +768,7 @@ function readStringRecord(value: unknown): Record<string, string> {
 
 function readRagSourceCircuitSummary(value: unknown): RagSourceCircuitSummary | null {
   const record = asRecord(value);
-  const summary = asRecord(record?.sourceCircuitSummary ?? value);
+  const summary = asRecord(record?.runCircuitSummary ?? record?.sourceCircuitSummary ?? value);
   if (!summary) return null;
 
   const threshold = Number(summary.threshold);
@@ -2919,7 +2928,7 @@ function ScoresDetail(props: {
           </div>
           {isOpsScoreNotScored(score) ? (
             <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
-              <span className="font-black">Retry needed:</span>{' '}
+              <span className="font-black">{formatNotScoredCategory(score.notScoredReasonCategory)}:</span>{' '}
               {score.notScoredReason ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'The evaluator did not return a usable score.'}
             </div>
           ) : null}

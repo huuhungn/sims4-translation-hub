@@ -101,6 +101,7 @@ export interface CandidateScore {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: 'llm_stream_error' | 'llm_timeout' | 'parse_error' | 'row_timeout';
   evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;

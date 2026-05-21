@@ -22,6 +22,7 @@ export interface EvaluationJobData {
   forceReevaluateApproved?: boolean;
   rowTimeoutMs?: number;
   evaluationMode?: EvaluationMode;
+  runCircuitKey?: string;
   taskKind?: 'evaluation';
 }
 
@@ -58,6 +59,7 @@ export interface WorkspaceBulkAiJobData {
   forceApprove?: boolean;
   rowTimeoutMs?: number;
   evaluationMode?: EvaluationMode;
+  runCircuitKey?: string;
 }
 
 export interface WorkspaceAiGenerationJobData {

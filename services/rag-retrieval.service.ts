@@ -278,6 +278,7 @@ export function getRagCacheDiagnostics(): RagCacheDiagnostics {
 export function createRagSourceCircuitBreaker(options: {
   threshold?: number;
   thresholds?: Partial<Record<RagOptionalCircuitSource, number>>;
+  initialSnapshot?: Partial<RagSourceCircuitSnapshot>;
 } = {}): RagSourceCircuitBreaker {
   const threshold = Math.max(1, Math.floor(options.threshold ?? 2));
   const thresholds: Record<RagOptionalCircuitSource, number> = {
@@ -295,12 +296,24 @@ export function createRagSourceCircuitBreaker(options: {
     ),
   };
   const timeoutCounts: Record<RagOptionalCircuitSource, number> = {
-    approved_memory: 0,
-    dictionary_vector_lexical: 0,
-    cross_encoder_rerank: 0,
+    approved_memory: Math.max(0, Math.floor(options.initialSnapshot?.timeoutCounts?.approved_memory ?? 0)),
+    dictionary_vector_lexical: Math.max(0, Math.floor(options.initialSnapshot?.timeoutCounts?.dictionary_vector_lexical ?? 0)),
+    cross_encoder_rerank: Math.max(0, Math.floor(options.initialSnapshot?.timeoutCounts?.cross_encoder_rerank ?? 0)),
   };
-  const openSources = new Set<RagOptionalCircuitSource>();
-  const lastWarnings: Partial<Record<RagOptionalCircuitSource, string>> = {};
+  const openSources = new Set<RagOptionalCircuitSource>(
+    (options.initialSnapshot?.openSources ?? []).filter((source): source is RagOptionalCircuitSource =>
+      source === 'approved_memory' || source === 'dictionary_vector_lexical' || source === 'cross_encoder_rerank'
+    )
+  );
+  const lastWarnings: Partial<Record<RagOptionalCircuitSource, string>> = {
+    ...options.initialSnapshot?.lastWarnings,
+  };
+
+  for (const source of Object.keys(timeoutCounts) as RagOptionalCircuitSource[]) {
+    if (timeoutCounts[source] >= thresholds[source]) {
+      openSources.add(source);
+    }
+  }
 
   return {
     shouldSkip(source) {

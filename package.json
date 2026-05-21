@@ -30,6 +30,7 @@
     "audit:rag-knowledge": "tsx scripts/audit-rag-knowledge-quality.ts",
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",
     "ops:approved-quality-sweep": "tsx scripts/ops/approved-quality-sweep.ts",
+    "ops:quality-evaluation-run": "tsx scripts/ops/quality-evaluation-run.ts",
     "ops:reevaluate-fallback-scores": "tsx scripts/ops/reevaluate-fallback-scores.ts",
     "ops:evaluation-quality-review": "tsx scripts/ops/evaluation-quality-review.ts",
     "ops:glossary-impact-audit": "tsx scripts/ops/glossary-impact-audit.ts",

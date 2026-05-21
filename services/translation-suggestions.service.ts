@@ -133,6 +133,7 @@ export interface TranslationSuggestionDto {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
@@ -212,6 +213,7 @@ export interface WorkspaceOptionDto {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
@@ -681,6 +683,7 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     deterministicScoredOptionCount: matchedScore?.deterministicScoredOptionCount,
     missingLlmOptionCount: matchedScore?.missingLlmOptionCount,
     llmFallbackReason: matchedScore?.llmFallbackReason ?? null,
+    notScoredReasonCategory: matchedScore?.notScoredReasonCategory,
     evaluationMode: matchedScore?.evaluationMode,
     thinkingEnabled: matchedScore?.thinkingEnabled,
     deepEvaluateReason: matchedScore?.deepEvaluateReason ?? null,
@@ -762,6 +765,7 @@ function attachSuggestionScore(
     deterministicScoredOptionCount: scored.deterministicScoredOptionCount,
     missingLlmOptionCount: scored.missingLlmOptionCount,
     llmFallbackReason: scored.llmFallbackReason ?? null,
+    notScoredReasonCategory: scored.notScoredReasonCategory,
     evaluationMode: scored.evaluationMode,
     pronounAdvisoryUsed: scored.pronounAdvisoryUsed,
     retrySkipped: scored.retrySkipped,
@@ -1298,6 +1302,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
@@ -1421,6 +1426,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         deterministicScoredOptionCount: input.deterministicScoredOptionCount,
         missingLlmOptionCount: input.missingLlmOptionCount,
         llmFallbackReason: input.llmFallbackReason ?? null,
+        notScoredReasonCategory: input.notScoredReasonCategory,
         evaluationMode: input.evaluationMode,
         thinkingEnabled: input.thinkingEnabled,
         deepEvaluateReason: input.deepEvaluateReason ?? null,
@@ -1532,6 +1538,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         deterministicScoredOptionCount: rankedCurrent.deterministicScoredOptionCount,
         missingLlmOptionCount: rankedCurrent.missingLlmOptionCount,
         llmFallbackReason: rankedCurrent.llmFallbackReason ?? null,
+        notScoredReasonCategory: rankedCurrent.notScoredReasonCategory,
         evaluationMode: rankedCurrent.evaluationMode,
         thinkingEnabled: rankedCurrent.thinkingEnabled,
         deepEvaluateReason: rankedCurrent.deepEvaluateReason ?? null,

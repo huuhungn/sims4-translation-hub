@@ -160,6 +160,7 @@ export interface SingleTranslationEvaluationResult {
   deterministicScoredOptionCount?: number;
   missingLlmOptionCount?: number;
   llmFallbackReason?: string | null;
+  notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: EvaluationMode;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
@@ -1449,6 +1450,24 @@ function buildManualReviewDeferredWorkspaceDraft(optionKey: string, reason: stri
   };
 }
 
+function categorizeNotScoredReason(reason: string | null | undefined): CandidateScore['notScoredReasonCategory'] | undefined {
+  if (!reason) return undefined;
+  const normalized = reason.toLowerCase();
+  if (normalized.includes('row_timeout') || normalized.includes('row deadline') || normalized.includes('deadline')) {
+    return 'row_timeout';
+  }
+  if (normalized.includes('did not receive done or success') || normalized.includes('stream')) {
+    return 'llm_stream_error';
+  }
+  if (normalized.includes('parse') || normalized.includes('json') || normalized.includes('unparseable')) {
+    return 'parse_error';
+  }
+  if (normalized.includes('timed out') || normalized.includes('timeout')) {
+    return 'llm_timeout';
+  }
+  return undefined;
+}
+
 function getWorkspaceOptionLlmPriority(
   option: Pick<WorkspaceOptionDto, 'sourceLabel' | 'kind'>,
   safety: EvaluationSafetyCheck | undefined
@@ -2551,6 +2570,7 @@ Rules:
       }: ${deferredLlmOptionKeys.join(', ')}`
     : null;
   const finalLlmFallbackReason = llmFallbackReason ?? deferredFallbackReason;
+  const notScoredReasonCategory = categorizeNotScoredReason(finalLlmFallbackReason);
   const evaluationMetadata = buildEvaluationMetadata({
     evaluationPrompt: prompts.evaluationPrompt,
     contextPack,
@@ -2570,6 +2590,7 @@ Rules:
       deterministicScoredOptionCount: evaluableOptions.length - llmOptions.length,
       missingLlmOptionCount,
       llmFallbackReason: finalLlmFallbackReason,
+      notScoredReasonCategory,
       evaluationMode,
       thinkingEnabled,
       deepEvaluateReason: evaluationMode === 'deep' ? 'Manual Deep Evaluate uses thinking-enabled scoring and evaluate-only safety.' : null,
@@ -2699,6 +2720,7 @@ Rules:
         deterministicScoredOptionCount: candidate.deterministicScoredOptionCount,
         missingLlmOptionCount: candidate.missingLlmOptionCount,
         llmFallbackReason: candidate.llmFallbackReason,
+        notScoredReasonCategory: candidate.notScoredReasonCategory,
         evaluationMode: candidate.evaluationMode,
         thinkingEnabled: candidate.thinkingEnabled,
         deepEvaluateReason: candidate.deepEvaluateReason,

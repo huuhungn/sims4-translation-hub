@@ -621,6 +621,8 @@ const WORKSPACE_MIN_PAGE_SIZE = 10;
 const WORKSPACE_MAX_PAGE_SIZE = 500;
 const DRAFT_HISTORY_LIMIT = 100;
 const DRAFT_TYPING_COALESCE_MS = 800;
+const APPROVED_WARNING_EVALUATION_CHUNK_SIZE = 1;
+const APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS = 600_000;
 
 const actionButtonBase =
   'inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50';
@@ -3595,6 +3597,8 @@ function WorkspacePageContent() {
       forceApprove?: boolean;
       rowTimeoutMs?: number;
       evaluationMode?: CandidateScore['evaluationMode'];
+      chunkSize?: number;
+      runCircuitKey?: string;
     } = {}
   ) => {
     const trackedIds = [...new Set(translationIds)];
@@ -3619,6 +3623,8 @@ function WorkspacePageContent() {
           forceApprove: options.forceApprove === true,
           rowTimeoutMs: options.rowTimeoutMs,
           evaluationMode: options.evaluationMode,
+          chunkSize: options.chunkSize,
+          runCircuitKey: options.runCircuitKey,
         }),
       });
 
@@ -3689,10 +3695,17 @@ function WorkspacePageContent() {
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const result = await queueEvaluationJobs(warningIds);
+      const result = await queueEvaluationJobs(warningIds, {
+        autoApprove: false,
+        forceApprove: false,
+        evaluationMode: 'quality',
+        chunkSize: APPROVED_WARNING_EVALUATION_CHUNK_SIZE,
+        rowTimeoutMs: APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS,
+        runCircuitKey: `approved-warning-review-${Date.now()}`,
+      });
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Queued evaluate-only scoring for ${result.queuedCount} approved warning row${result.queuedCount === 1 ? '' : 's'}. Review scores before reapproving anything.`
+          ? `Queued evaluate-only quality scoring for ${result.queuedCount} approved warning row${result.queuedCount === 1 ? '' : 's'} one row per job. Review scores before reapproving anything.`
           : 'No approved warning rows were queued for evaluation.'
       );
     } catch (error) {

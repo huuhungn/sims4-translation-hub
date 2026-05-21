@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { and, asc, eq, inArray, like } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, like } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
@@ -20,6 +20,7 @@ type QualityRunArgs = {
   ids: number[];
   filterJson: string | null;
   limit: number | null;
+  startAfterId: number | null;
   windowSize: number;
   chunkSize: number;
   rowTimeoutMs: number;
@@ -35,6 +36,7 @@ type QualityRunState = {
   runId: string;
   selection: SelectionMode;
   filterJson: string | null;
+  startAfterId: number | null;
   selectedIds: number[];
   queuedIds: number[];
   completedIds: number[];
@@ -131,6 +133,7 @@ function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
     ids,
     filterJson: readValue(argv, '--filter-json'),
     limit: readNumber(argv, '--limit'),
+    startAfterId: readNumber(argv, '--start-after-id'),
     windowSize: Math.max(1, Math.min(100, readNumber(argv, '--window-size') ?? DEFAULT_WINDOW_SIZE)),
     chunkSize: Math.max(1, Math.min(100, readNumber(argv, '--chunk-size') ?? DEFAULT_CHUNK_SIZE)),
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
@@ -228,6 +231,9 @@ async function selectTranslationIds(args: QualityRunArgs): Promise<number[]> {
   if (args.ids.length > 0) return [...new Set(args.ids)];
   const filter = parseFilterJson(args.filterJson);
   const clauses = [];
+  if (args.startAfterId !== null && args.startAfterId > 0) {
+    clauses.push(gt(translations.id, args.startAfterId));
+  }
 
   if (args.selection === 'approved') {
     clauses.push(eq(translations.status, 'approved'));
@@ -286,6 +292,7 @@ async function createState(args: QualityRunArgs): Promise<QualityRunState> {
     runId,
     selection: args.selection,
     filterJson: args.filterJson,
+    startAfterId: args.startAfterId,
     selectedIds,
     queuedIds: [],
     completedIds: [],
@@ -466,6 +473,7 @@ async function writeReport(state: QualityRunState): Promise<void> {
     `Run ID: ${state.runId}`,
     `Generated: ${new Date().toISOString()}`,
     `Selection: ${state.selection}`,
+    `Start after ID: ${state.startAfterId ?? 'none'}`,
     `Selected rows: ${state.selectedIds.length}`,
     `Queued rows: ${state.queuedIds.length}`,
     `Completed rows: ${state.completedIds.length}`,

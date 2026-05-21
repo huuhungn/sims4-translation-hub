@@ -95,6 +95,7 @@ type WikiRunSummary = {
 type WikiRunGroup = {
   key: string;
   bucket: string;
+  namespaceScope?: string | null;
   latest: WikiRunSummary;
   historyCount: number;
   runIds: string[];
@@ -113,6 +114,14 @@ type WikiFreshness = {
   behindSeconds: number | null;
   checkedAt: string;
   error?: string;
+  namespaceScope?: 'main';
+  namespaceIds?: number[];
+  excludedRecentChanges?: Array<{
+    title: string;
+    timestamp: string;
+    revisionId: number | null;
+    namespaceId: number | null;
+  }>;
   stalePages: Array<{
     title: string;
     apiRevisionId: number | null;
@@ -137,6 +146,7 @@ type WikiRunsDatabaseSummary = {
   activeWikiSourceMix: Array<{
     sourceLabel: string;
     sourceConfidence?: string | null;
+    namespaceScope?: string | null;
     rows: number;
   }>;
   currentCoverage?: Array<{
@@ -684,7 +694,7 @@ export default function KnowledgeBasePage() {
 
   const queueKnowledgeSync = async (
     action: KnowledgeSyncAction,
-    options: { confirmFullSnapshot?: boolean } = {}
+    options: { confirmFullSnapshot?: boolean; wikiNamespaceScope?: 'main' | 'fanon' } = {}
   ) => {
     if (isRunning) return;
     if (action === 'sync_wiki_full' && options.confirmFullSnapshot !== true) {
@@ -697,7 +707,10 @@ export default function KnowledgeBasePage() {
     addLog(`Queueing Knowledge Base ${meta.label}...`, 'info');
     addLog(meta.description, action === 'sync_wiki_full' ? 'warning' : 'info');
     if (action.startsWith('sync_wiki_')) {
-      addLog('Wiki API sync uses sims.fandom.com/api.php. Delta mode is merge-only.', 'info');
+      addLog(
+        `${options.wikiNamespaceScope === 'fanon' ? 'Fanon namespace sync' : 'Main namespace sync'} uses sims.fandom.com/api.php. Delta mode is merge-only.`,
+        'info'
+      );
     } else {
       addLog('Default wiki dump: Sims4_XML/ALL XML/sims_pages_current.xml', 'info');
     }
@@ -710,6 +723,7 @@ export default function KnowledgeBasePage() {
           action,
           batchSize: 50,
           confirmFullSnapshot: options.confirmFullSnapshot,
+          wikiNamespaceScope: options.wikiNamespaceScope ?? 'main',
         }),
       });
       const payload = await response.json().catch(() => null);
@@ -896,6 +910,23 @@ export default function KnowledgeBasePage() {
                     compact
                     warningAction="sync_wiki_full"
                   />
+                  <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-3">
+                    <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">
+                      Advanced optional source
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void queueKnowledgeSync('sync_wiki_delta_and_embed', { wikiNamespaceScope: 'fanon' })}
+                      title="Fetch Fanon namespace 112 as clearly labeled reference context. It does not replace main wiki canon."
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-white px-3 py-3 text-sm font-black text-[#5B21B6] transition hover:border-[#8B5CF6] hover:bg-[#F5F3FF]"
+                    >
+                      <RefreshCcw className="h-4 w-4 text-[#7C3AED]" />
+                      Fanon Delta + Embed
+                    </button>
+                    <p className="mt-2 text-[11px] font-semibold leading-4 text-[#64748B]">
+                      Optional namespace 112. Imported rows are labeled Fanon reference and do not increase approval trust.
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <button
@@ -1186,6 +1217,8 @@ function getWikiRunLabel(summary: Record<string, unknown>): string {
   const sourceLabel = readSummaryString(summary, 'sourceLabel');
   const apiMode = readSummaryString(summary, 'apiMode');
   if (sourceLabel === 'local_xml_dump') return 'Local Wiki Dump';
+  if (sourceLabel === 'sims_fandom_api_fanon' && apiMode === 'full') return 'Fanon Full Snapshot';
+  if (sourceLabel === 'sims_fandom_api_fanon' && apiMode === 'delta') return 'Fanon Wiki Delta';
   if (apiMode === 'full') return 'Wiki Full Snapshot';
   if (apiMode === 'delta') return 'Wiki Delta';
   return 'Wiki Import';
@@ -1195,6 +1228,8 @@ function formatSourceConfidence(value: string | null | undefined): string {
   switch (value) {
     case 'api_current':
       return 'API current';
+    case 'fanon_reference':
+      return 'Fanon reference';
     case 'dump_fallback':
       return 'Dump fallback';
     case 'api_missing_preserved':
@@ -1203,6 +1238,8 @@ function formatSourceConfidence(value: string | null | undefined): string {
       return 'Local Wiki Dump';
     case 'sims_fandom_api':
       return 'Sims Fandom API';
+    case 'sims_fandom_api_fanon':
+      return 'Sims Fandom Fanon';
     default:
       return value ? value.replace(/_/g, ' ') : 'Unknown';
   }
@@ -2065,7 +2102,12 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
             {databaseSummary?.wikiFreshness && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="text-xs font-black uppercase tracking-wider text-[#648496]">Wiki Freshness</div>
+                  <div>
+                    <div className="text-xs font-black uppercase tracking-wider text-[#648496]">Wiki Freshness</div>
+                    <div className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-[#94A3B8]">
+                      Main namespace only
+                    </div>
+                  </div>
                   <span className={`rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${getFreshnessClassName(databaseSummary.wikiFreshness.status)}`}>
                     {getFreshnessLabel(databaseSummary.wikiFreshness.status)}
                   </span>
@@ -2080,6 +2122,24 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                   <br />
                   Lag: {formatFreshnessLag(databaseSummary.wikiFreshness.behindSeconds)}
                 </div>
+                {(databaseSummary.wikiFreshness.excludedRecentChanges?.length ?? 0) > 0 && (
+                  <div className="mt-3 space-y-1">
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#7C3AED]">
+                      Excluded non-main changes
+                    </div>
+                    {databaseSummary.wikiFreshness.excludedRecentChanges?.slice(0, 3).map((change) => (
+                      <a
+                        key={`${change.title}:${change.revisionId ?? change.timestamp}`}
+                        href={`https://sims.fandom.com/wiki/${encodeURIComponent(change.title.replace(/ /g, '_')).replace(/%2F/g, '/')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block rounded-lg border border-[#DDD6FE] bg-[#F5F3FF] px-2 py-1 text-[11px] font-bold leading-5 text-[#5B21B6] hover:underline"
+                      >
+                        {change.title}: ns {change.namespaceId ?? 'unknown'} / rev {change.revisionId ?? 'unknown'} / {formatWikiTimestamp(change.timestamp)}
+                      </a>
+                    ))}
+                  </div>
+                )}
                 {databaseSummary.wikiFreshness.error && (
                   <div className="mt-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#92400E]">
                     Freshness check failed: {databaseSummary.wikiFreshness.error}
@@ -2171,6 +2231,11 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 <div className="mt-1 text-xs font-bold text-[#648496]">
                   {formatKnowledgeCount(run.processedCount)} chunks, {formatKnowledgeCount(run.missingCount)} missing
                 </div>
+                {readSummaryString(run.summary, 'namespaceScope') && (
+                  <div className="mt-2 inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[11px] font-bold text-[#64748B]">
+                    namespace: {readSummaryString(run.summary, 'namespaceScope')}
+                  </div>
+                )}
                 {run.supersededBy && (
                   <div className="mt-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[11px] font-bold text-[#64748B]">
                     Superseded by {run.supersededBy.slice(0, 8)}

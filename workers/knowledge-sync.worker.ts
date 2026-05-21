@@ -188,6 +188,7 @@ export const knowledgeSyncWorker = new Worker<KnowledgeSyncJobData>(
     const wikiDumpPath = job.data.wikiDumpPath?.trim() || DEFAULT_WIKI_DUMP_PATH;
     const wikiSince = job.data.wikiSince?.trim();
     const wikiLimit = job.data.wikiLimit;
+    const wikiNamespaceScope = job.data.wikiNamespaceScope === 'fanon' ? 'fanon' : 'main';
     const xmlRoot = job.data.xmlRoot?.trim() || DEFAULT_XML_ROOT;
     const stblPath = job.data.stblPath?.trim() || DEFAULT_STBL_PATH;
 
@@ -216,6 +217,7 @@ export const knowledgeSyncWorker = new Worker<KnowledgeSyncJobData>(
 
       if (action === 'sync_wiki_delta' || action === 'sync_wiki_full' || action === 'sync_wiki_delta_and_embed') {
         const syncArgs = ['--mode', action === 'sync_wiki_full' ? 'full' : 'delta'];
+        syncArgs.push('--scope', wikiNamespaceScope);
         if (action !== 'sync_wiki_full' && wikiSince) {
           syncArgs.push('--since', wikiSince);
         }
@@ -229,6 +231,7 @@ export const knowledgeSyncWorker = new Worker<KnowledgeSyncJobData>(
           mode: action === 'sync_wiki_full' ? 'full' : 'delta',
           wikiSince,
           wikiLimit,
+          wikiNamespaceScope,
         });
         await runTsxScript(
           'scripts/etl/sync-sims-fandom-api.ts',
@@ -241,6 +244,7 @@ export const knowledgeSyncWorker = new Worker<KnowledgeSyncJobData>(
               mode: action === 'sync_wiki_full' ? 'full' : 'delta',
               wikiSince,
               wikiLimit,
+              wikiNamespaceScope,
             },
           }
         );

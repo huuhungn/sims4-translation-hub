@@ -99,6 +99,10 @@ function testAuditApiRoutes() {
   assert.match(listRouteSource, /currentCoverage/);
   assert.match(listRouteSource, /sourceObservationCoverage/);
   assert.match(listRouteSource, /fetchRecentChangesForFreshness/);
+  assert.match(listRouteSource, /namespaceScope/);
+  assert.match(listRouteSource, /excludedRecentChanges/);
+  assert.match(listRouteSource, /rcnamespace: '0'/);
+  assert.match(listRouteSource, /sims_fandom_api_fanon/);
   assert.match(listRouteSource, /SIMS_FANDOM_API_URL/);
   assert.match(listRouteSource, /wikiFreshness/);
   assert.match(listRouteSource, /stalePages/);
@@ -125,6 +129,11 @@ function testKnowledgeUiAuditPanel() {
   assert.match(pageSource, /not separate databases/);
   assert.match(pageSource, /Active Database/);
   assert.match(pageSource, /Wiki Freshness/);
+  assert.match(pageSource, /Main namespace only/);
+  assert.match(pageSource, /Excluded non-main changes/);
+  assert.match(pageSource, /Fanon Delta \+ Embed/);
+  assert.match(pageSource, /wikiNamespaceScope: 'fanon'/);
+  assert.match(pageSource, /Fanon reference/);
   assert.match(pageSource, /Stale vs RecentChanges/);
   assert.match(pageSource, /formatWikiTimestamp/);
   assert.doesNotMatch(pageSource, /\/ local \{formatAuditDate\(.*wikiRevisionTimestamp/);
@@ -203,6 +212,7 @@ function testKnowledgeUiAuditPanel() {
   assert.match(ragKnowledgeAuditSource, /searchGameKnowledge/);
   assert.match(ragKnowledgeAuditSource, /missing_source_url/);
   assert.match(ragKnowledgeAuditSource, /low_value_chunk_text/);
+  assert.match(ragKnowledgeAuditSource, /fanon_reference/);
 }
 
 testSiteInfoParsing();

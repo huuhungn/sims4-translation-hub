@@ -48,6 +48,16 @@ function testRecentChangesParsing() {
   assert.equal(parsed.pages.length, 2);
   assert.deepEqual(parsed.pages.map((page) => page.title), ['Trait', 'World']);
   assert.deepEqual(parsed.continuation, { rccontinue: '20260516000100|123', continue: '-||' });
+
+  const fanonParsed = parseRecentChangesResponse({
+    query: {
+      recentchanges: [
+        { ns: 112, title: 'Fanon:Dolores Sykes', pageid: 1121, revid: 1234568, timestamp: '2026-05-21T17:54:00Z' },
+        { ns: 0, title: 'Leaf (MySims)', pageid: 1122, revid: 1234567, timestamp: '2026-05-21T17:34:50Z' },
+      ],
+    },
+  }, { allowedNamespace: 112 });
+  assert.deepEqual(fanonParsed.pages.map((page) => page.title), ['Fanon:Dolores Sykes']);
 }
 
 function testRevisionParsing() {
@@ -81,6 +91,21 @@ function testRevisionParsing() {
   assert.equal(parsed.pages[0].metadata?.revisionId, 200);
   assert.equal(parsed.pages[0].metadata?.revisionSha1, 'abc123');
   assert.deepEqual(parsed.continuation, { rvcontinue: 'abc', continue: '-||' });
+
+  const fanonParsed = parsePagesFromRevisionsResponse({
+    query: {
+      pages: [
+        {
+          pageid: 1121,
+          ns: 112,
+          title: 'Fanon:Dolores Sykes',
+          revisions: [{ revid: 1234568, timestamp: '2026-05-21T17:54:00Z', content: sampleWikitext() }],
+        },
+      ],
+    },
+  }, { allowedNamespace: 112 });
+  assert.equal(fanonParsed.pages.length, 1);
+  assert.equal(fanonParsed.pages[0].title, 'Fanon:Dolores Sykes');
 }
 
 function testContextProviderClassificationAndCleaning() {
@@ -186,6 +211,38 @@ function testContextProviderClassificationAndCleaning() {
     }),
     /Context kind: character[\s\S]*Context tags: character, sim[\s\S]*Sims in The Sims 4/
   );
+}
+
+function testFanonNamespaceAndInfoboxExtraction() {
+  const fanonWikitext = [
+    '{{Sim',
+    '|game = [[The Sims 4]]',
+    '|age = Adult',
+    '|traits = [[Romantically Reserved]], [[Paranoid]]',
+    '|family = [[Sykes family]]',
+    '|caption = Dolores panics over every little mistake.',
+    '}}',
+    'Dolores Sykes is a custom adult Sim from the Adventures of the OGs project.',
+    '==Gallery==',
+    'File:DoloresS4.png',
+    '==References==',
+    '<ref>junk</ref>',
+    '[[Category:Fanon created and owned by IFanon]]',
+    '[[Category:Sims (fanon)]]',
+  ].join('\n');
+
+  assert.equal(buildWikiChunksFromPage({ title: 'Fanon:Dolores Sykes', ns: 112, text: fanonWikitext }).length, 0);
+
+  const chunks = buildWikiChunksFromPage(
+    { title: 'Fanon:Dolores Sykes', ns: 112, text: fanonWikitext },
+    { allowedNamespaces: [112] }
+  );
+  assert.ok(chunks.length > 0);
+  assert.match(chunks[0].summary, /Infobox facts: Game: The Sims 4; Age: Adult/);
+  assert.match(chunks[0].summary, /Traits:/);
+  assert.doesNotMatch(chunks[0].summary, /Gallery|References|DoloresS4\.png|<ref>/i);
+  assert.ok(chunks[0].contextTags.includes('fanon'));
+  assert.ok(chunks[0].contextTags.includes('namespace_112'));
 }
 
 function testChunkMetadataAndHashStability() {
@@ -375,6 +432,24 @@ function testSourceLedgerCanonicalSelection() {
     }),
     'api_delta'
   );
+  const fanonObservation = {
+    ...apiObservation,
+    sourceLabel: 'sims_fandom_api_fanon',
+    sourceMode: 'api_delta',
+  };
+  assert.equal(chooseCanonicalWikiObservation([fanonObservation])?.sourceLabel, 'sims_fandom_api_fanon');
+  assert.equal(
+    getWikiSourceConfidence({ canonical: fanonObservation, observations: [fanonObservation] }),
+    'fanon_reference'
+  );
+  assert.equal(
+    getWikiSourceMode({
+      sourceLabel: 'sims_fandom_api_fanon',
+      importMode: 'delta_merge',
+      summary: { apiMode: 'delta' },
+    }),
+    'api_delta'
+  );
 }
 
 async function testDryRunModesDoNotMutate() {
@@ -436,6 +511,7 @@ async function main() {
   testRecentChangesParsing();
   testRevisionParsing();
   testContextProviderClassificationAndCleaning();
+  testFanonNamespaceAndInfoboxExtraction();
   testChunkMetadataAndHashStability();
   testLocalDumpDoesNotDowngradeNewerApiRows();
   testEmbeddingResetUsesEmbeddingTextNotImportMetadata();

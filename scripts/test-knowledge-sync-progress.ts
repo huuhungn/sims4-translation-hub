@@ -38,6 +38,8 @@ assert.match(progressHelperSource, /parseKnowledgeSyncLogLine/);
 assert.match(progressHelperSource, /buildKnowledgeSyncUiProgress/);
 
 assert.match(routeSource, /confirmFullSnapshot: z\.boolean\(\)\.optional\(\)/);
+assert.match(routeSource, /wikiNamespaceScope: z\.enum\(\['main', 'fanon'\]\)\.default\('main'\)/);
+assert.match(routeSource, /body\.action === 'sync_wiki_full' && body\.wikiNamespaceScope === 'fanon'/);
 assert.match(routeSource, /body\.action === 'sync_wiki_full' && body\.confirmFullSnapshot !== true/);
 assert.match(routeSource, /export async function GET/);
 assert.match(routeSource, /getGameKnowledgeStats/);
@@ -47,6 +49,8 @@ assert.match(pageSource, /const remaining = readKnowledgeProgressNumber\(rawProg
 assert.match(pageSource, /stage === 'embedding_changed_missing'/);
 assert.match(pageSource, /body: JSON\.stringify\(\{/);
 assert.match(pageSource, /batchSize: 50/);
+assert.match(pageSource, /wikiNamespaceScope: options\.wikiNamespaceScope \?\? 'main'/);
+assert.match(pageSource, /Fanon Delta \+ Embed/);
 assert.match(pageSource, /elapsed\)/);
 
 assert.ok(tuningSource.includes('<!--String:\\s*"([\\s\\S]*?)"-->'));
@@ -58,6 +62,9 @@ assert.match(tuningSource, /totalScanned % 5000 === 0/);
 assert.match(wikiApiSyncSource, /API full page\(s\) fetched/);
 assert.match(wikiApiSyncSource, /API revision page\(s\) fetched/);
 assert.match(wikiApiSyncSource, /recent change page reference\(s\) found/);
+assert.match(wikiApiSyncSource, /--scope/);
+assert.match(wikiApiSyncSource, /sims_fandom_api_fanon/);
+assert.match(workerSource, /syncArgs\.push\('--scope', wikiNamespaceScope\)/);
 
 assert.match(glossarySource, /eq\(gameKnowledgeBase\.knowledgeLifecycle, 'active'\)/);
 assert.match(embedSource, /eq\(gameKnowledgeBase\.knowledgeLifecycle, 'active'\)/);

@@ -37,6 +37,7 @@ function getWikiRunFingerprint(run: {
 }): string {
   const sourceLabel = getSummaryString(run.summary, 'sourceLabel') ?? 'unknown_source';
   const apiMode = getSummaryString(run.summary, 'apiMode') ?? 'local';
+  const namespaceScope = getSummaryString(run.summary, 'namespaceScope') ?? inferNamespaceScope(sourceLabel);
   const pageCount = getSummaryNumber(run.summary, 'pageCount') ?? 'n/a';
   const chunkCount = getSummaryNumber(run.summary, 'chunkCount') ?? run.processedCount;
   const maxRevisionId = getSummaryNumber(run.summary, 'maxRevisionId') ?? 'n/a';
@@ -48,6 +49,7 @@ function getWikiRunFingerprint(run: {
   return [
     sourceLabel,
     apiMode,
+    namespaceScope,
     pageCount,
     chunkCount,
     maxRevisionId,
@@ -61,12 +63,14 @@ function getWikiRunDisplayGroupKey(run: {
 }): string {
   const sourceLabel = getSummaryString(run.summary, 'sourceLabel') ?? 'unknown_source';
   const apiMode = getSummaryString(run.summary, 'apiMode') ?? 'local';
+  const namespaceScope = getSummaryString(run.summary, 'namespaceScope') ?? inferNamespaceScope(sourceLabel);
   const pageCount = getSummaryNumber(run.summary, 'pageCount') ?? 'n/a';
   const chunkCount = getSummaryNumber(run.summary, 'chunkCount') ?? run.processedCount;
-  if (sourceLabel === 'sims_fandom_api' && apiMode === 'delta') {
+  if (isSimsFandomApiSource(sourceLabel) && apiMode === 'delta') {
     return [
       sourceLabel,
       apiMode,
+      namespaceScope,
       getSummaryString(run.summary, 'since') ?? 'unknown_since',
       pageCount,
       chunkCount,
@@ -79,8 +83,8 @@ function getWikiRunBucket(summary: Record<string, unknown>): 'local_dump' | 'api
   const sourceLabel = getSummaryString(summary, 'sourceLabel');
   const apiMode = getSummaryString(summary, 'apiMode');
   if (sourceLabel === 'local_xml_dump') return 'local_dump';
-  if (sourceLabel === 'sims_fandom_api' && apiMode === 'full') return 'api_full';
-  if (sourceLabel === 'sims_fandom_api' && apiMode === 'delta') return 'api_delta';
+  if (isSimsFandomApiSource(sourceLabel) && apiMode === 'full') return 'api_full';
+  if (isSimsFandomApiSource(sourceLabel) && apiMode === 'delta') return 'api_delta';
   return 'unknown';
 }
 
@@ -98,7 +102,7 @@ function getWikiRunBadge(run: {
   if (coverageStatus === 'delta') return 'Delta';
   if (coverageStatus === 'limited') return 'Limited';
   if (sourceLabel === 'local_xml_dump') return 'Complete';
-  if (!coverageStatus && sourceLabel === 'sims_fandom_api' && apiMode === 'full') return 'Legacy';
+  if (!coverageStatus && isSimsFandomApiSource(sourceLabel) && apiMode === 'full') return 'Legacy';
   return 'Incomplete';
 }
 
@@ -106,6 +110,7 @@ type RecentChangeForFreshness = {
   title: string;
   timestamp: string;
   revisionId: number | null;
+  namespaceId: number | null;
 };
 
 type WikiFreshness = {
@@ -117,6 +122,9 @@ type WikiFreshness = {
   behindSeconds: number | null;
   checkedAt: string;
   error?: string;
+  namespaceScope: 'main';
+  namespaceIds: number[];
+  excludedRecentChanges: RecentChangeForFreshness[];
   stalePages: Array<{
     title: string;
     apiRevisionId: number | null;
@@ -127,24 +135,50 @@ type WikiFreshness = {
   }>;
 };
 
+function isSimsFandomApiSource(sourceLabel: string | null | undefined): boolean {
+  return sourceLabel === 'sims_fandom_api' || sourceLabel === 'sims_fandom_api_fanon';
+}
+
+function inferNamespaceScope(sourceLabel: string | null | undefined): 'main' | 'fanon' | 'unknown' {
+  if (sourceLabel === 'sims_fandom_api_fanon') return 'fanon';
+  if (sourceLabel === 'sims_fandom_api') return 'main';
+  return 'unknown';
+}
+
 function isRecentChange(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
-async function fetchRecentChangesForFreshness(): Promise<RecentChangeForFreshness[]> {
+function parseRecentChangesPayload(payload: unknown): RecentChangeForFreshness[] {
+  const root = isRecentChange(payload) ? payload : {};
+  const query = isRecentChange(root.query) ? root.query : {};
+  const recentchanges = Array.isArray(query.recentchanges) ? query.recentchanges : [];
+  return recentchanges
+    .filter(isRecentChange)
+    .map((change) => ({
+      title: typeof change.title === 'string' ? change.title : '',
+      timestamp: typeof change.timestamp === 'string' ? change.timestamp : '',
+      revisionId: typeof change.revid === 'number' ? change.revid : null,
+      namespaceId: typeof change.ns === 'number' ? change.ns : null,
+    }))
+    .filter((change) => change.title && change.timestamp);
+}
+
+async function fetchRecentChanges(params: Record<string, string>): Promise<RecentChangeForFreshness[]> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const params = new URLSearchParams({
+    const searchParams = new URLSearchParams({
       action: 'query',
       list: 'recentchanges',
-      rcnamespace: '0',
       rclimit: '10',
-      rcprop: 'title|timestamp|ids',
+      rcshow: '!bot',
+      rcprop: 'title|timestamp|ids|flags',
       format: 'json',
       formatversion: '2',
+      ...params,
     });
-    const response = await fetch(`${SIMS_FANDOM_API_URL}?${params.toString()}`, {
+    const response = await fetch(`${SIMS_FANDOM_API_URL}?${searchParams.toString()}`, {
       signal: controller.signal,
       headers: {
         'User-Agent': 'sims4-translation-hub-wiki-freshness/1.0',
@@ -155,20 +189,24 @@ async function fetchRecentChangesForFreshness(): Promise<RecentChangeForFreshnes
       throw new Error(`MediaWiki recentchanges failed with HTTP ${response.status}`);
     }
     const payload = await response.json() as unknown;
-    const root = isRecentChange(payload) ? payload : {};
-    const query = isRecentChange(root.query) ? root.query : {};
-    const recentchanges = Array.isArray(query.recentchanges) ? query.recentchanges : [];
-    return recentchanges
-      .filter(isRecentChange)
-      .map((change) => ({
-        title: typeof change.title === 'string' ? change.title : '',
-        timestamp: typeof change.timestamp === 'string' ? change.timestamp : '',
-        revisionId: typeof change.revid === 'number' ? change.revid : null,
-      }))
-      .filter((change) => change.title && change.timestamp);
+    return parseRecentChangesPayload(payload);
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function fetchRecentChangesForFreshness(): Promise<{
+  main: RecentChangeForFreshness[];
+  excludedNonMain: RecentChangeForFreshness[];
+}> {
+  const [main, allRecent] = await Promise.all([
+    fetchRecentChanges({ rcnamespace: '0' }),
+    fetchRecentChanges({}),
+  ]);
+  const excludedNonMain = allRecent
+    .filter((change) => change.namespaceId !== null && change.namespaceId !== 0)
+    .slice(0, 5);
+  return { main, excludedNonMain };
 }
 
 function computeFreshnessStatus(behindSeconds: number | null): WikiFreshness['status'] {
@@ -181,7 +219,8 @@ function computeFreshnessStatus(behindSeconds: number | null): WikiFreshness['st
 async function buildWikiFreshness(latestDbRevisionTimestamp: string | null): Promise<WikiFreshness> {
   const checkedAt = new Date().toISOString();
   try {
-    const recentChanges = await fetchRecentChangesForFreshness();
+    const recentChangeScope = await fetchRecentChangesForFreshness();
+    const recentChanges = recentChangeScope.main;
     const latest = recentChanges[0] ?? null;
     const latestDbTime = latestDbRevisionTimestamp ? new Date(latestDbRevisionTimestamp).getTime() : Number.NaN;
     const latestApiTime = latest?.timestamp ? new Date(latest.timestamp).getTime() : Number.NaN;
@@ -239,6 +278,9 @@ async function buildWikiFreshness(latestDbRevisionTimestamp: string | null): Pro
       latestRecentChangeRevisionId: latest?.revisionId ?? null,
       behindSeconds,
       checkedAt,
+      namespaceScope: 'main',
+      namespaceIds: [0],
+      excludedRecentChanges: recentChangeScope.excludedNonMain,
       stalePages,
     };
   } catch (error) {
@@ -251,6 +293,9 @@ async function buildWikiFreshness(latestDbRevisionTimestamp: string | null): Pro
       behindSeconds: null,
       checkedAt,
       error: error instanceof Error ? error.message : String(error),
+      namespaceScope: 'main',
+      namespaceIds: [0],
+      excludedRecentChanges: [],
       stalePages: [],
     };
   }
@@ -310,7 +355,9 @@ export async function GET(request: NextRequest) {
               and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
               and ${gameKnowledgeBase.embedding} is null
           )::int as pending_tuning_embeddings,
-          max(${gameKnowledgeBase.wikiRevisionTimestamp})::text as latest_wiki_revision_timestamp
+          max(${gameKnowledgeBase.wikiRevisionTimestamp}) filter (
+            where coalesce(${gameKnowledgeBase.canonicalSourceLabel}, 'sims_fandom_api') <> 'sims_fandom_api_fanon'
+          )::text as latest_wiki_revision_timestamp
         from ${gameKnowledgeBase}
       `),
       db.execute<{
@@ -397,6 +444,7 @@ export async function GET(request: NextRequest) {
         return {
           key,
           bucket: latest.bucket,
+          namespaceScope: getSummaryString(latest.summary, 'namespaceScope') ?? inferNamespaceScope(getSummaryString(latest.summary, 'sourceLabel')),
           latest,
           historyCount: group.length,
           runIds: group.map((run) => run.id),
@@ -454,6 +502,7 @@ export async function GET(request: NextRequest) {
         activeWikiSourceMix: sourceMixRows.map((row) => ({
           sourceLabel: row.source_label,
           sourceConfidence: row.source_confidence,
+          namespaceScope: inferNamespaceScope(row.source_label),
           rows: row.rows,
         })),
         currentCoverage: coverageRows.map((row) => ({

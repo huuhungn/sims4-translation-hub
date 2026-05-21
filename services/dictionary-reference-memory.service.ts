@@ -175,6 +175,8 @@ export interface DictionaryReferenceMissingDiagnostics {
   staleVersionSources: number;
   skippedRunSources: number;
   queuedOrRunning: boolean;
+  queueHasActiveWork: boolean;
+  staleQueuedRunRecord: boolean;
   currentRunStatus: DictionaryReferenceIndexRunSummary['status'] | null;
   currentRunId: string | null;
   samples: DictionaryReferenceMissingDiagnosticsSamples;
@@ -248,9 +250,12 @@ export interface DictionaryReferenceIndexStatus {
 export function buildDictionaryReferenceMissingDiagnostics(input: {
   status: DictionaryReferenceIndexStatus;
   operationalStatus: DictionaryReferenceIndexOperationalStatus;
+  queueHasActiveWork?: boolean;
 }): DictionaryReferenceMissingDiagnostics {
   const progress = input.operationalStatus.effectiveProgress;
   const currentRun = input.operationalStatus.currentRun;
+  const currentRunLooksQueued = Boolean(currentRun && ['queued', 'running', 'stopping'].includes(currentRun.status));
+  const queueHasActiveWork = input.queueHasActiveWork ?? currentRunLooksQueued;
 
   return {
     missingSources: input.status.missingSources,
@@ -260,7 +265,9 @@ export function buildDictionaryReferenceMissingDiagnostics(input: {
     retryableFailureSources: progress.retryableFailureSources,
     staleVersionSources: input.status.staleSources,
     skippedRunSources: progress.skippedRunSources,
-    queuedOrRunning: Boolean(currentRun && ['queued', 'running', 'stopping'].includes(currentRun.status)),
+    queuedOrRunning: currentRunLooksQueued && queueHasActiveWork,
+    queueHasActiveWork,
+    staleQueuedRunRecord: currentRunLooksQueued && !queueHasActiveWork,
     currentRunStatus: currentRun?.status ?? null,
     currentRunId: currentRun?.runId ?? null,
     samples: {

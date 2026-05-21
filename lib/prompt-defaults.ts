@@ -1,4 +1,4 @@
-export const PROMPT_RECOMMENDED_VERSION = 'v4';
+export const PROMPT_RECOMMENDED_VERSION = 'v4.1';
 
 export const DEFAULT_EVALUATION_PROMPT = `Evaluate Vietnamese candidates for The Sims 4 localization.
 
@@ -115,6 +115,28 @@ export function getDefaultPromptConfig() {
     evaluationPrompt: DEFAULT_EVALUATION_PROMPT,
     fallbackPrompt: DEFAULT_FALLBACK_PROMPT,
   };
+}
+
+export function upgradeFallbackPromptToRecommendedV41(template: string): string {
+  const normalizedTemplate = template.trim();
+  if (!normalizedTemplate) return DEFAULT_FALLBACK_PROMPT;
+  if (template.includes('{qualityHintsText}')) return template;
+
+  const qualityHintsSection = 'Quality hints:\n{qualityHintsText}';
+  if (template.includes('\n\nPronoun guidance:')) {
+    return template.replace('\n\nPronoun guidance:', `\n\n${qualityHintsSection}\n\nPronoun guidance:`);
+  }
+  if (template.includes('\n\nUnapproved candidate/upload memory:')) {
+    return template.replace(
+      '\n\nUnapproved candidate/upload memory:',
+      `\n\n${qualityHintsSection}\n\nUnapproved candidate/upload memory:`
+    );
+  }
+  if (template.includes('\n\nEnglish source:')) {
+    return template.replace('\n\nEnglish source:', `\n\n${qualityHintsSection}\n\nEnglish source:`);
+  }
+
+  return `${template.trimEnd()}\n\n${qualityHintsSection}`;
 }
 
 export function renderFallbackPromptTemplate(

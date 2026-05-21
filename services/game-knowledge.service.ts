@@ -131,6 +131,8 @@ export async function searchGameKnowledge(
       WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
         AND ${gameKnowledgeBase.sourceConfidence} = 'api_current' THEN 0.015
       WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
+        AND ${gameKnowledgeBase.sourceConfidence} = 'fanon_reference' THEN -0.005
+      WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
         AND ${gameKnowledgeBase.sourceConfidence} = 'dump_fallback' THEN -0.010
       WHEN ${gameKnowledgeBase.sourceType} = 'wiki'
         AND ${gameKnowledgeBase.sourceConfidence} = 'api_missing_preserved' THEN -0.015
@@ -198,7 +200,7 @@ export function formatGameKnowledgeForPrompt(
         ? ` | ${match.contextTags.slice(0, 3).join(', ')}`
         : '';
       const sourceLabel = match.sourceType === 'wiki'
-        ? ` | ${match.sourceConfidence ?? 'unknown'} | source: The Sims Wiki`
+        ? ` | ${match.sourceConfidence ?? 'unknown'} | source: ${match.sourceConfidence === 'fanon_reference' ? 'The Sims Wiki Fanon reference' : 'The Sims Wiki'}`
         : '';
       const distLabel = `(similarity: ${(1 - match.distance).toFixed(2)})`;
 

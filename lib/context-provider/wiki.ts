@@ -43,6 +43,10 @@ export interface WikiPageInput {
   metadata?: ContextSourceMetadata;
 }
 
+export interface WikiBuildOptions {
+  allowedNamespaces?: number[];
+}
+
 export interface ContextChunk {
   sourceKey: string;
   title: string;
@@ -154,6 +158,45 @@ const LOW_VALUE_SECTION_TITLES = new Set([
   'notes',
   'sources',
   'see also',
+]);
+
+const DEFAULT_ALLOWED_WIKI_NAMESPACES = [0];
+const FANON_NAMESPACE_ID = 112;
+const INFOBOX_FACT_KEYS = new Map<string, string>([
+  ['game', 'Game'],
+  ['games', 'Game'],
+  ['gender', 'Gender'],
+  ['sex', 'Gender'],
+  ['age', 'Age'],
+  ['life state', 'Life state'],
+  ['life_state', 'Life state'],
+  ['state', 'Life state'],
+  ['career', 'Career'],
+  ['education', 'Education'],
+  ['family', 'Family'],
+  ['parents', 'Parents'],
+  ['parent', 'Parents'],
+  ['siblings', 'Siblings'],
+  ['sibling', 'Siblings'],
+  ['spouse', 'Spouse'],
+  ['wife', 'Spouse'],
+  ['husband', 'Spouse'],
+  ['romances', 'Romances'],
+  ['romance', 'Romances'],
+  ['children', 'Children'],
+  ['child', 'Children'],
+  ['aspiration', 'Aspiration'],
+  ['ltw', 'Lifetime want'],
+  ['trait', 'Traits'],
+  ['traits', 'Traits'],
+  ['trait1', 'Traits'],
+  ['trait2', 'Traits'],
+  ['trait3', 'Traits'],
+  ['trait4', 'Traits'],
+  ['neighborhood', 'Neighborhood'],
+  ['world', 'World'],
+  ['playability', 'Playability'],
+  ['caption', 'Caption'],
 ]);
 
 const KIND_RULES: Array<{ kind: ContextKind; tags: string[]; patterns: RegExp[] }> = [
@@ -320,6 +363,8 @@ export function cleanWikitext(raw: string): string {
 
   if (/^#REDIRECT/i.test(text.trim())) return '';
 
+  const infoboxFacts = extractInfoboxFacts(text);
+
   text = text.replace(/<!--[\s\S]*?-->/g, '');
   text = stripLowValueSections(text);
 
@@ -348,7 +393,8 @@ export function cleanWikitext(raw: string): string {
   text = text.replace(/[ \t]+/g, ' ');
   text = text.replace(/\n{3,}/g, '\n\n');
 
-  return text.trim();
+  const cleaned = text.trim();
+  return [infoboxFacts, cleaned].filter(Boolean).join('\n\n').trim();
 }
 
 export function chunkText(text: string): string[] {
@@ -551,8 +597,84 @@ export function classifyWikiContext(input: {
   };
 }
 
-export function buildContextDocument(page: WikiPageInput): ContextDocument | null {
-  if (page.ns !== 0) return null;
+function normalizeAllowedNamespaces(options: WikiBuildOptions | undefined): Set<number> {
+  const namespaces = options?.allowedNamespaces?.length
+    ? options.allowedNamespaces
+    : DEFAULT_ALLOWED_WIKI_NAMESPACES;
+  return new Set(
+    namespaces
+      .filter((value) => Number.isInteger(value))
+      .map((value) => Number(value))
+  );
+}
+
+function decodeTemplateValue(value: string): string {
+  return value
+    .replace(/\[\[(?:File|Image):[^\]]*\]\]/gi, '')
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\{\{([^{}]+)\}\}/g, (_, inner: string) => {
+      const parts = String(inner)
+        .split('|')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      return parts.length > 1 ? parts.slice(1).join(', ') : '';
+    })
+    .replace(/<br\s*\/?>/gi, ', ')
+    .replace(/<\/?[^>]+>/g, '')
+    .replace(/'{2,5}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractInfoboxFacts(raw: string): string {
+  const facts = new Map<string, string[]>();
+  const lines = raw.split(/\r?\n/);
+  let inInfobox = false;
+  let templateDepth = 0;
+
+  for (const line of lines) {
+    if (!inInfobox && /\{\{\s*(?:Infobox|Sim|Simbio|Template:Sim)/i.test(line)) {
+      inInfobox = true;
+    }
+    if (!inInfobox) continue;
+
+    templateDepth += (line.match(/\{\{/g) ?? []).length;
+    templateDepth -= (line.match(/\}\}/g) ?? []).length;
+
+    const match = line.match(/^\s*\|\s*([^=]+?)\s*=\s*(.+?)\s*$/);
+    if (match) {
+      const rawKey = match[1].trim().toLowerCase();
+      const label = INFOBOX_FACT_KEYS.get(rawKey);
+      const value = decodeTemplateValue(match[2]);
+      if (label && value) {
+        const existing = facts.get(label) ?? [];
+        existing.push(value);
+        facts.set(label, existing);
+      }
+    }
+
+    if (templateDepth <= 0 && /\}\}/.test(line)) break;
+  }
+
+  if (facts.size === 0) return '';
+  const rendered = [...facts.entries()]
+    .map(([label, values]) => `${label}: ${[...new Set(values)].join(', ')}`)
+    .join('; ');
+  return rendered ? `Infobox facts: ${rendered}.` : '';
+}
+
+function buildNamespaceTags(page: WikiPageInput): string[] {
+  if (page.ns === 0) return [];
+  const tags = [`namespace_${page.ns}`];
+  if (page.ns === FANON_NAMESPACE_ID || /^fanon:/i.test(page.title)) {
+    tags.push('fanon');
+  }
+  return tags;
+}
+
+export function buildContextDocument(page: WikiPageInput, options: WikiBuildOptions = {}): ContextDocument | null {
+  if (!normalizeAllowedNamespaces(options).has(page.ns)) return null;
 
   const cleanText = cleanWikitext(page.text);
   if (cleanText.length < 50) return null;
@@ -572,7 +694,7 @@ export function buildContextDocument(page: WikiPageInput): ContextDocument | nul
     cleanText,
     categories,
     contextKind: classified.contextKind,
-    contextTags: classified.contextTags,
+    contextTags: [...new Set([...classified.contextTags, ...buildNamespaceTags(page)])].slice(0, 32),
     metadata: page.metadata,
   };
 }
@@ -599,8 +721,8 @@ export function computeWikiChunkContentHash(input: {
   );
 }
 
-export function buildWikiChunksFromPage(page: WikiPageInput): WikiChunk[] {
-  const document = buildContextDocument(page);
+export function buildWikiChunksFromPage(page: WikiPageInput, options: WikiBuildOptions = {}): WikiChunk[] {
+  const document = buildContextDocument(page, options);
   if (!document) return [];
 
   const textChunks = chunkText(document.cleanText);

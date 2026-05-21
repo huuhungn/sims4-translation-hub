@@ -23,6 +23,7 @@ const bodySchema = z.object({
   wikiDumpPath: z.string().trim().optional(),
   wikiSince: z.string().trim().optional(),
   wikiLimit: z.number().int().min(1).max(100_000).optional(),
+  wikiNamespaceScope: z.enum(['main', 'fanon']).default('main'),
   xmlRoot: z.string().trim().optional(),
   stblPath: z.string().trim().optional(),
   batchSize: z.number().int().min(1).max(100).optional(),
@@ -63,6 +64,9 @@ export async function POST(request: Request) {
     if (body.action === 'sync_wiki_full' && body.confirmFullSnapshot !== true) {
       throw new ValidationError('Wiki Full Snapshot requires explicit full-snapshot confirmation.');
     }
+    if (body.action === 'sync_wiki_full' && body.wikiNamespaceScope === 'fanon') {
+      throw new ValidationError('Fanon full sync is not available from routine Knowledge Sync. Use Fanon Delta + Embed for optional Fanon references.');
+    }
     if (body.action === 'sync_wiki_full' && body.wikiLimit && body.wikiLimit > 0) {
       throw new ValidationError('Wiki Full Snapshot cannot run with a row limit. Use an API dry-run/audit for limited crawls, or remove the limit for a complete snapshot.');
     }
@@ -71,6 +75,7 @@ export async function POST(request: Request) {
       wikiDumpPath: body.wikiDumpPath,
       wikiSince: body.wikiSince,
       wikiLimit: body.wikiLimit,
+      wikiNamespaceScope: body.wikiNamespaceScope,
       xmlRoot: body.xmlRoot,
       stblPath: body.stblPath,
       batchSize: body.batchSize,

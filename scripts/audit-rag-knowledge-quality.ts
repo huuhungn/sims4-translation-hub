@@ -61,6 +61,19 @@ function hasLowValueChunkText(value: string): boolean {
     || /\b(?:Category:|File:|Image:)\b/i.test(value);
 }
 
+function getWikiEvidenceLabel(input: {
+  sourceConfidence?: string | null;
+  canonicalSourceLabel?: string | null;
+}): string {
+  if (input.sourceConfidence === 'fanon_reference' || input.canonicalSourceLabel === 'sims_fandom_api_fanon') {
+    return 'reference/fanon';
+  }
+  if (input.sourceConfidence === 'api_current') return 'canonical/main-api';
+  if (input.sourceConfidence === 'dump_fallback') return 'fallback/local-dump';
+  if (input.sourceConfidence === 'api_missing_preserved') return 'stale/api-missing-preserved';
+  return `unknown/${input.sourceConfidence ?? 'unknown'}`;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const rows = await db
@@ -79,6 +92,8 @@ async function main() {
   console.log(`Rows sampled: ${rows.length}`);
   console.log(`Length range: ${options.minLength}-${options.maxLength}`);
   console.log('');
+  const sourceCounters = new Map<string, number>();
+  const issueCounters = new Map<string, number>();
 
   for (const row of rows) {
     console.log(`Translation #${row.id} ${row.instanceId} ${row.dlcTag ?? ''}`.trim());
@@ -96,14 +111,24 @@ async function main() {
         continue;
       }
       for (const match of matches) {
+        const evidenceLabel = match.sourceType === 'wiki'
+          ? getWikiEvidenceLabel({
+              sourceConfidence: match.sourceConfidence,
+              canonicalSourceLabel: match.canonicalSourceLabel,
+            })
+          : 'tuning';
         const flags = [
           match.sourceType === 'wiki' && match.sourceConfidence !== 'api_current' ? `confidence=${match.sourceConfidence ?? 'unknown'}` : '',
           match.sourceType === 'wiki' && !match.sourceUrl ? 'missing_source_url' : '',
           match.sourceType === 'wiki' && match.contextKind === 'unknown' ? 'unknown_context_kind' : '',
           hasLowValueChunkText(match.summary) ? 'low_value_chunk_text' : '',
         ].filter(Boolean);
+        sourceCounters.set(evidenceLabel, (sourceCounters.get(evidenceLabel) ?? 0) + 1);
+        for (const flag of flags) {
+          issueCounters.set(flag, (issueCounters.get(flag) ?? 0) + 1);
+        }
         const type = match.sourceType === 'wiki'
-          ? `wiki:${match.contextKind ?? 'unknown'}:${match.sourceConfidence ?? 'unknown'}`
+          ? `wiki:${match.contextKind ?? 'unknown'}:${evidenceLabel}:${match.sourceConfidence ?? 'unknown'}`
           : `tuning:${match.tuningType ?? 'unknown'}`;
         console.log(
           `  - ${type} | ${match.title} | score ${(1 - match.distance).toFixed(3)}${flags.length ? ` | flags ${flags.join(',')}` : ''}`
@@ -113,6 +138,18 @@ async function main() {
       console.log(`  Audit failed: ${error instanceof Error ? error.message : String(error)}`);
     }
     console.log('');
+  }
+  console.log('=== Source utilization summary ===');
+  for (const [label, count] of [...sourceCounters.entries()].sort((a, b) => b[1] - a[1])) {
+    console.log(`  ${label}: ${count}`);
+  }
+  console.log('=== Top issues ===');
+  if (issueCounters.size === 0) {
+    console.log('  none');
+  } else {
+    for (const [label, count] of [...issueCounters.entries()].sort((a, b) => b[1] - a[1])) {
+      console.log(`  ${label}: ${count}`);
+    }
   }
 }
 

@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw, Eye, Database, Play, ExternalLink, Loader2, XCircle, BookOpen, Ban, Trash2, Clipboard, X, Search } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
-import { DEFAULT_EVALUATION_PROMPT, DEFAULT_FALLBACK_PROMPT, PROMPT_RECOMMENDED_VERSION } from '@/lib/prompt-defaults';
+import {
+  DEFAULT_EVALUATION_PROMPT,
+  DEFAULT_FALLBACK_PROMPT,
+  PROMPT_RECOMMENDED_VERSION,
+  upgradeFallbackPromptToRecommendedV41,
+} from '@/lib/prompt-defaults';
 import { buildPromptQualityDiagnostics, type PromptDiffPreview } from '@/lib/prompt-diagnostics';
 
 type PromptTemplate = {
@@ -145,6 +150,8 @@ type DictionaryMissingDiagnostics = {
   staleVersionSources: number;
   skippedRunSources: number;
   queuedOrRunning: boolean;
+  queueHasActiveWork?: boolean;
+  staleQueuedRunRecord?: boolean;
   currentRunStatus: string | null;
   currentRunId: string | null;
   samples?: DictionaryMissingDiagnosticsSamples;
@@ -513,6 +520,7 @@ type RagHealthReport = {
 export default function PromptsPage() {
   const [activeField, setActiveField] = useState<'evaluation' | 'fallback'>('fallback');
   const [prompts, setPrompts] = useState<PromptTemplate[]>([]);
+  const [promptConfigLoaded, setPromptConfigLoaded] = useState(false);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [evalPrompt, setEvalPrompt] = useState('');
@@ -557,6 +565,7 @@ export default function PromptsPage() {
     '{approvedMemory}',
     '{crossLocaleExactReferences}',
     '{dictionaryContext}',
+    '{qualityHintsText}',
     '{candidateMemory}',
     '{pronounContext}',
     '{context}',
@@ -591,6 +600,7 @@ export default function PromptsPage() {
 
         setPrompts(loadedPrompts);
         setAvailableModels(loadedModels);
+        setPromptConfigLoaded(true);
 
         if (loadedPrompts.length > 0) {
           selectModel(loadedPrompts[0]);
@@ -606,6 +616,7 @@ export default function PromptsPage() {
         setSelectedModel('gemma4:latest');
         setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
         setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+        setPromptConfigLoaded(true);
       });
   }, []);
 
@@ -801,13 +812,15 @@ export default function PromptsPage() {
 
     setSaving(true);
     try {
+      const evaluationPromptToSave = evalPrompt.trim().length > 0 ? evalPrompt : DEFAULT_EVALUATION_PROMPT;
+      const fallbackPromptToSave = upgradeFallbackPromptToRecommendedV41(fallbackPrompt);
       const res = await fetch('/api/prompts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           modelName: selectedModel,
-          evaluationPrompt: DEFAULT_EVALUATION_PROMPT,
-          fallbackPrompt: DEFAULT_FALLBACK_PROMPT,
+          evaluationPrompt: evaluationPromptToSave,
+          fallbackPrompt: fallbackPromptToSave,
         }),
       });
       const data = await res.json();
@@ -816,13 +829,13 @@ export default function PromptsPage() {
         return;
       }
 
-      setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
-      setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+      setEvalPrompt(evaluationPromptToSave);
+      setFallbackPrompt(fallbackPromptToSave);
       await refreshPrompts();
       await loadRagHealth({ silent: true });
       setMessage({
         type: 'success',
-        text: `Applied Recommended ${PROMPT_RECOMMENDED_VERSION}. Existing scores may now be stale; re-run Evaluate before trusting Recommended or auto-approve.`,
+        text: `Applied fallback Recommended ${PROMPT_RECOMMENDED_VERSION} while preserving this model's evaluation prompt. Existing scores may now be stale; re-run Evaluate before trusting Recommended or auto-approve.`,
       });
     } catch {
       setMessage({ type: 'error', text: `Failed to apply Recommended ${PROMPT_RECOMMENDED_VERSION}.` });
@@ -1602,9 +1615,23 @@ export default function PromptsPage() {
   const dictionaryQuarantinedSources = dictionaryEffectiveProgress?.quarantinedSources ?? quarantinedDictionaryFailures;
   const dictionaryLowInformationSources = dictionaryEffectiveProgress?.lowInformationSources ?? 0;
   const dictionaryMissingDiagnostics = dictionaryIndex?.missingDiagnostics ?? null;
+  const currentDictionaryRunStatus = currentDictionaryRun?.status ?? null;
+  const currentDictionaryRunLooksActive = Boolean(
+    currentDictionaryRunStatus &&
+      ['queued', 'running', 'stopping'].includes(currentDictionaryRunStatus) &&
+      (dictionaryMissingDiagnostics?.queueHasActiveWork ?? hasDictionaryIndexWork)
+  );
+  const hasStaleQueuedDictionaryRunRecord = Boolean(
+    dictionaryMissingDiagnostics?.staleQueuedRunRecord ??
+      (currentDictionaryRunStatus &&
+        ['queued', 'running', 'stopping'].includes(currentDictionaryRunStatus) &&
+        !hasDictionaryIndexWork)
+  );
   const dictionaryMissingActionHint = dictionaryMissingDiagnostics
-    ? dictionaryMissingDiagnostics.queuedOrRunning
+    ? dictionaryMissingDiagnostics.queuedOrRunning && currentDictionaryRunLooksActive
       ? 'Next step: wait for the active dictionary vector run to finish before starting another reindex.'
+      : dictionaryMissingDiagnostics.queuedOrRunning && hasStaleQueuedDictionaryRunRecord
+        ? 'No active reindex job was detected. Refresh status; if this stale queued record remains, reconcile or start a new reindex when ready.'
       : dictionaryMissingDiagnostics.pendingIndexableSources > 0
         ? 'Next step: run or resume dictionary reindex when Ollama embeddings are available.'
         : dictionaryMissingDiagnostics.retryableFailureSources > 0 || dictionaryMissingDiagnostics.quarantinedSources > 0
@@ -1665,13 +1692,20 @@ export default function PromptsPage() {
     latestDictionaryJob?.status === 'failed' ||
     latestDictionaryProgress?.stoppedEarly
   );
-  const promptDiagnostics = buildPromptQualityDiagnostics({
-    evaluationPrompt: evalPrompt,
-    fallbackPrompt,
-  });
-  const promptHealthPass =
-    promptDiagnostics.evaluation.missingCount === 0 &&
-    promptDiagnostics.fallback.missingCount === 0;
+  const promptDiagnostics = promptConfigLoaded
+    ? buildPromptQualityDiagnostics({
+        evaluationPrompt: evalPrompt,
+        fallbackPrompt,
+      })
+    : null;
+  const promptHealthPass = Boolean(
+    promptDiagnostics &&
+      promptDiagnostics.evaluation.missingCount === 0 &&
+      promptDiagnostics.fallback.missingCount === 0
+  );
+  const promptIsCustomSafe = Boolean(
+    promptHealthPass && promptDiagnostics?.recommendedDiff.differsFromRecommended
+  );
   const describeDictionaryFailure = (errorCode: string): string => {
     if (errorCode === 'embedding_non_finite') {
       return 'Ollama/model returned NaN after all fallback inputs; the source is quarantined and no vector is written.';
@@ -1878,7 +1912,7 @@ export default function PromptsPage() {
           Prompt Variables Reference
           <span className="text-xs font-semibold text-badge-blue-foreground/70">Open when editing prompt context tokens</span>
         </summary>
-        <p className="mt-3 pl-8 text-badge-blue-foreground/90 opacity-90">Recommended {PROMPT_RECOMMENDED_VERSION} separates trust levels: <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{approvedMemory}"}</code> is high-confidence approved Vietnamese memory, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{crossLocaleExactReferences}"}</code> is same-instance reference-only tone/context from other locales, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{dictionaryContext}"}</code> is semantic Dictionary Explorer context, and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{candidateMemory}"}</code> is unapproved upload/history context. Legacy <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{context}"}</code> and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{contextText}"}</code> still work.</p>
+        <p className="mt-3 pl-8 text-badge-blue-foreground/90 opacity-90">Recommended {PROMPT_RECOMMENDED_VERSION} separates trust levels: <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{approvedMemory}"}</code> is high-confidence approved Vietnamese memory, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{crossLocaleExactReferences}"}</code> is same-instance reference-only tone/context from other locales, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{dictionaryContext}"}</code> is semantic Dictionary Explorer context, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{qualityHintsText}"}</code> carries evaluator/review hints into AI Translate, and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{candidateMemory}"}</code> is unapproved upload/history context. Legacy <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{context}"}</code> and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{contextText}"}</code> still work.</p>
       </details>
 
       <div className="bg-card p-8 rounded-3xl border border-border shadow-sm space-y-8">
@@ -1974,7 +2008,7 @@ export default function PromptsPage() {
             onClick={() => void applyRecommendedPromptVersion()}
             disabled={saving || !selectedModel}
             className={actionButtonClass('emerald')}
-            title={`Save Recommended ${PROMPT_RECOMMENDED_VERSION} to the selected model without overwriting other models.`}
+            title={`Save fallback Recommended ${PROMPT_RECOMMENDED_VERSION} to the selected model while preserving its evaluation prompt.`}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Apply Recommended {PROMPT_RECOMMENDED_VERSION}
@@ -2630,7 +2664,11 @@ export default function PromptsPage() {
                     Durable Reindex Run
                   </div>
                   <div className="mt-1 text-sm font-black text-foreground">
-                    {currentDictionaryRun ? 'Current run' : 'Latest run'}: {displayDictionaryRun.status.toUpperCase()}
+                    {hasStaleQueuedDictionaryRunRecord
+                      ? 'Stale queued record'
+                      : currentDictionaryRun
+                        ? 'Current run'
+                        : 'Latest run'}: {displayDictionaryRun.status.toUpperCase()}
                   </div>
                 </div>
                 <span className="font-mono text-xs font-semibold text-muted-foreground">{displayDictionaryRun.runId}</span>
@@ -2833,9 +2871,10 @@ export default function PromptsPage() {
                     ['Quarantined', dictionaryMissingDiagnostics.quarantinedSources],
                     ['Retryable failures', dictionaryMissingDiagnostics.retryableFailureSources],
                     ['Stale version', dictionaryMissingDiagnostics.staleVersionSources],
-                    ['Skipped by run', dictionaryMissingDiagnostics.skippedRunSources],
-                    ['Run active', dictionaryMissingDiagnostics.queuedOrRunning ? 1 : 0],
+                    ['Index-bypass skipped', dictionaryMissingDiagnostics.skippedRunSources],
+                    ['Run active', currentDictionaryRunLooksActive ? 1 : 0],
                     ['Current run', dictionaryMissingDiagnostics.currentRunStatus ? 1 : 0],
+                    ['Stale queued record', hasStaleQueuedDictionaryRunRecord ? 1 : 0],
                   ].map(([label, value]) => (
                     <div key={String(label)} className="rounded-lg border border-amber-200 bg-background/70 px-3 py-2">
                       <div className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-700">{label}</div>
@@ -2861,106 +2900,135 @@ export default function PromptsPage() {
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Prompt Quality Diagnostics</div>
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Prompt Health</div>
               <h2 className="mt-1 text-lg font-black text-foreground">
-                Recommended {promptDiagnostics.recommendedVersion} safety checklist
+                {promptConfigLoaded && promptDiagnostics
+                  ? `Recommended ${promptDiagnostics.recommendedVersion} safety checklist`
+                  : 'Checking prompt health...'}
               </h2>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
-                These checks warn about missing evaluator safety concepts or fallback placeholders. They do not block saving; prompt changes remain explicit.
+                These checks verify evaluator safety concepts and fallback context inputs. Custom prompts can be safe even when they differ from the recommended text.
               </p>
             </div>
             <span className={cn(
               'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em]',
-              promptHealthPass
+              !promptConfigLoaded
+                ? 'border-blue-200 bg-blue-50 text-blue-700'
+                : promptHealthPass
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                 : 'border-amber-200 bg-amber-50 text-amber-800'
             )}>
-              {promptHealthPass ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-              {promptHealthPass ? 'Prompt health pass' : 'Prompt warning'}
+              {!promptConfigLoaded ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : promptHealthPass ? (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5" />
+              )}
+              {!promptConfigLoaded
+                ? 'Checking'
+                : promptIsCustomSafe
+                  ? 'Custom, safe'
+                  : promptHealthPass
+                    ? 'Prompt health pass'
+                    : 'Prompt warning'}
             </span>
           </div>
 
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
-            <div className="rounded-xl border border-border bg-muted/25 p-3">
-              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Evaluation Safety Concepts</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {promptDiagnostics.evaluation.requiredConcepts.map((item) => (
-                  <span
-                    key={item.key}
-                    title={item.detail}
-                    className={cn(
-                      'rounded-full border px-2.5 py-1 text-[11px] font-black',
-                      item.ok
-                        ? 'border-emerald-200 bg-background text-emerald-700'
-                        : 'border-amber-200 bg-amber-50 text-amber-800'
-                    )}
-                  >
-                    {item.ok ? 'OK' : 'Missing'} | {item.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-xl border border-border bg-muted/25 p-3">
-              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Fallback Required Placeholders</div>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {promptDiagnostics.fallback.requiredPlaceholders.map((item) => (
-                  <span
-                    key={item.key}
-                    title={item.detail}
-                    className={cn(
-                      'rounded-full border px-2.5 py-1 font-mono text-[11px] font-black',
-                      item.ok
-                        ? 'border-emerald-200 bg-background text-emerald-700'
-                        : 'border-amber-200 bg-amber-50 text-amber-800'
-                    )}
-                  >
-                    {item.ok ? 'OK' : 'Missing'} {item.label}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-xl border border-border bg-muted/25 p-3">
-              <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Active Prompt Fingerprint</div>
-              <div className="mt-2 space-y-1 text-xs font-semibold leading-5 text-muted-foreground">
-                <div>
-                  Version:{' '}
-                  <span className="font-mono font-black text-foreground">
-                    {scoreFreshness?.evaluationVersion ?? 'Run Preflight'}
-                  </span>
-                </div>
-                <div>
-                  Hash:{' '}
-                  <span className="font-mono font-black text-foreground">
-                    {scoreFreshness?.promptHash ? scoreFreshness.promptHash.slice(0, 12) : 'Run Preflight'}
-                  </span>
-                </div>
-                <div>
-                  Score freshness:{' '}
-                  <span className={cn('font-black', staleScoreCount > 0 ? 'text-amber-700' : 'text-emerald-700')}>
-                    {scoreFreshnessDetail}
-                  </span>
+          {promptConfigLoaded && promptDiagnostics ? (
+            <div className="mt-4 grid gap-3 lg:grid-cols-3">
+              <div className="rounded-xl border border-border bg-muted/25 p-3">
+                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Evaluation Safety Concepts</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {promptDiagnostics.evaluation.requiredConcepts.map((item) => (
+                    <span
+                      key={item.key}
+                      title={item.detail}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[11px] font-black',
+                        item.ok
+                          ? 'border-emerald-200 bg-background text-emerald-700'
+                          : 'border-amber-200 bg-amber-50 text-amber-800'
+                      )}
+                    >
+                      {item.ok ? 'OK' : 'Missing'} | {item.label}
+                    </span>
+                  ))}
                 </div>
               </div>
+              <div className="rounded-xl border border-border bg-muted/25 p-3">
+                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Fallback Inputs</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {promptDiagnostics.fallback.requiredPlaceholders.map((item) => (
+                    <span
+                      key={item.key}
+                      title={item.detail}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 font-mono text-[11px] font-black',
+                        item.ok
+                          ? 'border-emerald-200 bg-background text-emerald-700'
+                          : 'border-amber-200 bg-amber-50 text-amber-800'
+                      )}
+                    >
+                      {item.ok ? 'OK' : 'Missing'} {item.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/25 p-3">
+                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Active Prompt Fingerprint</div>
+                <div className="mt-2 space-y-1 text-xs font-semibold leading-5 text-muted-foreground">
+                  <div>
+                    Version:{' '}
+                    <span className="font-mono font-black text-foreground">
+                      {scoreFreshness?.evaluationVersion ?? 'Run Preflight'}
+                    </span>
+                  </div>
+                  <div>
+                    Hash:{' '}
+                    <span className="font-mono font-black text-foreground">
+                      {scoreFreshness?.promptHash ? scoreFreshness.promptHash.slice(0, 12) : 'Run Preflight'}
+                    </span>
+                  </div>
+                  <div>
+                    Score freshness:{' '}
+                    <span className={cn('font-black', staleScoreCount > 0 ? 'text-amber-700' : 'text-emerald-700')}>
+                      {scoreFreshnessDetail}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
+              Checking prompt health. Missing-concept warnings are hidden until the active prompt configuration finishes loading.
+            </div>
+          )}
 
-          {promptDiagnostics.warnings.length > 0 ? (
+          {promptDiagnostics?.warnings.length ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
               {promptDiagnostics.warnings.slice(0, 4).map((warning) => (
                 <div key={warning}>{warning}</div>
               ))}
             </div>
           ) : null}
-
-          <details className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3">
-            <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-              Recommended prompt diff preview
-            </summary>
-            <div className="mt-3 grid gap-3 lg:grid-cols-2">
-              <PromptDiffCard label="Evaluation Prompt" diff={promptDiagnostics.recommendedDiff.evaluation} />
-              <PromptDiffCard label="Generative Fallback Prompt" diff={promptDiagnostics.recommendedDiff.fallback} />
+          {promptIsCustomSafe ? (
+            <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold leading-5 text-emerald-800">
+              This model uses a custom prompt, but all required safety concepts and fallback inputs are present.
             </div>
-          </details>
+          ) : null}
+
+          {promptDiagnostics ? (
+            <details className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3">
+              <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+                Recommended prompt diff preview
+              </summary>
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                <PromptDiffCard label="Evaluation Prompt" diff={promptDiagnostics.recommendedDiff.evaluation} />
+                <PromptDiffCard label="Generative Fallback Prompt" diff={promptDiagnostics.recommendedDiff.fallback} />
+              </div>
+            </details>
+          ) : null}
         </section>
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">

@@ -51,9 +51,13 @@ export async function GET() {
       getDictionaryReferenceIndexOperationalStatus(),
     ]);
 
+    const dictionaryQueueHealth = queueStatus.queueHealth as typeof queueStatus.queueHealth & { delayed?: number };
+    const queueHasActiveWork =
+      dictionaryQueueHealth.active + dictionaryQueueHealth.waiting + (dictionaryQueueHealth.delayed ?? 0) > 0;
     const missingDiagnostics = buildDictionaryReferenceMissingDiagnostics({
       status,
       operationalStatus,
+      queueHasActiveWork,
     });
     missingDiagnostics.samples = await getDictionaryReferenceMissingDiagnosticsSamples(5);
 

@@ -28,12 +28,16 @@ dotenv.config();
 dotenv.config({ path: '.env.local', override: true });
 
 type ApiMode = 'delta' | 'full';
+type WikiNamespaceScope = 'main' | 'fanon';
 
 interface SyncOptions {
   mode: ApiMode;
   since: string;
   limit: number;
   dryRun: boolean;
+  namespaceScope: WikiNamespaceScope;
+  namespaceId: number;
+  sourceLabel: string;
 }
 
 export interface MediaWikiSiteInfo {
@@ -88,6 +92,10 @@ interface RevisionRange {
 const USER_AGENT = 'sims4-translation-hub/0.3.0 (local knowledge sync)';
 const DEFAULT_THROTTLE_MS = 250;
 const PROGRESS_LOG_INTERVAL_MS = 5_000;
+const MAIN_NAMESPACE_ID = 0;
+const FANON_NAMESPACE_ID = 112;
+const DEFAULT_MAIN_SOURCE_LABEL = 'sims_fandom_api';
+const DEFAULT_FANON_SOURCE_LABEL = 'sims_fandom_api_fanon';
 
 function getArg(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -97,6 +105,23 @@ function getArg(args: string[], flag: string): string | undefined {
 function parseMode(value: string | undefined): ApiMode {
   if (value === 'full') return 'full';
   return 'delta';
+}
+
+function parseNamespaceScope(value: string | undefined): WikiNamespaceScope {
+  return value === 'fanon' ? 'fanon' : 'main';
+}
+
+function getDefaultNamespaceForScope(scope: WikiNamespaceScope): number {
+  return scope === 'fanon' ? FANON_NAMESPACE_ID : MAIN_NAMESPACE_ID;
+}
+
+function getDefaultSourceLabelForScope(scope: WikiNamespaceScope): string {
+  return scope === 'fanon' ? DEFAULT_FANON_SOURCE_LABEL : DEFAULT_MAIN_SOURCE_LABEL;
+}
+
+function normalizeNamespaceId(value: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isInteger(parsed) ? parsed : fallback;
 }
 
 function delay(ms: number): Promise<void> {
@@ -157,10 +182,11 @@ export function parseSiteInfoResponse(payload: unknown): MediaWikiSiteInfo {
   };
 }
 
-export function parseRecentChangesResponse(payload: unknown): {
+export function parseRecentChangesResponse(payload: unknown, options: { allowedNamespace?: number } = {}): {
   pages: RecentChangePageRef[];
   continuation: Record<string, string> | null;
 } {
+  const allowedNamespace = options.allowedNamespace ?? MAIN_NAMESPACE_ID;
   const root = asObject(payload);
   const query = asObject(root?.query);
   const recentChanges = asArray(query?.recentchanges);
@@ -172,7 +198,7 @@ export function parseRecentChangesResponse(payload: unknown): {
 
     const ns = asNumber(change.ns);
     const title = asString(change.title);
-    if (ns !== 0 || !title) continue;
+    if (ns !== allowedNamespace || !title) continue;
 
     const pageId = asNumber(change.pageid);
     const revisionId = asNumber(change.revid);
@@ -201,10 +227,11 @@ function revisionText(revision: Record<string, unknown> | null): string | null {
   return asString(mainSlot?.content) ?? asString(mainSlot?.['*']);
 }
 
-export function parsePagesFromRevisionsResponse(payload: unknown): {
+export function parsePagesFromRevisionsResponse(payload: unknown, options: { allowedNamespace?: number } = {}): {
   pages: WikiPageInput[];
   continuation: Record<string, string> | null;
 } {
+  const allowedNamespace = options.allowedNamespace ?? MAIN_NAMESPACE_ID;
   const root = asObject(payload);
   const query = asObject(root?.query);
   const rawPages = asArray(query?.pages);
@@ -218,7 +245,7 @@ export function parsePagesFromRevisionsResponse(payload: unknown): {
 
     const ns = asNumber(page.ns);
     const title = asString(page.title);
-    if (ns !== 0 || !title) continue;
+    if (ns !== allowedNamespace || !title) continue;
 
     const revisions = asArray(page.revisions);
     const revision = asObject(revisions[0]);
@@ -311,7 +338,7 @@ async function listRecentChangedPages(options: SyncOptions): Promise<RecentChang
   let params: QueryParams = {
     action: 'query',
     list: 'recentchanges',
-    rcnamespace: 0,
+    rcnamespace: options.namespaceId,
     rctype: 'edit|new',
     rcshow: '!bot',
     rcprop: 'title|ids|timestamp|flags',
@@ -321,7 +348,7 @@ async function listRecentChangedPages(options: SyncOptions): Promise<RecentChang
 
   for (;;) {
     const payload = await fetchMediaWikiJson(params, { throttleMs: DEFAULT_THROTTLE_MS });
-    const parsed = parseRecentChangesResponse(payload);
+    const parsed = parseRecentChangesResponse(payload, { allowedNamespace: options.namespaceId });
 
     for (const page of parsed.pages) {
       const key = page.pageId ? `id:${page.pageId}` : `title:${page.title}`;
@@ -358,7 +385,7 @@ function chunkArray<T>(values: T[], size: number): T[][] {
   return chunks;
 }
 
-async function fetchPagesByRefs(refs: RecentChangePageRef[]): Promise<WikiPageInput[]> {
+async function fetchPagesByRefs(refs: RecentChangePageRef[], options: SyncOptions): Promise<WikiPageInput[]> {
   const byId = refs.filter((ref) => ref.pageId).map((ref) => String(ref.pageId));
   const byTitle = refs.filter((ref) => !ref.pageId).map((ref) => ref.title);
   const pages: WikiPageInput[] = [];
@@ -382,7 +409,7 @@ async function fetchPagesByRefs(refs: RecentChangePageRef[]): Promise<WikiPageIn
       },
       { throttleMs: DEFAULT_THROTTLE_MS }
     );
-    pages.push(...parsePagesFromRevisionsResponse(payload).pages);
+    pages.push(...parsePagesFromRevisionsResponse(payload, { allowedNamespace: options.namespaceId }).pages);
     logRevisionProgress();
   }
 
@@ -397,7 +424,7 @@ async function fetchPagesByRefs(refs: RecentChangePageRef[]): Promise<WikiPageIn
       },
       { throttleMs: DEFAULT_THROTTLE_MS }
     );
-    pages.push(...parsePagesFromRevisionsResponse(payload).pages);
+    pages.push(...parsePagesFromRevisionsResponse(payload, { allowedNamespace: options.namespaceId }).pages);
     logRevisionProgress();
   }
 
@@ -412,7 +439,7 @@ async function fetchFullPages(options: SyncOptions): Promise<FullPageResult> {
   let params: QueryParams = {
     action: 'query',
     generator: 'allpages',
-    gapnamespace: 0,
+    gapnamespace: options.namespaceId,
     gapfilterredir: 'nonredirects',
     gaplimit: 50,
     prop: 'revisions',
@@ -422,7 +449,7 @@ async function fetchFullPages(options: SyncOptions): Promise<FullPageResult> {
 
   for (;;) {
     const payload = await fetchMediaWikiJson(params, { throttleMs: DEFAULT_THROTTLE_MS });
-    const parsed = parsePagesFromRevisionsResponse(payload);
+    const parsed = parsePagesFromRevisionsResponse(payload, { allowedNamespace: options.namespaceId });
     pages.push(...parsed.pages);
 
     if (Date.now() - lastProgressLogAt >= PROGRESS_LOG_INTERVAL_MS) {
@@ -446,7 +473,7 @@ async function fetchFullPages(options: SyncOptions): Promise<FullPageResult> {
   };
 }
 
-async function getDefaultDeltaSince(): Promise<string> {
+async function getDefaultDeltaSince(sourceLabel = DEFAULT_MAIN_SOURCE_LABEL): Promise<string> {
   try {
     const { db } = await import('../../db');
     const { sourceImportRuns } = await import('../../db/schema');
@@ -458,7 +485,9 @@ async function getDefaultDeltaSince(): Promise<string> {
         updatedAt: sourceImportRuns.updatedAt,
       })
       .from(sourceImportRuns)
-      .where(sql`${sourceImportRuns.sourceKind} = 'knowledge' and ${sourceImportRuns.scopeKey} = 'knowledge:wiki'`)
+      .where(sql`${sourceImportRuns.sourceKind} = 'knowledge'
+        and ${sourceImportRuns.scopeKey} = 'knowledge:wiki'
+        and ${sourceImportRuns.summary}->>'sourceLabel' = ${sourceLabel}`)
       .orderBy(sql`${sourceImportRuns.updatedAt} desc`)
       .limit(20);
 
@@ -478,8 +507,8 @@ async function getDefaultDeltaSince(): Promise<string> {
   return DEFAULT_WIKI_DELTA_SINCE;
 }
 
-function chunksFromPages(pages: WikiPageInput[]): WikiChunk[] {
-  return pages.flatMap((page) => buildWikiChunksFromPage(page));
+function chunksFromPages(pages: WikiPageInput[], options: SyncOptions): WikiChunk[] {
+  return pages.flatMap((page) => buildWikiChunksFromPage(page, { allowedNamespaces: [options.namespaceId] }));
 }
 
 function getRevisionRange(pages: WikiPageInput[]): RevisionRange {
@@ -596,6 +625,9 @@ function getCoverageAudit(input: {
 }
 
 async function runSync(options: SyncOptions) {
+  if (options.namespaceScope === 'fanon' && options.mode === 'full' && !options.dryRun) {
+    throw new Error('Fanon full sync is advanced/audit-only in this pass. Use Fanon delta, or run a dry-run preview first.');
+  }
   if (options.mode === 'full' && options.limit > 0 && !options.dryRun) {
     throw new Error('Wiki Full Snapshot with --limit is audit/dry-run only; remove --limit before mutating rows.');
   }
@@ -603,6 +635,8 @@ async function runSync(options: SyncOptions) {
   console.log('=== Sims Fandom Wiki API Sync ===');
   console.log(`  API: ${SIMS_FANDOM_API_URL}`);
   console.log(`  Mode: ${options.mode}`);
+  console.log(`  Namespace scope: ${options.namespaceScope} (ns ${options.namespaceId})`);
+  console.log(`  Source label: ${options.sourceLabel}`);
   if (options.mode === 'delta') console.log(`  Since: ${options.since}`);
   console.log(`  Limit: ${options.limit || 'unlimited'}`);
   console.log(`  Dry run: ${options.dryRun}`);
@@ -633,16 +667,16 @@ async function runSync(options: SyncOptions) {
     limitApplied = refsResult.limitApplied;
     console.log(`  Found ${refs.length} changed page reference(s).`);
     console.log('Fetching latest page revisions...');
-    pages = await fetchPagesByRefs(refs);
+    pages = await fetchPagesByRefs(refs, options);
   } else {
-    console.log('Fetching all main-namespace pages...');
+    console.log(`Fetching all ${options.namespaceScope}-namespace pages...`);
     const fullResult = await fetchFullPages(options);
     pages = fullResult.pages;
     continuationExhausted = fullResult.continuationExhausted;
     limitApplied = fullResult.limitApplied;
   }
 
-  const chunks = chunksFromPages(pages);
+  const chunks = chunksFromPages(pages, options);
   const revisionRange = getRevisionRange(pages);
   const contextKindCounts = countChunksByContextKind(chunks);
   const coverageAudit = getCoverageAudit({
@@ -663,6 +697,9 @@ async function runSync(options: SyncOptions) {
   const auditSummary = {
     apiUrl: SIMS_FANDOM_API_URL,
     apiMode: options.mode,
+    namespaceScope: options.namespaceScope,
+    namespaceId: options.namespaceId,
+    sourceLabel: options.sourceLabel,
     since: options.mode === 'delta' ? options.since : undefined,
     siteInfo,
     pageCount: pages.length,
@@ -695,7 +732,7 @@ async function runSync(options: SyncOptions) {
   } else {
     const result = await upsertWikiChunks(chunks, {
       mode: options.mode === 'full' ? 'full_snapshot' : 'delta_merge',
-      sourceLabel: 'sims_fandom_api',
+      sourceLabel: options.sourceLabel,
       allowMarkMissing: coverageAudit.allowMarkMissing,
       missingSafetyReason: coverageAudit.allowMarkMissing ? null : coverageAudit.coverageWarnings.join(' '),
       summary: auditSummary,
@@ -716,13 +753,22 @@ async function runSync(options: SyncOptions) {
 export async function main() {
   const args = process.argv.slice(2);
   const mode = parseMode(getArg(args, '--mode'));
+  const namespaceScope = parseNamespaceScope(getArg(args, '--scope'));
+  const namespaceId = normalizeNamespaceId(
+    getArg(args, '--namespace'),
+    getDefaultNamespaceForScope(namespaceScope)
+  );
   const sinceArg = getArg(args, '--since');
-  const since = mode === 'delta' ? sinceArg || (await getDefaultDeltaSince()) : '';
+  const sourceLabel = getArg(args, '--source-label') || getDefaultSourceLabelForScope(namespaceScope);
+  const since = mode === 'delta' ? sinceArg || (await getDefaultDeltaSince(sourceLabel)) : '';
   const options: SyncOptions = {
     mode,
     since,
     limit: Number.parseInt(getArg(args, '--limit') || '0', 10) || 0,
     dryRun: args.includes('--dry-run'),
+    namespaceScope,
+    namespaceId,
+    sourceLabel,
   };
 
   await runSync(options);

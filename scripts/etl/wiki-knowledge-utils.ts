@@ -37,6 +37,7 @@ export type WikiCoverageState = 'observed' | 'absent_in_complete_source' | 'inco
 export type WikiSourceMode = 'dump' | 'api_full' | 'api_delta' | 'unknown';
 export type WikiSourceConfidence =
   | 'api_current'
+  | 'fanon_reference'
   | 'dump_fallback'
   | 'api_missing_preserved'
   | 'unknown';
@@ -86,6 +87,7 @@ export {
   cleanWikitext,
   computeContentHash,
   computeWikiChunkContentHash,
+  extractInfoboxFacts,
   extractCategories,
   normalizeWikiTitleForKey,
   scoreSims4Relevance,
@@ -170,7 +172,7 @@ export function getWikiSourceMode(input: {
   summary?: Record<string, unknown>;
 }): WikiSourceMode {
   if (input.sourceLabel === 'local_xml_dump') return 'dump';
-  if (input.sourceLabel === 'sims_fandom_api') {
+  if (isSimsFandomApiSource(input.sourceLabel)) {
     const apiMode = typeof input.summary?.apiMode === 'string' ? input.summary.apiMode : null;
     if (apiMode === 'full' || input.importMode === 'full_snapshot') return 'api_full';
     return 'api_delta';
@@ -204,6 +206,7 @@ export function getWikiSourceConfidence(input: {
   observations: WikiSourceObservationSnapshot[];
 }): WikiSourceConfidence {
   if (!input.canonical) return 'unknown';
+  if (input.canonical.sourceLabel === 'sims_fandom_api_fanon') return 'fanon_reference';
   if (input.canonical.sourceLabel === 'sims_fandom_api') return 'api_current';
 
   const apiObservation = input.observations.find(
@@ -951,8 +954,13 @@ function normalizeDateForJson(value: Date | string | null | undefined): string |
 
 function sourcePrecedence(sourceLabel: string): number {
   if (sourceLabel === 'sims_fandom_api') return 2;
+  if (sourceLabel === 'sims_fandom_api_fanon') return 1.5;
   if (sourceLabel === 'local_xml_dump') return 1;
   return 0;
+}
+
+function isSimsFandomApiSource(sourceLabel: string): boolean {
+  return sourceLabel === 'sims_fandom_api' || sourceLabel === 'sims_fandom_api_fanon';
 }
 
 function inferTotalChunks(observation: WikiSourceObservationSnapshot): number {

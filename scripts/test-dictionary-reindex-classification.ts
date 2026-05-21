@@ -185,13 +185,108 @@ async function main() {
   assert.equal(diagnostics.quarantinedSources, 1);
   assert.equal(diagnostics.staleVersionSources, 2);
   assert.equal(diagnostics.queuedOrRunning, false);
+  assert.equal(diagnostics.queueHasActiveWork, false);
+  assert.equal(diagnostics.staleQueuedRunRecord, false);
   assert.deepEqual(diagnostics.samples.pendingIndexable, []);
+
+  const staleQueuedRunDiagnostics = buildDictionaryReferenceMissingDiagnostics({
+    status: {
+      ...diagnostics,
+      totalDictionaryRows: 12,
+      dictionaryRows: 10,
+      embeddingRows: 7,
+      indexedSources: 7,
+      coveragePercent: 70,
+      embeddingModel: 'test-model',
+      vectorLocales: ['English'],
+      isAllLocaleVectorIndex: false,
+      isVectorReady: false,
+      byLocale: [],
+      byPack: [],
+      embeddingInputVersion: DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+      currentIndexedSources: 7,
+      staleSources: 2,
+      byVersion: [],
+      sanitizerSummary: {
+        currentVersion: DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+        currentIndexedSources: 7,
+        currentEmbeddingRows: 7,
+        staleSources: 2,
+        staleEmbeddingRows: 2,
+        legacyEmbeddingRows: 0,
+        currentCoveragePercent: 70,
+      },
+    },
+    operationalStatus: {
+      latestRun: null,
+      currentRun: {
+        runId: 'manual-stale',
+        status: 'queued',
+        mode: 'new',
+        localeScope: 'English',
+        packScope: null,
+        cursor: null,
+        currentSourceId: null,
+        batchSize: 25,
+        totalSources: 10,
+        fetched: 0,
+        processed: 0,
+        indexed: 0,
+        skipped: 0,
+        removed: 0,
+        failed: 0,
+        progressPercent: 0,
+        lastError: null,
+        stoppedReason: null,
+        startedAt: null,
+        completedAt: null,
+        createdAt: new Date(0).toISOString(),
+        updatedAt: new Date(0).toISOString(),
+      },
+      resumableRun: null,
+      recentRuns: [],
+      failureSummary: {
+        totalFailures: 0,
+        retryableFailures: 0,
+        quarantinedFailures: 0,
+        recentFailures: [],
+        byErrorCode: [],
+      },
+      effectiveProgress: {
+        totalIndexableSources: 10,
+        indexedSources: 7,
+        quarantinedSources: 1,
+        retryableFailureSources: 1,
+        lowInformationSources: 1,
+        skippedRunSources: 1,
+        removedRunSources: 0,
+        failedRunSources: 0,
+        processedEffective: 9,
+        pendingSources: 1,
+        coveragePercent: 70,
+        effectiveProcessedPercent: 90,
+      },
+      resetAvailability: {
+        canReset: true,
+        blockers: [],
+        activeJobs: 0,
+        queuedJobs: 0,
+      },
+    },
+    queueHasActiveWork: false,
+  });
+  assert.equal(staleQueuedRunDiagnostics.queuedOrRunning, false);
+  assert.equal(staleQueuedRunDiagnostics.queueHasActiveWork, false);
+  assert.equal(staleQueuedRunDiagnostics.staleQueuedRunRecord, true);
   assert.match(routeSource, /missingDiagnostics/);
+  assert.match(routeSource, /queueHasActiveWork/);
   assert.match(routeSource, /getDictionaryReferenceMissingDiagnosticsSamples\(5\)/);
   assert.match(promptPageSource, /Why Missing/);
   assert.match(promptPageSource, /not covered by the current vector index/);
   assert.match(promptPageSource, /This does not mean source rows were deleted/);
   assert.match(promptPageSource, /Next step: run or resume dictionary reindex/);
+  assert.match(promptPageSource, /No active reindex job was detected/);
+  assert.match(promptPageSource, /staleQueuedRunRecord/);
   assert.match(promptPageSource, /function DictionaryMissingSampleDrilldown/);
   assert.match(promptPageSource, /Sample rows/);
   assert.match(promptPageSource, /Quarantined failures/);

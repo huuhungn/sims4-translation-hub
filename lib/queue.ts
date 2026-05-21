@@ -89,6 +89,7 @@ export interface KnowledgeSyncJobData {
   wikiDumpPath?: string;
   wikiSince?: string;
   wikiLimit?: number;
+  wikiNamespaceScope?: 'main' | 'fanon';
   xmlRoot?: string;
   stblPath?: string;
   batchSize?: number;

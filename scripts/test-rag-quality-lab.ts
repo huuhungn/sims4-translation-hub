@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import {
+  DEFAULT_EVALUATION_PROMPT,
+  DEFAULT_FALLBACK_PROMPT,
+  upgradeFallbackPromptToRecommendedV41,
+} from '../lib/prompt-defaults';
+import { buildPromptQualityDiagnostics } from '../lib/prompt-diagnostics';
 
 const knowledgePageSource = readFileSync('app/knowledge-base/page.tsx', 'utf8');
 const debugBundleRouteSource = readFileSync('app/api/ai/debug-bundle/route.ts', 'utf8');
@@ -19,6 +25,7 @@ const glossaryImpactAuditRouteSource = readFileSync('app/api/glossary/impact-aud
 const promptDiagnosticsSource = readFileSync('lib/prompt-diagnostics.ts', 'utf8');
 const liveEvaluationRegressionSource = readFileSync('scripts/live-evaluation-regression.ts', 'utf8');
 const qualityEvaluationRunSource = readFileSync('scripts/ops/quality-evaluation-run.ts', 'utf8');
+const gameKnowledgeServiceSource = readFileSync('services/game-knowledge.service.ts', 'utf8');
 const liveEvaluationRegressionRunbook = readFileSync('docs/evaluation-live-regression.md', 'utf8');
 const packageJsonSource = readFileSync('package.json', 'utf8');
 
@@ -167,13 +174,25 @@ assert.match(workspacePageSource, /from \$\{focusSourceLabel\}/);
 assert.match(workspacePageSource, /Blocked \/ review reason:/);
 assert.match(workspacePageSource, /getSuggestionHardBlockers/);
 
-assert.match(promptsPageSource, /Prompt Quality Diagnostics/);
+assert.match(gameKnowledgeServiceSource, /fanon_reference/);
+assert.match(gameKnowledgeServiceSource, /The Sims Wiki Fanon reference/);
+assert.match(gameKnowledgeServiceSource, /sourceConfidence} = 'fanon_reference'/);
+
+assert.match(promptsPageSource, /Prompt Health/);
 assert.match(promptsPageSource, /Evaluation Safety Concepts/);
-assert.match(promptsPageSource, /Fallback Required Placeholders/);
+assert.match(promptsPageSource, /Fallback Inputs/);
 assert.match(promptsPageSource, /Active Prompt Fingerprint/);
 assert.match(promptsPageSource, /Recommended prompt diff preview/);
 assert.match(promptsPageSource, /buildPromptQualityDiagnostics/);
 assert.match(promptsPageSource, /PromptDiffCard/);
+assert.match(promptsPageSource, /upgradeFallbackPromptToRecommendedV41/);
+assert.match(promptsPageSource, /Checking prompt health/);
+assert.match(promptsPageSource, /Custom, safe/);
+assert.match(promptsPageSource, /Missing-concept warnings are hidden until the active prompt configuration finishes loading/);
+assert.match(promptsPageSource, /\{qualityHintsText\}/);
+assert.match(promptsPageSource, /Stale queued record/);
+assert.match(promptsPageSource, /No active reindex job was detected/);
+assert.match(promptsPageSource, /Index-bypass skipped/);
 assert.match(promptsPageSource, /Preview Sims Terms/);
 assert.match(promptsPageSource, /Glossary seed report/);
 assert.match(promptsPageSource, /system rows to update/);
@@ -255,6 +274,7 @@ assert.match(glossaryImpactAuditRouteSource, /includeEvidence/);
 assert.match(glossaryImpactAuditRouteSource, /getGlossaryImpactAudit/);
 assert.match(packageJsonSource, /ops:glossary-impact-audit/);
 assert.match(promptDiagnosticsSource, /REQUIRED_EVALUATION_CONCEPTS/);
+assert.match(promptDiagnosticsSource, /patternGroups/);
 assert.match(promptDiagnosticsSource, /source_copy/);
 assert.match(promptDiagnosticsSource, /protected_syntax/);
 assert.match(promptDiagnosticsSource, /locked_glossary/);
@@ -267,7 +287,42 @@ assert.match(promptDiagnosticsSource, /\{formatRules\}/);
 assert.match(promptDiagnosticsSource, /\{glossaryText\}/);
 assert.match(promptDiagnosticsSource, /\{approvedMemory\}/);
 assert.match(promptDiagnosticsSource, /\{dictionaryContext\}/);
+assert.match(promptDiagnosticsSource, /\{qualityHintsText\}/);
 assert.match(promptDiagnosticsSource, /differsFromRecommended/);
+
+const defaultPromptDiagnostics = buildPromptQualityDiagnostics({
+  evaluationPrompt: DEFAULT_EVALUATION_PROMPT,
+  fallbackPrompt: DEFAULT_FALLBACK_PROMPT,
+});
+assert.equal(defaultPromptDiagnostics.evaluation.missingCount, 0);
+assert.equal(defaultPromptDiagnostics.fallback.missingCount, 0);
+assert.equal(defaultPromptDiagnostics.warnings.length, 0);
+
+const customSafeDiagnostics = buildPromptQualityDiagnostics({
+  evaluationPrompt: `${DEFAULT_EVALUATION_PROMPT}\n\nAdditional local reviewer note.`,
+  fallbackPrompt: DEFAULT_FALLBACK_PROMPT,
+});
+assert.equal(customSafeDiagnostics.evaluation.missingCount, 0);
+assert.equal(customSafeDiagnostics.fallback.missingCount, 0);
+assert.equal(customSafeDiagnostics.warnings.length, 0);
+assert.equal(customSafeDiagnostics.recommendedDiff.differsFromRecommended, true);
+
+const missingQualityHintsDiagnostics = buildPromptQualityDiagnostics({
+  evaluationPrompt: DEFAULT_EVALUATION_PROMPT,
+  fallbackPrompt: DEFAULT_FALLBACK_PROMPT.replace(/\n\nQuality hints:\n\{qualityHintsText\}/, ''),
+});
+assert.equal(missingQualityHintsDiagnostics.evaluation.missingCount, 0);
+assert.equal(missingQualityHintsDiagnostics.fallback.missingCount, 1);
+assert.match(missingQualityHintsDiagnostics.warnings.join('\n'), /\{qualityHintsText\}/);
+
+const upgradedFallbackPrompt = upgradeFallbackPromptToRecommendedV41(
+  DEFAULT_FALLBACK_PROMPT.replace(/\n\nQuality hints:\n\{qualityHintsText\}/, '')
+);
+assert.match(upgradedFallbackPrompt, /Quality hints:\n\{qualityHintsText\}\n\nPronoun guidance:/);
+assert.equal(
+  upgradeFallbackPromptToRecommendedV41(upgradedFallbackPrompt),
+  upgradedFallbackPrompt
+);
 
 assert.match(liveEvaluationRegressionSource, /23881/);
 assert.match(liveEvaluationRegressionSource, /23879/);

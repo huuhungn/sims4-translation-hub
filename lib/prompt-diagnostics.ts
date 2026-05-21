@@ -44,43 +44,60 @@ export type PromptQualityDiagnostics = {
 const REQUIRED_EVALUATION_CONCEPTS: Array<{
   key: string;
   label: string;
-  patterns: RegExp[];
+  patternGroups: RegExp[][];
   detail: string;
 }> = [
   {
     key: 'source_copy',
     label: 'Source-copy / English-dominant block',
-    patterns: [/source[- ]?copy/i, /copying English source/i, /English[- ]dominant/i, /mixed English\/Vietnamese/i],
+    patternGroups: [
+      [/source[- ]?copy/i, /copying English source/i],
+      [/English[- ]dominant/i, /English[- ]heavy/i],
+      [/mixed English\/Vietnamese/i, /mixed[- ]language/i, /mixed English/i],
+    ],
     detail: 'Evaluation must explicitly penalize source copy, English-heavy, and mixed-language candidates.',
   },
   {
     key: 'protected_syntax',
     label: 'Protected syntax',
-    patterns: [/protected syntax/i, /tags/i, /placeholders/i, /line breaks/i, /§/],
+    patternGroups: [
+      [/protected syntax/i, /tags/i, /placeholders/i],
+      [/line breaks/i, /§/, /Sims currency/i, /color-control/i],
+    ],
     detail: 'Evaluation must require exact preservation of tags, placeholders, § literals, and line breaks.',
   },
   {
     key: 'locked_glossary',
     label: 'Locked glossary',
-    patterns: [/locked glossary/i, /locked terms/i, /glossary terms/i],
+    patternGroups: [[/locked glossary/i, /locked terms/i, /glossary terms/i]],
     detail: 'Evaluation must treat locked glossary terms as mandatory evidence.',
   },
   {
     key: 'rag_trust_tiers',
     label: 'RAG trust tiers',
-    patterns: [/High-trust evidence/i, /Reference-only evidence/i, /trust tier/i, /approved Vietnamese memory/i],
+    patternGroups: [
+      [/High-trust evidence/i, /trust tier/i, /approved Vietnamese memory/i],
+      [/Reference-only evidence/i, /reference-only/i, /dictionary semantic/i, /cross-locale/i],
+    ],
     detail: 'Evaluation must separate approved memory from reference-only dictionary/cross-locale context.',
   },
   {
     key: 'grounding_hallucination',
     label: 'Grounded reasoning',
-    patterns: [/Grounding/i, /reasoning.*candidate/i, /hallucinat/i, /text not found in candidate/i],
+    patternGroups: [
+      [/Grounding/i, /Grounded/i],
+      [/reasoning/i, /candidate/i],
+      [/hallucinat/i, /absent from the candidate/i, /not found in candidate/i, /actually appears in that candidate/i],
+    ],
     detail: 'Evaluation reasoning must not cite Vietnamese phrases absent from the candidate.',
   },
   {
     key: 'tag_adjacent_redundancy',
     label: 'Tag-adjacent redundancy',
-    patterns: [/TAG-ADJACENT REDUNDANCY/i, /tag-adjacent/i, /Mental Render Test/i, /stutter/i],
+    patternGroups: [
+      [/TAG-ADJACENT REDUNDANCY/i, /tag-adjacent/i],
+      [/Mental Render Test/i, /stutter/i, /repeat/i],
+    ],
     detail: 'Evaluation must catch duplicate wording around inline tags.',
   },
 ];
@@ -91,6 +108,7 @@ const REQUIRED_FALLBACK_PLACEHOLDERS = [
   '{glossaryText}',
   '{approvedMemory}',
   '{dictionaryContext}',
+  '{qualityHintsText}',
 ] as const;
 
 function normalizePrompt(value: string): string {
@@ -101,10 +119,10 @@ function buildConceptDiagnostic(input: {
   prompt: string;
   key: string;
   label: string;
-  patterns: RegExp[];
+  patternGroups: RegExp[][];
   detail: string;
 }): PromptDiagnosticItem {
-  const ok = input.patterns.every((pattern) => pattern.test(input.prompt));
+  const ok = input.patternGroups.every((group) => group.some((pattern) => pattern.test(input.prompt)));
   return {
     key: input.key,
     label: input.label,
@@ -176,9 +194,6 @@ export function buildPromptQualityDiagnostics(input: {
   const warnings = [
     ...evaluationItems.filter((item) => !item.ok).map((item) => `Evaluation prompt missing: ${item.label}`),
     ...fallbackItems.filter((item) => !item.ok).map((item) => `Fallback prompt missing placeholder: ${item.label}`),
-    ...(!evaluationDiff.matchesRecommended || !fallbackDiff.matchesRecommended
-      ? [`Custom prompt differs from Recommended ${PROMPT_RECOMMENDED_VERSION}; review the diff before saving.`]
-      : []),
   ];
 
   return {

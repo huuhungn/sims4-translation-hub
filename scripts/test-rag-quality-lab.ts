@@ -305,6 +305,10 @@ assert.match(qualityEvaluationRunSource, /path\.join\('\.omx', 'state', 'quality
 assert.match(qualityEvaluationRunSource, /quality-eval-run-\$\{runId\}\.md/);
 assert.match(qualityEvaluationRunSource, /autoApprove: false/);
 assert.match(qualityEvaluationRunSource, /forceApprove: false/);
+assert.match(qualityEvaluationRunSource, /inFlightRunCircuitKey/);
+assert.match(qualityEvaluationRunSource, /getJobRunCircuitKey/);
+assert.match(qualityEvaluationRunSource, /getJobRunCircuitKey\(job\) === runCircuitKey/);
+assert.match(qualityEvaluationRunSource, /lastLoggedTerminalCount/);
 assert.match(qualityEvaluationRunSource, /## Timeout Leaders/);
 assert.match(qualityEvaluationRunSource, /notScoredReasons/);
 assert.match(qualityEvaluationRunSource, /process\.exit\(0\)/);

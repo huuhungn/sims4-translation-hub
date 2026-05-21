@@ -49,6 +49,7 @@ type QualityRunState = {
   updatedAt: string;
   lastWindowStartedAt: string | null;
   lastWindowFinishedAt: string | null;
+  inFlightRunCircuitKey: string | null;
   reportPath: string | null;
 };
 
@@ -299,6 +300,7 @@ async function createState(args: QualityRunArgs): Promise<QualityRunState> {
     updatedAt: now,
     lastWindowStartedAt: null,
     lastWindowFinishedAt: null,
+    inFlightRunCircuitKey: null,
     reportPath: args.reportPath ?? defaultReportPath(runId),
   };
 }
@@ -307,22 +309,34 @@ function intersects(job: OpsJobRow, ids: Set<number>): boolean {
   return (job.translationIds ?? []).some((id) => ids.has(id));
 }
 
-async function listWindowJobs(ids: number[]): Promise<OpsJobRow[]> {
+function getJobRunCircuitKey(job: OpsJobRow): string | null {
+  if (!job.data || typeof job.data !== 'object' || Array.isArray(job.data)) return null;
+  const value = (job.data as { runCircuitKey?: unknown }).runCircuitKey;
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+async function listWindowJobs(ids: number[], runCircuitKey: string | null): Promise<OpsJobRow[]> {
   const idSet = new Set(ids);
   const statuses: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'completed', 'failed'];
   const batches = await Promise.all(
     statuses.map((status) => listOpsJobs({ kind: 'evaluation', status, limit: 500 }))
   );
-  return batches.flatMap((batch) => batch.jobs).filter((job) => intersects(job, idSet));
+  return batches.flatMap((batch) => batch.jobs).filter((job) => {
+    if (!intersects(job, idSet)) return false;
+    return !runCircuitKey || getJobRunCircuitKey(job) === runCircuitKey;
+  });
 }
 
 async function pollWindow(args: QualityRunArgs, state: QualityRunState): Promise<void> {
   if (state.inFlightIds.length === 0) return;
   const targetIds = new Set(state.inFlightIds);
   const startedAt = Date.now();
+  const runCircuitKey = state.inFlightRunCircuitKey;
+  let lastLoggedTerminalCount = -1;
+  let lastLoggedAt = 0;
 
   while (true) {
-    const jobs = await listWindowJobs(state.inFlightIds);
+    const jobs = await listWindowJobs(state.inFlightIds, runCircuitKey);
     const terminalById = new Map<number, OpsJobStatus>();
     for (const job of jobs) {
       if (!TERMINAL_STATUSES.has(job.status as OpsJobStatus)) continue;
@@ -332,13 +346,22 @@ async function pollWindow(args: QualityRunArgs, state: QualityRunState): Promise
     }
 
     const terminalCount = [...targetIds].filter((id) => terminalById.has(id)).length;
-    console.log(`[quality-eval-run] window ${terminalCount}/${targetIds.size} terminal; queue jobs matched=${jobs.length}`);
+    const now = Date.now();
+    if (terminalCount !== lastLoggedTerminalCount || now - lastLoggedAt > 60_000) {
+      console.log(
+        `[quality-eval-run] window ${terminalCount}/${targetIds.size} terminal; ` +
+          `queue jobs matched=${jobs.length}${runCircuitKey ? ` runCircuitKey=${runCircuitKey}` : ''}`
+      );
+      lastLoggedTerminalCount = terminalCount;
+      lastLoggedAt = now;
+    }
     if (terminalCount >= targetIds.size) {
       const completed = [...targetIds].filter((id) => terminalById.get(id) === 'completed');
       const failed = [...targetIds].filter((id) => terminalById.get(id) === 'failed');
       state.completedIds = [...new Set([...state.completedIds, ...completed])];
       state.failedIds = [...new Set([...state.failedIds, ...failed])];
       state.inFlightIds = [];
+      state.inFlightRunCircuitKey = null;
       state.lastWindowFinishedAt = new Date().toISOString();
       await saveState(state);
       return;
@@ -375,6 +398,7 @@ async function queueNextWindow(args: QualityRunArgs, state: QualityRunState): Pr
 
   state.queuedIds = [...new Set([...state.queuedIds, ...windowIds])];
   state.inFlightIds = windowIds;
+  state.inFlightRunCircuitKey = runCircuitKey;
   state.nextIndex += windowIds.length;
   state.lastWindowStartedAt = new Date().toISOString();
   await saveState(state);

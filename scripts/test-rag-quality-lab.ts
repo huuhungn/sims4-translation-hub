@@ -307,5 +307,7 @@ assert.match(qualityEvaluationRunSource, /autoApprove: false/);
 assert.match(qualityEvaluationRunSource, /forceApprove: false/);
 assert.match(qualityEvaluationRunSource, /## Timeout Leaders/);
 assert.match(qualityEvaluationRunSource, /notScoredReasons/);
+assert.match(qualityEvaluationRunSource, /process\.exit\(0\)/);
+assert.match(qualityEvaluationRunSource, /process\.exit\(1\)/);
 
 console.log('RAG quality lab source tests passed.');

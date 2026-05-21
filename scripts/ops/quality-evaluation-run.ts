@@ -505,8 +505,10 @@ async function main() {
 }
 
 if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/ops/quality-evaluation-run.ts')) {
-  main().catch((error) => {
+  main().then(() => {
+    process.exit(0);
+  }).catch((error) => {
     console.error('[quality-eval-run] failed', error);
-    process.exitCode = 1;
+    process.exit(1);
   });
 }

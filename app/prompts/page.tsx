@@ -1916,7 +1916,7 @@ export default function PromptsPage() {
           <label className="flex items-center gap-2 text-sm font-bold text-foreground mb-3 uppercase tracking-widest">
             <Cpu className="w-4 h-4 text-muted-foreground" /> Target Model
           </label>
-          <div className="flex flex-col sm:flex-row gap-4">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
             <select
               value={selectedModel}
               onChange={(e) => {
@@ -1943,8 +1943,8 @@ export default function PromptsPage() {
               )}
             </select>
 
-            <div className="flex gap-2 flex-wrap items-center">
-              <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest mr-2">Configured:</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 xl:max-w-[48%]">
+              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Configured:</span>
               {prompts.map(p => (
                 <button
                   key={p.id}
@@ -2515,7 +2515,7 @@ export default function PromptsPage() {
               </div>
             ) : null}
             {preflight ? (
-              <div className="mt-4 grid gap-3 md:grid-cols-4">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
                   <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Memory Trust</div>
                   <div
@@ -2606,7 +2606,7 @@ export default function PromptsPage() {
             ))}
           </div>
           {dictionaryEffectiveProgress ? (
-            <div className="mt-4 grid gap-2 sm:grid-cols-6">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
               {[
                 ['Current embeddings', currentIndexedSources, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
                 ['Stale embeddings', staleIndexedSources, 'text-sky-700 bg-sky-50 border-sky-200'],
@@ -3257,12 +3257,12 @@ function DictionaryMetricTile({
   tone: DictionaryMetricTone;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/25 px-3 py-3">
+    <div className="min-w-0 rounded-xl border border-border bg-muted/25 px-3 py-3">
       <div className={cn('text-[10px] font-black uppercase tracking-[0.14em]', metricToneTextClass(tone))}>
         {label}
       </div>
-      <div className="mt-1 truncate text-lg font-black text-foreground">{value}</div>
-      <div className="mt-1 truncate text-[11px] font-semibold text-muted-foreground">{description}</div>
+      <div className="mt-1 break-words text-lg font-black leading-tight text-foreground">{value}</div>
+      <div className="mt-1 break-words text-[11px] font-semibold leading-5 text-muted-foreground">{description}</div>
     </div>
   );
 }

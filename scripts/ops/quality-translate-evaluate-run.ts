@@ -874,6 +874,12 @@ async function main() {
   if (state.inFlightWindow && args.poll) {
     await pollInFlight(args, state);
     await writeReports(state);
+    if (args.stopAfterWindow) {
+      console.log(`[quality-translate-eval] state=${statePath(state.runId)}`);
+      console.log(`[quality-translate-eval] report=${state.reportPath}`);
+      console.log(`[quality-translate-eval] json=${state.jsonReportPath}`);
+      return;
+    }
   }
 
   while (!state.stopReason && state.nextIndex < state.selectedRows.length && !state.inFlightWindow) {

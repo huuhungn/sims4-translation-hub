@@ -498,6 +498,9 @@ export async function listOpsJobs(input: ListOpsJobsInput = {}) {
       for (const status of statuses) {
         const jobs = await entry.queue.getJobs([status], 0, statusFetchLimit - 1, false);
         for (const job of jobs) {
+          if (!job) {
+            continue;
+          }
           const key = `${entry.queueName}:${String(job.id ?? '')}`;
           if (seen.has(key)) {
             continue;

@@ -1018,6 +1018,28 @@ function isLikelyPreservedProperNameSourceCopy(englishText: string, vietnameseTe
   return properWordCount > 0;
 }
 
+function isProtectedSyntaxOnlySourceCopy(
+  englishText: string,
+  vietnameseText: string,
+  protectedSyntax: ReturnType<typeof compareProtectedSyntax>
+): boolean {
+  if (normalizeComparableText(englishText) !== normalizeComparableText(vietnameseText)) return false;
+  if (!protectedSyntax.matches || !structuralSeparatorsMatch(englishText, vietnameseText)) return false;
+  if (protectedSyntax.source.length === 0) return false;
+  return getWords(englishText).length === 0 && getWords(vietnameseText).length === 0;
+}
+
+const GROUNDING_PHRASE_WRAPPER_WORDS = new Set([
+  'co',
+  'cua',
+  'la',
+  'mot',
+  'phan',
+  'tu',
+  'trong',
+  'xem',
+]);
+
 function collectReasoningGroundingWarnings(
   candidateText: string,
   reasoning: string,
@@ -1026,9 +1048,19 @@ function collectReasoningGroundingWarnings(
   const hallucinations: string[] = [];
   const candidateComparable = normalizeComparableText(candidateText);
   const referenceComparables = referenceTexts.map(normalizeComparableText).filter(Boolean);
+  const isCandidateWrappedByPhrase = (comparable: string) => {
+    if (!candidateComparable || candidateComparable.length < 8) return false;
+    if (!comparable.includes(candidateComparable)) return false;
+    const remaining = stripVietnameseMarks(comparable.replace(candidateComparable, ' ')).match(/[a-z0-9]+/g) ?? [];
+    return remaining.length <= 3 && remaining.every((word) => GROUNDING_PHRASE_WRAPPER_WORDS.has(word));
+  };
   const isGrounded = (phrase: string) => {
     const comparable = normalizeComparableText(phrase);
-    return candidateComparable.includes(comparable) || referenceComparables.some((text) => text.includes(comparable));
+    return (
+      candidateComparable.includes(comparable) ||
+      isCandidateWrappedByPhrase(comparable) ||
+      referenceComparables.some((text) => text.includes(comparable) || comparable.includes(text))
+    );
   };
 
   const quotedPatterns = [
@@ -1165,6 +1197,9 @@ export function inspectTranslationCandidate(
       languageStatus = 'vietnamese';
       deterministicPassReason =
         'Candidate preserves locked same-as-source glossary terms and only neutral syntax remains.';
+    } else if (isProtectedSyntaxOnlySourceCopy(englishText, vietnameseText, protectedSyntax)) {
+      languageStatus = 'vietnamese';
+      deterministicPassReason = 'Candidate preserves a non-translatable protected syntax string exactly.';
     } else if (isLikelyPreservedProperNameSourceCopy(englishText, vietnameseText)) {
       languageStatus = 'vietnamese';
       deterministicPassReason = 'Candidate preserves a likely proper name that should remain unchanged.';
@@ -2624,9 +2659,18 @@ Rules:
       parsedScore || deterministicDraft ? 'scored' : missingLlmDraft?.scoreStatus ?? 'scored';
     const grounded = parsedScore
       ? validateReasoningGroundingWithMetadata(option.suggestedText, rawReasoning, {
-          referenceTexts: evaluableOptions
-            .filter((candidate) => candidate.optionKey !== option.optionKey)
-            .map((candidate) => candidate.suggestedText),
+          referenceTexts: [
+            ...evaluableOptions
+              .filter((candidate) => candidate.optionKey !== option.optionKey)
+              .map((candidate) => candidate.suggestedText),
+            ...contextPack.selectedEvidence.flatMap((evidence) => [
+              evidence.vietnameseText ?? '',
+              evidence.referenceText,
+            ]),
+            ...contextPack.approvedMemoryMatches.map((match) => match.vietnameseText),
+            ...contextPack.exactDictionaryReferences.map((match) => match.text),
+            ...contextPack.vectorDictionaryReferences.map((match) => match.text),
+          ],
         })
       : { reasoning: rawReasoning, groundingWarnings: [] };
 

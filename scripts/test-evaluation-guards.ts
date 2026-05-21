@@ -158,6 +158,22 @@ async function main() {
   assert.ok(sourceCopy.scorePercent <= 20);
   assert.equal(sourceCopy.autoApproveEligible, false);
 
+  const protectedOnlyCopy = finalizeCandidateEvaluation(
+    '{0.DateShort}_{0.TimeLong}',
+    '{0.DateShort}_{0.TimeLong}',
+    perfectDraft
+  );
+  assert.equal(protectedOnlyCopy.languageStatus, 'vietnamese');
+  assert.equal(protectedOnlyCopy.formatStatus, 'pass');
+  assert.deepEqual(protectedOnlyCopy.riskFlags, []);
+  assert.equal(protectedOnlyCopy.autoApproveEligible, true);
+  assert.equal(
+    shouldUseDeterministicWorkspaceScore(
+      inspectTranslationCandidate('{0.DateShort}_{0.TimeLong}', '{0.DateShort}_{0.TimeLong}')
+    ),
+    true
+  );
+
   const row23881Source =
     'Use this tool to review household stories, neighborhood changes, and long event details before continuing.';
   const row23881EnglishHeavy =
@@ -214,6 +230,11 @@ async function main() {
     'The phrase "Bai Hoc" appears in the candidate.'
   );
   assert.deepEqual(presentReasoningGrounding.groundingWarnings, []);
+  const evidencePhraseGrounding = validateReasoningGroundingWithMetadata(
+    'Ảnh chụp màn hình',
+    'Approved memory provides "Xem ảnh chụp màn hình"; the candidate uses "Ảnh chụp màn hình".'
+  );
+  assert.deepEqual(evidencePhraseGrounding.groundingWarnings, []);
   const absentReasoningGrounding = validateReasoningGroundingWithMetadata(
     goodVietnamese,
     'The phrase "Trung Tam Tro Giup Sai" appears in the candidate.'

@@ -1115,6 +1115,7 @@ function isGroundingPhraseCheckable(phrase: string): boolean {
   if (/=>|->|\u2192/.test(phrase)) return false;
   if (/[\[\]]/.test(phrase)) return false;
   if (/\b[XY]\b/.test(phrase)) return false;
+  if (/\bquá\s+để\b/i.test(phrase)) return false;
   const words = getLetterWords(phrase);
   if (words.length > 24) return false;
   if (!hasVietnameseSignal(phrase)) return false;

@@ -266,6 +266,11 @@ async function main() {
     'This is the expected "Đạt Cấp Độ 2 [Skill] [Subject]" UI pattern.'
   );
   assert.deepEqual(bracketTemplateGrounding.groundingWarnings, []);
+  const adjectiveTemplateGrounding = validateReasoningGroundingWithMetadata(
+    '{0.SimFirstName} quá đói để làm việc này lúc này!',
+    'The structure "quá [adjective] để làm việc này lúc này!" is natural Vietnamese for this context.'
+  );
+  assert.deepEqual(adjectiveTemplateGrounding.groundingWarnings, []);
 
   const simsGlossary = [
     {

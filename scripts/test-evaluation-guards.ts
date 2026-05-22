@@ -1232,6 +1232,31 @@ async function main() {
   assert.equal(aiSuggestionOnlyMatch[0].optionKey, 'suggestion:1');
   assert.deepEqual(aiSuggestionOnlyMatch[0].originLabels, ['Upload', 'AI']);
 
+  const currentDraftHistory = makeWorkspaceOption({
+    id: -42,
+    rawId: 42,
+    optionKey: 'history:42',
+    kind: 'history',
+    source: 'history',
+    sourceLabel: 'Current Draft',
+    suggestedText: 'Hiện Đang Vui Vẻ (không nên bị nhìn thấy)',
+    createdBy: 'vietnamese-simple-import',
+  });
+  const caseVariantUpload = makeWorkspaceOption({
+    id: 3,
+    rawId: 3,
+    optionKey: 'suggestion:3',
+    source: 'human',
+    sourceLabel: 'Manual Draft',
+    suggestedText: 'Hiện đang Vui vẻ (không nên bị nhìn thấy)',
+    createdBy: 'vietnamese-simple-import',
+  });
+  const currentDraftWins = dedupeWorkspaceOptionsForDisplay([caseVariantUpload, currentDraftHistory]);
+  assert.equal(currentDraftWins.length, 1);
+  assert.equal(currentDraftWins[0].optionKey, 'history:42');
+  assert.equal(currentDraftWins[0].suggestedText, 'Hiện Đang Vui Vẻ (không nên bị nhìn thấy)');
+  assert.ok(currentDraftWins[0].originLabels.includes('Current Draft'));
+
   const evaluationServiceSource = readFileSync('services/evaluation.service.ts', 'utf8');
   const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
   const contextServiceSource = readFileSync('services/context.service.ts', 'utf8');

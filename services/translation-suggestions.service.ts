@@ -974,11 +974,23 @@ function dedupeSuggestionRows<TRow extends BaseSuggestionRow>(rows: TRow[]): TRo
 
 function getOptionDedupePriority(option: WorkspaceOptionDto): number {
   if (option.status === 'processing') return 100;
+  if (option.sourceLabel === 'Current Draft') return 95;
   if (option.source === 'human') return 90;
   if (option.source === 'ai') return 80;
   if (option.source === 'tm') return 70;
   if (option.kind === 'history') return 10;
   return 10;
+}
+
+function markCurrentDraftOption(option: WorkspaceOptionDto): WorkspaceOptionDto {
+  return {
+    ...option,
+    sourceLabel: 'Current Draft',
+    originLabels: appendWorkspaceOriginLabel(
+      option.originLabels.filter((label) => label !== 'Manual Draft'),
+      'Current Draft'
+    ),
+  };
 }
 
 function dedupeWorkspaceOptions(options: WorkspaceOptionDto[]): WorkspaceOptionDto[] {
@@ -1089,6 +1101,7 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
         confidenceScore: translations.confidenceScore,
         evaluationReason: translations.evaluationReason,
         aiSuggestion: translations.aiSuggestion,
+        vietnameseText: translations.vietnameseText,
       })
       .from(translations)
       .where(eq(translations.id, translationId))
@@ -1124,11 +1137,17 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
       evaluationReason: translation.evaluationReason,
       aiSuggestion: translation.aiSuggestion,
     };
+    const currentDraftText = translation.vietnameseText?.trim() ?? '';
 
     return sortWorkspaceOptions(
       dedupeWorkspaceOptionsForDisplay([
         ...suggestionRows.map((row) => attachOptionScore(toSuggestionOption(row), scoring, freshness)),
-        ...historyRows.map((row) => attachOptionScore(toHistoryOption(row), scoring, freshness)),
+        ...historyRows.map((row) => {
+          const option = attachOptionScore(toHistoryOption(row), scoring, freshness);
+          return currentDraftText && row.vietnameseText.trim() === currentDraftText
+            ? markCurrentDraftOption(option)
+            : option;
+        }),
       ], translation.aiSuggestion)
     );
   } catch (error) {

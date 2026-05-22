@@ -26,6 +26,16 @@ async function main() {
     promptHash: 'active-prompt',
     modelName: 'gemma4:latest',
   };
+  const currentCandidateScore = (text: string): CandidateScore => ({
+    id: 'approved-current',
+    text,
+    score: 9,
+    rank: 1,
+    reasoning: 'current',
+    evaluationVersion: freshness.evaluationVersion,
+    promptHash: freshness.promptHash,
+    modelName: freshness.modelName,
+  });
   const makeWarningFinding = (
     overrides: Partial<ApprovedQualityFinding> & Pick<ApprovedQualityFinding, 'reasons' | 'sourcePreview' | 'approvedPreview'>
   ): ApprovedQualityFinding => ({
@@ -219,8 +229,118 @@ async function main() {
     freshness,
   });
   assert.equal(sameAsSourceGlossaryMissing.severity, 'warning');
-  assert.ok(sameAsSourceGlossaryMissing.warningReasons.includes('locked_glossary_missing'));
+  assert.equal(sameAsSourceGlossaryMissing.warningReasons.includes('locked_glossary_missing'), false);
   assert.equal(sameAsSourceGlossaryMissing.needsRepair, false);
+
+  const simoleonsPluralVariant = classifyApprovedQualityRow({
+    row: {
+      id: 34,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Earn big Simoleons.',
+      vietnameseText: 'Ki\u1ebfm th\u1eadt nhi\u1ec1u Simoleon.',
+      candidateScores: [currentCandidateScore('Ki\u1ebfm th\u1eadt nhi\u1ec1u Simoleon.')],
+    },
+    glossaryEntries: [
+      {
+        englishTerm: 'Simoleons',
+        vietnameseTerm: 'Simoleons',
+        isLocked: true,
+      },
+    ],
+    freshness,
+  });
+  assert.equal(simoleonsPluralVariant.warningReasons.includes('locked_glossary_missing'), false);
+
+  const mtKomorebiLocalizedVariant = classifyApprovedQualityRow({
+    row: {
+      id: 35,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Visit Mt. Komorebi.',
+      vietnameseText: 'Ghé thăm Núi Komorebi.',
+      candidateScores: [currentCandidateScore('Ghé thăm Núi Komorebi.')],
+    },
+    glossaryEntries: [
+      {
+        englishTerm: 'Mt. Komorebi',
+        vietnameseTerm: 'Mt. Komorebi',
+        isLocked: true,
+      },
+    ],
+    freshness,
+  });
+  assert.equal(mtKomorebiLocalizedVariant.warningReasons.includes('locked_glossary_missing'), false);
+
+  const motherNatureLocalizedVariant = classifyApprovedQualityRow({
+    row: {
+      id: 36,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Mother Nature smiles.',
+      vietnameseText: 'Mẹ Thiên Nhiên mỉm cười.',
+      candidateScores: [currentCandidateScore('Mẹ Thiên Nhiên mỉm cười.')],
+    },
+    glossaryEntries: [
+      {
+        englishTerm: 'Mother Nature',
+        vietnameseTerm: 'Mother Nature',
+        isLocked: true,
+      },
+    ],
+    freshness,
+  });
+  assert.equal(motherNatureLocalizedVariant.warningReasons.includes('locked_glossary_missing'), false);
+
+  const shortLabelTranslation = classifyApprovedQualityRow({
+    row: {
+      id: 37,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Hug',
+      vietnameseText: 'Ôm',
+      candidateScores: [currentCandidateScore('Ôm')],
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(shortLabelTranslation.warningReasons.includes('low_information_approved_text'), false);
+
+  const symbolCopy = classifyApprovedQualityRow({
+    row: {
+      id: 38,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: '◂',
+      vietnameseText: '◂',
+      candidateScores: [currentCandidateScore('◂')],
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(symbolCopy.warningReasons.includes('low_information_approved_text'), false);
+  assert.equal(symbolCopy.warningReasons.includes('source_copy'), false);
+
+  const placeholderOnlyCopy = classifyApprovedQualityRow({
+    row: {
+      id: 39,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: '{0.String}\n{1.String}',
+      vietnameseText: '{0.String}\n{1.String}',
+      candidateScores: [currentCandidateScore('{0.String}\n{1.String}')],
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(placeholderOnlyCopy.warningReasons.includes('source_copy'), false);
+  assert.equal(placeholderOnlyCopy.severeReasons.includes('source_copy'), false);
 
   const needsVerbFalsePositive = classifyApprovedQualityRow({
     row: {
@@ -383,6 +503,15 @@ async function main() {
   }));
   assert.equal(warningProperName.reviewCategory, 'acceptable_preserved_name');
   assert.equal(warningProperName.recommendedAction, 'keep');
+
+  const warningSimsProperName = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 286,
+    reasons: ['source_copy'],
+    sourcePreview: 'Bam Sims',
+    approvedPreview: 'Bam Sims',
+  }));
+  assert.equal(warningSimsProperName.reviewCategory, 'acceptable_preserved_name');
+  assert.equal(warningSimsProperName.recommendedAction, 'keep');
 
   const warningLoanword = classifyApprovedWarningFinding(makeWarningFinding({
     translationId: 17,

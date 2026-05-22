@@ -271,6 +271,27 @@ function isNonTranslatableProtectedOrSymbolCopy(sourceText: string, targetText: 
   return false;
 }
 
+function isNonLanguageExactCopy(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  const target = normalizedText(targetText);
+  return Boolean(source && source === target && !/\p{L}/u.test(source));
+}
+
+function isProtectedOnlyExactCopy(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  const target = normalizedText(targetText);
+  if (!source || source !== target) return false;
+  const withoutProtected = source
+    .replace(/https?:\/\/\S+/giu, ' ')
+    .replace(/<[^>]+>/gu, ' ')
+    .replace(/\{[^}]+\}/gu, ' ')
+    .replace(/%\w+/gu, ' ')
+    .replace(/\[[^\]]+\]/gu, ' ')
+    .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ')
+    .trim();
+  return withoutProtected.length === 0;
+}
+
 function isTranslatedMakeCommandWithPreservedName(sourceText: string, targetText: string): boolean {
   const source = normalizedText(sourceText);
   const target = normalizedText(targetText);
@@ -309,6 +330,16 @@ function isShortLabelLike(value: string): boolean {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length > 7) return false;
   return !/[.!?。！？]/u.test(text);
+}
+
+function isApprovedAuditLowInformationException(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  const target = normalizedText(targetText);
+  if (!target) return false;
+  if (isNonLanguageExactCopy(source, target)) return true;
+  const sourceWords = getLatinWords(source).filter(Boolean);
+  const targetWords = getLatinWords(target).filter(Boolean);
+  return sourceWords.length <= 2 && targetWords.length <= 2 && hasApprovedAuditVietnameseSignal(target);
 }
 
 function shouldDowngradeLanguageGuardForShortLabel(sourceText: string, targetText: string): boolean {
@@ -361,6 +392,20 @@ function isSameAsSourceLockedTerm(entry: ReviewGlossaryEntry): boolean {
   return normalizeGlossaryTerm(entry.englishTerm) === normalizeGlossaryTerm(entry.vietnameseTerm);
 }
 
+function hasNormalizedToken(targetText: string, token: string): boolean {
+  return getLatinWords(targetText).map(normalizeLatinToken).includes(token);
+}
+
+function isAcceptableSameAsSourceLockedTermVariant(entry: ReviewGlossaryEntry, targetText: string): boolean {
+  const term = normalizeLatinToken(entry.englishTerm);
+  const normalizedTarget = normalizeLatinToken(targetText);
+  if (term === 'sims') return hasNormalizedToken(targetText, 'sim') || hasNormalizedToken(targetText, 'sims');
+  if (term === 'simoleons') return hasNormalizedToken(targetText, 'simoleon') || hasNormalizedToken(targetText, 'simoleons');
+  if (term === 'mtkomorebi') return hasNormalizedToken(targetText, 'komorebi');
+  if (term === 'mothernature') return normalizedTarget.includes('methiennhien') || normalizedTarget.includes('mothernature');
+  return false;
+}
+
 function findMatchingCandidateScore(row: ApprovedSweepRow): CandidateScore | null {
   const approvedText = normalizedText(row.vietnameseText);
   if (!approvedText) return null;
@@ -392,11 +437,22 @@ export function classifyApprovedQualityRow(input: {
   const warningReasons: ApprovedSweepReason[] = [];
 
   if (!targetText.trim()) addUnique(severeReasons, 'empty_approved_text');
-  if (targetText.trim().length > 0 && targetText.trim().length < 3) {
+  if (
+    targetText.trim().length > 0 &&
+    targetText.trim().length < 3 &&
+    !isApprovedAuditLowInformationException(input.row.englishText, targetText)
+  ) {
     addUnique(warningReasons, 'low_information_approved_text');
   }
 
   for (const flag of safety.riskFlags) {
+    if (
+      flag === 'source_copy' &&
+      (isNonLanguageExactCopy(input.row.englishText, targetText) ||
+        isProtectedOnlyExactCopy(input.row.englishText, targetText))
+    ) {
+      continue;
+    }
     const downgradeLanguageGuard = shouldDowngradeApprovedLanguageGuard({
       flag,
       sourceText: input.row.englishText,
@@ -410,7 +466,9 @@ export function classifyApprovedQualityRow(input: {
   if (safety.formatStatus === 'mismatch' || reviewAudit.protectedSyntax.status === 'mismatch') {
     addUnique(severeReasons, 'protected_syntax_mismatch');
   }
-  const lockedMissingSameAsSource = reviewAudit.glossaryAudit.lockedMissing.filter(isSameAsSourceLockedTerm);
+  const lockedMissingSameAsSource = reviewAudit.glossaryAudit.lockedMissing.filter(
+    (entry) => isSameAsSourceLockedTerm(entry) && !isAcceptableSameAsSourceLockedTermVariant(entry, targetText)
+  );
   const lockedMissingActionable = reviewAudit.glossaryAudit.lockedMissing.filter((entry) => !isSameAsSourceLockedTerm(entry));
   if (lockedMissingActionable.length > 0) {
     addUnique(severeReasons, 'locked_glossary_missing');

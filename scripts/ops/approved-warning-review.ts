@@ -178,6 +178,7 @@ function isLikelyProperNamePhrase(value: string): boolean {
     const token = normalizeToken(word);
     if (!token) return false;
     if (NAME_CONNECTORS.has(token)) continue;
+    if (token === 'sims' && strongNameWords > 0) continue;
     if (SENTENCE_STOPWORDS.has(token)) return false;
     if (!isTitleLikeWord(word)) return false;
     strongNameWords += 1;

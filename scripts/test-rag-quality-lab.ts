@@ -395,6 +395,8 @@ assert.match(qualityTranslateEvaluateRunSource, /\/api\/workspace\/evaluate/);
 assert.match(qualityTranslateEvaluateRunSource, /autoApprove: false/);
 assert.match(qualityTranslateEvaluateRunSource, /forceApprove: false/);
 assert.match(qualityTranslateEvaluateRunSource, /runCircuitKey/);
+assert.match(qualityTranslateEvaluateRunSource, /evaluateQueuedAtMs === null/);
+assert.match(qualityTranslateEvaluateRunSource, /queueWindowEvaluation\(args, state, state\.inFlightWindow\)/);
 assert.match(qualityTranslateEvaluateRunSource, /QUALITY_STOP_FAILURE_RATE = 0\.1/);
 assert.match(qualityTranslateEvaluateRunSource, /QUALITY_STOP_NOT_SCORED_RATE = 0\.2/);
 assert.match(qualityTranslateEvaluateRunSource, /Rows Needing Manual Review/);

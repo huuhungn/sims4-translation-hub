@@ -743,6 +743,10 @@ async function pollInFlight(args: RunArgs, state: RunState): Promise<void> {
     await queueWindowEvaluation(args, state, window);
   }
 
+  if (state.inFlightWindow?.phase === 'evaluate' && state.inFlightWindow.evaluateQueuedAtMs === null) {
+    await queueWindowEvaluation(args, state, state.inFlightWindow);
+  }
+
   if (state.inFlightWindow?.phase === 'evaluate') {
     const evaluationJobs = await waitForPhase(args, state.inFlightWindow, 'evaluate');
     await finishWindow(state, state.inFlightWindow, evaluationJobs);

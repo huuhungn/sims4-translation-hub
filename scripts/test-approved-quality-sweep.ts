@@ -513,6 +513,51 @@ async function main() {
   assert.equal(warningSimsProperName.reviewCategory, 'acceptable_preserved_name');
   assert.equal(warningSimsProperName.recommendedAction, 'keep');
 
+  const warningNumericLabel = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 168,
+    reasons: ['mixed_language'],
+    sourcePreview: '24K Starter Home',
+    approvedPreview: 'Nh\u00e0 kh\u1edfi \u0111\u1ea7u 24K',
+  }));
+  assert.equal(warningNumericLabel.reviewCategory, 'acceptable_stylized_text');
+  assert.equal(warningNumericLabel.recommendedAction, 'keep');
+
+  const warningFlashLoanword = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 375,
+    reasons: ['mixed_language'],
+    sourcePreview: 'Toggle the camera flash',
+    approvedPreview: 'B\u1eadt/t\u1eaft \u0111\u00e8n flash c\u1ee7a m\u00e1y \u1ea3nh',
+  }));
+  assert.equal(warningFlashLoanword.reviewCategory, 'acceptable_loanword');
+  assert.equal(warningFlashLoanword.recommendedAction, 'keep');
+
+  const warningCreditLine = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 33885,
+    reasons: ['english_dominant'],
+    sourcePreview: '"Welcome To Your Life"\\nPerformed by Grouplove\\nWritten by C. Zucconi/R. Rabin',
+    approvedPreview: '"Welcome To Your Life"\\n\u0110\u01b0\u1ee3c tr\u00ecnh b\u00e0y b\u1edfi Grouplove\\n\u0110\u01b0\u1ee3c s\u00e1ng t\u00e1c b\u1edfi C. Zucconi/R. Rabin',
+  }));
+  assert.equal(warningCreditLine.reviewCategory, 'acceptable_preserved_name');
+  assert.equal(warningCreditLine.recommendedAction, 'keep');
+
+  const warningGeographicName = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 36317,
+    reasons: ['mixed_language'],
+    sourcePreview: '\u00c5land Islands',
+    approvedPreview: 'Qu\u1ea7n \u0111\u1ea3o \u00c5land',
+  }));
+  assert.equal(warningGeographicName.reviewCategory, 'acceptable_preserved_name');
+  assert.equal(warningGeographicName.recommendedAction, 'keep');
+
+  const warningProductName = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 42526,
+    reasons: ['mixed_language'],
+    sourcePreview: 'Galactic Vita-Water',
+    approvedPreview: 'N\u01b0\u1edbc Vita Thi\u00ean H\u00e0',
+  }));
+  assert.equal(warningProductName.reviewCategory, 'acceptable_preserved_name');
+  assert.equal(warningProductName.recommendedAction, 'keep');
+
   const warningLoanword = classifyApprovedWarningFinding(makeWarningFinding({
     translationId: 17,
     reasons: ['mixed_language'],

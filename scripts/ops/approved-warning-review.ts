@@ -90,8 +90,10 @@ const ACCEPTED_LOANWORD_TOKENS = new Set([
   'cas',
   'cafe',
   'coffee',
+  'debug',
   'dlc',
   'dj',
+  'flash',
   'gym',
   'legacy',
   'loft',
@@ -136,6 +138,13 @@ function getLatinWords(value: string): string[] {
 
 function getLatinTokens(value: string): string[] {
   return getLatinWords(value).map(normalizeToken).filter(Boolean);
+}
+
+function getNameFragments(value: string): string[] {
+  return getLatinWords(value)
+    .flatMap((word) => word.split(/[.'\u2019-]+/g))
+    .map(normalizeToken)
+    .filter((token) => token.length >= 4 && !SENTENCE_STOPWORDS.has(token));
 }
 
 function hasVietnameseMarks(value: string): boolean {
@@ -211,6 +220,40 @@ function isLikelyLoanwordWarning(finding: Pick<ApprovedQualityFinding, 'approved
   return getLatinTokens(finding.approvedPreview).some((token) => ACCEPTED_LOANWORD_TOKENS.has(token));
 }
 
+function isLocalizedNumericLabel(finding: Pick<ApprovedQualityFinding, 'sourcePreview' | 'approvedPreview'>): boolean {
+  const source = normalizedText(finding.sourcePreview);
+  const approved = normalizedText(finding.approvedPreview);
+  if (!source || source.length > 64 || !hasVietnameseMarks(approved)) return false;
+  const sourceNumbers = source.match(/\d+(?:[.,x]\d+)?[kK]?/g) ?? [];
+  if (sourceNumbers.length === 0) return false;
+  return sourceNumbers.every((value) => approved.toLocaleLowerCase('en-US').includes(value.toLocaleLowerCase('en-US')));
+}
+
+function isLocalizedCreditLine(finding: Pick<ApprovedQualityFinding, 'sourcePreview' | 'approvedPreview'>): boolean {
+  const source = normalizedText(finding.sourcePreview);
+  const approved = normalizedText(finding.approvedPreview).toLocaleLowerCase('vi-VN');
+  if (!/\b(performed|written|published|composed)\s+by\b/i.test(source)) return false;
+  return /(trình bày|biểu diễn|sáng tác|phát hành|được trình bày|được sáng tác)/i.test(approved);
+}
+
+function sharesNameFragment(source: string, approved: string): boolean {
+  const approvedTokens = new Set(getLatinTokens(approved));
+  return getNameFragments(source).some((token) => approvedTokens.has(token));
+}
+
+function isLocalizedGeographicName(finding: Pick<ApprovedQualityFinding, 'sourcePreview' | 'approvedPreview'>): boolean {
+  const approved = normalizedText(finding.approvedPreview);
+  if (!hasVietnameseMarks(approved)) return false;
+  if (!/(quần đảo|đảo|núi|vịnh|hồ|sông|đường|thung lũng)/i.test(approved)) return false;
+  return sharesNameFragment(finding.sourcePreview, approved);
+}
+
+function isLocalizedProductOrBrandName(finding: Pick<ApprovedQualityFinding, 'sourcePreview' | 'approvedPreview'>): boolean {
+  const approved = normalizedText(finding.approvedPreview);
+  if (!hasVietnameseMarks(approved)) return false;
+  return sharesNameFragment(finding.sourcePreview, approved);
+}
+
 function candidateScoreState(finding: ApprovedQualityFinding): ApprovedWarningReviewRow['candidateScoreState'] {
   if (finding.reasons.includes('missing_candidate_score')) return 'missing';
   if (finding.reasons.includes('stale_candidate_score') || finding.staleCandidateScore) return 'stale';
@@ -277,6 +320,27 @@ export function classifyApprovedWarningFinding(finding: ApprovedQualityFinding):
   }
 
   if (hasLanguageReason(finding.reasons)) {
+    if (isLocalizedCreditLine(finding)) {
+      return {
+        reviewCategory: 'acceptable_preserved_name',
+        recommendedAction: keepOrRefreshScore(finding),
+        note: `Music/credit metadata is localized while preserving song, artist, and writer names.${scoreRefreshSuffix(finding)}`,
+      };
+    }
+    if (isLocalizedGeographicName(finding)) {
+      return {
+        reviewCategory: 'acceptable_preserved_name',
+        recommendedAction: keepOrRefreshScore(finding),
+        note: `Geographic name is localized while preserving the official place name.${scoreRefreshSuffix(finding)}`,
+      };
+    }
+    if (isLocalizedNumericLabel(finding)) {
+      return {
+        reviewCategory: 'acceptable_stylized_text',
+        recommendedAction: keepOrRefreshScore(finding),
+        note: `Short label preserves required numbers or dimensions while localizing the words.${scoreRefreshSuffix(finding)}`,
+      };
+    }
     if (isLikelyLoanwordWarning(finding)) {
       return {
         reviewCategory: 'acceptable_loanword',
@@ -289,6 +353,13 @@ export function classifyApprovedWarningFinding(finding: ApprovedQualityFinding):
         reviewCategory: 'acceptable_preserved_name',
         recommendedAction: keepOrRefreshScore(finding),
         note: `Mixed/English warning is likely caused by preserved proper names.${scoreRefreshSuffix(finding)}`,
+      };
+    }
+    if (isLocalizedProductOrBrandName(finding)) {
+      return {
+        reviewCategory: 'acceptable_preserved_name',
+        recommendedAction: keepOrRefreshScore(finding),
+        note: `Product or brand-style name is partially localized while preserving the named term.${scoreRefreshSuffix(finding)}`,
       };
     }
     return {

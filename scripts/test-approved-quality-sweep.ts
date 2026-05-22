@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { CandidateScore } from '../types';
+import type { ApprovedQualityFinding } from './ops/approved-quality-sweep';
 
 process.env.SKIP_ENV_VALIDATION = '1';
 
@@ -15,12 +16,32 @@ async function main() {
     isFallbackScoreNeedingReevaluation,
     parseReevaluateFallbackArgs,
   } = await import('./ops/reevaluate-fallback-scores');
+  const {
+    classifyApprovedWarningFinding,
+    parseApprovedWarningReviewArgs,
+  } = await import('./ops/approved-warning-review');
 
   const freshness = {
     evaluationVersion: 'sims4-eval-v3.0',
     promptHash: 'active-prompt',
     modelName: 'gemma4:latest',
   };
+  const makeWarningFinding = (
+    overrides: Partial<ApprovedQualityFinding> & Pick<ApprovedQualityFinding, 'reasons' | 'sourcePreview' | 'approvedPreview'>
+  ): ApprovedQualityFinding => ({
+    translationId: 999,
+    severity: 'warning',
+    severeReasons: [],
+    warningReasons: overrides.reasons,
+    languageStatus: 'mixed',
+    formatStatus: 'ok',
+    riskFlags: [],
+    lockedMissing: [],
+    autoApproveBlockedReason: null,
+    staleCandidateScore: false,
+    needsRepair: false,
+    ...overrides,
+  });
 
   const sourceCopy = classifyApprovedQualityRow({
     row: {
@@ -354,8 +375,77 @@ async function main() {
   assert.equal(parsedFallbackQueue.chunkSize, 2);
   assert.equal(parsedFallbackQueue.rowTimeoutMs, 180000);
 
+  const warningProperName = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 16,
+    reasons: ['source_copy'],
+    sourcePreview: 'Percy McSage',
+    approvedPreview: 'Percy McSage',
+  }));
+  assert.equal(warningProperName.reviewCategory, 'acceptable_preserved_name');
+  assert.equal(warningProperName.recommendedAction, 'keep');
+
+  const warningLoanword = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 17,
+    reasons: ['mixed_language'],
+    sourcePreview: 'Own a Bar',
+    approvedPreview: 'S\u1edf h\u1eefu m\u1ed9t qu\u00e1n bar',
+  }));
+  assert.equal(warningLoanword.reviewCategory, 'acceptable_loanword');
+  assert.equal(warningLoanword.recommendedAction, 'keep');
+
+  const warningLoanwordMissingScore = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 171,
+    reasons: ['mixed_language', 'missing_candidate_score'],
+    sourcePreview: 'Move Camera Up',
+    approvedPreview: 'Di chuy\u1ec3n Camera l\u00ean',
+  }));
+  assert.equal(warningLoanwordMissingScore.reviewCategory, 'acceptable_loanword');
+  assert.equal(warningLoanwordMissingScore.recommendedAction, 'quality_evaluate');
+
+  const warningStylized = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 18,
+    reasons: ['source_copy'],
+    sourcePreview: 'ERMAHGERD, TERKEN TERZ!',
+    approvedPreview: 'ERMAHGERD, TERKEN TERZ!',
+  }));
+  assert.equal(warningStylized.reviewCategory, 'acceptable_stylized_text');
+  assert.equal(warningStylized.recommendedAction, 'keep');
+
+  const warningMetadataOnly = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 19,
+    reasons: ['missing_candidate_score'],
+    sourcePreview: 'Hello',
+    approvedPreview: 'Xin chao',
+  }));
+  assert.equal(warningMetadataOnly.reviewCategory, 'score_metadata_only');
+  assert.equal(warningMetadataOnly.recommendedAction, 'quality_evaluate');
+
+  const warningGlossary = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 20,
+    reasons: ['locked_glossary_missing'],
+    sourcePreview: 'Moodlet unlocked',
+    approvedPreview: 'Da mo khoa tam trang',
+    lockedMissing: ['Moodlet -> Moodlet'],
+  }));
+  assert.equal(warningGlossary.reviewCategory, 'needs_manual_edit');
+  assert.equal(warningGlossary.recommendedAction, 'manual_edit');
+
+  const warningSentenceCopy = classifyApprovedWarningFinding(makeWarningFinding({
+    translationId: 21,
+    reasons: ['source_copy'],
+    sourcePreview: 'Create a Sim and customize their personality.',
+    approvedPreview: 'Create a Sim and customize their personality.',
+  }));
+  assert.equal(warningSentenceCopy.reviewCategory, 'needs_ai_translate');
+  assert.equal(warningSentenceCopy.recommendedAction, 'ai_translate');
+
+  const parsedWarningReport = parseApprovedWarningReviewArgs(['--json', '--report', '.omx/reports/test-approved-warning-review.md']);
+  assert.equal(parsedWarningReport.json, true);
+  assert.equal(parsedWarningReport.reportPath, '.omx/reports/test-approved-warning-review.md');
+
   const source = readFileSync('scripts/ops/approved-quality-sweep.ts', 'utf8');
   const fallbackSource = readFileSync('scripts/ops/reevaluate-fallback-scores.ts', 'utf8');
+  const warningReviewSource = readFileSync('scripts/ops/approved-warning-review.ts', 'utf8');
   assert.match(source, /function runEvaluationRepairPass/);
   assert.match(source, /const firstPass = await runEvaluationRepairPass/);
   assert.match(source, /const generationTargetIds = targetIds\.filter\(\(id\) => !approvedIds\.has\(id\)\)/);
@@ -374,6 +464,12 @@ async function main() {
   assert.match(fallbackSource, /markLegacyFallbackScoresNotScored/);
   assert.match(fallbackSource, /statusRows/);
   assert.match(fallbackSource, /'completed', 'failed', 'active', 'waiting', 'delayed'/);
+  assert.match(warningReviewSource, /buildApprovedQualityAudit/);
+  assert.match(warningReviewSource, /classifyApprovedWarningFinding/);
+  assert.match(warningReviewSource, /acceptable_preserved_name/);
+  assert.match(warningReviewSource, /score_metadata_only/);
+  assert.match(warningReviewSource, /focusTranslationId=\$\{translationId\}/);
+  assert.match(warningReviewSource, /approved-warning-review-\$\{stamp\}\.md/);
 
   console.log('approved quality sweep tests passed.');
 }

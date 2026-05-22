@@ -185,6 +185,124 @@ function hasVietnameseSignal(value: string): boolean {
   return /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/iu.test(value);
 }
 
+function normalizeLatinToken(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[Đđ]/g, 'd')
+    .toLocaleLowerCase('en-US')
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function getLatinWords(value: string): string[] {
+  return value.match(/[A-Za-zÀ-ỹĐđ][A-Za-zÀ-ỹĐđ'\u2019.-]*/g) ?? [];
+}
+
+function wordSet(words: string): Set<string> {
+  return new Set(words.trim().split(/\s+/).filter(Boolean));
+}
+
+const APPROVED_AUDIT_VIETNAMESE_ROMANIZED_WORDS = wordSet(`
+  ai am an anh ao ban bat be bo boi bon buoc cac cai cam can cap cau cha chan chao cho choi chua cua
+  cuoc cuu da dac dang dat day de den di diem dinh do doi duoc gia giam ghim gin giu giup ham hay hien
+  ho hoc hoi hon huu ich kha khi khoa khong khu ky la lai lam lap len lo luc luu ly ma mau meo mo mot muc
+  nao nay nghe nghiep nguoi nhan nhat nhieu nhiem nhu nhung nu pha phien qua quan sang sau se sim sims su
+  tam tang tay that thay the thi thich thoai thoi thong thu tich tiep tin toc toi trang trong tro trung tu
+  tuc van vao va ve viec vong vui xa xem xoay
+`);
+
+const APPROVED_AUDIT_ALLOWED_LOANWORDS = wordSet(`
+  bar beta camera cas dlc dj dna ea gps gsi gym hip hop internet legacy menu npc rgb sim sims simcity spa ui vip
+`);
+
+const APPROVED_AUDIT_SOURCE_COPY_BLOCKLIST = wordSet(`
+  a all and are before camera can create customize game in into is make moving neighborhood personality review
+  sim sims the their this to
+`);
+
+const APPROVED_AUDIT_PROPER_NAME_CONNECTOR_WORDS = new Set(['and', 'de', 'del', 'of', 'the', 'van', 'von']);
+
+function hasApprovedAuditVietnameseSignal(value: string): boolean {
+  if (hasVietnameseSignal(value)) return true;
+  const words = getLatinWords(value).map(normalizeLatinToken).filter(Boolean);
+  if (words.length === 0) return false;
+  const vietnameseWords = words.filter((word) => APPROVED_AUDIT_VIETNAMESE_ROMANIZED_WORDS.has(word));
+  return vietnameseWords.length > 0 && vietnameseWords.length / words.length >= 0.25;
+}
+
+function isKnownVietnameseOrLoanwordToken(value: string): boolean {
+  const token = normalizeLatinToken(value);
+  return APPROVED_AUDIT_VIETNAMESE_ROMANIZED_WORDS.has(token) || APPROVED_AUDIT_ALLOWED_LOANWORDS.has(token);
+}
+
+function sourceContainsTitleToken(sourceText: string, token: string): boolean {
+  const normalizedToken = normalizeLatinToken(token);
+  if (!normalizedToken) return false;
+  return getLatinWords(sourceText).some((sourceWord) => {
+    if (normalizeLatinToken(sourceWord) !== normalizedToken) return false;
+    return /^[A-Z0-9][A-Za-z0-9'\u2019.-]*$/.test(sourceWord) || /^[A-Z0-9]{2,}$/.test(sourceWord);
+  });
+}
+
+function targetEnglishRemainderIsAllowed(sourceText: string, targetText: string): boolean {
+  if (!hasApprovedAuditVietnameseSignal(targetText)) return false;
+  const residualWords = getLatinWords(targetText).filter((word) => !isKnownVietnameseOrLoanwordToken(word));
+  return residualWords.length === 0 || residualWords.every((word) => sourceContainsTitleToken(sourceText, word));
+}
+
+function isNonTranslatableProtectedOrSymbolCopy(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  const target = normalizedText(targetText);
+  if (!source || source !== target) return false;
+  const withoutProtected = source
+    .replace(/https?:\/\/\S+/giu, ' ')
+    .replace(/<[^>]+>/gu, ' ')
+    .replace(/\{[^}]+\}/gu, ' ')
+    .replace(/%\w+/gu, ' ')
+    .replace(/\[[^\]]+\]/gu, ' ')
+    .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ');
+  const words = getLatinWords(withoutProtected);
+  if (words.length === 0) return true;
+  if (source.length > 72) return false;
+  const hasLowercase = /[a-z]/.test(source);
+  if (!hasLowercase && /^[A-Z0-9\s,!?'.:\-]+$/.test(source)) {
+    return words.every((word) => !APPROVED_AUDIT_SOURCE_COPY_BLOCKLIST.has(normalizeLatinToken(word)));
+  }
+  return false;
+}
+
+function isTranslatedMakeCommandWithPreservedName(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  const target = normalizedText(targetText);
+  if (!/^make\s+/i.test(source) || !/^pha\s+/i.test(target)) return false;
+  return normalizeLatinToken(source.replace(/^make\s+/i, '')) === normalizeLatinToken(target.replace(/^pha\s+/i, ''));
+}
+
+function isLikelyApprovedAuditProperNameCopy(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  const target = normalizedText(targetText);
+  if (!source || source !== target || source.length > 72) return false;
+  if (/[.!?;:]/.test(source)) return false;
+  const words = getLatinWords(source);
+  if (words.length === 0 || words.length > 6) return false;
+  let strongProperNameWords = 0;
+  for (const word of words) {
+    const normalizedWord = normalizeLatinToken(word);
+    if (!normalizedWord) return false;
+    if (APPROVED_AUDIT_PROPER_NAME_CONNECTOR_WORDS.has(normalizedWord)) continue;
+    if (normalizedWord === 'sims') continue;
+    if (APPROVED_AUDIT_SOURCE_COPY_BLOCKLIST.has(normalizedWord)) return false;
+    const cleanedWord = word.replace(/[.'\u2019-]/g, '');
+    const looksProper =
+      /^[A-Z][a-z]+(?:[A-Z][A-Za-z]+)+$/.test(cleanedWord) ||
+      /^[A-Z][a-z]+$/.test(cleanedWord) ||
+      /^[A-Z]{2,}$/.test(cleanedWord);
+    if (!looksProper) return false;
+    strongProperNameWords += 1;
+  }
+  return strongProperNameWords > 0;
+}
+
 function isShortLabelLike(value: string): boolean {
   const text = normalizedText(value);
   if (!text || text.length > 64) return false;
@@ -196,23 +314,47 @@ function isShortLabelLike(value: string): boolean {
 function shouldDowngradeLanguageGuardForShortLabel(sourceText: string, targetText: string): boolean {
   if (!isShortLabelLike(sourceText) || !isShortLabelLike(targetText)) return false;
   if (normalizedText(sourceText).toLocaleLowerCase('en-US') === normalizedText(targetText).toLocaleLowerCase('vi-VN')) {
-    return true;
+    return isNonTranslatableProtectedOrSymbolCopy(sourceText, targetText);
   }
-  return hasVietnameseSignal(targetText);
+  return hasApprovedAuditVietnameseSignal(targetText) && targetEnglishRemainderIsAllowed(sourceText, targetText);
 }
 
-function shouldDowngradeLanguageGuard(input: {
+export function shouldDowngradeApprovedLanguageGuard(input: {
   flag: string;
   sourceText: string;
   targetText: string;
 }): boolean {
+  if (isNonTranslatableProtectedOrSymbolCopy(input.sourceText, input.targetText)) return true;
+  if (isLikelyApprovedAuditProperNameCopy(input.sourceText, input.targetText)) return true;
+  if (isTranslatedMakeCommandWithPreservedName(input.sourceText, input.targetText)) return true;
   if (shouldDowngradeLanguageGuardForShortLabel(input.sourceText, input.targetText)) return true;
   if (input.flag === 'source_copy') return false;
-  return hasVietnameseSignal(input.targetText);
+  return hasApprovedAuditVietnameseSignal(input.targetText) || targetEnglishRemainderIsAllowed(input.sourceText, input.targetText);
 }
 
 function normalizeGlossaryTerm(value: string): string {
   return normalizedText(value).toLocaleLowerCase('vi-VN');
+}
+
+export function isApprovedQualityGlossaryEntryRelevantForSource(
+  sourceText: string,
+  entry: Pick<ReviewGlossaryEntry, 'englishTerm'>
+): boolean {
+  const term = normalizeLatinToken(entry.englishTerm);
+  if (term === 'needs') {
+    return /\bNeeds\b/.test(sourceText);
+  }
+  if (term === 'household' && /\bhousehold\s+names?\b/i.test(sourceText)) {
+    return false;
+  }
+  return true;
+}
+
+function filterApprovedQualityGlossaryEntries(
+  sourceText: string,
+  glossaryEntries: ReviewGlossaryEntry[]
+): ReviewGlossaryEntry[] {
+  return glossaryEntries.filter((entry) => isApprovedQualityGlossaryEntryRelevantForSource(sourceText, entry));
 }
 
 function isSameAsSourceLockedTerm(entry: ReviewGlossaryEntry): boolean {
@@ -235,7 +377,8 @@ export function classifyApprovedQualityRow(input: {
   freshness: EvaluationFreshnessContext | null;
 }): ApprovedQualityFinding {
   const targetText = input.row.vietnameseText ?? '';
-  const glossaryMatches = input.glossaryEntries.map((entry) => ({
+  const glossaryEntries = filterApprovedQualityGlossaryEntries(input.row.englishText, input.glossaryEntries);
+  const glossaryMatches = glossaryEntries.map((entry) => ({
     englishTerm: entry.englishTerm,
     vietnameseTerm: entry.vietnameseTerm,
   }));
@@ -243,7 +386,7 @@ export function classifyApprovedQualityRow(input: {
   const reviewAudit = buildTranslationReviewAudit({
     sourceText: input.row.englishText,
     targetText,
-    glossaryEntries: input.glossaryEntries,
+    glossaryEntries,
   });
   const severeReasons: ApprovedSweepReason[] = [];
   const warningReasons: ApprovedSweepReason[] = [];
@@ -254,7 +397,7 @@ export function classifyApprovedQualityRow(input: {
   }
 
   for (const flag of safety.riskFlags) {
-    const downgradeLanguageGuard = shouldDowngradeLanguageGuard({
+    const downgradeLanguageGuard = shouldDowngradeApprovedLanguageGuard({
       flag,
       sourceText: input.row.englishText,
       targetText,

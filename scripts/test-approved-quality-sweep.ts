@@ -7,7 +7,9 @@ process.env.SKIP_ENV_VALIDATION = '1';
 async function main() {
   const {
     classifyApprovedQualityRow,
+    isApprovedQualityGlossaryEntryRelevantForSource,
     parseSweepArgs,
+    shouldDowngradeApprovedLanguageGuard,
   } = await import('./ops/approved-quality-sweep');
   const {
     isFallbackScoreNeedingReevaluation,
@@ -71,6 +73,73 @@ async function main() {
   assert.ok(mixedWithVietnameseSignal.warningReasons.includes('mixed_language'));
   assert.equal(mixedWithVietnameseSignal.needsRepair, false);
 
+  const uiLoanwordLabel = classifyApprovedQualityRow({
+    row: {
+      id: 13,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Rotate Camera',
+      vietnameseText: 'Xoay Camera',
+      candidateScores: null,
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(uiLoanwordLabel.severity, 'warning');
+  assert.ok(uiLoanwordLabel.warningReasons.includes('mixed_language'));
+  assert.equal(uiLoanwordLabel.needsRepair, false);
+
+  const preservedDrinkName = classifyApprovedQualityRow({
+    row: {
+      id: 14,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Make Granny Smash',
+      vietnameseText: 'Pha Granny Smash',
+      candidateScores: null,
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(preservedDrinkName.severity, 'warning');
+  assert.equal(preservedDrinkName.needsRepair, false);
+
+  const stylizedNonsense = classifyApprovedQualityRow({
+    row: {
+      id: 15,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'ERMAHGERD, TERKEN TERZ!',
+      vietnameseText: 'ERMAHGERD, TERKEN TERZ!',
+      candidateScores: null,
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(stylizedNonsense.severity, 'warning');
+  assert.ok(stylizedNonsense.warningReasons.includes('source_copy'));
+  assert.equal(stylizedNonsense.needsRepair, false);
+
+  const properNameCopy = classifyApprovedQualityRow({
+    row: {
+      id: 16,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Percy McSage',
+      vietnameseText: 'Percy McSage',
+      candidateScores: null,
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(properNameCopy.severity, 'warning');
+  assert.ok(properNameCopy.warningReasons.includes('source_copy'));
+  assert.equal(properNameCopy.needsRepair, false);
+
   const protectedMismatch = classifyApprovedQualityRow({
     row: {
       id: 2,
@@ -131,6 +200,79 @@ async function main() {
   assert.equal(sameAsSourceGlossaryMissing.severity, 'warning');
   assert.ok(sameAsSourceGlossaryMissing.warningReasons.includes('locked_glossary_missing'));
   assert.equal(sameAsSourceGlossaryMissing.needsRepair, false);
+
+  const needsVerbFalsePositive = classifyApprovedQualityRow({
+    row: {
+      id: 32,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Who needs weekends when you are this awesome?',
+      vietnameseText: 'Ai can cuoi tuan khi ban tuyet voi nhu vay?',
+      candidateScores: null,
+    },
+    glossaryEntries: [
+      {
+        englishTerm: 'Needs',
+        vietnameseTerm: 'Nhu Cau',
+        isLocked: true,
+      },
+    ],
+    freshness,
+  });
+  assert.equal(needsVerbFalsePositive.severeReasons.includes('locked_glossary_missing'), false);
+  assert.equal(needsVerbFalsePositive.needsRepair, false);
+
+  const householdNamesFalsePositive = classifyApprovedQualityRow({
+    row: {
+      id: 33,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Some Sims become household names.',
+      vietnameseText: 'Mot so Sim tro nen noi tieng khap moi nha.',
+      candidateScores: null,
+    },
+    glossaryEntries: [
+      {
+        englishTerm: 'Household',
+        vietnameseTerm: 'Ho Gia Dinh',
+        isLocked: true,
+      },
+    ],
+    freshness,
+  });
+  assert.equal(householdNamesFalsePositive.severeReasons.includes('locked_glossary_missing'), false);
+  assert.equal(householdNamesFalsePositive.needsRepair, false);
+
+  assert.equal(
+    shouldDowngradeApprovedLanguageGuard({
+      flag: 'mixed_language',
+      sourceText: 'Pin Menu',
+      targetText: 'Ghim Menu',
+    }),
+    true
+  );
+  assert.equal(
+    shouldDowngradeApprovedLanguageGuard({
+      flag: 'source_copy',
+      sourceText: 'Create a Sim and customize their personality.',
+      targetText: 'Create a Sim and customize their personality.',
+    }),
+    false
+  );
+  assert.equal(
+    isApprovedQualityGlossaryEntryRelevantForSource('Someone needs to feed the cowplant.', {
+      englishTerm: 'Needs',
+    }),
+    false
+  );
+  assert.equal(
+    isApprovedQualityGlossaryEntryRelevantForSource('Open the Needs panel.', {
+      englishTerm: 'Needs',
+    }),
+    true
+  );
 
   const staleScore: CandidateScore = {
     id: 'approved-current',

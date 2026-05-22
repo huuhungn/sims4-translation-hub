@@ -681,19 +681,21 @@ function collectWindowQuality(rows: RunRow[]): {
     if (best) result.scoredCount += 1;
     if (!best && scores.some(isNotScored)) result.notScoredCount += 1;
     for (const score of scores) {
-      if (isNotScored(score)) {
+      if (!best && isNotScored(score)) {
         incrementRecord(result.hardBlockers, score.notScoredReasonCategory ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'not_scored_unknown');
       }
       for (const warning of [...(score.operationalWarnings ?? []), ...(score.evidenceWarnings ?? [])]) {
         if (warning.startsWith('source_timeout:')) incrementRecord(result.timeoutLeaders, warning.split(':')[1] ?? warning);
         if (warning.startsWith('source_circuit_open:')) incrementRecord(result.timeoutLeaders, `${warning.split(':')[1] ?? warning}:circuit_open`);
       }
-      for (const flag of score.riskFlags ?? []) {
+    }
+    if (best) {
+      for (const flag of best.riskFlags ?? []) {
         if (HARD_BLOCKERS.has(String(flag))) incrementRecord(result.hardBlockers, String(flag));
       }
-      if (score.formatStatus === 'mismatch') incrementRecord(result.hardBlockers, 'format_mismatch');
-      if (score.languageStatus === 'english' || score.languageStatus === 'source_copy') {
-        incrementRecord(result.hardBlockers, score.languageStatus);
+      if (best.formatStatus === 'mismatch') incrementRecord(result.hardBlockers, 'format_mismatch');
+      if (best.languageStatus === 'english' || best.languageStatus === 'source_copy') {
+        incrementRecord(result.hardBlockers, best.languageStatus);
       }
     }
   }
@@ -753,12 +755,6 @@ async function pollInFlight(args: RunArgs, state: RunState): Promise<void> {
   }
 }
 
-function sumRecord(target: Record<string, number>, source: Record<string, number>): void {
-  for (const [key, value] of Object.entries(source)) {
-    target[key] = (target[key] ?? 0) + value;
-  }
-}
-
 function topLines(record: Record<string, number>, limit = 12): string[] {
   const entries = Object.entries(record).sort((left, right) => right[1] - left[1]).slice(0, limit);
   return entries.length ? entries.map(([key, value]) => `- ${key}: ${value}`) : ['- none'];
@@ -767,14 +763,8 @@ function topLines(record: Record<string, number>, limit = 12): string[] {
 async function buildReportModel(state: RunState) {
   const rows = await loadRowsByIds(state.queuedEvaluationIds);
   const quality = collectWindowQuality(rows);
-  const timeoutLeaders: Record<string, number> = {};
-  const hardBlockers: Record<string, number> = {};
-  for (const window of state.windows) {
-    sumRecord(timeoutLeaders, window.timeoutLeaders);
-    sumRecord(hardBlockers, window.hardBlockers);
-  }
-  sumRecord(timeoutLeaders, quality.timeoutLeaders);
-  sumRecord(hardBlockers, quality.hardBlockers);
+  const timeoutLeaders = { ...quality.timeoutLeaders };
+  const hardBlockers = { ...quality.hardBlockers };
 
   const manualReviewRows = rows.flatMap((row) => {
     const scores = normalizeCandidateScores(row.candidateScores);

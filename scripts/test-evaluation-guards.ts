@@ -256,6 +256,16 @@ async function main() {
     { referenceTexts: ['Gặp Gỡ, Giao Lưu, và Khám Phá'] }
   );
   assert.deepEqual(crossOptionGrounding.groundingWarnings, []);
+  const templatePhraseGrounding = validateReasoningGroundingWithMetadata(
+    'Đạt Cấp Độ 6 Kỹ Năng Lập Trình',
+    'The evaluator says this follows the "Đạt Cấp Độ X Kỹ Năng Y" structure and maps "Skill => Kỹ Năng".'
+  );
+  assert.deepEqual(templatePhraseGrounding.groundingWarnings, []);
+  const bracketTemplateGrounding = validateReasoningGroundingWithMetadata(
+    'Đạt Cấp Độ 2 Kỹ Năng Hội Họa',
+    'This is the expected "Đạt Cấp Độ 2 [Skill] [Subject]" UI pattern.'
+  );
+  assert.deepEqual(bracketTemplateGrounding.groundingWarnings, []);
 
   const simsGlossary = [
     {

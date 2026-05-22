@@ -1112,6 +1112,9 @@ function getVietnameseSignalRatio(value: string): number {
 function isGroundingPhraseCheckable(phrase: string): boolean {
   if (phrase.length < 3 || phrase.length > 160) return false;
   if (/[\r\n]/.test(phrase)) return false;
+  if (/=>|->|\u2192/.test(phrase)) return false;
+  if (/[\[\]]/.test(phrase)) return false;
+  if (/\b[XY]\b/.test(phrase)) return false;
   const words = getLetterWords(phrase);
   if (words.length > 24) return false;
   if (!hasVietnameseSignal(phrase)) return false;

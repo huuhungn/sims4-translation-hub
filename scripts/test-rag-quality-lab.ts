@@ -401,6 +401,9 @@ assert.match(qualityTranslateEvaluateRunSource, /QUALITY_STOP_FAILURE_RATE = 0\.
 assert.match(qualityTranslateEvaluateRunSource, /QUALITY_STOP_NOT_SCORED_RATE = 0\.2/);
 assert.match(qualityTranslateEvaluateRunSource, /Rows Needing Manual Review/);
 assert.match(qualityTranslateEvaluateRunSource, /Timeout Leaders/);
+assert.match(qualityTranslateEvaluateRunSource, /for \(const flag of best\.riskFlags \?\? \[\]\)/);
+assert.doesNotMatch(qualityTranslateEvaluateRunSource, /sumRecord\(timeoutLeaders/);
+assert.doesNotMatch(qualityTranslateEvaluateRunSource, /sumRecord\(hardBlockers/);
 assert.match(qualityTranslateEvaluateRunSource, /process\.exit\(0\)/);
 assert.match(qualityTranslateEvaluateRunSource, /process\.exit\(1\)/);
 

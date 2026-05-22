@@ -826,6 +826,7 @@ const LANGUAGE_GUARD_IGNORED_ENGLISH_WORDS = new Set([
   'sims4',
   'simmer',
   'ea',
+  'web',
 ]);
 
 function getLanguageGuardIgnoredWords(glossaryMatches?: EvaluationGlossaryMatch[]): Set<string> {

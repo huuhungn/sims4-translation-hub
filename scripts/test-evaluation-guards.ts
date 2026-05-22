@@ -190,6 +190,9 @@ async function main() {
   assert.equal(row23881EnglishScore.autoApproveEligible, false);
   assert.ok(row23881VietnameseScore.scorePercent > row23881EnglishScore.scorePercent);
   assert.equal(row23881VietnameseScore.languageStatus, 'vietnamese');
+  const browseWebLoanword = inspectTranslationCandidate('Browse Web', 'Duyệt Web');
+  assert.equal(browseWebLoanword.languageStatus, 'vietnamese');
+  assert.deepEqual(browseWebLoanword.riskFlags, []);
   const row23881RankedFixture = [
     { id: 'SUG-437228', scorePercent: row23881EnglishScore.scorePercent },
     { id: 'SUG-455071', scorePercent: row23881VietnameseScore.scorePercent },

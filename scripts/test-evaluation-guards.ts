@@ -277,6 +277,11 @@ async function main() {
     'The structure "quá [adjective] để làm việc này lúc này!" is natural Vietnamese for this context.'
   );
   assert.deepEqual(adjectiveTemplateGrounding.groundingWarnings, []);
+  const inlineEllipsisGrounding = validateReasoningGroundingWithMetadata(
+    'Âm nhạc chỉ là một chút... khác biệt.',
+    'The candidate text is "Âm nhạc chỉ là một chút... khác biệt." It captures "Âm nhạc chỉ là một chút khác biệt" cleanly.'
+  );
+  assert.deepEqual(inlineEllipsisGrounding.groundingWarnings, []);
 
   const simsGlossary = [
     {

@@ -1049,7 +1049,11 @@ function collectReasoningGroundingWarnings(
 ): string[] {
   const hallucinations: string[] = [];
   const candidateComparable = normalizeComparableText(candidateText);
+  const candidateGroundingComparable = normalizeComparableText(normalizeGroundingPhrase(candidateText));
   const referenceComparables = referenceTexts.map(normalizeComparableText).filter(Boolean);
+  const referenceGroundingComparables = referenceTexts
+    .map((text) => normalizeComparableText(normalizeGroundingPhrase(text)))
+    .filter(Boolean);
   const isCandidateWrappedByPhrase = (comparable: string) => {
     if (!candidateComparable || candidateComparable.length < 8) return false;
     if (!comparable.includes(candidateComparable)) return false;
@@ -1060,8 +1064,10 @@ function collectReasoningGroundingWarnings(
     const comparable = normalizeComparableText(phrase);
     return (
       candidateComparable.includes(comparable) ||
+      candidateGroundingComparable.includes(comparable) ||
       isCandidateWrappedByPhrase(comparable) ||
-      referenceComparables.some((text) => text.includes(comparable) || comparable.includes(text))
+      referenceComparables.some((text) => text.includes(comparable) || comparable.includes(text)) ||
+      referenceGroundingComparables.some((text) => text.includes(comparable) || comparable.includes(text))
     );
   };
 

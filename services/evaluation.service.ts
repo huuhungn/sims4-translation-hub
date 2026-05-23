@@ -827,6 +827,7 @@ const LANGUAGE_GUARD_IGNORED_ENGLISH_WORDS = new Set([
   'simmer',
   'ea',
   'web',
+  'pizza',
 ]);
 
 function getLanguageGuardIgnoredWords(glossaryMatches?: EvaluationGlossaryMatch[]): Set<string> {

@@ -193,6 +193,9 @@ async function main() {
   const browseWebLoanword = inspectTranslationCandidate('Browse Web', 'Duyệt Web');
   assert.equal(browseWebLoanword.languageStatus, 'vietnamese');
   assert.deepEqual(browseWebLoanword.riskFlags, []);
+  const orderPizzaLoanword = inspectTranslationCandidate('Order Pizza', 'Đặt Pizza');
+  assert.equal(orderPizzaLoanword.languageStatus, 'vietnamese');
+  assert.deepEqual(orderPizzaLoanword.riskFlags, []);
   const row23881RankedFixture = [
     { id: 'SUG-437228', scorePercent: row23881EnglishScore.scorePercent },
     { id: 'SUG-455071', scorePercent: row23881VietnameseScore.scorePercent },

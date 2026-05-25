@@ -20,6 +20,27 @@ type PromptTemplate = {
   updatedAt: string;
 };
 
+type OllamaModelsPayload = {
+  success: boolean;
+  models?: string[];
+  configuredChatModel?: string;
+  evaluationChatModel?: string;
+  translationDraftModel?: string;
+  translationDraftProfile?: string;
+};
+
+function findPromptForModel(modelName: string, promptRows: PromptTemplate[]): PromptTemplate | null {
+  const exact = promptRows.find((prompt) => prompt.modelName === modelName);
+  if (exact) return exact;
+
+  const [base, tag] = modelName.split(':', 2);
+  if (base && tag && tag !== 'latest') {
+    return promptRows.find((prompt) => prompt.modelName === `${base}:latest`) ?? null;
+  }
+
+  return null;
+}
+
 type RagEvidencePreview = {
   id: string;
   kind: string;
@@ -522,6 +543,17 @@ export default function PromptsPage() {
   const [prompts, setPrompts] = useState<PromptTemplate[]>([]);
   const [promptConfigLoaded, setPromptConfigLoaded] = useState(false);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [runtimeModelInfo, setRuntimeModelInfo] = useState<{
+    configuredChatModel: string;
+    evaluationChatModel: string;
+    translationDraftModel: string;
+    translationDraftProfile: string;
+  }>({
+    configuredChatModel: 'gemma4:e4b',
+    evaluationChatModel: 'gemma4:e4b',
+    translationDraftModel: 'gemma4:e4b',
+    translationDraftProfile: 'auto',
+  });
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [evalPrompt, setEvalPrompt] = useState('');
   const [fallbackPrompt, setFallbackPrompt] = useState('');
@@ -580,6 +612,18 @@ export default function PromptsPage() {
     setMessage(null);
   };
 
+  const loadPromptForTargetModel = useCallback((modelName: string, promptRows = prompts) => {
+    setSelectedModel(modelName);
+    const existing = findPromptForModel(modelName, promptRows);
+    if (existing) {
+      setEvalPrompt(existing.evaluationPrompt);
+      setFallbackPrompt(existing.fallbackPrompt);
+      return;
+    }
+    setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+    setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+  }, [prompts]);
+
   const refreshPrompts = useCallback(async () => {
     const response = await fetch('/api/prompts');
     const data = await response.json();
@@ -594,23 +638,41 @@ export default function PromptsPage() {
       fetch('/api/prompts').then((res) => res.json()),
       fetch('/api/ollama/models').then((res) => res.json()),
     ])
-      .then(([promptData, modelData]) => {
-        const loadedPrompts = promptData.success ? promptData.data : [];
-        const loadedModels = modelData.success ? modelData.models : [];
+      .then(([promptData, modelData]: [{ success: boolean; data?: PromptTemplate[] }, OllamaModelsPayload]) => {
+        const loadedPrompts: PromptTemplate[] = promptData.success ? (promptData.data ?? []) : [];
+        const loadedModels: string[] = modelData.success ? (modelData.models ?? []) : [];
+        const configuredChatModel = modelData.configuredChatModel || 'gemma4:e4b';
+        const evaluationChatModel = modelData.evaluationChatModel || configuredChatModel;
+        const translationDraftModel = modelData.translationDraftModel || configuredChatModel;
 
         setPrompts(loadedPrompts);
-        setAvailableModels(loadedModels);
+        setRuntimeModelInfo({
+          configuredChatModel,
+          evaluationChatModel,
+          translationDraftModel,
+          translationDraftProfile: modelData.translationDraftProfile || 'auto',
+        });
+        setAvailableModels([
+          ...new Set([
+            configuredChatModel,
+            evaluationChatModel,
+            translationDraftModel,
+            ...loadedModels,
+            ...loadedPrompts.map((prompt) => prompt.modelName),
+          ].filter(Boolean)),
+        ]);
         setPromptConfigLoaded(true);
 
-        if (loadedPrompts.length > 0) {
-          selectModel(loadedPrompts[0]);
-          return;
-        }
-
-        const initialModel = loadedModels[0] || 'gemma4:e4b';
+        const initialModel = configuredChatModel || loadedModels[0] || 'gemma4:e4b';
         setSelectedModel(initialModel);
-        setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
-        setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+        const existing = findPromptForModel(initialModel, loadedPrompts);
+        if (existing) {
+          setEvalPrompt(existing.evaluationPrompt);
+          setFallbackPrompt(existing.fallbackPrompt);
+        } else {
+          setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
+          setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
+        }
       })
       .catch(() => {
         setSelectedModel('gemma4:e4b');
@@ -1954,15 +2016,7 @@ export default function PromptsPage() {
             <select
               value={selectedModel}
               onChange={(e) => {
-                 setSelectedModel(e.target.value);
-                 const existing = prompts.find(p => p.modelName === e.target.value);
-                 if (existing) {
-                   setEvalPrompt(existing.evaluationPrompt);
-                   setFallbackPrompt(existing.fallbackPrompt);
-                 } else {
-                   setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
-                   setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
-                 }
+                loadPromptForTargetModel(e.target.value);
               }}
               className="flex-1 rounded-xl border-border shadow-sm focus:border-blue-500 focus:ring-blue-500 text-base p-3.5 font-mono bg-muted font-semibold text-foreground cursor-pointer appearance-none"
               style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em', paddingRight: '2.5rem' }}
@@ -1978,7 +2032,7 @@ export default function PromptsPage() {
             </select>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2 xl:max-w-[48%]">
-              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Configured:</span>
+              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Saved prompt configs:</span>
               {prompts.map(p => (
                 <button
                   key={p.id}
@@ -1991,6 +2045,27 @@ export default function PromptsPage() {
                 </button>
               ))}
             </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-muted-foreground">
+              Runtime chat: <span className="font-mono text-foreground">{runtimeModelInfo.configuredChatModel}</span>
+            </span>
+            <span className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-muted-foreground">
+              Evaluate: <span className="font-mono text-foreground">{runtimeModelInfo.evaluationChatModel}</span>
+            </span>
+            <span className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-muted-foreground">
+              Draft default: <span className="font-mono text-foreground">{runtimeModelInfo.translationDraftModel}</span>
+              {runtimeModelInfo.translationDraftProfile ? (
+                <span className="ml-1 text-muted-foreground">({runtimeModelInfo.translationDraftProfile})</span>
+              ) : null}
+            </span>
+            {selectedModel === runtimeModelInfo.configuredChatModel &&
+            !prompts.some((prompt) => prompt.modelName === selectedModel) &&
+            findPromptForModel(selectedModel, prompts) ? (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-semibold text-amber-800">
+                Using saved prompt alias {findPromptForModel(selectedModel, prompts)?.modelName}
+              </span>
+            ) : null}
           </div>
         </div>
 

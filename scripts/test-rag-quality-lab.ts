@@ -13,6 +13,7 @@ const contextPreviewRouteSource = readFileSync('app/api/ai/context-preview/route
 const ragQualityRouteSource = readFileSync('app/api/ai/rag-quality/route.ts', 'utf8');
 const ragHealthRouteSource = readFileSync('app/api/ai/rag-health/route.ts', 'utf8');
 const ragHealthWarmupRouteSource = readFileSync('app/api/ai/rag-health/warmup/route.ts', 'utf8');
+const ollamaModelsRouteSource = readFileSync('app/api/ollama/models/route.ts', 'utf8');
 const ragHealthServiceSource = readFileSync('services/rag-health.service.ts', 'utf8');
 const aiTasksPageSource = readFileSync('app/ai-tasks/page.tsx', 'utf8');
 const workspacePageSource = readFileSync('app/workspace/page.tsx', 'utf8');
@@ -442,5 +443,16 @@ assert.match(promptServiceSource, /function getPromptAliasCandidates/);
 assert.match(promptServiceSource, /tag !== 'latest'/);
 assert.match(promptServiceSource, /\$\{base\}:latest/);
 assert.match(promptServiceSource, /Using prompts from \$\{candidateModelName\} for \$\{modelName\}/);
+assert.match(ollamaModelsRouteSource, /configuredChatModel/);
+assert.match(ollamaModelsRouteSource, /evaluationChatModel/);
+assert.match(ollamaModelsRouteSource, /translationDraftModel/);
+assert.match(ollamaModelsRouteSource, /getTranslationDraftModelName/);
+assert.match(promptsPageSource, /function PromptsPage/);
+assert.match(promptsPageSource, /findPromptForModel/);
+assert.match(promptsPageSource, /const initialModel = configuredChatModel/);
+assert.match(promptsPageSource, /Saved prompt configs:/);
+assert.match(promptsPageSource, /Runtime chat:/);
+assert.match(promptsPageSource, /Draft default:/);
+assert.match(promptsPageSource, /Using saved prompt alias/);
 
 console.log('RAG quality lab source tests passed.');

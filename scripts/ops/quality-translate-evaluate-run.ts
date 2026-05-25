@@ -41,6 +41,7 @@ type RunArgs = {
   reportPath: string | null;
   jsonReportPath: string | null;
   clearStop: boolean;
+  retryFailed: boolean;
 };
 
 type SelectedRow = {
@@ -220,6 +221,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
     clearStop: argv.includes('--clear-stop'),
+    retryFailed: argv.includes('--retry-failed'),
   };
 }
 
@@ -645,6 +647,10 @@ async function verifyModelsBeforeWindow(state: RunState, windowIndex: number, ro
   return false;
 }
 
+function nextWindowIndex(state: RunState): number {
+  return Math.max(0, ...state.windows.map((window) => window.index)) + 1;
+}
+
 function terminalCoverage(jobs: OpsJobRow[], targetIds: number[]): {
   completedIds: number[];
   failedIds: number[];
@@ -715,6 +721,30 @@ async function queueNextWindow(args: RunArgs, state: RunState): Promise<void> {
   const rows = state.selectedRows.slice(state.nextIndex, state.nextIndex + state.windowSize);
   if (rows.length === 0) return;
   const windowIndex = Math.floor(state.nextIndex / state.windowSize) + 1;
+  await queueRowsAsWindow(args, state, rows, windowIndex, true);
+}
+
+async function queueFailedRetryWindow(args: RunArgs, state: RunState): Promise<void> {
+  if (state.inFlightWindow || state.stopReason) return;
+  const failedIds = new Set(state.evaluationFailedIds);
+  const rows = state.selectedRows
+    .filter((row) => failedIds.has(row.id))
+    .slice(0, state.windowSize);
+  if (rows.length === 0) {
+    console.log('[quality-translate-eval] no failed translation ids remain to retry.');
+    return;
+  }
+  await waitForQueueIdle(args);
+  await queueRowsAsWindow(args, state, rows, nextWindowIndex(state), false);
+}
+
+async function queueRowsAsWindow(
+  args: RunArgs,
+  state: RunState,
+  rows: SelectedRow[],
+  windowIndex: number,
+  advanceNextIndex: boolean
+): Promise<void> {
   if (!await verifyModelsBeforeWindow(state, windowIndex, rows)) return;
   const ids = rows.map((row) => row.id);
   const translateIds = rows.filter((row) => row.shouldTranslate).map((row) => row.id);
@@ -748,7 +778,9 @@ async function queueNextWindow(args: RunArgs, state: RunState): Promise<void> {
     expectedTranslateJobs: translateResponse.chunkCount,
     expectedEvaluationJobs: 0,
   };
-  state.nextIndex += rows.length;
+  if (advanceNextIndex) {
+    state.nextIndex += rows.length;
+  }
   state.queuedTranslateIds = [...new Set([...state.queuedTranslateIds, ...translateResponse.acceptedIds])];
   state.windows.push({
     index: windowIndex,
@@ -855,7 +887,13 @@ function collectWindowQuality(rows: RunRow[]): {
 async function finishWindow(state: RunState, window: InFlightWindow, evaluationJobs: OpsJobRow[]): Promise<void> {
   const coverage = terminalCoverage(evaluationJobs, window.evaluateIds);
   state.evaluationCompletedIds = [...new Set([...state.evaluationCompletedIds, ...coverage.completedIds])];
-  state.evaluationFailedIds = [...new Set([...state.evaluationFailedIds, ...coverage.failedIds])];
+  const newlyCompleted = new Set(coverage.completedIds);
+  state.evaluationFailedIds = [
+    ...new Set([
+      ...state.evaluationFailedIds.filter((id) => !newlyCompleted.has(id)),
+      ...coverage.failedIds,
+    ]),
+  ];
   const rows = await loadRowsByIds(window.evaluateIds);
   const quality = collectWindowQuality(rows);
   const summary = state.windows.find((item) => item.index === window.index);
@@ -1118,6 +1156,22 @@ async function main() {
       console.log(`[quality-translate-eval] json=${state.jsonReportPath}`);
       return;
     }
+  }
+
+  if (args.retryFailed && !state.stopReason && !state.inFlightWindow) {
+    await queueFailedRetryWindow(args, state);
+    if (args.poll && state.inFlightWindow) {
+      await pollInFlight(args, state);
+      await writeReports(state);
+    }
+    await writeReports(state);
+    console.log(`[quality-translate-eval] state=${statePath(state.runId)}`);
+    console.log(`[quality-translate-eval] report=${state.reportPath}`);
+    console.log(`[quality-translate-eval] json=${state.jsonReportPath}`);
+    if (state.stopReason) {
+      console.log(`[quality-translate-eval] stopped: ${state.stopReason}`);
+    }
+    return;
   }
 
   while (!state.stopReason && state.nextIndex < state.selectedRows.length && !state.inFlightWindow) {

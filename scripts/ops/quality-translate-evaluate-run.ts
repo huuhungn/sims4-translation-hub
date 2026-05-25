@@ -890,6 +890,34 @@ function collectWindowQuality(rows: RunRow[]): {
   return result;
 }
 
+function countMatchingIds(ids: number[], source: Set<number>): number {
+  return ids.filter((id) => source.has(id)).length;
+}
+
+function reconcileWindowSummaries(state: RunState, rowsById: Map<number, RunRow>): WindowSummary[] {
+  const completedIds = new Set(state.evaluationCompletedIds);
+  const failedIds = new Set(state.evaluationFailedIds.filter((id) => !completedIds.has(id)));
+
+  return state.windows.map((window) => {
+    const windowRows = window.evaluateIds.flatMap((id) => {
+      const row = rowsById.get(id);
+      return row ? [row] : [];
+    });
+    const quality = collectWindowQuality(windowRows);
+    return {
+      ...window,
+      evaluationCompletedCount: countMatchingIds(window.evaluateIds, completedIds),
+      evaluationFailedCount: countMatchingIds(window.evaluateIds, failedIds),
+      scoredCount: quality.scoredCount,
+      notScoredCount: quality.notScoredCount,
+      timeoutLeaders: quality.timeoutLeaders,
+      rawTimeoutCounts: quality.rawTimeoutCounts,
+      circuitOpenCounts: quality.circuitOpenCounts,
+      hardBlockers: quality.hardBlockers,
+    };
+  });
+}
+
 async function finishWindow(state: RunState, window: InFlightWindow, evaluationJobs: OpsJobRow[]): Promise<void> {
   const coverage = terminalCoverage(evaluationJobs, window.evaluateIds);
   state.evaluationCompletedIds = [...new Set([...state.evaluationCompletedIds, ...coverage.completedIds])];
@@ -1021,6 +1049,7 @@ async function buildDictionaryVectorHealth(
 
 async function buildReportModel(state: RunState) {
   const rows = await loadRowsByIds(state.queuedEvaluationIds);
+  const rowsById = new Map(rows.map((row) => [row.id, row]));
   const quality = collectWindowQuality(rows);
   const rawTimeoutCounts = { ...quality.rawTimeoutCounts };
   const circuitOpenCounts = { ...quality.circuitOpenCounts };
@@ -1067,7 +1096,7 @@ async function buildReportModel(state: RunState) {
     dictionaryVectorHealth,
     modelAvailability: state.lastModelAvailability,
     hardBlockers,
-    windows: state.windows,
+    windows: reconcileWindowSummaries(state, rowsById),
     manualReviewRows: manualReviewRows.slice(0, 100),
   };
 }

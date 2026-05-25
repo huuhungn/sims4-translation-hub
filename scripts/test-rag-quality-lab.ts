@@ -397,6 +397,9 @@ assert.match(qualityTranslateEvaluateRunSource, /DEFAULT_EVALUATE_CHUNK_SIZE = 1
 assert.match(qualityTranslateEvaluateRunSource, /path\.join\('\.omx', 'state', 'quality-translate-eval-runs'\)/);
 assert.match(qualityTranslateEvaluateRunSource, /quality-translate-eval-run-\$\{runId\}\.md/);
 assert.match(qualityTranslateEvaluateRunSource, /quality-translate-eval-run-\$\{runId\}\.json/);
+assert.match(qualityTranslateEvaluateRunSource, /function reconcileWindowSummaries/);
+assert.match(qualityTranslateEvaluateRunSource, /evaluationFailedCount: countMatchingIds\(window\.evaluateIds, failedIds\)/);
+assert.match(qualityTranslateEvaluateRunSource, /evaluationCompletedCount: countMatchingIds\(window\.evaluateIds, completedIds\)/);
 assert.match(qualityTranslateEvaluateRunSource, /buildApprovedQualityAudit/);
 assert.match(qualityTranslateEvaluateRunSource, /getGlossaryImpactAudit/);
 assert.match(qualityTranslateEvaluateRunSource, /needs_review_missing_or_weak/);

@@ -558,6 +558,7 @@ export default function PromptsPage() {
   const [evalPrompt, setEvalPrompt] = useState('');
   const [fallbackPrompt, setFallbackPrompt] = useState('');
   const [saving, setSaving] = useState(false);
+  const [copyingRuntimePrompt, setCopyingRuntimePrompt] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [indexLoading, setIndexLoading] = useState(false);
   const [reindexing, setReindexing] = useState(false);
@@ -903,6 +904,47 @@ export default function PromptsPage() {
       setMessage({ type: 'error', text: `Failed to apply Recommended ${PROMPT_RECOMMENDED_VERSION}.` });
     } finally {
       setSaving(false);
+      setTimeout(() => setMessage(null), 7000);
+    }
+  };
+
+  const createRuntimePromptConfigFromAlias = async () => {
+    const runtimeModel = runtimeModelInfo.configuredChatModel;
+    const aliasPrompt = findPromptForModel(runtimeModel, prompts);
+    if (!runtimeModel || !aliasPrompt || aliasPrompt.modelName === runtimeModel) {
+      setMessage({ type: 'error', text: 'No alias prompt is available to copy into the runtime model.' });
+      return;
+    }
+
+    setCopyingRuntimePrompt(true);
+    try {
+      const res = await fetch('/api/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelName: runtimeModel,
+          evaluationPrompt: aliasPrompt.evaluationPrompt,
+          fallbackPrompt: aliasPrompt.fallbackPrompt,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setMessage({ type: 'error', text: data.error || `Failed to create prompt config for ${runtimeModel}.` });
+        return;
+      }
+
+      const refreshed = await refreshPrompts();
+      const refreshedPrompts: PromptTemplate[] = refreshed.success ? (refreshed.data ?? []) : [];
+      loadPromptForTargetModel(runtimeModel, refreshedPrompts);
+      await loadRagHealth({ silent: true });
+      setMessage({
+        type: 'success',
+        text: `Created prompt config for ${runtimeModel} from ${aliasPrompt.modelName}. Runtime prompts now have an exact model match.`,
+      });
+    } catch {
+      setMessage({ type: 'error', text: `Failed to create prompt config for ${runtimeModel}.` });
+    } finally {
+      setCopyingRuntimePrompt(false);
       setTimeout(() => setMessage(null), 7000);
     }
   };
@@ -1768,6 +1810,42 @@ export default function PromptsPage() {
   const promptIsCustomSafe = Boolean(
     promptHealthPass && promptDiagnostics?.recommendedDiff.differsFromRecommended
   );
+  const runtimePromptConfig = prompts.find((prompt) => prompt.modelName === runtimeModelInfo.configuredChatModel) ?? null;
+  const runtimePromptAlias = runtimePromptConfig ? null : findPromptForModel(runtimeModelInfo.configuredChatModel, prompts);
+  const selectedPromptConfig = prompts.find((prompt) => prompt.modelName === selectedModel) ?? null;
+  const selectedPromptAlias = selectedPromptConfig ? null : findPromptForModel(selectedModel, prompts);
+  const translateGemmaInstalled = availableModels.some((model) => model.toLowerCase().startsWith('translategemma'));
+  const draftUsesTranslateGemma = runtimeModelInfo.translationDraftModel.toLowerCase().startsWith('translategemma');
+  const modelRoleCards = [
+    {
+      label: 'Runtime chat',
+      model: runtimeModelInfo.configuredChatModel,
+      detail: 'Default AI Translate model and prompt lookup key.',
+      tone: 'blue' as const,
+    },
+    {
+      label: 'Evaluate',
+      model: runtimeModelInfo.evaluationChatModel,
+      detail: 'Quality scoring authority for Evaluate and Deep Evaluate.',
+      tone: 'emerald' as const,
+    },
+    {
+      label: 'Draft default',
+      model: runtimeModelInfo.translationDraftModel,
+      detail: draftUsesTranslateGemma
+        ? `AI Translate drafts use ${runtimeModelInfo.translationDraftProfile} profile.`
+        : 'AI Translate drafts use the normal Gemma/RAG prompt path.',
+      tone: draftUsesTranslateGemma ? 'amber' as const : 'slate' as const,
+    },
+    {
+      label: 'TranslateGemma',
+      model: translateGemmaInstalled ? 'translategemma:12b' : 'not installed',
+      detail: draftUsesTranslateGemma
+        ? 'Enabled as default draft generator.'
+        : 'Installed/available as opt-in candidate generator only.',
+      tone: draftUsesTranslateGemma ? 'amber' as const : 'slate' as const,
+    },
+  ];
   const describeDictionaryFailure = (errorCode: string): string => {
     if (errorCode === 'embedding_non_finite') {
       return 'Ollama/model returned NaN after all fallback inputs; the source is quarantined and no vector is written.';
@@ -2008,10 +2086,41 @@ export default function PromptsPage() {
           </p>
         </div>
 
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-foreground">
+              <Cpu className="h-4 w-4 text-muted-foreground" /> Runtime Model Roles
+            </div>
+            <p className="text-xs font-semibold leading-5 text-muted-foreground">
+              These are runtime settings from environment/config. Editing a prompt config does not switch the active model.
+            </p>
+          </div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {modelRoleCards.map((role) => (
+              <div
+                key={role.label}
+                className={cn(
+                  'rounded-xl border bg-muted/60 p-4',
+                  role.tone === 'blue' && 'border-blue-200 bg-blue-50/70',
+                  role.tone === 'emerald' && 'border-emerald-200 bg-emerald-50/70',
+                  role.tone === 'amber' && 'border-amber-200 bg-amber-50/70'
+                )}
+              >
+                <div className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">{role.label}</div>
+                <div className="mt-2 break-all font-mono text-sm font-black text-foreground">{role.model}</div>
+                <div className="mt-2 text-xs font-semibold leading-5 text-muted-foreground">{role.detail}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div>
           <label className="flex items-center gap-2 text-sm font-bold text-foreground mb-3 uppercase tracking-widest">
-            <Cpu className="w-4 h-4 text-muted-foreground" /> Target Model
+            <Cpu className="w-4 h-4 text-muted-foreground" /> Prompt Config Target
           </label>
+          <p className="mb-3 text-xs font-semibold leading-5 text-muted-foreground">
+            Select which model prompt text you are editing. This is prompt storage, not the runtime model switch.
+          </p>
           <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
             <select
               value={selectedModel}
@@ -2032,41 +2141,48 @@ export default function PromptsPage() {
             </select>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2 xl:max-w-[48%]">
-              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Saved prompt configs:</span>
+              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Prompt configs in DB:</span>
               {prompts.map(p => (
                 <button
                   key={p.id}
                   onClick={() => selectModel(p)}
-                  className={cn("px-4 py-3 border rounded-xl text-xs font-bold transition-colors shadow-sm",
+                  className={cn("px-4 py-3 border rounded-xl text-xs font-bold transition-colors shadow-sm text-left",
                     selectedModel === p.modelName ? "bg-secondary text-foreground border-foreground/30" : "bg-card text-muted-foreground hover:bg-muted border-border"
                   )}
                 >
-                  {p.modelName}
+                  <span className="font-mono">{p.modelName}</span>
+                  {runtimePromptAlias?.modelName === p.modelName ? (
+                    <span className="ml-2 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-800">
+                      alias for {runtimeModelInfo.configuredChatModel}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-muted-foreground">
-              Runtime chat: <span className="font-mono text-foreground">{runtimeModelInfo.configuredChatModel}</span>
-            </span>
-            <span className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-muted-foreground">
-              Evaluate: <span className="font-mono text-foreground">{runtimeModelInfo.evaluationChatModel}</span>
-            </span>
-            <span className="rounded-full border border-border bg-card px-3 py-1 font-semibold text-muted-foreground">
-              Draft default: <span className="font-mono text-foreground">{runtimeModelInfo.translationDraftModel}</span>
-              {runtimeModelInfo.translationDraftProfile ? (
-                <span className="ml-1 text-muted-foreground">({runtimeModelInfo.translationDraftProfile})</span>
-              ) : null}
-            </span>
-            {selectedModel === runtimeModelInfo.configuredChatModel &&
-            !prompts.some((prompt) => prompt.modelName === selectedModel) &&
-            findPromptForModel(selectedModel, prompts) ? (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-semibold text-amber-800">
-                Using saved prompt alias {findPromptForModel(selectedModel, prompts)?.modelName}
-              </span>
-            ) : null}
-          </div>
+          {selectedPromptAlias ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
+              Editing <span className="font-mono">{selectedModel}</span> with saved prompt alias{' '}
+              <span className="font-mono">{selectedPromptAlias.modelName}</span>. Runtime behavior is already using this alias.
+            </div>
+          ) : null}
+          {runtimePromptAlias ? (
+            <div className="mt-3 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-900 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                Runtime <span className="font-mono">{runtimeModelInfo.configuredChatModel}</span> currently reads prompt alias{' '}
+                <span className="font-mono">{runtimePromptAlias.modelName}</span>.
+              </div>
+              <button
+                type="button"
+                onClick={() => void createRuntimePromptConfigFromAlias()}
+                disabled={copyingRuntimePrompt}
+                className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-card px-3 py-1.5 text-xs font-black uppercase tracking-widest text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {copyingRuntimePrompt ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Create exact {runtimeModelInfo.configuredChatModel} config
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted/70 p-4">

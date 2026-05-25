@@ -18,6 +18,8 @@ const envSchema = z.object({
   OLLAMA_FALLBACK_BASE_URLS: z.string().default('http://127.0.0.1:11434,http://localhost:11434,http://host.docker.internal:11434'),
   OLLAMA_CHAT_MODEL: z.string().default('gemma4:e4b'),
   EVALUATION_CHAT_MODEL: z.string().default(''),
+  TRANSLATION_DRAFT_MODEL: z.string().default(''),
+  TRANSLATION_DRAFT_PROFILE: z.enum(['auto', 'default', 'translategemma']).default('auto'),
   OLLAMA_RERANK_MODEL: z.string().default('qllama/bge-reranker-v2-m3:f16'),
   OLLAMA_EMBED_MODEL: z.string().default(DEFAULT_OLLAMA_EMBED_MODEL),
   OLLAMA_EMBED_KEEP_ALIVE: z.string().default('30m'),

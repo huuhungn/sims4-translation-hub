@@ -42,6 +42,7 @@ type RunArgs = {
   jsonReportPath: string | null;
   clearStop: boolean;
   retryFailed: boolean;
+  draftModelName: string | null;
 };
 
 type SelectedRow = {
@@ -222,6 +223,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     jsonReportPath: readValue(argv, '--json-report'),
     clearStop: argv.includes('--clear-stop'),
     retryFailed: argv.includes('--retry-failed'),
+    draftModelName: readValue(argv, '--draft-model'),
   };
 }
 
@@ -255,12 +257,13 @@ function uniqueValues(values: Array<string | null | undefined>): string[] {
   return [...new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value)))];
 }
 
-function getRequiredOllamaModels(rows: SelectedRow[]): string[] {
+function getRequiredOllamaModels(rows: SelectedRow[], args: RunArgs): string[] {
   const chatModel = process.env.OLLAMA_CHAT_MODEL?.trim() || DEFAULT_OLLAMA_CHAT_MODEL;
   const evaluationModel = process.env.EVALUATION_CHAT_MODEL?.trim() || chatModel;
+  const draftModel = args.draftModelName?.trim() || process.env.TRANSLATION_DRAFT_MODEL?.trim() || chatModel;
   const needsTranslation = rows.some((row) => row.shouldTranslate);
   return uniqueValues([
-    needsTranslation ? chatModel : null,
+    needsTranslation ? draftModel : null,
     evaluationModel,
   ]);
 }
@@ -631,8 +634,8 @@ async function waitForQueueIdle(args: RunArgs): Promise<void> {
   }
 }
 
-async function verifyModelsBeforeWindow(state: RunState, windowIndex: number, rows: SelectedRow[]): Promise<boolean> {
-  const requiredModels = getRequiredOllamaModels(rows);
+async function verifyModelsBeforeWindow(args: RunArgs, state: RunState, windowIndex: number, rows: SelectedRow[]): Promise<boolean> {
+  const requiredModels = getRequiredOllamaModels(rows, args);
   const snapshot = await readOllamaModelAvailability(requiredModels);
   state.lastModelAvailability = snapshot;
   if (snapshot.ok) return true;
@@ -745,7 +748,7 @@ async function queueRowsAsWindow(
   windowIndex: number,
   advanceNextIndex: boolean
 ): Promise<void> {
-  if (!await verifyModelsBeforeWindow(state, windowIndex, rows)) return;
+  if (!await verifyModelsBeforeWindow(args, state, windowIndex, rows)) return;
   const ids = rows.map((row) => row.id);
   const translateIds = rows.filter((row) => row.shouldTranslate).map((row) => row.id);
   const runCircuitKey = `${state.runId}:window-${windowIndex}`;
@@ -763,6 +766,7 @@ async function queueRowsAsWindow(
     translateResponse = await apiPost<BatchTranslateResponse>(args, '/api/workspace/batch-translate', {
       translationIds: translateIds,
       chunkSize: state.translateChunkSize,
+      draftModelName: args.draftModelName,
     });
   }
 

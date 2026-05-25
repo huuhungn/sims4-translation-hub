@@ -90,6 +90,7 @@ export interface BatchGeneratedSuggestionValidationInput {
   formatStatus: EvaluationFormatStatus;
   autoApproveBlockedReason: string;
   evaluationVersion: string;
+  modelName?: string | null;
 }
 
 export interface Lot51EnglishProjectionInput {
@@ -726,6 +727,7 @@ export async function applyBatchGeneratedSuggestion(
             autoApproveEligible: false,
             autoApproveBlockedReason: input.validation.autoApproveBlockedReason,
             evaluationVersion: input.validation.evaluationVersion,
+            modelName: input.validation.modelName ?? null,
             evaluatedAt: now.toISOString(),
           },
         ])

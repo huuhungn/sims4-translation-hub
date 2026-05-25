@@ -33,6 +33,7 @@
     "ops:approved-warning-review": "tsx scripts/ops/approved-warning-review.ts",
     "ops:quality-evaluation-run": "tsx scripts/ops/quality-evaluation-run.ts",
     "ops:quality-translate-evaluate-run": "tsx scripts/ops/quality-translate-evaluate-run.ts",
+    "ops:translation-draft-model-ab": "tsx scripts/ops/translation-draft-model-ab.ts",
     "ops:reevaluate-fallback-scores": "tsx scripts/ops/reevaluate-fallback-scores.ts",
     "ops:evaluation-quality-review": "tsx scripts/ops/evaluation-quality-review.ts",
     "ops:glossary-impact-audit": "tsx scripts/ops/glossary-impact-audit.ts",

@@ -16,6 +16,7 @@ import {
   isJobCancellationError,
 } from '@/lib/job-cancellation';
 import { env } from '@/lib/env';
+import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
 
 async function updateWorkspaceAiGenerationProgress(
   job: Job<WorkspaceAiGenerationJobData>,
@@ -32,6 +33,8 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
   WORKSPACE_AI_GENERATION_QUEUE_NAME,
   async (job: Job<WorkspaceAiGenerationJobData>) => {
     const { translationId, suggestionId, editorId } = job.data;
+    const draftModelName = getTranslationDraftModelName(job.data.draftModelName);
+    const draftProfile = getTranslationDraftProfile(draftModelName);
     const jobId = String(job.id ?? '');
     const startedAtMs = Date.now();
     console.log(`[WorkspaceAiGenerationWorker] Processing translation ${translationId} via suggestion ${suggestionId}.`);
@@ -43,6 +46,8 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         translationId,
         completed: 0,
         total: 3,
+        draftModelName,
+        draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });
 
@@ -78,6 +83,8 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
             translationId,
             completed: 1,
             total: 3,
+            draftModelName,
+            draftProfile,
             message: 'Waiting for local Ollama slot',
             elapsedMs: Date.now() - startedAtMs,
           });
@@ -88,10 +95,13 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
             translationId,
             completed: 1,
             total: 3,
-            message: 'Generating AI suggestion',
+            draftModelName,
+            draftProfile,
+            message: `Generating AI suggestion with ${draftModelName}`,
             elapsedMs: Date.now() - startedAtMs,
           });
         },
+        draftModelName,
       });
 
       await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
@@ -100,13 +110,15 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         translationId,
         completed: 2,
         total: 3,
+        draftModelName,
+        draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });
 
       await completeProcessingAiSuggestion({
         suggestionId,
         suggestedText,
-        evaluationReason: 'Single-row AI suggestion generated.',
+        evaluationReason: `Single-row AI suggestion generated. Draft model: ${draftModelName} (${draftProfile}).`,
         completedBy: editorId,
       });
 
@@ -115,6 +127,8 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         translationId,
         completed: 3,
         total: 3,
+        draftModelName,
+        draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });
       await clearJobCancellation(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);

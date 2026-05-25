@@ -2,12 +2,14 @@ import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
   getChatModel,
+  invokeOllamaChatText,
   runWithOllamaChatSlot,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { renderFallbackPromptTemplate } from '@/lib/prompt-defaults';
 import { aiContextPackToPromptValues, buildAiContextPack } from './ai-context-pack.service';
 import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
+import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
 import type { TranslationForEvaluation } from './translation.service';
 
 export type GenerationRuntimeHooks = {
@@ -15,6 +17,7 @@ export type GenerationRuntimeHooks = {
   onLlmStart?: () => void | Promise<void>;
   llmTimeoutMs?: number;
   ollamaChatQueueTimeoutMs?: number | null;
+  draftModelName?: string | null;
 };
 
 function extractTextContent(content: unknown): string {
@@ -43,6 +46,8 @@ export async function generateFallbackTranslation(
   translation: TranslationForEvaluation,
   runtime: GenerationRuntimeHooks = {}
 ): Promise<string> {
+  const draftModelName = getTranslationDraftModelName(runtime.draftModelName);
+  const draftProfile = getTranslationDraftProfile(draftModelName);
   const contextPack = await buildAiContextPack(translation, {
     action: 'generation',
     persistTrace: true,
@@ -58,12 +63,6 @@ export async function generateFallbackTranslation(
   }
 
   const prompts = await getActivePrompts();
-  const llm = await getChatModel({
-    timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
-    maxRetries: 0,
-    useFallbackBaseUrls: true,
-  });
-
   const renderedPrompt = renderFallbackPromptTemplate(prompts.fallbackPrompt, {
     ...aiContextPackToPromptValues(translation, contextPack),
   });
@@ -77,21 +76,55 @@ Context usage rule:
 - Never replace the Sims § symbol with ?, S, $, or another symbol.`.trim();
 
   await runtime.onLlmQueueWaitStart?.();
-  const response = await runWithOllamaChatSlot(
-    () => llm.invoke(guardedPrompt),
+  const text = await runWithOllamaChatSlot(
+    async () => {
+      if (draftProfile === 'translategemma') {
+        return await invokeOllamaChatText({
+          prompt: buildTranslateGemmaPrompt(translation.englishText, guardedPrompt),
+          modelName: draftModelName,
+          timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
+          useFallbackBaseUrls: true,
+        });
+      }
+
+      const llm = await getChatModel({
+        modelName: draftModelName,
+        timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
+        maxRetries: 0,
+        useFallbackBaseUrls: true,
+      });
+      const response = await llm.invoke(guardedPrompt);
+      return extractTextContent(response.content);
+    },
     {
       label: `Fallback generation for translation ${translation.id}`,
       queueTimeoutMs: runtime.ollamaChatQueueTimeoutMs ?? getAiJobOllamaChatQueueTimeoutMs(),
       onAcquired: runtime.onLlmStart,
     }
   );
-  const text = extractTextContent(response.content);
 
   if (!text) {
     throw new Error(`Fallback generation returned an empty response for translation ${translation.id}.`);
   }
 
   return enforceGeneratedProtectedSyntax(translation.englishText, text, translation.id);
+}
+
+function buildTranslateGemmaPrompt(sourceText: string, renderedContextPrompt: string): string {
+  return `
+You are a professional English (en) to Vietnamese (vi-VN) game localization translator.
+Your goal is to accurately convey the meaning, tone, and Sims 4 context while using natural Vietnamese for Simmers in Vietnam.
+Produce only the Vietnamese translation, without explanations, markdown, quotes, or commentary.
+
+Use the reference context and rules below. If any context is unrelated, sparse, or unclear, ignore it and translate naturally.
+
+${renderedContextPrompt}
+
+Please translate the following English text into Vietnamese:
+
+
+${sourceText}
+`.trim();
 }
 
 function enforceGeneratedProtectedSyntax(sourceText: string, generatedText: string, translationId?: number): string {

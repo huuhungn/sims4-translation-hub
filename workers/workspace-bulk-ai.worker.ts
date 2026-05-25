@@ -104,7 +104,7 @@ async function enqueueChildChunk(
     const batchQueue = getWorkspaceBatchTranslateQueue() as unknown as QueueWithJobs;
     await batchQueue.add(
       'batch-translate',
-      { translationIds: chunk, taskKind: 'batch_translate' },
+      { translationIds: chunk, taskKind: 'batch_translate', draftModelName: data.draftModelName },
       { jobId: getBatchTranslateJobId(chunkIndex, chunk) }
     );
     return;

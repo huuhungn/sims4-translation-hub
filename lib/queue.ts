@@ -34,6 +34,7 @@ export interface SemanticIndexJobData {
 export interface WorkspaceBatchTranslateJobData {
   translationIds: number[];
   taskKind?: 'batch_translate';
+  draftModelName?: string | null;
 }
 
 export type WorkspaceBulkAiOperation = 'batch_translate' | 'evaluate' | 'evaluate_approve';
@@ -60,12 +61,14 @@ export interface WorkspaceBulkAiJobData {
   rowTimeoutMs?: number;
   evaluationMode?: EvaluationMode;
   runCircuitKey?: string;
+  draftModelName?: string | null;
 }
 
 export interface WorkspaceAiGenerationJobData {
   translationId: number;
   suggestionId: number;
   editorId: string;
+  draftModelName?: string | null;
 }
 
 export interface DictionaryReferenceIndexJobData {

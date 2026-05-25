@@ -52,9 +52,15 @@ const requestSchema = z.object({
   translationIds: z.array(z.number().int().positive()).min(1).max(1000).optional(),
   selection: selectionSchema.optional(),
   chunkSize: z.number().int().positive().max(50).optional(),
+  draftModelName: z.string().trim().min(1).max(120).optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
 });
+
+function normalizeDraftModelName(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed || null;
+}
 
 function getRequestedChunkSize(value: number | undefined): number {
   const fallback = Number(env.BATCH_TRANSLATE_CHUNK_SIZE);
@@ -87,6 +93,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const parsed = requestSchema.parse(await request.json());
+    const draftModelName = normalizeDraftModelName(parsed.draftModelName);
     const selection = parsed.selection ?? {
       mode: 'ids' as const,
       translationIds: parsed.translationIds ?? [],
@@ -106,6 +113,7 @@ export async function POST(request: NextRequest) {
           requestedAt: new Date().toISOString(),
           requestedBy: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
           chunkSize,
+          draftModelName,
         },
         { jobId }
       );
@@ -170,7 +178,7 @@ export async function POST(request: NextRequest) {
       try {
         await workspaceBatchTranslateQueue.add(
           'batch-translate',
-          { translationIds: chunk, taskKind: 'batch_translate' },
+          { translationIds: chunk, taskKind: 'batch_translate', draftModelName },
           {
             jobId: getBatchTranslateJobId(index, chunk),
           }

@@ -13,6 +13,18 @@ const PROMPT_CACHE_TTL_MS = 60_000;
 
 let promptCache: { config: PromptConfig; fetchedAt: number; modelName: string } | null = null;
 
+function getPromptAliasCandidates(modelName: string): string[] {
+  const trimmed = modelName.trim();
+  const candidates = [trimmed];
+  const [base, tag] = trimmed.split(':', 2);
+
+  if (base && tag && tag !== 'latest') {
+    candidates.push(`${base}:latest`);
+  }
+
+  return [...new Set(candidates.filter(Boolean))];
+}
+
 /**
  * Fetches the active prompt templates for the currently configured LLM model.
  * Results are cached in memory for 60 seconds to avoid redundant DB queries
@@ -29,19 +41,25 @@ export async function getActivePrompts(): Promise<PromptConfig> {
   const defaults = getDefaultPromptConfig();
 
   try {
-    const rows = await db
-      .select()
-      .from(promptTemplates)
-      .where(eq(promptTemplates.modelName, modelName))
-      .limit(1);
+    const candidates = getPromptAliasCandidates(modelName);
+    for (const candidateModelName of candidates) {
+      const rows = await db
+        .select()
+        .from(promptTemplates)
+        .where(eq(promptTemplates.modelName, candidateModelName))
+        .limit(1);
 
-    if (rows.length > 0) {
-      const config: PromptConfig = {
-        evaluationPrompt: rows[0].evaluationPrompt,
-        fallbackPrompt: rows[0].fallbackPrompt,
-      };
-      promptCache = { config, fetchedAt: now, modelName };
-      return config;
+      if (rows.length > 0) {
+        const config: PromptConfig = {
+          evaluationPrompt: rows[0].evaluationPrompt,
+          fallbackPrompt: rows[0].fallbackPrompt,
+        };
+        promptCache = { config, fetchedAt: now, modelName };
+        if (candidateModelName !== modelName) {
+          console.log(`[PromptService] Using prompts from ${candidateModelName} for ${modelName}.`);
+        }
+        return config;
+      }
     }
     console.log(`[PromptService] No custom prompts found for ${modelName}. Using hardcoded defaults.`);
   } catch (error) {

@@ -19,6 +19,11 @@ function getEditorId(request: NextRequest): string {
   return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
 }
 
+function getDraftModelName(request: NextRequest): string | null {
+  const raw = request.nextUrl.searchParams.get('draftModelName')?.trim();
+  return raw || null;
+}
+
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -26,6 +31,7 @@ export async function POST(
   try {
     const params = paramsSchema.parse(await context.params);
     const editorId = getEditorId(request);
+    const draftModelName = getDraftModelName(request);
     const translationId = await ensureWorkspaceTargetForRowId(params.id, {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,
       fileId: request.nextUrl.searchParams.get('fileId') || undefined,
@@ -45,6 +51,7 @@ export async function POST(
           translationId,
           suggestionId: result.suggestion.id,
           editorId: queueEditorId,
+          draftModelName,
         },
         {
           jobId: getWorkspaceAiSuggestionJobId(result.suggestion.id),

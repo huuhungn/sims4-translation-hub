@@ -301,6 +301,8 @@ const defaultPromptDiagnostics = buildPromptQualityDiagnostics({
 assert.equal(defaultPromptDiagnostics.evaluation.missingCount, 0);
 assert.equal(defaultPromptDiagnostics.fallback.missingCount, 0);
 assert.equal(defaultPromptDiagnostics.warnings.length, 0);
+assert.match(DEFAULT_EVALUATION_PROMPT, /translatable Title Case UI labels/);
+assert.match(DEFAULT_FALLBACK_PROMPT, /Do not preserve generic Title Case UI labels/);
 
 const customSafeDiagnostics = buildPromptQualityDiagnostics({
   evaluationPrompt: `${DEFAULT_EVALUATION_PROMPT}\n\nAdditional local reviewer note.`,

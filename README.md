@@ -5,7 +5,7 @@ A monolithic Next.js application that orchestrates AI translation, evaluation, a
 ## Features
 
 - **Vector Data Ingestion:** Generates and stores semantic embeddings using `qwen3-embedding:8b`.
-- **AI Evaluation & Fallback:** Evaluates Vietnamese translation candidates or translates missing text using `gemma4:latest`.
+- **AI Evaluation & Fallback:** Evaluates Vietnamese translation candidates and generates RAG-aware drafts with `gemma4:e4b` by default. `translategemma:12b` can be used as an opt-in draft model for A/B review.
 - **Background Jobs:** Utilizes BullMQ for concurrent background processing.
 - **HITL Dashboard:** A Next.js App Router-based UI for reviewing AI translations and fine-tuning prompts.
 
@@ -19,8 +19,10 @@ A monolithic Next.js application that orchestrates AI translation, evaluation, a
 - Ollama installed locally with the required models:
 
   ```bash
-  ollama pull gemma4:latest
+  ollama pull gemma4:e4b
   ollama pull qwen3-embedding:8b
+  # Optional draft-model experiment:
+  # ollama pull translategemma:12b
   ```
 
 
@@ -37,7 +39,13 @@ REDIS_URL=redis://localhost:6379
 
 # Ollama LLM Service
 OLLAMA_BASE_URL=http://host.docker.internal:11434
-OLLAMA_CHAT_MODEL=gemma4:latest
+OLLAMA_CHAT_MODEL=gemma4:e4b
+# Leave blank to use OLLAMA_CHAT_MODEL for evaluation.
+EVALUATION_CHAT_MODEL=
+# Leave blank to keep AI Translate on the RAG-aware Gemma path.
+# Set to translategemma:12b only for explicit draft-model experiments.
+TRANSLATION_DRAFT_MODEL=
+TRANSLATION_DRAFT_PROFILE=auto
 OLLAMA_EMBED_MODEL=qwen3-embedding:8b
 OLLAMA_EMBED_KEEP_ALIVE=30m
 OLLAMA_TIMEOUT_MS=120000

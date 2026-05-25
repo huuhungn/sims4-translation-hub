@@ -345,6 +345,19 @@ async function main() {
   assert.equal(genericTitleCasePhrase.languageStatus, 'source_copy');
   assert.ok(genericTitleCasePhrase.riskFlags.includes('source_copy'));
 
+  const sadMemorySourceCopy = finalizeCandidateEvaluation('Sad Memory', 'Sad Memory', perfectDraft);
+  assert.equal(sadMemorySourceCopy.languageStatus, 'source_copy');
+  assert.ok(sadMemorySourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(sadMemorySourceCopy.scorePercent <= 20);
+
+  const familySourceCopy = finalizeCandidateEvaluation('Family', 'Family', perfectDraft);
+  assert.equal(familySourceCopy.languageStatus, 'source_copy');
+  assert.ok(familySourceCopy.riskFlags.includes('source_copy'));
+
+  const relationshipActionSourceCopy = finalizeCandidateEvaluation('Listen to Blues', 'Listen to Blues', perfectDraft);
+  assert.equal(relationshipActionSourceCopy.languageStatus, 'source_copy');
+  assert.ok(relationshipActionSourceCopy.riskFlags.includes('source_copy'));
+
   const weakHotSauceDraft = {
     score: 78,
     rubric: {
@@ -1369,7 +1382,7 @@ async function main() {
   assert.match(envSource, /OLLAMA_UNLOAD_EMBED_BEFORE_CHAT/);
   assert.match(envSource, /OLLAMA_MODEL_UNLOAD_TIMEOUT_MS/);
   assert.match(batchTranslateRouteSource, /chunkSize: z\.number\(\)\.int\(\)\.positive\(\)\.max\(50\)\.optional\(\)/);
-  assert.match(batchTranslateRouteSource, /draftModelName: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(120\)\.optional\(\)/);
+  assert.match(batchTranslateRouteSource, /draftModelName: z\.string\(\)\.trim\(\)\.min\(1\)\.max\(120\)\.nullable\(\)\.optional\(\)/);
   assert.match(batchTranslateRouteSource, /getRequestedChunkSize/);
   assert.match(batchTranslateRouteSource, /env\.BATCH_TRANSLATE_CHUNK_SIZE/);
   assert.match(batchTranslateRouteSource, /draftModelName/);

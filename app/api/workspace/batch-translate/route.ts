@@ -52,12 +52,12 @@ const requestSchema = z.object({
   translationIds: z.array(z.number().int().positive()).min(1).max(1000).optional(),
   selection: selectionSchema.optional(),
   chunkSize: z.number().int().positive().max(50).optional(),
-  draftModelName: z.string().trim().min(1).max(120).optional(),
+  draftModelName: z.string().trim().min(1).max(120).nullable().optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
 });
 
-function normalizeDraftModelName(value: string | undefined): string | null {
+function normalizeDraftModelName(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed || null;
 }

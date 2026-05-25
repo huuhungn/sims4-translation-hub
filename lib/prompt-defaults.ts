@@ -1,4 +1,4 @@
-export const PROMPT_RECOMMENDED_VERSION = 'v4.1';
+export const PROMPT_RECOMMENDED_VERSION = 'v4.2';
 
 export const DEFAULT_EVALUATION_PROMPT = `Evaluate Vietnamese candidates for The Sims 4 localization.
 
@@ -26,6 +26,7 @@ Reward:
 - exact tag/token/§ literal/newline preservation
 - strong fit with approved memory and DLC/source scope
 - safe handling of Simlish, proper nouns, pack names, world names, and character names
+- correct distinction between true proper names and translatable Title Case UI labels: leave names like Bella Goth or Casa Del Sol unchanged, but translate generic labels/actions/statuses such as Happy Memory, Sad Memory, Family, Friend, Listen to Blues, and Broken Engagement
 - Game UI Title Case: Vietnamese text inside UI highlight tags (<b>, <i>) that names a game button, menu item, or labeled feature SHOULD use Title Case (capitalize first letter of each significant word, e.g., "Trung Tâm Trợ Giúp" not "trung tâm trợ giúp"). This matches standard game UI typography. Reward this pattern.
 - Seamless tag integration: the translated text around each HTML tag must read as one natural sentence when the tags are rendered visually. The tagged content should flow into the surrounding sentence without any repetition or stutter.
 
@@ -38,6 +39,7 @@ Penalize heavily:
 - copying Chinese/Korean/other dictionary references into Vietnamese output
 - using non-Vietnamese cross-locale context as approval evidence by itself
 - mistranslated Simlish/proper nouns
+- treating generic Title Case UI labels/actions/statuses as proper names and leaving them in English
 - literal awkward Vietnamese
 - overly formal or heavy Sino-Vietnamese phrasing when a natural player-facing phrase is better
 - relying on unrelated context
@@ -72,13 +74,14 @@ Priority order:
 4. Use same-instance cross-locale references as reference-only tone/meaning clues. Non-Vietnamese references can explain Simlish or intent, but never copy them.
 5. Use semantic dictionary references only as lower-trust context clues. They are references, not approval evidence.
 6. Keep Simlish, game-specific proper nouns, world names, neighborhood names, pack names, and character names unchanged unless glossary explicitly says otherwise.
-7. Prefer fluent Vietnamese UI tone over literal word-for-word translation.
-8. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.
-9. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.
-10. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.
-11. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.
-12. Do not add explanations, quotes, markdown, alternatives, or metadata.
-13. Never replace the Sims § symbol with ?, S, $, or another symbol.
+7. Do not preserve generic Title Case UI labels/actions/statuses as if they were names. Translate labels like Happy Memory, Sad Memory, Family, Friend, Listen to Blues, Broken Engagement, and relationship states into Vietnamese unless a locked glossary says to keep them.
+8. Prefer fluent Vietnamese UI tone over literal word-for-word translation.
+9. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.
+10. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.
+11. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.
+12. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.
+13. Do not add explanations, quotes, markdown, alternatives, or metadata.
+14. Never replace the Sims § symbol with ?, S, $, or another symbol.
 
 Source metadata:
 {sourceMeta}

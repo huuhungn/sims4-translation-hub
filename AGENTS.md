@@ -8,11 +8,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 Always refer to the historical context when answering：.cobridge/AI_CONTEXT.md
 
-## graphify
+## Graph context
 
-This project has a graphify knowledge graph at graphify-out/.
+This project has local graph context in `graphify-out/` and `.understand-anything/`.
 
 Rules:
-- Before answering architecture or codebase questions, read graphify-out/GRAPH_REPORT.md for god nodes and community structure
-- If graphify-out/wiki/index.md exists, navigate it instead of reading raw files
+- Before answering architecture or codebase questions, read `graphify-out/GRAPH_REPORT.md` for god nodes/community structure and `.understand-anything/knowledge-graph.json` for layers/components/relationships
+- If `graphify-out/wiki/index.md` exists, navigate it instead of reading raw files
 - After modifying code files in this session, run `python scripts/ops/refresh-graphify-code.py` to keep the graph current

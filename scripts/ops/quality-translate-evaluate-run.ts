@@ -101,6 +101,8 @@ type DictionaryVectorHealth = {
   coveragePercent: number | null;
   embeddingModel: string | null;
   currentRunStatus: string | null;
+  currentRunDisplay: string;
+  staleQueuedRunRecord: boolean;
   activeJobs: number | null;
   queuedJobs: number | null;
   rawTimeouts: number;
@@ -968,14 +970,25 @@ async function buildDictionaryVectorHealth(
       getDictionaryReferenceIndexStatus(),
       getDictionaryReferenceIndexOperationalStatus(),
     ]);
+    const currentRunStatus = operationalStatus.currentRun?.status ?? null;
+    const activeJobs = operationalStatus.resetAvailability.activeJobs;
+    const queuedJobs = operationalStatus.resetAvailability.queuedJobs;
+    const staleQueuedRunRecord = Boolean(
+      currentRunStatus &&
+      ['queued', 'running', 'stopping'].includes(currentRunStatus) &&
+      activeJobs === 0 &&
+      queuedJobs === 0
+    );
     return {
       indexedSources: indexStatus.indexedSources,
       dictionaryRows: indexStatus.dictionaryRows,
       coveragePercent: indexStatus.coveragePercent,
       embeddingModel: indexStatus.embeddingModel,
-      currentRunStatus: operationalStatus.currentRun?.status ?? null,
-      activeJobs: operationalStatus.resetAvailability.activeJobs,
-      queuedJobs: operationalStatus.resetAvailability.queuedJobs,
+      currentRunStatus,
+      currentRunDisplay: staleQueuedRunRecord ? `${currentRunStatus} (stale record; no active queue job)` : currentRunStatus ?? 'none',
+      staleQueuedRunRecord,
+      activeJobs,
+      queuedJobs,
       rawTimeouts,
       circuitOpens,
       circuitOpenShare,
@@ -993,6 +1006,8 @@ async function buildDictionaryVectorHealth(
       coveragePercent: null,
       embeddingModel: null,
       currentRunStatus: null,
+      currentRunDisplay: 'unknown',
+      staleQueuedRunRecord: false,
       activeJobs: null,
       queuedJobs: null,
       rawTimeouts,
@@ -1094,7 +1109,8 @@ async function writeReports(state: RunState): Promise<void> {
     `- indexed sources: ${report.dictionaryVectorHealth.indexedSources?.toLocaleString() ?? 'unknown'} / ${report.dictionaryVectorHealth.dictionaryRows?.toLocaleString() ?? 'unknown'}`,
     `- coverage: ${report.dictionaryVectorHealth.coveragePercent !== null ? `${report.dictionaryVectorHealth.coveragePercent.toFixed(2)}%` : 'unknown'}`,
     `- embedding model: ${report.dictionaryVectorHealth.embeddingModel ?? 'unknown'}`,
-    `- current reindex run: ${report.dictionaryVectorHealth.currentRunStatus ?? 'none'}`,
+    `- current reindex run: ${report.dictionaryVectorHealth.currentRunDisplay}`,
+    `- stale queued run record: ${report.dictionaryVectorHealth.staleQueuedRunRecord ? 'yes' : 'no'}`,
     `- queue: active ${report.dictionaryVectorHealth.activeJobs ?? 'unknown'}, queued ${report.dictionaryVectorHealth.queuedJobs ?? 'unknown'}`,
     `- dictionary_vector_lexical raw timeouts: ${report.dictionaryVectorHealth.rawTimeouts}`,
     `- dictionary_vector_lexical circuit opens: ${report.dictionaryVectorHealth.circuitOpens}`,

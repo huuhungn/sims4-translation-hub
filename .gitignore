@@ -44,6 +44,7 @@ yarn-error.log*
 
 # local agent/tool runtime and caches
 .playwright-mcp/
+.codex/
 .codex-run/
 .agentMemory/
 .aevum/

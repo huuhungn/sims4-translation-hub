@@ -1,0 +1,31 @@
+# Runtime/generated noise
+node_modules/
+.next/
+.git/
+.omx/
+.codex/
+graphify-out/
+.understand-anything/
+scratch/
+Sims4_XML/
+
+# Local/generated fix and scratch scripts
+fix*.py
+test_ws*.ts
+test-xml-builder.js
+scripts/test_sync.ts
+
+# Build/cache artifacts
+coverage/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+__pycache__/
+*.pyc
+
+# Local-only context and generated docs
+.cobridge/
+UNDERSTAND.md
+session_analysis_report.md

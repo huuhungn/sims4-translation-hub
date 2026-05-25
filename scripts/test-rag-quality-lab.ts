@@ -417,6 +417,7 @@ assert.match(qualityTranslateEvaluateRunSource, /--clear-stop/);
 assert.match(qualityTranslateEvaluateRunSource, /clearing previous stop reason before resume/);
 assert.match(qualityTranslateEvaluateRunSource, /--retry-failed/);
 assert.match(qualityTranslateEvaluateRunSource, /queueFailedRetryWindow/);
+assert.match(qualityTranslateEvaluateRunSource, /Math\.max\(Math\.floor\(state\.nextIndex \/ state\.windowSize\) \+ 1, nextWindowIndex\(state\)\)/);
 assert.match(qualityTranslateEvaluateRunSource, /state\.evaluationFailedIds\.filter\(\(id\) => !newlyCompleted\.has\(id\)\)/);
 assert.match(qualityTranslateEvaluateRunSource, /no failed translation ids remain to retry/);
 assert.match(qualityTranslateEvaluateRunSource, /for \(const flag of best\.riskFlags \?\? \[\]\)/);

@@ -720,7 +720,7 @@ async function queueNextWindow(args: RunArgs, state: RunState): Promise<void> {
   await waitForQueueIdle(args);
   const rows = state.selectedRows.slice(state.nextIndex, state.nextIndex + state.windowSize);
   if (rows.length === 0) return;
-  const windowIndex = Math.floor(state.nextIndex / state.windowSize) + 1;
+  const windowIndex = Math.max(Math.floor(state.nextIndex / state.windowSize) + 1, nextWindowIndex(state));
   await queueRowsAsWindow(args, state, rows, windowIndex, true);
 }
 

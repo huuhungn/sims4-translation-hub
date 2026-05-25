@@ -1910,7 +1910,9 @@ function WorkspacePageContent() {
     aiScoreFilter !== 'all' ||
     contentFilter !== 'all' ||
     deferredSearchQuery.trim().length > 0;
+  const hasWorkspaceSearchFilter = deferredSearchQuery.trim().length > 0;
   const shouldDeferWorkspaceCounts =
+    hasWorkspaceSearchFilter ||
     (workspaceKind === 'vanilla' && !hasActiveWorkspaceFilter) || openingWorkspaceFocus || focusedExternalItem !== null;
   const {
     items,
@@ -5926,7 +5928,7 @@ function WorkspacePageContent() {
                       setSelectedIds([]);
                       setSearchQuery(event.target.value);
                     }}
-                    placeholder="Search key, Source Text, or Vietnamese target across selected packs..."
+                    placeholder="Search key, source text, Vietnamese text, or AI options across selected packs..."
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-blue-500/50 focus:outline-none"
                   />
                 </div>

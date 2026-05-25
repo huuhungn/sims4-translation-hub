@@ -547,6 +547,94 @@ function buildContentWhere(content: WorkspaceContentFilter) {
   return undefined;
 }
 
+const WORKSPACE_INSTANCE_SEARCH_RE = /^(?:0x)?[0-9a-f]{8,16}$/i;
+
+function parseWorkspaceInstanceSearch(search: string): { full: string; short: string } | null {
+  const trimmed = search.trim();
+  if (!WORKSPACE_INSTANCE_SEARCH_RE.test(trimmed)) {
+    return null;
+  }
+
+  const body = trimmed.replace(/^0x/i, '').toUpperCase();
+  return {
+    full: `0x${body}`,
+    short: body.length > 8 ? body.slice(-8) : body,
+  };
+}
+
+function compactSqlClauses(clauses: Array<SQL | undefined>): SQL[] {
+  return clauses.filter((clause): clause is SQL => clause !== undefined);
+}
+
+function buildWorkspaceTranslationSearchWhere(search: string): SQL | undefined {
+  const instanceSearch = parseWorkspaceInstanceSearch(search);
+  if (instanceSearch) {
+    const clauses = compactSqlClauses([
+      eq(translations.instanceId, instanceSearch.full),
+    ]);
+    return clauses.length > 0 ? or(...clauses) : undefined;
+  }
+
+  const wildcard = `%${search}%`;
+  return or(
+    ilike(translations.instanceId, wildcard),
+    ilike(translations.stringKey, wildcard),
+    ilike(translations.englishText, wildcard),
+    ilike(translations.vietnameseText, wildcard),
+    ilike(translations.aiSuggestion, wildcard),
+    sql`${translations.candidates}::text ilike ${wildcard}`,
+    sql`${translations.candidateScores}::text ilike ${wildcard}`
+  );
+}
+
+function buildWorkspaceApprovedSearchWhere(search: string): SQL | undefined {
+  const instanceSearch = parseWorkspaceInstanceSearch(search);
+  if (instanceSearch) {
+    const clauses = compactSqlClauses([
+      eq(translations.instanceId, instanceSearch.full),
+      eq(lot51StringSources.instanceId, instanceSearch.full),
+      eq(lot51StringSources.instanceIdShort, instanceSearch.short),
+    ]);
+    return clauses.length > 0 ? or(...clauses) : undefined;
+  }
+
+  const wildcard = `%${search}%`;
+  return or(
+    ilike(translations.instanceId, wildcard),
+    ilike(translations.stringKey, wildcard),
+    ilike(translations.englishText, wildcard),
+    ilike(translations.vietnameseText, wildcard),
+    ilike(translations.aiSuggestion, wildcard),
+    sql`${translations.candidates}::text ilike ${wildcard}`,
+    sql`${translations.candidateScores}::text ilike ${wildcard}`,
+    ilike(lot51StringSources.value, wildcard)
+  );
+}
+
+function buildVanillaSourceSearchWhere(search: string): SQL | undefined {
+  const instanceSearch = parseWorkspaceInstanceSearch(search);
+  if (instanceSearch) {
+    const clauses = compactSqlClauses([
+      eq(lot51StringSources.instanceId, instanceSearch.full),
+      eq(lot51StringSources.instanceIdShort, instanceSearch.short),
+    ]);
+    return clauses.length > 0 ? or(...clauses) : undefined;
+  }
+
+  const wildcard = `%${search}%`;
+  return or(
+    ilike(lot51StringSources.instanceId, wildcard),
+    ilike(lot51StringSources.instanceIdShort, wildcard),
+    ilike(lot51StringSources.value, wildcard),
+    ilike(translations.stringKey, wildcard),
+    ilike(translations.englishText, wildcard),
+    ilike(translations.vietnameseText, wildcard),
+    ilike(translations.aiSuggestion, wildcard),
+    sql`${translations.candidates}::text ilike ${wildcard}`,
+    sql`${translations.candidateScores}::text ilike ${wildcard}`
+  );
+}
+
 function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   const whereClauses = [];
   whereClauses.push(buildWorkspaceScopeWhere(scope.resolvedScope));
@@ -574,15 +662,8 @@ function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
 
   const trimmedSearch = scope.search?.trim();
   if (trimmedSearch) {
-    const wildcard = `%${trimmedSearch}%`;
-    whereClauses.push(
-      or(
-        ilike(translations.instanceId, wildcard),
-        ilike(translations.stringKey, wildcard),
-        ilike(translations.englishText, wildcard),
-        ilike(translations.vietnameseText, wildcard)
-      )!
-    );
+    const searchWhere = buildWorkspaceTranslationSearchWhere(trimmedSearch);
+    if (searchWhere) whereClauses.push(searchWhere);
   }
 
   if (whereClauses.length === 0) return undefined;
@@ -625,16 +706,8 @@ function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: s
 
   const trimmedSearch = scope.search?.trim();
   if (trimmedSearch) {
-    const wildcard = `%${trimmedSearch}%`;
-    whereClauses.push(
-      or(
-        ilike(lot51StringSources.instanceId, wildcard),
-        ilike(lot51StringSources.instanceIdShort, wildcard),
-        ilike(lot51StringSources.value, wildcard),
-        ilike(translations.stringKey, wildcard),
-        ilike(translations.vietnameseText, wildcard)
-      )!
-    );
+    const searchWhere = buildVanillaSourceSearchWhere(trimmedSearch);
+    if (searchWhere) whereClauses.push(searchWhere);
   }
 
   return and(...whereClauses);
@@ -1132,16 +1205,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 
         const trimmedSearch = options.search?.trim();
         if (trimmedSearch) {
-          const wildcard = `%${trimmedSearch}%`;
-          whereClauses.push(
-            or(
-              ilike(translations.instanceId, wildcard),
-              ilike(translations.stringKey, wildcard),
-              ilike(translations.englishText, wildcard),
-              ilike(translations.vietnameseText, wildcard),
-              ilike(lot51StringSources.value, wildcard)
-            )!
-          );
+          const searchWhere = buildWorkspaceApprovedSearchWhere(trimmedSearch);
+          if (searchWhere) whereClauses.push(searchWhere);
         }
 
         const approvedWhere = and(...whereClauses);

@@ -8,6 +8,10 @@ import { translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import { getGlossaryImpactAudit } from '../../services/glossary-impact-audit.service';
+import {
+  getDictionaryReferenceIndexOperationalStatus,
+  getDictionaryReferenceIndexStatus,
+} from '../../services/dictionary-reference-memory.service';
 import { buildApprovedQualityAudit } from './approved-quality-sweep';
 import type { CandidateScore } from '../../types';
 
@@ -36,6 +40,7 @@ type RunArgs = {
   intervalMs: number;
   reportPath: string | null;
   jsonReportPath: string | null;
+  clearStop: boolean;
 };
 
 type SelectedRow = {
@@ -71,9 +76,36 @@ type WindowSummary = {
   scoredCount: number;
   notScoredCount: number;
   timeoutLeaders: Record<string, number>;
+  rawTimeoutCounts: Record<string, number>;
+  circuitOpenCounts: Record<string, number>;
   hardBlockers: Record<string, number>;
   startedAt: string;
   finishedAt: string | null;
+};
+
+type ModelAvailabilitySnapshot = {
+  checkedAt: string;
+  ok: boolean;
+  baseUrl: string | null;
+  requiredModels: string[];
+  availableModels: string[];
+  missingModels: string[];
+  error: string | null;
+};
+
+type DictionaryVectorHealth = {
+  indexedSources: number | null;
+  dictionaryRows: number | null;
+  coveragePercent: number | null;
+  embeddingModel: string | null;
+  currentRunStatus: string | null;
+  activeJobs: number | null;
+  queuedJobs: number | null;
+  rawTimeouts: number;
+  circuitOpens: number;
+  circuitOpenShare: number | null;
+  interpretation: string;
+  error: string | null;
 };
 
 type RunState = {
@@ -96,6 +128,7 @@ type RunState = {
   windows: WindowSummary[];
   consecutiveHighNotScoredWindows: number;
   stopReason: string | null;
+  lastModelAvailability: ModelAvailabilitySnapshot | null;
   reportPath: string;
   jsonReportPath: string;
 };
@@ -134,6 +167,9 @@ const DEFAULT_WINDOW_SIZE = 25;
 const DEFAULT_TRANSLATE_CHUNK_SIZE = 5;
 const DEFAULT_EVALUATE_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
+const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
+const DEFAULT_OLLAMA_CHAT_MODEL = 'gemma4:latest';
+const OLLAMA_MODEL_PREFLIGHT_TIMEOUT_MS = 5_000;
 const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused'];
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 const QUALITY_STOP_FAILURE_RATE = 0.1;
@@ -183,6 +219,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     intervalMs: Math.max(1000, Math.min(60_000, readNumber(argv, '--interval-ms') ?? 5000)),
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
+    clearStop: argv.includes('--clear-stop'),
   };
 }
 
@@ -206,6 +243,87 @@ function authHeaders(): HeadersInit {
         'x-editor-id': 'admin@sims4.local',
       }
     : { 'x-editor-id': 'admin@sims4.local' };
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function uniqueValues(values: Array<string | null | undefined>): string[] {
+  return [...new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value)))];
+}
+
+function getRequiredOllamaModels(rows: SelectedRow[]): string[] {
+  const chatModel = process.env.OLLAMA_CHAT_MODEL?.trim() || DEFAULT_OLLAMA_CHAT_MODEL;
+  const evaluationModel = process.env.EVALUATION_CHAT_MODEL?.trim() || chatModel;
+  const needsTranslation = rows.some((row) => row.shouldTranslate);
+  return uniqueValues([
+    needsTranslation ? chatModel : null,
+    evaluationModel,
+  ]);
+}
+
+function getOllamaBaseUrls(): string[] {
+  const configured = process.env.OLLAMA_BASE_URL?.trim() || DEFAULT_OLLAMA_BASE_URL;
+  const fallback = (process.env.OLLAMA_FALLBACK_BASE_URLS ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  return uniqueValues([configured, ...fallback]);
+}
+
+async function fetchOllamaTagsFromBaseUrl(baseUrl: string): Promise<{ baseUrl: string; models: string[] }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), OLLAMA_MODEL_PREFLIGHT_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/tags`, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
+    }
+    const payload = await response.json() as { models?: Array<{ name?: unknown; model?: unknown }> };
+    const models = Array.isArray(payload.models)
+      ? payload.models
+        .map((model) => String(model.name ?? model.model ?? '').trim())
+        .filter(Boolean)
+      : [];
+    return { baseUrl, models };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function readOllamaModelAvailability(requiredModels: string[]): Promise<ModelAvailabilitySnapshot> {
+  const checkedAt = new Date().toISOString();
+  let lastError: unknown = null;
+
+  for (const baseUrl of getOllamaBaseUrls()) {
+    try {
+      const result = await fetchOllamaTagsFromBaseUrl(baseUrl);
+      const available = new Set(result.models);
+      const missingModels = requiredModels.filter((model) => !available.has(model));
+      return {
+        checkedAt,
+        ok: missingModels.length === 0,
+        baseUrl: result.baseUrl,
+        requiredModels,
+        availableModels: result.models,
+        missingModels,
+        error: null,
+      };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  return {
+    checkedAt,
+    ok: false,
+    baseUrl: null,
+    requiredModels,
+    availableModels: [],
+    missingModels: requiredModels,
+    error: getErrorMessage(lastError),
+  };
 }
 
 async function apiPost<T>(args: RunArgs, pathname: string, body: unknown): Promise<T> {
@@ -449,6 +567,7 @@ async function createState(args: RunArgs): Promise<RunState> {
     windows: [],
     consecutiveHighNotScoredWindows: 0,
     stopReason: null,
+    lastModelAvailability: null,
     reportPath: args.reportPath ?? defaultReportPath(runId),
     jsonReportPath: args.jsonReportPath ?? defaultJsonReportPath(runId),
   };
@@ -508,6 +627,22 @@ async function waitForQueueIdle(args: RunArgs): Promise<void> {
     console.log(`[quality-translate-eval] waiting for ${liveJobs.length} live AI job(s) before queueing next window.`);
     await new Promise((resolve) => setTimeout(resolve, args.intervalMs));
   }
+}
+
+async function verifyModelsBeforeWindow(state: RunState, windowIndex: number, rows: SelectedRow[]): Promise<boolean> {
+  const requiredModels = getRequiredOllamaModels(rows);
+  const snapshot = await readOllamaModelAvailability(requiredModels);
+  state.lastModelAvailability = snapshot;
+  if (snapshot.ok) return true;
+
+  const available = snapshot.availableModels.length > 0 ? snapshot.availableModels.join(', ') : 'none';
+  const missing = snapshot.missingModels.length > 0 ? snapshot.missingModels.join(', ') : requiredModels.join(', ');
+  state.stopReason =
+    `Ollama model preflight failed before window ${windowIndex}: missing ${missing}. ` +
+    `Available models: ${available}.${snapshot.error ? ` Last error: ${snapshot.error}` : ''}`;
+  await saveState(state);
+  console.log(`[quality-translate-eval] stopped before queueing window ${windowIndex}: ${state.stopReason}`);
+  return false;
 }
 
 function terminalCoverage(jobs: OpsJobRow[], targetIds: number[]): {
@@ -580,6 +715,7 @@ async function queueNextWindow(args: RunArgs, state: RunState): Promise<void> {
   const rows = state.selectedRows.slice(state.nextIndex, state.nextIndex + state.windowSize);
   if (rows.length === 0) return;
   const windowIndex = Math.floor(state.nextIndex / state.windowSize) + 1;
+  if (!await verifyModelsBeforeWindow(state, windowIndex, rows)) return;
   const ids = rows.map((row) => row.id);
   const translateIds = rows.filter((row) => row.shouldTranslate).map((row) => row.id);
   const runCircuitKey = `${state.runId}:window-${windowIndex}`;
@@ -625,6 +761,8 @@ async function queueNextWindow(args: RunArgs, state: RunState): Promise<void> {
     scoredCount: 0,
     notScoredCount: 0,
     timeoutLeaders: {},
+    rawTimeoutCounts: {},
+    circuitOpenCounts: {},
     hardBlockers: {},
     startedAt,
     finishedAt: null,
@@ -667,12 +805,16 @@ function collectWindowQuality(rows: RunRow[]): {
   scoredCount: number;
   notScoredCount: number;
   timeoutLeaders: Record<string, number>;
+  rawTimeoutCounts: Record<string, number>;
+  circuitOpenCounts: Record<string, number>;
   hardBlockers: Record<string, number>;
 } {
   const result = {
     scoredCount: 0,
     notScoredCount: 0,
     timeoutLeaders: {} as Record<string, number>,
+    rawTimeoutCounts: {} as Record<string, number>,
+    circuitOpenCounts: {} as Record<string, number>,
     hardBlockers: {} as Record<string, number>,
   };
   for (const row of rows) {
@@ -685,8 +827,16 @@ function collectWindowQuality(rows: RunRow[]): {
         incrementRecord(result.hardBlockers, score.notScoredReasonCategory ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'not_scored_unknown');
       }
       for (const warning of [...(score.operationalWarnings ?? []), ...(score.evidenceWarnings ?? [])]) {
-        if (warning.startsWith('source_timeout:')) incrementRecord(result.timeoutLeaders, warning.split(':')[1] ?? warning);
-        if (warning.startsWith('source_circuit_open:')) incrementRecord(result.timeoutLeaders, `${warning.split(':')[1] ?? warning}:circuit_open`);
+        if (warning.startsWith('source_timeout:')) {
+          const source = warning.split(':')[1] ?? warning;
+          incrementRecord(result.rawTimeoutCounts, source);
+          incrementRecord(result.timeoutLeaders, source);
+        }
+        if (warning.startsWith('source_circuit_open:')) {
+          const source = warning.split(':')[1] ?? warning;
+          incrementRecord(result.circuitOpenCounts, source);
+          incrementRecord(result.timeoutLeaders, `${source}:circuit_open`);
+        }
       }
     }
     if (best) {
@@ -716,6 +866,8 @@ async function finishWindow(state: RunState, window: InFlightWindow, evaluationJ
     summary.scoredCount = quality.scoredCount;
     summary.notScoredCount = quality.notScoredCount;
     summary.timeoutLeaders = quality.timeoutLeaders;
+    summary.rawTimeoutCounts = quality.rawTimeoutCounts;
+    summary.circuitOpenCounts = quality.circuitOpenCounts;
     summary.hardBlockers = quality.hardBlockers;
     summary.finishedAt = new Date().toISOString();
   }
@@ -760,11 +912,64 @@ function topLines(record: Record<string, number>, limit = 12): string[] {
   return entries.length ? entries.map(([key, value]) => `- ${key}: ${value}`) : ['- none'];
 }
 
+async function buildDictionaryVectorHealth(
+  rawTimeoutCounts: Record<string, number>,
+  circuitOpenCounts: Record<string, number>
+): Promise<DictionaryVectorHealth> {
+  const rawTimeouts = rawTimeoutCounts.dictionary_vector_lexical ?? 0;
+  const circuitOpens = circuitOpenCounts.dictionary_vector_lexical ?? 0;
+  const totalEvents = rawTimeouts + circuitOpens;
+  const circuitOpenShare = totalEvents > 0 ? Math.round((circuitOpens / totalEvents) * 1000) / 10 : null;
+
+  try {
+    const [indexStatus, operationalStatus] = await Promise.all([
+      getDictionaryReferenceIndexStatus(),
+      getDictionaryReferenceIndexOperationalStatus(),
+    ]);
+    return {
+      indexedSources: indexStatus.indexedSources,
+      dictionaryRows: indexStatus.dictionaryRows,
+      coveragePercent: indexStatus.coveragePercent,
+      embeddingModel: indexStatus.embeddingModel,
+      currentRunStatus: operationalStatus.currentRun?.status ?? null,
+      activeJobs: operationalStatus.resetAvailability.activeJobs,
+      queuedJobs: operationalStatus.resetAvailability.queuedJobs,
+      rawTimeouts,
+      circuitOpens,
+      circuitOpenShare,
+      interpretation: rawTimeouts > 0
+        ? 'Dictionary vector had fresh timeout failures in this run; inspect Ollama/embed load before expanding batch size.'
+        : circuitOpens > 0
+          ? 'Dictionary vector circuit skipped repeated optional waits after earlier timeouts; this is circuit protection, not fresh failure.'
+          : 'No dictionary vector timeout events were observed in queued evaluation evidence.',
+      error: null,
+    };
+  } catch (error) {
+    return {
+      indexedSources: null,
+      dictionaryRows: null,
+      coveragePercent: null,
+      embeddingModel: null,
+      currentRunStatus: null,
+      activeJobs: null,
+      queuedJobs: null,
+      rawTimeouts,
+      circuitOpens,
+      circuitOpenShare,
+      interpretation: 'Dictionary vector health could not be read; use Prompt Settings reindex diagnostics.',
+      error: getErrorMessage(error),
+    };
+  }
+}
+
 async function buildReportModel(state: RunState) {
   const rows = await loadRowsByIds(state.queuedEvaluationIds);
   const quality = collectWindowQuality(rows);
-  const timeoutLeaders = { ...quality.timeoutLeaders };
+  const rawTimeoutCounts = { ...quality.rawTimeoutCounts };
+  const circuitOpenCounts = { ...quality.circuitOpenCounts };
+  const timeoutLeaders = { ...rawTimeoutCounts };
   const hardBlockers = { ...quality.hardBlockers };
+  const dictionaryVectorHealth = await buildDictionaryVectorHealth(rawTimeoutCounts, circuitOpenCounts);
 
   const manualReviewRows = rows.flatMap((row) => {
     const scores = normalizeCandidateScores(row.candidateScores);
@@ -800,6 +1005,10 @@ async function buildReportModel(state: RunState) {
       return acc;
     }, {}),
     timeoutLeaders,
+    rawTimeoutCounts,
+    circuitOpenCounts,
+    dictionaryVectorHealth,
+    modelAvailability: state.lastModelAvailability,
     hardBlockers,
     windows: state.windows,
     manualReviewRows: manualReviewRows.slice(0, 100),
@@ -824,14 +1033,45 @@ async function writeReports(state: RunState): Promise<void> {
     `Scored rows: ${report.scoredCount}`,
     `Not scored rows: ${report.notScoredCount}`,
     `Stop reason: ${report.stopReason ?? 'none'}`,
+    `Model preflight: ${report.modelAvailability?.ok ? 'ok' : report.modelAvailability ? 'failed' : 'not checked'}`,
     '',
     '## Buckets',
     '',
     ...topLines(report.buckets),
     '',
-    '## Timeout Leaders',
+    '## Raw Timeout Counts',
     '',
-    ...topLines(report.timeoutLeaders),
+    ...topLines(report.rawTimeoutCounts),
+    '',
+    '## Circuit Open Counts',
+    '',
+    ...topLines(report.circuitOpenCounts),
+    '',
+    '## Dictionary Vector Health',
+    '',
+    `- indexed sources: ${report.dictionaryVectorHealth.indexedSources?.toLocaleString() ?? 'unknown'} / ${report.dictionaryVectorHealth.dictionaryRows?.toLocaleString() ?? 'unknown'}`,
+    `- coverage: ${report.dictionaryVectorHealth.coveragePercent !== null ? `${report.dictionaryVectorHealth.coveragePercent.toFixed(2)}%` : 'unknown'}`,
+    `- embedding model: ${report.dictionaryVectorHealth.embeddingModel ?? 'unknown'}`,
+    `- current reindex run: ${report.dictionaryVectorHealth.currentRunStatus ?? 'none'}`,
+    `- queue: active ${report.dictionaryVectorHealth.activeJobs ?? 'unknown'}, queued ${report.dictionaryVectorHealth.queuedJobs ?? 'unknown'}`,
+    `- dictionary_vector_lexical raw timeouts: ${report.dictionaryVectorHealth.rawTimeouts}`,
+    `- dictionary_vector_lexical circuit opens: ${report.dictionaryVectorHealth.circuitOpens}`,
+    `- circuit-open share: ${report.dictionaryVectorHealth.circuitOpenShare !== null ? `${report.dictionaryVectorHealth.circuitOpenShare.toFixed(1)}%` : 'n/a'}`,
+    `- interpretation: ${report.dictionaryVectorHealth.interpretation}`,
+    ...(report.dictionaryVectorHealth.error ? [`- health read error: ${report.dictionaryVectorHealth.error}`] : []),
+    '',
+    '## Model Availability',
+    '',
+    ...(report.modelAvailability
+      ? [
+          `- checked: ${report.modelAvailability.checkedAt}`,
+          `- base URL: ${report.modelAvailability.baseUrl ?? 'unavailable'}`,
+          `- required: ${report.modelAvailability.requiredModels.join(', ') || 'none'}`,
+          `- missing: ${report.modelAvailability.missingModels.join(', ') || 'none'}`,
+          `- available: ${report.modelAvailability.availableModels.join(', ') || 'none'}`,
+          ...(report.modelAvailability.error ? [`- error: ${report.modelAvailability.error}`] : []),
+        ]
+      : ['- not checked']),
     '',
     '## Hard Blockers / Not Scored Reasons',
     '',
@@ -863,6 +1103,10 @@ async function main() {
   loadLocalEnvFile();
   const args = parseArgs();
   const state = args.resume ? await loadState(args.resume) : await createState(args);
+  if (args.clearStop && state.stopReason) {
+    console.log(`[quality-translate-eval] clearing previous stop reason before resume: ${state.stopReason}`);
+    state.stopReason = null;
+  }
   await saveState(state);
 
   if (state.inFlightWindow && args.poll) {

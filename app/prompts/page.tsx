@@ -607,13 +607,13 @@ export default function PromptsPage() {
           return;
         }
 
-        const initialModel = loadedModels[0] || 'gemma4:latest';
+        const initialModel = loadedModels[0] || 'gemma4:e4b';
         setSelectedModel(initialModel);
         setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
         setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
       })
       .catch(() => {
-        setSelectedModel('gemma4:latest');
+        setSelectedModel('gemma4:e4b');
         setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
         setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
         setPromptConfigLoaded(true);
@@ -1973,7 +1973,7 @@ export default function PromptsPage() {
                   <option key={model} value={model}>{model}</option>
                 ))
               ) : (
-                <option value={selectedModel || 'gemma4:latest'}>{selectedModel || 'gemma4:latest'}</option>
+                <option value={selectedModel || 'gemma4:e4b'}>{selectedModel || 'gemma4:e4b'}</option>
               )}
             </select>
 

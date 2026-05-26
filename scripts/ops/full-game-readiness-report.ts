@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { gameKnowledgeBase, translations } from '../../db/schema';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
@@ -9,6 +9,7 @@ import { getEvaluationChatModelName } from '../../lib/evaluation-model';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { getOpsQueueHealth } from '../../services/ops.service';
 import { getActivePrompts } from '../../services/prompt.service';
+import type { CandidateScore } from '../../types';
 import { buildApprovedQualityAudit } from './approved-quality-sweep';
 
 type ScoreFreshnessSummary = {
@@ -43,6 +44,8 @@ type LatestQualityRunSummary = {
   notScoredCount: number;
   failedCount: number;
   manualReviewRows: number;
+  currentManualReviewRows: number;
+  currentManualReviewSampleIds: number[];
 };
 
 type Gate = {
@@ -53,6 +56,16 @@ type Gate = {
 
 const REPORT_DIR = path.join('.omx', 'reports');
 const FANON_REFERENCE_CONFIDENCE = 'fanon_reference';
+const MANUAL_REVIEW_HARD_BLOCKERS = new Set([
+  'source_copy',
+  'english_dominant',
+  'mixed_language',
+  'format_mismatch',
+  'empty_translation',
+  'literal_mistranslation',
+  'grounding_hallucination',
+  'glossary_locked_missing',
+]);
 
 function percent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
@@ -200,6 +213,8 @@ async function findLatestQualityRunReport(): Promise<LatestQualityRunSummary> {
     notScoredCount: 0,
     failedCount: 0,
     manualReviewRows: 0,
+    currentManualReviewRows: 0,
+    currentManualReviewSampleIds: [],
   };
   const entries = await readdir(REPORT_DIR).catch(() => []);
   const candidates = await Promise.all(entries
@@ -219,6 +234,12 @@ async function findLatestQualityRunReport(): Promise<LatestQualityRunSummary> {
     evaluationFailedCount?: unknown;
     manualReviewRows?: unknown;
   };
+  const manualReviewIds = Array.isArray(parsed.manualReviewRows)
+    ? parsed.manualReviewRows
+        .map((row) => typeof row === 'object' && row !== null && 'id' in row ? Number((row as { id?: unknown }).id) : NaN)
+        .filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+  const currentManualReview = await summarizeCurrentManualReviewRows(manualReviewIds);
   return {
     path: latest.fullPath,
     runId: typeof parsed.runId === 'string' ? parsed.runId : null,
@@ -227,7 +248,69 @@ async function findLatestQualityRunReport(): Promise<LatestQualityRunSummary> {
     notScoredCount: typeof parsed.notScoredCount === 'number' ? parsed.notScoredCount : 0,
     failedCount: typeof parsed.evaluationFailedCount === 'number' ? parsed.evaluationFailedCount : 0,
     manualReviewRows: Array.isArray(parsed.manualReviewRows) ? parsed.manualReviewRows.length : 0,
+    currentManualReviewRows: currentManualReview.count,
+    currentManualReviewSampleIds: currentManualReview.sampleIds,
   };
+}
+
+function normalizeCandidateScores(value: unknown): CandidateScore[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((score): score is CandidateScore => {
+    if (!score || typeof score !== 'object') return false;
+    const record = score as Partial<CandidateScore>;
+    return typeof record.id === 'string' && typeof record.text === 'string' && typeof record.score === 'number';
+  });
+}
+
+function scorePercent(score: CandidateScore): number | null {
+  if (score.scoreStatus === 'not_scored') return null;
+  if (typeof score.absoluteScore === 'number' && Number.isFinite(score.absoluteScore)) return score.absoluteScore;
+  if (typeof score.scorePercent === 'number' && Number.isFinite(score.scorePercent)) return score.scorePercent;
+  return Number.isFinite(score.score) ? Math.round(score.score * 10) : null;
+}
+
+function isCurrentFreshScoredCandidate(score: CandidateScore, promptHash: string, modelName: string): boolean {
+  return (
+    score.scoreStatus !== 'not_scored' &&
+    score.evaluationVersion === EVALUATION_VERSION &&
+    score.promptHash === promptHash &&
+    score.modelName === modelName
+  );
+}
+
+function stillNeedsManualReview(score: CandidateScore): boolean {
+  const scoreValue = scorePercent(score);
+  if (scoreValue === null || scoreValue < 75) return true;
+  if (score.qualityVerdict === 'bad') return true;
+  return (score.riskFlags ?? []).some((flag) => MANUAL_REVIEW_HARD_BLOCKERS.has(flag));
+}
+
+async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count: number; sampleIds: number[] }> {
+  if (ids.length === 0) return { count: 0, sampleIds: [] };
+  const prompts = await getActivePrompts();
+  const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
+  const modelName = getEvaluationChatModelName();
+  const rows = await db
+    .select({
+      id: translations.id,
+      candidateScores: translations.candidateScores,
+    })
+    .from(translations)
+    .where(inArray(translations.id, ids));
+  const unresolvedIds: number[] = [];
+  for (const row of rows) {
+    const bestFresh = normalizeCandidateScores(row.candidateScores)
+      .filter((score) => isCurrentFreshScoredCandidate(score, promptHash, modelName))
+      .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0];
+    if (!bestFresh || stillNeedsManualReview(bestFresh)) {
+      unresolvedIds.push(row.id);
+    }
+  }
+  const foundIds = new Set(rows.map((row) => row.id));
+  for (const id of ids) {
+    if (!foundIds.has(id)) unresolvedIds.push(id);
+  }
+  return { count: unresolvedIds.length, sampleIds: unresolvedIds.slice(0, 20) };
 }
 
 function buildGates(input: {
@@ -255,9 +338,9 @@ function buildGates(input: {
       detail: `${input.severeApprovedFindings.toLocaleString()} severe approved finding(s).`,
     },
     {
-      name: 'Bulk quality run manual-review list is empty',
-      ok: input.latestQualityRun.manualReviewRows === 0,
-      detail: `${input.latestQualityRun.manualReviewRows.toLocaleString()} manual-review row(s) in latest quality translate/evaluate report.`,
+      name: 'Bulk quality run manual-review rows are resolved by current evidence',
+      ok: input.latestQualityRun.currentManualReviewRows === 0,
+      detail: `${input.latestQualityRun.currentManualReviewRows.toLocaleString()} current manual-review row(s) remain from ${input.latestQualityRun.manualReviewRows.toLocaleString()} originally reported; sample IDs: ${input.latestQualityRun.currentManualReviewSampleIds.join(', ') || 'none'}.`,
     },
     {
       name: 'Queues idle and no failed jobs',

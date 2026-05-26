@@ -236,6 +236,11 @@ async function main() {
     'The phrase "Bai Hoc" appears in the candidate.'
   );
   assert.deepEqual(presentReasoningGrounding.groundingWarnings, []);
+  const labeledCandidateReasoning = validateReasoningGroundingWithMetadata(
+    'Đối tượng đã được bán.',
+    'The source is "Object sold." and the option is "VI: Đối tượng đã được bán.".'
+  );
+  assert.deepEqual(labeledCandidateReasoning.groundingWarnings, []);
   const evidencePhraseGrounding = validateReasoningGroundingWithMetadata(
     'Ảnh chụp màn hình',
     'Approved memory provides "Xem ảnh chụp màn hình"; the candidate uses "Ảnh chụp màn hình".'
@@ -282,6 +287,10 @@ async function main() {
     'The candidate text is "Âm nhạc chỉ là một chút... khác biệt." It captures "Âm nhạc chỉ là một chút khác biệt" cleanly.'
   );
   assert.deepEqual(inlineEllipsisGrounding.groundingWarnings, []);
+  const preservedUiGlyph = inspectTranslationCandidate('◂', '◂');
+  assert.equal(preservedUiGlyph.languageStatus, 'vietnamese');
+  assert.ok(!preservedUiGlyph.riskFlags.includes('source_copy'));
+  assert.match(preservedUiGlyph.deterministicPassReason ?? '', /neutral UI symbol/);
 
   const simsGlossary = [
     {

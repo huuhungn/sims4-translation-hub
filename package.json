@@ -34,6 +34,8 @@
     "ops:approved-warning-review": "tsx scripts/ops/approved-warning-review.ts",
     "ops:quality-evaluation-run": "tsx scripts/ops/quality-evaluation-run.ts",
     "ops:quality-translate-evaluate-run": "tsx scripts/ops/quality-translate-evaluate-run.ts",
+    "ops:stale-score-reevaluation-run": "tsx scripts/ops/stale-score-reevaluation-run.ts",
+    "ops:full-game-readiness-report": "tsx scripts/ops/full-game-readiness-report.ts",
     "ops:translation-draft-model-ab": "tsx scripts/ops/translation-draft-model-ab.ts",
     "ops:reevaluate-fallback-scores": "tsx scripts/ops/reevaluate-fallback-scores.ts",
     "ops:evaluation-quality-review": "tsx scripts/ops/evaluation-quality-review.ts",

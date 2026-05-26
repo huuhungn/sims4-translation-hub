@@ -1050,6 +1050,15 @@ function isProtectedSyntaxOnlySourceCopy(
   return getWords(englishText).length === 0 && getWords(vietnameseText).length === 0;
 }
 
+function isPreservedNeutralUiSymbolSourceCopy(englishText: string, vietnameseText: string): boolean {
+  const source = englishText.trim();
+  const candidate = vietnameseText.trim();
+  if (!source || source !== candidate || source.length > 12) return false;
+  if (/[A-Za-z0-9]/.test(source)) return false;
+  if (getLetterWords(source).length > 0) return false;
+  return /^[\p{P}\p{S}\s]+$/u.test(source);
+}
+
 const GROUNDING_PHRASE_WRAPPER_WORDS = new Set([
   'co',
   'cua',
@@ -1119,6 +1128,7 @@ function collectReasoningGroundingWarnings(
 
 function normalizeGroundingPhrase(phrase: string): string {
   return decodeSimsText(phrase)
+    .replace(/^\s*(?:VI|VN|Vietnamese|Candidate|Option)\s*[:：]\s*/i, '')
     .replace(/(?:\.{3,}|\u2026)+/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s"'\u2018\u2019\u201C\u201D,;:.!?-]+|[\s"'\u2018\u2019\u201C\u201D,;:.!?-]+$/g, '')
@@ -1231,6 +1241,9 @@ export function inspectTranslationCandidate(
     } else if (isProtectedSyntaxOnlySourceCopy(englishText, vietnameseText, protectedSyntax)) {
       languageStatus = 'vietnamese';
       deterministicPassReason = 'Candidate preserves a non-translatable protected syntax string exactly.';
+    } else if (isPreservedNeutralUiSymbolSourceCopy(englishText, vietnameseText)) {
+      languageStatus = 'vietnamese';
+      deterministicPassReason = 'Candidate preserves a neutral UI symbol exactly.';
     } else if (isLikelyPreservedProperNameSourceCopy(englishText, vietnameseText)) {
       languageStatus = 'vietnamese';
       deterministicPassReason = 'Candidate preserves a likely proper name that should remain unchanged.';

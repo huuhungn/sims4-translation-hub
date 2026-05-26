@@ -66,6 +66,13 @@ const MANUAL_REVIEW_HARD_BLOCKERS = new Set([
   'grounding_hallucination',
   'glossary_locked_missing',
 ]);
+const APPROVED_WARNING_KEEP_CATEGORIES = new Set([
+  'acceptable_preserved_name',
+  'acceptable_loanword',
+  'acceptable_stylized_text',
+  'audit_false_positive',
+  'score_metadata_only',
+]);
 
 function percent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
@@ -278,31 +285,63 @@ function isCurrentFreshScoredCandidate(score: CandidateScore, promptHash: string
   );
 }
 
-function stillNeedsManualReview(score: CandidateScore): boolean {
+function stillNeedsManualReview(score: CandidateScore, status: string): boolean {
   const scoreValue = scorePercent(score);
-  if (scoreValue === null || scoreValue < 75) return true;
+  if (scoreValue === null) return true;
+  if (status !== 'approved' && scoreValue < 75) return true;
   if (score.qualityVerdict === 'bad') return true;
   return (score.riskFlags ?? []).some((flag) => MANUAL_REVIEW_HARD_BLOCKERS.has(flag));
 }
 
+async function loadApprovedWarningKeepIds(): Promise<Set<number>> {
+  const entries = await readdir(REPORT_DIR).catch(() => []);
+  const candidates = await Promise.all(entries
+    .filter((name) => /^approved-warning-review-.+\.json$/.test(name))
+    .map(async (name) => {
+      const fullPath = path.join(REPORT_DIR, name);
+      const info = await stat(fullPath);
+      return { fullPath, mtimeMs: info.mtimeMs };
+    }));
+  const latest = candidates.sort((left, right) => right.mtimeMs - left.mtimeMs)[0];
+  if (!latest) return new Set();
+  const parsed = JSON.parse(await readFile(latest.fullPath, 'utf8')) as { rows?: unknown };
+  if (!Array.isArray(parsed.rows)) return new Set();
+  return new Set(parsed.rows
+    .filter((row): row is { translationId: unknown; reviewCategory?: unknown; recommendedAction?: unknown } =>
+      typeof row === 'object' && row !== null && 'translationId' in row
+    )
+    .filter((row) =>
+      row.recommendedAction === 'keep' &&
+      typeof row.reviewCategory === 'string' &&
+      APPROVED_WARNING_KEEP_CATEGORIES.has(row.reviewCategory)
+    )
+    .map((row) => Number(row.translationId))
+    .filter((id) => Number.isInteger(id) && id > 0));
+}
+
 async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count: number; sampleIds: number[] }> {
   if (ids.length === 0) return { count: 0, sampleIds: [] };
-  const prompts = await getActivePrompts();
+  const [prompts, approvedWarningKeepIds] = await Promise.all([
+    getActivePrompts(),
+    loadApprovedWarningKeepIds(),
+  ]);
   const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
   const modelName = getEvaluationChatModelName();
   const rows = await db
     .select({
       id: translations.id,
+      status: translations.status,
       candidateScores: translations.candidateScores,
     })
     .from(translations)
     .where(inArray(translations.id, ids));
   const unresolvedIds: number[] = [];
   for (const row of rows) {
+    if (row.status === 'approved' && approvedWarningKeepIds.has(row.id)) continue;
     const bestFresh = normalizeCandidateScores(row.candidateScores)
       .filter((score) => isCurrentFreshScoredCandidate(score, promptHash, modelName))
       .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0];
-    if (!bestFresh || stillNeedsManualReview(bestFresh)) {
+    if (!bestFresh || stillNeedsManualReview(bestFresh, row.status)) {
       unresolvedIds.push(row.id);
     }
   }

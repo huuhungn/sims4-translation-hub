@@ -219,6 +219,10 @@ function isNotScored(score: CandidateScore): boolean {
     (Boolean(score.llmFallbackReason || score.qualityFallbackReason) && rawScore !== null && rawScore <= 1);
 }
 
+function isFreshScoredCandidate(score: CandidateScore, freshness: EvaluationFreshnessContext): boolean {
+  return !isNotScored(score) && !isCandidateScoreStale(score, freshness);
+}
+
 function hasLegacyGemmaLatestEvidence(scores: CandidateScore[]): boolean {
   return scores.some((score) => {
     if (score.modelName === 'gemma4:latest') return true;
@@ -336,7 +340,9 @@ async function selectRows(args: RunArgs, freshness: EvaluationFreshnessContext):
   for (const row of rows) {
     const scores = normalizeCandidateScores(row.candidateScores);
     const staleScores = scores.filter((score) => isCandidateScoreStale(score, freshness));
+    const hasFreshScoredCandidate = scores.some((score) => isFreshScoredCandidate(score, freshness));
     const legacyGemmaLatestEvidence = hasLegacyGemmaLatestEvidence(scores);
+    if (hasFreshScoredCandidate) continue;
     if (staleScores.length === 0) continue;
     if (args.legacyGemmaLatestOnly && !legacyGemmaLatestEvidence) continue;
     selected.push({
@@ -533,8 +539,8 @@ async function buildReport(state: RunState, freshness: EvaluationFreshnessContex
 
   for (const row of rows) {
     const scores = normalizeCandidateScores(row.candidateScores);
-    const staleCount = scores.filter((score) => isCandidateScoreStale(score, freshness)).length;
-    if (staleCount > 0) staleRowsAfter.push(row.id);
+    const hasFreshScoredCandidate = scores.some((score) => isFreshScoredCandidate(score, freshness));
+    if (!hasFreshScoredCandidate) staleRowsAfter.push(row.id);
     if (scores.some(isNotScored)) notScoredRows.push(row.id);
     if (hasLegacyGemmaLatestEvidence(scores)) legacyGemmaLatestRows.push(row.id);
     for (const score of scores) {
@@ -622,7 +628,7 @@ async function writeReports(state: RunState, freshness: EvaluationFreshnessConte
     '',
     '## Current Score State For Queued Rows',
     '',
-    `- stale rows remaining: ${report.staleRowsAfterCount}`,
+    `- rows still lacking fresh scored candidate: ${report.staleRowsAfterCount}`,
     `- not-scored rows: ${report.notScoredRowsCount}`,
     `- legacy gemma4:latest rows: ${report.legacyGemmaLatestRowsAfterCount}`,
     '',

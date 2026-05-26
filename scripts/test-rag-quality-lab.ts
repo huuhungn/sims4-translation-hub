@@ -455,6 +455,9 @@ assert.match(staleScoreReevaluationRunSource, /path\.join\('\.omx', 'state', 'st
 assert.match(staleScoreReevaluationRunSource, /stale-score-run-\$\{runId\}\.md/);
 assert.match(staleScoreReevaluationRunSource, /stale-score-run-\$\{runId\}\.json/);
 assert.match(staleScoreReevaluationRunSource, /isCandidateScoreStale/);
+assert.match(staleScoreReevaluationRunSource, /function isFreshScoredCandidate/);
+assert.match(staleScoreReevaluationRunSource, /hasFreshScoredCandidate/);
+assert.match(staleScoreReevaluationRunSource, /rows still lacking fresh scored candidate/);
 assert.match(staleScoreReevaluationRunSource, /selectReviewScore/);
 assert.match(staleScoreReevaluationRunSource, /row\.status === 'approved'/);
 assert.match(staleScoreReevaluationRunSource, /getEvaluationChatModelName/);

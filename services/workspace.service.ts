@@ -2331,14 +2331,21 @@ export async function ensureWorkspaceTargetForRowId(
   }
 }
 
+function normalizeWorkspaceVietnameseTextForSave(value: string): string {
+  return value
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/^[\t ]+|[\t ]+$/g, '');
+}
+
 export async function autosaveWorkspaceString(
   id: string | number,
   vietnameseText: string,
   editedBy: string,
   options: { projectId?: string; fileId?: string } = {}
 ): Promise<{ id: number; rowId: string; translationId: number; status: TranslationStatus; version: number; updatedAt: Date }> {
-  const trimmed = vietnameseText.trim();
-  if (!trimmed) throw new ValidationError('vietnameseText cannot be empty');
+  const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText);
+  if (!normalizedText.trim()) throw new ValidationError('vietnameseText cannot be empty');
 
   try {
     const targetId = await ensureWorkspaceTargetForRowId(id, {
@@ -2368,7 +2375,7 @@ export async function autosaveWorkspaceString(
       const [updated] = await tx
         .update(translations)
         .set({
-          vietnameseText: trimmed,
+          vietnameseText: normalizedText,
           status: nextStatus,
           version: nextVersion,
           ...currentSourceReviewSnapshotSql(),
@@ -2387,7 +2394,7 @@ export async function autosaveWorkspaceString(
       await tx.insert(translationVersions).values({
         translationId: targetId,
         version: nextVersion,
-        vietnameseText: trimmed,
+        vietnameseText: normalizedText,
         editedBy,
         editSource: 'autosave',
       });

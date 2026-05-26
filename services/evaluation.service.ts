@@ -788,6 +788,10 @@ function getWords(value: string): string[] {
   return stripVietnameseMarks(stripProtectedSyntax(value)).match(/[a-z0-9]+/g) ?? [];
 }
 
+function getLanguageGuardWords(value: string): string[] {
+  return stripVietnameseMarks(stripProtectedSyntax(value).replace(/\|[A-Za-z0-9_.-]+/g, ' ')).match(/[a-z0-9]+/g) ?? [];
+}
+
 const LANGUAGE_GUARD_IGNORED_ENGLISH_WORDS = new Set([
   'the',
   'and',
@@ -828,6 +832,24 @@ const LANGUAGE_GUARD_IGNORED_ENGLISH_WORDS = new Set([
   'ea',
   'web',
   'pizza',
+  'bar',
+  'beta',
+  'bull',
+  'terrier',
+  'legacy',
+  'hip',
+  'hop',
+  'camera',
+  'flash',
+  'menu',
+  'internet',
+  'vip',
+  'spa',
+  'gym',
+  'nocc',
+  'simcity',
+  'gsi',
+  'moodlet',
 ]);
 
 function getLanguageGuardIgnoredWords(glossaryMatches?: EvaluationGlossaryMatch[]): Set<string> {
@@ -852,19 +874,62 @@ function hasVietnameseSignal(value: string): boolean {
   return commonCount / words.length >= 0.25 || commonCount >= 3;
 }
 
+function sourceHasPreservableContextToken(sourceText: string, normalizedWord: string): boolean {
+  if (!normalizedWord) return false;
+  if (PROPER_NAME_COPY_BLOCKLIST.has(normalizedWord)) return false;
+  if (PROPER_NAME_CONNECTOR_WORDS.has(normalizedWord)) return false;
+  if (/^\d+$/.test(normalizedWord)) return true;
+  if (/[0-9]/.test(normalizedWord)) return true;
+
+  const sourceTokens = getLetterWords(sourceText);
+  return sourceTokens.some((token) => {
+    const tokenWords = normalizeKnownTermText(token).split(' ').filter(Boolean);
+    if (!tokenWords.includes(normalizedWord)) return false;
+
+    const asciiToken = token.replace(/[.'\u2019-]/g, '');
+    if (/^[A-Z]{2,}$/.test(asciiToken)) return true;
+    if (isLikelyProperNameWord(token)) return true;
+
+    // Hyphenated/apostrophe stylizations such as Jack-O'-Meduso can contain
+    // a preserved proper-name segment even when the whole token is translated.
+    if (/[-'\u2019]/.test(token) && isWordInitialUppercase(token)) return true;
+
+    // Unicode names and places, e.g. Aland/Åland-style wiki rows, should be
+    // treated like preserved names when the translated text is otherwise Vietnamese.
+    return isWordInitialUppercase(token) && normalizedWord.length > 2;
+  });
+}
+
+function getPreservedContextIgnoredWords(sourceText: string, candidateText: string): Set<string> {
+  if (!hasVietnameseSignal(candidateText)) return new Set();
+
+  const candidateWords = new Set(getLanguageGuardWords(candidateText));
+  const ignored = new Set<string>();
+  for (const word of new Set(getLanguageGuardWords(sourceText))) {
+    if (!candidateWords.has(word)) continue;
+    if (sourceHasPreservableContextToken(sourceText, word)) {
+      ignored.add(word);
+    }
+  }
+  return ignored;
+}
+
 function getEnglishSourceOverlap(
   sourceText: string,
   candidateText: string,
   glossaryMatches?: EvaluationGlossaryMatch[]
 ): number {
   const ignoredWords = getLanguageGuardIgnoredWords(glossaryMatches);
+  for (const word of getPreservedContextIgnoredWords(sourceText, candidateText)) {
+    ignoredWords.add(word);
+  }
   const sourceWords = [
     ...new Set(
-      getWords(sourceText).filter((word) => word.length > 2 && !ignoredWords.has(word))
+      getLanguageGuardWords(sourceText).filter((word) => word.length > 2 && !ignoredWords.has(word) && !/^\d+$/.test(word))
     ),
   ];
   const candidateWords = new Set(
-    getWords(candidateText).filter((word) => word.length > 2 && !ignoredWords.has(word))
+    getLanguageGuardWords(candidateText).filter((word) => word.length > 2 && !ignoredWords.has(word) && !/^\d+$/.test(word))
   );
   if (sourceWords.length === 0) return 0;
   const overlap = sourceWords.filter((word) => candidateWords.has(word)).length;
@@ -1011,7 +1076,12 @@ function getEnglishLikeWords(value: string): string[] {
 
 function isLikelyProperNameWord(value: string): boolean {
   const normalized = value.replace(/[.'\u2019]/g, '');
-  return /^[A-Z][a-z]+(?:-[A-Z][a-z]+)?$/.test(normalized) || /^[A-Z]{2,}$/.test(normalized);
+  return (
+    /^[A-Z][a-z]+(?:-[A-Z][a-z]+)?$/.test(normalized) ||
+    /^[A-Z][a-z]+(?:[A-Z][a-z]+)+$/.test(normalized) ||
+    /^Mc[A-Z][a-z]+$/.test(normalized) ||
+    /^[A-Z]{2,}$/.test(normalized)
+  );
 }
 
 function isLikelyPreservedProperNameSourceCopy(englishText: string, vietnameseText: string): boolean {
@@ -1023,7 +1093,8 @@ function isLikelyPreservedProperNameSourceCopy(englishText: string, vietnameseTe
 
   const words = getEnglishLikeWords(decoded);
   if (words.length === 0 || words.length > 4) return false;
-  if (words.join(' ').length !== decoded.replace(/\s+/g, ' ').trim().length) return false;
+  const decodedNameText = decoded.replace(/\s*&\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (words.join(' ').length !== decodedNameText.length) return false;
 
   let properWordCount = 0;
   for (const word of words) {
@@ -1070,6 +1141,48 @@ const GROUNDING_PHRASE_WRAPPER_WORDS = new Set([
   'xem',
 ]);
 
+function getGroundingWords(value: string): string[] {
+  return stripVietnameseMarks(stripProtectedSyntax(normalizeGroundingPhrase(value))).match(/[a-z0-9]+/g) ?? [];
+}
+
+function countOrderedGroundingWordMatches(phraseWords: string[], targetWords: string[]): number {
+  let targetIndex = 0;
+  let matches = 0;
+  for (const phraseWord of phraseWords) {
+    while (targetIndex < targetWords.length && targetWords[targetIndex] !== phraseWord) {
+      targetIndex += 1;
+    }
+    if (targetIndex >= targetWords.length) continue;
+    matches += 1;
+    targetIndex += 1;
+  }
+  return matches;
+}
+
+function isFuzzilyGroundedPhrase(phrase: string, texts: string[]): boolean {
+  const phraseWords = getGroundingWords(phrase);
+  if (phraseWords.length < 2) return false;
+
+  const requiredMatches =
+    phraseWords.length <= 4 ? phraseWords.length :
+    phraseWords.length <= 7 ? phraseWords.length - 1 :
+    Math.ceil(phraseWords.length * 0.8);
+
+  return texts.some((text) => {
+    const targetWords = getGroundingWords(text);
+    if (targetWords.length === 0) return false;
+    if (!targetWords.includes(phraseWords[0]) || !targetWords.includes(phraseWords[phraseWords.length - 1])) {
+      return false;
+    }
+    return countOrderedGroundingWordMatches(phraseWords, targetWords) >= requiredMatches;
+  });
+}
+
+function isQuotedAlternativePhrase(reasoning: string, quoteIndex: number): boolean {
+  const before = reasoning.slice(Math.max(0, quoteIndex - 16), quoteIndex).toLocaleLowerCase('en-US');
+  return /(?:\bor|\/)\s*$/.test(before);
+}
+
 function collectReasoningGroundingWarnings(
   candidateText: string,
   reasoning: string,
@@ -1094,6 +1207,7 @@ function collectReasoningGroundingWarnings(
       candidateComparable.includes(comparable) ||
       candidateGroundingComparable.includes(comparable) ||
       isCandidateWrappedByPhrase(comparable) ||
+      isFuzzilyGroundedPhrase(phrase, [candidateText, ...referenceTexts]) ||
       referenceComparables.some((text) => text.includes(comparable) || comparable.includes(text)) ||
       referenceGroundingComparables.some((text) => text.includes(comparable) || comparable.includes(text))
     );
@@ -1108,6 +1222,7 @@ function collectReasoningGroundingWarnings(
     for (const match of reasoning.matchAll(pattern)) {
       const phrase = normalizeGroundingPhrase(match[1]);
       if (!isGroundingPhraseCheckable(phrase)) continue;
+      if (typeof match.index === 'number' && isQuotedAlternativePhrase(reasoning, match.index)) continue;
       if (!isGrounded(phrase)) {
         hallucinations.push(phrase);
       }

@@ -287,10 +287,66 @@ async function main() {
     'The candidate text is "Âm nhạc chỉ là một chút... khác biệt." It captures "Âm nhạc chỉ là một chút khác biệt" cleanly.'
   );
   assert.deepEqual(inlineEllipsisGrounding.groundingWarnings, []);
+  const alternativeTermGrounding = validateReasoningGroundingWithMetadata(
+    'Xoay Camera',
+    'Camera translates well to "Camera" or "MÃ¡y áº£nh", but "Xoay Camera" is the most natural UI phrasing.'
+  );
+  assert.deepEqual(alternativeTermGrounding.groundingWarnings, []);
+  const orderedGapGrounding = validateReasoningGroundingWithMetadata(
+    'KhÃ´ng gÃ¬ nÃ³i lÃªn NgÃ y ThÃ¡nh Patrick rÃµ hÆ¡n viá»‡c khuyáº¿n khÃ­ch má»™t Meduso tu á»«ng á»±c má»™t ly pháº©m mÃ u thá»±c pháº©m xanh.',
+    'The phrase "KhÃ´ng gÃ¬ nÃ³i lÃªn rÃµ hÆ¡n" is natural Vietnamese for this context.'
+  );
+  assert.deepEqual(orderedGapGrounding.groundingWarnings, []);
+  const placeholderGapGrounding = validateReasoningGroundingWithMetadata(
+    'Má»™t báº¥t ngá» ngá»t ngÃ o! {0.SimFirstName} Ä‘Ã£ má»Ÿ ra Holiday Cracker Ä‘á»ƒ khÃ¡m phÃ¡ má»™t miáº¿ng káº¹o bÃªn trong. {M0.He}{F0.She} hoÃ n toÃ n khÃ´ng thá»ƒ Ä‘áº·t ngÃ³n tay {M0.his}{F0.her} vÃ o hÆ°Æ¡ng vá»‹ máº·c dÃ¹ ...',
+    'The flow "hoÃ n toÃ n khÃ´ng thá»ƒ Ä‘áº·t ngÃ³n tay vÃ o hÆ°Æ¡ng vá»‹ máº·c dÃ¹" is very natural.'
+  );
+  assert.deepEqual(placeholderGapGrounding.groundingWarnings, []);
   const preservedUiGlyph = inspectTranslationCandidate('◂', '◂');
   assert.equal(preservedUiGlyph.languageStatus, 'vietnamese');
   assert.ok(!preservedUiGlyph.riskFlags.includes('source_copy'));
   assert.match(preservedUiGlyph.deterministicPassReason ?? '', /neutral UI symbol/);
+  const loanwordBar = inspectTranslationCandidate('Own a Bar', 'Sở hữu một quán bar');
+  assert.equal(loanwordBar.languageStatus, 'vietnamese');
+  assert.ok(!loanwordBar.riskFlags.includes('mixed_language'));
+  const productEditionName = inspectTranslationCandidate('The Sims 4 BETA', 'Phiên bản The Sims 4 BETA');
+  assert.equal(productEditionName.languageStatus, 'vietnamese');
+  assert.ok(!productEditionName.riskFlags.includes('english_dominant'));
+  const hipHopLoanword = inspectTranslationCandidate('Hip Hop Music', 'Nhạc Hip Hop');
+  assert.equal(hipHopLoanword.languageStatus, 'vietnamese');
+  assert.ok(!hipHopLoanword.riskFlags.includes('english_dominant'));
+  const listenBluesLoanword = inspectTranslationCandidate('Listen to Blues', 'Nghe Nháº¡c Blues');
+  assert.equal(listenBluesLoanword.languageStatus, 'vietnamese');
+  assert.ok(!listenBluesLoanword.riskFlags.includes('mixed_language'));
+  const preservedVenueWord = inspectTranslationCandidate('Art CafÃ© Cafeteira', 'QuÃ¡n cÃ  phÃª nghá»‡ thuáº­t Cafeteira');
+  assert.equal(preservedVenueWord.languageStatus, 'vietnamese');
+  assert.ok(!preservedVenueWord.riskFlags.includes('mixed_language'));
+  const preservedLoreMinerals = inspectTranslationCandidate(
+    'Amethyst is composed of equal parts Oxypin and Volenton.',
+    'Tháº¡ch anh tÃ­m Ä‘Æ°á»£c cáº¥u thÃ nh tá»« Oxypin vÃ  Volenton vá»›i tá»· lá»‡ báº±ng nhau.'
+  );
+  assert.equal(preservedLoreMinerals.languageStatus, 'vietnamese');
+  assert.ok(!preservedLoreMinerals.riskFlags.includes('mixed_language'));
+  const preservedDimensionCode = inspectTranslationCandidate('4x4 Home', 'NhÃ  4x4');
+  assert.equal(preservedDimensionCode.languageStatus, 'vietnamese');
+  assert.ok(!preservedDimensionCode.riskFlags.includes('mixed_language'));
+  const cameraFlashLoanword = inspectTranslationCandidate('Toggle the camera flash', 'Báº­t/táº¯t Ä‘Ã¨n flash cá»§a mÃ¡y áº£nh');
+  assert.equal(cameraFlashLoanword.languageStatus, 'vietnamese');
+  assert.ok(!cameraFlashLoanword.riskFlags.includes('mixed_language'));
+  const bullTerrierBreed = inspectTranslationCandidate('Bull Terrier', 'ChÃ³ Bull Terrier');
+  assert.equal(bullTerrierBreed.languageStatus, 'vietnamese');
+  assert.ok(!bullTerrierBreed.riskFlags.includes('mixed_language'));
+  const pipeCommandContext = inspectTranslationCandidate(
+    'Use GSI to add a moodlet or |sims.add_buff',
+    'Sá»­ dá»¥ng GSI Ä‘á»ƒ thÃªm má»™t Moodlet hoáº·c |sims.add_buff'
+  );
+  assert.equal(pipeCommandContext.languageStatus, 'vietnamese');
+  assert.ok(!pipeCommandContext.riskFlags.includes('english_dominant'));
+  const noCcGalleryTerm = inspectTranslationCandidate('Modern terrace nocc', 'SÃ¢n thÆ°á»£ng hiá»‡n Ä‘áº¡i nocc');
+  assert.equal(noCcGalleryTerm.languageStatus, 'vietnamese');
+  assert.ok(!noCcGalleryTerm.riskFlags.includes('mixed_language'));
+  const stillEnglishDominant = inspectTranslationCandidate('Listen to Music', 'Listen to Music');
+  assert.ok(stillEnglishDominant.riskFlags.includes('source_copy'));
 
   const simsGlossary = [
     {
@@ -349,6 +405,14 @@ async function main() {
   const preservedMultiWordName = finalizeCandidateEvaluation('Casa Del Sol', 'Casa Del Sol', perfectDraft);
   assert.equal(preservedMultiWordName.languageStatus, 'vietnamese');
   assert.deepEqual(preservedMultiWordName.riskFlags, []);
+
+  const preservedCamelName = finalizeCandidateEvaluation('CletusBobs', 'CletusBobs', perfectDraft);
+  assert.equal(preservedCamelName.languageStatus, 'vietnamese');
+  assert.deepEqual(preservedCamelName.riskFlags, []);
+
+  const preservedAmpersandNames = finalizeCandidateEvaluation('Vernon & Gladys Morse', 'Vernon & Gladys Morse', perfectDraft);
+  assert.equal(preservedAmpersandNames.languageStatus, 'vietnamese');
+  assert.deepEqual(preservedAmpersandNames.riskFlags, []);
 
   const genericTitleCasePhrase = finalizeCandidateEvaluation('Bull Terrier', 'Bull Terrier', perfectDraft);
   assert.equal(genericTitleCasePhrase.languageStatus, 'source_copy');

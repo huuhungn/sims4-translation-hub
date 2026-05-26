@@ -111,6 +111,11 @@ assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /buildWorksp
 assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /translations\.aiSuggestion/);
 assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /translations\.candidates\}::text ilike/);
 assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /translations\.candidateScores\}::text ilike/);
+assert.match(readFileSync('app/api/workspace/strings/[id]/route.ts', 'utf8'), /vietnameseText: z\.string\(\)\.refine/);
+assert.doesNotMatch(readFileSync('app/api/workspace/strings/[id]/route.ts', 'utf8'), /vietnameseText: z\.string\(\)\.trim\(\)\.min\(1\)/);
+assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /function normalizeWorkspaceVietnameseTextForSave/);
+assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /replace\(\/\\r\\n\/g, '\\n'\)/);
+assert.match(readFileSync('services/workspace.service.ts', 'utf8'), /vietnameseText: normalizedText/);
 assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /AI Tasks Workspace Navigation Check/);
 assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /Open row\.\.\./);
 assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /Escape/);

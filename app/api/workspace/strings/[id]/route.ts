@@ -15,7 +15,9 @@ const paramsSchema = z.object({
 });
 
 const autosaveSchema = z.object({
-  vietnameseText: z.string().trim().min(1),
+  vietnameseText: z.string().refine((value) => value.trim().length > 0, {
+    message: 'vietnameseText cannot be empty',
+  }),
   projectId: z.string().uuid().optional(),
   fileId: z.string().uuid().optional(),
   sourceId: z.string().uuid().optional(),

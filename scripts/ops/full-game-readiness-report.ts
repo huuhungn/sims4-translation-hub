@@ -16,11 +16,14 @@ type ScoreFreshnessSummary = {
   candidateScores: number;
   staleCandidateScores: number;
   staleTranslationsEstimate: number;
+  translationsWithFreshScoredCandidate: number;
+  translationsWithoutFreshScoredCandidate: number;
   notScoredScores: number;
   notScoredTranslationsEstimate: number;
   translationsWithoutScoredCandidate: number;
   legacyGemmaLatestScores: number;
   legacyGemmaLatestTranslationsEstimate: number;
+  legacyGemmaLatestTranslationsWithoutFreshScore: number;
 };
 
 type KnowledgeSummaryRow = {
@@ -76,6 +79,10 @@ async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
   const scoredCandidatePredicate = sql`
     coalesce(score ->> 'scoreStatus', 'scored') <> 'not_scored'
   `;
+  const freshScoredCandidatePredicate = sql`
+    ${scoredCandidatePredicate}
+    and not (${stalePredicate})
+  `;
   const legacyPredicate = sql`
     coalesce(score ->> 'modelName', '') = 'gemma4:latest'
     or score::text ilike '%gemma4:latest%'
@@ -85,32 +92,55 @@ async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
     candidate_scores: number;
     stale_candidate_scores: number;
     stale_translations_estimate: number;
+    translations_with_fresh_scored_candidate: number;
+    translations_without_fresh_scored_candidate: number;
     not_scored_scores: number;
     not_scored_translations_estimate: number;
     translations_without_scored_candidate: number;
     legacy_gemma_latest_scores: number;
     legacy_gemma_latest_translations_estimate: number;
+    legacy_gemma_latest_translations_without_fresh_score: number;
   }>(sql`
+    with score_rows as (
+      select
+        t.id,
+        score,
+        (${stalePredicate}) as is_stale,
+        (${notScoredPredicate}) as is_not_scored,
+        (${scoredCandidatePredicate}) as is_scored,
+        (${freshScoredCandidatePredicate}) as is_fresh_scored,
+        (${legacyPredicate}) as is_legacy
+      from ${translations} t
+      cross join lateral jsonb_array_elements(t.candidate_scores) as score
+      where t.candidate_scores is not null
+        and jsonb_typeof(t.candidate_scores) = 'array'
+    ),
+    translation_flags as (
+      select
+        id,
+        count(score)::int as score_count,
+        bool_or(is_stale) as has_stale,
+        bool_or(is_not_scored) as has_not_scored,
+        bool_or(is_scored) as has_scored,
+        bool_or(is_fresh_scored) as has_fresh_scored,
+        bool_or(is_legacy) as has_legacy
+      from score_rows
+      group by id
+    )
     select
-      count(distinct t.id)::int as translations_with_scores,
-      count(score)::int as candidate_scores,
-      count(score) filter (where ${stalePredicate})::int as stale_candidate_scores,
-      count(distinct t.id) filter (where ${stalePredicate})::int as stale_translations_estimate,
-      count(score) filter (where ${notScoredPredicate})::int as not_scored_scores,
-      count(distinct t.id) filter (where ${notScoredPredicate})::int as not_scored_translations_estimate,
-      count(distinct t.id) filter (
-        where not exists (
-          select 1
-          from jsonb_array_elements(t.candidate_scores) as scored_candidate
-          where ${scoredCandidatePredicate}
-        )
-      )::int as translations_without_scored_candidate,
-      count(score) filter (where ${legacyPredicate})::int as legacy_gemma_latest_scores,
-      count(distinct t.id) filter (where ${legacyPredicate})::int as legacy_gemma_latest_translations_estimate
-    from ${translations} t
-    cross join lateral jsonb_array_elements(t.candidate_scores) as score
-    where t.candidate_scores is not null
-      and jsonb_typeof(t.candidate_scores) = 'array'
+      count(distinct id)::int as translations_with_scores,
+      coalesce(sum(score_count), 0)::int as candidate_scores,
+      (select count(*)::int from score_rows where is_stale) as stale_candidate_scores,
+      count(*) filter (where has_stale)::int as stale_translations_estimate,
+      count(*) filter (where has_fresh_scored)::int as translations_with_fresh_scored_candidate,
+      count(*) filter (where not has_fresh_scored)::int as translations_without_fresh_scored_candidate,
+      (select count(*)::int from score_rows where is_not_scored) as not_scored_scores,
+      count(*) filter (where has_not_scored)::int as not_scored_translations_estimate,
+      count(*) filter (where not has_scored)::int as translations_without_scored_candidate,
+      (select count(*)::int from score_rows where is_legacy) as legacy_gemma_latest_scores,
+      count(*) filter (where has_legacy)::int as legacy_gemma_latest_translations_estimate,
+      count(*) filter (where has_legacy and not has_fresh_scored)::int as legacy_gemma_latest_translations_without_fresh_score
+    from translation_flags
   `);
   const row = rows[0];
   return {
@@ -118,11 +148,14 @@ async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
     candidateScores: Number(row?.candidate_scores ?? 0),
     staleCandidateScores: Number(row?.stale_candidate_scores ?? 0),
     staleTranslationsEstimate: Number(row?.stale_translations_estimate ?? 0),
+    translationsWithFreshScoredCandidate: Number(row?.translations_with_fresh_scored_candidate ?? 0),
+    translationsWithoutFreshScoredCandidate: Number(row?.translations_without_fresh_scored_candidate ?? 0),
     notScoredScores: Number(row?.not_scored_scores ?? 0),
     notScoredTranslationsEstimate: Number(row?.not_scored_translations_estimate ?? 0),
     translationsWithoutScoredCandidate: Number(row?.translations_without_scored_candidate ?? 0),
     legacyGemmaLatestScores: Number(row?.legacy_gemma_latest_scores ?? 0),
     legacyGemmaLatestTranslationsEstimate: Number(row?.legacy_gemma_latest_translations_estimate ?? 0),
+    legacyGemmaLatestTranslationsWithoutFreshScore: Number(row?.legacy_gemma_latest_translations_without_fresh_score ?? 0),
   };
 }
 
@@ -203,18 +236,18 @@ function buildGates(input: {
   latestQualityRun: LatestQualityRunSummary;
   queueHealth: { active: number; waiting: number; failed: number; completed: number };
 }): Gate[] {
-  const staleRate = percent(input.scoreFreshness.staleCandidateScores, input.scoreFreshness.candidateScores);
+  const staleRate = percent(input.scoreFreshness.translationsWithoutFreshScoredCandidate, input.scoreFreshness.translationsWithScores);
   const noScoredCandidateRate = percent(input.scoreFreshness.translationsWithoutScoredCandidate, input.scoreFreshness.translationsWithScores);
   return [
     {
-      name: 'Stale scores below 1%',
-      ok: input.scoreFreshness.candidateScores > 0 && staleRate <= 1,
-      detail: `${input.scoreFreshness.staleCandidateScores.toLocaleString()} / ${input.scoreFreshness.candidateScores.toLocaleString()} stale scores (${staleRate.toFixed(1)}%).`,
+      name: 'Rows without fresh scored candidate below 1%',
+      ok: input.scoreFreshness.translationsWithScores > 0 && staleRate <= 1,
+      detail: `${input.scoreFreshness.translationsWithoutFreshScoredCandidate.toLocaleString()} / ${input.scoreFreshness.translationsWithScores.toLocaleString()} row(s) lack a current scored candidate (${staleRate.toFixed(1)}%); historical stale score entries: ${input.scoreFreshness.staleCandidateScores.toLocaleString()}.`,
     },
     {
-      name: 'Rows without scored candidate below 1% and no legacy model evidence',
-      ok: input.scoreFreshness.translationsWithScores > 0 && noScoredCandidateRate <= 1 && input.scoreFreshness.legacyGemmaLatestScores === 0,
-      detail: `${input.scoreFreshness.translationsWithoutScoredCandidate.toLocaleString()} row(s) have no scored candidate (${noScoredCandidateRate.toFixed(1)}%); ${input.scoreFreshness.notScoredScores.toLocaleString()} deferred/not-scored option score(s); ${input.scoreFreshness.legacyGemmaLatestScores.toLocaleString()} legacy gemma4:latest score(s).`,
+      name: 'Rows without scored candidate below 1% and no active legacy-only evidence',
+      ok: input.scoreFreshness.translationsWithScores > 0 && noScoredCandidateRate <= 1 && input.scoreFreshness.legacyGemmaLatestTranslationsWithoutFreshScore === 0,
+      detail: `${input.scoreFreshness.translationsWithoutScoredCandidate.toLocaleString()} row(s) have no scored candidate (${noScoredCandidateRate.toFixed(1)}%); ${input.scoreFreshness.notScoredScores.toLocaleString()} deferred/not-scored option score(s); ${input.scoreFreshness.legacyGemmaLatestTranslationsWithoutFreshScore.toLocaleString()} row(s) have legacy gemma4:latest evidence without fresh score.`,
     },
     {
       name: 'Approved sweep has 0 severe',
@@ -283,11 +316,14 @@ async function main() {
     '## Score Freshness',
     '',
     `- candidate scores: ${scoreFreshness.candidateScores.toLocaleString()}`,
-    `- stale candidate scores: ${scoreFreshness.staleCandidateScores.toLocaleString()}`,
+    `- historical stale candidate scores: ${scoreFreshness.staleCandidateScores.toLocaleString()}`,
     `- stale translations estimate: ${scoreFreshness.staleTranslationsEstimate.toLocaleString()}`,
+    `- translations with fresh scored candidate: ${scoreFreshness.translationsWithFreshScoredCandidate.toLocaleString()}`,
+    `- translations without fresh scored candidate: ${scoreFreshness.translationsWithoutFreshScoredCandidate.toLocaleString()}`,
     `- not-scored scores: ${scoreFreshness.notScoredScores.toLocaleString()}`,
     `- translations without scored candidate: ${scoreFreshness.translationsWithoutScoredCandidate.toLocaleString()}`,
-    `- legacy gemma4:latest scores: ${scoreFreshness.legacyGemmaLatestScores.toLocaleString()}`,
+    `- historical legacy gemma4:latest scores: ${scoreFreshness.legacyGemmaLatestScores.toLocaleString()}`,
+    `- legacy rows without fresh score: ${scoreFreshness.legacyGemmaLatestTranslationsWithoutFreshScore.toLocaleString()}`,
     '',
     '## Knowledge Context',
     '',

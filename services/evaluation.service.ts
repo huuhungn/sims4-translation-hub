@@ -563,6 +563,7 @@ function clampPercent(value: number): number {
 
 function normalizeComparableText(value: string): string {
   return decodeSimsText(value)
+    .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
@@ -1245,6 +1246,7 @@ function normalizeGroundingPhrase(phrase: string): string {
   return decodeSimsText(phrase)
     .replace(/^\s*(?:VI|VN|Vietnamese|Candidate|Option)\s*[:：]\s*/i, '')
     .replace(/(?:\.{3,}|\u2026)+/g, ' ')
+    .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s"'\u2018\u2019\u201C\u201D,;:.!?-]+|[\s"'\u2018\u2019\u201C\u201D,;:.!?-]+$/g, '')
     .trim();

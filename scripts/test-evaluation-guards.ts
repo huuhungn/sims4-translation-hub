@@ -292,6 +292,11 @@ async function main() {
     'Camera translates well to "Camera" or "MÃ¡y áº£nh", but "Xoay Camera" is the most natural UI phrasing.'
   );
   assert.deepEqual(alternativeTermGrounding.groundingWarnings, []);
+  const escapedNewlineGrounding = validateReasoningGroundingWithMetadata(
+    'Muc Tieu Chinh:\\nKet Hon!',
+    'The candidate uses "Muc Tieu Chinh: Ket Hon" and preserves the source line break.'
+  );
+  assert.deepEqual(escapedNewlineGrounding.groundingWarnings, []);
   const orderedGapGrounding = validateReasoningGroundingWithMetadata(
     'KhÃ´ng gÃ¬ nÃ³i lÃªn NgÃ y ThÃ¡nh Patrick rÃµ hÆ¡n viá»‡c khuyáº¿n khÃ­ch má»™t Meduso tu á»«ng á»±c má»™t ly pháº©m mÃ u thá»±c pháº©m xanh.',
     'The phrase "KhÃ´ng gÃ¬ nÃ³i lÃªn rÃµ hÆ¡n" is natural Vietnamese for this context.'

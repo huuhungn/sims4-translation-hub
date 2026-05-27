@@ -161,6 +161,10 @@ type OpsJobScoreDetail = {
   llmFallbackReason?: string | null;
   notScoredReasonCategory?: 'llm_stream_error' | 'llm_timeout' | 'parse_error' | 'row_timeout';
   evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
@@ -2969,6 +2973,10 @@ function ScoresDetail(props: {
                 finalize: formatDuration(score.finalizeMs),
                 total: formatDuration(score.totalMs),
                 mode: score.evaluationMode ?? 'unknown',
+                taskId: score.evaluationJobId ?? 'unknown',
+                taskName: score.evaluationJobName ?? 'unknown',
+                taskQueuedAt: score.evaluationJobCreatedAt ?? 'unknown',
+                runCircuitKey: score.evaluationRunCircuitKey ?? 'none',
                 thinking: score.thinkingEnabled === true ? 'enabled' : score.thinkingEnabled === false ? 'disabled' : 'unknown',
                 llmAttemptCount: score.llmAttemptCount ?? 0,
                 llmScoredOptionCount: score.llmScoredOptionCount ?? 0,

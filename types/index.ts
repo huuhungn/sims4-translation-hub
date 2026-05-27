@@ -103,6 +103,10 @@ export interface CandidateScore {
   llmFallbackReason?: string | null;
   notScoredReasonCategory?: 'llm_stream_error' | 'llm_timeout' | 'parse_error' | 'row_timeout';
   evaluationMode?: 'quality' | 'balanced' | 'latency' | 'deep';
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;

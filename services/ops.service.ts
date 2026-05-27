@@ -142,6 +142,10 @@ export type OpsJobScoreDetail = {
   llmFallbackReason?: string | null;
   notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
@@ -1008,6 +1012,10 @@ function buildOpsScoreDetails(
       llmFallbackReason: score.llmFallbackReason ?? null,
       notScoredReasonCategory: score.notScoredReasonCategory,
       evaluationMode: score.evaluationMode,
+      evaluationJobId: score.evaluationJobId ?? null,
+      evaluationJobName: score.evaluationJobName ?? null,
+      evaluationJobCreatedAt: score.evaluationJobCreatedAt ?? null,
+      evaluationRunCircuitKey: score.evaluationRunCircuitKey ?? null,
       thinkingEnabled: score.thinkingEnabled,
       deepEvaluateReason: score.deepEvaluateReason ?? null,
       pronounAdvisoryUsed: score.pronounAdvisoryUsed,

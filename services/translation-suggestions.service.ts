@@ -135,6 +135,10 @@ export interface TranslationSuggestionDto {
   llmFallbackReason?: string | null;
   notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
@@ -215,6 +219,10 @@ export interface WorkspaceOptionDto {
   llmFallbackReason?: string | null;
   notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
@@ -700,6 +708,10 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
     llmFallbackReason: matchedScore?.llmFallbackReason ?? null,
     notScoredReasonCategory: matchedScore?.notScoredReasonCategory,
     evaluationMode: matchedScore?.evaluationMode,
+    evaluationJobId: matchedScore?.evaluationJobId ?? null,
+    evaluationJobName: matchedScore?.evaluationJobName ?? null,
+    evaluationJobCreatedAt: matchedScore?.evaluationJobCreatedAt ?? null,
+    evaluationRunCircuitKey: matchedScore?.evaluationRunCircuitKey ?? null,
     thinkingEnabled: matchedScore?.thinkingEnabled,
     deepEvaluateReason: matchedScore?.deepEvaluateReason ?? null,
     pronounAdvisoryUsed: matchedScore?.pronounAdvisoryUsed,
@@ -1338,6 +1350,10 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   llmFallbackReason?: string | null;
   notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
   evaluationMode?: CandidateScore['evaluationMode'];
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   pronounAdvisoryUsed?: boolean;
@@ -1462,6 +1478,10 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
         llmFallbackReason: input.llmFallbackReason ?? null,
         notScoredReasonCategory: input.notScoredReasonCategory,
         evaluationMode: input.evaluationMode,
+        evaluationJobId: input.evaluationJobId ?? null,
+        evaluationJobName: input.evaluationJobName ?? null,
+        evaluationJobCreatedAt: input.evaluationJobCreatedAt ?? null,
+        evaluationRunCircuitKey: input.evaluationRunCircuitKey ?? null,
         thinkingEnabled: input.thinkingEnabled,
         deepEvaluateReason: input.deepEvaluateReason ?? null,
         pronounAdvisoryUsed: input.pronounAdvisoryUsed,

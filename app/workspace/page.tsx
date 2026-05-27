@@ -419,6 +419,10 @@ type WorkspaceSuggestion = {
   llmEvalMs?: number;
   retryMs?: number;
   evaluationMode?: CandidateScore['evaluationMode'];
+  evaluationJobId?: string | null;
+  evaluationJobName?: string | null;
+  evaluationJobCreatedAt?: string | null;
+  evaluationRunCircuitKey?: string | null;
   thinkingEnabled?: boolean;
   deepEvaluateReason?: string | null;
   llmFallbackReason?: string | null;
@@ -1006,6 +1010,7 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
     suggestion.contextCompleteness ||
     suggestion.contextProfile ||
     suggestion.evaluationMode ||
+    suggestion.evaluationJobId ||
     suggestion.qualityFallbackReason ||
     timingItems.length > 0;
 
@@ -1106,6 +1111,9 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
             {suggestion.evaluationMode ? <span>Mode: {suggestion.evaluationMode}</span> : null}
             {suggestion.thinkingEnabled !== undefined ? <span>Thinking: {suggestion.thinkingEnabled ? 'on' : 'off'}</span> : null}
             {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
+            {suggestion.evaluationJobId ? <span>Task: {suggestion.evaluationJobId}</span> : null}
+            {suggestion.evaluationRunCircuitKey ? <span>Run: {suggestion.evaluationRunCircuitKey}</span> : null}
+            {suggestion.evaluationJobCreatedAt ? <span>Task queued: {formatUpdatedAt(suggestion.evaluationJobCreatedAt)}</span> : null}
             {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}
             {timingItems.map((item) => <span key={item}>{item}</span>)}
             {suggestion.qualityFallbackReason ? <span>Fallback: {suggestion.qualityFallbackReason}</span> : null}

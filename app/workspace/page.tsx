@@ -1924,6 +1924,7 @@ function WorkspacePageContent() {
     totalPages: workspaceTotalPages,
     countsExact,
     countsPending,
+    countsUnavailable,
     emptyReason,
     resolvedScope,
     listLoading,
@@ -6014,7 +6015,10 @@ function WorkspacePageContent() {
                 ) : null}
                 {!countsExact && allVisibleSelected ? (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
-                    All {selectableVisibleItemIds.length} rows on this page are selected. Counting the full filtered total...
+                    All {selectableVisibleItemIds.length} rows on this page are selected.{' '}
+                    {countsPending
+                      ? 'Counting the full filtered total...'
+                      : 'Exact total is unavailable; list selection is limited to visible rows for now.'}
                   </div>
                 ) : null}
                 {allWorkspaceSelected ? (
@@ -6194,7 +6198,13 @@ function WorkspacePageContent() {
                       counting total<span className="ml-1 text-blue-600">...</span>
                     </>
                   ) : (
-                    <span title="Exact total count is temporarily unavailable; the current page is still usable.">
+                    <span
+                      title={
+                        countsUnavailable
+                          ? 'Exact total count is temporarily unavailable; the current page is still usable.'
+                          : 'Exact total count is not available for this page yet; the current page is still usable.'
+                      }
+                    >
                       total unavailable
                     </span>
                   )}

@@ -6,9 +6,57 @@ import {
   type WorkspaceAiScoreFilter,
   type WorkspaceContentFilter,
 } from '@/services/workspace.service';
-import { formatErrorResponse } from '@/lib/errors';
+import { DatabaseError, formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
+
+const WORKSPACE_COUNT_DEDUPE_TTL_MS = 5000;
+
+type WorkspaceCountsPayload = Awaited<ReturnType<typeof countWorkspaceStrings>>;
+
+const countRequestCache = new Map<string, {
+  expiresAt: number;
+  promise: Promise<WorkspaceCountsPayload>;
+}>();
+
+function compactCountCache(now = Date.now()) {
+  for (const [key, entry] of countRequestCache) {
+    if (entry.expiresAt <= now) {
+      countRequestCache.delete(key);
+    }
+  }
+}
+
+function getWorkspaceCountsWithDedupe(key: string, load: () => Promise<WorkspaceCountsPayload>) {
+  const now = Date.now();
+  compactCountCache(now);
+  const cached = countRequestCache.get(key);
+  if (cached && cached.expiresAt > now) {
+    return cached.promise;
+  }
+  const promise = load().finally(() => {
+    windowlessSetTimeout(() => countRequestCache.delete(key), WORKSPACE_COUNT_DEDUPE_TTL_MS);
+  });
+  countRequestCache.set(key, {
+    expiresAt: now + WORKSPACE_COUNT_DEDUPE_TTL_MS,
+    promise,
+  });
+  return promise;
+}
+
+function windowlessSetTimeout(callback: () => void, ms: number) {
+  const timeout = setTimeout(callback, ms);
+  if (typeof timeout === 'object' && 'unref' in timeout && typeof timeout.unref === 'function') {
+    timeout.unref();
+  }
+}
+
+function isTransientWorkspaceCountError(error: unknown): boolean {
+  if (!(error instanceof DatabaseError)) return false;
+  const original = error.originalError instanceof Error ? error.originalError : null;
+  const text = `${error.message}\n${original?.message ?? ''}`;
+  return /shared memory|dynamic shared area|No space left on device|timeout|canceling statement|could not serialize|deadlock/i.test(text);
+}
 
 const WORKSPACE_STATUS_FILTERS = [
   'pending',
@@ -85,8 +133,22 @@ export async function GET(request: NextRequest) {
     };
 
     if (parsed.countsOnly !== undefined) {
-      const counts = await countWorkspaceStrings(queryInput);
-      return NextResponse.json({ success: true, ...counts, countsOnly: true });
+      try {
+        const counts = await getWorkspaceCountsWithDedupe(request.nextUrl.searchParams.toString(), () =>
+          countWorkspaceStrings(queryInput)
+        );
+        return NextResponse.json({ success: true, ...counts, countsOnly: true });
+      } catch (error) {
+        if (isTransientWorkspaceCountError(error)) {
+          return NextResponse.json({
+            success: true,
+            countsOnly: true,
+            countsUnavailable: true,
+            countsUnavailableReason: 'Workspace exact counts are temporarily unavailable; the visible list remains usable.',
+          });
+        }
+        throw error;
+      }
     }
 
     const result = await listWorkspaceStrings({

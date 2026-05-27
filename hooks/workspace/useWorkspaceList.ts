@@ -73,6 +73,11 @@ type WorkspaceListResponse = {
   error?: { message?: string };
 };
 
+type LoadedWorkspaceListResponse = WorkspaceListResponse & {
+  data: WorkspaceListItemHook[];
+  resolvedScope: ResolvedWorkspaceScope;
+};
+
 type WorkspaceCountsResponse = {
   success: boolean;
   total?: number;
@@ -83,6 +88,8 @@ type WorkspaceCountsResponse = {
   emptyReason?: WorkspaceEmptyReason;
   resolvedScope?: ResolvedWorkspaceScope;
   countsOnly?: boolean;
+  countsUnavailable?: boolean;
+  countsUnavailableReason?: string;
   error?: { message?: string };
 };
 
@@ -104,6 +111,8 @@ export type WorkspaceListState =
   | { kind: 'error'; message: string };
 
 const WORKSPACE_LIST_TIMEOUT_MS = 15000;
+const WORKSPACE_LIST_MAX_RETRIES = 2;
+const WORKSPACE_LIST_RETRY_DELAY_MS = 500;
 const WORKSPACE_COUNTS_TIMEOUT_MS = 30000;
 const WORKSPACE_COUNTS_MAX_RETRIES = 2;
 const WORKSPACE_COUNTS_RETRY_DELAY_MS = 350;
@@ -122,7 +131,13 @@ function createWorkspaceCountAbortError(): Error {
   return error;
 }
 
-function isTransientWorkspaceCountStatus(status: number): boolean {
+function createWorkspaceListAbortError(): Error {
+  const error = new Error('Workspace list request was cancelled.');
+  error.name = 'AbortError';
+  return error;
+}
+
+function isTransientWorkspaceRequestStatus(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
@@ -130,13 +145,86 @@ function isRetryableWorkspaceCountError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   if (error.name === 'AbortError') return true;
   const status = (error as Error & { status?: number }).status;
-  return typeof status === 'number' && isTransientWorkspaceCountStatus(status);
+  return typeof status === 'number' && isTransientWorkspaceRequestStatus(status);
 }
 
 function waitForWorkspaceCountRetry(ms: number): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(resolve, ms);
   });
+}
+
+function isRetryableWorkspaceListError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === 'AbortError') return true;
+  const status = (error as Error & { status?: number }).status;
+  return typeof status === 'number' && isTransientWorkspaceRequestStatus(status);
+}
+
+function waitForWorkspaceListRetry(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+async function fetchWorkspaceListWithRetry(input: {
+  url: string;
+  parentSignal: AbortSignal;
+  isCurrent: () => boolean;
+  markTimedOut: () => void;
+}): Promise<LoadedWorkspaceListResponse> {
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt <= WORKSPACE_LIST_MAX_RETRIES; attempt += 1) {
+    if (input.parentSignal.aborted || !input.isCurrent()) {
+      throw createWorkspaceListAbortError();
+    }
+
+    const attemptController = new AbortController();
+    const abortAttempt = () => attemptController.abort();
+    input.parentSignal.addEventListener('abort', abortAttempt, { once: true });
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      input.markTimedOut();
+      attemptController.abort();
+    }, WORKSPACE_LIST_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(input.url, {
+        cache: 'no-store',
+        signal: attemptController.signal,
+      });
+      const payload = (await response.json()) as WorkspaceListResponse;
+
+      if (!response.ok || !payload.success || !payload.data || !payload.resolvedScope) {
+        const error = new Error(payload.error?.message || 'Failed to load workspace strings.') as Error & {
+          status?: number;
+        };
+        error.status = response.status;
+        throw error;
+      }
+
+      return payload as LoadedWorkspaceListResponse;
+    } catch (error) {
+      if (input.parentSignal.aborted || !input.isCurrent()) {
+        throw createWorkspaceListAbortError();
+      }
+
+      lastError = timedOut ? new Error('Workspace strings request timed out.') : error;
+      if (attempt < WORKSPACE_LIST_MAX_RETRIES && isRetryableWorkspaceListError(error)) {
+        await waitForWorkspaceListRetry(WORKSPACE_LIST_RETRY_DELAY_MS * (attempt + 1));
+        continue;
+      }
+
+      throw lastError;
+    } finally {
+      window.clearTimeout(timeout);
+      input.parentSignal.removeEventListener('abort', abortAttempt);
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Failed to load workspace strings.');
 }
 
 async function fetchWorkspaceCountsWithRetry(input: {
@@ -241,6 +329,7 @@ export function useWorkspaceList(input: {
   const [listState, setListState] = useState<WorkspaceListState>({ kind: 'idle' });
   const [countsExact, setCountsExact] = useState(true);
   const [countsPending, setCountsPending] = useState(false);
+  const [countsUnavailable, setCountsUnavailable] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [optimisticProcessingIds, setOptimisticProcessingIds] = useState<string[]>([]);
   const requestAbortRef = useRef<AbortController | null>(null);
@@ -306,6 +395,7 @@ export function useWorkspaceList(input: {
           setHasMore(false);
           setCountsExact(true);
           setCountsPending(false);
+          setCountsUnavailable(false);
           setEmptyReason('none');
           setResolvedScope(null);
           setListState({ kind: 'idle' });
@@ -328,10 +418,6 @@ export function useWorkspaceList(input: {
       const controller = new AbortController();
       requestAbortRef.current = controller;
       let timedOut = false;
-      const timeout = window.setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, WORKSPACE_LIST_TIMEOUT_MS);
 
       if ((reason === 'refresh' || reason === 'scope') && (itemsRef.current.length > 0 || emptyReasonRef.current !== 'none')) {
         setListState({ kind: 'refetching' });
@@ -376,18 +462,17 @@ export function useWorkspaceList(input: {
           params.set('deferCounts', '1');
         }
 
-        const response = await fetch(`/api/workspace/strings?${params.toString()}`, {
-          cache: 'no-store',
-          signal: controller.signal,
+        const payload = await fetchWorkspaceListWithRetry({
+          url: `/api/workspace/strings?${params.toString()}`,
+          parentSignal: controller.signal,
+          isCurrent: () => requestSequenceRef.current === requestId,
+          markTimedOut: () => {
+            timedOut = true;
+          },
         });
-        const payload = (await response.json()) as WorkspaceListResponse;
 
         if (requestSequenceRef.current !== requestId) {
           return;
-        }
-
-        if (!response.ok || !payload.success || !payload.data || !payload.resolvedScope) {
-          throw new Error(payload.error?.message || 'Failed to load workspace strings.');
         }
 
         const nextItems = payload.data;
@@ -418,6 +503,7 @@ export function useWorkspaceList(input: {
           setTotalPages(displayTotalPages);
           setCountsExact(hasExactCounts);
           setCountsPending(Boolean(input.deferCounts) && !hasExactCounts);
+          setCountsUnavailable(false);
           setResolvedScope(exactCounts?.resolvedScope ?? payload.resolvedScope ?? null);
           setNextCursor(payload.nextCursor ?? null);
           setHasMore(page < displayTotalPages);
@@ -457,6 +543,18 @@ export function useWorkspaceList(input: {
                 return;
               }
 
+              if (countPayload.countsUnavailable) {
+                startTransition(() => {
+                  if (!isCurrentCountRequest()) {
+                    return;
+                  }
+                  setCountsExact(false);
+                  setCountsPending(false);
+                  setCountsUnavailable(true);
+                });
+                return;
+              }
+
               const exactFilteredTotal = countPayload.filteredTotal ?? countPayload.total;
               const exactScopeTotal = countPayload.scopeTotal ?? exactFilteredTotal;
               const exactTotalPages =
@@ -489,6 +587,7 @@ export function useWorkspaceList(input: {
                 }
                 setCountsExact(true);
                 setCountsPending(false);
+                setCountsUnavailable(false);
                 if (countPayload.emptyReason) {
                   setEmptyReason(countPayload.emptyReason);
                 }
@@ -499,7 +598,11 @@ export function useWorkspaceList(input: {
             })
             .catch((error) => {
               if (error instanceof Error && error.name === 'AbortError') return;
-              setCountsPending(false);
+              startTransition(() => {
+                setCountsExact(false);
+                setCountsPending(false);
+                setCountsUnavailable(true);
+              });
               console.warn('Workspace count request failed; keeping deferred totals.', error);
             })
             .finally(() => {
@@ -530,7 +633,6 @@ export function useWorkspaceList(input: {
               : 'Failed to load workspace strings.';
         setListState(itemsRef.current.length > 0 ? { kind: 'ready' } : { kind: 'error', message });
       } finally {
-        window.clearTimeout(timeout);
         if (requestAbortRef.current === controller) {
           requestAbortRef.current = null;
         }
@@ -694,6 +796,7 @@ export function useWorkspaceList(input: {
     totalPages,
     countsExact,
     countsPending,
+    countsUnavailable,
     emptyReason,
     resolvedScope,
     nextCursor,

@@ -508,6 +508,42 @@ async function pollWindow(args: RunArgs, state: RunState): Promise<void> {
   }
 }
 
+async function reconcileInterruptedInFlightWindow(state: RunState): Promise<boolean> {
+  if (state.inFlightIds.length === 0) return false;
+
+  const targetIds = new Set(state.inFlightIds);
+  const jobs = await listWindowJobs(state.inFlightIds, state.inFlightRunCircuitKey);
+  const nonTerminalJobs = jobs.filter((job) => !TERMINAL_STATUSES.has(job.status as OpsJobStatus));
+  if (nonTerminalJobs.length > 0) {
+    return false;
+  }
+
+  const failedIds = new Set<number>();
+  const terminalIds = new Set<number>();
+  for (const job of jobs) {
+    if (!TERMINAL_STATUSES.has(job.status as OpsJobStatus)) continue;
+    for (const id of job.translationIds ?? []) {
+      if (!targetIds.has(id)) continue;
+      terminalIds.add(id);
+      if (job.status === 'failed') failedIds.add(id);
+    }
+  }
+
+  const completed = [...targetIds].filter((id) => !failedIds.has(id));
+  const failed = [...failedIds];
+  state.completedIds = [...new Set([...state.completedIds, ...completed])];
+  state.failedIds = [...new Set([...state.failedIds, ...failed])];
+  state.inFlightIds = [];
+  state.inFlightRunCircuitKey = null;
+  await saveState(state);
+  const missingTerminalCount = [...targetIds].filter((id) => !terminalIds.has(id)).length;
+  console.log(
+    `[stale-score-run] finalized stale in-flight rows after interrupted run; ` +
+      `completed=${completed.length} failed=${failed.length} missingTerminalJobs=${missingTerminalCount}`
+  );
+  return true;
+}
+
 function countRecord(values: string[]): Record<string, number> {
   return values.reduce<Record<string, number>>((acc, value) => {
     acc[value] = (acc[value] ?? 0) + 1;
@@ -662,6 +698,10 @@ async function main() {
   const freshness = await buildFreshnessContext();
   const state = args.resume ? await loadState(args.resume) : await createState(args, freshness);
   await saveState(state);
+
+  if (state.inFlightIds.length > 0) {
+    await reconcileInterruptedInFlightWindow(state);
+  }
 
   if (state.inFlightIds.length > 0 && args.poll) {
     await pollWindow(args, state);

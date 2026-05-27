@@ -732,6 +732,26 @@ function buildVanillaTargetJoinForSource(scope: ResolvedWorkspaceScope) {
   );
 }
 
+function vanillaCountNeedsTargetJoin(options: WorkspaceListOptions): boolean {
+  return Boolean(
+    options.status ||
+      (options.sourceState && options.sourceState.startsWith('target_')) ||
+      (options.aiScore && options.aiScore !== 'all') ||
+      (options.content && options.content !== 'all') ||
+      options.search?.trim()
+  );
+}
+
+function vanillaCountHasVisibleFilter(options: WorkspaceListOptions): boolean {
+  return Boolean(
+    options.status ||
+      options.sourceState ||
+      (options.aiScore && options.aiScore !== 'all') ||
+      (options.content && options.content !== 'all') ||
+      options.search?.trim()
+  );
+}
+
 type WorkspaceSourceCursor = {
   pack: string;
   instanceId: string;
@@ -1560,16 +1580,80 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
   const pageSize = getPageSize(options.limit ?? options.pageSize);
 
   try {
-    const resolvedScope = await resolveWorkspaceAssignment({
-      projectId: options.projectId,
-      fileId: options.fileId,
-    });
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`set local max_parallel_workers_per_gather = 0`);
 
-    if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
-      const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
-      const visibleWhere = buildVanillaSourceWhereClause({
+      const resolvedScope = await resolveWorkspaceAssignment({
+        projectId: options.projectId,
+        fileId: options.fileId,
+      });
+
+      if (resolvedScope.workspaceKind === 'vanilla' && resolvedScope.sourceScopeKind === 'pack') {
+        const baseSourceWhere = buildVanillaSourceWhereClause({ resolvedScope, packs: options.packs });
+        const visibleWhere = buildVanillaSourceWhereClause({
+          resolvedScope,
+          packs: options.packs,
+          status: options.status,
+          sourceState: options.sourceState,
+          aiScore: options.aiScore,
+          content: options.content,
+          search: options.search,
+        });
+        const useTargetJoin = vanillaCountNeedsTargetJoin(options);
+        const hasVisibleFilter = vanillaCountHasVisibleFilter(options);
+        const sourceCountQuery = (whereClause: SQL | undefined) =>
+          tx
+            .select({ total: count() })
+            .from(lot51StringSources)
+            .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+            .where(whereClause);
+        const targetCountQuery = (whereClause: SQL | undefined) =>
+          tx
+            .select({ total: count() })
+            .from(lot51StringSources)
+            .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+            .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+            .where(whereClause);
+
+        const scopeCountRows = useTargetJoin ? await targetCountQuery(baseSourceWhere) : await sourceCountQuery(baseSourceWhere);
+        const filteredCountRows = hasVisibleFilter
+          ? useTargetJoin
+            ? await targetCountQuery(visibleWhere)
+            : await sourceCountQuery(visibleWhere)
+          : scopeCountRows;
+
+        const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
+        const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
+        const total = filteredTotal;
+        const hasFilters =
+          Boolean(options.status) ||
+          Boolean(options.sourceState) ||
+          Boolean(options.aiScore && options.aiScore !== 'all') ||
+          Boolean(options.content && options.content !== 'all') ||
+          Boolean(options.search?.trim());
+        const emptyReason: WorkspaceEmptyReason =
+          filteredTotal > 0
+            ? 'none'
+            : scopeTotal > 0
+              ? 'filtered'
+              : hasFilters
+                ? 'filtered'
+                : 'truly_empty';
+
+        return {
+          resolvedScope,
+          total,
+          scopeTotal,
+          filteredTotal,
+          emptyReason,
+          totalPages: Math.max(1, Math.ceil(total / pageSize)),
+          pageSize,
+        };
+      }
+
+      const baseScopeWhere = buildWorkspaceScopeWhere(resolvedScope);
+      const visibleWhere = buildWorkspaceWhereClause({
         resolvedScope,
-        packs: options.packs,
         status: options.status,
         sourceState: options.sourceState,
         aiScore: options.aiScore,
@@ -1577,30 +1661,33 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
         search: options.search,
       });
 
-      const [scopeCountRows, filteredCountRows] = await Promise.all([
-        db
-          .select({ total: count() })
-          .from(lot51StringSources)
-          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
-          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
-          .where(baseSourceWhere),
-        db
-          .select({ total: count() })
-          .from(lot51StringSources)
-          .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
-          .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
-          .where(visibleWhere),
-      ]);
-
-      const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
-      const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
-      const total = filteredTotal;
+      const scopeCountRows = await tx.select({ total: count() }).from(translations).where(baseScopeWhere);
       const hasFilters =
         Boolean(options.status) ||
         Boolean(options.sourceState) ||
         Boolean(options.aiScore && options.aiScore !== 'all') ||
         Boolean(options.content && options.content !== 'all') ||
         Boolean(options.search?.trim());
+      const filteredCountRows = hasFilters
+        ? await tx
+            .select({ total: count() })
+            .from(translations)
+            .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+            .leftJoin(
+              projectSourceStrings,
+              and(
+                eq(projectSourceStrings.fileId, translations.fileId),
+                eq(projectSourceStrings.instanceId, translations.instanceId),
+                eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+                eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+              )
+            )
+            .where(visibleWhere)
+        : scopeCountRows;
+
+      const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
+      const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
+      const total = filteredTotal;
       const emptyReason: WorkspaceEmptyReason =
         filteredTotal > 0
           ? 'none'
@@ -1608,7 +1695,9 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
             ? 'filtered'
             : hasFilters
               ? 'filtered'
-              : 'truly_empty';
+              : resolvedScope.workspaceKind === 'vanilla'
+                ? 'unsynced'
+                : 'truly_empty';
 
       return {
         resolvedScope,
@@ -1619,65 +1708,7 @@ export async function countWorkspaceStrings(options: WorkspaceListOptions = {}):
         totalPages: Math.max(1, Math.ceil(total / pageSize)),
         pageSize,
       };
-    }
-
-    const baseScopeWhere = buildWorkspaceScopeWhere(resolvedScope);
-    const visibleWhere = buildWorkspaceWhereClause({
-      resolvedScope,
-      status: options.status,
-      sourceState: options.sourceState,
-      aiScore: options.aiScore,
-      content: options.content,
-      search: options.search,
     });
-
-    const [scopeCountRows, filteredCountRows] = await Promise.all([
-      db.select({ total: count() }).from(translations).where(baseScopeWhere),
-      db
-        .select({ total: count() })
-        .from(translations)
-        .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
-        .leftJoin(
-          projectSourceStrings,
-          and(
-            eq(projectSourceStrings.fileId, translations.fileId),
-            eq(projectSourceStrings.instanceId, translations.instanceId),
-            eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
-            eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
-          )
-        )
-        .where(visibleWhere),
-    ]);
-
-    const scopeTotal = Number(scopeCountRows[0]?.total ?? 0);
-    const filteredTotal = Number(filteredCountRows[0]?.total ?? 0);
-    const total = filteredTotal;
-    const hasFilters =
-      Boolean(options.status) ||
-      Boolean(options.sourceState) ||
-      Boolean(options.aiScore && options.aiScore !== 'all') ||
-      Boolean(options.content && options.content !== 'all') ||
-      Boolean(options.search?.trim());
-    const emptyReason: WorkspaceEmptyReason =
-      filteredTotal > 0
-        ? 'none'
-        : scopeTotal > 0
-          ? 'filtered'
-          : hasFilters
-            ? 'filtered'
-            : resolvedScope.workspaceKind === 'vanilla'
-              ? 'unsynced'
-              : 'truly_empty';
-
-    return {
-      resolvedScope,
-      total,
-      scopeTotal,
-      filteredTotal,
-      emptyReason,
-      totalPages: Math.max(1, Math.ceil(total / pageSize)),
-      pageSize,
-    };
   } catch (error) {
     throw new DatabaseError('Failed to count workspace strings', error);
   }

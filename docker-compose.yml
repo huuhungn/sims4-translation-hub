@@ -19,6 +19,7 @@ services:
     image: pgvector/pgvector:pg16
     container_name: sims4-db
     restart: unless-stopped
+    shm_size: "512mb"
     ports:
       - "5433:5432"
     environment:

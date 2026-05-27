@@ -1482,6 +1482,15 @@ export default function PromptsPage() {
     sanitizerSummary?.currentVersion ??
     ragHealth?.dictionaryIndex?.embeddingInputVersion ??
     'dictionary-embedding-text-hygiene-v5';
+  const dictionaryVectorLocales = dictionaryIndex?.isAllLocaleVectorIndex
+    ? ['all dictionary locales']
+    : dictionaryIndex?.vectorLocales?.length
+      ? dictionaryIndex.vectorLocales
+      : ['English'];
+  const dictionaryVectorLocaleLabel = dictionaryVectorLocales.join(', ');
+  const dictionaryReferenceOnlyLocaleRows = dictionaryIndex
+    ? Math.max(0, (dictionaryIndex.totalDictionaryRows ?? dictionaryIndex.dictionaryRows) - dictionaryIndex.dictionaryRows)
+    : 0;
   const dictionaryResetAvailability =
     dictionaryIndex?.resetAvailability ??
     dictionaryOperations?.resetAvailability ??
@@ -2238,7 +2247,7 @@ export default function PromptsPage() {
                 </div>
                 {dictionaryIndex && (
                   <div className="mt-1 text-xs font-medium text-muted-foreground">
-                    {dictionaryIndex.coveragePercent.toFixed(2)}% current vector coverage | {dictionaryIndex.embeddingModel} | {currentSanitizerVersion} | Vector locales: {(dictionaryIndex.vectorLocales ?? ['English']).join(', ')}
+                    {dictionaryIndex.coveragePercent.toFixed(2)}% current vector coverage | {dictionaryIndex.embeddingModel} | {currentSanitizerVersion} | Vector locales: {dictionaryVectorLocaleLabel}
                   </div>
                 )}
                 <p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">
@@ -2985,10 +2994,21 @@ export default function PromptsPage() {
               </div>
             </div>
           ) : null}
+          {dictionaryIndex ? (
+            <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-semibold leading-5 text-sky-900">
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-sky-700">Dictionary Locale Strategy</div>
+              <div className="mt-2">
+                Vector index scope: <span className="font-mono font-black">{dictionaryVectorLocaleLabel}</span>. Other dictionary locales stay available as same-instance cross-locale references only.
+              </div>
+              <div className="mt-1">
+                Reference-only locale rows: <span className="font-mono font-black">{dictionaryReferenceOnlyLocaleRows.toLocaleString()}</span>. These rows can clarify tone, Simlish, or official localization intent, but cannot raise auto-approve trust without approved Vietnamese memory.
+              </div>
+            </div>
+          ) : null}
           {dictionaryIndex?.byLocale?.length || dictionaryIndex?.byPack?.length ? (
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <div className="rounded-2xl border border-border bg-muted/50 p-4">
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Coverage by Locale</div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Vector Coverage by Locale</div>
                 <div className="mt-3 space-y-2">
                   {(dictionaryIndex.byLocale ?? []).slice(0, 8).map((row) => (
                     <CoverageRow key={row.key} row={row} />

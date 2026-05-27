@@ -287,6 +287,11 @@ async function main() {
   assert.match(promptPageSource, /Next step: run or resume dictionary reindex/);
   assert.match(promptPageSource, /No active reindex job was detected/);
   assert.match(promptPageSource, /staleQueuedRunRecord/);
+  assert.match(promptPageSource, /Dictionary Locale Strategy/);
+  assert.match(promptPageSource, /Vector index scope/);
+  assert.match(promptPageSource, /same-instance cross-locale references only/);
+  assert.match(promptPageSource, /cannot raise auto-approve trust without approved Vietnamese memory/);
+  assert.match(promptPageSource, /Vector Coverage by Locale/);
   assert.match(promptPageSource, /function DictionaryMissingSampleDrilldown/);
   assert.match(promptPageSource, /Sample rows/);
   assert.match(promptPageSource, /Quarantined failures/);

@@ -329,8 +329,10 @@ function hasMissingOrWeakCandidate(row: RunRow, freshness: FreshnessContext): bo
 
 function hasScoreCleanupNeed(row: RunRow, freshness: FreshnessContext): boolean {
   if (row.candidateScores.length === 0) return true;
-  return !row.candidateScores.some((score) => scoreIsFresh(score, freshness)) ||
-    row.candidateScores.some((score) => isNotScored(score) || Boolean(score.llmFallbackReason || score.qualityFallbackReason));
+  const freshScoredCandidates = row.candidateScores.filter((score) => scoreIsFresh(score, freshness));
+  if (freshScoredCandidates.length > 0) return false;
+  return row.candidateScores.some((score) => isNotScored(score) || Boolean(score.llmFallbackReason || score.qualityFallbackReason)) ||
+    row.candidateScores.every((score) => !scoreIsFresh(score, freshness));
 }
 
 function shouldTranslateRow(row: RunRow, bucket: SelectionBucket, freshness: FreshnessContext): boolean {

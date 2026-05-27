@@ -476,6 +476,8 @@ assert.match(fullGameAutomationRunSource, /state\.inFlightWindow/);
 assert.match(fullGameAutomationRunSource, /runCircuitKey/);
 assert.match(fullGameAutomationRunSource, /selectedRows/);
 assert.match(fullGameAutomationRunSource, /nextIndex/);
+assert.match(fullGameAutomationRunSource, /freshScoredCandidates/);
+assert.match(fullGameAutomationRunSource, /freshScoredCandidates\.length > 0\) return false/);
 assert.match(fullGameAutomationRunSource, /includeApprovedWarnings/);
 assert.match(fullGameAutomationRunSource, /deepReviewLimit/);
 assert.match(fullGameAutomationRunSource, /buildApprovedWarningReviewReport/);

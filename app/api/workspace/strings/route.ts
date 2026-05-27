@@ -11,37 +11,74 @@ import { DatabaseError, formatErrorResponse } from '@/lib/errors';
 export const dynamic = 'force-dynamic';
 
 const WORKSPACE_COUNT_DEDUPE_TTL_MS = 5000;
+const WORKSPACE_LIST_DEDUPE_TTL_MS = 2000;
 
 type WorkspaceCountsPayload = Awaited<ReturnType<typeof countWorkspaceStrings>>;
+type WorkspaceListPayload = Awaited<ReturnType<typeof listWorkspaceStrings>>;
 
-const countRequestCache = new Map<string, {
+type WorkspaceRequestCacheEntry<T> = {
   expiresAt: number;
-  promise: Promise<WorkspaceCountsPayload>;
-}>();
+  promise: Promise<T>;
+};
 
-function compactCountCache(now = Date.now()) {
-  for (const [key, entry] of countRequestCache) {
+const countRequestCache = new Map<string, WorkspaceRequestCacheEntry<WorkspaceCountsPayload>>();
+const listRequestCache = new Map<string, WorkspaceRequestCacheEntry<WorkspaceListPayload>>();
+
+function compactRequestCache<T>(cache: Map<string, WorkspaceRequestCacheEntry<T>>, now = Date.now()) {
+  for (const [key, entry] of cache) {
     if (entry.expiresAt <= now) {
-      countRequestCache.delete(key);
+      cache.delete(key);
     }
   }
 }
 
-function getWorkspaceCountsWithDedupe(key: string, load: () => Promise<WorkspaceCountsPayload>) {
+function getWorkspaceRequestWithDedupe<T>(
+  cache: Map<string, WorkspaceRequestCacheEntry<T>>,
+  key: string,
+  ttlMs: number,
+  load: () => Promise<T>
+) {
   const now = Date.now();
-  compactCountCache(now);
-  const cached = countRequestCache.get(key);
+  compactRequestCache(cache, now);
+  const cached = cache.get(key);
   if (cached && cached.expiresAt > now) {
     return cached.promise;
   }
-  const promise = load().finally(() => {
-    windowlessSetTimeout(() => countRequestCache.delete(key), WORKSPACE_COUNT_DEDUPE_TTL_MS);
-  });
-  countRequestCache.set(key, {
-    expiresAt: now + WORKSPACE_COUNT_DEDUPE_TTL_MS,
+
+  const promise = load();
+  cache.set(key, {
+    expiresAt: Number.POSITIVE_INFINITY,
     promise,
   });
+
+  promise.then(
+    () => {
+      const current = cache.get(key);
+      if (current?.promise !== promise) return;
+      current.expiresAt = Date.now() + ttlMs;
+      windowlessSetTimeout(() => {
+        const latest = cache.get(key);
+        if (latest?.promise === promise && latest.expiresAt <= Date.now()) {
+          cache.delete(key);
+        }
+      }, ttlMs);
+    },
+    () => {
+      if (cache.get(key)?.promise === promise) {
+        cache.delete(key);
+      }
+    }
+  );
+
   return promise;
+}
+
+function getWorkspaceCountsWithDedupe(key: string, load: () => Promise<WorkspaceCountsPayload>) {
+  return getWorkspaceRequestWithDedupe(countRequestCache, key, WORKSPACE_COUNT_DEDUPE_TTL_MS, load);
+}
+
+function getWorkspaceListWithDedupe(key: string, load: () => Promise<WorkspaceListPayload>) {
+  return getWorkspaceRequestWithDedupe(listRequestCache, key, WORKSPACE_LIST_DEDUPE_TTL_MS, load);
 }
 
 function windowlessSetTimeout(callback: () => void, ms: number) {
@@ -151,12 +188,16 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const result = await listWorkspaceStrings({
-      ...queryInput,
-      cursor: parsed.cursor,
-      page: parsed.page,
-      deferCounts: parsed.deferCounts !== undefined,
-    });
+    const result = await getWorkspaceListWithDedupe(
+      `${queryInput.editorId}|${request.nextUrl.searchParams.toString()}`,
+      () =>
+        listWorkspaceStrings({
+          ...queryInput,
+          cursor: parsed.cursor,
+          page: parsed.page,
+          deferCounts: parsed.deferCounts !== undefined,
+        })
+    );
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     const formatted = formatErrorResponse(error);

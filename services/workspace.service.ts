@@ -582,8 +582,7 @@ function buildWorkspaceTranslationSearchWhere(search: string): SQL | undefined {
     ilike(translations.englishText, wildcard),
     ilike(translations.vietnameseText, wildcard),
     ilike(translations.aiSuggestion, wildcard),
-    sql`${translations.candidates}::text ilike ${wildcard}`,
-    sql`${translations.candidateScores}::text ilike ${wildcard}`
+    sql`${translations.candidates}::text ilike ${wildcard}`
   );
 }
 
@@ -606,7 +605,6 @@ function buildWorkspaceApprovedSearchWhere(search: string): SQL | undefined {
     ilike(translations.vietnameseText, wildcard),
     ilike(translations.aiSuggestion, wildcard),
     sql`${translations.candidates}::text ilike ${wildcard}`,
-    sql`${translations.candidateScores}::text ilike ${wildcard}`,
     ilike(lot51StringSources.value, wildcard)
   );
 }
@@ -630,8 +628,7 @@ function buildVanillaSourceSearchWhere(search: string): SQL | undefined {
     ilike(translations.englishText, wildcard),
     ilike(translations.vietnameseText, wildcard),
     ilike(translations.aiSuggestion, wildcard),
-    sql`${translations.candidates}::text ilike ${wildcard}`,
-    sql`${translations.candidateScores}::text ilike ${wildcard}`
+    sql`${translations.candidates}::text ilike ${wildcard}`
   );
 }
 

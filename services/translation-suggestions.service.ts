@@ -602,6 +602,21 @@ function parseWorkspaceOptionKey(optionKey: string): { kind: WorkspaceOptionKind
   };
 }
 
+function parseCandidateScoreId(scoreId: string): { kind: WorkspaceOptionKind; rawId: number } | null {
+  const normalized = scoreId.trim();
+  const prefixed = /^(SUG|HIST)-(\d+)$/i.exec(normalized);
+  if (prefixed) {
+    const rawId = Number(prefixed[2]);
+    if (!Number.isInteger(rawId) || rawId <= 0) return null;
+    return { kind: prefixed[1].toUpperCase() === 'HIST' ? 'history' : 'suggestion', rawId };
+  }
+
+  const [kind, rawIdText] = normalized.split(':');
+  const rawId = Number(rawIdText);
+  if ((kind !== 'suggestion' && kind !== 'history') || !Number.isInteger(rawId) || rawId <= 0) return null;
+  return { kind, rawId };
+}
+
 function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
   option: TOption,
   scoring: {
@@ -2831,18 +2846,16 @@ export async function bulkApproveHighestScoredTranslations(
     const bestCandidate = scores.find((c) => c.rank === 1);
     if (!bestCandidate || bestCandidate.autoApproveEligible !== true) continue;
 
-    const parts = bestCandidate.id.split(':');
+    const optionRef = parseCandidateScoreId(bestCandidate.id);
+    if (!optionRef) continue;
 
     try {
       let result;
-      if (parts[0] === 'suggestion') {
-        const suggestionId = parseInt(parts[1], 10);
-        if (!isNaN(suggestionId)) {
-          result = await approveTranslationSuggestion({ suggestionId, approvedBy });
-          approvedCount++;
-          approvedIds.push(id);
-        }
-      } else if (parts[0] === 'history') {
+      if (optionRef.kind === 'suggestion') {
+        result = await approveTranslationSuggestion({ suggestionId: optionRef.rawId, approvedBy });
+        approvedCount++;
+        approvedIds.push(id);
+      } else if (optionRef.kind === 'history') {
         const options = await listWorkspaceOptions(id);
         const historyOpt = options.find((o) => getOptionScoreId(o) === bestCandidate.id);
         if (historyOpt) {

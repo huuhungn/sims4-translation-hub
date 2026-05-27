@@ -836,10 +836,19 @@ function hasOperationalTimeoutEvidence(suggestion: WorkspaceSuggestion, splitWar
   ];
   return Boolean(suggestion.llmFallbackReason || suggestion.qualityFallbackReason) ||
     warnings.some((warning) =>
-      warning === 'llm_rerank_fallback' ||
       warning.startsWith('source_timeout:') ||
       warning.startsWith('source_failed:')
     );
+}
+
+function hasOperationalWarningEvidence(suggestion: WorkspaceSuggestion, splitWarnings: { operationalWarnings: string[] }): boolean {
+  const warnings = [
+    ...splitWarnings.operationalWarnings,
+    ...(suggestion.evidenceWarnings ?? []),
+    ...(suggestion.operationalWarnings ?? []),
+  ];
+  return hasOperationalTimeoutEvidence(suggestion, splitWarnings) ||
+    warnings.some((warning) => warning === 'llm_rerank_fallback' || warning.startsWith('source_circuit_open:'));
 }
 
 function shouldOfferDeepEvaluate(
@@ -849,7 +858,7 @@ function shouldOfferDeepEvaluate(
   if (shouldFixCandidateBeforeDeepEvaluate(suggestion)) return false;
   return (
     isSuggestionNotScored(suggestion) ||
-    hasOperationalTimeoutEvidence(suggestion, splitWarnings) ||
+    hasOperationalWarningEvidence(suggestion, splitWarnings) ||
     (suggestion.groundingWarnings ?? []).length > 0 ||
     (suggestion.riskFlags ?? []).includes('grounding_hallucination') ||
     /manual review|degraded|context|rag/i.test(suggestion.autoApproveBlockedReason ?? '')
@@ -863,6 +872,7 @@ function getSuggestionReviewStateLabel(
   if (isSuggestionNotScored(suggestion)) return 'Not scored';
   if (shouldFixCandidateBeforeDeepEvaluate(suggestion)) return 'Fix candidate first';
   if (hasOperationalTimeoutEvidence(suggestion, splitWarnings)) return 'Operational timeout';
+  if (hasOperationalWarningEvidence(suggestion, splitWarnings)) return 'Operational warning';
   if (shouldOfferDeepEvaluate(suggestion, splitWarnings)) return 'Deep Evaluate available';
   if (hasBlockingEvaluationRisk(suggestion)) return 'Hard blocker';
   return null;
@@ -870,7 +880,7 @@ function getSuggestionReviewStateLabel(
 
 function getSuggestionReviewStateBadgeClass(label: string): string {
   if (label === 'Deep Evaluate available') return 'border-blue-400/35 bg-blue-500/12 text-blue-700';
-  if (label === 'Operational timeout' || label === 'Not scored') return 'border-amber-400/35 bg-amber-500/12 text-amber-800';
+  if (label === 'Operational timeout' || label === 'Operational warning' || label === 'Not scored') return 'border-amber-400/35 bg-amber-500/12 text-amber-800';
   return 'border-rose-400/35 bg-rose-500/12 text-rose-700';
 }
 

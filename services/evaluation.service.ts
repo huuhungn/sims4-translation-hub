@@ -690,6 +690,27 @@ const KNOWN_TERM_TRANSLATION_POLICIES: KnownTermTranslationPolicy[] = [
     preferredNonTitleCaseReasoning:
       'Terminology note: this candidate has the right meaning, but the English source is Title Case, so "Mái Nhà - Phẳng Tròn" better preserves the UI-label style.',
   },
+  {
+    source: 'coat markings',
+    preferred: new Set(['hoa van bo long', 'hoa van long']),
+    acceptable: new Set(['dau bo long', 'dau long']),
+    rejectedLiteral: new Set(['dau ao']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 88,
+    acceptableMaxScorePercent: 90,
+    rejectedMaxScorePercent: 35,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Coat Markings" is a pet/CAS fur-marking label, so "Hoa Văn Bộ Lông" preserves the animal coat meaning.',
+    preferredNonTitleCaseReasoning:
+      'Terminology note: this candidate has the right pet/CAS fur-marking meaning, but the English source is Title Case, so title-casing the Vietnamese UI label is preferred.',
+    acceptableReasoning:
+      'Terminology note: this candidate keeps the animal coat/fur meaning, but "Hoa Văn Bộ Lông" is clearer for a pet/CAS markings label.',
+    rejectedReasoning:
+      'Terminology error: "Dấu Áo" reads as marks on clothing and loses the pet/CAS fur-marking meaning of "Coat Markings".',
+  },
 ];
 
 function withTitleCasePolicyAdjustment(

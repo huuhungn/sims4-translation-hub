@@ -34,6 +34,7 @@
     "ops:approved-warning-review": "tsx scripts/ops/approved-warning-review.ts",
     "ops:quality-evaluation-run": "tsx scripts/ops/quality-evaluation-run.ts",
     "ops:quality-translate-evaluate-run": "tsx scripts/ops/quality-translate-evaluate-run.ts",
+    "ops:full-game-automation-run": "tsx scripts/ops/full-game-automation-run.ts",
     "ops:stale-score-reevaluation-run": "tsx scripts/ops/stale-score-reevaluation-run.ts",
     "ops:full-game-readiness-report": "tsx scripts/ops/full-game-readiness-report.ts",
     "ops:ensure-workspace-performance": "tsx scripts/ops/ensure-workspace-performance.ts",

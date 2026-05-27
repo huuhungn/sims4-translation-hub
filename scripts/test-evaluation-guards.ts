@@ -323,6 +323,13 @@ async function main() {
   const listenBluesLoanword = inspectTranslationCandidate('Listen to Blues', 'Nghe Nháº¡c Blues');
   assert.equal(listenBluesLoanword.languageStatus, 'vietnamese');
   assert.ok(!listenBluesLoanword.riskFlags.includes('mixed_language'));
+  const coatMarkingsLiteral = finalizeCandidateEvaluation('Coat Markings', 'Dấu Áo', perfectDraft);
+  assert.ok(coatMarkingsLiteral.riskFlags.includes('literal_mistranslation'));
+  assert.ok(coatMarkingsLiteral.scorePercent <= 35);
+  assert.equal(coatMarkingsLiteral.autoApproveEligible, false);
+  const coatMarkingsPreferred = finalizeCandidateEvaluation('Coat Markings', 'Hoa Văn Bộ Lông', perfectDraft);
+  assert.ok(!coatMarkingsPreferred.riskFlags.includes('literal_mistranslation'));
+  assert.ok(coatMarkingsPreferred.scorePercent >= 98);
   const preservedVenueWord = inspectTranslationCandidate('Art CafÃ© Cafeteira', 'QuÃ¡n cÃ  phÃª nghá»‡ thuáº­t Cafeteira');
   assert.equal(preservedVenueWord.languageStatus, 'vietnamese');
   assert.ok(!preservedVenueWord.riskFlags.includes('mixed_language'));
@@ -1397,6 +1404,7 @@ async function main() {
   const batchTranslateRouteSource = readFileSync('app/api/workspace/batch-translate/route.ts', 'utf8');
   const batchTranslateWorkerSource = readFileSync('workers/batch-translate.worker.ts', 'utf8');
   const workspaceBulkAiWorkerSource = readFileSync('workers/workspace-bulk-ai.worker.ts', 'utf8');
+  const translationSuggestionsServiceSource = readFileSync('services/translation-suggestions.service.ts', 'utf8');
   const queueSource = readFileSync('lib/queue.ts', 'utf8');
   const dockerComposeSource = readFileSync('docker-compose.yml', 'utf8');
   assert.match(evaluationServiceSource, /Keeping unparsed options for the manual-review fallback/);
@@ -1425,6 +1433,9 @@ async function main() {
   assert.match(evaluationServiceSource, /WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT/);
   assert.match(evaluationServiceSource, /shouldUseForceApprovalSafetyFallback/);
   assert.match(evaluationServiceSource, /hasForceApprovalSafetyFallbackCandidate/);
+  assert.match(translationSuggestionsServiceSource, /parseCandidateScoreId/);
+  assert.match(translationSuggestionsServiceSource, /\^\(SUG\|HIST\)-/);
+  assert.match(translationSuggestionsServiceSource, /approveTranslationSuggestion\(\{ suggestionId: optionRef\.rawId, approvedBy \}\)/);
   assert.match(evaluationServiceSource, /skipLlmRetry/);
   assert.match(evaluationServiceSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationServiceSource, /evaluationMode/);

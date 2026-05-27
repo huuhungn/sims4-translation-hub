@@ -779,6 +779,34 @@ function getKnownTermTranslationAdjustment(
   return null;
 }
 
+function getCommonVietnameseQualityAdjustment(
+  vietnameseText: string
+): KnownTermTranslationAdjustment | null {
+  const candidate = normalizeKnownTermText(vietnameseText);
+  if (!candidate) return null;
+
+  if (/\bnhap nhau\b/.test(candidate)) {
+    return {
+      maxScorePercent: 35,
+      riskFlag: 'literal_mistranslation',
+      reasoning:
+        'Vietnamese typo/terminology error: "nhập nhẩu" is not a valid localization form; use "nhập khẩu" only for imported goods, or "ngoại lai"/"kỳ lạ" for "Exotic" depending on context.',
+    };
+  }
+
+  return null;
+}
+
+function getDeterministicTranslationAdjustment(
+  englishText: string,
+  vietnameseText: string
+): KnownTermTranslationAdjustment | null {
+  const commonQualityAdjustment = getCommonVietnameseQualityAdjustment(vietnameseText);
+  if (commonQualityAdjustment?.riskFlag) return commonQualityAdjustment;
+
+  return getKnownTermTranslationAdjustment(englishText, vietnameseText);
+}
+
 function applyRubricFloor(
   rubric: CandidateEvaluationRubric,
   minScorePercent: number
@@ -1357,7 +1385,7 @@ export function inspectTranslationCandidate(
   const source = normalizeComparableText(englishText);
   const candidate = normalizeComparableText(vietnameseText);
   const riskFlags: EvaluationRiskFlag[] = [];
-  const knownTermAdjustment = getKnownTermTranslationAdjustment(englishText, vietnameseText);
+  const knownTermAdjustment = getDeterministicTranslationAdjustment(englishText, vietnameseText);
 
   const protectedSyntax = compareProtectedSyntax(englishText, vietnameseText);
   const sourceTags = protectedSyntax.tags.source;
@@ -1512,7 +1540,7 @@ export function finalizeCandidateEvaluation(
   };
   const rawScorePercent = draft.score > 10 ? draft.score : draft.score * 10;
   const llmScorePercent = clampPercent(rawScorePercent);
-  const knownTermAdjustment = getKnownTermTranslationAdjustment(englishText, vietnameseText);
+  const knownTermAdjustment = getDeterministicTranslationAdjustment(englishText, vietnameseText);
   const semanticScoreFloor =
     riskFlags.length === 0 && knownTermAdjustment?.minScorePercent !== undefined
       ? knownTermAdjustment.minScorePercent

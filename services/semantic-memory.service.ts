@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, projects, semanticTranslationMemory, translations } from '@/db/schema';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
@@ -332,6 +332,27 @@ function buildSelect(vectorString: string) {
     .from(semanticTranslationMemory);
 }
 
+function buildExactSelect() {
+  return db
+    .select({
+      memoryId: semanticTranslationMemory.id,
+      translationId: semanticTranslationMemory.translationId,
+      instanceId: semanticTranslationMemory.instanceId,
+      englishText: semanticTranslationMemory.englishText,
+      vietnameseText: semanticTranslationMemory.vietnameseText,
+      projectId: semanticTranslationMemory.projectId,
+      fileId: semanticTranslationMemory.fileId,
+      projectKind: semanticTranslationMemory.projectKind,
+      dlcTag: semanticTranslationMemory.dlcTag,
+      sourceScopeKind: semanticTranslationMemory.sourceScopeKind,
+      sourceScopeKey: semanticTranslationMemory.sourceScopeKey,
+      sourceLabel: semanticTranslationMemory.sourceLabel,
+      categoryTag: semanticTranslationMemory.categoryTag,
+      distance: sql<number>`0`,
+    })
+    .from(semanticTranslationMemory);
+}
+
 export async function getSemanticTranslationMatches(
   englishText: string,
   options?: {
@@ -347,15 +368,11 @@ export async function getSemanticTranslationMatches(
   }
   ): Promise<SemanticTranslationMatch[]> {
   try {
+    const trimmedEnglish = englishText.trim();
+    if (!trimmedEnglish) return [];
+
     const limit = Math.max(1, options?.limit ?? 5);
     const candidateLimit = Math.max(limit * 3, limit + 5);
-    const packContext = options?.dlcTag && options.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(options.dlcTag)}] ` : '';
-    const queryVector = await embedTextWithOllama(packContext + englishText, options?.timeoutMs, {
-      signal: options?.signal,
-    });
-    const vectorString = `[${queryVector.join(',')}]`;
-    const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;
-
     const baseWhere =
       options?.excludeTranslationId !== undefined
         ? ne(semanticTranslationMemory.translationId, options.excludeTranslationId)
@@ -376,6 +393,46 @@ export async function getSemanticTranslationMatches(
 
     const excludedWhereParts = () =>
       [...seen].map((translationId) => ne(semanticTranslationMemory.translationId, translationId));
+
+    const exactBaseWhere: SQL<unknown>[] = [
+      eq(semanticTranslationMemory.englishText, trimmedEnglish),
+      ...(baseWhere ? [baseWhere] : []),
+    ];
+    const exactPreferredWhere: SQL<unknown>[] = [...exactBaseWhere];
+
+    if (options?.projectKind === 'mod' && options.projectId) {
+      exactPreferredWhere.push(eq(semanticTranslationMemory.projectId, options.projectId));
+    } else if (options?.sourceScopeKind && options.sourceScopeKey) {
+      exactPreferredWhere.push(eq(semanticTranslationMemory.sourceScopeKind, options.sourceScopeKind));
+      exactPreferredWhere.push(eq(semanticTranslationMemory.sourceScopeKey, options.sourceScopeKey));
+    } else if (options?.dlcTag) {
+      exactPreferredWhere.push(eq(semanticTranslationMemory.dlcTag, options.dlcTag));
+    }
+
+    const exactPreferredRows = await buildExactSelect()
+      .where(and(...exactPreferredWhere))
+      .orderBy(desc(semanticTranslationMemory.updatedAt))
+      .limit(candidateLimit);
+    appendRows(exactPreferredRows);
+
+    if (results.length < limit) {
+      const exactFallbackRows = await buildExactSelect()
+        .where(and(...exactBaseWhere, ...excludedWhereParts()))
+        .orderBy(desc(semanticTranslationMemory.updatedAt))
+        .limit(candidateLimit);
+      appendRows(exactFallbackRows);
+    }
+
+    if (results.length > 0) {
+      return results;
+    }
+
+    const packContext = options?.dlcTag && options.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(options.dlcTag)}] ` : '';
+    const queryVector = await embedTextWithOllama(packContext + trimmedEnglish, options?.timeoutMs, {
+      signal: options?.signal,
+    });
+    const vectorString = `[${queryVector.join(',')}]`;
+    const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;
 
     if (options?.projectKind === 'mod' && options.projectId) {
       const sameProjectRows = await buildSelect(vectorString)

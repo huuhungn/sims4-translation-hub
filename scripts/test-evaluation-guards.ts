@@ -330,6 +330,11 @@ async function main() {
   const coatMarkingsPreferred = finalizeCandidateEvaluation('Coat Markings', 'Hoa Văn Bộ Lông', perfectDraft);
   assert.ok(!coatMarkingsPreferred.riskFlags.includes('literal_mistranslation'));
   assert.ok(coatMarkingsPreferred.scorePercent >= 98);
+  const exoticFruitTypo = inspectTranslationCandidate('Any Exotic Fruit', 'Trái Cây Nhập Nhẩu Bất Kỳ');
+  assert.ok(exoticFruitTypo.riskFlags.includes('literal_mistranslation'));
+  assert.equal(exoticFruitTypo.maxScorePercent, 35);
+  const exoticFruitPreferred = inspectTranslationCandidate('Any Exotic Fruit', 'Bất kỳ loại trái cây ngoại lai nào');
+  assert.ok(!exoticFruitPreferred.riskFlags.includes('literal_mistranslation'));
   const preservedVenueWord = inspectTranslationCandidate('Art CafÃ© Cafeteira', 'QuÃ¡n cÃ  phÃª nghá»‡ thuáº­t Cafeteira');
   assert.equal(preservedVenueWord.languageStatus, 'vietnamese');
   assert.ok(!preservedVenueWord.riskFlags.includes('mixed_language'));
@@ -1523,6 +1528,10 @@ async function main() {
   assert.match(contextServiceSource, /createHash\('sha256'\)/);
   assert.match(contextServiceSource, /update\(text\)/);
   assert.doesNotMatch(contextServiceSource, /slice\(0,\s*512\)/);
+  assert.match(semanticMemorySource, /function buildExactSelect\(\)/);
+  assert.match(semanticMemorySource, /eq\(semanticTranslationMemory\.englishText, trimmedEnglish\)/);
+  assert.match(semanticMemorySource, /if \(results\.length > 0\) \{\s*return results;\s*\}/);
+  assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ trimmedEnglish/);
   assert.match(ollamaServiceSource, /unloadEmbeddingModelBeforeChat/);
   assert.match(ollamaServiceSource, /keep_alive: 0/);
   assert.match(ollamaServiceSource, /OLLAMA_UNLOAD_EMBED_BEFORE_CHAT/);
@@ -1599,7 +1608,7 @@ async function main() {
   assert.match(ollamaServiceSource, /getOllamaChatSlotSnapshot/);
   assert.match(evaluationServiceSource, /getConfiguredEvaluationChatModelName/);
   assert.match(semanticMemorySource, /signal\?: AbortSignal/);
-  assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ englishText, options\?\.timeoutMs/);
+  assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ trimmedEnglish, options\?\.timeoutMs/);
   assert.match(semanticMemorySource, /options\?\.signal\?\.aborted/);
   assert.match(dictionaryReferenceSource, /timeoutMs\?: number/);
   assert.match(dictionaryReferenceSource, /shouldUseLexicalDictionaryPreflight/);

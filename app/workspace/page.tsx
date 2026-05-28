@@ -19,6 +19,7 @@ import {
   Clock3,
   Download,
   Edit2,
+  ExternalLink,
   FileText,
   FolderOpen,
   Gamepad2,
@@ -1111,7 +1112,16 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
             {suggestion.evaluationMode ? <span>Mode: {suggestion.evaluationMode}</span> : null}
             {suggestion.thinkingEnabled !== undefined ? <span>Thinking: {suggestion.thinkingEnabled ? 'on' : 'off'}</span> : null}
             {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
-            {suggestion.evaluationJobId ? <span>Task: {suggestion.evaluationJobId}</span> : null}
+            {suggestion.evaluationJobId ? (
+              <a
+                href={`/ai-tasks?jobId=${encodeURIComponent(suggestion.evaluationJobId)}`}
+                className="inline-flex items-center gap-1 text-blue-700 underline-offset-2 hover:underline"
+                title="Open the persisted AI Task evidence for this score"
+              >
+                Task: {suggestion.evaluationJobId}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            ) : null}
             {suggestion.evaluationRunCircuitKey ? <span>Run: {suggestion.evaluationRunCircuitKey}</span> : null}
             {suggestion.evaluationJobCreatedAt ? <span>Task queued: {formatUpdatedAt(suggestion.evaluationJobCreatedAt)}</span> : null}
             {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}

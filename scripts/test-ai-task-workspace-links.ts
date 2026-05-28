@@ -26,6 +26,8 @@ assert.match(opsServiceSource, /getPersistedEvaluationJobDetail/);
 assert.match(opsServiceSource, /score\.value->>'evaluationJobId' = \$\{jobId\}/);
 assert.match(opsServiceSource, /Loaded from persisted candidate score evidence/);
 assert.match(opsServiceSource, /fromPersistedCandidateScore: true/);
+assert.match(workspacePageSource, /\/ai-tasks\?jobId=\$\{encodeURIComponent\(suggestion\.evaluationJobId\)\}/);
+assert.match(workspacePageSource, /Open the persisted AI Task evidence for this score/);
 assert.match(aiTasksPageSource, /Open row\.\.\./);
 assert.match(aiTasksPageSource, /const \[open, setOpen\] = useState\(false\)/);
 assert.match(aiTasksPageSource, /document\.addEventListener\('pointerdown', handlePointerDown\)/);

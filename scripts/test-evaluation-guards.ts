@@ -452,6 +452,21 @@ async function main() {
   assert.equal(relationshipActionSourceCopy.languageStatus, 'source_copy');
   assert.ok(relationshipActionSourceCopy.riskFlags.includes('source_copy'));
 
+  const seashellsSourceCopy = finalizeCandidateEvaluation('Seashells', 'Seashells', perfectDraft);
+  assert.equal(seashellsSourceCopy.languageStatus, 'source_copy');
+  assert.ok(seashellsSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(seashellsSourceCopy.scorePercent <= 20);
+
+  const buriedTreasureSourceCopy = finalizeCandidateEvaluation('Buried Treasure', 'Buried Treasure', perfectDraft);
+  assert.equal(buriedTreasureSourceCopy.languageStatus, 'source_copy');
+  assert.ok(buriedTreasureSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(buriedTreasureSourceCopy.scorePercent <= 20);
+
+  const microscopePrintsSourceCopy = finalizeCandidateEvaluation('Microscope Prints', 'Microscope Prints', perfectDraft);
+  assert.equal(microscopePrintsSourceCopy.languageStatus, 'source_copy');
+  assert.ok(microscopePrintsSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(microscopePrintsSourceCopy.scorePercent <= 20);
+
   const weakHotSauceDraft = {
     score: 78,
     rubric: {

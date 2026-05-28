@@ -448,6 +448,31 @@ async function main() {
   assert.equal(familySourceCopy.languageStatus, 'source_copy');
   assert.ok(familySourceCopy.riskFlags.includes('source_copy'));
 
+  const camperSourceCopy = finalizeCandidateEvaluation('Camper', 'Camper', perfectDraft);
+  assert.equal(camperSourceCopy.languageStatus, 'source_copy');
+  assert.ok(camperSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(camperSourceCopy.scorePercent <= 20);
+
+  const camperVietnamese = finalizeCandidateEvaluation('Camper', 'Nguoi Cam Trai', perfectDraft);
+  assert.equal(camperVietnamese.languageStatus, 'vietnamese');
+  assert.deepEqual(camperVietnamese.riskFlags, []);
+
+  const placeholderLoreExpansion = finalizeCandidateEvaluation(
+    'American Longhair description. Jill to change this.',
+    'Chu meo long dai My dau tien la san pham tu cuoc gap go huyen thoai giua meo Ba Tu dep nhu mo va meo long ngan My vui tinh, nham truyen cho the he sau mau bac quy gia.',
+    perfectDraft
+  );
+  assert.ok(placeholderLoreExpansion.riskFlags.includes('grounding_hallucination'));
+  assert.equal(placeholderLoreExpansion.autoApproveEligible, false);
+
+  const placeholderFaithful = finalizeCandidateEvaluation(
+    'American Longhair description. Jill to change this.',
+    'M\u00f4 t\u1ea3 gi\u1ed1ng m\u00e8o American Longhair. Jill s\u1ebd ch\u1ec9nh l\u1ea1i ph\u1ea7n n\u00e0y.',
+    perfectDraft
+  );
+  assert.equal(placeholderFaithful.languageStatus, 'vietnamese');
+  assert.deepEqual(placeholderFaithful.riskFlags, []);
+
   const relationshipActionSourceCopy = finalizeCandidateEvaluation('Listen to Blues', 'Listen to Blues', perfectDraft);
   assert.equal(relationshipActionSourceCopy.languageStatus, 'source_copy');
   assert.ok(relationshipActionSourceCopy.riskFlags.includes('source_copy'));

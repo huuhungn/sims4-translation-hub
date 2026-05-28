@@ -1045,6 +1045,8 @@ const PROPER_NAME_COPY_BLOCKLIST = new Set([
   'break',
   'bull',
   'buried',
+  'camper',
+  'campers',
   'broken',
   'cat',
   'collection',
@@ -1182,6 +1184,21 @@ function isLikelyPreservedProperNameSourceCopy(englishText: string, vietnameseTe
   }
 
   return properWordCount > 0;
+}
+
+function isEditorPlaceholderExpansion(englishText: string, vietnameseText: string): boolean {
+  const decodedSource = decodeSimsText(englishText);
+  if (!/\b[A-Z][a-z]+\s+to\s+change\s+this\b/.test(decodedSource)) return false;
+
+  const sourceWordCount = getLetterWords(decodedSource).length;
+  const candidateWordCount = getLetterWords(vietnameseText).length;
+  if (candidateWordCount <= Math.max(16, sourceWordCount * 2)) return false;
+
+  const comparableCandidate = normalizeComparableText(vietnameseText);
+  const keepsEditorNote =
+    /\bjill\b/.test(comparableCandidate) &&
+    /\b(?:chinh|sua|doi|thay doi|change|edit)\b/.test(comparableCandidate);
+  return !keepsEditorNote;
 }
 
 function isProtectedSyntaxOnlySourceCopy(
@@ -1466,6 +1483,9 @@ export function inspectTranslationCandidate(
   }
   if (knownTermAdjustment?.riskFlag && !riskFlags.includes(knownTermAdjustment.riskFlag)) {
     riskFlags.push(knownTermAdjustment.riskFlag);
+  }
+  if (isEditorPlaceholderExpansion(englishText, vietnameseText) && !riskFlags.includes('grounding_hallucination')) {
+    riskFlags.push('grounding_hallucination');
   }
 
   let maxScorePercent = 100;

@@ -169,6 +169,11 @@ assert.match(aiTasksPageSource, /evaluationQueue/);
 assert.match(opsServiceSource, /getPersistedEvaluationJobDetail/);
 assert.match(opsServiceSource, /persistedCandidateScoreEvidence: true/);
 assert.match(opsServiceSource, /const contextPack = null/);
+assert.match(opsServiceSource, /qualityWarnings: score\.qualityWarnings \?\? \[\]/);
+assert.match(opsServiceSource, /operationalWarnings: score\.operationalWarnings \?\? \[\]/);
+assert.match(aiTasksPageSource, /collectScoreWarnings/);
+assert.match(aiTasksPageSource, /buildScoreSourceCacheStats/);
+assert.match(aiTasksPageSource, /sourceCacheStats: Object\.keys\(scoreSourceCacheStats\)\.length > 0/);
 assert.doesNotMatch(
   opsServiceSource.slice(
     opsServiceSource.indexOf('async function getPersistedEvaluationJobDetail'),

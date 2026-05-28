@@ -151,6 +151,9 @@ export type OpsJobScoreDetail = {
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
+  evidenceWarnings?: string[];
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
 };
 
@@ -1168,6 +1171,9 @@ function buildOpsScoreDetails(
       pronounAdvisoryUsed: score.pronounAdvisoryUsed,
       retrySkipped: score.retrySkipped,
       qualityFallbackReason: score.qualityFallbackReason ?? null,
+      qualityWarnings: score.qualityWarnings ?? [],
+      operationalWarnings: score.operationalWarnings ?? [],
+      evidenceWarnings: score.evidenceWarnings ?? [],
       sourceCacheStats: score.sourceCacheStats,
     };
   });

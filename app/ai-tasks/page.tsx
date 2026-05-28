@@ -170,6 +170,9 @@ type OpsJobScoreDetail = {
   pronounAdvisoryUsed?: boolean;
   retrySkipped?: boolean;
   qualityFallbackReason?: string | null;
+  qualityWarnings?: string[];
+  operationalWarnings?: string[];
+  evidenceWarnings?: string[];
   sourceCacheStats?: Record<string, {
     cacheHit?: boolean;
     latencyMs?: number;
@@ -807,6 +810,25 @@ function formatTimedOutSources(value: unknown): string[] {
     });
 }
 
+function collectScoreWarnings(
+  scores: OpsJobScoreDetail[],
+  key: 'qualityWarnings' | 'operationalWarnings' | 'evidenceWarnings'
+): string[] {
+  return [...new Set(scores.flatMap((score) => Array.isArray(score[key]) ? score[key] ?? [] : []))];
+}
+
+function buildScoreSourceCacheStats(scores: OpsJobScoreDetail[]): Record<string, unknown> {
+  const stats: Record<string, unknown> = {};
+  for (const score of scores) {
+    for (const [source, value] of Object.entries(score.sourceCacheStats ?? {})) {
+      if (!stats[source]) {
+        stats[source] = value;
+      }
+    }
+  }
+  return stats;
+}
+
 function buildRagSourceHealthDetail(detail: OpsJobDetail | null): Record<string, unknown> | null {
   if (!detail) return null;
 
@@ -819,11 +841,25 @@ function buildRagSourceHealthDetail(detail: OpsJobDetail | null): Record<string,
   const sourceCircuitSummary = returnCircuit ?? progressCircuit;
   const timedOutSources = formatTimedOutSources(contextPack?.timedOutSources);
   const skippedOptionalSources = readStringArray(contextPack?.skippedOptionalSources);
-  const qualityWarnings = readStringArray(contextPack?.qualityWarnings);
-  const operationalWarnings = readStringArray(contextPack?.operationalWarnings);
+  const qualityWarnings = [
+    ...new Set([...readStringArray(contextPack?.qualityWarnings), ...collectScoreWarnings(detail.scores, 'qualityWarnings')]),
+  ];
+  const operationalWarnings = [
+    ...new Set([...readStringArray(contextPack?.operationalWarnings), ...collectScoreWarnings(detail.scores, 'operationalWarnings')]),
+  ];
+  const evidenceWarnings = collectScoreWarnings(detail.scores, 'evidenceWarnings');
   const contextCompleteness =
-    typeof contextPack?.contextCompleteness === 'string' ? contextPack.contextCompleteness : null;
-  const contextProfile = typeof contextPack?.contextProfile === 'string' ? contextPack.contextProfile : null;
+    typeof contextPack?.contextCompleteness === 'string'
+      ? contextPack.contextCompleteness
+      : detail.scores.find((score) => score.contextCompleteness)?.contextCompleteness ?? null;
+  const contextProfile =
+    typeof contextPack?.contextProfile === 'string'
+      ? contextPack.contextProfile
+      : detail.scores.find((score) => score.contextProfile)?.contextProfile ?? null;
+  const scoreSourceCacheStats = buildScoreSourceCacheStats(detail.scores);
+  const degradedSignals = [
+    ...new Set([...timedOutSources, ...skippedOptionalSources, ...qualityWarnings, ...operationalWarnings, ...evidenceWarnings]),
+  ];
 
   if (
     detail.job.kind !== 'evaluation' &&
@@ -832,7 +868,9 @@ function buildRagSourceHealthDetail(detail: OpsJobDetail | null): Record<string,
     timedOutSources.length === 0 &&
     skippedOptionalSources.length === 0 &&
     qualityWarnings.length === 0 &&
-    operationalWarnings.length === 0
+    operationalWarnings.length === 0 &&
+    evidenceWarnings.length === 0 &&
+    Object.keys(scoreSourceCacheStats).length === 0
   ) {
     return null;
   }
@@ -850,9 +888,9 @@ function buildRagSourceHealthDetail(detail: OpsJobDetail | null): Record<string,
     latencyBreakdown: latencyBreakdown ?? 'No latency breakdown recorded.',
     qualityWarnings,
     operationalWarnings,
-    degradedContextReason:
-      [...timedOutSources, ...skippedOptionalSources, ...qualityWarnings, ...operationalWarnings].join('; ') ||
-      'No degraded RAG reason recorded.',
+    evidenceWarnings,
+    sourceCacheStats: Object.keys(scoreSourceCacheStats).length > 0 ? scoreSourceCacheStats : 'No persisted source cache stats recorded.',
+    degradedContextReason: degradedSignals.join('; ') || 'No degraded RAG reason recorded.',
   };
 }
 

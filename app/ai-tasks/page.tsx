@@ -1684,6 +1684,7 @@ export default function AiTasksPage() {
   const [ragHealthError, setRagHealthError] = useState<string | null>(null);
   const [ragWarmupLoading, setRagWarmupLoading] = useState(false);
   const [lastRagWarmup, setLastRagWarmup] = useState<RagOllamaWarmupSnapshot | null>(null);
+  const openedJobParamRef = useRef<string | null>(null);
 
   const loadJobs = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -1816,6 +1817,16 @@ export default function AiTasksPage() {
     setDetailTab('summary');
     void loadJobDetail(jobId);
   }, [loadJobDetail]);
+
+  useEffect(() => {
+    const jobId = new URLSearchParams(window.location.search).get('jobId')?.trim();
+    if (!jobId || openedJobParamRef.current === jobId) {
+      return;
+    }
+
+    openedJobParamRef.current = jobId;
+    openJobDetailById(jobId);
+  }, [openJobDetailById]);
 
   const closeJobDetail = useCallback(() => {
     setSelectedJobId(null);

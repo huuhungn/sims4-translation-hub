@@ -18,6 +18,9 @@ assert.match(aiTasksPageSource, /workspaceHrefByTranslationId\.get\(item\.transl
 assert.match(aiTasksPageSource, /buildWorkspaceFocusHref\(\{ translationId: item\.translationId \}\)/);
 assert.match(aiTasksPageSource, /#{item\.translationId} \{displayStatus\}/);
 assert.match(aiTasksPageSource, /function JobRowOpenMenu/);
+assert.match(aiTasksPageSource, /new URLSearchParams\(window\.location\.search\)\.get\('jobId'\)/);
+assert.match(aiTasksPageSource, /openedJobParamRef\.current === jobId/);
+assert.match(aiTasksPageSource, /openJobDetailById\(jobId\)/);
 assert.match(aiTasksPageSource, /Open row\.\.\./);
 assert.match(aiTasksPageSource, /const \[open, setOpen\] = useState\(false\)/);
 assert.match(aiTasksPageSource, /document\.addEventListener\('pointerdown', handlePointerDown\)/);

@@ -829,25 +829,7 @@ async function getPersistedEvaluationJobDetail(jobId: string): Promise<OpsJobDet
     stacktrace: [],
   };
 
-  const [contextPack, dictionaryIndex, dictionaryOperations] = await Promise.all([
-    buildAiContextPack({
-      id: translation.id,
-      instanceId: translation.instanceId,
-      projectId: translation.projectId,
-      fileId: translation.fileId,
-      sourceScopeKind: translation.sourceScopeKind as SourceScopeKind,
-      sourceScopeKey: translation.sourceScopeKey,
-      sourceLabel: translation.sourceLabel,
-      dlcTag: translation.dlcTag,
-      categoryTag: translation.categoryTag,
-      englishText: translation.englishText,
-      vietnameseText: translation.vietnameseText,
-      aiSuggestion: translation.aiSuggestion,
-      candidates: options.map((option) => option.suggestedText),
-    }).catch((error) => {
-      console.warn(`[Ops] Failed to build AI context pack for persisted evidence ${jobId}.`, error);
-      return null;
-    }),
+  const [dictionaryIndex, dictionaryOperations] = await Promise.all([
     getDictionaryReferenceIndexStatus().catch((error) => {
       console.warn(`[Ops] Failed to read dictionary reference index status for persisted evidence ${jobId}.`, error);
       return null;
@@ -857,6 +839,7 @@ async function getPersistedEvaluationJobDetail(jobId: string): Promise<OpsJobDet
       return null;
     }),
   ]);
+  const contextPack = null;
   const rawJob = {
     data: job.data,
     progress: job.progress,

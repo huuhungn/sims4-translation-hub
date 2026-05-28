@@ -33,6 +33,7 @@ const staleScoreReevaluationRunSource = readFileSync('scripts/ops/stale-score-re
 const fullGameReadinessReportSource = readFileSync('scripts/ops/full-game-readiness-report.ts', 'utf8');
 const translationDraftModelAbSource = readFileSync('scripts/ops/translation-draft-model-ab.ts', 'utf8');
 const translationSuggestionsServiceSource = readFileSync('services/translation-suggestions.service.ts', 'utf8');
+const opsServiceSource = readFileSync('services/ops.service.ts', 'utf8');
 const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
 const seedPromptConfigsSource = readFileSync('db/seed-prompt-configs.ts', 'utf8');
 const gameKnowledgeServiceSource = readFileSync('services/game-knowledge.service.ts', 'utf8');
@@ -165,6 +166,16 @@ assert.match(aiTasksPageSource, /formatOpsScoreLabel/);
 assert.match(aiTasksPageSource, /loadedModelStatus/);
 assert.match(aiTasksPageSource, /localChatSlots/);
 assert.match(aiTasksPageSource, /evaluationQueue/);
+assert.match(opsServiceSource, /getPersistedEvaluationJobDetail/);
+assert.match(opsServiceSource, /persistedCandidateScoreEvidence: true/);
+assert.match(opsServiceSource, /const contextPack = null/);
+assert.doesNotMatch(
+  opsServiceSource.slice(
+    opsServiceSource.indexOf('async function getPersistedEvaluationJobDetail'),
+    opsServiceSource.indexOf('export async function retryOpsJob')
+  ),
+  /buildAiContextPack/
+);
 
 assert.match(workspacePageSource, /Why this score\?/);
 assert.match(workspacePageSource, /Why not scored\?/);

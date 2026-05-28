@@ -6,6 +6,7 @@ const workspacePageSource = readFileSync('app/workspace/page.tsx', 'utf8');
 const workspaceScopeHookSource = readFileSync('hooks/workspace/useWorkspaceScope.ts', 'utf8');
 const workspaceStringsRouteSource = readFileSync('app/api/workspace/strings/route.ts', 'utf8');
 const workspaceServiceSource = readFileSync('services/workspace.service.ts', 'utf8');
+const opsServiceSource = readFileSync('services/ops.service.ts', 'utf8');
 const packageSource = readFileSync('package.json', 'utf8');
 const workspacePerformanceScriptSource = readFileSync('scripts/ops/ensure-workspace-performance.ts', 'utf8');
 
@@ -21,6 +22,10 @@ assert.match(aiTasksPageSource, /function JobRowOpenMenu/);
 assert.match(aiTasksPageSource, /new URLSearchParams\(window\.location\.search\)\.get\('jobId'\)/);
 assert.match(aiTasksPageSource, /openedJobParamRef\.current === jobId/);
 assert.match(aiTasksPageSource, /openJobDetailById\(jobId\)/);
+assert.match(opsServiceSource, /getPersistedEvaluationJobDetail/);
+assert.match(opsServiceSource, /score\.value->>'evaluationJobId' = \$\{jobId\}/);
+assert.match(opsServiceSource, /Loaded from persisted candidate score evidence/);
+assert.match(opsServiceSource, /fromPersistedCandidateScore: true/);
 assert.match(aiTasksPageSource, /Open row\.\.\./);
 assert.match(aiTasksPageSource, /const \[open, setOpen\] = useState\(false\)/);
 assert.match(aiTasksPageSource, /document\.addEventListener\('pointerdown', handlePointerDown\)/);

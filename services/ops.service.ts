@@ -2,7 +2,7 @@ import { AppError, DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   EVALUATION_QUEUE_NAME,
   SEMANTIC_INDEX_QUEUE_NAME,
@@ -627,6 +627,11 @@ function getBullMqCleanStatus(status: ClearableJobStatus): string {
 export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
   const found = await findJob(jobId);
   if (!found) {
+    const persistedDetail = await getPersistedEvaluationJobDetail(jobId);
+    if (persistedDetail) {
+      return persistedDetail;
+    }
+
     throw new AppError(`Job '${jobId}' was not found.`, 404, 'JOB_NOT_FOUND');
   }
 
@@ -733,6 +738,165 @@ export async function getOpsJobDetail(jobId: string): Promise<OpsJobDetail> {
     if (error instanceof AppError) throw error;
     throw new DatabaseError(`Failed to load AI job detail for '${jobId}'`, error);
   }
+}
+
+async function getPersistedEvaluationJobDetail(jobId: string): Promise<OpsJobDetail | null> {
+  const [match] = await db
+    .select({ id: translations.id })
+    .from(translations)
+    .where(sql`exists (
+      select 1
+      from jsonb_array_elements(coalesce(${translations.candidateScores}, '[]'::jsonb)) as score(value)
+      where score.value->>'evaluationJobId' = ${jobId}
+    )`)
+    .limit(1);
+
+  const translationId = match?.id ?? null;
+  if (!translationId) return null;
+
+  const translation = await getOpsJobTranslationDetail(translationId);
+  if (!translation) return null;
+
+  const jobCandidateScores = translation.candidateScores.filter((score) => score.evaluationJobId === jobId);
+  if (jobCandidateScores.length === 0) return null;
+
+  const detailTranslation: OpsJobTranslationDetail = {
+    ...translation,
+    candidateScores: jobCandidateScores,
+  };
+  const options = await listWorkspaceOptions(translationId);
+  const scores = buildOpsScoreDetails(detailTranslation, options);
+  const firstScore = jobCandidateScores[0];
+  const createdAt = firstScore.evaluationJobCreatedAt ?? translation.evaluatedAt;
+  const durationMs = Math.max(
+    0,
+    ...jobCandidateScores.map((score) => typeof score.totalMs === 'number' ? score.totalMs : 0)
+  ) || null;
+  const finishedAt = createdAt && durationMs !== null
+    ? new Date(new Date(createdAt).getTime() + durationMs).toISOString()
+    : translation.evaluatedAt;
+  const approvalSummary = { approved: 0, blocked: 0, skipped: 1 };
+  const approvalResults = [{
+    translationId,
+    recommendedOptionKey: scores.find((score) => score.rank === 1)?.optionKey ?? null,
+    autoApprovedOptionKey: null,
+    approvalStatus: 'skipped',
+    blockedReason: 'Scored only; approval was not requested for this run.',
+  }];
+  const progress = {
+    stage: 'completed',
+    completed: 1,
+    total: 1,
+    message: 'Loaded from persisted candidate score evidence; queue metadata is no longer retained.',
+    approvalSummary,
+    approvalResults,
+    persistedCandidateScoreEvidence: true,
+  };
+  const job: OpsJobDetail['job'] = {
+    id: jobId,
+    queueName: EVALUATION_QUEUE_NAME,
+    kind: 'evaluation',
+    name: firstScore.evaluationJobName ?? 'evaluate',
+    status: 'completed',
+    attemptsMade: 0,
+    progress,
+    data: {
+      translationIds: [translationId],
+      autoApprove: false,
+      evaluationMode: firstScore.evaluationMode ?? null,
+      fromPersistedCandidateScore: true,
+    },
+    failedReason: null,
+    createdAt,
+    processedAt: createdAt,
+    finishedAt,
+    translationIds: [translationId],
+    suggestionId: null,
+    ageMs: null,
+    durationMs,
+    isLongRunning: false,
+    isStaleActive: false,
+    staleReason: null,
+    previousAttemptError: null,
+    cancelRequested: false,
+    cancelRequest: null,
+    canCancel: false,
+    canRequestStop: false,
+    dictionaryReindexRunId: null,
+    canStopDictionaryReindexRun: false,
+    canRetry: false,
+    returnValue: progress,
+    stacktrace: [],
+  };
+
+  const [contextPack, dictionaryIndex, dictionaryOperations] = await Promise.all([
+    buildAiContextPack({
+      id: translation.id,
+      instanceId: translation.instanceId,
+      projectId: translation.projectId,
+      fileId: translation.fileId,
+      sourceScopeKind: translation.sourceScopeKind as SourceScopeKind,
+      sourceScopeKey: translation.sourceScopeKey,
+      sourceLabel: translation.sourceLabel,
+      dlcTag: translation.dlcTag,
+      categoryTag: translation.categoryTag,
+      englishText: translation.englishText,
+      vietnameseText: translation.vietnameseText,
+      aiSuggestion: translation.aiSuggestion,
+      candidates: options.map((option) => option.suggestedText),
+    }).catch((error) => {
+      console.warn(`[Ops] Failed to build AI context pack for persisted evidence ${jobId}.`, error);
+      return null;
+    }),
+    getDictionaryReferenceIndexStatus().catch((error) => {
+      console.warn(`[Ops] Failed to read dictionary reference index status for persisted evidence ${jobId}.`, error);
+      return null;
+    }),
+    getDictionaryReferenceIndexOperationalStatus().catch((error) => {
+      console.warn(`[Ops] Failed to read dictionary reference run status for persisted evidence ${jobId}.`, error);
+      return null;
+    }),
+  ]);
+  const rawJob = {
+    data: job.data,
+    progress: job.progress,
+    returnValue: job.returnValue,
+    failedReason: job.failedReason,
+    stacktrace: job.stacktrace,
+  };
+
+  return {
+    job,
+    translation: detailTranslation,
+    batchTranslations: [],
+    options,
+    scores,
+    rag: {
+      contextPack,
+      dictionaryIndex,
+      dictionaryOperations,
+    },
+    debugBundle: {
+      job: {
+        id: job.id,
+        queueName: job.queueName,
+        kind: job.kind,
+        status: job.status,
+        createdAt: job.createdAt,
+        processedAt: job.processedAt,
+        finishedAt: job.finishedAt,
+        durationMs: job.durationMs,
+        previousAttemptError: job.previousAttemptError,
+      },
+      translation: detailTranslation,
+      batchTranslations: [],
+      options: scores,
+      ragContext: contextPack,
+      dictionaryIndex,
+      dictionaryOperations,
+      rawJob,
+    },
+  };
 }
 
 export async function retryOpsJob(jobId: string) {

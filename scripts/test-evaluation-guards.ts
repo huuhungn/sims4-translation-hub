@@ -467,6 +467,26 @@ async function main() {
   assert.ok(microscopePrintsSourceCopy.riskFlags.includes('source_copy'));
   assert.ok(microscopePrintsSourceCopy.scorePercent <= 20);
 
+  const broomsSourceCopy = finalizeCandidateEvaluation('Brooms', 'Brooms', perfectDraft);
+  assert.equal(broomsSourceCopy.languageStatus, 'source_copy');
+  assert.ok(broomsSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(broomsSourceCopy.scorePercent <= 20);
+
+  const wandsSourceCopy = finalizeCandidateEvaluation('Wands', 'Wands', perfectDraft);
+  assert.equal(wandsSourceCopy.languageStatus, 'source_copy');
+  assert.ok(wandsSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(wandsSourceCopy.scorePercent <= 20);
+
+  const spaceRocksSourceCopy = finalizeCandidateEvaluation('Space Rocks', 'Space Rocks', perfectDraft);
+  assert.equal(spaceRocksSourceCopy.languageStatus, 'source_copy');
+  assert.ok(spaceRocksSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(spaceRocksSourceCopy.scorePercent <= 20);
+
+  const blueSourceCopy = finalizeCandidateEvaluation('Blue', 'Blue', perfectDraft);
+  assert.equal(blueSourceCopy.languageStatus, 'source_copy');
+  assert.ok(blueSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(blueSourceCopy.scorePercent <= 20);
+
   const weakHotSauceDraft = {
     score: 78,
     rubric: {

@@ -311,6 +311,10 @@ async function main() {
   assert.equal(preservedUiGlyph.languageStatus, 'vietnamese');
   assert.ok(!preservedUiGlyph.riskFlags.includes('source_copy'));
   assert.match(preservedUiGlyph.deterministicPassReason ?? '', /neutral UI symbol/);
+  const preservedNumericLiteral = inspectTranslationCandidate('0', '0');
+  assert.equal(preservedNumericLiteral.languageStatus, 'vietnamese');
+  assert.ok(!preservedNumericLiteral.riskFlags.includes('source_copy'));
+  assert.match(preservedNumericLiteral.deterministicPassReason ?? '', /numeric or symbol literal/);
   const loanwordBar = inspectTranslationCandidate('Own a Bar', 'Sở hữu một quán bar');
   assert.equal(loanwordBar.languageStatus, 'vietnamese');
   assert.ok(!loanwordBar.riskFlags.includes('mixed_language'));

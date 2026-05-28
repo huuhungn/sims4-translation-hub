@@ -1180,6 +1180,14 @@ function isPreservedNeutralUiSymbolSourceCopy(englishText: string, vietnameseTex
   return /^[\p{P}\p{S}\s]+$/u.test(source);
 }
 
+function isPreservedNumericOrSymbolLiteralSourceCopy(englishText: string, vietnameseText: string): boolean {
+  const source = englishText.trim();
+  const candidate = vietnameseText.trim();
+  if (!source || source !== candidate || source.length > 32) return false;
+  if (getLetterWords(source).length > 0) return false;
+  return /^[\p{N}\p{P}\p{S}\s]+$/u.test(source);
+}
+
 const GROUNDING_PHRASE_WRAPPER_WORDS = new Set([
   'co',
   'cua',
@@ -1410,6 +1418,9 @@ export function inspectTranslationCandidate(
     } else if (isPreservedNeutralUiSymbolSourceCopy(englishText, vietnameseText)) {
       languageStatus = 'vietnamese';
       deterministicPassReason = 'Candidate preserves a neutral UI symbol exactly.';
+    } else if (isPreservedNumericOrSymbolLiteralSourceCopy(englishText, vietnameseText)) {
+      languageStatus = 'vietnamese';
+      deterministicPassReason = 'Candidate preserves a non-translatable numeric or symbol literal exactly.';
     } else if (isLikelyPreservedProperNameSourceCopy(englishText, vietnameseText)) {
       languageStatus = 'vietnamese';
       deterministicPassReason = 'Candidate preserves a likely proper name that should remain unchanged.';

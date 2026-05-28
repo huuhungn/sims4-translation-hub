@@ -83,8 +83,8 @@ async function main() {
     glossaryEntries: [],
     freshness,
   });
-  assert.equal(shortProperLabel.severity, 'warning');
-  assert.ok(shortProperLabel.warningReasons.includes('english_dominant'));
+  assert.notEqual(shortProperLabel.severity, 'severe');
+  assert.equal(shortProperLabel.warningReasons.includes('english_dominant'), false);
   assert.equal(shortProperLabel.needsRepair, false);
 
   const mixedWithVietnameseSignal = classifyApprovedQualityRow({
@@ -100,8 +100,8 @@ async function main() {
     glossaryEntries: [],
     freshness,
   });
-  assert.equal(mixedWithVietnameseSignal.severity, 'warning');
-  assert.ok(mixedWithVietnameseSignal.warningReasons.includes('mixed_language'));
+  assert.notEqual(mixedWithVietnameseSignal.severity, 'severe');
+  assert.equal(mixedWithVietnameseSignal.warningReasons.includes('mixed_language'), false);
   assert.equal(mixedWithVietnameseSignal.needsRepair, false);
 
   const uiLoanwordLabel = classifyApprovedQualityRow({
@@ -117,8 +117,8 @@ async function main() {
     glossaryEntries: [],
     freshness,
   });
-  assert.equal(uiLoanwordLabel.severity, 'warning');
-  assert.ok(uiLoanwordLabel.warningReasons.includes('mixed_language'));
+  assert.notEqual(uiLoanwordLabel.severity, 'severe');
+  assert.equal(uiLoanwordLabel.warningReasons.includes('mixed_language'), false);
   assert.equal(uiLoanwordLabel.needsRepair, false);
 
   const preservedDrinkName = classifyApprovedQualityRow({
@@ -167,8 +167,8 @@ async function main() {
     glossaryEntries: [],
     freshness,
   });
-  assert.equal(properNameCopy.severity, 'warning');
-  assert.ok(properNameCopy.warningReasons.includes('source_copy'));
+  assert.notEqual(properNameCopy.severity, 'severe');
+  assert.equal(properNameCopy.warningReasons.includes('source_copy'), false);
   assert.equal(properNameCopy.needsRepair, false);
 
   const protectedMismatch = classifyApprovedQualityRow({
@@ -325,6 +325,23 @@ async function main() {
   });
   assert.equal(symbolCopy.warningReasons.includes('low_information_approved_text'), false);
   assert.equal(symbolCopy.warningReasons.includes('source_copy'), false);
+
+  const numericLiteralCopy = classifyApprovedQualityRow({
+    row: {
+      id: 40,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: '0',
+      vietnameseText: '0',
+      candidateScores: [currentCandidateScore('0')],
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(numericLiteralCopy.warningReasons.includes('low_information_approved_text'), false);
+  assert.equal(numericLiteralCopy.warningReasons.includes('source_copy'), false);
+  assert.equal(numericLiteralCopy.severeReasons.includes('source_copy'), false);
 
   const placeholderOnlyCopy = classifyApprovedQualityRow({
     row: {

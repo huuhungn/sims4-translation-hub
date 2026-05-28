@@ -375,7 +375,7 @@ export function isApprovedQualityGlossaryEntryRelevantForSource(
   if (term === 'needs') {
     return /\bNeeds\b/.test(sourceText);
   }
-  if (term === 'household' && /\bhousehold\s+names?\b/i.test(sourceText)) {
+  if (term === 'household' && /\bhousehold\s+(?:names?|pets?)\b/i.test(sourceText)) {
     return false;
   }
   return true;

@@ -403,6 +403,28 @@ async function main() {
   assert.equal(householdNamesFalsePositive.severeReasons.includes('locked_glossary_missing'), false);
   assert.equal(householdNamesFalsePositive.needsRepair, false);
 
+  const householdPetsFalsePositive = classifyApprovedQualityRow({
+    row: {
+      id: 37,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Irish Setters get along well with household pets.',
+      vietnameseText: 'Cho Irish Setter song tot voi thu cung trong nha.',
+      candidateScores: null,
+    },
+    glossaryEntries: [
+      {
+        englishTerm: 'Household',
+        vietnameseTerm: 'Ho Gia Dinh',
+        isLocked: true,
+      },
+    ],
+    freshness,
+  });
+  assert.equal(householdPetsFalsePositive.severeReasons.includes('locked_glossary_missing'), false);
+  assert.equal(householdPetsFalsePositive.needsRepair, false);
+
   assert.equal(
     shouldDowngradeApprovedLanguageGuard({
       flag: 'mixed_language',

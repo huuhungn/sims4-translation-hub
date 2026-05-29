@@ -518,6 +518,8 @@ assert.match(fullGameAutomationRunSource, /classifyBadApprovalRisk/);
 assert.match(fullGameAutomationRunSource, /controllerDeferredApprovalIds/);
 assert.match(fullGameAutomationRunSource, /approvalCandidateIds/);
 assert.match(fullGameAutomationRunSource, /approveBest\(args, approvalCandidateIds\)/);
+assert.match(fullGameAutomationRunSource, /--clear-stop/);
+assert.match(fullGameAutomationRunSource, /clearing previous stop reason before resume/);
 assert.doesNotMatch(fullGameAutomationRunSource, /db\.update\(/);
 assert.match(staleScoreReevaluationRunSource, /path\.join\('\.omx', 'state', 'stale-score-runs'\)/);
 assert.match(staleScoreReevaluationRunSource, /stale-score-run-\$\{runId\}\.md/);

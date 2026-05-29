@@ -51,6 +51,7 @@ type RunArgs = {
   rowTimeoutMs: number;
   evaluationMode: EvaluationMode;
   poll: boolean;
+  clearStop: boolean;
   stopAfterWindow: boolean;
   timeoutMs: number;
   intervalMs: number;
@@ -213,6 +214,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
     evaluationMode: parseEvaluationMode(readValue(argv, '--evaluation-mode')),
     poll: argv.includes('--poll'),
+    clearStop: argv.includes('--clear-stop'),
     stopAfterWindow: argv.includes('--stop-after-window'),
     timeoutMs: Math.max(60_000, readNumber(argv, '--timeout-ms') ?? 2 * 60 * 60_000),
     intervalMs: Math.max(1000, readNumber(argv, '--interval-ms') ?? 5000),
@@ -1021,6 +1023,10 @@ async function main() {
   loadLocalEnvFile();
   const args = parseArgs();
   const state = args.resume ? await loadState(args.resume) : await createState(args);
+  if (args.resume && args.clearStop && state.stopReason) {
+    console.log(`[full-game-automation] clearing previous stop reason before resume: ${state.stopReason}`);
+    state.stopReason = null;
+  }
   await saveState(state);
 
   if (state.inFlightWindow && args.poll) {

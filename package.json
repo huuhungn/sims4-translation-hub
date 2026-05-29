@@ -32,6 +32,7 @@
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",
     "ops:approved-quality-sweep": "tsx scripts/ops/approved-quality-sweep.ts",
     "ops:approved-warning-review": "tsx scripts/ops/approved-warning-review.ts",
+    "ops:approved-memory-propagation-run": "tsx scripts/ops/approved-memory-propagation-run.ts",
     "ops:quality-evaluation-run": "tsx scripts/ops/quality-evaluation-run.ts",
     "ops:quality-translate-evaluate-run": "tsx scripts/ops/quality-translate-evaluate-run.ts",
     "ops:full-game-automation-run": "tsx scripts/ops/full-game-automation-run.ts",

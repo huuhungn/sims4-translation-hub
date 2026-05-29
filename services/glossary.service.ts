@@ -261,6 +261,51 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     rulesContext: 'Occult Sim type in Realm of Magic. Use a concise Vietnamese fantasy term.',
     isLocked: false,
   },
+  {
+    englishTerm: 'Practical Magic',
+    vietnameseTerm: 'Ma Thuật Thực Dụng',
+    rulesContext: 'Realm of Magic school label. Use this concise UI term for the Practical magic category.',
+  },
+  {
+    englishTerm: 'Mischief Magic',
+    vietnameseTerm: 'Ma Thuật Tinh Quái',
+    rulesContext: 'Realm of Magic school label. Keep the playful mischief meaning; do not translate as evil/violent magic.',
+  },
+  {
+    englishTerm: 'Untamed Magic',
+    vietnameseTerm: 'Ma Thuật Hoang Dã',
+    rulesContext: 'Realm of Magic school label. Preserve the untamed/uncontrolled meaning.',
+  },
+  {
+    englishTerm: 'Practical Spellcaster',
+    vietnameseTerm: 'Pháp Sư Thực Dụng',
+    rulesContext: 'Realm of Magic spellcaster specialization. Use in prose and aspiration descriptions.',
+  },
+  {
+    englishTerm: 'Mischief Spellcaster',
+    vietnameseTerm: 'Pháp Sư Tinh Quái',
+    rulesContext: 'Realm of Magic spellcaster specialization. Keep the playful mischief meaning.',
+  },
+  {
+    englishTerm: 'Untamed Spellcaster',
+    vietnameseTerm: 'Pháp Sư Hoang Dã',
+    rulesContext: 'Realm of Magic spellcaster specialization. Preserve the untamed/uncontrolled meaning.',
+  },
+  {
+    englishTerm: 'Alchemy',
+    vietnameseTerm: 'Giả Kim Thuật',
+    rulesContext: 'Realm of Magic potions/alchemy school label. Use Title Case for UI labels.',
+  },
+  {
+    englishTerm: 'Spell Book',
+    vietnameseTerm: 'Sách Phép',
+    rulesContext: 'Realm of Magic UI object/book label. Use Title Case for UI labels.',
+  },
+  {
+    englishTerm: 'The Schools of Magic',
+    vietnameseTerm: 'Các Trường Phái Ma Thuật',
+    rulesContext: 'Realm of Magic category heading for magic schools. Use Title Case for UI labels.',
+  },
 ] as const;
 
 const AMBIGUOUS_SIMS_GLOSSARY_SEED: readonly AmbiguousSimsGlossarySeedEntry[] = [

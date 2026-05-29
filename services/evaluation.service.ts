@@ -711,6 +711,54 @@ const KNOWN_TERM_TRANSLATION_POLICIES: KnownTermTranslationPolicy[] = [
     rejectedReasoning:
       'Terminology error: "Dấu Áo" reads as marks on clothing and loses the pet/CAS fur-marking meaning of "Coat Markings".',
   },
+  {
+    source: 'practical magic',
+    preferred: new Set(['ma thuat thuc dung']),
+    acceptable: new Set(['ma thuat huu ich']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 84,
+    acceptableMaxScorePercent: 88,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Practical Magic" is a Realm of Magic school label, so "Ma Thuat Thuc Dung" preserves the gameplay category.',
+    acceptableReasoning:
+      'Terminology note: "Ma Thuat Huu Ich" is understandable, but "Ma Thuat Thuc Dung" better matches the Practical school label.',
+  },
+  {
+    source: 'mischief magic',
+    preferred: new Set(['ma thuat tinh quai']),
+    acceptable: new Set(['ma thuat tinh nghich', 'ma thuat nghich ngom']),
+    rejectedLiteral: new Set(['ma thuat tan ac']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 88,
+    acceptableMaxScorePercent: 90,
+    rejectedMaxScorePercent: 35,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Mischief Magic" is a playful Realm of Magic school label, so "Ma Thuat Tinh Quai" is preferred.',
+    acceptableReasoning:
+      'Terminology note: this candidate keeps the playful mischief meaning, but "Ma Thuat Tinh Quai" is the preferred concise UI label.',
+    rejectedReasoning:
+      'Terminology error: "Ma Thuat Tan Ac" shifts Mischief Magic into evil/violent meaning instead of playful magical pranks.',
+  },
+  {
+    source: 'untamed magic',
+    preferred: new Set(['ma thuat hoang da', 'ma thuat bat kham']),
+    rejectedLiteral: new Set(['ma thuat bi an']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    rejectedMaxScorePercent: 35,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Untamed Magic" is the uncontrolled Realm of Magic school label, so "Ma Thuat Hoang Da" or "Ma Thuat Bat Kham" preserves the meaning.',
+    rejectedReasoning:
+      'Terminology error: "Ma Thuat Bi An" means mysterious magic and loses the untamed/uncontrolled school meaning.',
+  },
 ];
 
 function withTitleCasePolicyAdjustment(

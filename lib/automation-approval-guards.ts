@@ -1,6 +1,6 @@
 import type { CandidateScore } from '@/types';
 
-const PET_CLASSIFIER_REGEX = /^\s*(?:Chó|Mèo)\b/i;
+const PET_CLASSIFIER_REGEX = /^\s*(?:Ch\u00f3|M\u00e8o)(?=\s|$)/iu;
 
 function compact(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
@@ -40,7 +40,7 @@ function isScoredUsableAlternative(score: CandidateScore): boolean {
 }
 
 export const UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL =
-  'Unchanged English pet breed label has a usable Chó/Mèo candidate; defer unattended approval.';
+  'Unchanged English pet breed label has a usable Ch\u00f3/M\u00e8o candidate; defer unattended approval.';
 
 export function shouldDeferUnchangedPetBreedAutoApproval(input: {
   sourceText: string;

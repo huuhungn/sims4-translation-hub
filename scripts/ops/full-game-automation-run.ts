@@ -363,13 +363,8 @@ function classifyRow(row: RunRow, freshness: FreshnessContext): { action: RowAct
   if (!best) return { action: 'needs_deep_evaluate', reason: 'no scored candidate after quality evaluation', bestScore: null };
 
   const bestScore = scorePercent(best);
-  if (shouldDeferUnchangedPetBreedAutoApproval({
-    sourceText: row.englishText,
-    bestCandidate: best,
-    candidateScores: row.candidateScores,
-  })) {
-    return { action: 'bad_candidate_score_risk', reason: UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL, bestScore };
-  }
+  const approvalRisk = classifyBadApprovalRisk(row, freshness);
+  if (approvalRisk) return approvalRisk;
   if (best.autoApproveEligible === true && !hasHardBlocker(best)) {
     return { action: 'eligible_not_approved', reason: 'candidate is eligible but was not approved by guarded bulk approve', bestScore };
   }
@@ -388,6 +383,26 @@ function classifyRow(row: RunRow, freshness: FreshnessContext): { action: RowAct
     return { action: 'insufficient_rag_trust', reason: best.autoApproveBlockedReason ?? 'insufficient approved-memory/RAG trust', bestScore };
   }
   return { action: 'needs_manual_edit', reason: best.autoApproveBlockedReason ?? 'candidate needs manual review before approval', bestScore };
+}
+
+function classifyBadApprovalRisk(
+  row: RunRow,
+  freshness: FreshnessContext
+): { action: RowAction; reason: string; bestScore: number | null } | null {
+  const best = bestFreshScored(row, freshness) ?? bestScored(row.candidateScores);
+  if (!best) return null;
+  const bestScore = scorePercent(best);
+  if (shouldDeferUnchangedPetBreedAutoApproval({
+    sourceText: row.englishText,
+    bestCandidate: best,
+    candidateScores: row.candidateScores,
+  })) {
+    return { action: 'bad_candidate_score_risk', reason: UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL, bestScore };
+  }
+  if (best.autoApproveEligible === true && hasHardBlocker(best)) {
+    return { action: 'bad_candidate_score_risk', reason: 'eligible flag conflicts with hard blocker', bestScore };
+  }
+  return null;
 }
 
 async function getFreshnessContext(): Promise<FreshnessContext> {
@@ -727,8 +742,17 @@ async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightW
 async function finishWindow(args: RunArgs, state: RunState, window: InFlightWindow, failedJobCount: number): Promise<void> {
   const freshness = await getFreshnessContext();
   const rows = await loadRowsByIds(window.ids);
-  const nonApprovedIds = rows.filter((row) => row.status !== 'approved').map((row) => row.id);
-  const approval = await approveBest(args, nonApprovedIds);
+  const nonApprovedRows = rows.filter((row) => row.status !== 'approved');
+  const controllerDeferredApprovalIds = new Set(
+    nonApprovedRows
+      .filter((row) => classifyBadApprovalRisk(row, freshness)?.action === 'bad_candidate_score_risk')
+      .map((row) => row.id)
+  );
+  const approvalCandidateIds = nonApprovedRows
+    .filter((row) => !controllerDeferredApprovalIds.has(row.id))
+    .map((row) => row.id);
+  const nonApprovedIds = nonApprovedRows.map((row) => row.id);
+  const approval = await approveBest(args, approvalCandidateIds);
   state.approvedIds = [...new Set([...state.approvedIds, ...approval.approvedIds])];
   state.skippedApprovalIds = [...new Set([...state.skippedApprovalIds, ...nonApprovedIds.filter((id) => !approval.approvedIds.includes(id))])];
 
@@ -776,6 +800,8 @@ async function finishWindow(args: RunArgs, state: RunState, window: InFlightWind
 }
 
 function classificationForApprovedId(row: RunRow, approvedIds: number[], freshness: FreshnessContext): { action: RowAction; reason: string; bestScore: number | null } {
+  const approvalRisk = classifyBadApprovalRisk(row, freshness);
+  if (approvalRisk) return approvalRisk;
   if (approvedIds.includes(row.id)) return { action: 'approved', reason: 'guarded bulk approve accepted the best eligible option', bestScore: null };
   return classifyRow(row, freshness);
 }

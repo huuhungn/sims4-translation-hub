@@ -167,6 +167,48 @@ async function main() {
   );
   assert.equal(
     shouldDeferUnchangedPetBreedAutoApproval({
+      sourceText: 'Cocker Spaniel',
+      bestCandidate: {
+        id: 'HIST-2318',
+        text: 'Cocker Spaniel',
+        score: 10,
+        scorePercent: 98,
+        absoluteScore: 98,
+        rank: 1,
+        reasoning: 'Candidate preserves a likely proper name that should remain unchanged.',
+        autoApproveEligible: true,
+        formatStatus: 'pass',
+      },
+      candidateScores: [
+        {
+          id: 'HIST-2318',
+          text: 'Cocker Spaniel',
+          score: 10,
+          scorePercent: 98,
+          absoluteScore: 98,
+          rank: 1,
+          reasoning: 'Candidate preserves a likely proper name that should remain unchanged.',
+          autoApproveEligible: true,
+          formatStatus: 'pass',
+        },
+        {
+          id: 'SUG-85355',
+          text: 'Ch\u00f3 Cocker Spaniel',
+          score: 9,
+          scorePercent: 90,
+          absoluteScore: 90,
+          rank: 2,
+          reasoning: 'Vietnamese dog breed label with classifier.',
+          autoApproveEligible: false,
+          formatStatus: 'pass',
+        },
+      ],
+    }),
+    true,
+    'Cocker Spaniel should be deferred when a Ch\u00f3-prefixed candidate exists'
+  );
+  assert.equal(
+    shouldDeferUnchangedPetBreedAutoApproval({
       sourceText: 'British Shorthair',
       bestCandidate: {
         id: 'SUG-40601',

@@ -94,6 +94,10 @@ async function main() {
     buildWorkspaceScopedHref,
     getWorkspaceScopeSearchParams,
   } = await import('../lib/workspace-url');
+  const {
+    shouldDeferUnchangedPetBreedAutoApproval,
+    UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL,
+  } = await import('../lib/automation-approval-guards');
 
   const source =
     'You can review this information and helpful <b>Lessons</b> any time from the <b>Help Center</b> button!';
@@ -118,6 +122,66 @@ async function main() {
       pack: 'BASE_GAME',
     }),
     '/workspace?focusInstanceId=0x00B3DEDB&focusTranslationId=42567&focusPack=BASE_GAME'
+  );
+  assert.equal(
+    shouldDeferUnchangedPetBreedAutoApproval({
+      sourceText: 'British Shorthair',
+      bestCandidate: {
+        id: 'HIST-2277',
+        text: 'British Shorthair',
+        score: 10,
+        scorePercent: 98,
+        absoluteScore: 98,
+        rank: 1,
+        reasoning: 'Candidate preserves a likely proper name that should remain unchanged.',
+        autoApproveEligible: true,
+        formatStatus: 'pass',
+      },
+      candidateScores: [
+        {
+          id: 'HIST-2277',
+          text: 'British Shorthair',
+          score: 10,
+          scorePercent: 98,
+          absoluteScore: 98,
+          rank: 1,
+          reasoning: 'Candidate preserves a likely proper name that should remain unchanged.',
+          autoApproveEligible: true,
+          formatStatus: 'pass',
+        },
+        {
+          id: 'SUG-40601',
+          text: 'Mèo Anh lông ngắn',
+          score: 9,
+          scorePercent: 85,
+          absoluteScore: 85,
+          rank: 2,
+          reasoning: 'Vietnamese pet breed label with classifier.',
+          autoApproveEligible: false,
+          formatStatus: 'pass',
+        },
+      ],
+    }),
+    true,
+    UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL
+  );
+  assert.equal(
+    shouldDeferUnchangedPetBreedAutoApproval({
+      sourceText: 'British Shorthair',
+      bestCandidate: {
+        id: 'SUG-40601',
+        text: 'Mèo Anh lông ngắn',
+        score: 9,
+        scorePercent: 85,
+        absoluteScore: 85,
+        rank: 1,
+        reasoning: 'Vietnamese pet breed label with classifier.',
+        autoApproveEligible: true,
+        formatStatus: 'pass',
+      },
+      candidateScores: [],
+    }),
+    false
   );
 
   const originalGeneralModel = process.env.OLLAMA_CHAT_MODEL;

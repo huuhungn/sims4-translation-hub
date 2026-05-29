@@ -51,6 +51,7 @@ export async function deleteTranslationHistory(input: {
 import { scheduleSemanticSync, type SemanticScheduleResult } from './semantic-memory.service';
 import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { env } from '@/lib/env';
+import { shouldDeferUnchangedPetBreedAutoApproval } from '@/lib/automation-approval-guards';
 import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import {
   buildEvaluationPromptHash,
@@ -2853,7 +2854,7 @@ export async function bulkApproveHighestScoredTranslations(
 
   for (const id of uniqueIds) {
     const [t] = await db
-      .select({ status: translations.status, candidateScores: translations.candidateScores })
+      .select({ status: translations.status, englishText: translations.englishText, candidateScores: translations.candidateScores })
       .from(translations)
       .where(eq(translations.id, id))
       .limit(1);
@@ -2865,6 +2866,11 @@ export async function bulkApproveHighestScoredTranslations(
 
     const bestCandidate = scores.find((c) => c.rank === 1);
     if (!bestCandidate || bestCandidate.autoApproveEligible !== true) continue;
+    if (shouldDeferUnchangedPetBreedAutoApproval({
+      sourceText: t.englishText,
+      bestCandidate,
+      candidateScores: scores,
+    })) continue;
 
     const optionRef = parseCandidateScoreId(bestCandidate.id);
     if (!optionRef) continue;

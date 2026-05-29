@@ -7,6 +7,10 @@ import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
 import { getEvaluationChatModelName } from '../../lib/evaluation-model';
+import {
+  shouldDeferUnchangedPetBreedAutoApproval,
+  UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL,
+} from '../../lib/automation-approval-guards';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { getGlossaryImpactAudit } from '../../services/glossary-impact-audit.service';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
@@ -359,6 +363,13 @@ function classifyRow(row: RunRow, freshness: FreshnessContext): { action: RowAct
   if (!best) return { action: 'needs_deep_evaluate', reason: 'no scored candidate after quality evaluation', bestScore: null };
 
   const bestScore = scorePercent(best);
+  if (shouldDeferUnchangedPetBreedAutoApproval({
+    sourceText: row.englishText,
+    bestCandidate: best,
+    candidateScores: row.candidateScores,
+  })) {
+    return { action: 'bad_candidate_score_risk', reason: UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL, bestScore };
+  }
   if (best.autoApproveEligible === true && !hasHardBlocker(best)) {
     return { action: 'eligible_not_approved', reason: 'candidate is eligible but was not approved by guarded bulk approve', bestScore };
   }

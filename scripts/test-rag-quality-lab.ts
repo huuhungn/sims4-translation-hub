@@ -512,6 +512,8 @@ assert.match(fullGameAutomationRunSource, /Processed rows/);
 assert.match(fullGameAutomationRunSource, /Pending Future Rows/);
 assert.match(fullGameAutomationRunSource, /insufficient_rag_trust/);
 assert.match(fullGameAutomationRunSource, /bad_candidate_score_risk/);
+assert.match(fullGameAutomationRunSource, /shouldDeferUnchangedPetBreedAutoApproval/);
+assert.match(fullGameAutomationRunSource, /UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL/);
 assert.doesNotMatch(fullGameAutomationRunSource, /db\.update\(/);
 assert.match(staleScoreReevaluationRunSource, /path\.join\('\.omx', 'state', 'stale-score-runs'\)/);
 assert.match(staleScoreReevaluationRunSource, /stale-score-run-\$\{runId\}\.md/);

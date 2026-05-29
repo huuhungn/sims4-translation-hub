@@ -16,7 +16,7 @@ const paramsSchema = z.object({
 });
 
 const createSuggestionSchema = z.object({
-  suggestedText: z.string().trim().min(1),
+  suggestedText: z.string().refine((value) => /\S/u.test(value), 'suggestedText cannot be empty'),
   source: z.enum(TRANSLATION_SUGGESTION_SOURCES),
   sourceId: z.string().uuid().optional(),
   targetLocale: z.literal('Vietnamese').optional(),

@@ -11,7 +11,7 @@ const paramsSchema = z.object({
 });
 
 const updateSuggestionSchema = z.object({
-  suggestedText: z.string().trim().min(1),
+  suggestedText: z.string().refine((value) => /\S/u.test(value), 'suggestedText cannot be empty'),
 });
 
 function getEditorId(request: NextRequest): string {

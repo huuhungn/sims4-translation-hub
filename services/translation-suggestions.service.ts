@@ -148,6 +148,13 @@ export interface TranslationSuggestionDto {
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
+function preserveSuggestedTextInput(value: string): string {
+  if (!/\S/u.test(value)) {
+    throw new ValidationError('suggestedText cannot be empty');
+  }
+  return value;
+}
+
 export type WorkspaceOptionKind = 'suggestion' | 'history';
 
 export interface WorkspaceOptionDto {
@@ -1192,10 +1199,7 @@ export async function recordSuggestionEvaluationScore(input: {
   reasoning: string;
   evaluatedBy: string;
 }): Promise<TranslationSuggestionDto> {
-  const suggestedText = input.suggestedText.trim();
-  if (!suggestedText) {
-    throw new ValidationError('suggestedText cannot be empty');
-  }
+  const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
   try {
     return await db.transaction(async (tx) => {
@@ -1363,10 +1367,7 @@ export async function recordWorkspaceOptionEvaluationScore(input: {
   sourceCacheStats?: CandidateScore['sourceCacheStats'];
   evaluatedBy: string;
 }): Promise<WorkspaceOptionDto> {
-  const suggestedText = input.suggestedText.trim();
-  if (!suggestedText) {
-    throw new ValidationError('suggestedText cannot be empty');
-  }
+  const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
   const optionRef = parseWorkspaceOptionKey(input.optionKey);
 
@@ -2128,10 +2129,7 @@ export async function createTranslationSuggestion(input: {
     update: typeof db.update;
   };
 }): Promise<{ suggestion: TranslationSuggestionDto; created: boolean }> {
-  const suggestedText = input.suggestedText.trim();
-  if (!suggestedText) {
-    throw new ValidationError('suggestedText cannot be empty');
-  }
+  const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
   try {
     const executor = (input.executor ?? db) as {
@@ -2388,10 +2386,7 @@ export async function completeProcessingAiSuggestion(input: {
   evaluationReason: string;
   completedBy: string;
 }): Promise<TranslationSuggestionDto> {
-  const suggestedText = input.suggestedText.trim();
-  if (!suggestedText) {
-    throw new ValidationError('suggestedText cannot be empty');
-  }
+  const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
   try {
     return await db.transaction(async (tx) => {
@@ -2557,10 +2552,7 @@ export async function updateTranslationSuggestion(input: {
   suggestedText: string;
   updatedBy: string;
 }): Promise<TranslationSuggestionDto> {
-  const suggestedText = input.suggestedText.trim();
-  if (!suggestedText) {
-    throw new ValidationError('suggestedText cannot be empty');
-  }
+  const suggestedText = preserveSuggestedTextInput(input.suggestedText);
 
   try {
     return await db.transaction(async (tx) => {

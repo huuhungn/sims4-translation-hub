@@ -778,7 +778,85 @@ const KNOWN_TERM_TRANSLATION_POLICIES: KnownTermTranslationPolicy[] = [
     rejectedReasoning:
       'Terminology error: this wording adds a candy/box meaning and is less accurate than the established Day of the Dead item label "Dau Lau Duong".',
   },
+  {
+    source: 'plantsim challenge',
+    preferred: new Set(['thu thach sim thuc vat']),
+    acceptable: new Set(['thu thach sim cay', 'thu thach sim nguoi cay', 'thu thach plantsim']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 78,
+    acceptableMaxScorePercent: 84,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "PlantSim Challenge" should follow approved memory as "Thu Thach Sim Thuc Vat".',
+    acceptableReasoning:
+      'Terminology note: this candidate is understandable, but approved memory uses "Thu Thach Sim Thuc Vat" for the PlantSim event.',
+  },
+  {
+    source: 'magic beans',
+    preferred: new Set(['dau than']),
+    acceptable: new Set(['dau ma thuat', 'hat dau than', 'hat dau ma thuat']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 78,
+    acceptableMaxScorePercent: 84,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: PlantSim Challenge "Magic Beans" should use the established Sims UI label "Dau Than".',
+    acceptableReasoning:
+      'Terminology note: this candidate keeps the item meaning, but approved memory uses the shorter event label "Dau Than".',
+  },
 ];
+
+function getPlantSimTerminologyAdjustment(
+  englishText: string,
+  vietnameseText: string
+): KnownTermTranslationAdjustment | null {
+  const source = normalizeKnownTermText(englishText);
+  const candidate = normalizeKnownTermText(vietnameseText);
+  if (!source || !candidate) return null;
+
+  const mentionsPlantSim =
+    /\bplantsims?\b/.test(source) ||
+    source.includes('plantsim challenge') ||
+    source.includes('magic plantsim stump');
+  const mentionsPlantSimChallenge = source.includes('plantsim challenge');
+  const mentionsMagicBeans = source.includes('magic beans');
+  const mentionsMagicPlantSimStump = source.includes('magic plantsim stump');
+
+  if (!mentionsPlantSim && !mentionsMagicBeans && !mentionsMagicPlantSimStump) {
+    return null;
+  }
+
+  const missing: string[] = [];
+  if (mentionsPlantSim && !candidate.includes('sim thuc vat')) {
+    missing.push('Sim Thuc Vat');
+  }
+  if (mentionsPlantSimChallenge && !candidate.includes('thu thach sim thuc vat')) {
+    missing.push('Thu Thach Sim Thuc Vat');
+  }
+  if (mentionsMagicBeans && !candidate.includes('dau than')) {
+    missing.push('Dau Than');
+  }
+  if (mentionsMagicPlantSimStump && !candidate.includes('goc cay sim thuc vat than bi')) {
+    missing.push('Goc Cay Sim Thuc Vat Than Bi');
+  }
+
+  if (missing.length === 0) {
+    return {
+      minScorePercent: isTitleCaseLikeText(englishText) && !isTitleCaseLikeText(vietnameseText) ? 94 : 98,
+      reasoning:
+        'Terminology preference: PlantSim event wording follows approved memory with "Sim Thuc Vat", "Dau Than", and "Goc Cay Sim Thuc Vat Than Bi".',
+    };
+  }
+
+  return {
+    maxScorePercent: 84,
+    reasoning: `Terminology note: PlantSim event wording should follow approved memory; missing preferred term(s): ${missing.join(', ')}.`,
+  };
+}
 
 function withTitleCasePolicyAdjustment(
   policy: KnownTermTranslationPolicy,
@@ -870,6 +948,9 @@ function getDeterministicTranslationAdjustment(
 ): KnownTermTranslationAdjustment | null {
   const commonQualityAdjustment = getCommonVietnameseQualityAdjustment(vietnameseText);
   if (commonQualityAdjustment?.riskFlag) return commonQualityAdjustment;
+
+  const plantSimAdjustment = getPlantSimTerminologyAdjustment(englishText, vietnameseText);
+  if (plantSimAdjustment) return plantSimAdjustment;
 
   return getKnownTermTranslationAdjustment(englishText, vietnameseText);
 }

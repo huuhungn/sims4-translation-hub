@@ -463,6 +463,40 @@ async function main() {
   const sugarSkullsPreferred = finalizeCandidateEvaluation('Sugar Skulls', 'Đầu Lâu Đường', perfectDraft);
   assert.ok(!sugarSkullsPreferred.riskFlags.includes('literal_mistranslation'));
   assert.ok(sugarSkullsPreferred.scorePercent >= 98);
+  const plantSimChallengePreferred = finalizeCandidateEvaluation(
+    'PlantSim Challenge',
+    'Thử Thách Sim Thực Vật',
+    perfectDraft
+  );
+  assert.ok(!plantSimChallengePreferred.riskFlags.includes('literal_mistranslation'));
+  assert.ok(plantSimChallengePreferred.scorePercent >= 98);
+  const plantSimChallengeTree = finalizeCandidateEvaluation('PlantSim Challenge', 'Thử Thách Sim Cây', perfectDraft);
+  assert.ok(plantSimChallengeTree.scorePercent <= 84);
+  assert.equal(plantSimChallengeTree.autoApproveEligible, false);
+  const plantSimChallengeCurrent = finalizeCandidateEvaluation(
+    'PlantSim Challenge',
+    'Thử Thách Sim Người Cây',
+    perfectDraft
+  );
+  assert.ok(plantSimChallengeCurrent.scorePercent <= 84);
+  const magicBeansPreferred = finalizeCandidateEvaluation('Magic Beans', 'Đậu Thần', perfectDraft);
+  assert.ok(magicBeansPreferred.scorePercent >= 98);
+  const magicBeansGeneric = finalizeCandidateEvaluation('Magic Beans', 'Đậu Ma Thuật', perfectDraft);
+  assert.ok(magicBeansGeneric.scorePercent <= 84);
+  const plantSimLongSource =
+    'The PlantSim Challenge ends in <span class="timeremaining">{3.Number} days and {2.Number} hours.</span>\\n\\nComplete this collection by talking to PlantSims, and gathering Magic Beans from them based upon their current emotional state.\\n\\nTo learn more and get your very own Magic PlantSim Stump, Call Jasmine Holiday, and when she arrives, Ask About PlantSim Challenge.';
+  const plantSimLongPreferred = finalizeCandidateEvaluation(
+    plantSimLongSource,
+    'Thử Thách Sim Thực Vật kết thúc sau <span class="timeremaining">{3.Number} ngày và {2.Number} giờ.</span>\\n\\nHoàn thành bộ sưu tập này bằng cách trò chuyện với các Sim Thực Vật và thu thập Đậu Thần từ họ dựa trên trạng thái cảm xúc hiện tại của họ.\\n\\nĐể tìm hiểu thêm và nhận Gốc Cây Sim Thực Vật Thần Bí của riêng bạn, hãy gọi Jasmine Holiday, và khi cô ấy đến, hãy Hỏi Về Thử Thách Sim Thực Vật.',
+    perfectDraft
+  );
+  assert.ok(plantSimLongPreferred.scorePercent >= 98);
+  const plantSimLongCurrent = finalizeCandidateEvaluation(
+    plantSimLongSource,
+    'Thử Thách Sim Người Cây kết thúc sau <span class="timeremaining">{3.Number} ngày và {2.Number} giờ.</span>\\n\\nHoàn thành bộ sưu tập này bằng cách nói chuyện với Sim Người Cây, và thu thập Đậu Thần từ họ dựa trên trạng thái cảm xúc hiện tại của mình.\\n\\nĐể tìm hiểu thêm và có được Gốc Sim Người Cây Thần Bí của riêng bạn, hãy gọi cho Jasmine Holiday, và khi cô ấy đến, hãy hỏi về Thử Thách Sim Người Cây.',
+    perfectDraft
+  );
+  assert.ok(plantSimLongCurrent.scorePercent <= 84);
   const exoticFruitTypo = inspectTranslationCandidate('Any Exotic Fruit', 'Trái Cây Nhập Nhẩu Bất Kỳ');
   assert.ok(exoticFruitTypo.riskFlags.includes('literal_mistranslation'));
   assert.equal(exoticFruitTypo.maxScorePercent, 35);

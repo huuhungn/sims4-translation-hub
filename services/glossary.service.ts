@@ -316,6 +316,31 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     vietnameseTerm: 'Đầu Lâu Đường',
     rulesContext: 'Day of the Dead collectible/item label. Prefer this over candy/box wording.',
   },
+  {
+    englishTerm: 'PlantSim',
+    vietnameseTerm: 'Sim Thực Vật',
+    rulesContext: 'Occult/event Sim type used by the PlantSim Challenge. Prefer this established Vietnamese event term over Sim Cây, Sim Người Cây, or untranslated PlantSim.',
+  },
+  {
+    englishTerm: 'PlantSims',
+    vietnameseTerm: 'Sim Thực Vật',
+    rulesContext: 'Plural PlantSim reference. Vietnamese does not need plural marking; keep the established event term.',
+  },
+  {
+    englishTerm: 'PlantSim Challenge',
+    vietnameseTerm: 'Thử Thách Sim Thực Vật',
+    rulesContext: 'Base Game limited-time event label. Match approved memory and Magic Beans references.',
+  },
+  {
+    englishTerm: 'Magic Beans',
+    vietnameseTerm: 'Đậu Thần',
+    rulesContext: 'PlantSim Challenge collectible item label. Prefer the concise established event term over Đậu Ma Thuật.',
+  },
+  {
+    englishTerm: 'Magic PlantSim Stump',
+    vietnameseTerm: 'Gốc Cây Sim Thực Vật Thần Bí',
+    rulesContext: 'PlantSim Challenge object label used with Magic Beans. Preserve the established object wording.',
+  },
 ] as const;
 
 const AMBIGUOUS_SIMS_GLOSSARY_SEED: readonly AmbiguousSimsGlossarySeedEntry[] = [

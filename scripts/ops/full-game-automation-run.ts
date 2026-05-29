@@ -45,6 +45,7 @@ type RunArgs = {
   runId: string | null;
   resume: string | null;
   limit: number;
+  startAfterId: number | null;
   windowSize: number;
   translateChunkSize: number;
   evaluateChunkSize: number;
@@ -208,6 +209,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     runId: readValue(argv, '--run-id'),
     resume: readValue(argv, '--resume'),
     limit: Math.max(1, Math.min(10000, readNumber(argv, '--limit') ?? DEFAULT_LIMIT)),
+    startAfterId: readNumber(argv, '--start-after-id'),
     windowSize: Math.max(1, Math.min(50, readNumber(argv, '--window-size') ?? DEFAULT_WINDOW_SIZE)),
     translateChunkSize: Math.max(1, Math.min(50, readNumber(argv, '--translate-chunk-size') ?? DEFAULT_TRANSLATE_CHUNK_SIZE)),
     evaluateChunkSize: Math.max(1, Math.min(50, readNumber(argv, '--evaluate-chunk-size') ?? DEFAULT_EVALUATE_CHUNK_SIZE)),
@@ -441,7 +443,7 @@ async function loadRowsByIds(ids: number[]): Promise<RunRow[]> {
   });
 }
 
-async function loadAutomationCandidates(limit: number): Promise<RunRow[]> {
+async function loadAutomationCandidates(limit: number, startAfterId: number | null): Promise<RunRow[]> {
   const rows = await db
     .select({
       id: translations.id,
@@ -453,7 +455,7 @@ async function loadAutomationCandidates(limit: number): Promise<RunRow[]> {
       candidateScores: translations.candidateScores,
     })
     .from(translations)
-    .where(sql`${translations.status} <> 'approved' and ${translations.status} <> 'rejected'`)
+    .where(sql`${translations.status} <> 'approved' and ${translations.status} <> 'rejected' and (${startAfterId}::int is null or ${translations.id} > ${startAfterId})`)
     .orderBy(asc(translations.id))
     .limit(limit);
   return rows.map((row) => ({
@@ -513,9 +515,14 @@ function addSelection(
   seen.add(row.id);
 }
 
-async function selectRows(limit: number, includeApprovedWarnings: boolean, freshness: FreshnessContext): Promise<SelectedRow[]> {
+async function selectRows(
+  limit: number,
+  includeApprovedWarnings: boolean,
+  freshness: FreshnessContext,
+  startAfterId: number | null
+): Promise<SelectedRow[]> {
   const liveQueuedIds = await listLiveQueuedTranslationIds();
-  const candidates = (await loadAutomationCandidates(Math.max(limit * 8, 3000))).filter((row) => !liveQueuedIds.has(row.id));
+  const candidates = (await loadAutomationCandidates(Math.max(limit * 8, 3000), startAfterId)).filter((row) => !liveQueuedIds.has(row.id));
   const selected: SelectedRow[] = [];
   const seen = new Set<number>();
 
@@ -585,7 +592,7 @@ async function createState(args: RunArgs): Promise<RunState> {
     runId,
     createdAt: now,
     updatedAt: now,
-    selectedRows: await selectRows(args.limit, args.includeApprovedWarnings, freshness),
+    selectedRows: await selectRows(args.limit, args.includeApprovedWarnings, freshness, args.startAfterId),
     nextIndex: 0,
     windowSize: args.windowSize,
     translateChunkSize: args.translateChunkSize,

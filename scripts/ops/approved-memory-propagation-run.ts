@@ -339,9 +339,10 @@ async function main() {
   console.log(`[approved-memory-propagation] source-memory-candidates=${report.sourceMemoryCandidateCount}`);
   console.log(`[approved-memory-propagation] report=${report.markdownPath}`);
   console.log(`[approved-memory-propagation] json=${report.jsonPath}`);
+  process.exit(0);
 }
 
 main().catch((error) => {
   console.error('[approved-memory-propagation] failed', error);
-  process.exitCode = 1;
+  process.exit(1);
 });

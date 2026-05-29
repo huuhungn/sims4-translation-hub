@@ -613,6 +613,8 @@ assert.match(approvedMemoryPropagationRunSource, /approved_pairs\.vietnamese_tex
 assert.match(approvedMemoryPropagationRunSource, /approved_source\.english_text = target\.english_text/);
 assert.doesNotMatch(approvedMemoryPropagationRunSource, /db\.update\(/);
 assert.doesNotMatch(approvedMemoryPropagationRunSource, /update translations/i);
+assert.match(approvedMemoryPropagationRunSource, /process\.exit\(0\)/);
+assert.match(approvedMemoryPropagationRunSource, /process\.exit\(1\)/);
 assert.match(promptServiceSource, /function getPromptAliasCandidates/);
 assert.match(promptServiceSource, /tag !== 'latest'/);
 assert.match(promptServiceSource, /\$\{base\}:latest/);

@@ -4,12 +4,14 @@ import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { compareProtectedSyntax } from '../../lib/protected-syntax';
 import { listOpsJobs, type OpsJobStatus } from '../../services/ops.service';
 
 type RunArgs = {
   baseUrl: string;
   limit: number;
   sourceMemoryLimit: number;
+  applySourceMemory: boolean;
   startAfterId: number | null;
   dryRun: boolean;
   skipQueueCheck: boolean;
@@ -51,6 +53,9 @@ type RunReport = {
   approvedCount: number;
   skippedCount: number;
   sourceMemoryCandidateCount: number;
+  sourceMemoryAppliedCount: number;
+  sourceMemoryApprovedCount: number;
+  sourceMemorySkippedCount: number;
   exactRows: ExactApprovedMemoryRow[];
   sourceMemoryRows: SourceApprovedMemoryRow[];
   markdownPath: string;
@@ -77,6 +82,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     limit: Math.max(1, Math.min(1000, readNumber(argv, '--limit') ?? 500)),
     sourceMemoryLimit: Math.max(0, Math.min(1000, readNumber(argv, '--source-memory-limit') ?? 50)),
+    applySourceMemory: argv.includes('--apply-source-memory'),
     startAfterId: readNumber(argv, '--start-after-id'),
     dryRun: argv.includes('--dry-run'),
     skipQueueCheck: argv.includes('--skip-queue-check'),
@@ -119,6 +125,22 @@ async function apiPost<T>(args: RunArgs, pathname: string, body: unknown): Promi
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
     throw new Error(payload?.error?.message ?? payload?.message ?? `POST ${pathname} failed with ${response.status}`);
+  }
+  return payload.data as T;
+}
+
+async function apiPatch<T>(args: RunArgs, pathname: string, body: unknown): Promise<T> {
+  const response = await fetch(`${args.baseUrl}${pathname}`, {
+    method: 'PATCH',
+    headers: {
+      ...authHeaders(),
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.error?.message ?? payload?.message ?? `PATCH ${pathname} failed with ${response.status}`);
   }
   return payload.data as T;
 }
@@ -186,15 +208,25 @@ async function listSourceApprovedMemoryRows(args: RunArgs): Promise<SourceApprov
   if (args.sourceMemoryLimit <= 0) return [];
   const startClause = args.startAfterId ? sql`and target.id > ${args.startAfterId}` : sql``;
   const result = await db.execute(sql`
-    with approved_source as (
-      select distinct on (english_text)
-        id as approved_peer_id,
-        english_text,
-        vietnamese_text as approved_vietnamese_text,
-        updated_at as approved_peer_updated_at
+    with approved_variants as (
+      select english_text
       from translations
       where status = 'approved'
-      order by english_text, updated_at desc, id desc
+        and coalesce(vietnamese_text, '') <> ''
+      group by english_text
+      having count(distinct vietnamese_text) = 1
+    ),
+    approved_source as (
+      select distinct on (approved_variants.english_text)
+        translations.id as approved_peer_id,
+        translations.english_text,
+        translations.vietnamese_text as approved_vietnamese_text,
+        translations.updated_at as approved_peer_updated_at
+      from approved_variants
+      join translations
+        on translations.english_text = approved_variants.english_text
+       and translations.status = 'approved'
+      order by approved_variants.english_text, translations.updated_at desc, translations.id desc
     )
     select
       target.id,
@@ -207,7 +239,7 @@ async function listSourceApprovedMemoryRows(args: RunArgs): Promise<SourceApprov
     join approved_source
       on approved_source.english_text = target.english_text
     where target.status <> 'approved'
-      and target.vietnamese_text <> approved_source.approved_vietnamese_text
+      and target.vietnamese_text is distinct from approved_source.approved_vietnamese_text
       ${startClause}
     order by target.id asc
     limit ${args.sourceMemoryLimit}
@@ -245,6 +277,55 @@ async function approveExactRows(args: RunArgs, rows: ExactApprovedMemoryRow[]): 
   return { requestedCount, approvedCount, skippedCount, approvedIds };
 }
 
+function sourceMemoryRowIsSafe(row: SourceApprovedMemoryRow): boolean {
+  if (!row.approvedVietnameseText.trim()) return false;
+  return compareProtectedSyntax(row.englishText, row.approvedVietnameseText).matches;
+}
+
+async function applySourceMemoryRows(args: RunArgs, rows: SourceApprovedMemoryRow[]): Promise<{
+  appliedCount: number;
+  approvedCount: number;
+  skippedCount: number;
+  approvedIds: number[];
+}> {
+  const safeRows = rows.filter(sourceMemoryRowIsSafe);
+  if (!args.applySourceMemory || args.dryRun || safeRows.length === 0) {
+    return {
+      appliedCount: 0,
+      approvedCount: 0,
+      skippedCount: args.applySourceMemory && args.dryRun ? safeRows.length : rows.length - safeRows.length,
+      approvedIds: [],
+    };
+  }
+
+  const appliedIds: number[] = [];
+  for (const row of safeRows) {
+    await apiPatch(args, `/api/workspace/strings/${row.id}`, {
+      vietnameseText: row.approvedVietnameseText,
+    });
+    appliedIds.push(row.id);
+  }
+
+  const approvalResult = await approveExactRows(
+    args,
+    safeRows.map((row) => ({
+      id: row.id,
+      englishText: row.englishText,
+      vietnameseText: row.approvedVietnameseText,
+      status: 'source_memory_applied',
+      approvedPeerId: row.approvedPeerId,
+      approvedPeerUpdatedAt: row.approvedPeerUpdatedAt,
+    }))
+  );
+
+  return {
+    appliedCount: appliedIds.length,
+    approvedCount: approvalResult.approvedCount,
+    skippedCount: rows.length - appliedIds.length + approvalResult.skippedCount,
+    approvedIds: approvalResult.approvedIds,
+  };
+}
+
 function buildMarkdownReport(report: RunReport): string {
   const lines = [
     '# Approved Memory Propagation Run',
@@ -260,6 +341,9 @@ function buildMarkdownReport(report: RunReport): string {
     `- Approved via Workspace bulk approve API: ${report.approvedCount}`,
     `- Skipped: ${report.skippedCount}`,
     `- Source-only approved-memory candidates sampled: ${report.sourceMemoryCandidateCount}`,
+    `- Source-only rows patched via Workspace API: ${report.sourceMemoryAppliedCount}`,
+    `- Source-only rows approved after patch: ${report.sourceMemoryApprovedCount}`,
+    `- Source-only rows skipped: ${report.sourceMemorySkippedCount}`,
     '',
     '## Exact Matches',
     '',
@@ -295,7 +379,9 @@ function buildMarkdownReport(report: RunReport): string {
     '',
     '- This run never calls LLMs and never writes directly to the database.',
     '- Exact propagation approves only rows whose source text and Vietnamese text already match an approved row.',
-    '- Source-only rows are report-only; evaluate or manually review before changing them.'
+    '- Source-only rows are report-only by default.',
+    '- With --apply-source-memory, source-only propagation copies the single approved Vietnamese variant for an exact source match through the Workspace PATCH API, then approves through the Workspace bulk approve API.',
+    '- Source-only propagation skips rows whose approved memory text does not preserve protected syntax exactly.'
   );
 
   return `${lines.join('\n')}\n`;
@@ -319,6 +405,7 @@ async function main() {
   const exactRows = await listExactApprovedMemoryRows(args);
   const sourceMemoryRows = await listSourceApprovedMemoryRows(args);
   const bulkResult = await approveExactRows(args, exactRows);
+  const sourceMemoryResult = await applySourceMemoryRows(args, sourceMemoryRows);
   const report: RunReport = {
     generatedAt: new Date().toISOString(),
     dryRun: args.dryRun,
@@ -328,6 +415,9 @@ async function main() {
     approvedCount: bulkResult.approvedCount,
     skippedCount: bulkResult.skippedCount,
     sourceMemoryCandidateCount: sourceMemoryRows.length,
+    sourceMemoryAppliedCount: sourceMemoryResult.appliedCount,
+    sourceMemoryApprovedCount: sourceMemoryResult.approvedCount,
+    sourceMemorySkippedCount: sourceMemoryResult.skippedCount,
     exactRows,
     sourceMemoryRows,
     markdownPath: args.reportPath ?? defaultReportPath(slug),
@@ -336,7 +426,10 @@ async function main() {
 
   await writeReports(report);
   console.log(`[approved-memory-propagation] exact=${report.exactMatchCount} approved=${report.approvedCount} dryRun=${report.dryRun ? 'yes' : 'no'}`);
-  console.log(`[approved-memory-propagation] source-memory-candidates=${report.sourceMemoryCandidateCount}`);
+  console.log(
+    `[approved-memory-propagation] source-memory-candidates=${report.sourceMemoryCandidateCount} ` +
+      `applied=${report.sourceMemoryAppliedCount} approved=${report.sourceMemoryApprovedCount} skipped=${report.sourceMemorySkippedCount}`
+  );
   console.log(`[approved-memory-propagation] report=${report.markdownPath}`);
   console.log(`[approved-memory-propagation] json=${report.jsonPath}`);
   process.exit(0);

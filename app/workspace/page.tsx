@@ -3841,8 +3841,8 @@ function WorkspacePageContent() {
   const handleSaveSuggestion = async (): Promise<number | null> => {
     if (!detail || !selectedId || savingSuggestion || detailMutationLocked) return null;
 
-    const suggestedText = draftText.trim();
-    if (!suggestedText) {
+    const suggestedText = draftText;
+    if (!/\S/u.test(suggestedText)) {
       setErrorMessage('Type a draft suggestion before saving.');
       return null;
     }

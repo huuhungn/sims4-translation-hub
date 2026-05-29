@@ -201,6 +201,8 @@ assert.match(translationSuggestionsServiceSource, /evaluationJobId: input\.evalu
 assert.match(translationSuggestionsServiceSource, /function preserveSuggestedTextInput/);
 assert.match(translationSuggestionsServiceSource, /\/\\S\/u\.test\(value\)/);
 assert.doesNotMatch(translationSuggestionsServiceSource, /const suggestedText = input\.suggestedText\.trim\(\);/);
+assert.doesNotMatch(workspacePageSource, /const suggestedText = draftText\.trim\(\);/);
+assert.match(workspacePageSource, /if \(!\/\\S\/u\.test\(suggestedText\)\)/);
 assert.match(createWorkspaceSuggestionRouteSource, /suggestedText: z\.string\(\)\.refine\(\(value\) => \/\\S\/u\.test\(value\)/);
 assert.match(updateWorkspaceSuggestionRouteSource, /suggestedText: z\.string\(\)\.refine\(\(value\) => \/\\S\/u\.test\(value\)/);
 assert.doesNotMatch(createWorkspaceSuggestionRouteSource, /suggestedText: z\.string\(\)\.trim\(\)\.min\(1\)/);

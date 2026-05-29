@@ -359,6 +359,22 @@ async function main() {
   assert.equal(placeholderOnlyCopy.warningReasons.includes('source_copy'), false);
   assert.equal(placeholderOnlyCopy.severeReasons.includes('source_copy'), false);
 
+  const nestedPlaceholderOnlyCopy = classifyApprovedQualityRow({
+    row: {
+      id: 2480,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: '{0.Number} {S0.{S1.ObjectName}}{P0.{P1.ObjectName}}',
+      vietnameseText: '{0.Number} {S0.{S1.ObjectName}}{P0.{P1.ObjectName}}',
+      candidateScores: [currentCandidateScore('{0.Number} {S0.{S1.ObjectName}}{P0.{P1.ObjectName}}')],
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.equal(nestedPlaceholderOnlyCopy.warningReasons.includes('source_copy'), false);
+  assert.equal(nestedPlaceholderOnlyCopy.severeReasons.includes('source_copy'), false);
+
   const needsVerbFalsePositive = classifyApprovedQualityRow({
     row: {
       id: 32,

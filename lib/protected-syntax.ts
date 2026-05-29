@@ -52,6 +52,12 @@ interface LineBreakGroup {
   end: number;
 }
 
+const NESTED_SIM_BRANCH_PATTERN = /\{[A-Z]\d+\.\{[^{}]+\}\}/g;
+
+function isInsideRange(index: number, ranges: Array<{ index: number; end: number }>): boolean {
+  return ranges.some((range) => index >= range.index && index < range.end);
+}
+
 function normalizeTag(value: string): string {
   return value.toLowerCase();
 }
@@ -205,16 +211,29 @@ function makeSimsLiteralFallbacks(value: string): string[] {
 export function extractProtectedSyntax(value: string): ProtectedSyntaxItem[] {
   const decoded = decodeSimsText(value);
   const matches: ProtectedSyntaxItem[] = [];
+  const nestedBranchRanges: Array<{ index: number; end: number }> = [];
 
-  for (const match of decoded.matchAll(PROTECTED_SYNTAX_PATTERN)) {
+  for (const match of decoded.matchAll(NESTED_SIM_BRANCH_PATTERN)) {
+    const index = match.index ?? 0;
+    nestedBranchRanges.push({ index, end: index + match[0].length });
     matches.push({
-      kind: classifyProtectedSyntax(match[0]),
+      kind: 'placeholder',
       text: match[0],
-      index: match.index ?? 0,
+      index,
     });
   }
 
-  return matches;
+  for (const match of decoded.matchAll(PROTECTED_SYNTAX_PATTERN)) {
+    const index = match.index ?? 0;
+    if (isInsideRange(index, nestedBranchRanges)) continue;
+    matches.push({
+      kind: classifyProtectedSyntax(match[0]),
+      text: match[0],
+      index,
+    });
+  }
+
+  return matches.sort((left, right) => left.index - right.index);
 }
 
 export function extractProtectedHtmlTags(value: string): string[] {
@@ -236,7 +255,7 @@ export function extractSimsLiterals(value: string): string[] {
 }
 
 export function stripProtectedSyntax(value: string): string {
-  return decodeSimsText(value).replace(PROTECTED_SYNTAX_PATTERN, ' ');
+  return decodeSimsText(value).replace(NESTED_SIM_BRANCH_PATTERN, ' ').replace(PROTECTED_SYNTAX_PATTERN, ' ');
 }
 
 export function compareProtectedSyntax(sourceText: string, candidateText: string): ProtectedSyntaxComparison {

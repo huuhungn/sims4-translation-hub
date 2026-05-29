@@ -618,6 +618,14 @@ async function main() {
   assert.ok(blueSourceCopy.riskFlags.includes('source_copy'));
   assert.ok(blueSourceCopy.scorePercent <= 20);
 
+  const nestedPluralPlaceholderOnly = finalizeCandidateEvaluation(
+    '{0.Number} {S0.{S1.ObjectName}}{P0.{P1.ObjectName}}',
+    '{0.Number} {S0.{S1.ObjectName}}{P0.{P1.ObjectName}}',
+    perfectDraft
+  );
+  assert.equal(nestedPluralPlaceholderOnly.languageStatus, 'vietnamese');
+  assert.deepEqual(nestedPluralPlaceholderOnly.riskFlags, []);
+
   const weakHotSauceDraft = {
     score: 78,
     rubric: {

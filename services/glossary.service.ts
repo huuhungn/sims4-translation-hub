@@ -306,6 +306,16 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     vietnameseTerm: 'Các Trường Phái Ma Thuật',
     rulesContext: 'Realm of Magic category heading for magic schools. Use Title Case for UI labels.',
   },
+  {
+    englishTerm: 'Sugar Skull',
+    vietnameseTerm: 'Đầu Lâu Đường',
+    rulesContext: 'Day of the Dead collectible/item label. Prefer this over candy/box wording.',
+  },
+  {
+    englishTerm: 'Sugar Skulls',
+    vietnameseTerm: 'Đầu Lâu Đường',
+    rulesContext: 'Day of the Dead collectible/item label. Prefer this over candy/box wording.',
+  },
 ] as const;
 
 const AMBIGUOUS_SIMS_GLOSSARY_SEED: readonly AmbiguousSimsGlossarySeedEntry[] = [

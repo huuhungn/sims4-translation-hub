@@ -759,6 +759,25 @@ const KNOWN_TERM_TRANSLATION_POLICIES: KnownTermTranslationPolicy[] = [
     rejectedReasoning:
       'Terminology error: "Ma Thuat Bi An" means mysterious magic and loses the untamed/uncontrolled school meaning.',
   },
+  {
+    source: 'sugar skulls',
+    preferred: new Set(['dau lau duong']),
+    acceptable: new Set(['dau lau duong ngot', 'so duong']),
+    rejectedLiteral: new Set(['keo so duong', 'hop so duong']),
+    preferredMinScorePercent: 98,
+    preferredNonTitleCaseMinScorePercent: 94,
+    preferredNonTitleCaseMaxScorePercent: 94,
+    acceptableMinScorePercent: 82,
+    acceptableMaxScorePercent: 88,
+    rejectedMaxScorePercent: 55,
+    preferTitleCaseWhenSourceTitleCase: true,
+    preferredReasoning:
+      'Terminology preference: "Sugar Skulls" in the Day of the Dead event should use "Dau Lau Duong", matching existing collection/reference wording.',
+    acceptableReasoning:
+      'Terminology note: this candidate keeps the sugar-skull meaning, but "Dau Lau Duong" is the cleaner Sims UI label.',
+    rejectedReasoning:
+      'Terminology error: this wording adds a candy/box meaning and is less accurate than the established Day of the Dead item label "Dau Lau Duong".',
+  },
 ];
 
 function withTitleCasePolicyAdjustment(

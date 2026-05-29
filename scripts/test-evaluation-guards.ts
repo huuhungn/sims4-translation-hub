@@ -453,6 +453,16 @@ async function main() {
   const untamedMagicPreferred = finalizeCandidateEvaluation('Untamed Magic', 'Ma Thuật Hoang Dã', perfectDraft);
   assert.ok(!untamedMagicPreferred.riskFlags.includes('literal_mistranslation'));
   assert.ok(untamedMagicPreferred.scorePercent >= 98);
+  const sugarSkullsCandy = finalizeCandidateEvaluation('Sugar Skulls', 'Kẹo Sọ Đường', perfectDraft);
+  assert.ok(sugarSkullsCandy.riskFlags.includes('literal_mistranslation'));
+  assert.ok(sugarSkullsCandy.scorePercent <= 55);
+  assert.equal(sugarSkullsCandy.autoApproveEligible, false);
+  const sugarSkullsBox = finalizeCandidateEvaluation('Sugar Skulls', 'Hộp Sọ Đường', perfectDraft);
+  assert.ok(sugarSkullsBox.riskFlags.includes('literal_mistranslation'));
+  assert.ok(sugarSkullsBox.scorePercent <= 55);
+  const sugarSkullsPreferred = finalizeCandidateEvaluation('Sugar Skulls', 'Đầu Lâu Đường', perfectDraft);
+  assert.ok(!sugarSkullsPreferred.riskFlags.includes('literal_mistranslation'));
+  assert.ok(sugarSkullsPreferred.scorePercent >= 98);
   const exoticFruitTypo = inspectTranslationCandidate('Any Exotic Fruit', 'Trái Cây Nhập Nhẩu Bất Kỳ');
   assert.ok(exoticFruitTypo.riskFlags.includes('literal_mistranslation'));
   assert.equal(exoticFruitTypo.maxScorePercent, 35);

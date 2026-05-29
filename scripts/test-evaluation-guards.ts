@@ -545,6 +545,16 @@ async function main() {
   assert.equal(genericTitleCasePhrase.languageStatus, 'source_copy');
   assert.ok(genericTitleCasePhrase.riskFlags.includes('source_copy'));
 
+  const homestyleCookingSourceCopy = finalizeCandidateEvaluation('Homestyle Cooking', 'Homestyle Cooking', perfectDraft);
+  assert.equal(homestyleCookingSourceCopy.languageStatus, 'source_copy');
+  assert.ok(homestyleCookingSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(homestyleCookingSourceCopy.scorePercent <= 20);
+
+  const strangerVilleNotesSourceCopy = finalizeCandidateEvaluation('StrangerVille Notes', 'StrangerVille Notes', perfectDraft);
+  assert.equal(strangerVilleNotesSourceCopy.languageStatus, 'source_copy');
+  assert.ok(strangerVilleNotesSourceCopy.riskFlags.includes('source_copy'));
+  assert.ok(strangerVilleNotesSourceCopy.scorePercent <= 20);
+
   const sadMemorySourceCopy = finalizeCandidateEvaluation('Sad Memory', 'Sad Memory', perfectDraft);
   assert.equal(sadMemorySourceCopy.languageStatus, 'source_copy');
   assert.ok(sadMemorySourceCopy.riskFlags.includes('source_copy'));

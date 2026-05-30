@@ -171,6 +171,23 @@ async function main() {
   assert.equal(properNameCopy.warningReasons.includes('source_copy'), false);
   assert.equal(properNameCopy.needsRepair, false);
 
+  const brandCollabTitleCopy = classifyApprovedQualityRow({
+    row: {
+      id: 17,
+      projectId: null,
+      sourceScopeKey: 'BASE_GAME',
+      dlcTag: null,
+      englishText: 'Moschino x The Sims',
+      vietnameseText: 'Moschino x The Sims',
+      candidateScores: null,
+    },
+    glossaryEntries: [],
+    freshness,
+  });
+  assert.notEqual(brandCollabTitleCopy.severity, 'severe');
+  assert.equal(brandCollabTitleCopy.warningReasons.includes('source_copy'), false);
+  assert.equal(brandCollabTitleCopy.needsRepair, false);
+
   const protectedMismatch = classifyApprovedQualityRow({
     row: {
       id: 2,

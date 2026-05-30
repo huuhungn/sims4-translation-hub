@@ -220,7 +220,7 @@ const APPROVED_AUDIT_SOURCE_COPY_BLOCKLIST = wordSet(`
   sim sims the their this to
 `);
 
-const APPROVED_AUDIT_PROPER_NAME_CONNECTOR_WORDS = new Set(['and', 'de', 'del', 'of', 'the', 'van', 'von']);
+const APPROVED_AUDIT_PROPER_NAME_CONNECTOR_WORDS = new Set(['and', 'de', 'del', 'of', 'the', 'van', 'von', 'x']);
 
 function hasApprovedAuditVietnameseSignal(value: string): boolean {
   if (hasVietnameseSignal(value)) return true;
@@ -449,6 +449,7 @@ export function classifyApprovedQualityRow(input: {
     if (
       flag === 'source_copy' &&
       (isNonLanguageExactCopy(input.row.englishText, targetText) ||
+        isLikelyApprovedAuditProperNameCopy(input.row.englishText, targetText) ||
         isProtectedOnlyExactCopy(input.row.englishText, targetText))
     ) {
       continue;

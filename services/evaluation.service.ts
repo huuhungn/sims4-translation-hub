@@ -2627,6 +2627,7 @@ export async function evaluateWorkspaceOptionsBatch(
         budgetProfile: runtime.ragBudgetProfile ?? EVALUATION_RAG_BUDGET_PROFILE,
         forceSkipGameKnowledge: true,
         forceSkipPronounAdvisory: runtime.forceSkipPronounAdvisory === true,
+        suppressCandidateMemory: true,
       }), translation.englishText, evaluationMode);
   const contextBuildMs = Date.now() - contextBuildStartedAt;
   const safetyByOptionKey = new Map(

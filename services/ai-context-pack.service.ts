@@ -95,6 +95,7 @@ export interface BuildAiContextPackOptions {
   budgetProfile?: RagRetrievalBudgetProfile;
   forceSkipGameKnowledge?: boolean;
   forceSkipPronounAdvisory?: boolean;
+  suppressCandidateMemory?: boolean;
 }
 
 function noneIfEmpty(value: string): string {
@@ -479,7 +480,9 @@ export async function buildAiContextPack(
   const qualityHintsText = qualityHints.length > 0
     ? qualityHints.map((hint, index) => `${index + 1}. ${hint}`).join('\n')
     : 'None';
-  const candidateMemory = formatCandidateMemory(translation, retrievalResult.selectedEvidence);
+  const candidateMemory = options.suppressCandidateMemory
+    ? 'None'
+    : formatCandidateMemory(translation, retrievalResult.selectedEvidence);
   const contextText = [approvedMemory, crossLocaleExactReferences, dictionaryContext, candidateMemory, gameKnowledgeContext]
     .filter((value) => value !== 'None')
     .join('\n\n') || 'None';

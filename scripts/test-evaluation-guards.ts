@@ -1633,6 +1633,7 @@ async function main() {
 
   const evaluationServiceSource = readFileSync('services/evaluation.service.ts', 'utf8');
   const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
+  const aiContextPackServiceSource = readFileSync('services/ai-context-pack.service.ts', 'utf8');
   const contextServiceSource = readFileSync('services/context.service.ts', 'utf8');
   const ragRetrievalSource = readFileSync('services/rag-retrieval.service.ts', 'utf8');
   const ragHealthSource = readFileSync('services/rag-health.service.ts', 'utf8');
@@ -1698,6 +1699,9 @@ async function main() {
   assert.match(evaluationServiceSource, /quality evaluation prompt budget/);
   assert.match(evaluationServiceSource, /Quality-first evaluation fell back to manual review/);
   assert.match(evaluationServiceSource, /forceManualReviewReason/);
+  assert.match(aiContextPackServiceSource, /suppressCandidateMemory\?: boolean/);
+  assert.match(aiContextPackServiceSource, /options\.suppressCandidateMemory[\s\S]*\? 'None'[\s\S]*: formatCandidateMemory/);
+  assert.match(evaluationServiceSource, /suppressCandidateMemory: true/);
   assert.match(evaluationServiceSource, /buildManualReviewDeferredWorkspaceDraft/);
   assert.match(evaluationServiceSource, /llmTimeoutMs/);
   assert.match(evaluationServiceSource, /rowDeadlineAtMs/);

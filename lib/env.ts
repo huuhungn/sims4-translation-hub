@@ -62,7 +62,7 @@ const envSchema = z.object({
   EVALUATION_DEFAULT_MODE: z.enum(['quality', 'balanced', 'latency', 'deep']).default('quality'),
   EVALUATION_QUALITY_ROW_TIMEOUT_MS: z.coerce.number().int().min(30_000).default(180_000),
   EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH: z.coerce.number().int().min(500).default(2_500),
-  EVALUATION_QUALITY_MAX_LLM_OPTIONS: z.coerce.number().int().min(1).max(12).default(8),
+  EVALUATION_QUALITY_MAX_LLM_OPTIONS: z.coerce.number().int().min(1).max(12).default(3),
   EVALUATION_DEEP_ROW_TIMEOUT_MS: z.coerce.number().int().min(60_000).default(600_000),
   EVALUATION_DEEP_MAX_LLM_OPTIONS: z.coerce.number().int().min(1).max(12).default(12),
   EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH: z.coerce.number().int().min(100).default(700),

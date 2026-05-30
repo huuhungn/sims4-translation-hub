@@ -2661,7 +2661,7 @@ export async function evaluateWorkspaceOptionsBatch(
     evaluationMode === 'deep'
       ? Math.max(3, runtime.maxLlmOptions ?? env.EVALUATION_DEEP_MAX_LLM_OPTIONS)
       : evaluationMode === 'quality'
-      ? Math.max(EVALUATION_DEFAULT_LLM_OPTION_LIMIT, runtime.maxLlmOptions ?? EVALUATION_DEFAULT_LLM_OPTION_LIMIT)
+      ? Math.max(1, runtime.maxLlmOptions ?? EVALUATION_DEFAULT_LLM_OPTION_LIMIT)
       : promptMode === 'long_compact'
         ? EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT
         : EVALUATION_DEFAULT_LLM_OPTION_LIMIT;

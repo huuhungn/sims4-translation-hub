@@ -1842,6 +1842,7 @@ async function main() {
   assert.match(envSource, /EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH/);
   assert.match(envSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(3\)/);
   assert.match(evaluationServiceSource, /evaluationMode === 'quality'[\s\S]*Math\.max\(1, runtime\.maxLlmOptions \?\? EVALUATION_DEFAULT_LLM_OPTION_LIMIT\)/);
+  assert.match(evaluationServiceSource, /option\.kind === 'history' \|\| sourceLabel\.includes\('upload'\) \|\| sourceLabel\.includes\('manual'\)[\s\S]*\? 12/);
   assert.match(envSource, /EVALUATION_DEEP_ROW_TIMEOUT_MS/);
   assert.match(envSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(12\)/);
   assert.match(dockerComposeSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: \$\{EVALUATION_QUALITY_MAX_LLM_OPTIONS:-3\}/);

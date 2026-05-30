@@ -1951,13 +1951,11 @@ function getWorkspaceOptionLlmPriority(
     : -25 * safety.riskFlags.length;
   const sourceLabel = option.sourceLabel.toLowerCase();
   const sourceScore =
-    sourceLabel.includes('ai')
-      ? 6
-      : sourceLabel.includes('upload') || sourceLabel.includes('manual')
-        ? 4
-        : option.kind === 'history'
-          ? 2
-          : 0;
+    option.kind === 'history' || sourceLabel.includes('upload') || sourceLabel.includes('manual')
+      ? 12
+      : sourceLabel.includes('ai')
+        ? 6
+        : 0;
   return languageScore + formatScore + riskScore + sourceScore;
 }
 

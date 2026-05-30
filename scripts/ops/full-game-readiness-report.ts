@@ -293,7 +293,11 @@ function stillNeedsManualReview(score: CandidateScore, status: string): boolean 
   return (score.riskFlags ?? []).some((flag) => MANUAL_REVIEW_HARD_BLOCKERS.has(flag));
 }
 
-async function loadApprovedWarningKeepIds(): Promise<Set<number>> {
+async function loadApprovedWarningResolution(): Promise<{
+  hasReport: boolean;
+  keepIds: Set<number>;
+  warningIds: Set<number>;
+}> {
   const entries = await readdir(REPORT_DIR).catch(() => []);
   const candidates = await Promise.all(entries
     .filter((name) => /^approved-warning-review-.+\.json$/.test(name))
@@ -303,13 +307,17 @@ async function loadApprovedWarningKeepIds(): Promise<Set<number>> {
       return { fullPath, mtimeMs: info.mtimeMs };
     }));
   const latest = candidates.sort((left, right) => right.mtimeMs - left.mtimeMs)[0];
-  if (!latest) return new Set();
+  if (!latest) return { hasReport: false, keepIds: new Set(), warningIds: new Set() };
   const parsed = JSON.parse(await readFile(latest.fullPath, 'utf8')) as { rows?: unknown };
-  if (!Array.isArray(parsed.rows)) return new Set();
-  return new Set(parsed.rows
+  if (!Array.isArray(parsed.rows)) return { hasReport: false, keepIds: new Set(), warningIds: new Set() };
+  const warningRows = parsed.rows
     .filter((row): row is { translationId: unknown; reviewCategory?: unknown; recommendedAction?: unknown } =>
       typeof row === 'object' && row !== null && 'translationId' in row
-    )
+    );
+  const warningIds = new Set(warningRows
+    .map((row) => Number(row.translationId))
+    .filter((id) => Number.isInteger(id) && id > 0));
+  const keepIds = new Set(warningRows
     .filter((row) =>
       row.recommendedAction === 'keep' &&
       typeof row.reviewCategory === 'string' &&
@@ -317,13 +325,14 @@ async function loadApprovedWarningKeepIds(): Promise<Set<number>> {
     )
     .map((row) => Number(row.translationId))
     .filter((id) => Number.isInteger(id) && id > 0));
+  return { hasReport: true, keepIds, warningIds };
 }
 
 async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count: number; sampleIds: number[] }> {
   if (ids.length === 0) return { count: 0, sampleIds: [] };
-  const [prompts, approvedWarningKeepIds] = await Promise.all([
+  const [prompts, approvedWarningResolution] = await Promise.all([
     getActivePrompts(),
-    loadApprovedWarningKeepIds(),
+    loadApprovedWarningResolution(),
   ]);
   const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
   const modelName = getEvaluationChatModelName();
@@ -337,7 +346,13 @@ async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count:
     .where(inArray(translations.id, ids));
   const unresolvedIds: number[] = [];
   for (const row of rows) {
-    if (row.status === 'approved' && approvedWarningKeepIds.has(row.id)) continue;
+    if (
+      row.status === 'approved' &&
+      approvedWarningResolution.hasReport &&
+      (!approvedWarningResolution.warningIds.has(row.id) || approvedWarningResolution.keepIds.has(row.id))
+    ) {
+      continue;
+    }
     const bestFresh = normalizeCandidateScores(row.candidateScores)
       .filter((score) => isCurrentFreshScoredCandidate(score, promptHash, modelName))
       .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0];

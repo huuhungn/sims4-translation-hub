@@ -14,6 +14,11 @@ import { getActivePrompts } from './prompt.service';
 import { generateFallbackTranslation } from './generation.service';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import { finalizeCandidateEvaluation } from './evaluation.service';
+import {
+  createRagSourceCircuitBreaker,
+  type RagRetrievalBudgetProfile,
+  type RagSourceCircuitBreaker,
+} from './rag-retrieval.service';
 import { repairGeneratedProtectedSyntax } from '@/lib/protected-syntax';
 import {
   getTranslationDraftModelName,
@@ -57,6 +62,19 @@ export interface BatchGeneratedSuggestionValidation {
 }
 
 const BATCH_TRANSLATION_VALIDATION_VERSION = 'batch-translation-deterministic-v1';
+const BATCH_TRANSLATION_RAG_BUDGET_PROFILE: RagRetrievalBudgetProfile = {
+  label: 'batch_translation_draft',
+  criticalSourceTimeoutMs: 6_000,
+  optionalSourceTimeoutMs: 2_000,
+  dictionaryVectorTimeoutMs: 2_000,
+  rerankTimeoutMs: 1_500,
+  gameKnowledgeTimeoutMs: 3_000,
+};
+const BATCH_TRANSLATION_RAG_CIRCUIT_THRESHOLDS = {
+  approved_memory: 2,
+  dictionary_vector_lexical: 1,
+  cross_encoder_rerank: 1,
+} as const;
 
 type BatchValidationGlossaryMatch = Pick<AiContextPack['glossaryMatches'][number], 'englishTerm' | 'vietnameseTerm'>;
 
@@ -114,6 +132,25 @@ function getBatchTranslateBatchRetryAttempts(): number {
 
 function getBatchTranslateFallbackRowTimeoutMs(): number {
   return Math.max(60_000, Math.min(getAiJobLlmTimeoutMs(), Math.floor(Number(env.BATCH_TRANSLATE_FALLBACK_ROW_TIMEOUT_MS) || 600_000)));
+}
+
+function createBatchTranslationRagCircuitBreaker(): RagSourceCircuitBreaker {
+  return createRagSourceCircuitBreaker({
+    thresholds: BATCH_TRANSLATION_RAG_CIRCUIT_THRESHOLDS,
+  });
+}
+
+async function buildBatchTranslationContextPack(
+  translation: TranslationForBatchTranslation,
+  sourceCircuitBreaker: RagSourceCircuitBreaker,
+  persistTrace = true
+): Promise<AiContextPack> {
+  return buildAiContextPack(translation, {
+    action: 'batch_translation',
+    persistTrace,
+    sourceCircuitBreaker,
+    budgetProfile: BATCH_TRANSLATION_RAG_BUDGET_PROFILE,
+  });
 }
 
 function buildBatchValidationRubric(scorePercent: number, formatStatus: CandidateScore['formatStatus']): NonNullable<CandidateScore['rubric']> {
@@ -253,9 +290,10 @@ export async function generateBatchTranslations(
 
   const draftModelName = getTranslationDraftModelName(options.draftModelName);
   const draftProfile = getTranslationDraftProfile(draftModelName);
+  const sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker();
 
   if (draftProfile === 'translategemma') {
-    return await generateTranslateGemmaTranslations(translations, runtime, draftModelName, draftProfile);
+    return await generateTranslateGemmaTranslations(translations, runtime, draftModelName, draftProfile, sourceCircuitBreaker);
   }
 
   console.log(
@@ -277,10 +315,7 @@ export async function generateBatchTranslations(
     getBatchTranslateContextConcurrency(),
     async (translation) => {
       await runtime.onContextRowStart?.(completedContexts, translations.length, translation.id);
-      const contextPack = await buildAiContextPack(translation, {
-        action: 'batch_translation',
-        persistTrace: true,
-      });
+      const contextPack = await buildBatchTranslationContextPack(translation, sourceCircuitBreaker);
       completedContexts += 1;
       await runtime.onContextRowComplete?.(completedContexts, translations.length, translation.id);
 
@@ -420,7 +455,8 @@ async function generateTranslateGemmaTranslations(
   translations: TranslationForBatchTranslation[],
   runtime: BatchTranslationRuntimeHooks,
   modelName: string,
-  draftProfile: TranslationDraftProfile
+  draftProfile: TranslationDraftProfile,
+  sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker()
 ): Promise<BatchTranslationResultItem[]> {
   console.log(
     `[BatchTranslate] Generating per-row TranslateGemma suggestions with ${modelName} for translations: ${translations.map((item) => item.id).join(', ')}`
@@ -435,10 +471,7 @@ async function generateTranslateGemmaTranslations(
     async (translation) => {
       await runtime.onFallbackRowStart?.(completedRows, translations.length, translation.id);
       await runtime.onContextRowStart?.(completedContexts, translations.length, translation.id);
-      const contextPack = await buildAiContextPack(translation, {
-        action: 'batch_translation',
-        persistTrace: true,
-      });
+      const contextPack = await buildBatchTranslationContextPack(translation, sourceCircuitBreaker);
       completedContexts += 1;
       await runtime.onContextRowComplete?.(completedContexts, translations.length, translation.id);
 
@@ -493,6 +526,7 @@ export async function generateBatchTranslationsWithFallback(
 
     const fallbackModelName = getTranslationDraftModelName(options.draftModelName);
     const fallbackDraftProfile = getTranslationDraftProfile(fallbackModelName);
+    const sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker();
     let completedFallbackRows = 0;
     const fallbackResults = await mapWithConcurrency(
       translations,
@@ -525,10 +559,11 @@ export async function generateBatchTranslationsWithFallback(
             }
           );
 
-          const validationContext = await buildAiContextPack(translation, {
-            action: 'batch_translation_validation',
-            persistTrace: false,
-          });
+          const validationContext = await buildBatchTranslationContextPack(
+            translation,
+            sourceCircuitBreaker,
+            false
+          );
           const validated = validateBatchTranslationResult(
             translation,
             text,

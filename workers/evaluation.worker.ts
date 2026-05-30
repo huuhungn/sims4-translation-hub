@@ -108,6 +108,12 @@ function asPositiveRowTimeout(value: unknown): number | null {
   return Math.min(10 * 60_000, Math.floor(parsed));
 }
 
+function asPositiveMaxLlmOptions(value: unknown): number | undefined {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 1) return undefined;
+  return Math.min(12, Math.floor(parsed));
+}
+
 function getDefaultEvaluationMode(): EvaluationMode {
   return normalizeEvaluationMode(env.EVALUATION_DEFAULT_MODE, 'quality');
 }
@@ -446,6 +452,7 @@ type SingleEvaluationOptions = {
   runCircuitKey: string | null;
   rowTimeoutMs: number | null;
   evaluationMode: EvaluationMode;
+  maxLlmOptions?: number;
   approvalResults?: EvaluationApprovalResult[];
   rowTimingReports?: EvaluationRowTimingReport[];
 };
@@ -464,6 +471,7 @@ async function processSingleEvaluation(
     const runCircuitKey = options.runCircuitKey;
     const rowTimeoutMs = options.rowTimeoutMs;
     const evaluationMode = options.evaluationMode;
+    const maxLlmOptions = options.maxLlmOptions;
     const approvalResults = options.approvalResults;
     const rowTimingReports = options.rowTimingReports;
     const rowStartedAtMs = Date.now();
@@ -572,7 +580,7 @@ async function processSingleEvaluation(
           useForceApprovalSafetyFallback: forceApprove,
           llmTimeoutMs: llmTimeouts.batch,
           retryLlmTimeoutMs: llmTimeouts.retry,
-          maxLlmOptions: getMaxLlmOptionsForSource(optionTranslation.englishText, rowTimeoutMs, evaluationMode),
+          maxLlmOptions: maxLlmOptions ?? getMaxLlmOptionsForSource(optionTranslation.englishText, rowTimeoutMs, evaluationMode),
           skipLlmRetry: llmTimeouts.retry <= 0 || latencySensitive,
           forceSkipPronounAdvisory: latencySensitive,
           forceManualReviewReason: forceManualReviewReason ?? undefined,
@@ -993,6 +1001,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     const forceApprove = job.data.forceApprove === true;
     const evaluationMode = normalizeEvaluationMode(job.data.evaluationMode, getDefaultEvaluationMode());
     const rowTimeoutMs = getEffectiveRowTimeoutMs(job.data.rowTimeoutMs, evaluationMode);
+    const maxLlmOptions = asPositiveMaxLlmOptions(job.data.maxLlmOptions);
     const runCircuitKey = normalizeRunCircuitKey(job.data.runCircuitKey);
     const initialRunCircuitSnapshot = await loadRunCircuitSnapshot(runCircuitKey);
 
@@ -1010,6 +1019,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
         runCircuitKey,
         rowTimeoutMs,
         evaluationMode,
+        maxLlmOptions,
         approvalResults,
         rowTimingReports,
       });
@@ -1050,6 +1060,7 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
           runCircuitKey,
           rowTimeoutMs,
           evaluationMode,
+          maxLlmOptions,
           approvalResults,
           rowTimingReports,
         });

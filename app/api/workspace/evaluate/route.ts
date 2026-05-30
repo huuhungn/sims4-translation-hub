@@ -58,6 +58,7 @@ const requestSchema = z.object({
   chunkSize: z.number().int().min(1).max(100).optional(),
   rowTimeoutMs: z.number().int().min(10_000).max(10 * 60_000).optional(),
   evaluationMode: z.enum(['quality', 'balanced', 'latency', 'deep']).optional(),
+  maxLlmOptions: z.number().int().min(1).max(12).optional(),
   runCircuitKey: z.string().trim().min(1).max(120).optional(),
 }).refine((value) => Boolean(value.selection || value.translationIds?.length), {
   message: 'Provide translationIds or selection.',
@@ -128,6 +129,7 @@ export async function POST(request: NextRequest) {
           forceApprove: effectiveForceApprove,
           rowTimeoutMs: parsed.rowTimeoutMs,
           evaluationMode,
+          maxLlmOptions: parsed.maxLlmOptions,
           runCircuitKey: parsed.runCircuitKey,
         },
         { jobId }
@@ -150,6 +152,7 @@ export async function POST(request: NextRequest) {
           chunkSize: requestedChunkSize,
           rowTimeoutMs: parsed.rowTimeoutMs ?? null,
           evaluationMode,
+          maxLlmOptions: parsed.maxLlmOptions ?? null,
           runCircuitKey: parsed.runCircuitKey ?? null,
         },
       });
@@ -210,6 +213,7 @@ export async function POST(request: NextRequest) {
               forceApprove: effectiveForceApprove,
               rowTimeoutMs: parsed.rowTimeoutMs,
               evaluationMode,
+              maxLlmOptions: parsed.maxLlmOptions,
               runCircuitKey: parsed.runCircuitKey,
               taskKind: 'evaluation',
             }
@@ -220,6 +224,7 @@ export async function POST(request: NextRequest) {
               forceReevaluateApproved: effectiveForceApprove,
               rowTimeoutMs: parsed.rowTimeoutMs,
               evaluationMode,
+              maxLlmOptions: parsed.maxLlmOptions,
               runCircuitKey: parsed.runCircuitKey,
               taskKind: 'evaluation',
             },
@@ -242,6 +247,7 @@ export async function POST(request: NextRequest) {
         chunkSize: requestedChunkSize,
         rowTimeoutMs: parsed.rowTimeoutMs ?? null,
         evaluationMode,
+        maxLlmOptions: parsed.maxLlmOptions ?? null,
         runCircuitKey: parsed.runCircuitKey ?? null,
       },
     });

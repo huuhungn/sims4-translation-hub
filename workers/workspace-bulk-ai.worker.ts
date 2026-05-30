@@ -123,6 +123,7 @@ async function enqueueChildChunk(
       forceReevaluateApproved: forceApprove,
       rowTimeoutMs: data.rowTimeoutMs,
       evaluationMode: data.evaluationMode,
+      maxLlmOptions: data.maxLlmOptions,
       runCircuitKey: data.runCircuitKey,
     },
     { jobId: getEvaluationChunkJobId(chunkIndex, chunk) }

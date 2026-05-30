@@ -49,6 +49,7 @@ type RunArgs = {
   windowSize: number;
   translateChunkSize: number;
   evaluateChunkSize: number;
+  maxLlmOptions: number | null;
   rowTimeoutMs: number;
   evaluationMode: EvaluationMode;
   poll: boolean;
@@ -125,6 +126,7 @@ type RunState = {
   windowSize: number;
   translateChunkSize: number;
   evaluateChunkSize: number;
+  maxLlmOptions: number | null;
   rowTimeoutMs: number;
   evaluationMode: EvaluationMode;
   includeApprovedWarnings: boolean;
@@ -203,6 +205,13 @@ function parseEvaluationMode(raw: string | null): EvaluationMode {
   return raw === 'quality' || raw === 'balanced' || raw === 'latency' || raw === 'deep' ? raw : 'quality';
 }
 
+function parseMaxLlmOptions(raw: string | null): number | null {
+  if (!raw) return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return null;
+  return Math.max(1, Math.min(12, Math.floor(parsed)));
+}
+
 function parseArgs(argv = process.argv.slice(2)): RunArgs {
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
@@ -213,6 +222,7 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
     windowSize: Math.max(1, Math.min(50, readNumber(argv, '--window-size') ?? DEFAULT_WINDOW_SIZE)),
     translateChunkSize: Math.max(1, Math.min(50, readNumber(argv, '--translate-chunk-size') ?? DEFAULT_TRANSLATE_CHUNK_SIZE)),
     evaluateChunkSize: Math.max(1, Math.min(50, readNumber(argv, '--evaluate-chunk-size') ?? DEFAULT_EVALUATE_CHUNK_SIZE)),
+    maxLlmOptions: parseMaxLlmOptions(readValue(argv, '--max-llm-options')),
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
     evaluationMode: parseEvaluationMode(readValue(argv, '--evaluation-mode')),
     poll: argv.includes('--poll'),
@@ -581,7 +591,11 @@ async function saveState(state: RunState): Promise<void> {
 }
 
 async function loadState(runId: string): Promise<RunState> {
-  return JSON.parse(await readFile(statePath(runId), 'utf8')) as RunState;
+  const state = JSON.parse(await readFile(statePath(runId), 'utf8')) as RunState;
+  return {
+    ...state,
+    maxLlmOptions: state.maxLlmOptions ?? null,
+  };
 }
 
 async function createState(args: RunArgs): Promise<RunState> {
@@ -597,6 +611,7 @@ async function createState(args: RunArgs): Promise<RunState> {
     windowSize: args.windowSize,
     translateChunkSize: args.translateChunkSize,
     evaluateChunkSize: args.evaluateChunkSize,
+    maxLlmOptions: args.maxLlmOptions,
     rowTimeoutMs: args.rowTimeoutMs,
     evaluationMode: args.evaluationMode,
     includeApprovedWarnings: args.includeApprovedWarnings,
@@ -730,6 +745,7 @@ async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightW
     autoApprove: false,
     forceApprove: false,
     chunkSize: state.evaluateChunkSize,
+    maxLlmOptions: mode === 'deep' ? undefined : state.maxLlmOptions ?? undefined,
     rowTimeoutMs: mode === 'deep' ? 600_000 : state.rowTimeoutMs,
     evaluationMode: mode,
     runCircuitKey: window.runCircuitKey,
@@ -923,6 +939,7 @@ async function buildReportModel(state: RunState) {
     queuedTranslateCount: state.queuedTranslateIds.length,
     queuedEvaluationCount: state.queuedEvaluationIds.length,
     queuedDeepEvaluateCount: state.queuedDeepEvaluateIds.length,
+    maxLlmOptions: state.maxLlmOptions,
     approvedCount: state.approvedIds.length,
     skippedApprovalCount: state.skippedApprovalIds.length,
     failedJobCount: state.failedJobIds.length + state.windows.reduce((sum, window) => sum + window.failedJobCount, 0),
@@ -967,6 +984,7 @@ async function writeReports(state: RunState): Promise<void> {
     `Queued translate rows: ${report.queuedTranslateCount}`,
     `Queued evaluate rows: ${report.queuedEvaluationCount}`,
     `Queued Deep Evaluate rows: ${report.queuedDeepEvaluateCount}`,
+    `Max LLM options per quality row: ${report.maxLlmOptions ?? 'default'}`,
     `Approved rows: ${report.approvedCount}`,
     `Skipped approval rows: ${report.skippedApprovalCount}`,
     `Failed jobs: ${report.failedJobCount}`,
@@ -1030,6 +1048,10 @@ async function main() {
   loadLocalEnvFile();
   const args = parseArgs();
   const state = args.resume ? await loadState(args.resume) : await createState(args);
+  if (args.resume && args.maxLlmOptions !== null && state.maxLlmOptions !== args.maxLlmOptions) {
+    console.log(`[full-game-automation] overriding max LLM options for resumed run: ${state.maxLlmOptions ?? 'default'} -> ${args.maxLlmOptions}`);
+    state.maxLlmOptions = args.maxLlmOptions;
+  }
   if (args.resume && args.clearStop && state.stopReason) {
     console.log(`[full-game-automation] clearing previous stop reason before resume: ${state.stopReason}`);
     state.stopReason = null;

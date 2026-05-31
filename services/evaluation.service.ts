@@ -858,6 +858,48 @@ function getPlantSimTerminologyAdjustment(
   };
 }
 
+function getDecorTerminologyAdjustment(
+  englishText: string,
+  vietnameseText: string
+): KnownTermTranslationAdjustment | null {
+  const source = normalizeKnownTermText(englishText);
+  const candidate = normalizeKnownTermText(vietnameseText);
+  if (!source || !candidate) return null;
+
+  const issues: string[] = [];
+  const mentionsCountryInspiredDecor =
+    source.includes('country inspired') &&
+    (source.includes('decor') || source.includes('home') || source.includes('rug') || source.includes('rugs'));
+  const usesCountryAsNation = candidate.includes('cam hung tu dat nuoc') || candidate.includes('lay cam hung tu dat nuoc');
+  if (mentionsCountryInspiredDecor && usesCountryAsNation) {
+    issues.push(
+      '"country-inspired" decor should read as rustic/countryside style, not a nation/country literal.'
+    );
+  }
+
+  const mentionsSucculents = /\bsucculents?\b/.test(source);
+  const hasSucculentPlantNoun =
+    candidate.includes('cay mong nuoc') ||
+    candidate.includes('sen da') ||
+    candidate.includes('xuong rong') ||
+    candidate.includes('cay xuong rong');
+  const usesSucculentAsAdjective =
+    candidate.includes('mong nuoc song dong') || (candidate.includes('mong nuoc') && !hasSucculentPlantNoun);
+  if (mentionsSucculents && usesSucculentAsAdjective) {
+    issues.push(
+      '"succulents" should be localized as succulent plants, such as "cay mong nuoc" or "sen da", not the adjective "mong nuoc".'
+    );
+  }
+
+  if (issues.length === 0) return null;
+
+  return {
+    maxScorePercent: 35,
+    riskFlag: 'literal_mistranslation',
+    reasoning: `Terminology error: ${issues.join(' ')}`,
+  };
+}
+
 function withTitleCasePolicyAdjustment(
   policy: KnownTermTranslationPolicy,
   englishText: string,
@@ -951,6 +993,9 @@ function getDeterministicTranslationAdjustment(
 
   const plantSimAdjustment = getPlantSimTerminologyAdjustment(englishText, vietnameseText);
   if (plantSimAdjustment) return plantSimAdjustment;
+
+  const decorAdjustment = getDecorTerminologyAdjustment(englishText, vietnameseText);
+  if (decorAdjustment) return decorAdjustment;
 
   return getKnownTermTranslationAdjustment(englishText, vietnameseText);
 }

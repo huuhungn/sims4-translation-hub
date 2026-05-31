@@ -497,6 +497,22 @@ async function main() {
     perfectDraft
   );
   assert.ok(plantSimLongCurrent.scorePercent <= 84);
+  const countryDecorSource =
+    "Transform your Sims' home with country-inspired decor featuring gingham fabrics, colorful rugs and lively succulents!";
+  const countryDecorLiteral = finalizeCandidateEvaluation(
+    countryDecorSource,
+    "Biến đổi ngôi nhà của Sim với phong cách trang trí lấy cảm hứng từ đất nước với vải gingham, thảm đầy màu sắc và mọng nước sống động!",
+    perfectDraft
+  );
+  assert.ok(countryDecorLiteral.riskFlags.includes('literal_mistranslation'));
+  assert.ok(countryDecorLiteral.scorePercent <= 35);
+  assert.equal(countryDecorLiteral.autoApproveEligible, false);
+  const countryDecorPreferred = finalizeCandidateEvaluation(
+    countryDecorSource,
+    "Biến đổi ngôi nhà của Sim bằng phong cách trang trí đồng quê với vải gingham, thảm đầy màu sắc và cây mọng nước sinh động!",
+    perfectDraft
+  );
+  assert.ok(!countryDecorPreferred.riskFlags.includes('literal_mistranslation'));
   const exoticFruitTypo = inspectTranslationCandidate('Any Exotic Fruit', 'Trái Cây Nhập Nhẩu Bất Kỳ');
   assert.ok(exoticFruitTypo.riskFlags.includes('literal_mistranslation'));
   assert.equal(exoticFruitTypo.maxScorePercent, 35);

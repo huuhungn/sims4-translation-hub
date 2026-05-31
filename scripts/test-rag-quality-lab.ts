@@ -45,6 +45,8 @@ const seedPromptConfigsSource = readFileSync('db/seed-prompt-configs.ts', 'utf8'
 const gameKnowledgeServiceSource = readFileSync('services/game-knowledge.service.ts', 'utf8');
 const liveEvaluationRegressionRunbook = readFileSync('docs/evaluation-live-regression.md', 'utf8');
 const packageJsonSource = readFileSync('package.json', 'utf8');
+const dockerComposeSource = readFileSync('docker-compose.yml', 'utf8');
+const envExampleSource = readFileSync('.env.example', 'utf8');
 
 assert.match(knowledgePageSource, /function RagQualityLabPanel/);
 assert.match(knowledgePageSource, /function RagMaintenancePanel/);
@@ -111,6 +113,14 @@ assert.match(ragHealthServiceSource, /rerankResult: ragRetrievalTraces\.rerankRe
 assert.match(ragHealthServiceSource, /latencyBreakdown/);
 assert.match(ragHealthServiceSource, /cacheDiagnostics/);
 assert.match(ragHealthServiceSource, /getRagCacheDiagnostics/);
+assert.match(dockerComposeSource, /\$\{REDIS_HOST_PORT:-6379\}:6379/);
+assert.match(envExampleSource, /REDIS_HOST_PORT=6379/);
+assert.match(dockerComposeSource, /OLLAMA_BASE_URL: \$\{OLLAMA_DOCKER_BASE_URL:-http:\/\/host\.docker\.internal:11434\}/);
+assert.match(dockerComposeSource, /OLLAMA_FALLBACK_BASE_URLS: \$\{OLLAMA_DOCKER_FALLBACK_BASE_URLS:-http:\/\/host\.docker\.internal:11434,http:\/\/127\.0\.0\.1:11434,http:\/\/localhost:11434\}/);
+assert.match(dockerComposeSource, /host\.docker\.internal:host-gateway/);
+assert.match(envExampleSource, /Docker services override it with/);
+assert.match(envExampleSource, /OLLAMA_DOCKER_BASE_URL=http:\/\/host\.docker\.internal:11434/);
+assert.match(envExampleSource, /OLLAMA_DOCKER_FALLBACK_BASE_URLS=http:\/\/host\.docker\.internal:11434,http:\/\/127\.0\.0\.1:11434,http:\/\/localhost:11434/);
 
 assert.match(aiTasksPageSource, /RAG Source Health/);
 assert.match(aiTasksPageSource, /\/api\/ai\/rag-health/);

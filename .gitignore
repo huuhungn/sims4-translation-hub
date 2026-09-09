@@ -28,6 +28,8 @@ mcp/**/dist/
 # docker data volumes
 postgres_data/
 redis_data/
+data/state_store.db/
+data/stream_store/
 
 # user uploads (binary assets)
 /public/uploads/
@@ -46,6 +48,7 @@ yarn-error.log*
 .playwright-mcp/
 .codex/
 .codex-run/
+.codegraph/
 .agentMemory/
 .aevum/
 .waylog/

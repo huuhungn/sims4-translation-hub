@@ -5,6 +5,8 @@ import sys
 
 
 def main() -> int:
+    force = "--force" in sys.argv[1:]
+
     try:
         from graphify.analyze import god_nodes, surprising_connections, suggest_questions
         from graphify.build import build_from_json
@@ -60,7 +62,7 @@ def main() -> int:
             suggested_questions=questions,
         )
         (out / "GRAPH_REPORT.md").write_text(report, encoding="utf-8")
-        to_json(graph, communities, str(out / "graph.json"))
+        to_json(graph, communities, str(out / "graph.json"), force=force)
 
         flag = out / "needs_update"
         if flag.exists():

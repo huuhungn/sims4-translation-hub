@@ -25,6 +25,81 @@ export interface SemanticMemoryListOptions {
   direction?: 'asc' | 'desc';
 }
 
+const SEMANTIC_LEXICAL_STOPWORDS = new Set([
+  'about',
+  'after',
+  'again',
+  'also',
+  'been',
+  'being',
+  'because',
+  'before',
+  'between',
+  'could',
+  'does',
+  'doing',
+  'done',
+  'either',
+  'from',
+  'have',
+  'having',
+  'into',
+  'just',
+  'keep',
+  'like',
+  'lots',
+  'need',
+  'only',
+  'really',
+  'should',
+  'that',
+  'their',
+  'them',
+  'then',
+  'there',
+  'these',
+  'they',
+  'this',
+  'will',
+  'with',
+  'without',
+  'would',
+  'your',
+]);
+const SEMANTIC_LEXICAL_MIN_OVERLAP = 0.62;
+const SEMANTIC_LEXICAL_QUERY_TERM_LIMIT = 12;
+
+function normalizeLexicalText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function extractSemanticLexicalTerms(value: string): string[] {
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  for (const term of normalizeLexicalText(value).match(/[\p{L}\p{N}]{4,}/gu) ?? []) {
+    if (SEMANTIC_LEXICAL_STOPWORDS.has(term)) continue;
+    if (seen.has(term)) continue;
+    seen.add(term);
+    terms.push(term);
+  }
+  return terms;
+}
+
+function lexicalOverlapScore(queryTerms: string[], candidateText: string): number {
+  if (queryTerms.length === 0) return 0;
+  const candidateTerms = new Set(extractSemanticLexicalTerms(candidateText));
+  const overlap = queryTerms.filter((term) => candidateTerms.has(term)).length;
+  return overlap / queryTerms.length;
+}
+
+function lexicalDistanceFromOverlap(overlap: number): number {
+  // Keep lexical fallback below exact/vector confidence while still passing relevance.
+  return Math.max(0.09, Math.min(0.25, 1 - overlap));
+}
+
 export type SemanticIndexJobAction = 'sync' | 'remove';
 
 export type SemanticScheduleResult =
@@ -353,6 +428,37 @@ function buildExactSelect() {
     .from(semanticTranslationMemory);
 }
 
+async function getLexicalSemanticMatches(input: {
+  queryTerms: string[];
+  whereParts: SQL<unknown>[];
+  candidateLimit: number;
+}): Promise<SemanticTranslationMatch[]> {
+  const queryPredicates = input.queryTerms
+    .sort((left, right) => right.length - left.length)
+    .slice(0, SEMANTIC_LEXICAL_QUERY_TERM_LIMIT)
+    .map((term) => ilike(semanticTranslationMemory.englishText, `%${term}%`));
+
+  if (queryPredicates.length === 0) return [];
+
+  const rows = await buildExactSelect()
+    .where(and(...input.whereParts, or(...queryPredicates)!))
+    .orderBy(desc(semanticTranslationMemory.updatedAt))
+    .limit(Math.max(input.candidateLimit * 6, 40));
+
+  return rows
+    .map((row) => ({
+      row,
+      overlap: lexicalOverlapScore(input.queryTerms, row.englishText),
+    }))
+    .filter((candidate) => candidate.overlap >= SEMANTIC_LEXICAL_MIN_OVERLAP)
+    .map((candidate) => ({
+      ...candidate.row,
+      distance: lexicalDistanceFromOverlap(candidate.overlap),
+    }))
+    .sort((left, right) => left.distance - right.distance || right.translationId - left.translationId)
+    .slice(0, input.candidateLimit);
+}
+
 export async function getSemanticTranslationMatches(
   englishText: string,
   options?: {
@@ -363,8 +469,10 @@ export async function getSemanticTranslationMatches(
     sourceScopeKey?: string | null;
     limit?: number;
     excludeTranslationId?: number;
+    preferredTranslationId?: number;
     timeoutMs?: number;
     signal?: AbortSignal;
+    exactOnly?: boolean;
   }
   ): Promise<SemanticTranslationMatch[]> {
   try {
@@ -393,6 +501,16 @@ export async function getSemanticTranslationMatches(
 
     const excludedWhereParts = () =>
       [...seen].map((translationId) => ne(semanticTranslationMemory.translationId, translationId));
+
+    if (options?.preferredTranslationId !== undefined) {
+      const preferredRows = await buildExactSelect()
+        .where(eq(semanticTranslationMemory.translationId, options.preferredTranslationId))
+        .limit(1);
+      appendRows(preferredRows);
+      if (results.length > 0) {
+        return results;
+      }
+    }
 
     const exactBaseWhere: SQL<unknown>[] = [
       eq(semanticTranslationMemory.englishText, trimmedEnglish),
@@ -425,6 +543,92 @@ export async function getSemanticTranslationMatches(
 
     if (results.length > 0) {
       return results;
+    }
+
+    if (options?.exactOnly) {
+      return [];
+    }
+
+    const queryTerms = extractSemanticLexicalTerms(trimmedEnglish);
+    if (queryTerms.length >= 3) {
+      if (options?.projectKind === 'mod' && options.projectId) {
+        const sameProjectLexicalRows = await getLexicalSemanticMatches({
+          queryTerms,
+          whereParts: [
+            eq(semanticTranslationMemory.projectId, options.projectId),
+            ...(baseWhere ? [baseWhere] : []),
+          ],
+          candidateLimit,
+        });
+        appendRows(sameProjectLexicalRows);
+
+        if (results.length < limit) {
+          const vanillaLexicalRows = await getLexicalSemanticMatches({
+            queryTerms,
+            whereParts: [
+              eq(semanticTranslationMemory.projectKind, 'vanilla'),
+              ...(baseWhere ? [baseWhere] : []),
+              ...excludedWhereParts(),
+            ],
+            candidateLimit,
+          });
+          appendRows(vanillaLexicalRows);
+        }
+
+        if (results.length < limit) {
+          const otherModLexicalRows = await getLexicalSemanticMatches({
+            queryTerms,
+            whereParts: [
+              eq(semanticTranslationMemory.projectKind, 'mod'),
+              ne(semanticTranslationMemory.projectId, options.projectId),
+              ...(baseWhere ? [baseWhere] : []),
+              ...excludedWhereParts(),
+            ],
+            candidateLimit,
+          });
+          appendRows(otherModLexicalRows);
+        }
+
+        if (results.length > 0) {
+          return results;
+        }
+      } else {
+        const lexicalPreferredWhere = options?.sourceScopeKind && options.sourceScopeKey
+          ? [
+              eq(semanticTranslationMemory.sourceScopeKind, options.sourceScopeKind),
+              eq(semanticTranslationMemory.sourceScopeKey, options.sourceScopeKey),
+              ...(baseWhere ? [baseWhere] : []),
+            ]
+          : options?.dlcTag
+            ? [eq(semanticTranslationMemory.dlcTag, options.dlcTag), ...(baseWhere ? [baseWhere] : [])]
+            : [];
+
+        if (lexicalPreferredWhere.length > 0) {
+          const preferredLexicalRows = await getLexicalSemanticMatches({
+            queryTerms,
+            whereParts: lexicalPreferredWhere,
+            candidateLimit,
+          });
+          appendRows(preferredLexicalRows);
+        }
+
+        if (results.length < limit) {
+          const fallbackLexicalWhere = [
+            ...(baseWhere ? [baseWhere] : []),
+            ...excludedWhereParts(),
+          ];
+          const fallbackLexicalRows = await getLexicalSemanticMatches({
+            queryTerms,
+            whereParts: fallbackLexicalWhere,
+            candidateLimit,
+          });
+          appendRows(fallbackLexicalRows);
+        }
+
+        if (results.length > 0) {
+          return results;
+        }
+      }
     }
 
     const packContext = options?.dlcTag && options.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(options.dlcTag)}] ` : '';

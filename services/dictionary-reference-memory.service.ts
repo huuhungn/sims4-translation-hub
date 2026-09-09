@@ -168,7 +168,10 @@ export interface DictionaryReferenceEffectiveProgress {
 
 export interface DictionaryReferenceMissingDiagnostics {
   missingSources: number;
+  rawMissingSources: number;
   pendingIndexableSources: number;
+  effectivePendingSources: number;
+  hasActionableMissingSources: boolean;
   lowInformationSources: number;
   quarantinedSources: number;
   retryableFailureSources: number;
@@ -256,10 +259,15 @@ export function buildDictionaryReferenceMissingDiagnostics(input: {
   const currentRun = input.operationalStatus.currentRun;
   const currentRunLooksQueued = Boolean(currentRun && ['queued', 'running', 'stopping'].includes(currentRun.status));
   const queueHasActiveWork = input.queueHasActiveWork ?? currentRunLooksQueued;
+  const rawMissingSources = input.status.missingSources;
+  const effectivePendingSources = progress.pendingSources;
 
   return {
-    missingSources: input.status.missingSources,
-    pendingIndexableSources: progress.pendingSources,
+    missingSources: rawMissingSources,
+    rawMissingSources,
+    pendingIndexableSources: effectivePendingSources,
+    effectivePendingSources,
+    hasActionableMissingSources: effectivePendingSources > 0,
     lowInformationSources: progress.lowInformationSources,
     quarantinedSources: progress.quarantinedSources,
     retryableFailureSources: progress.retryableFailureSources,

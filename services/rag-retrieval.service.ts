@@ -673,11 +673,28 @@ function dedupeAndSelect(evidence: RagEvidenceItem[], maxSelectedEvidence = MAX_
     dictionary: 6,
     candidate: 3,
   };
+  const selectedIds = new Set<string>();
+
+  const pinRequiredEvidence = (kind: RagEvidenceKind, limit = 1) => {
+    for (const item of ranked) {
+      if (selected.length >= maxSelectedEvidence) break;
+      if (item.kind !== kind || selectedIds.has(item.id)) continue;
+      const currentCount = counts.get(item.kind) ?? 0;
+      if (currentCount >= Math.min(limits[item.kind], limit)) break;
+      selected.push({ ...item, selected: true });
+      selectedIds.add(item.id);
+      counts.set(item.kind, currentCount + 1);
+    }
+  };
+
+  pinRequiredEvidence('glossary');
 
   for (const item of ranked) {
+    if (selectedIds.has(item.id)) continue;
     const currentCount = counts.get(item.kind) ?? 0;
     if (currentCount >= limits[item.kind]) continue;
     selected.push({ ...item, selected: true });
+    selectedIds.add(item.id);
     counts.set(item.kind, currentCount + 1);
     if (selected.length >= maxSelectedEvidence) break;
   }
@@ -824,6 +841,43 @@ function skippedOptionalSource<T>(
   };
 }
 
+function skippedRedundantOptionalSource<T>(
+  label: RagOptionalCircuitSource,
+  fallback: T,
+  timeoutMs: number
+): { value: T; diagnostic: RagSourceDiagnostic } {
+  return {
+    value: fallback,
+    diagnostic: {
+      label,
+      sourceTier: 'optional',
+      sourceTimeoutMs: timeoutMs,
+      warning: null,
+      latencyMs: 0,
+      cacheHit: false,
+    },
+  };
+}
+
+function hasExactApprovedMemorySourceMatch(
+  translation: AiContextTranslationInput,
+  matches: SemanticTranslationMatch[]
+): boolean {
+  const sourceText = normalizeText(translation.englishText);
+  return matches.some((match) => normalizeText(match.englishText) === sourceText);
+}
+
+function hasExactDictionaryReferenceSourceMatch(
+  translation: AiContextTranslationInput,
+  matches: DictionaryReferenceMatch[]
+): boolean {
+  const sourceText = normalizeText(translation.englishText);
+  return matches.some((match) =>
+    (match.instanceId && match.instanceId === translation.instanceId) ||
+    normalizeText(match.text) === sourceText
+  );
+}
+
 async function rerankEvidenceWithCrossEncoder(input: {
   translation: AiContextTranslationInput;
   selected: RagEvidenceItem[];
@@ -839,7 +893,7 @@ async function rerankEvidenceWithCrossEncoder(input: {
       return `[${item.kind}] EN/REF: ${refText}${viText ? `\nVI: ${viText}` : ''}`;
     });
 
-    const { scores } = await rerankWithCrossEncoder({
+    const { scores, fallbackReason } = await rerankWithCrossEncoder({
       query: input.translation.englishText,
       passages,
       timeoutMs: input.timeoutMs,
@@ -860,8 +914,8 @@ async function rerankEvidenceWithCrossEncoder(input: {
       selected,
       rerank: {
         requested: true,
-        used: true,
-        reason: `${input.reason}: Cross-encoder batch scoring applied`,
+        used: !fallbackReason,
+        reason: fallbackReason ?? `${input.reason}: Cross-encoder batch scoring applied`,
         selectedIds: selected.map((item) => item.id),
         warning: null,
         latencyMs: Date.now() - startedAt,
@@ -962,8 +1016,10 @@ export async function retrieveRagEvidence(
       sourceScopeKey: translation.sourceScopeKey,
       limit: 8,
       excludeTranslationId: options.includeSelfMemory ? undefined : translation.id,
+      preferredTranslationId: options.includeSelfMemory ? translation.id : undefined,
       timeoutMs: sourceTimeouts.critical,
       signal,
+      exactOnly: profileInfo.profile === 'compact_label',
     }),
     signal
   );
@@ -1022,21 +1078,24 @@ export async function retrieveRagEvidence(
     skippedOptionalSources.push('approved_memory');
   }
 
-  const dictionarySourcePromise = sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')
-    ? Promise.resolve(
-        skippedOptionalSource(
-          'dictionary_vector_lexical',
-          [] as DictionaryReferenceMatch[],
-          sourceTimeouts.dictionaryVector
+  const deferDictionaryVector = profileInfo.profile === 'compact_label' || options.includeSelfMemory === true;
+  const dictionarySourcePromise = !deferDictionaryVector
+    ? sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')
+      ? Promise.resolve(
+          skippedOptionalSource(
+            'dictionary_vector_lexical',
+            [] as DictionaryReferenceMatch[],
+            sourceTimeouts.dictionaryVector
+          )
         )
-      )
-    : runRetrievalSource(
-        'dictionary_vector_lexical',
-        'optional',
-        [] as DictionaryReferenceMatch[],
-        sourceTimeouts.dictionaryVector,
-        dictionaryTask
-      );
+      : runRetrievalSource(
+          'dictionary_vector_lexical',
+          'optional',
+          [] as DictionaryReferenceMatch[],
+          sourceTimeouts.dictionaryVector,
+          dictionaryTask
+        )
+    : null;
   if (sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')) {
     skippedOptionalSources.push('dictionary_vector_lexical');
   }
@@ -1045,18 +1104,45 @@ export async function retrieveRagEvidence(
     glossaryResult,
     approvedMemoryResult,
     exactDictionaryResult,
-    vectorDictionaryResult,
+    deferredVectorDictionaryResult,
   ] = await Promise.all([
     runRetrievalSource('glossary', 'critical', [] as GlossaryPromptEntry[], sourceTimeouts.critical, glossaryTask),
     approvedMemorySourcePromise,
     runRetrievalSource('exact_reference', 'critical', [] as DictionaryReferenceMatch[], sourceTimeouts.critical, exactReferenceTask),
-    dictionarySourcePromise,
+    dictionarySourcePromise ?? Promise.resolve(null),
   ]);
   sourceCircuitBreaker?.recordWarning('approved_memory', approvedMemoryResult.diagnostic.warning);
-  sourceCircuitBreaker?.recordWarning('dictionary_vector_lexical', vectorDictionaryResult.diagnostic.warning);
   const glossaryMatches = glossaryResult.value;
   const approvedMemoryMatches = approvedMemoryResult.value;
   const exactDictionaryReferences = exactDictionaryResult.value;
+  const vectorDictionaryResult = deferredVectorDictionaryResult ?? (
+    sourceCircuitBreaker?.shouldSkip('dictionary_vector_lexical')
+      ? skippedOptionalSource(
+          'dictionary_vector_lexical',
+          [] as DictionaryReferenceMatch[],
+          sourceTimeouts.dictionaryVector
+        )
+      : hasExactApprovedMemorySourceMatch(translation, approvedMemoryMatches)
+        ? skippedRedundantOptionalSource(
+            'dictionary_vector_lexical',
+            [] as DictionaryReferenceMatch[],
+            sourceTimeouts.dictionaryVector
+          )
+        : hasExactDictionaryReferenceSourceMatch(translation, exactDictionaryReferences)
+          ? skippedRedundantOptionalSource(
+              'dictionary_vector_lexical',
+              [] as DictionaryReferenceMatch[],
+              sourceTimeouts.dictionaryVector
+            )
+        : await runRetrievalSource(
+            'dictionary_vector_lexical',
+            'optional',
+            [] as DictionaryReferenceMatch[],
+            sourceTimeouts.dictionaryVector,
+            dictionaryTask
+          )
+  );
+  sourceCircuitBreaker?.recordWarning('dictionary_vector_lexical', vectorDictionaryResult.diagnostic.warning);
   const vectorDictionaryReferences = vectorDictionaryResult.value;
   const sourceWarnings = [
     glossaryResult.diagnostic.warning,

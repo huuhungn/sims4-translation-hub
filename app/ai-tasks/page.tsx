@@ -38,7 +38,7 @@ type OpsJobKind =
   | 'semantic_index'
   | 'dictionary_reference_index'
   | 'knowledge_sync';
-type JobTab = 'all' | 'active' | 'queued' | 'completed' | 'failed';
+type JobTab = 'all' | 'active' | 'queued' | 'completed' | 'stopped' | 'failed';
 
 type OpsJobRow = {
   id: string;
@@ -287,7 +287,13 @@ type OpsJobDetail = {
       embeddingModel: string;
       isVectorReady: boolean;
     } | null;
-    dictionaryOperations?: unknown;
+    dictionaryOperations?: {
+      effectiveProgress?: {
+        pendingSources: number;
+        processedEffective: number;
+        effectiveProcessedPercent: number;
+      };
+    } | null;
   };
   debugBundle: unknown;
 };
@@ -336,6 +342,7 @@ type ClearJobsResponse = {
 };
 
 type RagHealthStatus = 'ok' | 'degraded' | 'timeout' | 'skipped_busy' | 'unknown';
+type ChatProviderSetting = '9router' | 'openmodel' | 'ollama';
 
 type RagHealthSourceStats = {
   samples: number;
@@ -348,6 +355,8 @@ type RagHealthSourceStats = {
 
 type RagOllamaHealthReport = {
   checkedAt: string;
+  blockers?: string[];
+  warnings?: string[];
   ollama: {
     ok: boolean;
     baseUrl: string;
@@ -358,11 +367,18 @@ type RagOllamaHealthReport = {
     embeddingSmokeTest: boolean;
     latencyMs: number | null;
     error: string | null;
+    ragSlots?: {
+      active: number;
+      waiting: number;
+      maxConcurrent: number;
+    };
   };
   ollamaChat?: {
     ok: boolean;
     status: RagHealthStatus;
     baseUrl: string;
+    providerOrder?: Array<ChatProviderSetting | string>;
+    activeProvider?: ChatProviderSetting | null;
     chatModel: string;
     generalChatModel?: string;
     evaluationChatModel?: string;
@@ -377,7 +393,49 @@ type RagOllamaHealthReport = {
       waiting: number;
       maxConcurrent: number;
     };
+    openModel?: {
+      configured: boolean;
+      ok: boolean;
+      status: RagHealthStatus;
+      baseUrl: string;
+      modelName: string;
+      chatSmokeTest: boolean;
+      latencyMs: number | null;
+      error: string | null;
+      slots?: {
+        active: number;
+        waiting: number;
+        maxConcurrent: number;
+        requestsPerMinute?: number;
+        windowSeconds?: number;
+      };
+    };
+    nineRouter?: {
+      configured: boolean;
+      ok: boolean;
+      status: RagHealthStatus;
+      baseUrl: string;
+      modelName: string;
+      chatSmokeTest: boolean;
+      latencyMs: number | null;
+      error: string | null;
+      slots?: {
+        active: number;
+        waiting: number;
+        maxConcurrent: number;
+        requestsPerMinute?: number;
+        windowSeconds?: number;
+      };
+    };
     loadedModelStatus?: 'loaded' | 'not_loaded' | 'unknown';
+  };
+  ragQuality?: {
+    rerank: {
+      enabled: boolean;
+      strategy: string;
+      timeoutMs: number;
+      modelName: string;
+    };
   };
   evaluationDiagnostics?: {
     recentJobCount: number;
@@ -483,6 +541,102 @@ type RagOllamaWarmupResponse = {
   error?: { message?: string };
 };
 
+type FullTranslateRunStateSummary = {
+  runId: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+  selectedCount: number;
+  processedCount: number;
+  pendingCount: number;
+  nextIndex: number;
+  windowSize: number | null;
+  hasInFlightWindow: boolean;
+  approvedCount: number;
+  skippedApprovalCount: number;
+  failedJobCount: number;
+  stopReason: string | null;
+  done: boolean;
+  canResume: boolean;
+  statePath: string;
+  reportPath: string;
+  jsonReportPath: string;
+};
+
+type FullTranslateReportSummary = {
+  runId?: string;
+  generatedAt?: string;
+  selectedCount?: number;
+  processedCount?: number;
+  pendingFutureCount?: number;
+  approvedCount?: number;
+  skippedApprovalCount?: number;
+  failedJobCount?: number;
+  stopReason?: string | null;
+  actionCounts?: Record<string, number>;
+  manualReviewRows?: unknown[];
+};
+
+type FullTranslateStopRequest = {
+  runId: string;
+  mode: 'after_current_window';
+  reason: string;
+  requestedAt: string;
+  requestedBy: string;
+};
+
+type FullTranslateDefaults = {
+  limit: number;
+  windowSize: number;
+  translateChunkSize: number;
+  evaluateChunkSize: number;
+  rowTimeoutMs: number;
+  evaluationMode: 'quality' | 'balanced' | 'latency' | 'deep';
+  maxLlmOptions: number;
+  deepReviewLimit: number;
+};
+
+type FullTranslateStatusSnapshot = {
+  liveJob: OpsJobRow | null;
+  latestJob: OpsJobRow | null;
+  latestState: FullTranslateRunStateSummary | null;
+  latestReport: FullTranslateReportSummary | null;
+  latestStopRequest: FullTranslateStopRequest | null;
+  defaults: FullTranslateDefaults;
+};
+
+type FullTranslateStatusResponse = {
+  success: boolean;
+  message?: string;
+  data?: FullTranslateStatusSnapshot;
+  error?: { message?: string };
+};
+
+type FullTranslateStartResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    queued: boolean;
+    existingJobId?: string;
+    jobId: string;
+    runId: string | null;
+    resumed: boolean;
+    status: FullTranslateStatusSnapshot;
+  };
+  error?: { message?: string };
+};
+
+type FullTranslateStopResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    stopRequested: boolean;
+    runId: string | null;
+    stopRequest: FullTranslateStopRequest | null;
+    status: FullTranslateStatusSnapshot;
+  };
+  error?: { message?: string };
+};
+
 const POLL_INTERVAL_MS = 3000;
 const HEALTH_POLL_INTERVAL_MS = 30000;
 
@@ -502,6 +656,7 @@ const TABS: Array<{ value: JobTab; label: string; icon: typeof Activity }> = [
   { value: 'active', label: 'Running', icon: Activity },
   { value: 'queued', label: 'Queued', icon: Clock3 },
   { value: 'completed', label: 'Completed', icon: CheckCircle2 },
+  { value: 'stopped', label: 'Stopped', icon: PauseCircle },
   { value: 'failed', label: 'Failed', icon: AlertTriangle },
 ];
 
@@ -679,6 +834,30 @@ function getHealthStatusTone(status: RagHealthStatus | null | undefined, ok?: bo
   if (status === 'skipped_busy' || status === 'unknown') return 'border-amber-500/25 bg-amber-500/10 text-amber-800';
   if (status === 'timeout' || status === 'degraded' || ok === false) return 'border-rose-500/25 bg-rose-500/10 text-rose-800';
   return 'border-border bg-muted text-muted-foreground';
+}
+
+function formatProviderName(provider: string | null | undefined): string {
+  if (provider === '9router') return '9Router';
+  if (provider === 'openmodel') return 'OpenModel';
+  if (provider === 'ollama') return 'Ollama';
+  return 'Unknown';
+}
+
+function formatProviderOrder(providers: Array<string | null | undefined> | undefined): string {
+  const ordered = (providers ?? []).map(formatProviderName).filter((provider) => provider !== 'Unknown');
+  return ordered.length > 0 ? ordered.join(' -> ') : 'Not configured';
+}
+
+function getFullTranslateHealthBlocker(health: RagOllamaHealthReport | null): string | null {
+  if (!health) return null;
+  if (!health.ollama.ok) {
+    return `Ollama embedding unavailable: ${health.ollama.error ?? 'health check failed'}`;
+  }
+  if (!health.ollamaChat?.ok) {
+    const providerName = formatProviderName(health.ollamaChat?.activeProvider ?? health.ollamaChat?.providerOrder?.[0]);
+    return `${providerName} chat unavailable: ${health.ollamaChat?.error ?? health.ollamaChat?.skippedReason ?? 'health check failed'}`;
+  }
+  return null;
 }
 
 function getTopCountEntry(record: Record<string, number> | undefined): [string, number] | null {
@@ -1181,12 +1360,12 @@ function formatJobProgress(job: OpsJobRow): string {
   if (
     job.kind === 'evaluation' &&
     job.status === 'active' &&
-    record.stage === 'waiting_for_ollama_slot' &&
+    (record.stage === 'waiting_for_chat_slot' || record.stage === 'waiting_for_ollama_slot') &&
     completed === 0
   ) {
     const timeoutMs = readProgressNumber(job.progress, 'expectedTimeoutMs');
     const timeoutText = timeoutMs ? `; timeout ${formatDuration(timeoutMs)}` : '';
-    return `Waiting for Ollama slot${timeoutText}`;
+    return `Waiting for chat provider slot${timeoutText}`;
   }
 
   if (
@@ -1238,6 +1417,8 @@ function jobProgressPercent(job: OpsJobRow): number | null {
 function matchesTab(job: OpsJobRow, tab: JobTab): boolean {
   if (tab === 'all') return true;
   if (tab === 'queued') return job.status === 'waiting' || job.status === 'delayed';
+  if (tab === 'stopped') return isStoppedJob(job);
+  if (tab === 'failed') return job.status === 'failed' && !isStoppedJob(job);
   return job.status === tab;
 }
 
@@ -1373,6 +1554,48 @@ const DETAIL_TABS: Array<{ value: DetailTab; label: string; icon: typeof Info }>
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function readRecordString(record: Record<string, unknown> | null | undefined, key: string): string | null {
+  const value = record?.[key];
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+function getFullTranslateJobRunId(job: OpsJobRow | null): string | null {
+  const data = asRecord(job?.data);
+  const progress = asRecord(job?.progress);
+  return readRecordString(progress, 'runId') ?? readRecordString(data, 'runId');
+}
+
+function getFullTranslateJobMessage(job: OpsJobRow | null): string | null {
+  const progress = asRecord(job?.progress);
+  return readRecordString(progress, 'message') ?? readRecordString(progress, 'stage');
+}
+
+function getFullTranslateJobStage(job: OpsJobRow | null): string | null {
+  const progress = asRecord(job?.progress);
+  return readRecordString(progress, 'stage');
+}
+
+function getFullTranslateReportManualReviewCount(report: FullTranslateReportSummary | null): number {
+  return Array.isArray(report?.manualReviewRows) ? report.manualReviewRows.length : 0;
+}
+
+function formatFullTranslateProgress(state: FullTranslateRunStateSummary | null, report: FullTranslateReportSummary | null): string {
+  const selected = state?.selectedCount ?? report?.selectedCount ?? 0;
+  const processed = state?.processedCount ?? report?.processedCount ?? 0;
+  const pending = state?.pendingCount ?? report?.pendingFutureCount ?? Math.max(0, selected - processed);
+  if (selected <= 0) return 'No run selected yet';
+  return `${processed.toLocaleString()} / ${selected.toLocaleString()} processed, ${pending.toLocaleString()} pending`;
+}
+
+function formatFullTranslateActionCounts(report: FullTranslateReportSummary | null): string {
+  const entries = Object.entries(report?.actionCounts ?? {})
+    .filter(([, value]) => Number.isFinite(value) && value > 0)
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, 4);
+  if (entries.length === 0) return 'No action summary yet';
+  return entries.map(([key, value]) => `${key.replace(/_/g, ' ')}: ${value.toLocaleString()}`).join(' | ');
 }
 
 function getFailureSourceIds(failureSummary: Record<string, unknown> | null): string[] {
@@ -1627,7 +1850,7 @@ function buildLlmDebugBundle(detail: OpsJobDetail | null): string {
     `Kind: ${detail.job.kind}`,
     `Status: ${getJobStatusLabel(detail.job)}`,
     `Runtime: ${formatDuration(detail.job.status === 'waiting' || detail.job.status === 'delayed' ? 0 : (detail.job.durationMs ?? detail.job.ageMs ?? 0))}`,
-    detail.job.failedReason ? `Failed reason: ${detail.job.failedReason}` : null,
+    detail.job.failedReason ? `${isStoppedJob(detail.job) ? 'Stop reason' : 'Failed reason'}: ${detail.job.failedReason}` : null,
     detail.job.previousAttemptError ? `Previous attempt warning: ${detail.job.previousAttemptError}` : null,
     dictionaryRunId ? `Dictionary reindex run ID: ${dictionaryRunId}` : null,
     '',
@@ -1720,8 +1943,12 @@ export default function AiTasksPage() {
   const [ragHealth, setRagHealth] = useState<RagOllamaHealthReport | null>(null);
   const [ragHealthLoading, setRagHealthLoading] = useState(false);
   const [ragHealthError, setRagHealthError] = useState<string | null>(null);
+  const [chatProviderSwitching, setChatProviderSwitching] = useState<ChatProviderSetting | null>(null);
   const [ragWarmupLoading, setRagWarmupLoading] = useState(false);
   const [lastRagWarmup, setLastRagWarmup] = useState<RagOllamaWarmupSnapshot | null>(null);
+  const [fullTranslateStatus, setFullTranslateStatus] = useState<FullTranslateStatusSnapshot | null>(null);
+  const [fullTranslateLoading, setFullTranslateLoading] = useState(false);
+  const [fullTranslateError, setFullTranslateError] = useState<string | null>(null);
   const openedJobParamRef = useRef<string | null>(null);
 
   const loadJobs = useCallback(async (signal?: AbortSignal) => {
@@ -1765,6 +1992,24 @@ export default function AiTasksPage() {
     }
   }, []);
 
+  const loadFullTranslateStatus = useCallback(async (signal?: AbortSignal) => {
+    setFullTranslateLoading(true);
+    setFullTranslateError(null);
+    try {
+      const response = await fetch('/api/workspace/full-translate', { cache: 'no-store', signal });
+      const payload = (await response.json()) as FullTranslateStatusResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to load Full Translate status.'));
+      }
+      setFullTranslateStatus(payload.data);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setFullTranslateError(error instanceof Error ? error.message : 'Failed to load Full Translate status.');
+    } finally {
+      setFullTranslateLoading(false);
+    }
+  }, []);
+
   const warmupRagOllamaModels = useCallback(async () => {
     const before = {
       chatLatencyMs: ragHealth?.ollamaChat?.latencyMs ?? null,
@@ -1790,25 +2035,56 @@ export default function AiTasksPage() {
     }
   }, [loadRagHealth, ragHealth?.ollama?.latencyMs, ragHealth?.ollamaChat?.latencyMs]);
 
+  const setChatProvider = useCallback(async (provider: ChatProviderSetting) => {
+    setChatProviderSwitching(provider);
+    setRagHealthError(null);
+    try {
+      const response = await fetch('/api/ai/chat-provider', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({ provider }),
+      });
+      const payload = (await response.json()) as { success: boolean; error?: { message?: string } };
+      if (!response.ok || !payload.success) {
+        throw new Error(getErrorMessage(payload, 'Failed to update chat provider.'));
+      }
+
+      await loadRagHealth();
+      setMessage({
+        type: 'success',
+        text: `Chat provider set to ${formatProviderName(provider)}.`,
+      });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : 'Failed to update chat provider.';
+      setRagHealthError(text);
+      setMessage({ type: 'error', text });
+    } finally {
+      setChatProviderSwitching(null);
+    }
+  }, [loadRagHealth]);
+
   useEffect(() => {
     const controller = new AbortController();
     const kickoff = window.setTimeout(() => {
       void loadJobs(controller.signal);
       void loadRagHealth(controller.signal);
+      void loadFullTranslateStatus(controller.signal);
     }, 0);
     return () => {
       window.clearTimeout(kickoff);
       controller.abort();
     };
-  }, [loadJobs, loadRagHealth]);
+  }, [loadFullTranslateStatus, loadJobs, loadRagHealth]);
 
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = window.setInterval(() => {
       void loadJobs();
+      void loadFullTranslateStatus();
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(interval);
-  }, [autoRefresh, loadJobs]);
+  }, [autoRefresh, loadFullTranslateStatus, loadJobs]);
 
   useEffect(() => {
     if (!autoRefresh) return;
@@ -1887,12 +2163,14 @@ export default function AiTasksPage() {
 
   const counts = useMemo(() => {
     const queued = jobs.filter((job) => job.status === 'waiting' || job.status === 'delayed').length;
+    const stopped = jobs.filter(isStoppedJob).length;
     return {
       all: jobs.length,
       active: jobs.filter((job) => job.status === 'active').length,
       queued,
       completed: jobs.filter((job) => job.status === 'completed').length,
-      failed: jobs.filter((job) => job.status === 'failed').length,
+      stopped,
+      failed: jobs.filter((job) => job.status === 'failed' && !isStoppedJob(job)).length,
       longRunning: jobs.filter((job) => job.isLongRunning).length,
     };
   }, [jobs]);
@@ -1909,6 +2187,7 @@ export default function AiTasksPage() {
         job.queueName,
         job.kind,
         job.status,
+        getJobStatusLabel(job),
         job.name,
         job.failedReason,
         ...(job.translationIds ?? []).map(String),
@@ -1957,6 +2236,78 @@ export default function AiTasksPage() {
         type: 'error',
         text: error instanceof Error ? error.message : `Failed to ${action} job.`,
       });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const startFullTranslate = async () => {
+    const healthBlocker = getFullTranslateHealthBlocker(ragHealth);
+    if (healthBlocker) {
+      setFullTranslateError(healthBlocker);
+      setMessage({ type: 'error', text: healthBlocker });
+      return;
+    }
+    setBusyAction('full-translate');
+    setMessage(null);
+    setFullTranslateError(null);
+    try {
+      const shouldClearStop = Boolean(fullTranslateStatus?.latestState?.stopReason || fullTranslateStatus?.latestStopRequest);
+      const response = await fetch('/api/workspace/full-translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resumeLatest: true, clearStop: shouldClearStop }),
+      });
+      const payload = (await response.json()) as FullTranslateStartResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to start Full Translate.'));
+      }
+
+      setFullTranslateStatus(payload.data.status);
+      await loadJobs();
+      await loadFullTranslateStatus();
+      setMessage({
+        type: 'success',
+        text:
+          payload.data.queued
+            ? `Full Translate ${payload.data.resumed ? 'resume' : 'run'} queued for ${payload.data.runId ?? payload.data.jobId}.`
+            : `Full Translate is already running as ${payload.data.existingJobId ?? payload.data.jobId}.`,
+      });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : 'Failed to start Full Translate.';
+      setFullTranslateError(text);
+      setMessage({ type: 'error', text });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const safeStopFullTranslate = async () => {
+    setBusyAction('full-translate-stop');
+    setMessage(null);
+    setFullTranslateError(null);
+    try {
+      const response = await fetch('/api/workspace/full-translate/stop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'Safe stop requested from AI Tasks UI.' }),
+      });
+      const payload = (await response.json()) as FullTranslateStopResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessage(payload, 'Failed to request Full Translate safe stop.'));
+      }
+
+      setFullTranslateStatus(payload.data.status);
+      await loadJobs();
+      await loadFullTranslateStatus();
+      setMessage({
+        type: 'success',
+        text: payload.message ?? 'Full Translate safe stop requested.',
+      });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : 'Failed to request Full Translate safe stop.';
+      setFullTranslateError(text);
+      setMessage({ type: 'error', text });
     } finally {
       setBusyAction(null);
     }
@@ -2097,10 +2448,10 @@ export default function AiTasksPage() {
               </div>
               <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">AI Task Manager</h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                Monitor queued, running, completed, and failed AI jobs without covering the Workspace editor.
+                Monitor queued, running, completed, stopped, and failed AI jobs without covering the Workspace editor.
               </p>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
-                Stop actions are only shown for active, waiting, or delayed work. Completed and failed history rows keep Retry, Details, and debug actions only.
+                Stop actions are only shown for active, waiting, or delayed work. Stopped and failed history rows keep Details, debug actions, and Retry only when the backend marks them retryable.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2122,6 +2473,7 @@ export default function AiTasksPage() {
                 onClick={() => {
                   void loadJobs();
                   void loadRagHealth();
+                  void loadFullTranslateStatus();
                 }}
                 disabled={loading}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -2151,13 +2503,27 @@ export default function AiTasksPage() {
           </div>
         </section>
 
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <SummaryTile title="Running" value={queueHealth.active} icon={Activity} tone="blue" />
           <SummaryTile title="Queued" value={queueHealth.waiting} icon={Clock3} tone="amber" />
           <SummaryTile title="Completed" value={queueHealth.completed} icon={CheckCircle2} tone="emerald" />
-          <SummaryTile title="Failed" value={queueHealth.failed} icon={AlertTriangle} tone="rose" />
+          <SummaryTile title="Stopped" value={counts.stopped} icon={PauseCircle} tone="slate" />
+          <SummaryTile title="Failed" value={Math.max(0, queueHealth.failed - counts.stopped)} icon={AlertTriangle} tone="rose" />
           <SummaryTile title="Slow warnings" value={counts.longRunning} icon={TimerReset} tone="orange" />
         </section>
+
+        <FullTranslatePanel
+          status={fullTranslateStatus}
+          loading={fullTranslateLoading}
+          error={fullTranslateError}
+          busy={busyAction === 'full-translate'}
+          stopBusy={busyAction === 'full-translate-stop'}
+          ragHealth={ragHealth}
+          onStart={() => void startFullTranslate()}
+          onSafeStop={() => void safeStopFullTranslate()}
+          onRefresh={() => void loadFullTranslateStatus()}
+          onOpenJob={openJobDetailById}
+        />
 
         <RagOllamaHealthPanel
           health={ragHealth}
@@ -2167,6 +2533,8 @@ export default function AiTasksPage() {
           warmupLoading={ragWarmupLoading}
           lastWarmup={lastRagWarmup}
           onWarmup={() => void warmupRagOllamaModels()}
+          chatProviderSwitching={chatProviderSwitching}
+          onSetChatProvider={(provider) => void setChatProvider(provider)}
           onOpenJob={openJobDetailById}
         />
 
@@ -2190,7 +2558,7 @@ export default function AiTasksPage() {
         ) : null}
 
         <AdminInfoCallout title="Queue action policy" tone="slate">
-          Stop and cancel controls are shown only for active, waiting, or delayed queue work. Completed and failed history rows keep Details, debug copy, and Retry when the backend marks the job retryable.
+          Stop and cancel controls are shown only for active, waiting, or delayed queue work. Completed, stopped, and failed history rows keep Details, debug copy, and Retry when the backend marks the job retryable.
         </AdminInfoCallout>
 
         <section className="rounded-xl border border-border bg-card shadow-sm">
@@ -2315,7 +2683,12 @@ export default function AiTasksPage() {
                                 </span>
                               ) : null}
                             </div>
-                            {job.failedReason ? <div className="mt-2 line-clamp-2 text-xs text-rose-700">{job.failedReason}</div> : null}
+                            {job.failedReason ? (
+                              <div className={cn('mt-2 line-clamp-2 text-xs', isStoppedJob(job) ? 'text-muted-foreground' : 'text-rose-700')}>
+                                {isStoppedJob(job) ? 'Stop reason: ' : ''}
+                                {job.failedReason}
+                              </div>
+                            ) : null}
                             {job.previousAttemptError ? (
                               <div className="mt-2 line-clamp-2 text-xs text-amber-800">
                                 Previous attempt warning: {job.previousAttemptError}
@@ -2498,6 +2871,7 @@ function JobDetailDrawer(props: {
   const sourceOptionsBundle = buildSourceOptionsBundle(props.detail);
   const contextPack = asRecord(props.detail?.rag.contextPack ?? null);
   const dictionaryIndex = props.detail?.rag.dictionaryIndex ?? null;
+  const dictionaryEffectiveProgress = props.detail?.rag.dictionaryOperations?.effectiveProgress ?? null;
   const dictionaryRunId = getDictionaryReindexRunIdFromDetail(props.detail);
   const dictionaryOperations = asRecord(props.detail?.rag.dictionaryOperations ?? null);
   const failureSummary = asRecord(dictionaryOperations?.failureSummary ?? null);
@@ -2702,7 +3076,9 @@ function JobDetailDrawer(props: {
                 label="Dictionary vector index"
                 value={
                   dictionaryIndex
-                    ? `${dictionaryIndex.coveragePercent.toFixed(2)}% (${dictionaryIndex.indexedSources}/${dictionaryIndex.dictionaryRows}) ${dictionaryIndex.embeddingModel}`
+                    ? dictionaryEffectiveProgress
+                      ? `${dictionaryEffectiveProgress.effectiveProcessedPercent.toFixed(2)}% effective (${dictionaryEffectiveProgress.pendingSources.toLocaleString()} pending, ${dictionaryIndex.missingSources.toLocaleString()} raw missing) ${dictionaryIndex.embeddingModel}`
+                      : `${dictionaryIndex.coveragePercent.toFixed(2)}% raw coverage (${dictionaryIndex.indexedSources}/${dictionaryIndex.dictionaryRows}) ${dictionaryIndex.embeddingModel}`
                     : '-'
                 }
               />
@@ -3072,14 +3448,210 @@ function RiskBadge(props: { label: string }) {
   );
 }
 
+function FullTranslatePanel(props: {
+  status: FullTranslateStatusSnapshot | null;
+  loading: boolean;
+  error: string | null;
+  busy: boolean;
+  stopBusy: boolean;
+  ragHealth: RagOllamaHealthReport | null;
+  onStart: () => void;
+  onSafeStop: () => void;
+  onRefresh: () => void;
+  onOpenJob: (jobId: string) => void;
+}) {
+  const liveJob = props.status?.liveJob ?? null;
+  const latestJob = props.status?.latestJob ?? null;
+  const state = props.status?.latestState ?? null;
+  const report = props.status?.latestReport ?? null;
+  const stopRequest = props.status?.latestStopRequest ?? null;
+  const defaults = props.status?.defaults ?? null;
+  const jobToOpen = liveJob ?? latestJob;
+  const runId = getFullTranslateJobRunId(liveJob) ?? state?.runId ?? getFullTranslateJobRunId(latestJob);
+  const liveProgress = asRecord(liveJob?.progress);
+  const stage = getFullTranslateJobStage(liveJob);
+  const message = getFullTranslateJobMessage(liveJob);
+  const runtimeMs =
+    readRecordNumber(liveProgress, 'elapsedMs') ??
+    (liveJob?.status === 'active' ? liveJob.ageMs ?? null : latestJob?.durationMs ?? latestJob?.ageMs ?? null);
+  const isRunning = Boolean(liveJob);
+  const healthBlocker = getFullTranslateHealthBlocker(props.ragHealth);
+  const stopRequested = Boolean(stopRequest);
+  const canStart = !props.busy && !isRunning && !healthBlocker;
+  const canSafeStop = isRunning && !stopRequested && !props.stopBusy;
+  const startLabel = isRunning ? 'Running' : state?.canResume ? 'Resume Full Translate' : 'Full Translate';
+  const runStatus = isRunning
+    ? stopRequested
+      ? 'Stopping after current window'
+      : getStatusLabel(liveJob?.status ?? 'active')
+    : state?.stopReason
+      ? 'Stopped'
+      : state?.done
+        ? 'Done'
+        : state?.canResume
+          ? 'Ready to resume'
+          : 'Ready';
+  const approvedCount = report?.approvedCount ?? state?.approvedCount ?? 0;
+  const skippedCount = report?.skippedApprovalCount ?? state?.skippedApprovalCount ?? 0;
+  const failedCount = report?.failedJobCount ?? state?.failedJobCount ?? 0;
+  const manualReviewCount = getFullTranslateReportManualReviewCount(report);
+
+  return (
+    <section className="rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-blue-700">
+            <Bot className="h-4 w-4" />
+            Full Translate
+          </div>
+          <p className="mt-1 text-sm font-semibold text-muted-foreground">
+            Guarded full-game automation: translate, evaluate, deep review, then approve only eligible best candidates.
+          </p>
+          <p className="mt-1 text-xs font-semibold text-muted-foreground">
+            {runId ? `Run ${runId}` : 'No UI run has been created yet'}
+            {runtimeMs ? ` | runtime ${formatDuration(runtimeMs)}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={props.onStart}
+            disabled={!canStart}
+            title={healthBlocker ?? undefined}
+            className={cn(
+              'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              isRunning
+                ? 'border-blue-500/25 bg-blue-500/10 text-blue-700 disabled:cursor-wait'
+                : healthBlocker
+                  ? 'border-rose-500/25 bg-rose-500/10 text-rose-800 disabled:cursor-not-allowed'
+                  : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 disabled:cursor-wait disabled:opacity-70'
+            )}
+          >
+            {props.busy || isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
+            {startLabel}
+          </button>
+          {isRunning ? (
+            <button
+              type="button"
+              onClick={props.onSafeStop}
+              disabled={!canSafeStop}
+              className={cn(
+                'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                stopRequested
+                  ? 'border-amber-500/25 bg-amber-500/10 text-amber-800 disabled:cursor-wait'
+                  : 'border-amber-500/30 bg-amber-500/10 text-amber-800 hover:bg-amber-500/15 disabled:cursor-wait disabled:opacity-70'
+              )}
+            >
+              {props.stopBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PauseCircle className="h-4 w-4" />}
+              {stopRequested ? 'Stop requested' : 'Safe Stop'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={props.onRefresh}
+            disabled={props.loading}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <RefreshCcw className={cn('h-4 w-4', props.loading ? 'animate-spin' : '')} />
+            Refresh run
+          </button>
+          {jobToOpen ? (
+            <button
+              type="button"
+              onClick={() => props.onOpenJob(jobToOpen.id)}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/25 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Eye className="h-4 w-4" />
+              Open job
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {props.error ? (
+        <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-800">
+          {props.error}
+        </div>
+      ) : null}
+
+      {healthBlocker ? (
+        <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-800">
+          Full Translate is blocked until provider health recovers. {healthBlocker}
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className={cn('rounded-lg border px-3 py-3', isRunning ? 'border-blue-500/25 bg-blue-500/10 text-blue-800' : 'border-border bg-muted/30 text-foreground')}>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Run status</div>
+          <div className="mt-1 truncate text-sm font-black">{runStatus}</div>
+          <div className="mt-1 text-xs font-semibold opacity-85">
+            {stage ? stage.replace(/_/g, ' ') : state?.done ? 'completed state' : 'idle'}
+          </div>
+          {message ? <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{message}</div> : null}
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Progress</div>
+          <div className="mt-1 text-sm font-black text-foreground">{formatFullTranslateProgress(state, report)}</div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            Next index {state?.nextIndex ?? 0} | window {state?.windowSize ?? defaults?.windowSize ?? '-'}
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Guarded approvals</div>
+          <div className="mt-1 text-sm font-black text-foreground">{approvedCount.toLocaleString()} approved</div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            {skippedCount.toLocaleString()} skipped by guard/trust
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Review queue</div>
+          <div className="mt-1 text-sm font-black text-foreground">{manualReviewCount.toLocaleString()} manual review</div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            {failedCount.toLocaleString()} failed job records
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Run defaults</div>
+          <div className="mt-1 text-sm font-black text-foreground">
+            {defaults ? `${defaults.evaluationMode}, ${defaults.maxLlmOptions} LLM option${defaults.maxLlmOptions === 1 ? '' : 's'}` : '-'}
+          </div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">
+            {defaults ? `translate ${defaults.translateChunkSize}, evaluate ${defaults.evaluateChunkSize}, row ${formatDuration(defaults.rowTimeoutMs)}` : 'Loading'}
+          </div>
+        </div>
+      </div>
+
+      {(state?.stopReason || report?.stopReason) ? (
+        <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
+          Stop reason: {state?.stopReason ?? report?.stopReason}
+        </div>
+      ) : null}
+
+      {stopRequest ? (
+        <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
+          Safe stop requested {formatDate(stopRequest.requestedAt)}. The current window/checkpoint will finish before the run pauses.
+        </div>
+      ) : null}
+
+      {report ? (
+        <div className="mt-3 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs font-semibold text-muted-foreground">
+          Latest report {report.generatedAt ? `generated ${formatDate(report.generatedAt)}` : 'loaded'} | {formatFullTranslateActionCounts(report)}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function RagOllamaHealthPanel(props: {
   health: RagOllamaHealthReport | null;
   loading: boolean;
   error: string | null;
   warmupLoading: boolean;
   lastWarmup: RagOllamaWarmupSnapshot | null;
+  chatProviderSwitching: ChatProviderSetting | null;
   onRefresh: () => void;
   onWarmup: () => void;
+  onSetChatProvider: (provider: ChatProviderSetting) => void;
   onOpenJob: (jobId: string) => void;
 }) {
   const evaluationDiagnostics = props.health?.evaluationDiagnostics;
@@ -3102,6 +3674,19 @@ function RagOllamaHealthPanel(props: {
   const dictionaryCache = cacheSources.dictionary_vector_lexical;
   const rerankCache = cacheSources.cross_encoder_rerank;
   const slowestRows = evaluationDiagnostics?.slowestRows ?? [];
+  const activeChatProvider = chat?.activeProvider ?? null;
+  const canUseNineRouter = chat?.nineRouter?.configured === true;
+  const activeChatModel = chat?.chatModel;
+  const providerOrderText = formatProviderOrder(chat?.providerOrder);
+  const rerankModel = props.health?.ragQuality?.rerank.modelName ?? 'Not reported';
+  const rerankFallbacks = retrievalTraceDiagnostics?.rerankFallbacks ?? 0;
+  const ragProviderStatus: RagHealthStatus = embed?.ok
+    ? rerankFallbacks > 0
+      ? 'unknown'
+      : 'ok'
+    : embed
+      ? 'degraded'
+      : 'unknown';
   const healthSummary = topEvaluationTimeout
     ? `${formatSourceName(topEvaluationTimeout[0])}: ${topEvaluationTimeout[1]} timeout${topEvaluationTimeout[1] === 1 ? '' : 's'}`
     : topTraceTimeout
@@ -3114,10 +3699,10 @@ function RagOllamaHealthPanel(props: {
         <div>
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-blue-700">
             <Activity className="h-4 w-4" />
-            RAG/Ollama Health
+            AI Provider Health
           </div>
           <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            Recent evaluation dependency health from `/api/ai/rag-health`; informational only, no auto-approve policy changes.
+            Chat provider and local RAG dependency health from `/api/ai/rag-health`; informational only, no auto-approve policy changes.
           </p>
           {props.health?.checkedAt ? (
             <p className="mt-1 text-xs font-semibold text-muted-foreground">
@@ -3153,13 +3738,55 @@ function RagOllamaHealthPanel(props: {
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
         <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(chat?.status, chat?.ok))}>
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Evaluation chat model</div>
-          <div className="mt-1 truncate text-sm font-black">{chat?.chatModel ?? 'Checking...'}</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Chat provider</div>
+          <div className="mt-1 truncate text-sm font-black">{formatProviderName(activeChatProvider)}</div>
           <div className="mt-1 text-xs font-semibold">
-            {chat ? `${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Not loaded'}
+            {chat ? `${activeChatModel ?? 'Unknown model'} | ${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Not loaded'}
           </div>
+          <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
+            Order: {providerOrderText}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {(['9router', 'ollama'] as const).map((provider) => {
+              const active = activeChatProvider === provider;
+              const switching = props.chatProviderSwitching === provider;
+              const disabled = Boolean(props.chatProviderSwitching) || active || (provider === '9router' && !canUseNineRouter);
+              return (
+                <button
+                  key={provider}
+                  type="button"
+                  onClick={() => props.onSetChatProvider(provider)}
+                  disabled={disabled}
+                  className={cn(
+                    'inline-flex min-h-8 cursor-pointer items-center justify-center rounded-md border px-2 py-1 text-[11px] font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60',
+                    active
+                      ? 'border-current bg-white/40 text-current'
+                      : 'border-current/25 bg-white/20 hover:bg-white/35'
+                  )}
+                  title={provider === '9router' ? 'Use 9Router for chat/evaluate/translate with Ollama fallback' : 'Use local Ollama only for chat/evaluate/translate'}
+                >
+                  {switching ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                  {formatProviderName(provider)}
+                </button>
+              );
+            })}
+          </div>
+          {chat?.nineRouter ? (
+            <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
+              9Router: {chat.nineRouter.configured
+                ? `${chat.nineRouter.modelName} | ${chat.nineRouter.status.replace(/_/g, ' ')} | ${formatLatency(chat.nineRouter.latencyMs)} | slots ${chat.nineRouter.slots?.active ?? 0}/${chat.nineRouter.slots?.maxConcurrent ?? 1}, waiting ${chat.nineRouter.slots?.waiting ?? 0} | rpm ${chat.nineRouter.slots?.requestsPerMinute ?? 30}/${chat.nineRouter.slots?.windowSeconds ?? 60}s`
+                : 'not configured'}
+            </div>
+          ) : null}
+          {chat?.openModel && chat.providerOrder?.includes('openmodel') ? (
+            <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
+              OpenModel: {chat.openModel.configured
+                ? `${chat.openModel.modelName} | ${chat.openModel.status.replace(/_/g, ' ')} | ${formatLatency(chat.openModel.latencyMs)} | slots ${chat.openModel.slots?.active ?? 0}/${chat.openModel.slots?.maxConcurrent ?? 1}, waiting ${chat.openModel.slots?.waiting ?? 0} | rpm ${chat.openModel.slots?.requestsPerMinute ?? 9}/${chat.openModel.slots?.windowSeconds ?? 60}s`
+                : 'not configured'}
+            </div>
+          ) : null}
           {chat?.loadedModelStatus ? (
             <div className="mt-1 text-[11px] font-semibold opacity-85">
               Loaded model: {chat.loadedModelStatus.replace(/_/g, ' ')} | local slots {chat.localChatSlots?.active ?? 0}/{chat.localChatSlots?.maxConcurrent ?? 1}, waiting {chat.localChatSlots?.waiting ?? 0}
@@ -3178,6 +3805,22 @@ function RagOllamaHealthPanel(props: {
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{chat.skippedReason ?? chat.error}</div>
           ) : null}
         </div>
+        <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(ragProviderStatus))}>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">RAG provider</div>
+          <div className="mt-1 truncate text-sm font-black">Ollama</div>
+          <div className="mt-1 text-xs font-semibold">
+            Embed: {embed?.embeddingModel ?? 'Checking...'}
+          </div>
+          <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
+            Rerank: {rerankModel}
+          </div>
+          <div className="mt-1 text-[11px] font-semibold opacity-85">
+            Embedding smoke: {embed ? (embed.embeddingSmokeTest ? 'pass' : 'failed') : 'not loaded'} | rerank fallback {rerankFallbacks.toLocaleString()}
+          </div>
+          <div className="mt-1 text-[11px] font-semibold opacity-85">
+            RAG slots {embed?.ragSlots?.active ?? 0}/{embed?.ragSlots?.maxConcurrent ?? 1}, waiting {embed?.ragSlots?.waiting ?? 0}
+          </div>
+        </div>
         <div className={cn('rounded-lg border px-3 py-3', embed ? getHealthStatusTone(embed.ok ? 'ok' : 'degraded', embed.ok) : getHealthStatusTone('unknown'))}>
           <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Embed model</div>
           <div className="mt-1 truncate text-sm font-black">{embed?.embeddingModel ?? 'Checking...'}</div>
@@ -3195,7 +3838,7 @@ function RagOllamaHealthPanel(props: {
             {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} fallback rows | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} row timeouts
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-            Queue: {evaluationDiagnostics?.evaluationQueue?.active ?? evaluationDiagnostics?.queueHealth.active ?? 0} active, {evaluationDiagnostics?.evaluationQueue?.waiting ?? evaluationDiagnostics?.queueHealth.waiting ?? 0} waiting | chat slots {evaluationDiagnostics?.localChatSlots?.active ?? 0}/{evaluationDiagnostics?.localChatSlots?.maxConcurrent ?? 1}
+            Queue: {evaluationDiagnostics?.evaluationQueue?.active ?? evaluationDiagnostics?.queueHealth.active ?? 0} active, {evaluationDiagnostics?.evaluationQueue?.waiting ?? evaluationDiagnostics?.queueHealth.waiting ?? 0} waiting | local slots {evaluationDiagnostics?.localChatSlots?.active ?? 0}/{evaluationDiagnostics?.localChatSlots?.maxConcurrent ?? 1}
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
             Quality fallback: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString()} | Latency fallback: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString()}
@@ -3298,7 +3941,7 @@ function SummaryTile(props: {
   title: string;
   value: number;
   icon: typeof Activity;
-  tone: 'blue' | 'amber' | 'emerald' | 'rose' | 'orange';
+  tone: 'blue' | 'amber' | 'emerald' | 'rose' | 'orange' | 'slate';
 }) {
   const Icon = props.icon;
   const toneClassName = {
@@ -3307,6 +3950,7 @@ function SummaryTile(props: {
     emerald: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
     rose: 'border-rose-500/25 bg-rose-500/10 text-rose-700',
     orange: 'border-orange-500/25 bg-orange-500/10 text-orange-700',
+    slate: 'border-badge-slate-border bg-badge-slate text-badge-slate-foreground',
   }[props.tone];
 
   return (

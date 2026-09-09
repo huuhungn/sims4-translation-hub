@@ -38,7 +38,7 @@ export interface WorkspaceBatchTranslateJobData {
   draftModelName?: string | null;
 }
 
-export type WorkspaceBulkAiOperation = 'batch_translate' | 'evaluate' | 'evaluate_approve';
+export type WorkspaceBulkAiOperation = 'batch_translate' | 'evaluate' | 'evaluate_approve' | 'full_translate';
 
 export interface WorkspaceBulkFilterScopeData {
   projectId?: string;
@@ -64,6 +64,20 @@ export interface WorkspaceBulkAiJobData {
   maxLlmOptions?: number;
   runCircuitKey?: string;
   draftModelName?: string | null;
+  runId?: string;
+  resume?: boolean;
+  startAfterId?: number | null;
+  limit?: number;
+  windowSize?: number;
+  translateChunkSize?: number;
+  evaluateChunkSize?: number;
+  includeApprovedWarnings?: boolean;
+  deepReviewLimit?: number;
+  clearStop?: boolean;
+  stopAfterWindow?: boolean;
+  timeoutMs?: number;
+  intervalMs?: number;
+  baseUrl?: string | null;
 }
 
 export interface WorkspaceAiGenerationJobData {

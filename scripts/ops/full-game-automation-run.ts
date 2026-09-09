@@ -1,18 +1,18 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
-import { getEvaluationChatModelName } from '../../lib/evaluation-model';
 import {
   shouldDeferUnchangedPetBreedAutoApproval,
   UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL,
 } from '../../lib/automation-approval-guards';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { getGlossaryImpactAudit } from '../../services/glossary-impact-audit.service';
+import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import { buildApprovedWarningReviewReport, type ApprovedWarningReviewReport } from './approved-warning-review';
@@ -145,6 +145,14 @@ type RunState = {
   jsonReportPath: string;
 };
 
+type StopRequest = {
+  runId: string;
+  mode: 'after_current_window';
+  reason: string;
+  requestedAt: string;
+  requestedBy: string;
+};
+
 type BatchTranslateResponse = {
   acceptedCount: number;
   acceptedIds: number[];
@@ -171,7 +179,7 @@ const STATE_DIR = path.join('.omx', 'state', 'full-game-automation-runs');
 const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_LIMIT = 1000;
 const DEFAULT_WINDOW_SIZE = 25;
-const DEFAULT_TRANSLATE_CHUNK_SIZE = 5;
+const DEFAULT_TRANSLATE_CHUNK_SIZE = 3;
 const DEFAULT_EVALUATE_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const QUALITY_STOP_FAILURE_RATE = 0.1;
@@ -239,6 +247,10 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
 
 function statePath(runId: string): string {
   return path.join(STATE_DIR, `${runId}.json`);
+}
+
+function stopRequestPath(runId: string): string {
+  return path.join(STATE_DIR, `${runId}.stop.json`);
 }
 
 function defaultReportPath(runId: string): string {
@@ -424,7 +436,7 @@ async function getFreshnessContext(): Promise<FreshnessContext> {
   return {
     evaluationVersion: EVALUATION_VERSION,
     promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
-    modelName: getEvaluationChatModelName(),
+    modelName: getConfiguredEvaluationChatModelName(),
   };
 }
 
@@ -590,6 +602,31 @@ async function saveState(state: RunState): Promise<void> {
   await writeFile(statePath(state.runId), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
 }
 
+async function readStopRequest(runId: string): Promise<StopRequest | null> {
+  try {
+    const request = JSON.parse(await readFile(stopRequestPath(runId), 'utf8')) as StopRequest;
+    return request?.runId === runId ? request : null;
+  } catch {
+    return null;
+  }
+}
+
+async function clearStopRequest(runId: string): Promise<void> {
+  await rm(stopRequestPath(runId), { force: true });
+}
+
+async function applyStopRequest(state: RunState, checkpoint: string): Promise<boolean> {
+  if (state.stopReason) return false;
+  const request = await readStopRequest(state.runId);
+  if (!request) return false;
+  state.stopReason =
+    `Safe stop requested at ${request.requestedAt} by ${request.requestedBy}: ${request.reason} ` +
+    `(checkpoint: ${checkpoint}).`;
+  await saveState(state);
+  console.log(`[full-game-automation] safe stop requested: ${state.stopReason}`);
+  return true;
+}
+
 async function loadState(runId: string): Promise<RunState> {
   const state = JSON.parse(await readFile(statePath(runId), 'utf8')) as RunState;
   return {
@@ -738,7 +775,11 @@ async function queueWindow(args: RunArgs, state: RunState): Promise<void> {
 }
 
 async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightWindow, mode: EvaluationMode): Promise<EvaluationQueueResponse> {
-  const ids = mode === 'deep' ? window.deepEvaluateIds : window.evaluateIds;
+  const isDeepReviewPass = mode === 'deep' && window.deepEvaluateIds.length > 0;
+  const ids = isDeepReviewPass ? window.deepEvaluateIds : window.evaluateIds;
+  if (ids.length === 0) {
+    throw new Error(`Cannot queue ${mode} evaluation for window ${window.index}: no translation ids selected`);
+  }
   const queuedAt = Date.now();
   const response = await apiPost<EvaluationQueueResponse>(args, '/api/workspace/evaluate', {
     translationIds: ids,
@@ -750,7 +791,7 @@ async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightW
     evaluationMode: mode,
     runCircuitKey: window.runCircuitKey,
   });
-  if (mode === 'deep') {
+  if (isDeepReviewPass) {
     window.phase = 'deep_evaluate';
     window.deepEvaluateQueuedAtMs = queuedAt;
     state.queuedDeepEvaluateIds = [...new Set([...state.queuedDeepEvaluateIds, ...ids])];
@@ -1056,10 +1097,14 @@ async function main() {
     console.log(`[full-game-automation] clearing previous stop reason before resume: ${state.stopReason}`);
     state.stopReason = null;
   }
+  if (args.resume && args.clearStop) {
+    await clearStopRequest(state.runId);
+  }
   await saveState(state);
 
   if (state.inFlightWindow && args.poll) {
     await pollInFlight(args, state);
+    await applyStopRequest(state, `after in-flight window ${state.windows.at(-1)?.index ?? 'unknown'}`);
     await writeReports(state);
     console.log(`[full-game-automation] state=${statePath(state.runId)}`);
     console.log(`[full-game-automation] report=${state.reportPath}`);
@@ -1068,9 +1113,11 @@ async function main() {
   }
 
   while (!state.stopReason && state.nextIndex < state.selectedRows.length && !state.inFlightWindow) {
+    if (await applyStopRequest(state, 'before next window')) break;
     await queueWindow(args, state);
     if (args.poll && state.inFlightWindow) {
       await pollInFlight(args, state);
+      await applyStopRequest(state, `after window ${state.windows.at(-1)?.index ?? 'unknown'}`);
       await writeReports(state);
     }
     if (args.stopAfterWindow || !args.poll) break;

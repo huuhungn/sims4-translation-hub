@@ -27,7 +27,21 @@ import {
   type DictionaryReferenceIndexStatus,
 } from './dictionary-reference-memory.service';
 import { listOpsJobs } from './ops.service';
-import { createOllamaFetch, getOllamaChatSlotSnapshot } from './ollama.service';
+import {
+  createOllamaFetch,
+  getConfiguredChatProviderOrder,
+  getConfiguredEvaluationChatModelName,
+  getNineRouterBaseUrl,
+  getNineRouterChatSlotSnapshot,
+  getOpenModelBaseUrl,
+  getOpenModelChatSlotSnapshot,
+  getOllamaChatSlotSnapshot,
+  getOllamaRagSlotSnapshot,
+  invokeNineRouterChatText,
+  invokeOpenModelChatText,
+  runWithNineRouterChatSlot,
+  runWithOpenModelChatSlot,
+} from './ollama.service';
 import { embedTextWithOllama } from './context.service';
 import { getActivePrompts } from './prompt.service';
 import { getRagCacheDiagnostics, RAG_RETRIEVAL_VERSION, RAG_RERANK_TIMEOUT_MS } from './rag-retrieval.service';
@@ -148,11 +162,14 @@ export type RagHealthReport = {
     embeddingSmokeTest: boolean;
     latencyMs: number | null;
     error: string | null;
+    ragSlots: ReturnType<typeof getOllamaRagSlotSnapshot>;
   };
   ollamaChat: {
     ok: boolean;
     status: RagHealthStatus;
     baseUrl: string;
+    providerOrder: string[];
+    activeProvider: 'ollama' | 'openmodel' | '9router' | null;
     chatModel: string;
     generalChatModel: string;
     evaluationChatModel: string;
@@ -163,6 +180,28 @@ export type RagHealthReport = {
     skippedReason: string | null;
     error: string | null;
     localChatSlots: ReturnType<typeof getOllamaChatSlotSnapshot>;
+    openModel: {
+      configured: boolean;
+      ok: boolean;
+      status: RagHealthStatus;
+      baseUrl: string;
+      modelName: string;
+      chatSmokeTest: boolean;
+      latencyMs: number | null;
+      error: string | null;
+      slots: ReturnType<typeof getOpenModelChatSlotSnapshot>;
+    };
+    nineRouter: {
+      configured: boolean;
+      ok: boolean;
+      status: RagHealthStatus;
+      baseUrl: string;
+      modelName: string;
+      chatSmokeTest: boolean;
+      latencyMs: number | null;
+      error: string | null;
+      slots: ReturnType<typeof getNineRouterChatSlotSnapshot>;
+    };
     loadedModelStatus: 'loaded' | 'not_loaded' | 'unknown';
   };
   dictionaryWorker: {
@@ -566,7 +605,7 @@ async function getRagQualityHealth(): Promise<RagHealthReport['ragQuality']> {
       enabled: true,
       strategy: 'hybrid_fusion_with_local_llm_fallback',
       timeoutMs: RAG_RERANK_TIMEOUT_MS,
-      modelName: env.OLLAMA_CHAT_MODEL,
+      modelName: env.OLLAMA_RERANK_MODEL,
     },
     traces: {
       total: Number(traceRow?.total ?? 0),
@@ -977,24 +1016,239 @@ async function getRetrievalTraceDiagnostics(): Promise<RagHealthReport['retrieva
   };
 }
 
+async function checkOpenModelChatModel(skipSmokeTest: boolean): Promise<RagHealthReport['ollamaChat']['openModel']> {
+  const startedAt = Date.now();
+  const configured = env.OPENMODEL_API_KEY.trim().length > 0;
+  const baseUrl = getOpenModelBaseUrl();
+  const slots = getOpenModelChatSlotSnapshot();
+
+  if (!configured) {
+    return {
+      configured,
+      ok: false,
+      status: 'unknown',
+      baseUrl,
+      modelName: env.OPENMODEL_CHAT_MODEL,
+      chatSmokeTest: false,
+      latencyMs: null,
+      error: 'OpenModel API key is not configured.',
+      slots,
+    };
+  }
+
+  if (skipSmokeTest) {
+    return {
+      configured,
+      ok: true,
+      status: 'skipped_busy',
+      baseUrl,
+      modelName: env.OPENMODEL_CHAT_MODEL,
+      chatSmokeTest: false,
+      latencyMs: Date.now() - startedAt,
+      error: null,
+      slots,
+    };
+  }
+
+  try {
+    const text = await runWithOpenModelChatSlot(
+      () => invokeOpenModelChatText({
+        prompt: 'Return only this JSON object: {"ok":true,"provider":"openmodel"}',
+        format: 'json',
+        numPredict: 256,
+        timeoutMs: Math.min(Math.max(5_000, env.OPENMODEL_TIMEOUT_MS), 30_000),
+      }),
+      { label: 'OpenModel health smoke', queueTimeoutMs: env.OPENMODEL_CHAT_QUEUE_TIMEOUT_MS }
+    );
+    const parsed = JSON.parse(text) as { ok?: unknown; provider?: unknown };
+    const ok = parsed.ok === true && parsed.provider === 'openmodel';
+    return {
+      configured,
+      ok,
+      status: ok ? 'ok' : 'degraded',
+      baseUrl,
+      modelName: env.OPENMODEL_CHAT_MODEL,
+      chatSmokeTest: ok,
+      latencyMs: Date.now() - startedAt,
+      error: ok ? null : `OpenModel JSON smoke returned unexpected content: ${text.slice(0, 200)}`,
+      slots,
+    };
+  } catch (error) {
+    const message = getErrorMessage(error);
+    return {
+      configured,
+      ok: false,
+      status: message.toLowerCase().includes('timed out') ? 'timeout' : 'degraded',
+      baseUrl,
+      modelName: env.OPENMODEL_CHAT_MODEL,
+      chatSmokeTest: false,
+      latencyMs: Date.now() - startedAt,
+      error: message,
+      slots,
+    };
+  }
+}
+
+async function checkNineRouterChatModel(skipSmokeTest: boolean): Promise<RagHealthReport['ollamaChat']['nineRouter']> {
+  const startedAt = Date.now();
+  const configured = env.NINEROUTER_API_KEY.trim().length > 0;
+  const baseUrl = getNineRouterBaseUrl();
+  const slots = getNineRouterChatSlotSnapshot();
+
+  if (!configured) {
+    return {
+      configured,
+      ok: false,
+      status: 'unknown',
+      baseUrl,
+      modelName: env.NINEROUTER_CHAT_MODEL,
+      chatSmokeTest: false,
+      latencyMs: null,
+      error: '9Router API key is not configured.',
+      slots,
+    };
+  }
+
+  if (skipSmokeTest) {
+    return {
+      configured,
+      ok: true,
+      status: 'skipped_busy',
+      baseUrl,
+      modelName: env.NINEROUTER_CHAT_MODEL,
+      chatSmokeTest: false,
+      latencyMs: Date.now() - startedAt,
+      error: null,
+      slots,
+    };
+  }
+
+  try {
+    const text = await runWithNineRouterChatSlot(
+      () => invokeNineRouterChatText({
+        prompt: 'Return only this JSON object: {"ok":true,"provider":"9router"}',
+        format: 'json',
+        numPredict: 512,
+        timeoutMs: Math.min(Math.max(5_000, env.NINEROUTER_TIMEOUT_MS), 60_000),
+      }),
+      { label: '9Router health smoke', queueTimeoutMs: env.NINEROUTER_CHAT_QUEUE_TIMEOUT_MS }
+    );
+    const parsed = JSON.parse(text) as { ok?: unknown; provider?: unknown };
+    const ok = parsed.ok === true && parsed.provider === '9router';
+    return {
+      configured,
+      ok,
+      status: ok ? 'ok' : 'degraded',
+      baseUrl,
+      modelName: env.NINEROUTER_CHAT_MODEL,
+      chatSmokeTest: ok,
+      latencyMs: Date.now() - startedAt,
+      error: ok ? null : `9Router JSON smoke returned unexpected content: ${text.slice(0, 200)}`,
+      slots,
+    };
+  } catch (error) {
+    const message = getErrorMessage(error);
+    return {
+      configured,
+      ok: false,
+      status: message.toLowerCase().includes('timed out') ? 'timeout' : 'degraded',
+      baseUrl,
+      modelName: env.NINEROUTER_CHAT_MODEL,
+      chatSmokeTest: false,
+      latencyMs: Date.now() - startedAt,
+      error: message,
+      slots,
+    };
+  }
+}
+
 async function checkOllamaChatModel(input: {
   skipSmokeTest: boolean;
   queueActivity: WorkspaceAiQueueActivity;
 }): Promise<RagHealthReport['ollamaChat']> {
   const startedAt = Date.now();
-  const chatModel = getEvaluationChatModelName();
-  const commonModelFields = {
-    chatModel,
-    generalChatModel: env.OLLAMA_CHAT_MODEL,
-    evaluationChatModel: chatModel,
-    usesDedicatedEvaluationModel: isDedicatedEvaluationChatModel(),
-  };
+  const ollamaChatModel = getEvaluationChatModelName();
+  const providerOrder = getConfiguredChatProviderOrder();
+  const nineRouter = providerOrder.includes('9router')
+    ? await checkNineRouterChatModel(input.skipSmokeTest)
+    : {
+        configured: env.NINEROUTER_API_KEY.trim().length > 0,
+        ok: false,
+        status: 'unknown' as const,
+        baseUrl: getNineRouterBaseUrl(),
+        modelName: env.NINEROUTER_CHAT_MODEL,
+        chatSmokeTest: false,
+        latencyMs: null,
+        error: null,
+        slots: getNineRouterChatSlotSnapshot(),
+      };
+  const openModel = providerOrder.includes('openmodel')
+    ? await checkOpenModelChatModel(input.skipSmokeTest)
+    : {
+        configured: env.OPENMODEL_API_KEY.trim().length > 0,
+        ok: false,
+        status: 'unknown' as const,
+        baseUrl: getOpenModelBaseUrl(),
+        modelName: env.OPENMODEL_CHAT_MODEL,
+        chatSmokeTest: false,
+        latencyMs: null,
+        error: null,
+        slots: getOpenModelChatSlotSnapshot(),
+      };
   const localSlots = getOllamaChatSlotSnapshot();
+  const openModelActive = providerOrder[0] === 'openmodel' && openModel.ok;
+  const nineRouterActive = providerOrder[0] === '9router' && nineRouter.ok;
+  const commonModelFields = {
+    providerOrder,
+    chatModel: nineRouterActive
+      ? env.NINEROUTER_CHAT_MODEL
+      : openModelActive
+        ? env.OPENMODEL_CHAT_MODEL
+        : ollamaChatModel,
+    generalChatModel: env.OLLAMA_CHAT_MODEL,
+    evaluationChatModel: ollamaChatModel,
+    usesDedicatedEvaluationModel: isDedicatedEvaluationChatModel(),
+    localChatSlots: localSlots,
+    openModel,
+    nineRouter,
+  };
   const busyReason = formatOllamaBusyReason({
     queueActivity: input.queueActivity,
     localSlots,
   });
   let modelExists = false;
+
+  if (nineRouterActive) {
+    return {
+      ok: true,
+      status: nineRouter.status,
+      baseUrl: env.OLLAMA_BASE_URL,
+      activeProvider: '9router',
+      ...commonModelFields,
+      modelExists: true,
+      loadedModelStatus: 'unknown',
+      chatSmokeTest: nineRouter.chatSmokeTest,
+      latencyMs: nineRouter.latencyMs,
+      skippedReason: nineRouter.status === 'skipped_busy' ? 'Skipped 9Router smoke because AI queue is busy.' : null,
+      error: null,
+    };
+  }
+
+  if (openModelActive) {
+    return {
+      ok: true,
+      status: openModel.status,
+      baseUrl: env.OLLAMA_BASE_URL,
+      activeProvider: 'openmodel',
+      ...commonModelFields,
+      modelExists: true,
+      loadedModelStatus: 'unknown',
+      chatSmokeTest: openModel.chatSmokeTest,
+      latencyMs: openModel.latencyMs,
+      skippedReason: openModel.status === 'skipped_busy' ? 'Skipped OpenModel smoke because AI queue is busy.' : null,
+      error: null,
+    };
+  }
 
   try {
     const ollamaFetch = createOllamaFetch(env.OLLAMA_HEALTH_TIMEOUT_MS);
@@ -1004,7 +1258,7 @@ async function checkOllamaChatModel(input: {
     }
     const tags = await tagsResponse.json() as { models?: Array<{ name?: string }> };
     modelExists = Array.isArray(tags.models)
-      ? tags.models.some((model) => model.name === chatModel)
+      ? tags.models.some((model) => model.name === ollamaChatModel)
       : false;
 
     if (!modelExists) {
@@ -1012,14 +1266,14 @@ async function checkOllamaChatModel(input: {
         ok: false,
         status: 'degraded',
         baseUrl: env.OLLAMA_BASE_URL,
+        activeProvider: null,
         ...commonModelFields,
         modelExists,
-        localChatSlots: localSlots,
         loadedModelStatus: 'not_loaded',
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
         skippedReason: null,
-        error: `Model '${chatModel}' is not available locally.`,
+        error: `Model '${ollamaChatModel}' is not available locally.`,
       };
     }
 
@@ -1028,9 +1282,9 @@ async function checkOllamaChatModel(input: {
         ok: true,
         status: 'skipped_busy',
         baseUrl: env.OLLAMA_BASE_URL,
+        activeProvider: 'ollama',
         ...commonModelFields,
         modelExists,
-        localChatSlots: localSlots,
         loadedModelStatus: 'unknown',
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
@@ -1039,19 +1293,19 @@ async function checkOllamaChatModel(input: {
       };
     }
 
-    const modelLoaded = await isOllamaModelLoaded({ ollamaFetch, modelName: chatModel });
+    const modelLoaded = await isOllamaModelLoaded({ ollamaFetch, modelName: ollamaChatModel });
     if (!modelLoaded) {
       return {
         ok: true,
         status: 'unknown',
         baseUrl: env.OLLAMA_BASE_URL,
+        activeProvider: 'ollama',
         ...commonModelFields,
         modelExists,
-        localChatSlots: localSlots,
         loadedModelStatus: 'not_loaded',
         chatSmokeTest: false,
         latencyMs: Date.now() - startedAt,
-        skippedReason: `Model '${chatModel}' is installed but not currently loaded. Use Warm up models before evaluation to load it intentionally.`,
+        skippedReason: `Model '${ollamaChatModel}' is installed but not currently loaded. Use Warm up models before evaluation to load it intentionally.`,
         error: null,
       };
     }
@@ -1060,7 +1314,7 @@ async function checkOllamaChatModel(input: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: chatModel,
+        model: ollamaChatModel,
         messages: [{ role: 'user', content: 'Reply with OK.' }],
         stream: false,
         options: {
@@ -1077,9 +1331,9 @@ async function checkOllamaChatModel(input: {
       ok: true,
       status: 'ok',
       baseUrl: env.OLLAMA_BASE_URL,
+      activeProvider: 'ollama',
       ...commonModelFields,
       modelExists,
-      localChatSlots: localSlots,
       loadedModelStatus: 'loaded',
       chatSmokeTest: true,
       latencyMs: Date.now() - startedAt,
@@ -1092,9 +1346,9 @@ async function checkOllamaChatModel(input: {
       ok: false,
       status: message.toLowerCase().includes('timed out') ? 'timeout' : 'degraded',
       baseUrl: env.OLLAMA_BASE_URL,
+      activeProvider: null,
       ...commonModelFields,
       modelExists,
-      localChatSlots: localSlots,
       loadedModelStatus: 'unknown',
       chatSmokeTest: false,
       latencyMs: Date.now() - startedAt,
@@ -1485,6 +1739,7 @@ async function checkOllamaEmbeddingModelWithWarmup(): Promise<RagHealthReport['o
     error: isTransientOllamaWarmupError(lastError)
       ? `Ollama embedding model is still loading or temporarily unreachable. Wait a few seconds and run Preflight again. Last error: ${lastMessage}`
       : lastMessage,
+    ragSlots: getOllamaRagSlotSnapshot(),
   };
 }
 
@@ -1517,6 +1772,7 @@ async function checkOllamaEmbeddingModelOnce(
       embeddingSmokeTest: false,
       latencyMs: Date.now() - startedAt,
       error: null,
+      ragSlots: getOllamaRagSlotSnapshot(),
     };
   }
 
@@ -1546,6 +1802,7 @@ async function checkOllamaEmbeddingModelOnce(
     embeddingSmokeTest,
     latencyMs: Date.now() - startedAt,
     error: modelExists ? null : `Model '${env.OLLAMA_EMBED_MODEL}' is not available locally.`,
+    ragSlots: getOllamaRagSlotSnapshot(),
   };
 }
 
@@ -1626,7 +1883,7 @@ async function getGlossaryHealth(): Promise<RagHealthReport['glossary']> {
 }
 
 async function getScoreFreshnessHealth(): Promise<RagHealthReport['scoreFreshness']> {
-  const evaluationModelName = getEvaluationChatModelName();
+  const evaluationModelName = getConfiguredEvaluationChatModelName();
   let promptHash: string | null = null;
   try {
     const prompts = await getActivePrompts();
@@ -1692,7 +1949,7 @@ function buildRecommendations(input: {
     recommendations.push('Resolve preflight blockers before queueing Dictionary Vector Reindex.');
   }
 
-  if (input.dictionaryIndex.missingSources > 0 && input.blockers.length === 0) {
+  if (input.dictionaryIndexRuns.effectiveProgress.pendingSources > 0 && input.blockers.length === 0) {
     recommendations.push('Queue Dictionary Vector Reindex from Prompt Settings or MCP when the system is idle.');
   }
 

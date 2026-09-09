@@ -20,6 +20,8 @@ type PromptTemplate = {
   updatedAt: string;
 };
 
+type ChatProviderName = 'ollama' | 'openmodel' | '9router';
+
 type OllamaModelsPayload = {
   success: boolean;
   models?: string[];
@@ -27,6 +29,14 @@ type OllamaModelsPayload = {
   evaluationChatModel?: string;
   translationDraftModel?: string;
   translationDraftProfile?: string;
+  chatProviderOrder?: ChatProviderName[];
+  activeChatProvider?: ChatProviderName;
+  runtimeChatModel?: string;
+  evaluationRuntimeModel?: string;
+  translationDraftRuntimeModel?: string;
+  ollamaChatModel?: string;
+  ollamaReachable?: boolean;
+  ollamaError?: string | null;
 };
 
 function findPromptForModel(modelName: string, promptRows: PromptTemplate[]): PromptTemplate | null {
@@ -39,6 +49,18 @@ function findPromptForModel(modelName: string, promptRows: PromptTemplate[]): Pr
   }
 
   return null;
+}
+
+function formatChatProviderName(provider: ChatProviderName | null | undefined): string {
+  if (provider === '9router') return '9Router';
+  if (provider === 'openmodel') return 'OpenModel';
+  if (provider === 'ollama') return 'Ollama';
+  return 'Unknown';
+}
+
+function formatChatProviderOrder(providerOrder: ChatProviderName[] | undefined): string {
+  const labels = (providerOrder ?? []).map(formatChatProviderName).filter((label) => label !== 'Unknown');
+  return labels.length > 0 ? labels.join(' -> ') : 'Unknown';
 }
 
 type RagEvidencePreview = {
@@ -164,7 +186,10 @@ type DictionaryEffectiveProgress = {
 
 type DictionaryMissingDiagnostics = {
   missingSources: number;
+  rawMissingSources?: number;
   pendingIndexableSources: number;
+  effectivePendingSources?: number;
+  hasActionableMissingSources?: boolean;
   lowInformationSources: number;
   quarantinedSources: number;
   retryableFailureSources: number;
@@ -548,11 +573,27 @@ export default function PromptsPage() {
     evaluationChatModel: string;
     translationDraftModel: string;
     translationDraftProfile: string;
+    chatProviderOrder: ChatProviderName[];
+    activeChatProvider: ChatProviderName | null;
+    runtimeChatModel: string;
+    evaluationRuntimeModel: string;
+    translationDraftRuntimeModel: string;
+    ollamaChatModel: string;
+    ollamaReachable: boolean;
+    ollamaError: string | null;
   }>({
     configuredChatModel: 'gemma4:e4b',
     evaluationChatModel: 'gemma4:e4b',
     translationDraftModel: 'gemma4:e4b',
     translationDraftProfile: 'auto',
+    chatProviderOrder: ['ollama'],
+    activeChatProvider: 'ollama',
+    runtimeChatModel: 'gemma4:e4b',
+    evaluationRuntimeModel: 'gemma4:e4b',
+    translationDraftRuntimeModel: 'gemma4:e4b',
+    ollamaChatModel: 'gemma4:e4b',
+    ollamaReachable: false,
+    ollamaError: null,
   });
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [evalPrompt, setEvalPrompt] = useState('');
@@ -645,6 +686,9 @@ export default function PromptsPage() {
         const configuredChatModel = modelData.configuredChatModel || 'gemma4:e4b';
         const evaluationChatModel = modelData.evaluationChatModel || configuredChatModel;
         const translationDraftModel = modelData.translationDraftModel || configuredChatModel;
+        const runtimeChatModel = modelData.runtimeChatModel || configuredChatModel;
+        const evaluationRuntimeModel = modelData.evaluationRuntimeModel || runtimeChatModel;
+        const translationDraftRuntimeModel = modelData.translationDraftRuntimeModel || runtimeChatModel;
 
         setPrompts(loadedPrompts);
         setRuntimeModelInfo({
@@ -652,15 +696,26 @@ export default function PromptsPage() {
           evaluationChatModel,
           translationDraftModel,
           translationDraftProfile: modelData.translationDraftProfile || 'auto',
+          chatProviderOrder: modelData.chatProviderOrder ?? ['ollama'],
+          activeChatProvider: modelData.activeChatProvider ?? 'ollama',
+          runtimeChatModel,
+          evaluationRuntimeModel,
+          translationDraftRuntimeModel,
+          ollamaChatModel: modelData.ollamaChatModel || configuredChatModel,
+          ollamaReachable: modelData.ollamaReachable ?? false,
+          ollamaError: modelData.ollamaError ?? null,
         });
         setAvailableModels([
           ...new Set([
             configuredChatModel,
             evaluationChatModel,
             translationDraftModel,
+            runtimeChatModel,
+            evaluationRuntimeModel,
+            translationDraftRuntimeModel,
             ...loadedModels,
             ...loadedPrompts.map((prompt) => prompt.modelName),
-          ].filter(Boolean)),
+          ].filter((model): model is string => typeof model === 'string' && model.length > 0)),
         ]);
         setPromptConfigLoaded(true);
 
@@ -1724,7 +1779,12 @@ export default function PromptsPage() {
       ? `${semanticBackfillMissing.toLocaleString()} approved translation(s) need semantic memory. Queues up to ${semanticBackfillLimit.toLocaleString()} at a time.`
       : 'Approved semantic memory is current; no backfill job is needed right now.'
     : 'Run Preflight to check approved translation memory gaps.';
-  const dictionaryPendingSources = dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex?.missingSources ?? 0;
+  const dictionaryRawMissingSources = dictionaryIndex?.missingSources ?? 0;
+  const dictionaryPendingSources =
+    dictionaryEffectiveProgress?.pendingSources ??
+    dictionaryIndex?.missingDiagnostics?.effectivePendingSources ??
+    dictionaryIndex?.missingDiagnostics?.pendingIndexableSources ??
+    dictionaryRawMissingSources;
   const dictionaryQuarantinedSources = dictionaryEffectiveProgress?.quarantinedSources ?? quarantinedDictionaryFailures;
   const dictionaryLowInformationSources = dictionaryEffectiveProgress?.lowInformationSources ?? 0;
   const dictionaryMissingDiagnostics = dictionaryIndex?.missingDiagnostics ?? null;
@@ -1825,29 +1885,44 @@ export default function PromptsPage() {
   const selectedPromptAlias = selectedPromptConfig ? null : findPromptForModel(selectedModel, prompts);
   const translateGemmaInstalled = availableModels.some((model) => model.toLowerCase().startsWith('translategemma'));
   const draftUsesTranslateGemma = runtimeModelInfo.translationDraftModel.toLowerCase().startsWith('translategemma');
+  const activeChatProviderLabel = formatChatProviderName(runtimeModelInfo.activeChatProvider);
+  const chatProviderOrderText = formatChatProviderOrder(runtimeModelInfo.chatProviderOrder);
   const modelRoleCards = [
     {
-      label: 'Runtime chat',
-      model: runtimeModelInfo.configuredChatModel,
-      detail: 'Default AI Translate model and prompt lookup key.',
+      label: 'Chat runtime',
+      provider: activeChatProviderLabel,
+      model: runtimeModelInfo.runtimeChatModel,
+      detail: `Active provider order: ${chatProviderOrderText}. Prompt lookup key remains ${runtimeModelInfo.configuredChatModel}.`,
       tone: 'blue' as const,
     },
     {
       label: 'Evaluate',
-      model: runtimeModelInfo.evaluationChatModel,
-      detail: 'Quality scoring authority for Evaluate and Deep Evaluate.',
+      provider: activeChatProviderLabel,
+      model: runtimeModelInfo.evaluationRuntimeModel,
+      detail: `Quality scoring runtime. Evaluation prompt/fallback key: ${runtimeModelInfo.evaluationChatModel}.`,
       tone: 'emerald' as const,
     },
     {
       label: 'Draft default',
-      model: runtimeModelInfo.translationDraftModel,
+      provider: activeChatProviderLabel,
+      model: runtimeModelInfo.translationDraftRuntimeModel,
       detail: draftUsesTranslateGemma
-        ? `AI Translate drafts use ${runtimeModelInfo.translationDraftProfile} profile.`
-        : 'AI Translate drafts use the normal Gemma/RAG prompt path.',
+        ? `AI Translate drafts use ${runtimeModelInfo.translationDraftProfile} profile. Draft prompt key: ${runtimeModelInfo.translationDraftModel}.`
+        : `AI Translate drafts use the normal RAG prompt path. Draft prompt/fallback key: ${runtimeModelInfo.translationDraftModel}.`,
       tone: draftUsesTranslateGemma ? 'amber' as const : 'slate' as const,
     },
     {
+      label: 'Ollama fallback/RAG',
+      provider: runtimeModelInfo.ollamaReachable ? 'Ollama ready' : 'Ollama warning',
+      model: runtimeModelInfo.ollamaChatModel,
+      detail: runtimeModelInfo.ollamaReachable
+        ? 'Local chat fallback and prompt storage key. RAG embedding/rerank stays on Ollama.'
+        : `Local fallback/RAG tags are not reachable from this route${runtimeModelInfo.ollamaError ? `: ${runtimeModelInfo.ollamaError}` : '.'}`,
+      tone: runtimeModelInfo.ollamaReachable ? 'slate' as const : 'amber' as const,
+    },
+    {
       label: 'TranslateGemma',
+      provider: draftUsesTranslateGemma ? 'Draft provider' : 'Optional',
       model: translateGemmaInstalled ? 'translategemma:12b' : 'not installed',
       detail: draftUsesTranslateGemma
         ? 'Enabled as default draft generator.'
@@ -2049,9 +2124,12 @@ export default function PromptsPage() {
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Prompt Engineering</h1>
           <p className="text-muted-foreground mt-2 text-sm max-w-xl font-medium">Fine-tune evaluation logic and fallback constraints dynamically without redeploying the worker.</p>
         </div>
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-badge-blue border border-badge-blue-border shadow-sm text-sm font-semibold text-badge-blue-foreground rounded-lg">
+        <div
+          className="hidden max-w-sm items-center gap-2 rounded-lg border border-badge-blue-border bg-badge-blue px-3 py-1.5 text-sm font-semibold text-badge-blue-foreground shadow-sm sm:flex"
+          title={`${activeChatProviderLabel}: ${runtimeModelInfo.runtimeChatModel}`}
+        >
           <Server className="w-4 h-4" />
-          Provider: Ollama
+          Chat: {activeChatProviderLabel}
         </div>
       </header>
 
@@ -2101,10 +2179,10 @@ export default function PromptsPage() {
               <Cpu className="h-4 w-4 text-muted-foreground" /> Runtime Model Roles
             </div>
             <p className="text-xs font-semibold leading-5 text-muted-foreground">
-              These are runtime settings from environment/config. Editing a prompt config does not switch the active model.
+              These are runtime settings from environment/config. Editing a prompt config does not switch the active model or provider.
             </p>
           </div>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             {modelRoleCards.map((role) => (
               <div
                 key={role.label}
@@ -2116,6 +2194,7 @@ export default function PromptsPage() {
                 )}
               >
                 <div className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">{role.label}</div>
+                <div className="mt-2 text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">{role.provider}</div>
                 <div className="mt-2 break-all font-mono text-sm font-black text-foreground">{role.model}</div>
                 <div className="mt-2 text-xs font-semibold leading-5 text-muted-foreground">{role.detail}</div>
               </div>
@@ -2139,7 +2218,7 @@ export default function PromptsPage() {
               className="flex-1 rounded-xl border-border shadow-sm focus:border-blue-500 focus:ring-blue-500 text-base p-3.5 font-mono bg-muted font-semibold text-foreground cursor-pointer appearance-none"
               style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em', paddingRight: '2.5rem' }}
             >
-              <option value="" disabled>Select an Ollama model...</option>
+              <option value="" disabled>Select a prompt model...</option>
               {availableModels.length > 0 ? (
                 availableModels.map(model => (
                   <option key={model} value={model}>{model}</option>
@@ -2178,7 +2257,7 @@ export default function PromptsPage() {
           {runtimePromptAlias ? (
             <div className="mt-3 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-900 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                Runtime <span className="font-mono">{runtimeModelInfo.configuredChatModel}</span> currently reads prompt alias{' '}
+                Prompt key <span className="font-mono">{runtimeModelInfo.configuredChatModel}</span> currently reads prompt alias{' '}
                 <span className="font-mono">{runtimePromptAlias.modelName}</span>.
               </div>
               <button
@@ -3063,14 +3142,25 @@ export default function PromptsPage() {
               Last reindex failed: {latestDictionaryJob.failedReason ?? latestDictionaryJob.previousAttemptError ?? 'No failure detail was reported.'}
             </div>
           ) : null}
-          {dictionaryIndex && dictionaryIndex.missingSources > 0 && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
-              <div className="font-black uppercase tracking-[0.14em]">Why Missing</div>
+          {dictionaryIndex && dictionaryRawMissingSources > 0 && (
+            <div
+              className={cn(
+                'mt-4 rounded-xl border px-4 py-3 text-xs font-semibold',
+                dictionaryPendingSources > 0
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-800'
+              )}
+            >
+              <div className="font-black uppercase tracking-[0.14em]">
+                {dictionaryPendingSources > 0 ? 'Why Pending' : 'Raw Missing Breakdown'}
+              </div>
               <div className="mt-2">
-                {dictionaryIndex.missingSources.toLocaleString()} dictionary rows are not covered by the current vector index yet. This does not mean source rows were deleted; it means Evaluate/Translate cannot use those rows as vector dictionary references until they are indexed.
+                {dictionaryPendingSources > 0
+                  ? `${dictionaryPendingSources.toLocaleString()} dictionary source row(s) still need vector indexing. Raw coverage also reports ${dictionaryRawMissingSources.toLocaleString()} uncovered row(s).`
+                  : `${dictionaryRawMissingSources.toLocaleString()} raw dictionary row(s) are outside current vector coverage, but effective pending is 0. These rows are already skipped, low-information, quarantined, stale-only, or otherwise not actionable for the active reindex path.`}
               </div>
               {dictionaryMissingActionHint ? (
-                <div className="mt-2 rounded-lg border border-amber-200 bg-background/70 px-3 py-2 text-[11px] font-black uppercase tracking-[0.1em] text-amber-900">
+                <div className="mt-2 rounded-lg border border-current/20 bg-background/70 px-3 py-2 text-[11px] font-black uppercase tracking-[0.1em]">
                   {dictionaryMissingActionHint}
                 </div>
               ) : null}
@@ -3087,9 +3177,9 @@ export default function PromptsPage() {
                     ['Current run', dictionaryMissingDiagnostics.currentRunStatus ? 1 : 0],
                     ['Stale queued record', hasStaleQueuedDictionaryRunRecord ? 1 : 0],
                   ].map(([label, value]) => (
-                    <div key={String(label)} className="rounded-lg border border-amber-200 bg-background/70 px-3 py-2">
-                      <div className="text-[10px] font-black uppercase tracking-[0.12em] text-amber-700">{label}</div>
-                      <div className="mt-1 font-mono text-sm font-black text-amber-950">
+                    <div key={String(label)} className="rounded-lg border border-current/20 bg-background/70 px-3 py-2">
+                      <div className="text-[10px] font-black uppercase tracking-[0.12em] opacity-80">{label}</div>
+                      <div className="mt-1 font-mono text-sm font-black">
                         {label === 'Current run'
                           ? (dictionaryMissingDiagnostics.currentRunStatus ?? 'none')
                           : Number(value).toLocaleString()}
@@ -3101,9 +3191,12 @@ export default function PromptsPage() {
               <DictionaryMissingSampleDrilldown samples={dictionaryMissingDiagnostics?.samples} />
             </div>
           )}
-          {dictionaryIndex && dictionaryIndex.missingSources === 0 && dictionaryIndex.dictionaryRows > 0 && !hasDictionaryIndexWork ? (
+          {dictionaryIndex && dictionaryPendingSources === 0 && dictionaryIndex.dictionaryRows > 0 && !hasDictionaryIndexWork ? (
             <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-              Dictionary vector index is up to date. Generate/Evaluate can use vector dictionary references automatically.
+              Effective dictionary vector work is up to date. Generate/Evaluate can use available vector dictionary references automatically.
+              {dictionaryRawMissingSources > 0
+                ? ` Raw coverage still lists ${dictionaryRawMissingSources.toLocaleString()} non-actionable row(s), but no active-source reindex work remains.`
+                : ''}
             </div>
           ) : null}
         </section>

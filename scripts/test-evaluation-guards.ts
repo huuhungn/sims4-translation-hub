@@ -591,6 +591,9 @@ async function main() {
   assert.ok(preservedSingleNameSafety.deterministicPassReason);
 
   assert.equal(getRagContextProfile('WooHoo'), 'compact_label');
+  assert.equal(getRagContextProfile('(From Eating Excellent Gummy Bear Pancakes)'), 'compact_label');
+  assert.equal(getRagContextProfile('Make {1.Number} B.F.F.s'), 'compact_label');
+  assert.equal(getRagContextProfile('<b>Hello</b>'), 'long_marketing_or_tagged');
   assert.equal(
     getRagContextProfile(
       'Intro copy.\\n\\n<font color="#1A81E1">Expansion Pack Features:</font>\\n\\n<ul><li>Feature</li></ul>'
@@ -1225,6 +1228,30 @@ async function main() {
   assert.deepEqual(ragMetadata.qualityWarnings, []);
   assert.deepEqual(ragMetadata.operationalWarnings, [optionalTimeoutWarning]);
   assert.equal(ragMetadata.contextCompleteness, 'degraded_safe');
+  const glossaryPinnedStrongMemoryMetadata = buildEvaluationMetadata({
+    evaluationPrompt: 'unit',
+    contextPack: {
+      selectedEvidence: [
+        {
+          ...strongApprovedEvidence[0],
+          id: 'glossary:trait',
+          kind: 'glossary',
+          trustLevel: 'critical',
+          sourceLabel: 'Locked glossary',
+          englishText: 'Trait',
+          vietnameseText: 'Đặc Điểm',
+          referenceText: 'Đặc Điểm',
+        },
+        ...strongApprovedEvidence,
+      ],
+      evidenceWarnings: [],
+      qualityWarnings: [],
+      operationalWarnings: [],
+      contextCompleteness: 'complete',
+      retrievalTrace: { retrievalVersion: 'unit-test' },
+    },
+  });
+  assert.equal(glossaryPinnedStrongMemoryMetadata.ragTrustLevel, 'high');
 
   const ragCircuit = createRagSourceCircuitBreaker({ threshold: 2 });
   assert.equal(ragCircuit.shouldSkip('dictionary_vector_lexical'), false);
@@ -1251,9 +1278,10 @@ async function main() {
     'cross_encoder_rerank',
     'dictionary_vector_lexical',
   ]);
-  assert.equal(EVALUATION_RAG_BUDGET_PROFILE.label, 'evaluation_fast');
-  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.dictionaryVectorTimeoutMs ?? 0) <= 5000);
-  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.rerankTimeoutMs ?? 0) <= 4000);
+  assert.equal(EVALUATION_RAG_BUDGET_PROFILE.label, 'evaluation_hybrid_reliable');
+  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.criticalSourceTimeoutMs ?? 0) >= 18000);
+  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.dictionaryVectorTimeoutMs ?? 0) >= 8000);
+  assert.ok((EVALUATION_RAG_BUDGET_PROFILE.rerankTimeoutMs ?? 0) >= 6000);
   const circuitSplit = splitRagWarnings(['source_circuit_open:dictionary_vector_lexical'], {
     selectedEvidence: strongApprovedEvidence,
     sourceDiagnostics: [],
@@ -1669,11 +1697,20 @@ async function main() {
   const batchTranslationServiceSource = readFileSync('services/batch-translation.service.ts', 'utf8');
   const generationServiceSource = readFileSync('services/generation.service.ts', 'utf8');
   const batchTranslateRouteSource = readFileSync('app/api/workspace/batch-translate/route.ts', 'utf8');
+  const fullTranslateRouteSource = readFileSync('app/api/workspace/full-translate/route.ts', 'utf8');
+  const fullTranslateStopRouteSource = readFileSync('app/api/workspace/full-translate/stop/route.ts', 'utf8');
+  const fullTranslateSharedSource = readFileSync('app/api/workspace/full-translate/shared.ts', 'utf8');
   const batchTranslateWorkerSource = readFileSync('workers/batch-translate.worker.ts', 'utf8');
+  const workspaceAiGenerationWorkerSource = readFileSync('workers/workspace-ai-generation.worker.ts', 'utf8');
   const workspaceBulkAiWorkerSource = readFileSync('workers/workspace-bulk-ai.worker.ts', 'utf8');
   const translationSuggestionsServiceSource = readFileSync('services/translation-suggestions.service.ts', 'utf8');
   const queueSource = readFileSync('lib/queue.ts', 'utf8');
   const dockerComposeSource = readFileSync('docker-compose.yml', 'utf8');
+  assert.match(ragRetrievalSource, /pinRequiredEvidence\('glossary'\)/);
+  assert.match(ragRetrievalSource, /preferredTranslationId: options\.includeSelfMemory \? translation\.id : undefined/);
+  assert.match(ragRetrievalSource, /profileInfo\.profile === 'compact_label' \|\| options\.includeSelfMemory === true/);
+  assert.match(semanticMemorySource, /preferredTranslationId\?: number/);
+  assert.match(semanticMemorySource, /eq\(semanticTranslationMemory\.translationId, options\.preferredTranslationId\)/);
   assert.match(evaluationServiceSource, /Keeping unparsed options for the manual-review fallback/);
   assert.match(evaluationServiceSource, /return optionsToScore/);
   assert.match(evaluationServiceSource, /EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH/);
@@ -1697,12 +1734,20 @@ async function main() {
   assert.match(evaluationServiceSource, /const thinkingEnabled = evaluationMode === 'deep'/);
   assert.match(evaluationServiceSource, /think: thinkingEnabled/);
   assert.match(evaluationServiceSource, /deepEvaluateReason/);
+  assert.match(envSource, /EVALUATION_QUALITY_CONCURRENCY/);
+  assert.match(envSource, /EVALUATION_DEEP_CONCURRENCY/);
+  assert.match(dockerComposeSource, /EVALUATION_QUALITY_CONCURRENCY/);
+  assert.match(dockerComposeSource, /EVALUATION_DEEP_CONCURRENCY/);
+  assert.match(evaluationWorkerSource, /withEvaluationModeSlot\(evaluationMode/);
+  assert.match(evaluationWorkerSource, /qualityEvaluationConcurrency/);
+  assert.match(evaluationWorkerSource, /deepEvaluationConcurrency/);
   assert.match(evaluationServiceSource, /WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT/);
   assert.match(evaluationServiceSource, /shouldUseForceApprovalSafetyFallback/);
   assert.match(evaluationServiceSource, /hasForceApprovalSafetyFallbackCandidate/);
   assert.match(translationSuggestionsServiceSource, /parseCandidateScoreId/);
   assert.match(translationSuggestionsServiceSource, /\^\(SUG\|HIST\)-/);
   assert.match(translationSuggestionsServiceSource, /approveTranslationSuggestion\(\{ suggestionId: optionRef\.rawId, approvedBy \}\)/);
+  assert.match(translationSuggestionsServiceSource, /alreadyApproved && input\.forceApprove !== true/);
   assert.match(evaluationServiceSource, /skipLlmRetry/);
   assert.match(evaluationServiceSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationServiceSource, /evaluationMode/);
@@ -1752,11 +1797,17 @@ async function main() {
   assert.match(batchTranslationServiceSource, /draftProfile === 'translategemma'/);
   assert.match(batchTranslationServiceSource, /generateTranslateGemmaTranslations/);
   assert.match(batchTranslationServiceSource, /buildAiContextPack\(translation, \{\s*action: 'batch_translation'/);
-  assert.match(batchTranslationServiceSource, /invokeOllamaChatText/);
+  assert.match(batchTranslationServiceSource, /invokeConfiguredChatText/);
   assert.match(batchTranslationServiceSource, /modelName: draftModelName/);
+  assert.match(batchTranslationServiceSource, /invokeConfiguredChatTextWithSlotResult/);
+  assert.match(batchTranslationServiceSource, /chatResult\.modelName/);
+  assert.match(batchTranslationServiceSource, /getConfiguredChatRuntimeModelName/);
   assert.match(generationServiceSource, /draftProfile === 'translategemma'/);
   assert.match(generationServiceSource, /buildTranslateGemmaPrompt/);
   assert.match(generationServiceSource, /modelName: draftModelName/);
+  assert.match(generationServiceSource, /GeneratedTranslationResult/);
+  assert.match(generationServiceSource, /invokeConfiguredChatTextWithSlotResult/);
+  assert.match(generationServiceSource, /chatResult\.provider/);
   assert.match(batchTranslationServiceSource, /getBatchTranslateContextConcurrency/);
   assert.match(batchTranslationServiceSource, /getBatchTranslateFallbackConcurrency/);
   assert.match(batchTranslationServiceSource, /getBatchTranslateLlmTimeoutMs/);
@@ -1768,8 +1819,13 @@ async function main() {
   assert.match(batchTranslationServiceSource, /llmTimeoutMs: getBatchTranslateFallbackRowTimeoutMs\(\)/);
   assert.doesNotMatch(batchTranslationServiceSource, /const fallbackResults = await Promise\.all/);
   assert.match(batchTranslateWorkerSource, /stage: 'building_context'/);
+  assert.match(batchTranslateWorkerSource, /stage: 'waiting_for_chat_slot'/);
+  assert.match(batchTranslateWorkerSource, /getConfiguredChatRuntimeModelName/);
   assert.match(batchTranslateWorkerSource, /llmElapsedMs/);
   assert.match(batchTranslateWorkerSource, /stage: 'generating_fallback'/);
+  assert.match(workspaceAiGenerationWorkerSource, /generateFallbackTranslationWithMetadata/);
+  assert.match(workspaceAiGenerationWorkerSource, /getConfiguredChatRuntimeModelName/);
+  assert.match(workspaceAiGenerationWorkerSource, /stage: 'waiting_for_chat_slot'/);
   assert.match(evaluationWorkerSource, /EVALUATION_QUALITY_ROW_TIMEOUT_MS/);
   assert.match(evaluationWorkerSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS/);
   assert.match(evaluationServiceSource, /EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH/);
@@ -1778,7 +1834,11 @@ async function main() {
   assert.match(evaluationWorkerSource, /EVALUATION_DEEP_ROW_TIMEOUT_MS/);
   assert.match(evaluationWorkerSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS/);
   assert.match(evaluationWorkerSource, /const rowDeadlineAtMs = evaluationMode === 'quality'[\s\S]*\? undefined/);
-  assert.match(evaluationWorkerSource, /evaluation_quality/);
+  assert.match(evaluationWorkerSource, /evaluation_quality_hybrid_reliable/);
+  assert.match(evaluationWorkerSource, /criticalSourceTimeoutMs: 18_000/);
+  assert.match(evaluationWorkerSource, /dictionaryVectorTimeoutMs: 24_000/);
+  assert.match(evaluationWorkerSource, /rerankTimeoutMs: 8_000/);
+  assert.match(evaluationWorkerSource, /dictionary_vector_lexical:\s*3/);
   assert.match(evaluationWorkerSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationWorkerSource, /latency_fallback_reason/);
   assert.doesNotMatch(evaluationWorkerSource, /quality_fallback_reason: source length .*quality evaluation LLM budget/);
@@ -1790,12 +1850,15 @@ async function main() {
   assert.match(evaluationWorkerSource, /approvalStatus: 'skipped'/);
   assert.match(evaluationWorkerSource, /failedIds\.push/);
   assert.match(evaluationWorkerSource, /finalizeMs/);
+  assert.match(evaluationWorkerSource, /stage: 'waiting_for_chat_slot'/);
   assert.match(contextServiceSource, /createHash\('sha256'\)/);
   assert.match(contextServiceSource, /update\(text\)/);
   assert.doesNotMatch(contextServiceSource, /slice\(0,\s*512\)/);
   assert.match(semanticMemorySource, /function buildExactSelect\(\)/);
   assert.match(semanticMemorySource, /eq\(semanticTranslationMemory\.englishText, trimmedEnglish\)/);
   assert.match(semanticMemorySource, /if \(results\.length > 0\) \{\s*return results;\s*\}/);
+  assert.match(semanticMemorySource, /exactOnly\?: boolean/);
+  assert.match(semanticMemorySource, /if \(options\?\.exactOnly\) \{\s*return \[\];\s*\}/);
   assert.match(semanticMemorySource, /embedTextWithOllama\(packContext \+ trimmedEnglish/);
   assert.match(ollamaServiceSource, /unloadEmbeddingModelBeforeChat/);
   assert.match(ollamaServiceSource, /keep_alive: 0/);
@@ -1807,8 +1870,14 @@ async function main() {
   assert.match(ragRetrievalSource, /source_circuit_open:\$\{label\}/);
   assert.match(ragRetrievalSource, /getSemanticTranslationMatches\(translation\.englishText, \{/);
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.critical/);
+  assert.match(ragRetrievalSource, /exactOnly: profileInfo\.profile === 'compact_label'/);
   assert.match(ragRetrievalSource, /getDictionaryReferenceMatches\(\{/);
   assert.match(ragRetrievalSource, /timeoutMs: sourceTimeouts\.dictionaryVector/);
+  assert.match(ragRetrievalSource, /hasExactApprovedMemorySourceMatch/);
+  assert.match(ragRetrievalSource, /hasExactDictionaryReferenceSourceMatch/);
+  assert.doesNotMatch(ragRetrievalSource, /profileInfo\.profile === 'compact_label' && hasExactDictionaryReferenceSourceMatch/);
+  assert.match(ragRetrievalSource, /: hasExactDictionaryReferenceSourceMatch\(translation, exactDictionaryReferences\)/);
+  assert.match(ragRetrievalSource, /skippedRedundantOptionalSource/);
   assert.match(ragRetrievalSource, /getRagCacheDiagnostics/);
   assert.match(ragRetrievalSource, /recordRagCacheEvent/);
   assert.match(glossaryImpactAuditServiceSource, /GlossaryImpactEvaluationEvidence/);
@@ -1821,6 +1890,7 @@ async function main() {
   assert.match(ragHealthSource, /warmupRagOllamaModels/);
   assert.match(ragHealthSource, /RagOllamaWarmupResult/);
   assert.match(ragHealthSource, /getEvaluationChatModelName/);
+  assert.match(ragHealthSource, /getConfiguredEvaluationChatModelName/);
   assert.match(ragHealthSource, /evaluationChatModel/);
   assert.match(ragHealthSource, /usesDedicatedEvaluationModel/);
   assert.match(ragHealthSource, /getOllamaChatSlotSnapshot/);
@@ -1850,23 +1920,40 @@ async function main() {
   assert.match(ragHealthWarmupRouteSource, /warmupRagOllamaModels/);
   assert.match(ollamaServiceSource, /format\?: string \| Record<string, unknown>/);
   assert.match(ollamaServiceSource, /think\?: boolean/);
+  assert.match(ollamaServiceSource, /getConfiguredChatRuntimeModelName/);
+  assert.match(ollamaServiceSource, /invokeConfiguredChatTextWithSlotResult/);
+  assert.match(ollamaServiceSource, /invokeOpenModelChatText/);
+  assert.match(ollamaServiceSource, /OPENMODEL_RATE_LIMIT_KEY/);
+  assert.match(ollamaServiceSource, /waitForOpenModelRateLimit/);
+  assert.match(ollamaServiceSource, /getConfiguredChatProviderOrder/);
+  assert.match(ollamaServiceSource, /openmodel/);
   assert.match(aiTasksPageSource, /Warm up models/);
   assert.match(aiTasksPageSource, /Last Ollama warmup/);
   assert.match(aiTasksPageSource, /\/api\/ai\/rag-health\/warmup/);
-  assert.match(aiTasksPageSource, /Evaluation chat model/);
+  assert.match(aiTasksPageSource, /AI Provider Health/);
+  assert.match(aiTasksPageSource, /Chat provider/);
+  assert.match(aiTasksPageSource, /RAG provider/);
+  assert.match(aiTasksPageSource, /OpenModel/);
+  assert.match(aiTasksPageSource, /requestsPerMinute/);
+  assert.match(aiTasksPageSource, /waiting_for_chat_slot/);
+  assert.match(aiTasksPageSource, /Waiting for chat provider slot/);
   assert.match(aiTasksPageSource, /Cache hit rate/);
   assert.match(envSource, /EVALUATION_CHAT_MODEL/);
+  assert.match(envSource, /AI_CHAT_PROVIDER_ORDER/);
+  assert.match(envSource, /OPENMODEL_CHAT_MODEL/);
+  assert.match(envSource, /OPENMODEL_CHAT_MAX_REQUESTS_PER_MINUTE/);
+  assert.match(dockerComposeSource, /OPENMODEL_CHAT_MAX_REQUESTS_PER_MINUTE: \$\{OPENMODEL_CHAT_MAX_REQUESTS_PER_MINUTE:-9\}/);
   assert.match(envSource, /OLLAMA_WARMUP_TIMEOUT_MS/);
   assert.match(envSource, /EVALUATION_DEFAULT_MODE/);
   assert.match(envSource, /EVALUATION_QUALITY_ROW_TIMEOUT_MS/);
   assert.match(envSource, /EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH/);
-  assert.match(envSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(3\)/);
+  assert.match(envSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(2\)/);
   assert.match(evaluationServiceSource, /evaluationMode === 'quality'[\s\S]*Math\.max\(1, runtime\.maxLlmOptions \?\? EVALUATION_DEFAULT_LLM_OPTION_LIMIT\)/);
   assert.match(evaluationServiceSource, /option\.kind === 'history' \|\| sourceLabel\.includes\('upload'\) \|\| sourceLabel\.includes\('manual'\)[\s\S]*\? 12/);
   assert.match(envSource, /EVALUATION_DEEP_ROW_TIMEOUT_MS/);
-  assert.match(envSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(12\)/);
-  assert.match(dockerComposeSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: \$\{EVALUATION_QUALITY_MAX_LLM_OPTIONS:-3\}/);
-  assert.match(dockerComposeSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS: \$\{EVALUATION_DEEP_MAX_LLM_OPTIONS:-12\}/);
+  assert.match(envSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(12\)\.default\(5\)/);
+  assert.match(dockerComposeSource, /EVALUATION_QUALITY_MAX_LLM_OPTIONS: \$\{EVALUATION_QUALITY_MAX_LLM_OPTIONS:-2\}/);
+  assert.match(dockerComposeSource, /EVALUATION_DEEP_MAX_LLM_OPTIONS: \$\{EVALUATION_DEEP_MAX_LLM_OPTIONS:-5\}/);
   assert.match(envSource, /EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH/);
   assert.match(evaluationModelSource, /getEvaluationChatModelName/);
   assert.match(evaluationModelSource, /OLLAMA_CHAT_MODEL/);
@@ -2092,8 +2179,29 @@ async function main() {
   assert.match(workspaceEvaluateRouteSource, /runCircuitKey: parsed\.runCircuitKey/);
   assert.match(queueSource, /maxLlmOptions\?: number/);
   assert.match(queueSource, /runCircuitKey\?: string/);
+  assert.match(queueSource, /'full_translate'/);
+  assert.match(queueSource, /resume\?: boolean/);
   assert.match(workspaceBulkAiWorkerSource, /maxLlmOptions: data\.maxLlmOptions/);
   assert.match(workspaceBulkAiWorkerSource, /runCircuitKey: data\.runCircuitKey/);
+  assert.match(workspaceBulkAiWorkerSource, /runFullTranslateAutomationJob/);
+  assert.match(workspaceBulkAiWorkerSource, /ops:full-game-automation-run/);
+  assert.match(workspaceBulkAiWorkerSource, /--resume/);
+  assert.match(fullTranslateRouteSource, /export async function POST/);
+  assert.match(fullTranslateRouteSource, /getWorkspaceBulkAiJobId\('full_translate'\)/);
+  assert.match(fullTranslateRouteSource, /resumeLatest/);
+  assert.match(fullTranslateRouteSource, /assertFullTranslatePreflightReady/);
+  assert.match(fullTranslateRouteSource, /FULL_TRANSLATE_PREFLIGHT_FAILED/);
+  assert.match(fullTranslateStopRouteSource, /export async function POST/);
+  assert.match(fullTranslateStopRouteSource, /writeStopRequest/);
+  assert.match(fullTranslateStopRouteSource, /after the current window\/checkpoint/);
+  assert.match(fullTranslateSharedSource, /latestStopRequest/);
+  assert.match(fullTranslateSharedSource, /\.stop\.json/);
+  assert.match(aiTasksPageSource, /FullTranslatePanel/);
+  assert.match(aiTasksPageSource, /\/api\/workspace\/full-translate/);
+  assert.match(aiTasksPageSource, /\/api\/workspace\/full-translate\/stop/);
+  assert.match(aiTasksPageSource, /Safe Stop/);
+  assert.match(aiTasksPageSource, /getFullTranslateHealthBlocker/);
+  assert.match(dockerComposeSource, /\.\/\.omx:\/app\/\.omx/);
   assert.match(evaluationWorkerSource, /loadRunCircuitSnapshot/);
   assert.match(evaluationWorkerSource, /persistRunCircuitSnapshot/);
   assert.match(evaluationWorkerSource, /runCircuitSummary/);

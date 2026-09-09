@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
-import { getEvaluationChatModelName } from '../../lib/evaluation-model';
+import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import { listOpsJobs, type OpsJobStatus } from '../../services/ops.service';
 
@@ -151,7 +151,7 @@ async function getFreshness() {
   return {
     evaluationVersion: EVALUATION_VERSION,
     promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
-    modelName: getEvaluationChatModelName(),
+    modelName: getConfiguredEvaluationChatModelName(),
   };
 }
 

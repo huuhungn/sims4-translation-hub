@@ -5,7 +5,7 @@ import { env } from '@/lib/env';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { sql, eq } from 'drizzle-orm';
 import { DatabaseError, OllamaError } from '@/lib/errors';
-import { createOllamaFetch } from './ollama.service';
+import { createOllamaFetch, runWithOllamaRagSlot } from './ollama.service';
 
 /**
  * Generates embeddings for the provided text and saves it to the database
@@ -65,6 +65,20 @@ export async function embedBatchWithOllama(
   timeoutMs = env.OLLAMA_TIMEOUT_MS,
   options: { signal?: AbortSignal } = {}
 ): Promise<number[][]> {
+  return await runWithOllamaRagSlot(
+    () => embedBatchWithOllamaUnqueued(texts, timeoutMs, options),
+    {
+      label: `Ollama embedding batch (${texts.length} text${texts.length === 1 ? '' : 's'})`,
+      signal: options.signal,
+    }
+  );
+}
+
+async function embedBatchWithOllamaUnqueued(
+  texts: string[],
+  timeoutMs = env.OLLAMA_TIMEOUT_MS,
+  options: { signal?: AbortSignal } = {}
+): Promise<number[][]> {
   const ollamaFetch = createOllamaFetch(timeoutMs);
   const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/embed`, {
     method: 'POST',
@@ -110,7 +124,13 @@ export async function embedTextWithOllama(
 
   const computeEmbedding = async () => {
     try {
-      const vector = await embedTextWithOllamaEmbedEndpoint(text, timeoutMs, options);
+      const vector = await runWithOllamaRagSlot(
+        () => embedTextWithOllamaEmbedEndpoint(text, timeoutMs, options),
+        {
+          label: 'Ollama text embedding',
+          signal: options.signal,
+        }
+      );
       embeddingCache.set(cacheKey, { vector, cachedAt: Date.now() });
       pruneEmbeddingCache();
       return vector;
@@ -120,7 +140,13 @@ export async function embedTextWithOllama(
       }
 
       try {
-        const vector = await embedTextWithOllamaLegacyEmbeddingsEndpoint(text, timeoutMs, options);
+        const vector = await runWithOllamaRagSlot(
+          () => embedTextWithOllamaLegacyEmbeddingsEndpoint(text, timeoutMs, options),
+          {
+            label: 'Ollama legacy text embedding',
+            signal: options.signal,
+          }
+        );
         embeddingCache.set(cacheKey, { vector, cachedAt: Date.now() });
         pruneEmbeddingCache();
         return vector;

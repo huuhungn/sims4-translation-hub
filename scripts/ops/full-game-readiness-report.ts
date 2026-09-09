@@ -5,8 +5,8 @@ import { inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { gameKnowledgeBase, translations } from '../../db/schema';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
-import { getEvaluationChatModelName } from '../../lib/evaluation-model';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getOpsQueueHealth } from '../../services/ops.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import type { CandidateScore } from '../../types';
@@ -85,7 +85,7 @@ function stamp(): string {
 async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
   const prompts = await getActivePrompts();
   const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
-  const modelName = getEvaluationChatModelName();
+  const modelName = getConfiguredEvaluationChatModelName();
   const stalePredicate = sql`
     coalesce(score ->> 'evaluationVersion', '') <> ${EVALUATION_VERSION}
     or coalesce(score ->> 'promptHash', '') <> ${promptHash}
@@ -335,7 +335,7 @@ async function summarizeCurrentManualReviewRows(ids: number[]): Promise<{ count:
     loadApprovedWarningResolution(),
   ]);
   const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
-  const modelName = getEvaluationChatModelName();
+  const modelName = getConfiguredEvaluationChatModelName();
   const rows = await db
     .select({
       id: translations.id,

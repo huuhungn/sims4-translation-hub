@@ -6,9 +6,9 @@ import { db } from '../../db';
 import { glossary, translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { EVALUATION_VERSION, buildEvaluationPromptHash, isCandidateScoreStale, type EvaluationFreshnessContext } from '../../lib/evaluation-metadata';
-import { getEvaluationChatModelName } from '../../lib/evaluation-model';
 import { buildTranslationReviewAudit, type ReviewGlossaryEntry } from '../../lib/translation-review-audit';
 import { inspectTranslationCandidate } from '../../services/evaluation.service';
+import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import { getOpsJobDetail, listOpsJobs, type OpsJobKind, type OpsJobRow } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
@@ -511,7 +511,7 @@ async function buildFreshnessContext(): Promise<EvaluationFreshnessContext | nul
     return {
       evaluationVersion: EVALUATION_VERSION,
       promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
-      modelName: getEvaluationChatModelName(),
+      modelName: getConfiguredEvaluationChatModelName(),
     };
   } catch (error) {
     console.warn('[approved-quality-sweep] Failed to build prompt freshness context.', error);

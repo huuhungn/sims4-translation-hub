@@ -33,6 +33,7 @@ export function buildEvaluationContextPackHash(value: unknown): string {
 export function buildEvaluationMetadata(input: {
   evaluationPrompt: string;
   contextPack: unknown;
+  modelName?: string;
   performance?: Partial<Pick<
     CandidateScore,
     | 'contextBuildMs'
@@ -105,7 +106,7 @@ export function buildEvaluationMetadata(input: {
   return {
     evaluationVersion: EVALUATION_VERSION,
     promptHash: buildEvaluationPromptHash(input.evaluationPrompt),
-    modelName: getEvaluationChatModelName(),
+    modelName: input.modelName ?? getEvaluationChatModelName(),
     contextPackHash: buildEvaluationContextPackHash(input.contextPack),
     evaluatedAt: new Date().toISOString(),
     ...ragMetadata,
@@ -164,10 +165,10 @@ function extractRagMetadata(contextPack: unknown): Pick<
     item.kind === 'exact_reference'
   ));
   const hasCandidateEvidence = selectedEvidence.some((item) => item.kind === 'candidate');
-  const ragTrustLevel: CandidateScore['ragTrustLevel'] | undefined = hasCriticalEvidence
-    ? 'critical'
-    : hasStrongApprovedMemory
-      ? 'high'
+  const ragTrustLevel: CandidateScore['ragTrustLevel'] | undefined = hasStrongApprovedMemory
+    ? 'high'
+    : hasCriticalEvidence
+      ? 'critical'
       : hasApprovedMemory
         ? 'medium'
         : hasReferenceEvidence

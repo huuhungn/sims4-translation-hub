@@ -91,6 +91,7 @@ export interface BuildAiContextPackOptions {
   vectorTimeoutMs?: number;
   action?: string;
   persistTrace?: boolean;
+  includeSelfMemory?: boolean;
   sourceCircuitBreaker?: RagSourceCircuitBreaker;
   budgetProfile?: RagRetrievalBudgetProfile;
   forceSkipGameKnowledge?: boolean;
@@ -377,6 +378,7 @@ export async function buildAiContextPack(
         action: options.action,
         persistTrace: options.persistTrace,
         vectorTimeoutMs: options.vectorTimeoutMs,
+        includeSelfMemory: options.includeSelfMemory,
         sourceCircuitBreaker: options.sourceCircuitBreaker,
         budgetProfile: options.budgetProfile,
       }),

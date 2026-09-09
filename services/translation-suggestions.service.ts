@@ -52,7 +52,6 @@ import { scheduleSemanticSync, type SemanticScheduleResult } from './semantic-me
 import { currentSourceReviewSnapshotSql } from './source-snapshot.service';
 import { env } from '@/lib/env';
 import { shouldDeferUnchangedPetBreedAutoApproval } from '@/lib/automation-approval-guards';
-import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import {
   buildEvaluationPromptHash,
   EVALUATION_VERSION,
@@ -62,6 +61,7 @@ import {
 import { getActivePrompts } from './prompt.service';
 import { getRagMemoryTrustReport, type RagMemoryTrustReport } from './rag-health.service';
 import { resolveTieWithLlmJudge } from './evaluation.service';
+import { getConfiguredEvaluationChatModelName } from './ollama.service';
 import type {
   CandidateEvaluationRubric,
   CandidateScore,
@@ -378,7 +378,7 @@ async function getEvaluationFreshnessContext(): Promise<EvaluationFreshnessConte
     return {
       evaluationVersion: EVALUATION_VERSION,
       promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
-      modelName: getEvaluationChatModelName(),
+      modelName: getConfiguredEvaluationChatModelName(),
     };
   } catch {
     return null;
@@ -1942,6 +1942,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       .select({
         candidateScores: translations.candidateScores,
         englishText: translations.englishText,
+        status: translations.status,
       })
       .from(translations)
       .where(eq(translations.id, input.translationId))
@@ -2080,8 +2081,9 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       createdAt: now,
     });
 
+    const alreadyApproved = translation.status === 'approved';
     let autoApprovedOptionKey: string | null = null;
-    if (input.autoApprove === true && recommendedOption) {
+    if (input.autoApprove === true && recommendedOption && (!alreadyApproved || input.forceApprove === true)) {
       await autoApproveWorkspaceOption(recommendedOption, input.evaluatedBy, autoApprovePolicy);
       autoApprovedOptionKey = getWorkspaceOptionKey(recommendedOption);
     }
@@ -2090,6 +2092,8 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     const approvalStatus =
       input.autoApprove !== true
         ? 'skipped'
+        : alreadyApproved && input.forceApprove !== true
+          ? 'skipped'
         : autoApprovedOptionKey
           ? 'approved'
           : 'blocked';

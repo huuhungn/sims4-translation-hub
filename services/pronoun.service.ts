@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
-import { RunnableSequence } from '@langchain/core/runnables';
-import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
+import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import pronounReplacements from '@/data/pronoun-replacements.json';
 
@@ -29,7 +28,6 @@ export async function predictVietnamesePronoun(
   pronouns: string[]
 ): Promise<VietnamesePronounPrediction> {
   const parser = StructuredOutputParser.fromZodSchema(pronounPredictionSchema);
-  const llm = await getChatModel();
 
   const prompt = PromptTemplate.fromTemplate(`
 You are a Vietnamese localization specialist for The Sims 4.
@@ -50,16 +48,19 @@ Pronoun forms:
 {format_instructions}
 `);
 
-  const chain = RunnableSequence.from([prompt, llm, parser]);
-  return await runWithOllamaChatSlot(
-    () =>
-      chain.invoke({
-        englishContext,
-        pronouns: pronouns.join(', '),
-        format_instructions: parser.getFormatInstructions(),
-      }),
+  const formattedPrompt = await prompt.format({
+    englishContext,
+    pronouns: pronouns.join(', '),
+    format_instructions: parser.getFormatInstructions(),
+  });
+  const rawOutput = await invokeConfiguredChatTextWithSlot(
+    {
+      prompt: formattedPrompt,
+      format: 'json',
+    },
     { label: 'Vietnamese pronoun prediction' }
   );
+  return await parser.parse(rawOutput);
 }
 
 export function previewPronounNormalization(text: string) {

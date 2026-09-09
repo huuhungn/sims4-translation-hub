@@ -6,8 +6,8 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { buildEvaluationPromptHash, EVALUATION_VERSION, isCandidateScoreStale, type EvaluationFreshnessContext } from '../../lib/evaluation-metadata';
-import { getEvaluationChatModelName } from '../../lib/evaluation-model';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import { listOpsJobs, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore, TranslationStatus } from '../../types';
@@ -192,7 +192,7 @@ async function buildFreshnessContext(): Promise<EvaluationFreshnessContext> {
   return {
     evaluationVersion: EVALUATION_VERSION,
     promptHash: buildEvaluationPromptHash(prompts.evaluationPrompt),
-    modelName: getEvaluationChatModelName(),
+    modelName: getConfiguredEvaluationChatModelName(),
   };
 }
 

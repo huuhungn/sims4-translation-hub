@@ -36,15 +36,62 @@ import {
 } from '@/services/rag-retrieval.service';
 import { decodeSimsText } from '@/lib/textUtils';
 
-const evaluationWorkerConcurrency = Math.max(1, env.EVALUATION_CONCURRENCY);
+const fallbackEvaluationConcurrency = Math.max(1, env.EVALUATION_CONCURRENCY);
+const qualityEvaluationConcurrency = env.EVALUATION_QUALITY_CONCURRENCY > 0
+  ? env.EVALUATION_QUALITY_CONCURRENCY
+  : fallbackEvaluationConcurrency;
+const deepEvaluationConcurrency = env.EVALUATION_DEEP_CONCURRENCY > 0
+  ? env.EVALUATION_DEEP_CONCURRENCY
+  : fallbackEvaluationConcurrency;
+const evaluationWorkerConcurrency = Math.max(
+  fallbackEvaluationConcurrency,
+  qualityEvaluationConcurrency,
+  deepEvaluationConcurrency
+);
 const EVALUATION_RAG_CIRCUIT_THRESHOLDS = {
   approved_memory: env.EVALUATION_APPROVED_MEMORY_CIRCUIT_THRESHOLD,
-  dictionary_vector_lexical: 1,
-  cross_encoder_rerank: 1,
+  dictionary_vector_lexical: 3,
+  cross_encoder_rerank: 2,
 } as const;
 const LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 1_800;
 const ROW_TIMEOUT_LONG_SOURCE_MANUAL_REVIEW_MIN_LENGTH = 900;
 const EVALUATION_RUN_CIRCUIT_TTL_SECONDS = 12 * 60 * 60;
+
+type EvaluationModeSlotState = {
+  active: number;
+  waiting: Array<() => void>;
+};
+
+const evaluationModeSlots = new Map<EvaluationMode, EvaluationModeSlotState>();
+
+function getEvaluationModeConcurrency(evaluationMode: EvaluationMode): number {
+  if (evaluationMode === 'quality') return qualityEvaluationConcurrency;
+  if (evaluationMode === 'deep') return deepEvaluationConcurrency;
+  return fallbackEvaluationConcurrency;
+}
+
+function getEvaluationModeSlot(evaluationMode: EvaluationMode): EvaluationModeSlotState {
+  const existing = evaluationModeSlots.get(evaluationMode);
+  if (existing) return existing;
+  const created: EvaluationModeSlotState = { active: 0, waiting: [] };
+  evaluationModeSlots.set(evaluationMode, created);
+  return created;
+}
+
+async function withEvaluationModeSlot<T>(evaluationMode: EvaluationMode, callback: () => Promise<T>): Promise<T> {
+  const slot = getEvaluationModeSlot(evaluationMode);
+  const maxConcurrent = getEvaluationModeConcurrency(evaluationMode);
+  if (slot.active >= maxConcurrent) {
+    await new Promise<void>((resolve) => slot.waiting.push(resolve));
+  }
+  slot.active += 1;
+  try {
+    return await callback();
+  } finally {
+    slot.active -= 1;
+    slot.waiting.shift()?.();
+  }
+}
 
 function createEvaluationRagSourceCircuitBreaker(initialSnapshot?: Partial<RagSourceCircuitSnapshot> | null): RagSourceCircuitBreaker {
   return createRagSourceCircuitBreaker({
@@ -174,12 +221,12 @@ function getRowLlmTimeouts(
 function getRowRagBudgetProfile(rowTimeoutMs: number | null, evaluationMode: EvaluationMode): RagRetrievalBudgetProfile {
   if (evaluationMode === 'quality') {
     return {
-      label: 'evaluation_quality',
-      criticalSourceTimeoutMs: 10_000,
-      optionalSourceTimeoutMs: 4_000,
-      dictionaryVectorTimeoutMs: 4_000,
-      rerankTimeoutMs: 3_500,
-      gameKnowledgeTimeoutMs: 6_000,
+      label: 'evaluation_quality_hybrid_reliable',
+      criticalSourceTimeoutMs: 18_000,
+      optionalSourceTimeoutMs: 18_000,
+      dictionaryVectorTimeoutMs: 24_000,
+      rerankTimeoutMs: 8_000,
+      gameKnowledgeTimeoutMs: 10_000,
     };
   }
   if (evaluationMode === 'deep') {
@@ -187,7 +234,7 @@ function getRowRagBudgetProfile(rowTimeoutMs: number | null, evaluationMode: Eva
       label: 'evaluation_deep',
       criticalSourceTimeoutMs: 30_000,
       optionalSourceTimeoutMs: 15_000,
-      dictionaryVectorTimeoutMs: 15_000,
+      dictionaryVectorTimeoutMs: 30_000,
       rerankTimeoutMs: 10_000,
       gameKnowledgeTimeoutMs: 15_000,
     };
@@ -588,11 +635,11 @@ async function processSingleEvaluation(
           evaluationMode,
           onLlmQueueWaitStart: async () => {
             await updateEvaluationProgress(job, startedAtMs, {
-              stage: 'waiting_for_ollama_slot',
+              stage: 'waiting_for_chat_slot',
               translationId,
               completed: 0,
               total: evaluableOptions.length,
-              message: 'Waiting for local Ollama slot',
+              message: 'Waiting for chat provider slot',
               expectedTimeoutMs: llmTimeouts.batch,
               rowTimeoutMs: evaluationMode === 'quality' ? undefined : rowTimeoutMs ?? undefined,
               sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
@@ -878,11 +925,11 @@ async function processSingleEvaluation(
           const generatedText = await generateFallbackTranslation(translation, {
             onLlmQueueWaitStart: async () => {
               await updateEvaluationProgress(job, startedAtMs, {
-                stage: 'waiting_for_ollama_slot',
+                stage: 'waiting_for_chat_slot',
                 translationId,
                 completed: 2,
                 total: 3,
-                message: 'Waiting for local Ollama slot before fallback generation',
+                message: 'Waiting for chat provider slot before fallback generation',
               });
             },
             onLlmStart: async () => {
@@ -1003,36 +1050,38 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
     const rowTimeoutMs = getEffectiveRowTimeoutMs(job.data.rowTimeoutMs, evaluationMode);
     const maxLlmOptions = asPositiveMaxLlmOptions(job.data.maxLlmOptions);
     const runCircuitKey = normalizeRunCircuitKey(job.data.runCircuitKey);
-    const initialRunCircuitSnapshot = await loadRunCircuitSnapshot(runCircuitKey);
 
-    if (translationIds.length === 1) {
-      const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker(initialRunCircuitSnapshot);
+    return withEvaluationModeSlot(evaluationMode, async () => {
+      const initialRunCircuitSnapshot = await loadRunCircuitSnapshot(runCircuitKey);
+
+      if (translationIds.length === 1) {
+        const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker(initialRunCircuitSnapshot);
+        const approvalResults: EvaluationApprovalResult[] = [];
+        const rowTimingReports: EvaluationRowTimingReport[] = [];
+        return processSingleEvaluation(job, translationIds[0], {
+          autoApprove,
+          forceApprove,
+          jobId,
+          startedAtMs,
+          clearCancellationOnFinish: true,
+          sourceCircuitBreaker,
+          runCircuitKey,
+          rowTimeoutMs,
+          evaluationMode,
+          maxLlmOptions,
+          approvalResults,
+          rowTimingReports,
+        });
+      }
+
+      const results = [];
+      const failedIds: Array<{ translationId: number; reason: string }> = [];
       const approvalResults: EvaluationApprovalResult[] = [];
       const rowTimingReports: EvaluationRowTimingReport[] = [];
-      return processSingleEvaluation(job, translationIds[0], {
-        autoApprove,
-        forceApprove,
-        jobId,
-        startedAtMs,
-        clearCancellationOnFinish: true,
-        sourceCircuitBreaker,
-        runCircuitKey,
-        rowTimeoutMs,
-        evaluationMode,
-        maxLlmOptions,
-        approvalResults,
-        rowTimingReports,
-      });
-    }
+      const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker(initialRunCircuitSnapshot);
+      let completed = 0;
 
-    const results = [];
-    const failedIds: Array<{ translationId: number; reason: string }> = [];
-    const approvalResults: EvaluationApprovalResult[] = [];
-    const rowTimingReports: EvaluationRowTimingReport[] = [];
-    const sourceCircuitBreaker = createEvaluationRagSourceCircuitBreaker(initialRunCircuitSnapshot);
-    let completed = 0;
-
-    for (const translationId of translationIds) {
+      for (const translationId of translationIds) {
       let stoppedReason: string | null = null;
       await updateEvaluationProgress(job, startedAtMs, {
         stage: 'evaluating_translation_chunk',
@@ -1128,40 +1177,41 @@ export const evaluationWorker = new Worker<EvaluationJobData>(
       }
     }
 
-    const approvalSummary = summarizeApprovalResults(approvalResults);
+      const approvalSummary = summarizeApprovalResults(approvalResults);
 
-    await updateEvaluationProgress(job, startedAtMs, {
-      stage: 'completed',
-      translationId: translationIds.at(-1) ?? translationIds[0],
-      completed,
-      total: translationIds.length,
-      message: `Evaluation chunk complete: approved ${approvalSummary.approved}, blocked ${approvalSummary.blocked}, skipped ${approvalSummary.skipped}, failed ${failedIds.length}`,
-      approvalResults,
-      approvalSummary,
-      sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
-      runCircuitKey: runCircuitKey ?? undefined,
-      runCircuitSummary: sourceCircuitBreaker.snapshot(),
-      rowTimingReports,
-      evaluationMode,
+      await updateEvaluationProgress(job, startedAtMs, {
+        stage: 'completed',
+        translationId: translationIds.at(-1) ?? translationIds[0],
+        completed,
+        total: translationIds.length,
+        message: `Evaluation chunk complete: approved ${approvalSummary.approved}, blocked ${approvalSummary.blocked}, skipped ${approvalSummary.skipped}, failed ${failedIds.length}`,
+        approvalResults,
+        approvalSummary,
+        sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+        runCircuitKey: runCircuitKey ?? undefined,
+        runCircuitSummary: sourceCircuitBreaker.snapshot(),
+        rowTimingReports,
+        evaluationMode,
+      });
+      await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
+
+      return {
+        translationIds,
+        evaluatedCount: completed - failedIds.length,
+        failedCount: failedIds.length,
+        failedIds,
+        approvedCount: approvalSummary.approved,
+        blockedCount: approvalSummary.blocked,
+        skippedCount: approvalSummary.skipped,
+        approvalResults,
+        sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
+        runCircuitKey,
+        runCircuitSummary: sourceCircuitBreaker.snapshot(),
+        rowTimingReports,
+        evaluationMode,
+        results,
+      };
     });
-    await clearJobCancellation(EVALUATION_QUEUE_NAME, jobId);
-
-    return {
-      translationIds,
-      evaluatedCount: completed - failedIds.length,
-      failedCount: failedIds.length,
-      failedIds,
-      approvedCount: approvalSummary.approved,
-      blockedCount: approvalSummary.blocked,
-      skippedCount: approvalSummary.skipped,
-      approvalResults,
-      sourceCircuitSummary: sourceCircuitBreaker.snapshot(),
-      runCircuitKey,
-      runCircuitSummary: sourceCircuitBreaker.snapshot(),
-      rowTimingReports,
-      evaluationMode,
-      results,
-    };
   },
   {
     connection: getRedisConnection(),
@@ -1192,5 +1242,7 @@ evaluationWorker.on('failed', (job, err) => {
 });
 
 console.log(
-  `[Worker] Registered evaluation worker on queue: ${EVALUATION_QUEUE_NAME} (Concurrency: ${evaluationWorkerConcurrency})`
+  `[Worker] Registered evaluation worker on queue: ${EVALUATION_QUEUE_NAME} ` +
+  `(Concurrency: ${evaluationWorkerConcurrency}; quality=${qualityEvaluationConcurrency}; ` +
+  `deep=${deepEvaluationConcurrency}; fallback=${fallbackEvaluationConcurrency})`
 );

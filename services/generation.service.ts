@@ -1,9 +1,9 @@
 import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
-  getChatModel,
-  invokeOllamaChatText,
-  runWithOllamaChatSlot,
+  getConfiguredChatRuntimeModelName,
+  invokeConfiguredChatTextWithSlotResult,
+  type ChatProviderName,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { renderFallbackPromptTemplate } from '@/lib/prompt-defaults';
@@ -20,32 +20,26 @@ export type GenerationRuntimeHooks = {
   draftModelName?: string | null;
 };
 
-function extractTextContent(content: unknown): string {
-  if (typeof content === 'string') {
-    return content.trim();
-  }
-
-  if (Array.isArray(content)) {
-    return content
-      .map((part) => {
-        if (typeof part === 'string') return part;
-        if (part && typeof part === 'object' && 'text' in part) {
-          const text = (part as { text?: unknown }).text;
-          return typeof text === 'string' ? text : '';
-        }
-        return '';
-      })
-      .join('')
-      .trim();
-  }
-
-  return String(content ?? '').trim();
+export interface GeneratedTranslationResult {
+  text: string;
+  provider: ChatProviderName | 'approved_memory';
+  modelName: string;
+  draftProfile: ReturnType<typeof getTranslationDraftProfile>;
+  requestedModelName: string;
 }
 
 export async function generateFallbackTranslation(
   translation: TranslationForEvaluation,
   runtime: GenerationRuntimeHooks = {}
 ): Promise<string> {
+  const result = await generateFallbackTranslationWithMetadata(translation, runtime);
+  return result.text;
+}
+
+export async function generateFallbackTranslationWithMetadata(
+  translation: TranslationForEvaluation,
+  runtime: GenerationRuntimeHooks = {}
+): Promise<GeneratedTranslationResult> {
   const draftModelName = getTranslationDraftModelName(runtime.draftModelName);
   const draftProfile = getTranslationDraftProfile(draftModelName);
   const contextPack = await buildAiContextPack(translation, {
@@ -55,11 +49,17 @@ export async function generateFallbackTranslation(
 
   if (contextPack.approvedMemoryMatches.length > 0 && contextPack.approvedMemoryMatches[0].distance < 0.01) {
     console.log(`[GenerationService] Exact approved-memory vector match found for translation ${translation.id}. Reusing approved Vietnamese memory.`);
-    return enforceGeneratedProtectedSyntax(
-      translation.englishText,
-      contextPack.approvedMemoryMatches[0].vietnameseText,
-      translation.id
-    );
+    return {
+      text: enforceGeneratedProtectedSyntax(
+        translation.englishText,
+        contextPack.approvedMemoryMatches[0].vietnameseText,
+        translation.id
+      ),
+      provider: 'approved_memory',
+      modelName: 'approved-memory',
+      draftProfile,
+      requestedModelName: draftModelName,
+    };
   }
 
   const prompts = await getActivePrompts();
@@ -75,39 +75,34 @@ Context usage rule:
 - Before returning, verify every protected syntax item from the source appears exactly in the translation.
 - Never replace the Sims § symbol with ?, S, $, or another symbol.`.trim();
 
-  await runtime.onLlmQueueWaitStart?.();
-  const text = await runWithOllamaChatSlot(
-    async () => {
-      if (draftProfile === 'translategemma') {
-        return await invokeOllamaChatText({
-          prompt: buildTranslateGemmaPrompt(translation.englishText, guardedPrompt),
-          modelName: draftModelName,
-          timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
-          useFallbackBaseUrls: true,
-        });
-      }
-
-      const llm = await getChatModel({
-        modelName: draftModelName,
-        timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
-        maxRetries: 0,
-        useFallbackBaseUrls: true,
-      });
-      const response = await llm.invoke(guardedPrompt);
-      return extractTextContent(response.content);
+  const chatResult = await invokeConfiguredChatTextWithSlotResult(
+    {
+      prompt: draftProfile === 'translategemma'
+        ? buildTranslateGemmaPrompt(translation.englishText, guardedPrompt)
+        : guardedPrompt,
+      modelName: draftModelName,
+      timeoutMs: runtime.llmTimeoutMs ?? getAiJobLlmTimeoutMs(),
+      useFallbackBaseUrls: true,
     },
     {
       label: `Fallback generation for translation ${translation.id}`,
       queueTimeoutMs: runtime.ollamaChatQueueTimeoutMs ?? getAiJobOllamaChatQueueTimeoutMs(),
+      onQueueWaitStart: runtime.onLlmQueueWaitStart,
       onAcquired: runtime.onLlmStart,
     }
   );
 
-  if (!text) {
+  if (!chatResult.text) {
     throw new Error(`Fallback generation returned an empty response for translation ${translation.id}.`);
   }
 
-  return enforceGeneratedProtectedSyntax(translation.englishText, text, translation.id);
+  return {
+    text: enforceGeneratedProtectedSyntax(translation.englishText, chatResult.text, translation.id),
+    provider: chatResult.provider,
+    modelName: chatResult.modelName || getConfiguredChatRuntimeModelName(draftModelName),
+    draftProfile,
+    requestedModelName: draftModelName,
+  };
 }
 
 function buildTranslateGemmaPrompt(sourceText: string, renderedContextPrompt: string): string {

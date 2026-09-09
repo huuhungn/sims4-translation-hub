@@ -17,6 +17,7 @@ import {
 } from '@/lib/job-cancellation';
 import { env } from '@/lib/env';
 import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
+import { getConfiguredChatRuntimeModelName } from '@/services/ollama.service';
 
 async function updateBatchTranslateProgress(
   job: Job<WorkspaceBatchTranslateJobData>,
@@ -34,6 +35,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
   async (job: Job<WorkspaceBatchTranslateJobData>) => {
     const { translationIds } = job.data;
     const draftModelName = getTranslationDraftModelName(job.data.draftModelName);
+    const runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
     const draftProfile = getTranslationDraftProfile(draftModelName);
     const jobId = String(job.id ?? '');
     const startedAtMs = Date.now();
@@ -45,7 +47,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
       stage: 'loading_translations',
       completed: 0,
       total: translationIds.length,
-      draftModelName,
+      draftModelName: runtimeModelName,
       draftProfile,
       elapsedMs: Date.now() - startedAtMs,
     });
@@ -70,7 +72,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
               completed,
               total,
               translationId,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
               message: `Building translation context ${Math.min(completed + 1, total)}/${total}`,
               elapsedMs: Date.now() - startedAtMs,
@@ -82,7 +84,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
               completed,
               total,
               translationId,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
               message: `Built translation context ${completed}/${total}`,
               elapsedMs: Date.now() - startedAtMs,
@@ -90,12 +92,12 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
           },
           onLlmQueueWaitStart: async () => {
             await updateBatchTranslateProgress(job, {
-              stage: 'waiting_for_ollama_slot',
+              stage: 'waiting_for_chat_slot',
               completed: translations.length,
               total: translations.length,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
-              message: 'Waiting for local Ollama slot',
+              message: 'Waiting for chat provider slot',
               elapsedMs: Date.now() - startedAtMs,
             });
           },
@@ -104,9 +106,9 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
               stage: 'generating_batch',
               completed: translations.length,
               total: translations.length,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
-              message: `Generating batch translations with ${draftModelName}`,
+              message: `Generating batch translations with ${runtimeModelName}`,
               elapsedMs: Date.now() - startedAtMs,
             });
           },
@@ -115,9 +117,9 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
               stage: 'generating_batch',
               completed: translations.length,
               total: translations.length,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
-              message: `Generating batch translations with ${draftModelName} (${Math.round(llmElapsedMs / 1000)}s)`,
+              message: `Generating batch translations with ${runtimeModelName} (${Math.round(llmElapsedMs / 1000)}s)`,
               llmElapsedMs,
               elapsedMs: Date.now() - startedAtMs,
             });
@@ -128,9 +130,9 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
               completed,
               total,
               translationId,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
-              message: `Generating fallback translation with ${draftModelName} ${Math.min(completed + 1, total)}/${total}`,
+              message: `Generating fallback translation with ${runtimeModelName} ${Math.min(completed + 1, total)}/${total}`,
               elapsedMs: Date.now() - startedAtMs,
             });
           },
@@ -140,9 +142,9 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
               completed,
               total,
               translationId,
-              draftModelName,
+              draftModelName: runtimeModelName,
               draftProfile,
-              message: `Generated fallback translation with ${draftModelName} ${completed}/${total}`,
+              message: `Generated fallback translation with ${runtimeModelName} ${completed}/${total}`,
               elapsedMs: Date.now() - startedAtMs,
             });
           },
@@ -172,7 +174,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
         stage: 'completed',
         completed: results.length,
         total: results.length,
-        draftModelName,
+        draftModelName: runtimeModelName,
         draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });

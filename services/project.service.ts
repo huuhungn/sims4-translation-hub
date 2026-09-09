@@ -9,7 +9,7 @@ import type {
   SourceScopeKind,
 } from '@/types';
 import { DEFAULT_LOCALE_NAME, DEFAULT_PACK_TAG, getLocaleQueryValues, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
-import { getChatModel, runWithOllamaChatSlot } from './ollama.service';
+import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 
 export const DEFAULT_PROJECT_KEY = 'sims4-core';
 export const DEFAULT_PROJECT_NAME = 'The Sims 4 Core';
@@ -127,28 +127,6 @@ function slugifyModName(value: string): string {
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .replace(/_+/g, '_');
-}
-
-function getModelTextContent(content: unknown): string {
-  if (typeof content === 'string') {
-    return content.trim();
-  }
-
-  if (Array.isArray(content)) {
-    return content
-      .map((part) => {
-        if (typeof part === 'string') return part;
-        if (part && typeof part === 'object' && 'text' in part) {
-          const text = (part as { text?: unknown }).text;
-          return typeof text === 'string' ? text : '';
-        }
-        return '';
-      })
-      .join('')
-      .trim();
-  }
-
-  return String(content ?? '').trim();
 }
 
 function stripMarkdownCodeFences(value: string): string {
@@ -838,12 +816,11 @@ Author: ${author ?? 'Unknown'}`;
   let usedFallback = false;
 
   try {
-    const llm = await getChatModel();
-    const response = await runWithOllamaChatSlot(
-      () => llm.invoke(prompt),
+    const responseText = await invokeConfiguredChatTextWithSlot(
+      { prompt, format: 'json' },
       { label: 'Project identifier generation' }
     );
-    aiResult = parseGeneratedIdentifierJson(getModelTextContent(response.content));
+    aiResult = parseGeneratedIdentifierJson(responseText);
   } catch {
     usedFallback = true;
   }

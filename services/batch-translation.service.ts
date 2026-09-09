@@ -2,16 +2,14 @@ import { z } from 'zod';
 import { env } from '@/lib/env';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
-import { RunnableSequence } from '@langchain/core/runnables';
 import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
-  getChatModel,
-  invokeOllamaChatText,
-  runWithOllamaChatSlot,
+  getConfiguredChatRuntimeModelName,
+  invokeConfiguredChatTextWithSlotResult,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
-import { generateFallbackTranslation } from './generation.service';
+import { generateFallbackTranslationWithMetadata } from './generation.service';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import { finalizeCandidateEvaluation } from './evaluation.service';
 import {
@@ -290,6 +288,7 @@ export async function generateBatchTranslations(
 
   const draftModelName = getTranslationDraftModelName(options.draftModelName);
   const draftProfile = getTranslationDraftProfile(draftModelName);
+  let runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
   const sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker();
 
   if (draftProfile === 'translategemma') {
@@ -301,12 +300,6 @@ export async function generateBatchTranslations(
   );
 
   const prompts = await getActivePrompts();
-  const llm = await getChatModel({
-    modelName: draftModelName,
-    timeoutMs: getBatchTranslateLlmTimeoutMs(),
-    maxRetries: 0,
-    useFallbackBaseUrls: true,
-  });
   const parser = StructuredOutputParser.fromZodSchema(batchTranslationSchema);
 
   let completedContexts = 0;
@@ -361,17 +354,6 @@ Items:
 {format_instructions}
 `);
 
-  const baseChain = RunnableSequence.from([prompt, llm, parser]);
-  const chain =
-    getBatchTranslateBatchRetryAttempts() > 1
-      ? baseChain.withRetry({
-          stopAfterAttempt: getBatchTranslateBatchRetryAttempts(),
-          onFailedAttempt: (error) => {
-            console.warn('[BatchTranslate] Batch prompt failed, retrying...', error.message);
-          },
-        })
-      : baseChain;
-
   const itemsText = items
     .map(
       (item, index) => `
@@ -400,30 +382,60 @@ pronounGuidance: ${item.pronounContext}
     )
     .join('\n\n');
 
-  await runtime.onLlmQueueWaitStart?.();
-  const parsed = await runWithOllamaChatSlot(
-    async () => {
-      const llmStartedAtMs = Date.now();
-      const heartbeat = setInterval(() => {
-        void runtime.onLlmHeartbeat?.(Date.now() - llmStartedAtMs);
-      }, 15_000);
-
-      try {
-        return await chain.invoke({
-          customGuidance: prompts.fallbackPrompt,
-          itemsText,
-          format_instructions: parser.getFormatInstructions(),
-        });
-      } finally {
+  const formattedPrompt = await prompt.format({
+    customGuidance: prompts.fallbackPrompt,
+    itemsText,
+    format_instructions: parser.getFormatInstructions(),
+  });
+  let heartbeat: NodeJS.Timeout | null = null;
+  const parsed = await (async () => {
+    try {
+      let lastError: unknown;
+      const maxAttempts = getBatchTranslateBatchRetryAttempts();
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const chatResult = await invokeConfiguredChatTextWithSlotResult(
+            {
+              prompt: formattedPrompt,
+              modelName: draftModelName,
+              timeoutMs: getBatchTranslateLlmTimeoutMs(),
+              useFallbackBaseUrls: true,
+              format: 'json',
+            },
+            {
+              label: 'Batch translation generation',
+              queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+              onQueueWaitStart: runtime.onLlmQueueWaitStart,
+              onAcquired: async () => {
+                const llmStartedAtMs = Date.now();
+                heartbeat = setInterval(() => {
+                  void runtime.onLlmHeartbeat?.(Date.now() - llmStartedAtMs);
+                }, 15_000);
+                await runtime.onLlmStart?.();
+              },
+            }
+          );
+          runtimeModelName = chatResult.modelName;
+          return await parser.parse(chatResult.text);
+        } catch (error) {
+          lastError = error;
+          if (attempt < maxAttempts) {
+            console.warn('[BatchTranslate] Batch prompt failed, retrying...', error);
+          }
+        } finally {
+          if (heartbeat) {
+            clearInterval(heartbeat);
+            heartbeat = null;
+          }
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error('Batch translation generation failed.');
+    } finally {
+      if (heartbeat) {
         clearInterval(heartbeat);
       }
-    },
-    {
-      label: 'Batch translation generation',
-      queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
-      onAcquired: runtime.onLlmStart,
     }
-  );
+  })();
 
   if (parsed.items.length !== translations.length) {
     throw new Error(
@@ -438,14 +450,14 @@ pronounGuidance: ${item.pronounContext}
       translation,
       item.text.trim(),
       item.reasoning.trim(),
-      { glossaryMatches: items[index]?.glossaryMatches, modelName: draftModelName }
+      { glossaryMatches: items[index]?.glossaryMatches, modelName: runtimeModelName }
     );
     return {
       translationId: translation.id,
       text: validated.text,
       reasoning: validated.reasoning,
       validation: validated.validation,
-      modelName: draftModelName,
+      modelName: runtimeModelName,
       draftProfile,
     };
   }).filter((item): item is BatchTranslationResultItem => Boolean(item));
@@ -454,12 +466,13 @@ pronounGuidance: ${item.pronounContext}
 async function generateTranslateGemmaTranslations(
   translations: TranslationForBatchTranslation[],
   runtime: BatchTranslationRuntimeHooks,
-  modelName: string,
+  requestedModelName: string,
   draftProfile: TranslationDraftProfile,
   sourceCircuitBreaker = createBatchTranslationRagCircuitBreaker()
 ): Promise<BatchTranslationResultItem[]> {
+  const configuredRuntimeModelName = getConfiguredChatRuntimeModelName(requestedModelName);
   console.log(
-    `[BatchTranslate] Generating per-row TranslateGemma suggestions with ${modelName} for translations: ${translations.map((item) => item.id).join(', ')}`
+    `[BatchTranslate] Generating per-row TranslateGemma suggestions with ${configuredRuntimeModelName} for translations: ${translations.map((item) => item.id).join(', ')}`
   );
 
   let completedContexts = 0;
@@ -476,28 +489,26 @@ async function generateTranslateGemmaTranslations(
       await runtime.onContextRowComplete?.(completedContexts, translations.length, translation.id);
 
       const prompt = buildTranslateGemmaPrompt(translation, contextPack);
-      await runtime.onLlmQueueWaitStart?.();
-      const generatedText = await runWithOllamaChatSlot(
-        async () => {
-          await runtime.onLlmStart?.();
-          return await invokeOllamaChatText({
-            prompt,
-            modelName,
-            timeoutMs: getBatchTranslateFallbackRowTimeoutMs(),
-            useFallbackBaseUrls: true,
-          });
+      const chatResult = await invokeConfiguredChatTextWithSlotResult(
+        {
+          prompt,
+          modelName: requestedModelName,
+          timeoutMs: getBatchTranslateFallbackRowTimeoutMs(),
+          useFallbackBaseUrls: true,
         },
         {
           label: `TranslateGemma batch translation for ${translation.id}`,
           queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+          onQueueWaitStart: runtime.onLlmQueueWaitStart,
+          onAcquired: runtime.onLlmStart,
         }
       );
 
       const validated = validateBatchTranslationResult(
         translation,
-        generatedText,
-        `Generated by ${modelName} using the ${draftProfile} draft profile with RAG context.`,
-        { glossaryMatches: contextPack.glossaryMatches, modelName }
+        chatResult.text,
+        `Generated by ${chatResult.modelName} using the ${draftProfile} draft profile with RAG context.`,
+        { glossaryMatches: contextPack.glossaryMatches, modelName: chatResult.modelName }
       );
       completedRows += 1;
       await runtime.onFallbackRowComplete?.(completedRows, translations.length, translation.id);
@@ -507,7 +518,7 @@ async function generateTranslateGemmaTranslations(
         text: validated.text,
         reasoning: validated.reasoning,
         validation: validated.validation,
-        modelName,
+        modelName: chatResult.modelName,
         draftProfile,
       };
     }
@@ -534,7 +545,7 @@ export async function generateBatchTranslationsWithFallback(
       async (translation) => {
         try {
           await runtime.onFallbackRowStart?.(completedFallbackRows, translations.length, translation.id);
-          const text = await generateFallbackTranslation(
+          const generated = await generateFallbackTranslationWithMetadata(
             {
               id: translation.id,
               instanceId: translation.instanceId,
@@ -555,7 +566,7 @@ export async function generateBatchTranslationsWithFallback(
             {
               llmTimeoutMs: getBatchTranslateFallbackRowTimeoutMs(),
               ollamaChatQueueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
-              draftModelName: options.draftModelName,
+              draftModelName: fallbackModelName,
             }
           );
 
@@ -566,9 +577,9 @@ export async function generateBatchTranslationsWithFallback(
           );
           const validated = validateBatchTranslationResult(
             translation,
-            text,
-            `Generated via per-row fallback after batch prompt failure using ${fallbackModelName}.`,
-            { glossaryMatches: validationContext.glossaryMatches, modelName: fallbackModelName }
+            generated.text,
+            `Generated via per-row fallback after batch prompt failure using ${generated.modelName}.`,
+            { glossaryMatches: validationContext.glossaryMatches, modelName: generated.modelName }
           );
           completedFallbackRows += 1;
           await runtime.onFallbackRowComplete?.(completedFallbackRows, translations.length, translation.id);
@@ -578,8 +589,8 @@ export async function generateBatchTranslationsWithFallback(
             text: validated.text,
             reasoning: validated.reasoning,
             validation: validated.validation,
-            modelName: fallbackModelName,
-            draftProfile: fallbackDraftProfile,
+            modelName: generated.modelName,
+            draftProfile: generated.draftProfile ?? fallbackDraftProfile,
           };
         } catch (fallbackError) {
           console.error(

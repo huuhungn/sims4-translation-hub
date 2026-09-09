@@ -4,7 +4,7 @@ import {
   WORKSPACE_AI_GENERATION_QUEUE_NAME,
   type WorkspaceAiGenerationJobData,
 } from '@/lib/queue';
-import { generateFallbackTranslation } from '@/services/generation.service';
+import { generateFallbackTranslationWithMetadata } from '@/services/generation.service';
 import { listTranslationsForBatchTranslation } from '@/services/translation.service';
 import {
   completeProcessingAiSuggestion,
@@ -17,6 +17,7 @@ import {
 } from '@/lib/job-cancellation';
 import { env } from '@/lib/env';
 import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
+import { getConfiguredChatRuntimeModelName } from '@/services/ollama.service';
 
 async function updateWorkspaceAiGenerationProgress(
   job: Job<WorkspaceAiGenerationJobData>,
@@ -34,6 +35,7 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
   async (job: Job<WorkspaceAiGenerationJobData>) => {
     const { translationId, suggestionId, editorId } = job.data;
     const draftModelName = getTranslationDraftModelName(job.data.draftModelName);
+    const runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
     const draftProfile = getTranslationDraftProfile(draftModelName);
     const jobId = String(job.id ?? '');
     const startedAtMs = Date.now();
@@ -46,7 +48,7 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         translationId,
         completed: 0,
         total: 3,
-        draftModelName,
+        draftModelName: runtimeModelName,
         draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });
@@ -63,7 +65,7 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
       }
 
       await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-      const suggestedText = await generateFallbackTranslation({
+      const generated = await generateFallbackTranslationWithMetadata({
         id: translation.id,
         instanceId: translation.instanceId,
         projectId: translation.projectId,
@@ -79,13 +81,13 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
       }, {
         onLlmQueueWaitStart: async () => {
           await updateWorkspaceAiGenerationProgress(job, {
-            stage: 'waiting_for_ollama_slot',
+            stage: 'waiting_for_chat_slot',
             translationId,
             completed: 1,
             total: 3,
-            draftModelName,
+            draftModelName: runtimeModelName,
             draftProfile,
-            message: 'Waiting for local Ollama slot',
+            message: 'Waiting for chat provider slot',
             elapsedMs: Date.now() - startedAtMs,
           });
         },
@@ -95,9 +97,9 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
             translationId,
             completed: 1,
             total: 3,
-            draftModelName,
+            draftModelName: runtimeModelName,
             draftProfile,
-            message: `Generating AI suggestion with ${draftModelName}`,
+            message: `Generating AI suggestion with ${runtimeModelName}`,
             elapsedMs: Date.now() - startedAtMs,
           });
         },
@@ -110,15 +112,17 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         translationId,
         completed: 2,
         total: 3,
-        draftModelName,
-        draftProfile,
+        draftModelName: generated.modelName,
+        draftProfile: generated.draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });
 
       await completeProcessingAiSuggestion({
         suggestionId,
-        suggestedText,
-        evaluationReason: `Single-row AI suggestion generated. Draft model: ${draftModelName} (${draftProfile}).`,
+        suggestedText: generated.text,
+        evaluationReason: generated.provider === 'approved_memory'
+          ? `Single-row AI suggestion reused an exact approved-memory match (${generated.draftProfile}).`
+          : `Single-row AI suggestion generated. Draft model: ${generated.modelName} (${generated.draftProfile}).`,
         completedBy: editorId,
       });
 
@@ -127,8 +131,8 @@ export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobDa
         translationId,
         completed: 3,
         total: 3,
-        draftModelName,
-        draftProfile,
+        draftModelName: generated.modelName,
+        draftProfile: generated.draftProfile,
         elapsedMs: Date.now() - startedAtMs,
       });
       await clearJobCancellation(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);

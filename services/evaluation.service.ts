@@ -2,15 +2,12 @@ import { z } from 'zod';
 import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
-  getChatModel,
   getConfiguredEvaluationChatModelName,
-  invokeOllamaChatText,
-  runWithOllamaChatSlot,
+  invokeConfiguredChatTextWithSlot,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
-import { RunnableSequence } from '@langchain/core/runnables';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import {
   hasStrongApprovedEvidence,
@@ -474,15 +471,7 @@ async function runEvaluationLlmTaskWithSlot<T>(
     onAcquired?: () => void | Promise<void>;
   }
 ): Promise<T> {
-  await options.onQueueWaitStart?.();
-  return runWithOllamaChatSlot(
-    () => withEvaluationLlmTimeout(task, options.timeoutMs ?? getAiJobLlmTimeoutMs(), options.label),
-    {
-      label: options.label,
-      queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
-      onAcquired: options.onAcquired,
-    }
-  );
+  return withEvaluationLlmTimeout(task, options.timeoutMs ?? getAiJobLlmTimeoutMs(), options.label);
 }
 
 const SCORE_WEIGHTS: Record<keyof CandidateEvaluationRubric, number> = {
@@ -502,11 +491,12 @@ const EVALUATION_WORKSPACE_BATCH_LLM_TIMEOUT_MS = 90_000;
 const EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS = 45_000;
 const WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT = 86;
 export const EVALUATION_RAG_BUDGET_PROFILE: RagRetrievalBudgetProfile = {
-  label: 'evaluation_fast',
-  optionalSourceTimeoutMs: 4_000,
-  dictionaryVectorTimeoutMs: 4_000,
-  rerankTimeoutMs: 3_500,
-  gameKnowledgeTimeoutMs: 6_000,
+  label: 'evaluation_hybrid_reliable',
+  criticalSourceTimeoutMs: 18_000,
+  optionalSourceTimeoutMs: 18_000,
+  dictionaryVectorTimeoutMs: 24_000,
+  rerankTimeoutMs: 8_000,
+  gameKnowledgeTimeoutMs: 10_000,
 };
 
 export function getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
@@ -2454,14 +2444,9 @@ export async function evaluateTranslationCandidates(
   const contextPack = await buildAiContextPack(translation, {
     action: 'candidate_evaluation',
     persistTrace: true,
+    includeSelfMemory: translation.status === 'approved',
   });
   const prompts = await getActivePrompts();
-  const llm = await getChatModel({
-    modelName: getConfiguredEvaluationChatModelName(),
-    timeoutMs: getAiJobLlmTimeoutMs(),
-    maxRetries: 0,
-    useFallbackBaseUrls: true,
-  });
   const parser = StructuredOutputParser.fromZodSchema(candidateEvaluationSchema);
 
   const candidatesText = translation.candidates
@@ -2534,12 +2519,9 @@ Rules:
 {format_instructions}
 `);
 
-  const evalChain = RunnableSequence.from([evalPrompt, llm, parser]);
-
   const parsed = await runEvaluationLlmTaskWithSlot(
-    (signal) =>
-      evalChain.invoke(
-        {
+    async (signal) => {
+      const formattedPrompt = await evalPrompt.format({
           customGuidance: prompts.evaluationPrompt,
           englishText: translation.englishText,
           sourceMeta: contextPack.sourceMeta,
@@ -2553,15 +2535,30 @@ Rules:
           pronounContext: contextPack.pronounContext,
           candidatesText,
           format_instructions: parser.getFormatInstructions(),
+      });
+      const rawOutput = await invokeConfiguredChatTextWithSlot(
+        {
+          prompt: formattedPrompt,
+          modelName: getConfiguredEvaluationChatModelName(),
+          timeoutMs: getAiJobLlmTimeoutMs(),
+          useFallbackBaseUrls: true,
+          format: 'json',
+          signal,
         },
-        { signal }
-      ),
+        {
+          label: `Candidate scoring for translation ${translation.id}`,
+          queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+        }
+      );
+      return await parser.parse(rawOutput);
+    },
     {
       label: `Candidate scoring for translation ${translation.id}`,
     }
   );
   const evaluationMetadata = buildEvaluationMetadata({
     evaluationPrompt: prompts.evaluationPrompt,
+    modelName: getConfiguredEvaluationChatModelName(),
     contextPack,
   });
 
@@ -2668,6 +2665,7 @@ export async function evaluateWorkspaceOptionsBatch(
       }, {
         action: 'candidate_evaluation',
         persistTrace: true,
+        includeSelfMemory: translation.status === 'approved',
         sourceCircuitBreaker: runtime.sourceCircuitBreaker,
         budgetProfile: runtime.ragBudgetProfile ?? EVALUATION_RAG_BUDGET_PROFILE,
         forceSkipGameKnowledge: true,
@@ -2740,24 +2738,6 @@ export async function evaluateWorkspaceOptionsBatch(
   if (llmOptions.length > 0) {
     const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
     const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
-    const llm = await getChatModel({
-      modelName: getConfiguredEvaluationChatModelName(),
-      timeoutMs: batchLlmTimeoutMs,
-      maxRetries: 0,
-      useFallbackBaseUrls: true,
-      numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
-      format: 'json',
-      think: thinkingEnabled,
-    });
-    const retryLlm = await getChatModel({
-      modelName: getConfiguredEvaluationChatModelName(),
-      timeoutMs: retryLlmTimeoutMs,
-      maxRetries: 0,
-      useFallbackBaseUrls: true,
-      numPredict: WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT,
-      format: 'json',
-      think: thinkingEnabled,
-    });
     const parser = StructuredOutputParser.fromZodSchema(workspaceOptionBatchEvaluationSchema);
 
     const evalPrompt = PromptTemplate.fromTemplate(`
@@ -2844,9 +2824,6 @@ Rules:
 {format_instructions}
 `);
 
-    const chain = RunnableSequence.from([evalPrompt, llm]);
-    const retryChain = RunnableSequence.from([retryEvalPrompt, retryLlm]);
-
     const invokeWorkspaceOptionScores = async (
       optionsToScore: typeof llmOptions,
       attemptLabel: string,
@@ -2884,6 +2861,21 @@ Rules:
             `${attemptLabel}: ${getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 0) ?? 'row_timeout'}`;
           return optionsToScore;
         }
+        const llmSlotOptions = {
+          label: `Batch option scoring for translation ${translation.id}`,
+          queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+          onQueueWaitStart: async () => {
+            queueWaitStartedAt = Date.now();
+            await runtime.onLlmQueueWaitStart?.();
+          },
+          onAcquired: async () => {
+            acquiredAt = Date.now();
+            if (queueWaitStartedAt !== null) {
+              ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
+            }
+            await runtime.onLlmBatchStart?.();
+          },
+        };
         rawEvaluationOutput = await runEvaluationLlmTaskWithSlot(
           async (signal) => {
             if (options.retry) {
@@ -2895,9 +2887,9 @@ Rules:
                 validOptionKeys: validLlmOptionKeys.join(', '),
                 format_instructions: parser.getFormatInstructions(),
               };
-              if (thinkingEnabled) {
-                const prompt = await retryEvalPrompt.format(promptInput);
-                return invokeOllamaChatText({
+              const prompt = await retryEvalPrompt.format(promptInput);
+              return invokeConfiguredChatTextWithSlot(
+                {
                   prompt,
                   modelName: getConfiguredEvaluationChatModelName(),
                   timeoutMs: effectiveTimeoutMs,
@@ -2906,11 +2898,8 @@ Rules:
                   format: 'json',
                   think: thinkingEnabled,
                   signal,
-                });
-              }
-              return retryChain.invoke(
-                promptInput,
-                { signal }
+                },
+                llmSlotOptions
               );
             }
 
@@ -2931,9 +2920,9 @@ Rules:
               validOptionKeys: validLlmOptionKeys.join(', '),
               format_instructions: parser.getFormatInstructions(),
             };
-            if (thinkingEnabled) {
-              const prompt = await evalPrompt.format(promptInput);
-              return invokeOllamaChatText({
+            const prompt = await evalPrompt.format(promptInput);
+            return invokeConfiguredChatTextWithSlot(
+              {
                 prompt,
                 modelName: getConfiguredEvaluationChatModelName(),
                 timeoutMs: effectiveTimeoutMs,
@@ -2942,27 +2931,13 @@ Rules:
                 format: 'json',
                 think: thinkingEnabled,
                 signal,
-              });
-            }
-            return chain.invoke(
-              promptInput,
-              { signal }
+              },
+              llmSlotOptions
             );
           },
           {
             label: `Batch option scoring for translation ${translation.id}`,
             timeoutMs: effectiveTimeoutMs,
-            onQueueWaitStart: async () => {
-              queueWaitStartedAt = Date.now();
-              await runtime.onLlmQueueWaitStart?.();
-            },
-            onAcquired: async () => {
-              acquiredAt = Date.now();
-              if (queueWaitStartedAt !== null) {
-                ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
-              }
-              await runtime.onLlmBatchStart?.();
-            },
           }
         );
       } catch (error) {
@@ -3078,6 +3053,7 @@ Rules:
   const notScoredReasonCategory = categorizeNotScoredReason(finalLlmFallbackReason);
   const evaluationMetadata = buildEvaluationMetadata({
     evaluationPrompt: prompts.evaluationPrompt,
+    modelName: getConfiguredEvaluationChatModelName(),
     contextPack,
     performance: {
       contextBuildMs: contextPack.latencyBreakdown?.contextBuildMs ?? contextBuildMs,
@@ -3264,6 +3240,7 @@ export async function evaluateSingleTranslationText(
       ),
       ...buildEvaluationMetadata({
         evaluationPrompt: prompts.evaluationPrompt,
+        modelName: getConfiguredEvaluationChatModelName(),
         contextPack: { englishText, vietnameseText, riskFlags: safety.riskFlags },
       }),
     };
@@ -3280,12 +3257,6 @@ export async function evaluateSingleTranslationText(
     persistTrace: true,
   });
   const prompts = await getActivePrompts();
-  const llm = await getChatModel({
-    modelName: getConfiguredEvaluationChatModelName(),
-    timeoutMs: getAiJobLlmTimeoutMs(),
-    maxRetries: 0,
-    useFallbackBaseUrls: true,
-  });
   const parser = StructuredOutputParser.fromZodSchema(singleCandidateEvaluationSchema);
 
   const evalPrompt = PromptTemplate.fromTemplate(`
@@ -3355,11 +3326,9 @@ DO NOT provide any other text.
 {format_instructions}
 `);
 
-  const chain = RunnableSequence.from([evalPrompt, llm, parser]);
   const parsed = await runEvaluationLlmTaskWithSlot(
-    (signal) =>
-      chain.invoke(
-        {
+    async (signal) => {
+      const formattedPrompt = await evalPrompt.format({
           systemPrompt: prompts.evaluationPrompt,
           englishText,
           sourceMeta: contextPack.sourceMeta,
@@ -3372,9 +3341,23 @@ DO NOT provide any other text.
           pronounContext: contextPack.pronounContext,
           vietnameseText,
           format_instructions: parser.getFormatInstructions(),
+      });
+      const rawOutput = await invokeConfiguredChatTextWithSlot(
+        {
+          prompt: formattedPrompt,
+          modelName: getConfiguredEvaluationChatModelName(),
+          timeoutMs: getAiJobLlmTimeoutMs(),
+          useFallbackBaseUrls: true,
+          format: 'json',
+          signal,
         },
-        { signal }
-      ),
+        {
+          label: 'Single translation evaluation',
+          queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+        }
+      );
+      return await parser.parse(rawOutput);
+    },
     {
       label: 'Single translation evaluation',
     }
@@ -3396,6 +3379,7 @@ DO NOT provide any other text.
     ...finalized,
     ...buildEvaluationMetadata({
       evaluationPrompt: prompts.evaluationPrompt,
+      modelName: getConfiguredEvaluationChatModelName(),
       contextPack,
     }),
   };
@@ -3441,12 +3425,6 @@ async function invokeTieBreakJudge(input: {
   candidates: TieBreakCandidate[];
 }): Promise<TieBreakResult | null> {
   try {
-    const llm = await getChatModel({
-      modelName: getConfiguredEvaluationChatModelName(),
-      timeoutMs: getAiJobLlmTimeoutMs(),
-      maxRetries: 0,
-      useFallbackBaseUrls: true,
-    });
     const parser = StructuredOutputParser.fromZodSchema(tieBreakSchema);
 
     const candidatesList = input.candidates
@@ -3481,18 +3459,30 @@ Rules:
 {format_instructions}
 `);
 
-    const chain = RunnableSequence.from([prompt, llm, parser]);
     const result = await runEvaluationLlmTaskWithSlot(
-      (signal) =>
-        chain.invoke(
-          {
+      async (signal) => {
+        const formattedPrompt = await prompt.format({
             englishText: input.englishText,
             candidatesList,
             validIds: validIds.join(', '),
             format_instructions: parser.getFormatInstructions(),
+        });
+        const rawOutput = await invokeConfiguredChatTextWithSlot(
+          {
+            prompt: formattedPrompt,
+            modelName: getConfiguredEvaluationChatModelName(),
+            timeoutMs: getAiJobLlmTimeoutMs(),
+            useFallbackBaseUrls: true,
+            format: 'json',
+            signal,
           },
-          { signal }
-        ),
+          {
+            label: 'Evaluation tie-break judge',
+            queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+          }
+        );
+        return await parser.parse(rawOutput);
+      },
       {
         label: 'Evaluation tie-break judge',
       }

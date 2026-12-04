@@ -8,6 +8,8 @@ import {
   DEFAULT_EVALUATION_PROMPT,
   DEFAULT_FALLBACK_PROMPT,
   PROMPT_RECOMMENDED_VERSION,
+  PROMPT_TONE_STYLES,
+  applyPromptToneStyle,
   upgradeFallbackPromptToRecommendedV41,
 } from '@/lib/prompt-defaults';
 import { buildPromptQualityDiagnostics, type PromptDiffPreview } from '@/lib/prompt-diagnostics';
@@ -920,6 +922,11 @@ export default function PromptsPage() {
     setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
     setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
     setMessage({ type: 'success', text: `Loaded Recommended ${PROMPT_RECOMMENDED_VERSION}. Save to apply it to this model.` });
+  };
+
+  const applyBalancedToneStyle = () => {
+    setFallbackPrompt((current) => applyPromptToneStyle(current, 'balanced'));
+    setMessage({ type: 'success', text: `Added the ${PROMPT_TONE_STYLES.balanced.label} tone style. Save to apply it to this model.` });
   };
 
   const applyRecommendedPromptVersion = async () => {
@@ -3388,6 +3395,14 @@ export default function PromptsPage() {
                   </div>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={applyBalancedToneStyle}
+                title="Adds or refreshes a neutral, friendly tone section in this prompt"
+                className="ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+              >
+                {PROMPT_TONE_STYLES.balanced.label} tone
+              </button>
             </div>
             <textarea
               ref={fallbackRef}

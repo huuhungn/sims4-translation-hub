@@ -281,8 +281,7 @@ async function main() {
   assert.match(routeSource, /missingDiagnostics/);
   assert.match(routeSource, /queueHasActiveWork/);
   assert.match(routeSource, /getDictionaryReferenceMissingDiagnosticsSamples\(5\)/);
-  assert.match(promptPageSource, /Why Pending/);
-  assert.match(promptPageSource, /Raw Missing Breakdown/);
+  assert.match(promptPageSource, /dictionaryPendingSources > 0 \? 'Why Pending' : 'Raw Missing Breakdown'/);
   assert.match(promptPageSource, /still need vector indexing/);
   assert.match(promptPageSource, /outside current vector coverage, but effective pending is 0/);
   assert.match(promptPageSource, /Next step: run or resume dictionary reindex/);

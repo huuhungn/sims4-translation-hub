@@ -217,7 +217,8 @@ function isMalformedVietnameseSyllable(word: string): boolean {
   const coda = rest.slice(nucleus.length);
   if (!VI_NUCLEI.has(nucleus) || !VI_CODAS.has(coda)) return true;
   if (['k', 'gh', 'ngh'].includes(onset) && !'iyeê'.includes(nucleus[0])) return true;
-  return ['c', 'ch', 'p', 't'].includes(coda) && tones.length === 1 && tones[0] !== VI_ACUTE && tones[0] !== VI_DOT_BELOW;
+  // Stop finals (c, ch, p, t) need a sac or nang tone; a missing tone is as wrong as another one.
+  return ['c', 'ch', 'p', 't'].includes(coda) && tones[0] !== VI_ACUTE && tones[0] !== VI_DOT_BELOW;
 }
 
 function vietnameseWords(text: string): string[] {

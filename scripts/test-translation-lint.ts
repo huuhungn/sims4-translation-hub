@@ -104,6 +104,10 @@ assert.ok(codes('Pay 1,234.50', 'Trả 1,234,50').includes('number_mismatch'), '
 assert.equal(applyTranslationLintFixes(':', ZERO_WIDTH), ZERO_WIDTH, 'invisible-only target counts as empty');
 assert.deepEqual(codes(':', ZERO_WIDTH), []);
 
+// Stop finals without any tone are malformed too.
+assert.deepEqual(findMalformedVietnameseSyllables('đươc đăc hôp', 'English source'), ['đươc', 'đăc', 'hôp']);
+assert.deepEqual(findMalformedVietnameseSyllables('được đặc hộp', 'English source'), []);
+
 // Real-data false positives: loanwords written as one word, elongated interjections, lone letters.
 for (const word of ['Micrô', 'Nitơ', 'vectơ', 'Décor', 'mâché', 'Khônggg', 'rấtttt', 'Ômmm', 'ơiii', 'Đ']) {
   assert.deepEqual(findMalformedVietnameseSyllables(`Câu có ${word} ở đây`, 'Plain source'), [], word);

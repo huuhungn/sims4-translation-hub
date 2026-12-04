@@ -3,7 +3,9 @@ export interface StblExportEntry {
   text: string;
 }
 
-function normalizeStblText(value: string): string {
+export const STBL_MAX_STRING_BYTES = 0xffff;
+
+export function normalizeStblText(value: string): string {
   if (!value) {
     return '';
   }
@@ -11,7 +13,7 @@ function normalizeStblText(value: string): string {
   return value.replace(/\r/g, '').replace(/\n/g, '\\n');
 }
 
-function parseStblKey(value: string): number {
+export function parseStblKey(value: string): number {
   const trimmed = value.trim();
   if (!trimmed) {
     throw new Error('STBL entry is missing an instance_id.');
@@ -106,7 +108,7 @@ export function writeStbl(entries: StblExportEntry[]): Uint8Array {
   writeUint32(stringsLength);
 
   for (const [key, valueBytes] of normalizedEntries) {
-    if (valueBytes.length > 0xffff) {
+    if (valueBytes.length > STBL_MAX_STRING_BYTES) {
       throw new Error(`STBL string for instance_id '${key.toString(16)}' exceeds uint16 length limit.`);
     }
 

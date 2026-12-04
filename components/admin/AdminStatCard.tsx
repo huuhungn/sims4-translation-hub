@@ -5,6 +5,7 @@ export function AdminStatCard(props: {
   value: string | number;
   icon: LucideIcon;
   accentClassName?: string;
+  hint?: string;
 }) {
   const Icon = props.icon;
   return (
@@ -18,6 +19,7 @@ export function AdminStatCard(props: {
             {typeof props.value === 'number' ? props.value.toLocaleString() : props.value}
           </h2>
           <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{props.title}</p>
+          {props.hint ? <p className="mt-1 text-xs tabular-nums text-muted-foreground">{props.hint}</p> : null}
         </div>
       </div>
     </div>

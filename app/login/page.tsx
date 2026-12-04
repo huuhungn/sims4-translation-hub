@@ -3,16 +3,13 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, KeyRound, Languages, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react';
+import { getSafeNextPath } from '@/lib/safe-next-path';
 
-function getSafeNextPath(): string {
+function getNextPathFromLocation(): string {
   if (typeof window === 'undefined') {
-    return '/dashboard';
+    return getSafeNextPath(null);
   }
-  const next = new URLSearchParams(window.location.search).get('next');
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/login')) {
-    return '/dashboard';
-  }
-  return next;
+  return getSafeNextPath(new URLSearchParams(window.location.search).get('next'));
 }
 
 export default function LoginPage() {
@@ -22,7 +19,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const nextPath = useMemo(() => getSafeNextPath(), []);
+  const nextPath = useMemo(() => getNextPathFromLocation(), []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

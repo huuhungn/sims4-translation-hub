@@ -70,7 +70,7 @@ export default async function DashboardPage() {
       </section>
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        <AdminStatCard title="Active Mod Projects" value={metrics.activeProjects} hint="Game packs and archived projects excluded" icon={FolderKanban} accentClassName="text-blue-600" />
+        <AdminStatCard title="Active Mod Projects" value={metrics.activeProjects} hint="Vanilla game and archived projects excluded" icon={FolderKanban} accentClassName="text-blue-600" />
         <AdminStatCard
           title="Approved"
           value={`${metrics.progressPercent}%`}

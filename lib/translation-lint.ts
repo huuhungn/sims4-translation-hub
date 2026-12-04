@@ -14,7 +14,8 @@ export type TranslationLintCode =
   | 'end_punctuation'
   | 'first_letter_case'
   | 'number_mismatch'
-  | 'repeated_word';
+  | 'repeated_word'
+  | 'malformed_vi_syllable';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -177,6 +178,70 @@ function findSpaceBeforePunctuation(text: string): { start: number; end: number 
   return found;
 }
 
+// Vietnamese syllable shape: onset + vowel nucleus + coda, with at most one tone mark.
+const VI_TONE_PATTERN = new RegExp(`[${String.fromCharCode(0x300, 0x301, 0x303, 0x309, 0x323)}]`, 'g');
+const VI_ACUTE = String.fromCharCode(0x301);
+const VI_DOT_BELOW = String.fromCharCode(0x323);
+const VI_MARKED_LETTER = /[ăâêôơưđ]/;
+const VI_ALPHABET_ONLY = /^[a-zăâêôơưđ]+$/;
+const VI_VOWEL_RUN = /^[aăâeêioôơuưy]*/;
+const VI_FORMAT_TOKEN = /%\w+|\[[^\[\]]+\]/g;
+// Longest first, so "ngh" wins over "ng" and "ch" over "c".
+const VI_ONSETS = ['ngh', 'ch', 'gh', 'gi', 'kh', 'ng', 'nh', 'ph', 'qu', 'th', 'tr', 'b', 'c', 'd', 'đ', 'g', 'h', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'x'];
+const VI_CODAS = new Set(['', 'c', 'ch', 'm', 'n', 'ng', 'nh', 'p', 't']);
+const VI_NUCLEI = new Set([
+  'a', 'ă', 'â', 'e', 'ê', 'i', 'o', 'ô', 'ơ', 'u', 'ư', 'y',
+  'ai', 'ao', 'au', 'ay', 'âu', 'ây', 'eo', 'êu', 'ia', 'iê', 'iu', 'iêu', 'oa', 'oă', 'oe', 'oi', 'ôi', 'ơi', 'oo',
+  'ua', 'uâ', 'uê', 'ui', 'uô', 'uơ', 'uy', 'ưa', 'ưi', 'ưu', 'ươ', 'ươi', 'ươu', 'uya', 'uyê', 'uôi', 'yê', 'yêu',
+  'oai', 'oay', 'oeo', 'uây', 'uyu',
+]);
+
+function isMalformedVietnameseSyllable(word: string): boolean {
+  const lower = word.toLocaleLowerCase('vi-VN');
+  const tones = lower.normalize('NFD').match(VI_TONE_PATTERN) ?? [];
+  const bare = lower.normalize('NFD').replace(VI_TONE_PATTERN, '').normalize('NFC');
+  // Only words that look Vietnamese: a tone mark or a Vietnamese-only letter, and nothing outside the Vietnamese alphabet.
+  if (tones.length === 0 && !VI_MARKED_LETTER.test(bare)) return false;
+  if (!VI_ALPHABET_ONLY.test(bare) || /[fjwz]/.test(bare)) return false;
+  // Single letters and elongated interjections ("khônggg", "ơiii") are deliberate, not typos.
+  if ([...bare].length < 2 || /(\p{L})\1\1/u.test(bare)) return false;
+  // Loanwords written as one word ("micrô", "nitơ") hold several vowel groups; only single syllables are checked.
+  if ((bare.match(/[aăâeêioôơuưy]+/g) ?? []).length > 1) return false;
+  if (tones.length > 1) return true;
+
+  let onset = VI_ONSETS.find((candidate) => bare.startsWith(candidate)) ?? '';
+  // "gì"/"gìn" are g + i, and a lone "qu" is not an onset.
+  if ((onset === 'gi' || onset === 'qu') && !VI_VOWEL_RUN.exec(bare.slice(onset.length))?.[0]) onset = onset === 'gi' ? 'g' : '';
+  const rest = bare.slice(onset.length);
+  const nucleus = VI_VOWEL_RUN.exec(rest)?.[0] ?? '';
+  const coda = rest.slice(nucleus.length);
+  if (!VI_NUCLEI.has(nucleus) || !VI_CODAS.has(coda)) return true;
+  if (['k', 'gh', 'ngh'].includes(onset) && !'iyeê'.includes(nucleus[0])) return true;
+  // Stop finals (c, ch, p, t) need a sac or nang tone; a missing tone is as wrong as another one.
+  return ['c', 'ch', 'p', 't'].includes(coda) && tones[0] !== VI_ACUTE && tones[0] !== VI_DOT_BELOW;
+}
+
+function vietnameseWords(text: string): string[] {
+  return splitSegments(text)
+    .filter((segment) => !segment.isProtected)
+    // splitSegments does not cover %s-style and [token] syntax, which the protected-syntax audit does.
+    .flatMap((segment) => segment.text.normalize('NFC').replace(VI_FORMAT_TOKEN, ' ').match(/[\p{L}\p{M}]+/gu) ?? []);
+}
+
+/** Words in the target that cannot be Vietnamese syllables; words also present in the source are skipped. */
+export function findMalformedVietnameseSyllables(target: string, source: string): string[] {
+  const sourceWords = new Set(vietnameseWords(source).map((word) => word.toLocaleLowerCase('vi-VN')));
+  const found = new Map<string, string>();
+  for (const word of vietnameseWords(target)) {
+    const lower = word.toLocaleLowerCase('vi-VN');
+    if (found.has(lower) || sourceWords.has(lower)) continue;
+    // Capitals after the first letter mean an acronym or a name, not a typo.
+    if ([...word.slice(1)].some((char) => char !== char.toLocaleLowerCase('vi-VN'))) continue;
+    if (isMalformedVietnameseSyllable(word)) found.set(lower, word);
+  }
+  return [...found.values()];
+}
+
 export function lintTranslation(sourceText: string, targetText: string): TranslationLintIssue[] {
   const source = sourceText ?? '';
   const target = targetText ?? '';
@@ -279,6 +344,14 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   if (repeated && !findRepeatedWord(source)) {
     // No automatic fix: Vietnamese reduplication ("xanh xanh") is productive and often intended.
     issues.push({ code: 'repeated_word', message: `Repeated word "${repeated}"; check it is intended.` });
+  }
+
+  const malformed = findMalformedVietnameseSyllables(target, source);
+  if (malformed.length > 0) {
+    const shown = malformed.slice(0, 5).map((word) => `"${word}"`).join(', ');
+    const more = malformed.length > 5 ? ` and ${malformed.length - 5} more` : '';
+    // Warning only: a typo fix needs a human, and the UI keys issues by code, so one issue lists every word.
+    issues.push({ code: 'malformed_vi_syllable', message: `Possible misspelled Vietnamese syllables: ${shown}${more}.` });
   }
 
   // Safety net: a style fix must never add, drop or reshape protected syntax.

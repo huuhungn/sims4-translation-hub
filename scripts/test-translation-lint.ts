@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { applyTranslationLintFixes, lintTranslation, type TranslationLintCode } from '../lib/translation-lint';
+import { applyTranslationLintFixes, findMalformedVietnameseSyllables, lintTranslation, type TranslationLintCode } from '../lib/translation-lint';
 
 const ZERO_WIDTH = String.fromCharCode(0x200b);
 const NBSP = String.fromCharCode(0x00a0);
@@ -108,5 +108,75 @@ assert.deepEqual(codes(':', ZERO_WIDTH), []);
 const fixedAll = applyTranslationLintFixes('Done!', ` xong  ${ZERO_WIDTH}.`);
 assert.equal(fixedAll, 'Xong!');
 assert.equal(applyTranslationLintFixes('Done!', fixedAll), fixedAll);
+
+// Malformed Vietnamese syllables: warning only, one issue per call.
+const VALID_VIETNAMESE = [
+  // Edge cases called out in the rules.
+  'gì', 'gìn', 'giếng', 'quốc', 'quý', 'quyển', 'khuỷu', 'Nguyễn', 'xoong', 'người', 'thuở', 'hoà', 'hòa', 'khoẻ', 'khỏe', 'ừ', 'ở', 'ấy', 'yêu', 'oẳn',
+  // Every tone mark on common words.
+  'à', 'là', 'và', 'của', 'không', 'được', 'những', 'một', 'có', 'này', 'cho', 'trong', 'với', 'các', 'nhà', 'trường', 'đường', 'tiền', 'bạn',
+  'tôi', 'chúng', 'nước', 'cuộc', 'sống', 'thế', 'giới', 'hỏi', 'ngã', 'nặng', 'sắc', 'huyền', 'ngày', 'tháng', 'năm', 'việc', 'biết', 'muốn',
+  'thích', 'thương', 'hạnh', 'phúc', 'tuổi', 'muối', 'cuối', 'khuya', 'khuyên', 'chuyện', 'hoặc', 'oanh', 'huynh', 'quỳnh', 'thuê', 'tuân',
+  'huề', 'huế', 'quả', 'quế', 'quít', 'nghe', 'nghỉ', 'nghĩ', 'kỹ', 'kí', 'ghế', 'ghi', 'kiên', 'kia', 'bìa', 'mía', 'dịu', 'rượu', 'hươu',
+  'bưởi', 'khuấy', 'ngoeo', 'hoài', 'khoảng', 'nghiệp', 'quyết', 'định', 'ước', 'mơ', 'đời', 'ốc', 'bắt', 'mắt', 'lắp', 'mút', 'bút', 'thức',
+  'mặt', 'hát', 'rắc', 'đạp', 'ớt', 'cộng', 'tổng', 'tám', 'tên', 'hình', 'ảnh', 'ánh', 'sáng',
+  // Phrases, including a realistic Sims sentence with protected syntax.
+  'Xin chào, thị trấn mới của bạn!',
+  'Bạn có muốn xây ngôi nhà mơ ước không?',
+  '{0.SimFirstName} đang chơi đùa cùng {1.SimFirstName} ở nhà bếp.',
+  'Sim của bạn cần ngủ, tắm rửa và ăn uống để có năng lượng.',
+];
+assert.ok(VALID_VIETNAMESE.length >= 60, 'valid word list is large enough');
+for (const text of VALID_VIETNAMESE) {
+  assert.deepEqual(findMalformedVietnameseSyllables(text, ''), [], `valid Vietnamese flagged: ${text}`);
+  assert.equal(codes('Hello', text).includes('malformed_vi_syllable'), false, `lint flagged valid Vietnamese: ${text}`);
+}
+
+// One failing example per rule.
+const INVALID_BY_RULE: Record<string, string[]> = {
+  'rule 1: more than one tone mark': ['hóà', 'ngườì'],
+  'rule 2: no vowel': ['đng', 'ờ'.slice(0, 0) + 'đmt'],
+  'rule 3: invalid onset': ['đxa', 'blà', 'xđà'],
+  'rule 4: k, gh, ngh before a back vowel': ['kà', 'ghà', 'nghà', 'kâu'],
+  'rule 5: invalid coda': ['mềl', 'đẹk', 'tưnk'],
+  'rule 6: invalid vowel cluster': ['ngưòi', 'đuôa', 'hưoa'],
+  'rule 7: stop coda with a flat, falling, rising-hook or tilde tone': ['hàt', 'hầp', 'bẻc', 'mãch'],
+};
+for (const [rule, words] of Object.entries(INVALID_BY_RULE)) {
+  for (const word of words) {
+    assert.deepEqual(findMalformedVietnameseSyllables(word, ''), [word], `${rule}: ${word}`);
+  }
+}
+
+// Message: one issue per call, offending words listed, no auto fix.
+const malformedIssues = lintTranslation('Hello there', 'Chào ngưòi hàt').filter((issue) => issue.code === 'malformed_vi_syllable');
+assert.equal(malformedIssues.length, 1);
+assert.equal(malformedIssues[0].message, 'Possible misspelled Vietnamese syllables: "ngưòi", "hàt".');
+assert.equal(malformedIssues[0].fixed, undefined, 'warning only, no fix');
+assert.equal(fixFor('Hello there', 'Chào ngưòi hàt', 'malformed_vi_syllable'), undefined);
+assert.equal(applyTranslationLintFixes('Hello there', 'Chào ngưòi hàt'), 'Chào ngưòi hàt', 'apply-all leaves it untouched');
+assert.deepEqual(findMalformedVietnameseSyllables('hàt hàt Hàt ngưòi', ''), ['hàt', 'ngưòi'], 'duplicates are listed once');
+const manyBad = 'hàt hầp bẻc mãch kà ghà đxa';
+assert.equal(
+  lintTranslation('Hello there', manyBad).find((issue) => issue.code === 'malformed_vi_syllable')?.message,
+  'Possible misspelled Vietnamese syllables: "hàt", "hầp", "bẻc", "mãch", "kà" and 2 more.'
+);
+assert.equal(lintTranslation('Hello there', manyBad).filter((issue) => issue.code === 'malformed_vi_syllable').length, 1);
+
+// Protected syntax, English names, uppercase, foreign letters and source words are ignored.
+assert.equal(codes('Hello', 'Chào {0.ngưòi}').includes('malformed_vi_syllable'), false, 'placeholder');
+assert.equal(codes('Hello', 'Chào <a href="https://x.example/hàt">bạn</a>').includes('malformed_vi_syllable'), false, 'tag and URL');
+assert.equal(codes('Hello', 'Chào https://x.example/ngưòi').includes('malformed_vi_syllable'), false, 'URL');
+assert.equal(codes('Hello %s', 'Chào %s').includes('malformed_vi_syllable'), false, 'format token');
+assert.equal(codes('Hello', 'Chào [hàt]').includes('malformed_vi_syllable'), false, 'bracket token');
+assert.equal(codes('Hello', 'Chào hàt').includes('malformed_vi_syllable'), true, 'same word outside protected syntax is flagged');
+assert.deepEqual(findMalformedVietnameseSyllables('Sim Bob đang vui cùng Chloe và Mortimer', ''), [], 'English names');
+assert.deepEqual(findMalformedVietnameseSyllables('NGƯÒI HÀT', ''), [], 'all caps is an acronym');
+assert.deepEqual(findMalformedVietnameseSyllables(`${ETH}ường Smørrebrød Sæl`, ''), [], 'letters outside the Vietnamese alphabet are left to other checks');
+assert.deepEqual(findMalformedVietnameseSyllables('hàt', 'Say hàt'), [], 'word present in the source');
+assert.deepEqual(findMalformedVietnameseSyllables('Hàt', 'say hàt'), [], 'source match ignores case');
+assert.equal(codes('Use ngưòi', 'Dùng ngưòi').includes('malformed_vi_syllable'), false, 'source word is skipped by lint');
+assert.equal(codes('Hello', 'Chào ngưòi'.normalize('NFD')).includes('malformed_vi_syllable'), true, 'decomposed text is still checked');
+assert.equal(codes('Hello', 'Chào người'.normalize('NFD')).includes('malformed_vi_syllable'), false, 'valid decomposed text');
 
 console.log('translation lint tests passed');

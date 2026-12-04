@@ -30,6 +30,7 @@
     "test:auth-guards": "tsx scripts/test-auth-guards.ts",
     "test:translation-lint": "tsx scripts/test-translation-lint.ts",
     "test:stbl-preflight": "tsx scripts/test-stbl-preflight.ts",
+    "test:fuzzy-match": "tsx scripts/test-fuzzy-match.ts",
     "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50",
     "audit:rag-knowledge": "tsx scripts/audit-rag-knowledge-quality.ts",
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",

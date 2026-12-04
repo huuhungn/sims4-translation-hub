@@ -1,11 +1,23 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { Languages, Menu } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = pathname === '/login' || pathname?.startsWith('/login/');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
 
   if (isAuthPage) {
     return <main className="relative isolate min-h-screen w-full flex-1 overflow-y-auto">{children}</main>;
@@ -13,8 +25,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <Sidebar />
-      <main className="relative isolate w-full flex-1 overflow-y-auto transition-all duration-300">{children}</main>
+      <Sidebar mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
+      {mobileNavOpen ? (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-950/45 backdrop-blur-[2px] md:hidden"
+        />
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-sidebar-foreground/15 bg-sidebar px-4 text-sidebar-foreground md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={mobileNavOpen}
+            aria-controls="app-sidebar"
+            className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <div className="rounded-lg border border-white/15 bg-sims-plumbob p-1.5">
+            <Languages className="h-4 w-4 text-white" />
+          </div>
+          <span className="text-sm font-bold uppercase tracking-widest">Sims 4 Hub</span>
+        </header>
+        <main className="relative isolate w-full flex-1 overflow-y-auto transition-all duration-300">{children}</main>
+      </div>
     </>
   );
 }

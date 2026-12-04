@@ -433,7 +433,8 @@ body {
   color: oklch(78.5% 0.115 274.713);
 }
 
-.dark :is(.text-slate-900, .text-slate-950, .text-amber-950, .text-blue-950, .text-cyan-950, .text-emerald-950, .text-rose-950) {
+/* Dark labels on bright fills that are not remapped (bg-emerald-500) keep their color. */
+.dark :is(.text-slate-900, .text-slate-950, .text-amber-950, .text-blue-950, .text-cyan-950, .text-emerald-950, .text-rose-950):not(.bg-emerald-500) {
   color: rgb(var(--foreground));
 }
 

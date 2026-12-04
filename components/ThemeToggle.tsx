@@ -12,8 +12,11 @@ const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark:
 const LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 const ICON = { system: Monitor, light: Sun, dark: Moon };
 const listeners = new Set<() => void>();
+// Holds the choice when storage is blocked or a write fails, so the toggle keeps cycling.
+let memoryTheme: Theme | null = null;
 
 function readTheme(): Theme {
+  if (memoryTheme) return memoryTheme;
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
     return stored === 'light' || stored === 'dark' ? stored : 'system';
@@ -32,8 +35,10 @@ function setTheme(theme: Theme) {
   try {
     if (theme === 'system') localStorage.removeItem(THEME_STORAGE_KEY);
     else localStorage.setItem(THEME_STORAGE_KEY, theme);
+    memoryTheme = null;
   } catch {
     // Storage can be blocked; the choice then lasts for this page view only.
+    memoryTheme = theme;
   }
   applyTheme(theme);
   listeners.forEach((listener) => listener());
@@ -46,6 +51,8 @@ function subscribe(onChange: () => void) {
     applyTheme(readTheme());
     onChange();
   };
+  // Catch up on changes made while no toggle was mounted (for example on the login page).
+  applyTheme(readTheme());
   media.addEventListener('change', sync);
   window.addEventListener('storage', sync);
   listeners.add(onChange);

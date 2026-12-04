@@ -1515,6 +1515,7 @@ async function loadSeedRows(
       .innerJoin(glossary, and(
         eq(glossary.projectId, translations.projectId),
         eq(glossary.isLocked, true),
+        eq(glossary.status, 'accepted'),
         sql`${translations.englishText} ilike '%' || ${glossary.englishTerm} || '%'`
       ))
       .where(baseWhere)

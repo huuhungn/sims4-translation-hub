@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Loader2, PencilLine, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
+import { BookOpen, Ban, CheckCircle2, Loader2, PencilLine, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
@@ -21,6 +21,7 @@ type GlossaryEntry = {
   vietnameseTerm: string;
   rulesContext: string | null;
   isLocked: boolean;
+  status: 'accepted' | 'excluded';
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -59,6 +60,7 @@ export default function GlossaryPage() {
   const [entries, setEntries] = useState<GlossaryEntry[]>([]);
   const [query, setQuery] = useState('');
   const [lockedFilter, setLockedFilter] = useState<'all' | 'locked' | 'unlocked'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | GlossaryEntry['status']>('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -68,6 +70,7 @@ export default function GlossaryPage() {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [modalOpen, setModalOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadEntries = useCallback(async () => {
@@ -79,6 +82,7 @@ export default function GlossaryPage() {
       });
       if (query.trim()) params.set('query', query.trim());
       if (lockedFilter !== 'all') params.set('isLocked', String(lockedFilter === 'locked'));
+      if (statusFilter !== 'all') params.set('status', statusFilter);
 
       const response = await fetch(`/api/glossary?${params.toString()}`, { cache: 'no-store' });
       const payload = (await response.json()) as GlossaryResponse;
@@ -100,7 +104,7 @@ export default function GlossaryPage() {
     } finally {
       setLoading(false);
     }
-  }, [lockedFilter, page, query]);
+  }, [lockedFilter, page, query, statusFilter]);
 
   useEffect(() => {
     const kickoff = window.setTimeout(() => {
@@ -169,6 +173,40 @@ export default function GlossaryPage() {
     }
   };
 
+  const handleStatusChange = async (entry: GlossaryEntry) => {
+    const nextStatus = entry.status === 'excluded' ? 'accepted' : 'excluded';
+    setStatusUpdatingId(entry.id);
+    setMessage(null);
+
+    try {
+      const response = await fetch(`/api/glossary/${entry.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-editor-id': 'admin@sims4.local',
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const payload = (await response.json()) as GlossaryMutationResponse;
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.error?.message || 'Failed to update glossary status');
+      }
+
+      setMessage({
+        type: 'success',
+        text: nextStatus === 'excluded' ? 'Glossary term excluded.' : 'Glossary term accepted.',
+      });
+      await loadEntries();
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to update glossary status',
+      });
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  };
+
   const handleDelete = async () => {
     if (!deletingId) return;
 
@@ -227,6 +265,23 @@ export default function GlossaryPage() {
       ),
     },
     {
+      key: 'status',
+      header: 'Status',
+      render: (entry) => (
+        <span
+          className={cn(
+            'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
+            entry.status === 'excluded'
+              ? 'border-amber-500/30 bg-amber-500/10 text-amber-700'
+              : 'border-border bg-muted text-muted-foreground'
+          )}
+        >
+          {entry.status === 'excluded' ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+          {entry.status === 'excluded' ? 'Excluded' : 'Accepted'}
+        </span>
+      ),
+    },
+    {
       key: 'updated',
       header: 'Updated',
       render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString()}</span>,
@@ -235,7 +290,22 @@ export default function GlossaryPage() {
       key: 'actions',
       header: 'Actions',
       render: (entry) => (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void handleStatusChange(entry)}
+            disabled={statusUpdatingId === entry.id}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground/80 transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-60"
+          >
+            {statusUpdatingId === entry.id ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : entry.status === 'excluded' ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : (
+              <Ban className="h-3.5 w-3.5" />
+            )}
+            {entry.status === 'excluded' ? 'Accept' : 'Exclude'}
+          </button>
           <button
             type="button"
             onClick={() => openEditModal(entry)}
@@ -287,6 +357,19 @@ export default function GlossaryPage() {
                 <option value="locked">Locked only</option>
                 <option value="unlocked">Unlocked only</option>
               </select>
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value as typeof statusFilter);
+                  setPage(1);
+                }}
+                className="min-h-12 rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="all">All statuses</option>
+                <option value="accepted">Accepted</option>
+                <option value="excluded">Excluded</option>
+              </select>
               <button
                 type="button"
                 onClick={openCreateModal}
@@ -304,7 +387,7 @@ export default function GlossaryPage() {
         </div>
 
         <AdminInfoCallout title="Lock states and bulk seeding" tone="slate">
-          Locked terms are treated as canonical terminology. Use Prompt Settings to seed the recommended Sims baseline in bulk; this table is for precise search, edit, lock/unlock, and delete review of individual terms.
+          Locked terms are treated as canonical terminology. Use Prompt Settings to seed the recommended Sims baseline in bulk; this table is for precise search, edit, lock/unlock, and delete review of individual terms. Excluded terms stay listed as a record but are ignored by prompts, matching, and audits.
         </AdminInfoCallout>
 
         {message ? (

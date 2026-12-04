@@ -6,6 +6,7 @@ import {
   updateGlossaryEntry,
 } from '@/services/glossary.service';
 import { formatErrorResponse } from '@/lib/errors';
+import { glossaryStatusSchema } from '@/lib/glossary-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ const glossaryUpdateSchema = z.object({
   vietnameseTerm: z.string().trim().min(1).optional(),
   rulesContext: z.string().trim().nullable().optional(),
   isLocked: z.boolean().optional(),
+  status: glossaryStatusSchema.optional(),
 });
 
 function normalizeBody(input: z.infer<typeof glossaryUpdateSchema>) {

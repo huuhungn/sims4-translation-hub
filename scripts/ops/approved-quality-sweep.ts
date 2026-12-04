@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db } from '../../db';
 import { glossary, translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
@@ -555,7 +555,7 @@ async function loadGlossaryEntries(projectIds: Array<string | null>): Promise<Ma
       isLocked: glossary.isLocked,
     })
     .from(glossary)
-    .where(inArray(glossary.projectId, ids));
+    .where(and(inArray(glossary.projectId, ids), eq(glossary.status, 'accepted')));
 
   const byProject = new Map<string, ReviewGlossaryEntry[]>();
   for (const row of rows) {

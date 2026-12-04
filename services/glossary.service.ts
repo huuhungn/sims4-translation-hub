@@ -2,12 +2,14 @@ import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import type { GlossaryStatus } from '@/lib/glossary-status';
 import { ensureDefaultProject, ensureProjectById } from './project.service';
 
 export interface GlossaryListOptions {
   projectId?: string;
   query?: string;
   isLocked?: boolean;
+  status?: GlossaryStatus;
   page?: number;
   pageSize?: number;
 }
@@ -18,6 +20,7 @@ export interface GlossaryWriteInput {
   vietnameseTerm: string;
   rulesContext?: string;
   isLocked?: boolean;
+  status?: GlossaryStatus;
 }
 
 export interface GlossaryPromptEntry {
@@ -409,11 +412,13 @@ export async function listGlossaryEntries(
             ilike(glossary.englishTerm, `%${query}%`),
             ilike(glossary.vietnameseTerm, `%${query}%`)
           )!,
-          options.isLocked === undefined ? undefined : eq(glossary.isLocked, options.isLocked)
+          options.isLocked === undefined ? undefined : eq(glossary.isLocked, options.isLocked),
+          options.status === undefined ? undefined : eq(glossary.status, options.status)
         )
       : and(
           eq(glossary.projectId, resolvedProjectId),
-          options.isLocked === undefined ? undefined : eq(glossary.isLocked, options.isLocked)
+          options.isLocked === undefined ? undefined : eq(glossary.isLocked, options.isLocked),
+          options.status === undefined ? undefined : eq(glossary.status, options.status)
         );
 
     const [rows, totalRows] = await Promise.all([
@@ -708,6 +713,7 @@ export async function updateGlossaryEntry(
         vietnameseTerm: nextVietnamese,
         rulesContext: input.rulesContext === undefined ? existing.rulesContext : input.rulesContext?.trim() || null,
         isLocked: input.isLocked === undefined ? existing.isLocked : input.isLocked,
+        status: input.status ?? existing.status,
         updatedAt: new Date(),
       })
       .where(eq(glossary.id, id))
@@ -794,6 +800,7 @@ export async function getGlossaryMatchesForText(
       .where(
         and(
           eq(glossary.projectId, projectId),
+          eq(glossary.status, 'accepted'),
           includeReference ? undefined : eq(glossary.isLocked, true)
         )
       );

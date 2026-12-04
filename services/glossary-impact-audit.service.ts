@@ -1,6 +1,7 @@
 import { db } from '@/db';
-import { translations } from '@/db/schema';
+import { glossary, translations } from '@/db/schema';
 import { ilike, inArray } from 'drizzle-orm';
+import { getFullyExcludedTerms } from '@/lib/glossary-status';
 import { buildProtectedSyntaxAudit } from '@/lib/translation-review-audit';
 import type { CandidateScore, TranslationStatus } from '@/types';
 
@@ -196,7 +197,10 @@ export async function getGlossaryImpactAudit(
   options: GlossaryImpactAuditOptions = {}
 ): Promise<GlossaryImpactAuditResult> {
   const sampleLimit = normalizeSampleLimit(options.sampleLimit);
-  const selectedTerms = selectTerms(options.terms);
+  const excludedTerms = await loadExcludedCoreTerms();
+  const selectedTerms = selectTerms(options.terms).filter(
+    (term) => !excludedTerms.has(term.englishTerm.toLowerCase())
+  );
   const terms = await Promise.all(
     selectedTerms.map((term) => auditTerm(term, {
       sampleLimit,
@@ -264,6 +268,15 @@ export function renderGlossaryImpactAuditMarkdown(result: GlossaryImpactAuditRes
   }
 
   return `${lines.join('\n')}\n`;
+}
+
+// Core terms the glossary table marks as excluded are not enforced, so they are not audited either.
+async function loadExcludedCoreTerms(): Promise<Set<string>> {
+  const rows = await db
+    .select({ englishTerm: glossary.englishTerm, status: glossary.status })
+    .from(glossary)
+    .where(inArray(glossary.englishTerm, CORE_GLOSSARY_IMPACT_TERMS.map((term) => term.englishTerm)));
+  return getFullyExcludedTerms(rows);
 }
 
 async function auditTerm(

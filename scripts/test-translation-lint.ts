@@ -64,6 +64,9 @@ assert.equal(codes('Have {0.Number} items', 'Có {0.Number} món').includes('num
 assert.ok(codes('Costs 1.5 points', 'Tốn 15 điểm').includes('number_mismatch'), 'decimal point matters');
 assert.equal(codes('Level 1.0', 'Cấp 1').includes('number_mismatch'), false);
 assert.equal(codes('Costs 1.5 points', 'Tốn 1,5 điểm').includes('number_mismatch'), false, 'Vietnamese decimal comma');
+assert.ok(codes('Pay 1,234.50', 'Trả 9.876,50').includes('number_mismatch'), 'different grouped decimals');
+assert.equal(codes('Pay 1,234.50', 'Trả 1.234,50').includes('number_mismatch'), false);
+assert.equal(codes('Pay 1,234.50', 'Trả 1234,50').includes('number_mismatch'), false);
 
 // Repeated words, with Vietnamese reduplication allowed.
 assert.ok(codes('The house', 'Ngôi nhà của của bạn').includes('repeated_word'));
@@ -73,6 +76,7 @@ assert.equal(codes('Every day', 'Ngày ngày').includes('repeated_word'), false)
 
 // Fixes never touch protected syntax.
 assert.equal(fixFor('Costs §100', 'Giá §100 .', 'space_before_punctuation'), undefined, 'fix would grow the § token');
+assert.equal(fixFor('Use [X]', `Dùng [${ETH}]`, 'lookalike_characters'), undefined, 'bracket tokens are protected by the audit');
 const ZWJ_EMOJI = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
 assert.equal(codes('Hello!', `Xin chào ${ZWJ_EMOJI}!`).includes('invisible_characters'), false, 'emoji joiner is kept');
 assert.equal(applyTranslationLintFixes(`<a href="/${ETH}">Home</a>`, `<a href="/${ETH}">Trang chủ</a>`), `<a href="/${ETH}">Trang chủ</a>`);

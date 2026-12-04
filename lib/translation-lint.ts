@@ -1,3 +1,4 @@
+import { compareProtectedSyntax } from './protected-syntax';
 import { findWorkspaceProtectedRanges } from './workspace-text-utils';
 
 // Non-blocking style checks for a Vietnamese target against its English source.
@@ -109,10 +110,21 @@ function trailingPunctuation(text: string): EndPunctuation {
 }
 
 function canonicalNumber(token: string): string {
-  // "1,000" / "1.000" are grouped thousands; a single other separator is a decimal point ("1.5", "1,5").
-  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(token)) return token.replace(/[.,]/g, '');
-  if (/^\d+[.,]\d+$/.test(token)) return String(Number(token.replace(',', '.')));
-  return String(Number(token));
+  const separators = token.replace(/\d/g, '');
+  let normalized: string;
+  if (separators.includes('.') && separators.includes(',')) {
+    // Mixed separators: the last one is the decimal mark ("1,234.50", "1.234,50").
+    const decimal = token.lastIndexOf('.') > token.lastIndexOf(',') ? '.' : ',';
+    const grouping = decimal === '.' ? ',' : '.';
+    normalized = token.split(grouping).join('').replace(decimal, '.');
+  } else if (separators.length > 1 || /^\d{1,3}[.,]\d{3}$/.test(token)) {
+    // Repeated or 3-digit groups are thousands separators ("1,000", "1.000.000").
+    normalized = token.replace(/[.,]/g, '');
+  } else {
+    normalized = token.replace(',', '.');
+  }
+  const value = Number(normalized);
+  return Number.isFinite(value) ? String(value) : `raw:${token}`;
 }
 
 function extractNumbers(text: string): string[] {
@@ -260,7 +272,9 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   // Safety net: a style fix must never add, drop or reshape protected syntax.
   const tokensBefore = protectedTokens(target);
   for (const issue of issues) {
-    if (issue.fixed !== undefined && protectedTokens(issue.fixed) !== tokensBefore) delete issue.fixed;
+    if (issue.fixed === undefined) continue;
+    // Check both the editor's protected ranges and the review audit's syntax rules (%s, [tokens], tags...).
+    if (protectedTokens(issue.fixed) !== tokensBefore || !compareProtectedSyntax(target, issue.fixed).matches) delete issue.fixed;
   }
 
   return issues;

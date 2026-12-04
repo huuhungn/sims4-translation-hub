@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { exportWorkspaceStbl, preflightWorkspaceStbl } from '@/services/workspace.service';
+import { exportWorkspacePackage, exportWorkspaceStbl, preflightWorkspaceStbl } from '@/services/workspace.service';
 import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
 const exportQuerySchema = z.object({
   fileId: z.string().uuid().optional(),
+  format: z.enum(['stbl', 'package']).default('stbl'),
 });
 
 export async function GET(request: NextRequest) {
@@ -16,6 +17,7 @@ export async function GET(request: NextRequest) {
         request.nextUrl.searchParams.get('file_id') ??
         request.nextUrl.searchParams.get('fileId') ??
         undefined,
+      format: request.nextUrl.searchParams.get('format') ?? undefined,
     });
 
     if (!parsed.fileId) {
@@ -24,7 +26,7 @@ export async function GET(request: NextRequest) {
           success: false,
           error: {
             code: 'VALIDATION_ERROR',
-            message: 'file_id is required to export an STBL file.',
+            message: 'file_id is required to export a workspace file.',
           },
         },
         { status: 400 }
@@ -35,7 +37,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, data: await preflightWorkspaceStbl(parsed.fileId) });
     }
 
-    const exported = await exportWorkspaceStbl(parsed.fileId);
+    const exported =
+      parsed.format === 'package'
+        ? await exportWorkspacePackage(parsed.fileId)
+        : await exportWorkspaceStbl(parsed.fileId);
 
     const body = new ArrayBuffer(exported.binary.byteLength);
     new Uint8Array(body).set(exported.binary);

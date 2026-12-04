@@ -30,6 +30,7 @@ import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/transl
 import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
+import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 
@@ -228,6 +229,8 @@ interface SemanticBatchScheduleSummary {
 
 export interface WorkspaceStblExportResult {
   filename: string;
+  projectId: string;
+  fileSlug: string;
   recordCount: number;
   binary: Uint8Array;
   preflight: StblPreflightResult;
@@ -1094,6 +1097,7 @@ async function loadStblExportRows(fileId: string) {
   const [file] = await db
     .select({
       id: projectFiles.id,
+      projectId: projectFiles.projectId,
       slug: projectFiles.slug,
       title: projectFiles.title,
     })
@@ -1177,6 +1181,8 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
 
     return {
       filename: `${sanitizeExportFilename(file.slug || file.title)}.stbl`,
+      projectId: file.projectId,
+      fileSlug: file.slug,
       recordCount: exportableRows.length,
       binary: writeStbl(
         exportableRows.map((row) => ({
@@ -1193,6 +1199,19 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
 
     throw new DatabaseError(`Failed to export STBL for workspace file '${fileId}'`, error);
   }
+}
+
+export async function exportWorkspacePackage(fileId: string): Promise<WorkspaceStblExportResult> {
+  const exported = await exportWorkspaceStbl(fileId);
+
+  return {
+    ...exported,
+    filename: exported.filename.replace(/\.stbl$/, '.package'),
+    binary: writeStblPackage({
+      stbl: exported.binary,
+      instance: buildStblInstance(`sims4-translation-hub:${exported.projectId}:${exported.fileSlug}`),
+    }),
+  };
 }
 
 export async function preflightWorkspaceStbl(fileId: string): Promise<StblPreflightResult> {

@@ -61,6 +61,9 @@ assert.equal(codes(`Wait${ELLIPSIS}`, 'Chờ...').includes('end_punctuation'), f
 assert.ok(codes('Pay 1,000 Simoleons', 'Trả 100 Simoleon').includes('number_mismatch'));
 assert.equal(codes('Pay 1,000 Simoleons', 'Trả 1.000 Simoleon').includes('number_mismatch'), false);
 assert.equal(codes('Have {0.Number} items', 'Có {0.Number} món').includes('number_mismatch'), false);
+assert.ok(codes('Costs 1.5 points', 'Tốn 15 điểm').includes('number_mismatch'), 'decimal point matters');
+assert.equal(codes('Level 1.0', 'Cấp 1').includes('number_mismatch'), false);
+assert.equal(codes('Costs 1.5 points', 'Tốn 1,5 điểm').includes('number_mismatch'), false, 'Vietnamese decimal comma');
 
 // Repeated words, with Vietnamese reduplication allowed.
 assert.ok(codes('The house', 'Ngôi nhà của của bạn').includes('repeated_word'));
@@ -69,6 +72,9 @@ assert.equal(applyTranslationLintFixes('The water is slightly green', 'Nước x
 assert.equal(codes('Every day', 'Ngày ngày').includes('repeated_word'), false);
 
 // Fixes never touch protected syntax.
+assert.equal(fixFor('Costs §100', 'Giá §100 .', 'space_before_punctuation'), undefined, 'fix would grow the § token');
+const ZWJ_EMOJI = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
+assert.equal(codes('Hello!', `Xin chào ${ZWJ_EMOJI}!`).includes('invisible_characters'), false, 'emoji joiner is kept');
 assert.equal(applyTranslationLintFixes(`<a href="/${ETH}">Home</a>`, `<a href="/${ETH}">Trang chủ</a>`), `<a href="/${ETH}">Trang chủ</a>`);
 assert.equal(
   applyTranslationLintFixes('See https://x.example/a', `Xem https://x.example/a${ZERO_WIDTH}`),

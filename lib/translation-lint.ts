@@ -24,10 +24,11 @@ export type TranslationLintIssue = {
 
 type Segment = { text: string; isProtected: boolean };
 
-const INVISIBLE_PATTERN = /[\u200B-\u200D\u2060\uFEFF\u00A0]/;
+// ZWJ/ZWNJ (U+200D/U+200C) are left alone: they are meaningful inside emoji and some scripts.
+const INVISIBLE_PATTERN = /[\u200B\u2060\uFEFF\u00A0]/;
 const LOOKALIKE_MAP: Record<string, string> = { '\u00D0': '\u0110', '\u00F0': '\u0111' };
 const LOOKALIKE_TEST = /[\u00D0\u00F0]/;
-const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
+const ZERO_WIDTH_PATTERN = /[\u200B\u2060\uFEFF]/g;
 const NBSP_PATTERN = /\u00A0/g;
 const LOOKALIKE_PATTERN = /[\u00D0\u00F0]/g;
 // Vietnamese reduplication that is correct as written.
@@ -61,6 +62,12 @@ function mapOutsideProtected(text: string, map: (segment: string) => string): st
   return splitSegments(text)
     .map((segment) => (segment.isProtected ? segment.text : map(segment.text)))
     .join('');
+}
+
+function protectedTokens(text: string): string {
+  return findWorkspaceProtectedRanges(text)
+    .map((range) => text.slice(range.start, range.end))
+    .join('\u0000');
 }
 
 function visibleText(text: string): string {
@@ -101,8 +108,15 @@ function trailingPunctuation(text: string): EndPunctuation {
   return { literal, kind };
 }
 
+function canonicalNumber(token: string): string {
+  // "1,000" / "1.000" are grouped thousands; a single other separator is a decimal point ("1.5", "1,5").
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(token)) return token.replace(/[.,]/g, '');
+  if (/^\d+[.,]\d+$/.test(token)) return String(Number(token.replace(',', '.')));
+  return String(Number(token));
+}
+
 function extractNumbers(text: string): string[] {
-  return [...visibleText(text).matchAll(/\d+(?:[.,]\d+)*/g)].map((match) => match[0].replace(/[.,]/g, '')).sort();
+  return [...visibleText(text).matchAll(/\d+(?:[.,]\d+)*/g)].map((match) => canonicalNumber(match[0])).sort();
 }
 
 function firstLetter(text: string): string | null {
@@ -241,6 +255,12 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   if (repeated && !findRepeatedWord(source)) {
     // No automatic fix: Vietnamese reduplication ("xanh xanh") is productive and often intended.
     issues.push({ code: 'repeated_word', message: `Repeated word "${repeated}"; check it is intended.` });
+  }
+
+  // Safety net: a style fix must never add, drop or reshape protected syntax.
+  const tokensBefore = protectedTokens(target);
+  for (const issue of issues) {
+    if (issue.fixed !== undefined && protectedTokens(issue.fixed) !== tokensBefore) delete issue.fixed;
   }
 
   return issues;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { formatErrorResponse } from '../lib/errors';
-import { GLOSSARY_STATUSES, getFullyExcludedTerms, glossaryStatusSchema } from '../lib/glossary-status';
+import { GLOSSARY_STATUSES, getExcludedTermsByProject, glossaryStatusSchema, normalizeGlossaryTermKey } from '../lib/glossary-status';
 
 // Schema: only the two known statuses pass; anything else is a validation error (HTTP 400 in the routes).
 assert.deepEqual([...GLOSSARY_STATUSES], ['accepted', 'excluded']);
@@ -16,19 +16,24 @@ const failed = glossaryStatusSchema.safeParse('rejected');
 assert.ok(!failed.success);
 assert.equal(formatErrorResponse(failed.error).status, 400);
 
-// Impact audit: a term is skipped only when every row for it is excluded (case-insensitive).
-assert.deepEqual([...getFullyExcludedTerms([])], []);
-assert.deepEqual(
-  [...getFullyExcludedTerms([
-    { englishTerm: 'Trait', status: 'excluded' },
-    { englishTerm: 'Moodlet', status: 'accepted' },
-    { englishTerm: 'Lot', status: 'excluded' },
-    { englishTerm: 'lot', status: 'accepted' },
-    { englishTerm: 'Aspiration', status: 'excluded' },
-    { englishTerm: 'aspiration', status: 'excluded' },
-  ])].sort(),
-  ['aspiration', 'trait']
-);
+// Impact audit exclusions are per project and compare normalized (trimmed, lower-cased) terms.
+assert.equal(getExcludedTermsByProject([]).size, 0);
+assert.equal(normalizeGlossaryTermKey('  TRAIT '), 'trait');
+const byProject = getExcludedTermsByProject([
+  // Project A excludes Trait, project B accepts it: only A skips it.
+  { projectId: 'A', englishTerm: 'Trait', status: 'excluded' },
+  { projectId: 'B', englishTerm: 'Trait', status: 'accepted' },
+  // Case variants of one term in one project: excluded only when every variant is excluded.
+  { projectId: 'A', englishTerm: 'Lot', status: 'excluded' },
+  { projectId: 'A', englishTerm: 'lot', status: 'accepted' },
+  { projectId: 'A', englishTerm: 'Aspiration', status: 'excluded' },
+  { projectId: 'A', englishTerm: ' ASPIRATION', status: 'excluded' },
+  // An excluded lower-case row is still found for the core term "Moodlet".
+  { projectId: 'B', englishTerm: 'moodlet', status: 'excluded' },
+]);
+assert.deepEqual([...(byProject.get('A') ?? [])].sort(), ['aspiration', 'trait']);
+assert.deepEqual([...(byProject.get('B') ?? [])], ['moodlet']);
+assert.equal(byProject.get('C'), undefined);
 
 // Every place that applies glossary rows must keep filtering on accepted status.
 const read = (file: string) => readFileSync(file, 'utf8');
@@ -44,7 +49,7 @@ for (const file of [
 ]) {
   assert.match(read(file), accepted, `${file} ignores excluded terms`);
 }
-assert.match(read('services/glossary-impact-audit.service.ts'), /getFullyExcludedTerms/);
+assert.match(read('services/glossary-impact-audit.service.ts'), /getExcludedTermsByProject/);
 assert.match(read('app/workspace/page.tsx'), /status: 'accepted'/);
 assert.match(read('hooks/workspace/useWorkspaceInsights.ts'), /params\.set\('status', 'accepted'\)/);
 

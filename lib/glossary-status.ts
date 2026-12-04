@@ -5,17 +5,28 @@ export type GlossaryStatus = (typeof GLOSSARY_STATUSES)[number];
 
 export const glossaryStatusSchema = z.enum(GLOSSARY_STATUSES);
 
+export function normalizeGlossaryTermKey(englishTerm: string): string {
+  return englishTerm.trim().toLowerCase();
+}
+
 /**
- * Lower-cased English terms that have glossary rows but none of them accepted.
+ * Per project: normalized English terms that have glossary rows but none of them accepted.
  * Excluded terms stay in the table as a record and must not be enforced anywhere.
  */
-export function getFullyExcludedTerms(
-  rows: ReadonlyArray<{ englishTerm: string; status: GlossaryStatus }>
-): Set<string> {
-  const accepted = new Set<string>();
-  const excluded = new Set<string>();
+export function getExcludedTermsByProject(
+  rows: ReadonlyArray<{ projectId: string; englishTerm: string; status: GlossaryStatus }>
+): Map<string, Set<string>> {
+  const byProject = new Map<string, { accepted: Set<string>; excluded: Set<string> }>();
   for (const row of rows) {
-    (row.status === 'excluded' ? excluded : accepted).add(row.englishTerm.toLowerCase());
+    const entry = byProject.get(row.projectId) ?? { accepted: new Set<string>(), excluded: new Set<string>() };
+    entry[row.status === 'excluded' ? 'excluded' : 'accepted'].add(normalizeGlossaryTermKey(row.englishTerm));
+    byProject.set(row.projectId, entry);
   }
-  return new Set([...excluded].filter((term) => !accepted.has(term)));
+
+  const result = new Map<string, Set<string>>();
+  for (const [projectId, { accepted, excluded }] of byProject) {
+    const terms = new Set([...excluded].filter((term) => !accepted.has(term)));
+    if (terms.size > 0) result.set(projectId, terms);
+  }
+  return result;
 }

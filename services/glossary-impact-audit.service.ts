@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
-import { ilike, inArray } from 'drizzle-orm';
-import { getFullyExcludedTerms } from '@/lib/glossary-status';
+import { ilike, inArray, sql } from 'drizzle-orm';
+import { getExcludedTermsByProject, normalizeGlossaryTermKey } from '@/lib/glossary-status';
 import { buildProtectedSyntaxAudit } from '@/lib/translation-review-audit';
 import type { CandidateScore, TranslationStatus } from '@/types';
 
@@ -197,12 +197,11 @@ export async function getGlossaryImpactAudit(
   options: GlossaryImpactAuditOptions = {}
 ): Promise<GlossaryImpactAuditResult> {
   const sampleLimit = normalizeSampleLimit(options.sampleLimit);
-  const excludedTerms = await loadExcludedCoreTerms();
-  const selectedTerms = selectTerms(options.terms).filter(
-    (term) => !excludedTerms.has(term.englishTerm.toLowerCase())
-  );
+  const excludedByProject = await loadExcludedCoreTermsByProject();
+  const selectedTerms = selectTerms(options.terms);
   const terms = await Promise.all(
     selectedTerms.map((term) => auditTerm(term, {
+      excludedByProject,
       sampleLimit,
       statuses: normalizeStatuses(options.statuses),
       includeEvidence: Boolean(options.includeEvidence),
@@ -270,18 +269,22 @@ export function renderGlossaryImpactAuditMarkdown(result: GlossaryImpactAuditRes
   return `${lines.join('\n')}\n`;
 }
 
-// Core terms the glossary table marks as excluded are not enforced, so they are not audited either.
-async function loadExcludedCoreTerms(): Promise<Set<string>> {
+// Core terms a project's glossary marks as excluded are not enforced there, so that project's rows are not audited for them.
+async function loadExcludedCoreTermsByProject(): Promise<Map<string, Set<string>>> {
   const rows = await db
-    .select({ englishTerm: glossary.englishTerm, status: glossary.status })
+    .select({ projectId: glossary.projectId, englishTerm: glossary.englishTerm, status: glossary.status })
     .from(glossary)
-    .where(inArray(glossary.englishTerm, CORE_GLOSSARY_IMPACT_TERMS.map((term) => term.englishTerm)));
-  return getFullyExcludedTerms(rows);
+    .where(inArray(
+      sql`lower(btrim(${glossary.englishTerm}))`,
+      CORE_GLOSSARY_IMPACT_TERMS.map((term) => normalizeGlossaryTermKey(term.englishTerm))
+    ));
+  return getExcludedTermsByProject(rows);
 }
 
 async function auditTerm(
   config: GlossaryImpactTermConfig,
   options: {
+    excludedByProject: Map<string, Set<string>>;
     sampleLimit: number;
     statuses: TranslationStatus[] | null;
     includeEvidence: boolean;
@@ -290,6 +293,7 @@ async function auditTerm(
   const rows = await db
     .select({
       id: translations.id,
+      projectId: translations.projectId,
       instanceId: translations.instanceId,
       status: translations.status,
       dlcTag: translations.dlcTag,
@@ -309,9 +313,12 @@ async function auditTerm(
   const maybeTermRows = options.statuses?.length
     ? rows.filter((row) => row.englishText.toLowerCase().includes(config.englishTerm.toLowerCase()))
     : rows;
-  const sourceRows = maybeTermRows.filter((row) =>
-    config.sourceMatcher ? config.sourceMatcher(row.englishText) : termAppearsInSource(config.englishTerm, row.englishText)
-  );
+  const termKey = normalizeGlossaryTermKey(config.englishTerm);
+  const sourceRows = maybeTermRows
+    .filter((row) => !(row.projectId && options.excludedByProject.get(row.projectId)?.has(termKey)))
+    .filter((row) =>
+      config.sourceMatcher ? config.sourceMatcher(row.englishText) : termAppearsInSource(config.englishTerm, row.englishText)
+    );
 
   const variantCounts: Record<string, number> = {};
   let canonicalPresent = 0;

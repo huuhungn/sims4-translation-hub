@@ -33,6 +33,8 @@ const LOOKALIKE_PATTERN = /[\u00D0\u00F0]/g;
 // Vietnamese reduplication that is correct as written.
 const ALLOWED_REPEATS = new Set([
   'từ', 'dần', 'ngày', 'người', 'nhà', 'đâu', 'xa', 'lâu', 'thường', 'mãi', 'đời', 'rất', 'ha', 'hi', 'hì', 'hehe', 'haha',
+  'đi', 'nhanh', 'thôi', 'mau', 'vâng', 'ừ', 'nào', 'được', 'chậm', 'vui', 'xanh', 'đỏ', 'trắng', 'đen', 'nhỏ', 'to', 'cao',
+  'khác', 'vừa', 'hơi', 'nhiều', 'ít', 'mỗi', 'ai', 'gì', 'sao', 'đúng', 'phải', 'không', 'chưa', 'cứ', 'luôn',
 ]);
 
 function splitSegments(text: string): Segment[] {
@@ -83,14 +85,16 @@ function startsWithProtected(text: string): boolean {
   return segments.length > 0 && segments[0].isProtected;
 }
 
-function trailingPunctuation(text: string): string {
-  const match = text.replace(/[ \t]+$/, '').match(/(\.\.\.|[.!?:;\u2026]+)$/);
-  if (!match) return '';
-  return match[1] === '...' ? '\u2026' : match[1].slice(-1);
-}
+type EndPunctuation = { literal: string; kind: string };
 
-function sameEndPunctuation(left: string, right: string): boolean {
-  return left === right || (left === '\u2026' && right === '...') || (left === '...' && right === '\u2026');
+function trailingPunctuation(text: string): EndPunctuation {
+  const trimmed = text.replace(/[ \t]+$/, '');
+  // An HTML entity such as "&amp;" ends with ";" but is not sentence punctuation.
+  if (/&[A-Za-z0-9#]+;$/.test(trimmed)) return { literal: '', kind: '' };
+  const match = trimmed.match(/[.!?:;\u2026]+$/);
+  if (!match) return { literal: '', kind: '' };
+  const literal = match[0];
+  return { literal, kind: /\u2026|\.{2,}/.test(literal) ? 'ellipsis' : literal.slice(-1) };
 }
 
 function extractNumbers(text: string): string[] {
@@ -191,16 +195,16 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   if (!endsWithProtected(source) && !endsWithProtected(target)) {
     const sourceEnd = trailingPunctuation(source);
     const targetEnd = trailingPunctuation(target);
-    if (!sameEndPunctuation(sourceEnd, targetEnd)) {
+    if (sourceEnd.kind !== targetEnd.kind) {
       const trimmedTarget = target.replace(/[ \t]+$/, '');
       const trailing = target.slice(trimmedTarget.length);
-      const withoutEnd = trimmedTarget.replace(/(\.\.\.|[.!?:;\u2026]+)$/, '');
+      const withoutEnd = trimmedTarget.slice(0, trimmedTarget.length - targetEnd.literal.length);
       issues.push({
         code: 'end_punctuation',
-        message: sourceEnd
-          ? `Source ends with "${sourceEnd}" but the translation ${targetEnd ? `ends with "${targetEnd}"` : 'has no end punctuation'}.`
-          : `Translation ends with "${targetEnd}" but the source has no end punctuation.`,
-        fixed: `${withoutEnd}${sourceEnd}${trailing}`,
+        message: sourceEnd.literal
+          ? `Source ends with "${sourceEnd.literal}" but the translation ${targetEnd.literal ? `ends with "${targetEnd.literal}"` : 'has no end punctuation'}.`
+          : `Translation ends with "${targetEnd.literal}" but the source has no end punctuation.`,
+        fixed: `${withoutEnd}${sourceEnd.literal}${trailing}`,
       });
     }
   }

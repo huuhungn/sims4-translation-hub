@@ -46,6 +46,11 @@ assert.equal(codes('Hi {0.SimFirstName}', 'Chào {0.SimFirstName}.').includes('e
 assert.equal(fixFor('Build a house', 'xây nhà', 'first_letter_case'), 'Xây nhà');
 assert.equal(fixFor('build a house', 'Xây nhà', 'first_letter_case'), 'xây nhà');
 
+assert.equal(fixFor('Wait...', 'Chờ đã', 'end_punctuation'), 'Chờ đã...', 'keeps the source ellipsis literally');
+assert.equal(codes('Wait....', 'Chờ...').includes('end_punctuation'), false);
+assert.equal(codes('Rock &amp;', 'Nhạc rock &amp;').includes('end_punctuation'), false, 'entity is not punctuation');
+assert.equal(codes('Go go!', 'Đi đi!').includes('repeated_word'), false);
+
 // Numbers are compared without separators and ignore placeholders.
 assert.ok(codes('Pay 1,000 Simoleons', 'Trả 100 Simoleon').includes('number_mismatch'));
 assert.equal(codes('Pay 1,000 Simoleons', 'Trả 1.000 Simoleon').includes('number_mismatch'), false);

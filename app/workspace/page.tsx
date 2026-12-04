@@ -987,7 +987,7 @@ function renderReviewAuditPanel(
       ) : null}
 
       {audit.lint.length > 0 ? (
-        <div className="mt-2 border-t border-current/15 pt-2 text-amber-900" aria-label="Style checks">
+        <div role="group" className="mt-2 border-t border-current/15 pt-2 text-amber-900" aria-label="Style checks">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold">Style checks ({audit.lint.length}):</span>
             {lintFix && audit.lint.filter((issue) => issue.fixed !== undefined).length > 1 ? (
@@ -995,6 +995,7 @@ function renderReviewAuditPanel(
                 type="button"
                 disabled={lintFix.disabled}
                 onClick={() => lintFix.apply(applyTranslationLintFixes(lintFix.sourceText, lintFix.targetText))}
+                aria-label={`Fix all ${audit.lint.filter((issue) => issue.fixed !== undefined).length} style issues`}
                 className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Fix all
@@ -1010,6 +1011,7 @@ function renderReviewAuditPanel(
                     type="button"
                     disabled={lintFix.disabled}
                     onClick={() => lintFix.apply(issue.fixed ?? lintFix.targetText)}
+                    aria-label={`Fix: ${issue.message}`}
                     className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Fix

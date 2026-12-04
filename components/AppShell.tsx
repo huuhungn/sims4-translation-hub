@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col" inert={mobileNavOpen}>
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-sidebar-foreground/15 bg-sidebar px-4 text-sidebar-foreground md:hidden">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-sidebar-foreground/15 bg-sidebar px-4 text-sidebar-foreground md:hidden">
           <button
             ref={menuButtonRef}
             type="button"

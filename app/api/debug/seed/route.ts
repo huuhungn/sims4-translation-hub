@@ -115,10 +115,6 @@ async function handleSeedRequest() {
   }
 }
 
-export async function GET() {
-  return handleSeedRequest();
-}
-
 export async function POST() {
   return handleSeedRequest();
 }

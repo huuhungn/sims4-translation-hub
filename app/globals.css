@@ -238,3 +238,356 @@ body {
   background: rgb(var(--sims-sky) / 0.22);
   color: rgb(var(--foreground));
 }
+
+/*
+ * Dark theme.
+ * Opt-in via the `dark` class on <html> (see lib/theme.ts); nothing below applies to the light theme.
+ * Most screens use the semantic tokens above. The rest use hard-coded Tailwind palette classes, so the
+ * palette variables those classes read are remapped here instead of editing every component.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+
+  --background: 11 24 28;          /* #0B181C */
+  --foreground: 226 238 240;       /* #E2EEF0 */
+  --card: 18 35 41;                /* #122329 */
+  --card-foreground: 226 238 240;
+  --popover: 22 42 49;
+  --popover-foreground: 226 238 240;
+
+  --muted: 26 48 55;
+  --muted-foreground: 148 172 182;
+
+  --border: 44 72 82;
+  --input: 52 82 93;
+  --ring: 96 165 250;
+
+  --secondary: 24 52 60;
+  --secondary-foreground: 170 222 232;
+
+  --accent: 17 60 54;
+  --accent-foreground: 134 239 210;
+
+  --blue-badge-foreground: 147 197 253;
+  --emerald-badge-foreground: 110 231 183;
+  --amber-badge-foreground: 252 211 77;
+  --rose-badge-foreground: 253 164 175;
+  --slate-badge-foreground: 203 213 225;
+  --indigo-badge-foreground: 165 180 252;
+  --fuchsia-badge-foreground: 240 171 252;
+  --teal-badge-foreground: 94 234 212;
+
+  --sims-plumbob-soft: 16 60 48;
+
+  --sidebar: 8 32 38;
+
+  /*
+   * Palette remap. Pastel surfaces (-50..-100) and borders (-200..-300) become deep tints, and the dark
+   * text shades (-600..-900) become light. -400/-500 (fills, alpha tints) and slate -900/-950 (used as
+   * dark overlays and shadows) are left alone; the exceptions below restore the few places that need them.
+   */
+  --color-white: rgb(var(--card)); /* bg-white surfaces; text-white is restored below */
+
+  --color-blue-50: oklch(23.5% 0.045 262);
+  --color-blue-100: oklch(27.5% 0.060 262);
+  --color-blue-200: oklch(36% 0.075 262);
+  --color-blue-300: oklch(45% 0.090 262);
+  --color-blue-600: oklch(78% 0.125 262);
+  --color-blue-700: oklch(83% 0.105 262);
+  --color-blue-800: oklch(88% 0.075 262);
+  --color-blue-900: oklch(93% 0.040 262);
+
+  --color-amber-50: oklch(23.5% 0.038 75);
+  --color-amber-100: oklch(27.5% 0.051 75);
+  --color-amber-200: oklch(36% 0.064 75);
+  --color-amber-300: oklch(45% 0.076 75);
+  --color-amber-600: oklch(78% 0.106 75);
+  --color-amber-700: oklch(83% 0.089 75);
+  --color-amber-800: oklch(88% 0.064 75);
+  --color-amber-900: oklch(93% 0.034 75);
+
+  --color-rose-50: oklch(23.5% 0.045 17);
+  --color-rose-100: oklch(27.5% 0.060 17);
+  --color-rose-200: oklch(36% 0.075 17);
+  --color-rose-300: oklch(45% 0.090 17);
+  --color-rose-600: oklch(78% 0.125 17);
+  --color-rose-700: oklch(83% 0.105 17);
+  --color-rose-800: oklch(88% 0.075 17);
+  --color-rose-900: oklch(93% 0.040 17);
+
+  --color-emerald-50: oklch(23.5% 0.036 163);
+  --color-emerald-100: oklch(27.5% 0.048 163);
+  --color-emerald-200: oklch(36% 0.060 163);
+  --color-emerald-300: oklch(45% 0.072 163);
+  --color-emerald-600: oklch(78% 0.100 163);
+  --color-emerald-700: oklch(83% 0.084 163);
+  --color-emerald-800: oklch(88% 0.060 163);
+  --color-emerald-900: oklch(93% 0.032 163);
+
+  --color-orange-50: oklch(23.5% 0.041 48);
+  --color-orange-100: oklch(27.5% 0.054 48);
+  --color-orange-200: oklch(36% 0.068 48);
+  --color-orange-300: oklch(45% 0.081 48);
+  --color-orange-600: oklch(78% 0.113 48);
+  --color-orange-700: oklch(83% 0.095 48);
+  --color-orange-800: oklch(88% 0.068 48);
+  --color-orange-900: oklch(93% 0.036 48);
+
+  --color-sky-50: oklch(23.5% 0.036 237);
+  --color-sky-100: oklch(27.5% 0.048 237);
+  --color-sky-200: oklch(36% 0.060 237);
+  --color-sky-300: oklch(45% 0.072 237);
+  --color-sky-600: oklch(78% 0.100 237);
+  --color-sky-700: oklch(83% 0.084 237);
+  --color-sky-800: oklch(88% 0.060 237);
+  --color-sky-900: oklch(93% 0.032 237);
+
+  --color-cyan-50: oklch(23.5% 0.034 220);
+  --color-cyan-100: oklch(27.5% 0.045 220);
+  --color-cyan-200: oklch(36% 0.056 220);
+  --color-cyan-300: oklch(45% 0.068 220);
+  --color-cyan-600: oklch(78% 0.094 220);
+  --color-cyan-700: oklch(83% 0.079 220);
+  --color-cyan-800: oklch(88% 0.056 220);
+  --color-cyan-900: oklch(93% 0.030 220);
+
+  --color-indigo-50: oklch(23.5% 0.045 275);
+  --color-indigo-100: oklch(27.5% 0.060 275);
+  --color-indigo-200: oklch(36% 0.075 275);
+  --color-indigo-300: oklch(45% 0.090 275);
+  --color-indigo-600: oklch(78% 0.125 275);
+  --color-indigo-700: oklch(83% 0.105 275);
+  --color-indigo-800: oklch(88% 0.075 275);
+  --color-indigo-900: oklch(93% 0.040 275);
+
+  --color-fuchsia-50: oklch(23.5% 0.045 322);
+  --color-fuchsia-100: oklch(27.5% 0.060 322);
+  --color-fuchsia-200: oklch(36% 0.075 322);
+  --color-fuchsia-300: oklch(45% 0.090 322);
+  --color-fuchsia-600: oklch(78% 0.125 322);
+  --color-fuchsia-700: oklch(83% 0.105 322);
+  --color-fuchsia-800: oklch(88% 0.075 322);
+  --color-fuchsia-900: oklch(93% 0.040 322);
+
+  --color-purple-50: oklch(23.5% 0.045 304);
+  --color-purple-100: oklch(27.5% 0.060 304);
+  --color-purple-200: oklch(36% 0.075 304);
+  --color-purple-300: oklch(45% 0.090 304);
+  --color-purple-600: oklch(78% 0.125 304);
+  --color-purple-700: oklch(83% 0.105 304);
+  --color-purple-800: oklch(88% 0.075 304);
+  --color-purple-900: oklch(93% 0.040 304);
+
+  --color-violet-50: oklch(23.5% 0.045 293);
+  --color-violet-100: oklch(27.5% 0.060 293);
+  --color-violet-200: oklch(36% 0.075 293);
+  --color-violet-300: oklch(45% 0.090 293);
+  --color-violet-600: oklch(78% 0.125 293);
+  --color-violet-700: oklch(83% 0.105 293);
+  --color-violet-800: oklch(88% 0.075 293);
+  --color-violet-900: oklch(93% 0.040 293);
+
+  --color-slate-50: oklch(23.5% 0.012 225);
+  --color-slate-100: oklch(27.5% 0.014 225);
+  --color-slate-200: oklch(34% 0.016 225);
+  --color-slate-300: oklch(42% 0.018 225);
+  --color-slate-600: oklch(76% 0.020 225);
+  --color-slate-700: oklch(82% 0.020 225);
+  --color-slate-800: oklch(88% 0.018 225);
+}
+
+/*
+ * Surfaces that are dark in both themes get the original palette back, so white overlays and light
+ * text on them keep working: the sidebar/mobile header, and filled buttons (white label on a -600..-800 fill).
+ */
+.dark :is(.bg-sidebar, .text-white, .text-primary-foreground) {
+  --color-white: #fff;
+  --color-blue-600: oklch(54.6% 0.245 262.881);
+  --color-blue-700: oklch(48.8% 0.243 264.376);
+  --color-rose-600: oklch(58.6% 0.253 17.585);
+  --color-rose-700: oklch(51.4% 0.222 16.935);
+  --color-rose-800: oklch(45.5% 0.188 13.697);
+  --color-orange-700: oklch(55.3% 0.195 38.402);
+  --color-orange-800: oklch(47% 0.157 37.304);
+  --color-cyan-700: oklch(52% 0.105 223.128);
+  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-amber-600: oklch(66.6% 0.179 58.318);
+  --color-amber-700: oklch(55.5% 0.163 48.998);
+}
+
+.dark .bg-sidebar {
+  --color-emerald-100: oklch(95% 0.052 163.051);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+}
+
+/* Single-use text colors that sit on dark or saturated backgrounds. */
+.dark .text-rose-50 {
+  color: oklch(96.9% 0.015 12.422);
+}
+
+.dark .text-indigo-300 {
+  color: oklch(78.5% 0.115 274.713);
+}
+
+/* Dark labels on bright fills that are not remapped (bg-emerald-500) keep their color. */
+.dark :is(.text-slate-900, .text-slate-950, .text-amber-950, .text-blue-950, .text-cyan-950, .text-emerald-950, .text-rose-950):not(.bg-emerald-500) {
+  color: rgb(var(--foreground));
+}
+
+/* Knowledge Base page: hard-coded hex colors. */
+.dark .bg-\[\#F8FAFC\],
+.dark .bg-\[\#F4F7F9\],
+.dark .bg-\[\#FDFDFD\],
+.dark .bg-\[\#EEF6FB\],
+.dark .hover\:bg-\[\#F8FAFC\]:hover {
+  background-color: rgb(var(--muted));
+}
+
+.dark .bg-\[\#F0F9FF\],
+.dark .bg-\[\#EAF5FC\],
+.dark .hover\:bg-\[\#F0F9FF\]:hover {
+  background-color: oklch(26% 0.04 237);
+}
+
+.dark .bg-\[\#E2E8F0\] {
+  background-color: rgb(var(--border));
+}
+
+.dark .bg-\[\#FFFBEB\] {
+  background-color: var(--color-amber-50);
+}
+
+.dark .hover\:bg-\[\#FEF3C7\]:hover {
+  background-color: var(--color-amber-100);
+}
+
+.dark .bg-\[\#FEF2F2\] {
+  background-color: var(--color-rose-50);
+}
+
+.dark .hover\:bg-\[\#FEE2E2\]:hover {
+  background-color: var(--color-rose-100);
+}
+
+.dark .bg-\[\#ECFDF5\],
+.dark .bg-\[\#EEF9E6\],
+.dark .bg-\[\#F4FCEE\] {
+  background-color: var(--color-emerald-50);
+}
+
+.dark .bg-\[\#F5F3FF\] {
+  background-color: var(--color-violet-50);
+}
+
+.dark .hover\:bg-\[\#F5F3FF\]:hover {
+  background-color: var(--color-violet-100);
+}
+
+.dark .border-\[\#E5F0F6\],
+.dark .border-\[\#F0F6F9\],
+.dark .border-\[\#E2E8F0\] {
+  border-color: rgb(var(--border));
+}
+
+.dark .border-\[\#CBD5E1\] {
+  border-color: rgb(var(--input));
+}
+
+.dark .border-\[\#BDE0F5\],
+.dark .border-\[\#BAE6FD\] {
+  border-color: var(--color-sky-200);
+}
+
+.dark .hover\:border-\[\#BDE0F5\]:hover {
+  border-color: var(--color-sky-300);
+}
+
+.dark .border-\[\#FDE68A\] {
+  border-color: var(--color-amber-200);
+}
+
+.dark .border-\[\#FECACA\] {
+  border-color: var(--color-rose-200);
+}
+
+.dark .border-\[\#A7F3D0\],
+.dark .border-\[\#D5F0C2\],
+.dark .border-\[\#D9F2C7\] {
+  border-color: var(--color-emerald-200);
+}
+
+.dark .border-\[\#DDD6FE\] {
+  border-color: var(--color-violet-200);
+}
+
+.dark .text-\[\#0F445B\] {
+  color: rgb(var(--foreground));
+}
+
+.dark .text-\[\#648496\],
+.dark .text-\[\#4A6B7C\],
+.dark .text-\[\#64748B\],
+.dark .text-\[\#94A3B8\] {
+  color: rgb(var(--muted-foreground));
+}
+
+.dark .text-\[\#334155\],
+.dark .text-\[\#475569\] {
+  color: var(--color-slate-700);
+}
+
+.dark .text-\[\#0086CE\] {
+  color: oklch(76% 0.12 237);
+}
+
+.dark .text-\[\#0369A1\] {
+  color: var(--color-sky-700);
+}
+
+.dark .text-\[\#047857\] {
+  color: var(--color-emerald-700);
+}
+
+.dark .text-\[\#92400E\],
+.dark .text-\[\#B45309\] {
+  color: var(--color-amber-800);
+}
+
+.dark .text-\[\#B91C1C\],
+.dark .text-\[\#991B1B\] {
+  color: var(--color-rose-700);
+}
+
+.dark .text-\[\#5B21B6\],
+.dark .text-\[\#6D28D9\],
+.dark .text-\[\#7C3AED\] {
+  color: var(--color-violet-700);
+}
+
+.dark .text-\[\#4D8B21\],
+.dark .text-\[\#5DA62B\],
+.dark .text-\[\#7DCC3B\] {
+  color: oklch(80% 0.16 135);
+}
+
+/* Keep the page's hover and focus accents above the remapped base borders. */
+.dark .hover\:border-\[\#0086CE\]:hover,
+.dark .focus\:border-\[\#0086CE\]:focus {
+  border-color: #0086CE;
+}
+
+.dark .hover\:border-\[\#8B5CF6\]:hover {
+  border-color: #8B5CF6;
+}
+
+.dark .hover\:border-\[\#EF4444\]:hover {
+  border-color: #EF4444;
+}
+
+.dark .hover\:border-\[\#F59E0B\]:hover {
+  border-color: #F59E0B;
+}

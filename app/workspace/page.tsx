@@ -86,6 +86,7 @@ import {
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
+import { applyTranslationLintFixes } from '@/lib/translation-lint';
 
 
 
@@ -914,7 +915,11 @@ function formatReviewAuditItem(value: string): string {
   return value.replace(/^(tag|placeholder|token|sims_literal):/, '');
 }
 
-function renderReviewAuditPanel(audit: TranslationReviewAudit | null, title: string) {
+function renderReviewAuditPanel(
+  audit: TranslationReviewAudit | null,
+  title: string,
+  lintFix?: { sourceText: string; targetText: string; apply: (text: string) => void; disabled?: boolean }
+) {
   if (!audit) return null;
   const protectedIssueCount =
     audit.protectedSyntax.missing.length +
@@ -978,6 +983,43 @@ function renderReviewAuditPanel(audit: TranslationReviewAudit | null, title: str
             .slice(0, 4)
             .map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`)
             .join('; ')}
+        </div>
+      ) : null}
+
+      {audit.lint.length > 0 ? (
+        <div role="group" className="mt-2 border-t border-current/15 pt-2 text-amber-900" aria-label="Style checks">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold">Style checks ({audit.lint.length}):</span>
+            {lintFix && audit.lint.filter((issue) => issue.fixed !== undefined).length > 1 ? (
+              <button
+                type="button"
+                disabled={lintFix.disabled}
+                onClick={() => lintFix.apply(applyTranslationLintFixes(lintFix.sourceText, lintFix.targetText))}
+                aria-label={`Fix all ${audit.lint.filter((issue) => issue.fixed !== undefined).length} style issues`}
+                className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Fix all
+              </button>
+            ) : null}
+          </div>
+          <ul className="mt-1 space-y-1">
+            {audit.lint.map((issue) => (
+              <li key={issue.code} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1">{issue.message}</span>
+                {lintFix && issue.fixed !== undefined ? (
+                  <button
+                    type="button"
+                    disabled={lintFix.disabled}
+                    onClick={() => lintFix.apply(issue.fixed ?? lintFix.targetText)}
+                    aria-label={`Fix: ${issue.message}`}
+                    className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Fix
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
     </div>
@@ -6941,7 +6983,14 @@ function WorkspacePageContent() {
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
                     </div>
-                    {renderReviewAuditPanel(draftReviewAudit, 'Draft Audit')}
+                    {renderReviewAuditPanel(draftReviewAudit, 'Draft Audit', detail
+                      ? {
+                          sourceText: detail.sourceText ?? detail.englishText ?? '',
+                          targetText: draftText,
+                          disabled: savingSuggestion || detailMutationLocked,
+                          apply: (text) => setDraftTextWithHistory(text, { start: text.length, end: text.length }, 'replace'),
+                        }
+                      : undefined)}
                   </div>
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">

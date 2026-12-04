@@ -1,5 +1,6 @@
 import { compareProtectedSyntax } from './protected-syntax';
 import { decodeSimsText } from './textUtils';
+import { lintTranslation, type TranslationLintIssue } from './translation-lint';
 
 export type ReviewGlossaryEntry = {
   id?: number;
@@ -46,6 +47,8 @@ export type TranslationReviewAudit = {
   protectedSyntax: ProtectedSyntaxAudit;
   glossaryAudit: GlossaryAudit;
   reviewBlockers: string[];
+  /** Non-blocking style warnings; never added to reviewBlockers. */
+  lint: TranslationLintIssue[];
 };
 
 function escapeRegExp(value: string): string {
@@ -167,5 +170,6 @@ export function buildTranslationReviewAudit(input: {
     protectedSyntax,
     glossaryAudit,
     reviewBlockers,
+    lint: lintTranslation(input.sourceText, input.targetText),
   };
 }

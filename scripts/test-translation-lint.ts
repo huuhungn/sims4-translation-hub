@@ -91,6 +91,19 @@ assert.equal(
 assert.equal(fixFor('A {0.X}', 'A  {0.X}', 'double_space'), 'A {0.X}');
 assert.equal(applyTranslationLintFixes('Hello <b>world</b>!', ' xin  chào <b>thế giới</b> !'), 'Xin chào <b>thế giới</b>!');
 
+// Reviewer regressions: closing quotes and emoji at the end, version-like numbers, empty fixes.
+const SMILE = String.fromCodePoint(0x1f60a);
+assert.equal(codes('He said "Hi."', 'Anh ấy nói "Chào".').includes('end_punctuation'), false, 'period outside the quote is fine');
+assert.equal(codes('Are you sure?', `Bạn có chắc? ${SMILE}`).includes('end_punctuation'), false, 'emoji after the mark');
+assert.equal(fixFor('Are you sure?', `Bạn có chắc ${SMILE}`, 'end_punctuation'), undefined, 'no auto fix next to an emoji');
+assert.equal(fixFor('Hello.', 'Xin chào :', 'end_punctuation'), 'Xin chào.', 'drops the space before the new mark');
+assert.ok(codes('Version 1.2.3', 'Phiên bản 123').includes('number_mismatch'));
+assert.equal(codes('Options 1,2,3', 'Lựa chọn 1, 2, 3').includes('number_mismatch'), false);
+assert.equal(codes('Version 1.2.3', 'Phiên bản 1.2.3').includes('number_mismatch'), false);
+assert.ok(codes('Pay 1,234.50', 'Trả 1,234,50').includes('number_mismatch'), 'malformed grouping is not the same amount');
+assert.equal(applyTranslationLintFixes(':', ZERO_WIDTH), ZERO_WIDTH, 'invisible-only target counts as empty');
+assert.deepEqual(codes(':', ZERO_WIDTH), []);
+
 // Apply-all converges and is idempotent.
 const fixedAll = applyTranslationLintFixes('Done!', ` xong  ${ZERO_WIDTH}.`);
 assert.equal(fixedAll, 'Xong!');

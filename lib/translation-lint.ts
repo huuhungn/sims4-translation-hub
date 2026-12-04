@@ -203,6 +203,10 @@ function isMalformedVietnameseSyllable(word: string): boolean {
   // Only words that look Vietnamese: a tone mark or a Vietnamese-only letter, and nothing outside the Vietnamese alphabet.
   if (tones.length === 0 && !VI_MARKED_LETTER.test(bare)) return false;
   if (!VI_ALPHABET_ONLY.test(bare) || /[fjwz]/.test(bare)) return false;
+  // Single letters and elongated interjections ("khônggg", "ơiii") are deliberate, not typos.
+  if ([...bare].length < 2 || /(\p{L})\1\1/u.test(bare)) return false;
+  // Loanwords written as one word ("micrô", "nitơ") hold several vowel groups; only single syllables are checked.
+  if ((bare.match(/[aăâeêioôơuưy]+/g) ?? []).length > 1) return false;
   if (tones.length > 1) return true;
 
   let onset = VI_ONSETS.find((candidate) => bare.startsWith(candidate)) ?? '';

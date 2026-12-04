@@ -65,6 +65,7 @@ import { WorkspaceProgressOverlay } from '@/components/workspace/WorkspaceProgre
 import { WorkspaceScopeSelect, type WorkspaceScopeOption } from '@/components/workspace/WorkspaceScopeSelect';
 import { WorkspacePackMultiSelect, type WorkspacePackMultiSelectOption } from '@/components/workspace/WorkspacePackMultiSelect';
 import { WorkspaceQueueTracker } from '@/components/workspace/WorkspaceQueueTracker';
+import { FuzzyMatchSource } from '@/components/workspace/FuzzyMatchSource';
 import {
   useWorkspaceScope,
   type WorkspaceAiScoreFilter,
@@ -2270,6 +2271,7 @@ function WorkspacePageContent() {
   const glossarySuggestionsError = semanticContextError;
   const vectorContext = semanticContext.vectorContext;
   const translationMemory = semanticContext.translationMemory;
+  const currentSourceText = detail?.sourceText ?? detail?.englishText ?? '';
   const [activeInsightTab, setActiveInsightTab] = useState<InsightTab>('glossary');
   const [unapproving, setUnapproving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -7123,7 +7125,7 @@ function WorkspacePageContent() {
                                       )}
                                     </button>
                                   </div>
-                                  <div className="mt-1 text-sm font-medium text-foreground">{context.englishText ?? ''}</div>
+                                  <FuzzyMatchSource source={currentSourceText} candidate={context.englishText ?? ''} className="mt-1 text-sm font-medium text-foreground" />
                                   {context.vietnameseText ? (
                                     <div className="mt-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-2.5 py-2 text-sm text-blue-700">
                                       {context.vietnameseText}
@@ -7194,7 +7196,7 @@ function WorkspacePageContent() {
                                   </button>
                                 </div>
                               </div>
-                              <div className="mt-3 text-sm font-medium text-foreground">{match.englishText ?? ''}</div>
+                              <FuzzyMatchSource source={currentSourceText} candidate={match.englishText ?? ''} className="mt-3 text-sm font-medium text-foreground" />
                               <div className="mt-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-sm text-blue-700">
                                 {match.vietnameseText ?? ''}
                               </div>

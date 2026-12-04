@@ -70,9 +70,21 @@ export default async function DashboardPage() {
       </section>
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-        <AdminStatCard title="Active Projects" value={metrics.activeProjects} icon={FolderKanban} accentClassName="text-blue-600" />
-        <AdminStatCard title="Translation Progress" value={`${metrics.progressPercent}%`} icon={BarChart3} accentClassName="text-amber-600" />
-        <AdminStatCard title="Strings Translated" value={metrics.translatedStrings} icon={CheckCircle2} accentClassName="text-emerald-600" />
+        <AdminStatCard title="Active Mod Projects" value={metrics.activeProjects} hint="Game packs and archived projects excluded" icon={FolderKanban} accentClassName="text-blue-600" />
+        <AdminStatCard
+          title="Approved"
+          value={`${metrics.progressPercent}%`}
+          hint={`${metrics.approvedTranslations.toLocaleString()} of ${metrics.totalTranslations.toLocaleString()} rows`}
+          icon={BarChart3}
+          accentClassName="text-amber-600"
+        />
+        <AdminStatCard
+          title="Strings Translated"
+          value={metrics.translatedStrings}
+          hint="Has Vietnamese text, any status"
+          icon={CheckCircle2}
+          accentClassName="text-emerald-600"
+        />
         <AdminStatCard title="Vector Memories" value={metrics.totalVectorMemories} icon={Database} accentClassName="text-fuchsia-600" />
       </div>
 

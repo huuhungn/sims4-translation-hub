@@ -18,7 +18,7 @@ async function main() {
       vietnameseTerm: glossary.vietnameseTerm,
     })
     .from(glossary)
-    .where(eq(glossary.isLocked, true));
+    .where(and(eq(glossary.isLocked, true), eq(glossary.status, 'accepted')));
 
   console.log(`Found ${lockedTerms.length} locked glossary terms.`);
 

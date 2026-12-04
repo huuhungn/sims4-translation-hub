@@ -2150,6 +2150,7 @@ function WorkspacePageContent() {
       try {
         const params = new URLSearchParams({
           pageSize: '200',
+          status: 'accepted',
         });
         if (selectedProjectId) {
           params.set('projectId', selectedProjectId);

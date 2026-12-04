@@ -59,6 +59,13 @@ export function formatErrorResponse(error: unknown): {
     };
   }
 
+  if (error instanceof z.ZodError) {
+    return {
+      error: { code: 'VALIDATION_ERROR', message: 'Request validation failed.' },
+      status: 400,
+    };
+  }
+
   const message =
     process.env.NODE_ENV === 'production'
       ? 'An unexpected error occurred'

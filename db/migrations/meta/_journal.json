@@ -225,6 +225,13 @@
       "when": 1779026400000,
       "tag": "0031_game_knowledge_source_observations",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1779112800000,
+      "tag": "0032_glossary_status",
+      "breakpoints": true
     }
   ]
 }

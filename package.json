@@ -33,6 +33,7 @@
     "test:package-export": "tsx scripts/test-package-export.ts",
     "test:fuzzy-match": "tsx scripts/test-fuzzy-match.ts",
     "test:prompt-tone-style": "tsx scripts/test-prompt-tone-style.ts",
+    "test:glossary-status": "tsx scripts/test-glossary-status.ts",
     "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50",
     "audit:rag-knowledge": "tsx scripts/audit-rag-knowledge-quality.ts",
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",

@@ -5,6 +5,7 @@ import {
   listGlossaryEntries,
 } from '@/services/glossary.service';
 import { formatErrorResponse } from '@/lib/errors';
+import { glossaryStatusSchema } from '@/lib/glossary-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,7 @@ const glossaryListSchema = z.object({
   projectId: z.string().uuid().optional(),
   query: z.string().trim().optional(),
   isLocked: z.coerce.boolean().optional(),
+  status: glossaryStatusSchema.optional(),
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(200).optional(),
 });
@@ -34,6 +36,7 @@ export async function GET(request: NextRequest) {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,
       query: request.nextUrl.searchParams.get('query') || undefined,
       isLocked: request.nextUrl.searchParams.get('isLocked') || undefined,
+      status: request.nextUrl.searchParams.get('status') || undefined,
       page: request.nextUrl.searchParams.get('page') || undefined,
       pageSize: request.nextUrl.searchParams.get('pageSize') || undefined,
     });

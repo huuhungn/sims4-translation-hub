@@ -1,5 +1,5 @@
 import { hostname } from 'node:os';
-import { count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   glossary,
@@ -1872,8 +1872,8 @@ async function getSemanticMemoryHealth(): Promise<RagHealthReport['semanticMemor
 
 async function getGlossaryHealth(): Promise<RagHealthReport['glossary']> {
   const [[totalRows], [lockedRows]] = await Promise.all([
-    db.select({ total: count() }).from(glossary),
-    db.select({ total: count() }).from(glossary).where(eq(glossary.isLocked, true)),
+    db.select({ total: count() }).from(glossary).where(eq(glossary.status, 'accepted')),
+    db.select({ total: count() }).from(glossary).where(and(eq(glossary.status, 'accepted'), eq(glossary.isLocked, true))),
   ]);
 
   return {

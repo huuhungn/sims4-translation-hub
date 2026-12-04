@@ -19,6 +19,7 @@ export const glossary = pgTable(
     vietnameseTerm: text('vietnamese_term').notNull(),
     rulesContext: text('rules_context'),
     isLocked: boolean('is_locked').notNull().default(true),
+    status: text('status').$type<'accepted' | 'excluded'>().notNull().default('accepted'),
     createdBy: text('created_by').notNull().default('system'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

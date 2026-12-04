@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Languages, Menu } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
@@ -10,13 +10,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isAuthPage = pathname === '/login' || pathname?.startsWith('/login/');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // While open the drawer is modal: the page column is inert, focus moves in and returns to the menu button on close.
   useEffect(() => {
     if (!mobileNavOpen) return;
+    const close = () => setMobileNavOpen(false);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileNavOpen(false);
+      if (event.key === 'Escape') close();
+    };
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const onBreakpoint = (event: MediaQueryListEvent) => {
+      if (event.matches) close();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    desktop.addEventListener('change', onBreakpoint);
+    const focusable = document.getElementById('app-sidebar')?.querySelectorAll<HTMLElement>('a[href], button') ?? [];
+    Array.from(focusable).find((element) => element.checkVisibility())?.focus();
+    const menuButton = menuButtonRef.current;
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      desktop.removeEventListener('change', onBreakpoint);
+      menuButton?.focus();
+    };
   }, [mobileNavOpen]);
 
   if (isAuthPage) {
@@ -34,9 +50,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="fixed inset-0 z-30 bg-slate-950/45 backdrop-blur-[2px] md:hidden"
         />
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col" inert={mobileNavOpen}>
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-sidebar-foreground/15 bg-sidebar px-4 text-sidebar-foreground md:hidden">
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation"

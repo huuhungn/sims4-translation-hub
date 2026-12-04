@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { MouseEvent } from 'react';
 import {
   Database,
@@ -25,11 +25,19 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+const MOBILE_QUERY = '(max-width: 767.98px)';
+const subscribeMobile = (onChange: () => void) => {
+  const query = window.matchMedia(MOBILE_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+
 export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: boolean; onMobileClose?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const isMobile = useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
   // The mobile drawer always shows labels; the collapsed rail is a desktop preference.
   const collapsed = isCollapsed && !mobileOpen;
 
@@ -63,9 +71,11 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
     <aside
       id="app-sidebar"
       aria-label="Main navigation"
+      // Closed off-canvas drawer: keep it out of the tab order and the accessibility tree.
+      inert={isMobile && !mobileOpen}
       className={cn(
-        'fixed inset-y-0 left-0 z-40 flex h-screen w-72 shrink-0 flex-col border-r border-sidebar-foreground/15 bg-sidebar text-sidebar-foreground shadow-xl transition-[transform,width,visibility] duration-300 ease-out selection:bg-sims-sky/70 selection:text-sidebar-foreground motion-reduce:transition-none md:relative md:z-20 md:translate-x-0',
-        mobileOpen ? 'translate-x-0' : '-translate-x-full max-md:invisible',
+        'fixed inset-y-0 left-0 z-40 flex h-screen w-72 shrink-0 flex-col border-r border-sidebar-foreground/15 bg-sidebar text-sidebar-foreground shadow-xl transition-[transform,width] duration-300 ease-out selection:bg-sims-sky/70 selection:text-sidebar-foreground motion-reduce:transition-none md:relative md:z-20 md:translate-x-0',
+        mobileOpen ? 'translate-x-0' : '-translate-x-full',
         isCollapsed ? 'md:w-20' : 'md:w-64'
       )}
     >

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { exportWorkspaceStbl } from '@/services/workspace.service';
+import { exportWorkspaceStbl, preflightWorkspaceStbl } from '@/services/workspace.service';
 import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +31,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    if (request.nextUrl.searchParams.get('preflight') === '1') {
+      return NextResponse.json({ success: true, data: await preflightWorkspaceStbl(parsed.fileId) });
+    }
+
     const exported = await exportWorkspaceStbl(parsed.fileId);
 
     const body = new ArrayBuffer(exported.binary.byteLength);
@@ -41,6 +45,7 @@ export async function GET(request: NextRequest) {
         'Content-Type': 'application/octet-stream',
         'Content-Disposition': `attachment; filename="${exported.filename}"`,
         'X-Export-Record-Count': String(exported.recordCount),
+        'X-Export-Warning-Count': String(exported.preflight.warningCount),
       },
     });
   } catch (error) {

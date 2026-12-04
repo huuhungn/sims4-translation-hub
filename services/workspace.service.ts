@@ -30,6 +30,7 @@ import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/transl
 import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
+import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
@@ -229,6 +230,7 @@ export interface WorkspaceStblExportResult {
   filename: string;
   recordCount: number;
   binary: Uint8Array;
+  preflight: StblPreflightResult;
 }
 
 export type WorkspaceAssignment = ResolvedWorkspaceScope;
@@ -1088,58 +1090,84 @@ export async function syncWorkspaceFromDictionary(fileId?: string): Promise<Work
   }
 }
 
+async function loadStblExportRows(fileId: string) {
+  const [file] = await db
+    .select({
+      id: projectFiles.id,
+      slug: projectFiles.slug,
+      title: projectFiles.title,
+    })
+    .from(projectFiles)
+    .where(eq(projectFiles.id, fileId))
+    .limit(1);
+
+  if (!file) {
+    throw new NotFoundError('Workspace file', fileId);
+  }
+
+  const rows = await db
+    .select({
+      instanceId: translations.instanceId,
+      vietnameseText: translations.vietnameseText,
+      englishText: translations.englishText,
+    })
+    .from(translations)
+    .where(
+      and(
+        eq(translations.fileId, fileId),
+        eq(translations.status, 'approved'),
+        sql`(
+          (
+            ${translations.sourceId} is not null
+            and exists (
+              select 1
+              from "lot51_string_sources" lss
+              where lss."id" = ${translations.sourceId}
+                and coalesce(lss."source_lifecycle", 'active') = 'active'
+            )
+          )
+          or (
+            ${translations.sourceId} is null
+            and exists (
+              select 1
+              from "project_source_strings" pss
+              where pss."file_id" = ${translations.fileId}
+                and pss."instance_id" = ${translations.instanceId}
+                and pss."source_scope_kind" = ${translations.sourceScopeKind}
+                and pss."source_scope_key" = ${translations.sourceScopeKey}
+                and coalesce(pss."source_lifecycle", 'active') = 'active'
+            )
+          )
+        )`
+      )
+    )
+    .orderBy(asc(translations.instanceId));
+
+  return { file, rows };
+}
+
 export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStblExportResult> {
   try {
-    const [file] = await db
-      .select({
-        id: projectFiles.id,
-        slug: projectFiles.slug,
-        title: projectFiles.title,
-      })
-      .from(projectFiles)
-      .where(eq(projectFiles.id, fileId))
-      .limit(1);
+    const { file, rows } = await loadStblExportRows(fileId);
 
-    if (!file) {
-      throw new NotFoundError('Workspace file', fileId);
+    const preflight = preflightStblEntries(
+      rows.map((row) => ({
+        instanceId: row.instanceId,
+        sourceText: row.englishText,
+        targetText: row.vietnameseText,
+      }))
+    );
+
+    if (preflight.errorCount > 0) {
+      const details = preflight.issues
+        .filter((issue) => issue.severity === 'error')
+        .slice(0, 3)
+        .map((issue) => `${issue.instanceId}: ${issue.message}`)
+        .join(' ');
+      throw new ValidationError(
+        `STBL export blocked by ${preflight.errorCount} preflight error(s). ${details} Run the export with preflight=1 for the full list.`
+      );
     }
-
-    const rows = await db
-      .select({
-        instanceId: translations.instanceId,
-        vietnameseText: translations.vietnameseText,
-      })
-      .from(translations)
-      .where(
-        and(
-          eq(translations.fileId, fileId),
-          eq(translations.status, 'approved'),
-          sql`(
-            (
-              ${translations.sourceId} is not null
-              and exists (
-                select 1
-                from "lot51_string_sources" lss
-                where lss."id" = ${translations.sourceId}
-                  and coalesce(lss."source_lifecycle", 'active') = 'active'
-              )
-            )
-            or (
-              ${translations.sourceId} is null
-              and exists (
-                select 1
-                from "project_source_strings" pss
-                where pss."file_id" = ${translations.fileId}
-                  and pss."instance_id" = ${translations.instanceId}
-                  and pss."source_scope_kind" = ${translations.sourceScopeKind}
-                  and pss."source_scope_key" = ${translations.sourceScopeKey}
-                  and coalesce(pss."source_lifecycle", 'active') = 'active'
-              )
-            )
-          )`
-        )
-      )
-      .orderBy(asc(translations.instanceId));
 
     const exportableRows = rows.filter((row) => row.vietnameseText.trim().length > 0);
 
@@ -1156,6 +1184,7 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
           text: row.vietnameseText,
         }))
       ),
+      preflight,
     };
   } catch (error) {
     if (error instanceof ValidationError || error instanceof NotFoundError) {
@@ -1163,6 +1192,26 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
     }
 
     throw new DatabaseError(`Failed to export STBL for workspace file '${fileId}'`, error);
+  }
+}
+
+export async function preflightWorkspaceStbl(fileId: string): Promise<StblPreflightResult> {
+  try {
+    const { rows } = await loadStblExportRows(fileId);
+
+    return preflightStblEntries(
+      rows.map((row) => ({
+        instanceId: row.instanceId,
+        sourceText: row.englishText,
+        targetText: row.vietnameseText,
+      }))
+    );
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      throw error;
+    }
+
+    throw new DatabaseError(`Failed to run STBL preflight for workspace file '${fileId}'`, error);
   }
 }
 

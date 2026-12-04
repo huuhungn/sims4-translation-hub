@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { XMLParser, XMLBuilder } from 'fast-xml-parser';
 import { parseTabularArrayBuffer } from '@/lib/tabular-upload';
 import { decodeSimsText, encodeSimsText } from '@/lib/textUtils';
+import { preflightStblEntries } from '@/lib/stbl-preflight';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for large files
@@ -172,6 +173,10 @@ export async function POST(request: Request) {
       if (rows.length === 0) return fail('No valid rows found after parsing.');
 
       const xml = buildStblXml(rows);
+      const preflight = preflightStblEntries(
+        // Same key normalization as the XML, so decimal keys are not read as hex.
+        rows.map((row) => ({ instanceId: toHexInstanceId(row.key), targetText: row.text }))
+      );
 
       return new NextResponse(xml, {
         status: 200,
@@ -179,6 +184,8 @@ export async function POST(request: Request) {
           'Content-Type': 'application/xml; charset=utf-8',
           'Content-Disposition': `attachment; filename="${file.name.replace(/\.[^.]+$/, '')}_stbl.xml"`,
           'X-Row-Count': String(rows.length),
+          'X-Preflight-Error-Count': String(preflight.errorCount),
+          'X-Preflight-Warning-Count': String(preflight.warningCount),
         },
       });
     }

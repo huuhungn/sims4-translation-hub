@@ -24,6 +24,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 // Same breakpoint as Tailwind's md (48rem), so it tracks the user's font size like the CSS does.
 const MOBILE_QUERY = '(width < 48rem)';
@@ -160,6 +161,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
             </span>
           </div>
         </div>
+
+        <ThemeToggle collapsed={collapsed} />
 
         <button
           type="button"

@@ -54,7 +54,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgb(var(--sims-plumbob-soft)),transparent_34%),linear-gradient(135deg,#f7fffd_0%,#eef8ff_48%,#f7fbff_100%)] px-4 py-8">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgb(var(--sims-plumbob-soft)),transparent_34%),linear-gradient(135deg,#f7fffd_0%,#eef8ff_48%,#f7fbff_100%)] dark:bg-[radial-gradient(circle_at_top_left,rgb(var(--sims-plumbob-soft)),transparent_34%),linear-gradient(135deg,#0b181c_0%,#0d1f26_48%,#0b181c_100%)] px-4 py-8">
       <div className="mx-auto grid min-h-[calc(100vh-4rem)] w-full max-w-6xl items-center gap-8 lg:grid-cols-[1fr_460px]">
         <section className="hidden lg:block">
           <div className="max-w-xl">

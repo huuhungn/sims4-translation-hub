@@ -5,11 +5,9 @@ import {
   getBasicAuthUser,
   verifyAdminSessionToken,
 } from '@/lib/admin-session';
+import { getSafeNextPath } from '@/lib/safe-next-path';
 
-const PUBLIC_API_PREFIXES = [
-  '/api/debug/seed',
-  '/api/auth',
-];
+const PUBLIC_API_PREFIXES = ['/api/auth/'];
 
 const PUBLIC_PAGE_PREFIXES = ['/login'];
 
@@ -64,10 +62,6 @@ function buildLoginRedirect(request: NextRequest): NextResponse {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (pathname === '/api/debug/seed') {
-    return NextResponse.next();
-  }
-
   if (pathname.startsWith('/api')) {
     if (isPublicApiPath(pathname)) {
       return NextResponse.next();
@@ -84,8 +78,7 @@ export async function proxy(request: NextRequest) {
 
   if (isPublicPagePath(pathname)) {
     if (admin) {
-      const nextPath = request.nextUrl.searchParams.get('next');
-      return NextResponse.redirect(new URL(nextPath && nextPath.startsWith('/') ? nextPath : '/dashboard', request.nextUrl));
+      return NextResponse.redirect(new URL(getSafeNextPath(request.nextUrl.searchParams.get('next')), request.nextUrl));
     }
     return NextResponse.next();
   }

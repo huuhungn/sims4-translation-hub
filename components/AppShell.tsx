@@ -9,6 +9,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = pathname === '/login' || pathname?.startsWith('/login/');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [navPathname, setNavPathname] = useState(pathname);
+  // Any route change closes the drawer, including logout and the back gesture, not only nav clicks.
+  if (pathname !== navPathname) {
+    setNavPathname(pathname);
+    setMobileNavOpen(false);
+  }
 
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -19,14 +25,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
     };
-    const desktop = window.matchMedia('(min-width: 768px)');
+    const desktop = window.matchMedia('(min-width: 48rem)');
     const onBreakpoint = (event: MediaQueryListEvent) => {
       if (event.matches) close();
     };
     window.addEventListener('keydown', onKeyDown);
     desktop.addEventListener('change', onBreakpoint);
-    const focusable = document.getElementById('app-sidebar')?.querySelectorAll<HTMLElement>('a[href], button') ?? [];
-    Array.from(focusable).find((element) => element.checkVisibility())?.focus();
+    document.getElementById('app-sidebar')?.querySelector<HTMLElement>('a[href]')?.focus();
     const menuButton = menuButtonRef.current;
     return () => {
       window.removeEventListener('keydown', onKeyDown);

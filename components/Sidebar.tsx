@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const MOBILE_QUERY = '(max-width: 767.98px)';
+// Same breakpoint as Tailwind's md (48rem), so it tracks the user's font size like the CSS does.
+const MOBILE_QUERY = '(width < 48rem)';
 const subscribeMobile = (onChange: () => void) => {
   const query = window.matchMedia(MOBILE_QUERY);
   query.addEventListener('change', onChange);
@@ -70,7 +71,6 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
   return (
     <aside
       id="app-sidebar"
-      aria-label="Main navigation"
       // Closed off-canvas drawer: keep it out of the tab order and the accessibility tree.
       inert={isMobile && !mobileOpen}
       className={cn(
@@ -100,7 +100,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
         </div>
       </div>
 
-      <nav className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">
+      <nav aria-label="Main navigation" className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (

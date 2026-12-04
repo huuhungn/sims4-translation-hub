@@ -109,7 +109,9 @@ function trailingPunctuation(text: string): EndPunctuation {
   return { literal, kind };
 }
 
-function canonicalNumber(token: string): string {
+function canonicalNumber(signedToken: string): string {
+  const sign = /^[-\u2212]/.test(signedToken) ? '-' : '';
+  const token = signedToken.replace(/^[-\u2212]/, '');
   const separators = token.replace(/\d/g, '');
   let normalized: string;
   if (separators.includes('.') && separators.includes(',')) {
@@ -117,18 +119,18 @@ function canonicalNumber(token: string): string {
     const decimal = token.lastIndexOf('.') > token.lastIndexOf(',') ? '.' : ',';
     const grouping = decimal === '.' ? ',' : '.';
     normalized = token.split(grouping).join('').replace(decimal, '.');
-  } else if (separators.length > 1 || /^\d{1,3}[.,]\d{3}$/.test(token)) {
-    // Repeated or 3-digit groups are thousands separators ("1,000", "1.000.000").
+  } else if (separators.length > 1 || /^[1-9]\d{0,2}[.,]\d{3}$/.test(token)) {
+    // Repeated or 3-digit groups are thousands separators ("1,000", "1.000.000"); "0.125" stays a fraction.
     normalized = token.replace(/[.,]/g, '');
   } else {
     normalized = token.replace(',', '.');
   }
-  const value = Number(normalized);
+  const value = Number(`${sign}${normalized}`);
   return Number.isFinite(value) ? String(value) : `raw:${token}`;
 }
 
 function extractNumbers(text: string): string[] {
-  return [...visibleText(text).matchAll(/\d+(?:[.,]\d+)*/g)].map((match) => canonicalNumber(match[0])).sort();
+  return [...visibleText(text).matchAll(/(?:(?<![\p{L}\p{N}])[-\u2212])?\d+(?:[.,]\d+)*/gu)].map((match) => canonicalNumber(match[0])).sort();
 }
 
 function firstLetter(text: string): string | null {

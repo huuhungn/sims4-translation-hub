@@ -67,6 +67,9 @@ assert.equal(codes('Costs 1.5 points', 'Tốn 1,5 điểm').includes('number_mis
 assert.ok(codes('Pay 1,234.50', 'Trả 9.876,50').includes('number_mismatch'), 'different grouped decimals');
 assert.equal(codes('Pay 1,234.50', 'Trả 1.234,50').includes('number_mismatch'), false);
 assert.equal(codes('Pay 1,234.50', 'Trả 1234,50').includes('number_mismatch'), false);
+assert.ok(codes('Cost: 0.125', 'Giá: 125').includes('number_mismatch'), 'fractions are not thousands');
+assert.ok(codes('Temperature: -5', 'Nhiệt độ: 5').includes('number_mismatch'), 'sign matters');
+assert.equal(codes('Ages 5-6', 'Tuổi 5-6').includes('number_mismatch'), false, 'ranges are not negatives');
 
 // Repeated words, with Vietnamese reduplication allowed.
 assert.ok(codes('The house', 'Ngôi nhà của của bạn').includes('repeated_word'));

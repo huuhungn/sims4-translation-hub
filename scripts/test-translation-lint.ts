@@ -52,10 +52,18 @@ assert.equal(codes('Pay 1,000 Simoleons', 'Trả 1.000 Simoleon').includes('numb
 assert.equal(codes('Have {0.Number} items', 'Có {0.Number} món').includes('number_mismatch'), false);
 
 // Repeated words, with Vietnamese reduplication allowed.
-assert.equal(fixFor('The house', 'Ngôi nhà của của bạn', 'repeated_word'), 'Ngôi nhà của bạn');
+assert.ok(codes('The house', 'Ngôi nhà của của bạn').includes('repeated_word'));
+assert.equal(fixFor('The house', 'Ngôi nhà của của bạn', 'repeated_word'), undefined, 'repeats are never auto-removed');
+assert.equal(applyTranslationLintFixes('The water is slightly green', 'Nước xanh xanh'), 'Nước xanh xanh');
 assert.equal(codes('Every day', 'Ngày ngày').includes('repeated_word'), false);
 
 // Fixes never touch protected syntax.
+assert.equal(applyTranslationLintFixes(`<a href="/${ETH}">Home</a>`, `<a href="/${ETH}">Trang chủ</a>`), `<a href="/${ETH}">Trang chủ</a>`);
+assert.equal(
+  applyTranslationLintFixes('See https://x.example/a', `Xem https://x.example/a${ZERO_WIDTH}`),
+  `Xem https://x.example/a${ZERO_WIDTH}`,
+  'zero-width inside a protected URL is left alone'
+);
 assert.equal(fixFor('A {0.X}', 'A  {0.X}', 'double_space'), 'A {0.X}');
 assert.equal(applyTranslationLintFixes('Hello <b>world</b>!', ' xin  chào <b>thế giới</b> !'), 'Xin chào <b>thế giới</b>!');
 

@@ -26,6 +26,9 @@ type Segment = { text: string; isProtected: boolean };
 
 const INVISIBLE_PATTERN = /[\u200B-\u200D\u2060\uFEFF\u00A0]/;
 const LOOKALIKE_MAP: Record<string, string> = { '\u00D0': '\u0110', '\u00F0': '\u0111' };
+const LOOKALIKE_TEST = /[\u00D0\u00F0]/;
+const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
+const NBSP_PATTERN = /\u00A0/g;
 const LOOKALIKE_PATTERN = /[\u00D0\u00F0]/g;
 // Vietnamese reduplication that is correct as written.
 const ALLOWED_REPEATS = new Set([
@@ -49,6 +52,12 @@ function replaceOutsideProtected(text: string, pattern: RegExp, replacement: str
     .map((segment) =>
       segment.isProtected ? segment.text : segment.text.replace(pattern, replacement as (substring: string, ...args: string[]) => string)
     )
+    .join('');
+}
+
+function mapOutsideProtected(text: string, map: (segment: string) => string): string {
+  return splitSegments(text)
+    .map((segment) => (segment.isProtected ? segment.text : map(segment.text)))
     .join('');
 }
 
@@ -132,24 +141,24 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
 
   const issues: TranslationLintIssue[] = [];
 
-  const nfc = target.normalize('NFC');
-  if (nfc !== target) {
-    issues.push({ code: 'not_nfc', message: 'Text is not Unicode NFC; search and matching may miss it.', fixed: nfc });
+  const unprotectedNfc = mapOutsideProtected(target, (text) => text.normalize('NFC'));
+  if (unprotectedNfc !== target) {
+    issues.push({ code: 'not_nfc', message: 'Text is not Unicode NFC; search and matching may miss it.', fixed: unprotectedNfc });
   }
 
-  if (/[\u00D0\u00F0]/.test(target)) {
+  if (testOutsideProtected(target, LOOKALIKE_TEST)) {
     issues.push({
       code: 'lookalike_characters',
       message: 'Uses Icelandic Ð/ð instead of Vietnamese Đ/đ.',
-      fixed: target.replace(LOOKALIKE_PATTERN, (char) => LOOKALIKE_MAP[char] ?? char),
+      fixed: replaceOutsideProtected(target, LOOKALIKE_PATTERN, (char: string) => LOOKALIKE_MAP[char] ?? char),
     });
   }
 
-  if (INVISIBLE_PATTERN.test(target) && !INVISIBLE_PATTERN.test(source)) {
+  if (testOutsideProtected(target, INVISIBLE_PATTERN) && !testOutsideProtected(source, INVISIBLE_PATTERN)) {
     issues.push({
       code: 'invisible_characters',
       message: 'Contains zero-width or non-breaking space characters.',
-      fixed: target.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').replace(/\u00A0/g, ' '),
+      fixed: mapOutsideProtected(target, (text) => text.replace(ZERO_WIDTH_PATTERN, '').replace(NBSP_PATTERN, ' ')),
     });
   }
 
@@ -222,13 +231,8 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
 
   const repeated = findRepeatedWord(target);
   if (repeated && !findRepeatedWord(source)) {
-    issues.push({
-      code: 'repeated_word',
-      message: `Repeated word "${repeated}".`,
-      fixed: replaceOutsideProtected(target, REPEATED_WORD_PATTERN, (match: string, word: string) =>
-        ALLOWED_REPEATS.has(word.toLocaleLowerCase('vi-VN')) ? match : word
-      ),
-    });
+    // No automatic fix: Vietnamese reduplication ("xanh xanh") is productive and often intended.
+    issues.push({ code: 'repeated_word', message: `Repeated word "${repeated}"; check it is intended.` });
   }
 
   return issues;

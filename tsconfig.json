@@ -38,6 +38,7 @@
     "proxy.ts",
     "run-worker.ts",
     "scratch",
-    "scripts"
+    "scripts",
+    "mcp"
   ]
 }

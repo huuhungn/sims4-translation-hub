@@ -2303,6 +2303,7 @@ function WorkspacePageContent() {
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
   const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
   const [syncingWorkspaceFromDictionary, setSyncingWorkspaceFromDictionary] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<'package' | 'stbl' | null>(null);
   const [lastWorkspaceSyncSummary, setLastWorkspaceSyncSummary] = useState<{
     scopeKey: string | null;
     data: WorkspaceSyncResponse['data'];
@@ -5523,6 +5524,53 @@ function WorkspacePageContent() {
   }, [detail]);
   const sourceMissing = detail?.sourceLifecycle === 'missing' || Boolean(detail?.sourceChangeSummary?.missing);
 
+  // Vanilla rows span many pack files, so only a single selected pack maps to one exportable file.
+  const exportFileId =
+    workspaceKind === 'vanilla'
+      ? selectedPackKeys.length === 1
+        ? (fileOptions.find((option) => option.sourceScopeKey === selectedPackKeys[0])?.id ?? null)
+        : null
+      : selectedFileId;
+  const downloadWorkspaceExport = async (format: 'package' | 'stbl') => {
+    if (!exportFileId || exportingFormat) return;
+
+    setExportingFormat(format);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const response = await fetch(`/api/workspace/export?file_id=${encodeURIComponent(exportFileId)}&format=${format}`);
+
+      if (!response.ok) {
+        const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
+        throw new Error(getErrorMessageFromPayload(payload, 'Export failed.'));
+      }
+
+      const blob = await response.blob();
+      const filename =
+        /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ??
+        `translated_strings.${format}`;
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+
+      const warningCount = Number(response.headers.get('x-export-warning-count') ?? 0);
+      setSuccessMessage(
+        `Exported ${response.headers.get('x-export-record-count') ?? '0'} records to ${filename}.` +
+          (warningCount > 0 ? ` ${warningCount} preflight warning(s).` : '')
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Export failed.');
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
   return (
     <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">
       <div className="mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-3">
@@ -5608,6 +5656,40 @@ function WorkspacePageContent() {
                   />
                 </div>
               )}
+
+              {workspaceKind === 'vanilla' || selectedFileId ? (
+                <div role="group" aria-label="Export" className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Export</span>
+                  {exportFileId ? null : (
+                    <span className="text-xs text-muted-foreground">Select a single pack to export</span>
+                  )}
+                  {(
+                    [
+                      { format: 'package', label: 'Download .package', variant: actionButtonVariants.primary },
+                      { format: 'stbl', label: 'Download STBL', variant: actionButtonVariants.outline },
+                    ] as const
+                  ).map(({ format, label, variant }) => (
+                    <button
+                      key={format}
+                      type="button"
+                      disabled={!exportFileId || exportingFormat !== null}
+                      onClick={() => void downloadWorkspaceExport(format)}
+                      className={cn(
+                        compactActionButtonBase,
+                        variant,
+                        'whitespace-nowrap normal-case tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+                      )}
+                    >
+                      {exportingFormat === format ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="h-4 w-4" />
+                      )}
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
 

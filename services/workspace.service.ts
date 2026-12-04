@@ -1372,6 +1372,24 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       const decodedCursor = decodeWorkspaceSourceCursor(options.cursor);
       const cursorWhere = buildWorkspaceSourceCursorWhere(decodedCursor);
       const visibleWithCursor = cursorWhere ? and(visibleWhere, cursorWhere) : visibleWhere;
+      const pageOffset = decodedCursor ? 0 : offset;
+
+      // Without target-side filters, pick the page's source ids first, so translations and the
+      // per-row subqueries are joined for one page instead of every string in the packs.
+      const sourceOnlyFilters =
+        !options.status && !options.sourceState && !options.aiScore && !options.content && !options.search?.trim();
+      const pageSourceIds = sourceOnlyFilters
+        ? (
+            await db
+              .select({ id: lot51StringSources.id })
+              .from(lot51StringSources)
+              .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
+              .where(visibleWithCursor)
+              .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+              .limit(pageSize + 1)
+              .offset(pageOffset)
+          ).map((row) => row.id)
+        : null;
 
       const rowsQuery = db
         .select({
@@ -1415,10 +1433,10 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         .from(lot51StringSources)
         .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
         .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
-        .where(visibleWithCursor)
+        .where(pageSourceIds ? inArray(lot51StringSources.id, pageSourceIds) : visibleWithCursor)
         .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
         .limit(pageSize + 1)
-        .offset(decodedCursor ? 0 : offset);
+        .offset(pageSourceIds ? 0 : pageOffset);
 
       const [rows, scopeCountRows, filteredCountRows] = deferCounts
         ? [await rowsQuery, [], []]

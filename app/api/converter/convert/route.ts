@@ -173,7 +173,10 @@ export async function POST(request: Request) {
       if (rows.length === 0) return fail('No valid rows found after parsing.');
 
       const xml = buildStblXml(rows);
-      const preflight = preflightStblEntries(rows.map((row) => ({ instanceId: row.key, targetText: row.text })));
+      const preflight = preflightStblEntries(
+        // Same key normalization as the XML, so decimal keys are not read as hex.
+        rows.map((row) => ({ instanceId: toHexInstanceId(row.key), targetText: row.text }))
+      );
 
       return new NextResponse(xml, {
         status: 200,

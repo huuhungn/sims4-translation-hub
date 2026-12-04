@@ -142,6 +142,37 @@ export function upgradeFallbackPromptToRecommendedV41(template: string): string 
   return `${template.trimEnd()}\n\n${qualityHintsSection}`;
 }
 
+export const PROMPT_TONE_STYLES = {
+  balanced: {
+    label: 'Balanced (hoà)',
+    guidance: [
+      'Neutral and friendly: warm but not cute, polite but not ceremonial.',
+      'Address the player as "bạn". Do not use "quý khách", "quý vị", "mày", "cậu" or "tớ" unless a character in the source clearly speaks that way.',
+      'Use at most one politeness marker such as "vui lòng" in instructions; never stack "xin vui lòng".',
+      'Keep UI labels, buttons and statuses short and plain; add "!" only when the source has one.',
+      "Dialogue and flavor text may follow the character's voice; system and error messages stay neutral.",
+    ],
+  },
+} as const;
+
+export type PromptToneStyleId = keyof typeof PROMPT_TONE_STYLES;
+
+const TONE_SECTION = /\n*Tone style \([^\n]*\):\n(?:- [^\n]*(?:\n|$))*\n*/;
+
+/** Adds the tone style section to a fallback prompt, replacing any earlier tone style section. */
+export function applyPromptToneStyle(template: string, styleId: PromptToneStyleId): string {
+  const style = PROMPT_TONE_STYLES[styleId];
+  const section = `Tone style (${style.label}):\n${style.guidance.map((line) => `- ${line}`).join('\n')}`;
+  const base = (template.trim() ? template : DEFAULT_FALLBACK_PROMPT).replace(TONE_SECTION, (_match, offset: number) =>
+    offset === 0 ? '' : '\n\n'
+  );
+
+  for (const anchor of ['\n\nSource metadata:', '\n\nEnglish source:']) {
+    if (base.includes(anchor)) return base.replace(anchor, `\n\n${section}${anchor}`);
+  }
+  return `${base.trimEnd()}\n\n${section}`;
+}
+
 export function renderFallbackPromptTemplate(
   template: string,
   values: {

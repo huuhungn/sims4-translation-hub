@@ -12,7 +12,7 @@ const exportQuerySchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const parsed = exportQuerySchema.parse({
+    const query = exportQuerySchema.safeParse({
       fileId:
         request.nextUrl.searchParams.get('file_id') ??
         request.nextUrl.searchParams.get('fileId') ??
@@ -20,18 +20,21 @@ export async function GET(request: NextRequest) {
       format: request.nextUrl.searchParams.get('format') ?? undefined,
     });
 
-    if (!parsed.fileId) {
+    if (!query.success || !query.data.fileId) {
       return NextResponse.json(
         {
           success: false,
           error: {
             code: 'VALIDATION_ERROR',
-            message: 'file_id is required to export a workspace file.',
+            message: query.success
+              ? 'file_id is required to export a workspace file.'
+              : 'file_id must be a UUID and format must be stbl or package.',
           },
         },
         { status: 400 }
       );
     }
+    const parsed = { ...query.data, fileId: query.data.fileId };
 
     if (request.nextUrl.searchParams.get('preflight') === '1') {
       return NextResponse.json({ success: true, data: await preflightWorkspaceStbl(parsed.fileId) });

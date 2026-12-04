@@ -89,12 +89,16 @@ type EndPunctuation = { literal: string; kind: string };
 
 function trailingPunctuation(text: string): EndPunctuation {
   const trimmed = text.replace(/[ \t]+$/, '');
-  // An HTML entity such as "&amp;" ends with ";" but is not sentence punctuation.
-  if (/&[A-Za-z0-9#]+;$/.test(trimmed)) return { literal: '', kind: '' };
   const match = trimmed.match(/[.!?:;\u2026]+$/);
   if (!match) return { literal: '', kind: '' };
-  const literal = match[0];
-  return { literal, kind: /\u2026|\.{2,}/.test(literal) ? 'ellipsis' : literal.slice(-1) };
+  let literal = match[0];
+  // The ";" closing an HTML entity such as "&amp;" is not sentence punctuation.
+  if (literal.startsWith(';') && /&[A-Za-z0-9#]+$/.test(trimmed.slice(0, trimmed.length - literal.length))) {
+    literal = literal.slice(1);
+  }
+  // Compare "..." and the ellipsis character alike, and "!!" like "!", but keep "...?" distinct from "...!".
+  const kind = literal.replace(/\u2026/g, '...').replace(/\.{3,}/g, '...').replace(/([!?])\1+/g, '$1');
+  return { literal, kind };
 }
 
 function extractNumbers(text: string): string[] {

@@ -50,6 +50,12 @@ assert.equal(fixFor('Wait...', 'Chờ đã', 'end_punctuation'), 'Chờ đã...'
 assert.equal(codes('Wait....', 'Chờ...').includes('end_punctuation'), false);
 assert.equal(codes('Rock &amp;', 'Nhạc rock &amp;').includes('end_punctuation'), false, 'entity is not punctuation');
 assert.equal(codes('Go go!', 'Đi đi!').includes('repeated_word'), false);
+assert.equal(fixFor('Rock &amp;!', 'Nhạc rock.', 'end_punctuation'), 'Nhạc rock!', 'entity terminator is not copied');
+assert.equal(fixFor('Rock!', 'Nhạc &amp;.', 'end_punctuation'), 'Nhạc &amp;!', 'target entity is kept');
+assert.ok(codes('Really...!', 'Thật...?').includes('end_punctuation'));
+assert.ok(codes('Really...?', 'Thật...').includes('end_punctuation'));
+assert.equal(codes('Really!!', 'Thật!').includes('end_punctuation'), false);
+assert.equal(codes(`Wait${ELLIPSIS}`, 'Chờ...').includes('end_punctuation'), false);
 
 // Numbers are compared without separators and ignore placeholders.
 assert.ok(codes('Pay 1,000 Simoleons', 'Trả 100 Simoleon').includes('number_mismatch'));

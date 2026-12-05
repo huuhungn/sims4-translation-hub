@@ -23,7 +23,7 @@ const stbl = writeStbl([
   { instance_id: '0x00000001', text: 'Xin chào' },
   { instance_id: '0x00000002', text: 'Thế giới' },
 ]);
-const bytes = writeStblPackage({ stbl, instance });
+const bytes = writeStblPackage([{ stbl, instance }]);
 const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 const indexOffset = 96 + stbl.length;
 
@@ -58,6 +58,31 @@ assert.equal(view.getUint16(entry + 30, true), 1, 'committed');
 assert.deepEqual(bytes.subarray(96, 96 + stbl.length), stbl);
 
 // Deterministic output.
-assert.deepEqual(writeStblPackage({ stbl, instance }), bytes);
+assert.deepEqual(writeStblPackage([{ stbl, instance }]), bytes);
+
+// Several packs: one index entry per STBL, resources stored back to back in order.
+const stbl2 = writeStbl([{ instance_id: '0x00000003', text: 'Gia đình' }]);
+const instance2 = buildStblInstance(`${name}:second`);
+const multi = writeStblPackage([
+  { stbl, instance },
+  { stbl: stbl2, instance: instance2 },
+]);
+const multiView = new DataView(multi.buffer, multi.byteOffset, multi.byteLength);
+const multiIndex = 96 + stbl.length + stbl2.length;
+assert.equal(multi.length, multiIndex + 4 + 32 * 2);
+assert.equal(multiView.getUint32(36, true), 2, 'multi index entry count');
+assert.equal(multiView.getUint32(44, true), 4 + 64, 'multi index size');
+assert.equal(multiView.getBigUint64(64, true), BigInt(multiIndex), 'multi index offset');
+const second = multiIndex + 4 + 32;
+assert.equal(multiView.getUint32(multiIndex + 4 + 16, true), 96, 'first resource offset');
+assert.equal(multiView.getUint32(second + 8, true), Number(instance2 >> 32n), 'second instance high');
+assert.equal(multiView.getUint32(second + 12, true), Number(instance2 & 0xffffffffn), 'second instance low');
+assert.equal(multiView.getUint32(second + 16, true), 96 + stbl.length, 'second resource offset');
+assert.equal(multiView.getUint32(second + 24, true), stbl2.length, 'second mem size');
+assert.deepEqual(multi.subarray(96, 96 + stbl.length), stbl);
+assert.deepEqual(multi.subarray(96 + stbl.length, multiIndex), stbl2);
+
+assert.throws(() => writeStblPackage([]), /at least one/);
+assert.throws(() => writeStblPackage([{ stbl, instance }, { stbl: stbl2, instance }]), /Duplicate/);
 
 console.log('package export tests passed');

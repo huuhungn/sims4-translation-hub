@@ -236,6 +236,28 @@ export interface WorkspaceStblExportResult {
   preflight: StblPreflightResult;
 }
 
+export interface WorkspacePackPreflight extends StblPreflightResult {
+  fileId: string;
+  fileSlug: string;
+  title: string;
+  exportableCount: number;
+}
+
+export interface WorkspaceMultiPackPreflight {
+  packs: WorkspacePackPreflight[];
+  errorCount: number;
+  warningCount: number;
+}
+
+export interface WorkspacePackageBundleResult {
+  filename: string;
+  recordCount: number;
+  packCount: number;
+  skippedPacks: string[];
+  warningCount: number;
+  binary: Uint8Array;
+}
+
 export type WorkspaceAssignment = ResolvedWorkspaceScope;
 export const WORKSPACE_TARGET_LOCALE = 'Vietnamese';
 
@@ -1150,17 +1172,27 @@ async function loadStblExportRows(fileId: string) {
   return { file, rows };
 }
 
+async function buildStblExport(fileId: string) {
+  const { file, rows } = await loadStblExportRows(fileId);
+  const preflight = preflightStblEntries(
+    rows.map((row) => ({
+      instanceId: row.instanceId,
+      sourceText: row.englishText,
+      targetText: row.vietnameseText,
+    }))
+  );
+  const exportableRows = rows.filter((row) => row.vietnameseText.trim().length > 0);
+
+  return { file, preflight, exportableRows };
+}
+
+function buildPackageInstance(projectId: string, fileSlug: string): bigint {
+  return buildStblInstance(`sims4-translation-hub:${projectId}:${fileSlug}`);
+}
+
 export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStblExportResult> {
   try {
-    const { file, rows } = await loadStblExportRows(fileId);
-
-    const preflight = preflightStblEntries(
-      rows.map((row) => ({
-        instanceId: row.instanceId,
-        sourceText: row.englishText,
-        targetText: row.vietnameseText,
-      }))
-    );
+    const { file, preflight, exportableRows } = await buildStblExport(fileId);
 
     if (preflight.errorCount > 0) {
       const details = preflight.issues
@@ -1172,8 +1204,6 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
         `STBL export blocked by ${preflight.errorCount} preflight error(s). ${details} Run the export with preflight=1 for the full list.`
       );
     }
-
-    const exportableRows = rows.filter((row) => row.vietnameseText.trim().length > 0);
 
     if (exportableRows.length === 0) {
       throw new ValidationError('No approved translations are available to export for this workspace file.');
@@ -1207,24 +1237,82 @@ export async function exportWorkspacePackage(fileId: string): Promise<WorkspaceS
   return {
     ...exported,
     filename: exported.filename.replace(/\.stbl$/, '.package'),
-    binary: writeStblPackage({
-      stbl: exported.binary,
-      instance: buildStblInstance(`sims4-translation-hub:${exported.projectId}:${exported.fileSlug}`),
-    }),
+    binary: writeStblPackage([
+      { stbl: exported.binary, instance: buildPackageInstance(exported.projectId, exported.fileSlug) },
+    ]),
   };
+}
+
+/** Combined preflight report for several pack files, one entry per pack in the given order. */
+export async function preflightWorkspacePacks(fileIds: string[]): Promise<WorkspaceMultiPackPreflight> {
+  try {
+    const packs: WorkspacePackPreflight[] = [];
+    // Sequential on purpose: each pack runs its own export query against a large table.
+    for (const fileId of fileIds) {
+      const { file, preflight, exportableRows } = await buildStblExport(fileId);
+      packs.push({ ...preflight, fileId, fileSlug: file.slug, title: file.title, exportableCount: exportableRows.length });
+    }
+
+    return {
+      packs,
+      errorCount: packs.reduce((sum, pack) => sum + pack.errorCount, 0),
+      warningCount: packs.reduce((sum, pack) => sum + pack.warningCount, 0),
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      throw error;
+    }
+
+    throw new DatabaseError('Failed to run STBL preflight for the selected packs', error);
+  }
+}
+
+/** One .package holding one STBL resource per pack, so a single file installs every selected pack. */
+export async function exportWorkspacePackageBundle(fileIds: string[]): Promise<WorkspacePackageBundleResult> {
+  try {
+    const packs = [];
+    for (const fileId of fileIds) {
+      packs.push(await buildStblExport(fileId));
+    }
+
+    const blocked = packs.filter((pack) => pack.preflight.errorCount > 0);
+    if (blocked.length > 0) {
+      const names = blocked.map((pack) => `${pack.file.slug} (${pack.preflight.errorCount})`).join(', ');
+      throw new ValidationError(
+        `Package export blocked by preflight errors in ${blocked.length} pack(s): ${names}. Run the export with preflight=1 for the full report.`
+      );
+    }
+
+    const exportable = packs.filter((pack) => pack.exportableRows.length > 0);
+    if (exportable.length === 0) {
+      throw new ValidationError('No approved translations are available to export for the selected packs.');
+    }
+
+    return {
+      filename: `sims4_translation_hub_${exportable.length}_packs.package`,
+      recordCount: exportable.reduce((sum, pack) => sum + pack.exportableRows.length, 0),
+      packCount: exportable.length,
+      skippedPacks: packs.filter((pack) => pack.exportableRows.length === 0).map((pack) => pack.file.slug),
+      warningCount: packs.reduce((sum, pack) => sum + pack.preflight.warningCount, 0),
+      binary: writeStblPackage(
+        exportable.map((pack) => ({
+          stbl: writeStbl(pack.exportableRows.map((row) => ({ instance_id: row.instanceId, text: row.vietnameseText }))),
+          instance: buildPackageInstance(pack.file.projectId, pack.file.slug),
+        }))
+      ),
+    };
+  } catch (error) {
+    if (error instanceof ValidationError || error instanceof NotFoundError) {
+      throw error;
+    }
+
+    throw new DatabaseError('Failed to export a package for the selected packs', error);
+  }
 }
 
 export async function preflightWorkspaceStbl(fileId: string): Promise<StblPreflightResult> {
   try {
-    const { rows } = await loadStblExportRows(fileId);
-
-    return preflightStblEntries(
-      rows.map((row) => ({
-        instanceId: row.instanceId,
-        sourceText: row.englishText,
-        targetText: row.vietnameseText,
-      }))
-    );
+    return (await buildStblExport(fileId)).preflight;
   } catch (error) {
     if (error instanceof NotFoundError) {
       throw error;

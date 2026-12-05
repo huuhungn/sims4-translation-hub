@@ -33,18 +33,37 @@ export function buildStblInstance(stableName: string, localeCode: number = ENGLI
   return (BigInt(localeCode) << SHIFT_56) | (fnv1a64(stableName) & LOW_56_BITS_MASK);
 }
 
-export function writeStblPackage({ stbl, instance }: { stbl: Uint8Array; instance: bigint }): Uint8Array {
-  if (instance < BigInt(0) || instance > UINT64_MASK) {
-    throw new Error('Resource instance must fit in 64 bits.');
+export interface StblPackageResource {
+  stbl: Uint8Array;
+  instance: bigint;
+}
+
+/** Writes an uncompressed DBPF 2.1 package holding one STBL resource per entry, in the given order. */
+export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>): Uint8Array {
+  if (resources.length === 0) {
+    throw new Error('A package needs at least one STBL resource.');
   }
 
-  const indexOffset = DBPF_HEADER_SIZE + stbl.length;
-  const indexSize = INDEX_FLAGS_SIZE + INDEX_ENTRY_SIZE;
+  const seenInstances = new Set<bigint>();
+  let dataSize = 0;
+  for (const { stbl, instance } of resources) {
+    if (instance < BigInt(0) || instance > UINT64_MASK) {
+      throw new Error('Resource instance must fit in 64 bits.');
+    }
+    if (seenInstances.has(instance)) {
+      throw new Error(`Duplicate STBL resource instance 0x${instance.toString(16)}.`);
+    }
+    seenInstances.add(instance);
+    dataSize += stbl.length;
+  }
+
+  const indexOffset = DBPF_HEADER_SIZE + dataSize;
+  const indexSize = INDEX_FLAGS_SIZE + INDEX_ENTRY_SIZE * resources.length;
   const totalSize = indexOffset + indexSize;
 
-  // DBPF stores sizes in 31 bits (bit 31 of the size field flags the extended compression type).
-  if (stbl.length >= 0x80000000) {
-    throw new Error('STBL resource is too large for a DBPF package.');
+  // Resource offsets are 32-bit and sizes 31-bit (bit 31 of the size field flags the extended compression type).
+  if (indexOffset > 0xffffffff) {
+    throw new Error('STBL resources are too large for a DBPF package.');
   }
 
   const output = new Uint8Array(totalSize);
@@ -54,26 +73,33 @@ export function writeStblPackage({ stbl, instance }: { stbl: Uint8Array; instanc
   output.set(new TextEncoder().encode('DBPF'), 0);
   view.setUint32(4, 2, true); // major version
   view.setUint32(8, 1, true); // minor version
-  view.setUint32(36, 1, true); // index entry count
+  view.setUint32(36, resources.length, true); // index entry count
   view.setUint32(44, indexSize, true); // index size
   view.setUint32(60, 3, true); // index minor version
   view.setBigUint64(64, BigInt(indexOffset), true); // index offset
 
-  output.set(stbl, DBPF_HEADER_SIZE);
+  // Index: flags = 0 (no constant key parts), then one entry per resource.
+  view.setUint32(indexOffset, 0, true); // flags
+  let resourceOffset = DBPF_HEADER_SIZE;
+  let entry = indexOffset + INDEX_FLAGS_SIZE;
+  for (const { stbl, instance } of resources) {
+    if (stbl.length >= 0x80000000) {
+      throw new Error('STBL resource is too large for a DBPF package.');
+    }
 
-  // Index: flags = 0 (no constant key parts), then one entry.
-  let offset = indexOffset;
-  view.setUint32(offset, 0, true); // flags
-  offset += INDEX_FLAGS_SIZE;
-  view.setUint32(offset, STBL_RESOURCE_TYPE, true);
-  view.setUint32(offset + 4, STBL_RESOURCE_GROUP, true);
-  view.setUint32(offset + 8, Number(instance >> SHIFT_32), true); // instance high
-  view.setUint32(offset + 12, Number(instance & UINT32_MASK), true); // instance low
-  view.setUint32(offset + 16, DBPF_HEADER_SIZE, true); // resource offset
-  view.setUint32(offset + 20, (stbl.length | 0x80000000) >>> 0, true); // file size, bit 31 set
-  view.setUint32(offset + 24, stbl.length, true); // mem size
-  view.setUint16(offset + 28, 0x0000, true); // compression type: uncompressed
-  view.setUint16(offset + 30, 1, true); // committed
+    output.set(stbl, resourceOffset);
+    view.setUint32(entry, STBL_RESOURCE_TYPE, true);
+    view.setUint32(entry + 4, STBL_RESOURCE_GROUP, true);
+    view.setUint32(entry + 8, Number(instance >> SHIFT_32), true); // instance high
+    view.setUint32(entry + 12, Number(instance & UINT32_MASK), true); // instance low
+    view.setUint32(entry + 16, resourceOffset, true); // resource offset
+    view.setUint32(entry + 20, (stbl.length | 0x80000000) >>> 0, true); // file size, bit 31 set
+    view.setUint32(entry + 24, stbl.length, true); // mem size
+    view.setUint16(entry + 28, 0x0000, true); // compression type: uncompressed
+    view.setUint16(entry + 30, 1, true); // committed
+    resourceOffset += stbl.length;
+    entry += INDEX_ENTRY_SIZE;
+  }
 
   return output;
 }

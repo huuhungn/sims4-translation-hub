@@ -57,7 +57,7 @@ export function preflightStblEntries(entries: StblPreflightEntry[]): StblPreflig
   const encoder = new TextEncoder();
   written.forEach(({ entry, key }, index) => {
     if (lastIndexByKey.get(key) !== index) {
-      add(entry.instanceId, 'duplicate_key', 'warning', 'Duplicate key; a later entry overwrites this one.');
+      add(entry.instanceId, 'duplicate_key', 'error', 'Duplicate key; another approved row has the same key, so only one can be exported.');
       return;
     }
 

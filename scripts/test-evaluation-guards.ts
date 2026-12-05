@@ -898,6 +898,18 @@ async function main() {
   assert.equal(compareProtectedSyntax('{M0.<b>Happy</b>}{F0.<b>Happy</b>} day', 'Ngày vui').matches, false);
   assert.equal(compareProtectedSyntax('{M0.he}{F0.she}\\n{M0.his}{F0.her}', '\\n{M0.của cậu ấy}{F0.của cô ấy}').matches, true);
   assert.equal(compareProtectedSyntax('{M0.he} {F0.she}', 'Bạn ấy').matches, false);
+  // A dropped pair plus a lost line break is not repaired, because the break could land on the wrong branch.
+  for (const [source, candidate] of [
+    ['Hi {M0.he}{F0.she}\\n{M0.his}{F0.her} dog', 'Chào {M0.chó cậu}{F0.chó cô}'],
+    ['{M0.he}{F0.she}\\n{M0.his}{F0.her}', '{M0.của cậu ấy}{F0.của cô ấy}'],
+  ]) {
+    const repaired = repairGeneratedProtectedSyntax(source, candidate).text;
+    assert.equal(repaired, candidate);
+    assert.equal(compareProtectedSyntax(source, repaired).matches, false);
+  }
+  assert.equal(compareProtectedSyntax('{M0.he}{F0.she} met {M0.his}{F0.her} friend', '{M0.Cậu ấy}{F0.Cô ấy} gặp bạn').matches, true);
+  // An omitted pair before later branches with the same keys must not steal them.
+  assert.equal(compareProtectedSyntax('{M0.his}{F0.her} friend: {M0.He} / {F0.She}', 'Bạn: {M0.Anh ấy} / {F0.Cô ấy}').matches, true);
   assert.equal(compareProtectedSyntax('{0.SimFirstName} won', '{0.TênSim} thắng').matches, false);
   assert.equal(
     repairGeneratedProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}{F0.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').text,

@@ -160,6 +160,8 @@ function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: s
   const sourceDecoded = decodeSimsText(sourceText);
   const sourceItems = extractProtectedSyntax(sourceText);
   const candidateItems = extractProtectedSyntax(candidateText);
+  // With an omitted gender pair the occurrence-based anchors are ambiguous, so do not guess where breaks go.
+  if (candidateItems.length !== sourceItems.length) return candidateText;
   const insertions: Array<{ index: number; text: string }> = [];
 
   for (const group of sourceGroups) {
@@ -276,27 +278,26 @@ function isDroppableGenderPair(items: ProtectedSyntaxItem[], index: number): boo
 }
 
 // Vietnamese often leaves out a repeated possessive, and the game shows nothing for a pair that is absent, so a whole
-// gender pair may be omitted. Returns the source keys without the omitted pairs, or null when the candidate differs in
-// any other way (a lone M or F branch, reordering, other syntax).
-function sourceKeysWithOmittedPairs(sourceItems: ProtectedSyntaxItem[], candidateKeys: string[]): string[] | null {
-  const kept: string[] = [];
-  let next = 0;
-  for (let index = 0; index < sourceItems.length; index += 1) {
+// gender pair may be omitted. True when the candidate equals the source keys with some such pairs left out, and differs
+// in no other way (a lone M or F branch, reordering, other syntax). Tries both keeping and omitting each pair.
+function matchesWithOmittedPairs(sourceItems: ProtectedSyntaxItem[], candidateKeys: string[]): boolean {
+  const memo = new Map<number, boolean>();
+  const walk = (index: number, next: number): boolean => {
+    if (index >= sourceItems.length) return next === candidateKeys.length;
+    const id = index * (candidateKeys.length + 1) + next;
+    const cached = memo.get(id);
+    if (cached !== undefined) return cached;
     const key = syntaxKey(sourceItems[index]);
-    if (isDroppableGenderPair(sourceItems, index)) {
-      const pairKey = syntaxKey(sourceItems[index + 1]);
-      if (candidateKeys[next] === key && candidateKeys[next + 1] === pairKey) {
-        kept.push(key, pairKey);
-        next += 2;
-      }
-      index += 1;
-      continue;
-    }
-    if (candidateKeys[next] !== key) return null;
-    kept.push(key);
-    next += 1;
-  }
-  return next === candidateKeys.length ? kept : null;
+    const result = isDroppableGenderPair(sourceItems, index)
+      ? walk(index + 2, next) ||
+        (candidateKeys[next] === key &&
+          candidateKeys[next + 1] === syntaxKey(sourceItems[index + 1]) &&
+          walk(index + 2, next + 2))
+      : candidateKeys[next] === key && walk(index + 1, next + 1);
+    memo.set(id, result);
+    return result;
+  };
+  return walk(0, 0);
 }
 
 export function compareProtectedSyntax(sourceText: string, candidateText: string): ProtectedSyntaxComparison {
@@ -305,7 +306,7 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
   const candidateKeys = candidateItems.map(syntaxKey);
-  const sourceKeys = sourceKeysWithOmittedPairs(sourceItems, candidateKeys) ?? sourceItems.map(syntaxKey);
+  const sourceKeys = matchesWithOmittedPairs(sourceItems, candidateKeys) ? candidateKeys : sourceItems.map(syntaxKey);
   const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
   const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
   const sourceLineBreaks = sourceLineBreakSequence.length;

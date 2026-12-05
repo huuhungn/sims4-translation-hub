@@ -24,6 +24,7 @@ export interface GlossaryWriteInput {
   status?: GlossaryStatus;
   excludedReason?: string | null;
   acceptVariants?: string[];
+  sourceVariants?: string[];
   excludePattern?: string | null;
   caseSensitive?: boolean;
   ambiguous?: boolean;
@@ -47,6 +48,7 @@ type RecommendedSimsGlossarySeedEntry = {
   vietnameseTerm: string;
   rulesContext: string;
   isLocked?: boolean;
+  sourceVariants?: string[];
   excludePattern?: string;
 };
 
@@ -161,6 +163,7 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     englishTerm: 'Lot',
     vietnameseTerm: 'Lô Đất',
     rulesContext: 'Build/world parcel term. Use only when the source refers to a playable place/parcel, not the idiom "a lot".',
+    sourceVariants: ['Lots'],
     excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
   },
   {
@@ -488,6 +491,7 @@ export async function createGlossaryEntry(
         rulesContext: input.rulesContext?.trim() || null,
         isLocked: input.isLocked ?? true,
         acceptVariants: input.acceptVariants ?? [],
+        sourceVariants: input.sourceVariants ?? [],
         excludePattern: input.excludePattern?.trim() || null,
         caseSensitive: input.caseSensitive ?? false,
         ambiguous: input.ambiguous ?? false,
@@ -659,6 +663,7 @@ export async function seedRecommendedSimsGlossary(
                 vietnameseTerm: entry.vietnameseTerm,
                 rulesContext: entry.rulesContext,
                 isLocked: entry.isLocked ?? true,
+                sourceVariants: entry.sourceVariants ?? [],
                 excludePattern: entry.excludePattern ?? null,
                 createdBy,
               }))
@@ -730,6 +735,7 @@ export async function updateGlossaryEntry(
         rulesContext: input.rulesContext === undefined ? existing.rulesContext : input.rulesContext?.trim() || null,
         isLocked: input.isLocked === undefined ? existing.isLocked : input.isLocked,
         acceptVariants: input.acceptVariants ?? existing.acceptVariants,
+        sourceVariants: input.sourceVariants ?? existing.sourceVariants,
         excludePattern: input.excludePattern === undefined ? existing.excludePattern : input.excludePattern?.trim() || null,
         caseSensitive: input.caseSensitive ?? existing.caseSensitive,
         ambiguous: input.ambiguous ?? existing.ambiguous,
@@ -775,6 +781,7 @@ export async function getGlossaryMatchesForText(
         rulesContext: glossary.rulesContext,
         isLocked: glossary.isLocked,
         acceptVariants: glossary.acceptVariants,
+        sourceVariants: glossary.sourceVariants,
         excludePattern: glossary.excludePattern,
         caseSensitive: glossary.caseSensitive,
         ambiguous: glossary.ambiguous,
@@ -784,7 +791,8 @@ export async function getGlossaryMatchesForText(
         and(
           eq(glossary.projectId, projectId),
           eq(glossary.status, 'accepted'),
-          includeReference ? undefined : eq(glossary.isLocked, true)
+          // Ambiguous terms are reference hints only, never authoritative locked terms for prompts.
+          includeReference ? undefined : and(eq(glossary.isLocked, true), eq(glossary.ambiguous, false))
         )
       );
 

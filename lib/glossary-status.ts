@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidExcludePattern } from './glossary-matching';
+import { isValidExcludePhrases } from './glossary-matching';
 
 export const GLOSSARY_STATUSES = ['accepted', 'excluded'] as const;
 export type GlossaryStatus = (typeof GLOSSARY_STATUSES)[number];
@@ -9,11 +9,12 @@ export const glossaryStatusSchema = z.enum(GLOSSARY_STATUSES);
 /** Matching-rule fields shared by the glossary create and update request bodies. */
 export const glossaryMatchingFieldsSchema = {
   acceptVariants: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  sourceVariants: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   excludePattern: z
     .string()
     .trim()
     .max(200)
-    .refine(isValidExcludePattern, 'excludePattern must be a valid regular expression')
+    .refine(isValidExcludePhrases, 'excludePattern must be up to 20 phrases (max 60 characters each) separated by |')
     .nullable()
     .optional(),
   caseSensitive: z.boolean().optional(),

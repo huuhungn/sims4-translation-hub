@@ -2104,6 +2104,7 @@ async function main() {
         rulesContext: 'Build/world parcel term.',
         isLocked: true,
         excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+        sourceVariants: ['Lots'],
       },
     ],
   });
@@ -2120,6 +2121,7 @@ async function main() {
         rulesContext: 'Build/world parcel term.',
         isLocked: true,
         excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+        sourceVariants: ['Lots'],
       },
     ],
   });
@@ -2135,6 +2137,7 @@ async function main() {
         rulesContext: 'Build/world parcel term.',
         isLocked: true,
         excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+        sourceVariants: ['Lots'],
       },
     ],
   });

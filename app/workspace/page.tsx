@@ -2209,6 +2209,7 @@ function WorkspacePageContent() {
           rulesContext: entry.rulesContext ?? null,
           isLocked: entry.isLocked !== false,
           acceptVariants: entry.acceptVariants,
+          sourceVariants: entry.sourceVariants,
           excludePattern: entry.excludePattern,
           caseSensitive: entry.caseSensitive,
           ambiguous: entry.ambiguous,

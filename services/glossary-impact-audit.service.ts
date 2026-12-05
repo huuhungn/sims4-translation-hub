@@ -11,7 +11,8 @@ export type GlossaryImpactSeverity = 'ok' | 'needs_review' | 'approved_review';
 export type GlossaryImpactTermConfig = {
   englishTerm: string;
   canonicalVietnamese: string;
-  /** Default source exclusion, used where the project's glossary has no accepted row for the term. */
+  /** Default source rules, used where the project's glossary has no accepted row for the term. */
+  sourceVariants?: string[];
   excludePattern?: string;
   variantPatterns: Array<{
     label: string;
@@ -137,6 +138,7 @@ export const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
   {
     englishTerm: 'Lot',
     canonicalVietnamese: 'Lô Đất',
+    sourceVariants: ['Lots'],
     excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
     variantPatterns: [
       { label: 'unchanged Lot', pattern: /\bLot\b/iu },
@@ -264,6 +266,7 @@ async function loadCoreGlossaryByProject(): Promise<{
       englishTerm: glossary.englishTerm,
       status: glossary.status,
       acceptVariants: glossary.acceptVariants,
+      sourceVariants: glossary.sourceVariants,
       excludePattern: glossary.excludePattern,
       caseSensitive: glossary.caseSensitive,
       ambiguous: glossary.ambiguous,
@@ -315,7 +318,7 @@ async function auditTerm(
     : rows;
   const termKey = normalizeGlossaryTermKey(config.englishTerm);
   const ruleFor = (projectId: string | null): GlossaryMatchRule =>
-    (projectId && options.rulesByProjectTerm.get(`${projectId}::${termKey}`)) || { excludePattern: config.excludePattern };
+    (projectId && options.rulesByProjectTerm.get(`${projectId}::${termKey}`)) || { sourceVariants: config.sourceVariants, excludePattern: config.excludePattern };
   const sourceRows = maybeTermRows
     .filter((row) => !(row.projectId && options.excludedByProject.get(row.projectId)?.has(termKey)))
     .filter((row) => sourceHasTerm(config.englishTerm, row.englishText, ruleFor(row.projectId)));

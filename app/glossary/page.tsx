@@ -24,6 +24,7 @@ type GlossaryEntry = {
   status: 'accepted' | 'excluded';
   excludedReason: string | null;
   acceptVariants: string[];
+  sourceVariants: string[];
   excludePattern: string | null;
   caseSensitive: boolean;
   ambiguous: boolean;
@@ -53,6 +54,7 @@ type FormState = {
   rulesContext: string;
   isLocked: boolean;
   acceptVariants: string;
+  sourceVariants: string;
   excludePattern: string;
   caseSensitive: boolean;
   ambiguous: boolean;
@@ -64,6 +66,7 @@ const INITIAL_FORM: FormState = {
   rulesContext: '',
   isLocked: true,
   acceptVariants: '',
+  sourceVariants: '',
   excludePattern: '',
   caseSensitive: false,
   ambiguous: false,
@@ -145,6 +148,7 @@ export default function GlossaryPage() {
       rulesContext: entry.rulesContext || '',
       isLocked: entry.isLocked,
       acceptVariants: entry.acceptVariants.join(', '),
+      sourceVariants: entry.sourceVariants.join(', '),
       excludePattern: entry.excludePattern ?? '',
       caseSensitive: entry.caseSensitive,
       ambiguous: entry.ambiguous,
@@ -169,6 +173,7 @@ export default function GlossaryPage() {
         body: JSON.stringify({
           ...form,
           acceptVariants: form.acceptVariants.split(',').map((variant) => variant.trim()).filter(Boolean),
+          sourceVariants: form.sourceVariants.split(',').map((variant) => variant.trim()).filter(Boolean),
           excludePattern: form.excludePattern.trim() || null,
         }),
       });
@@ -547,14 +552,23 @@ export default function GlossaryPage() {
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Exclude Pattern (regex on source)</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Source Variants (comma-separated)</span>
                     <input
-                      value={form.excludePattern}
-                      onChange={(event) => setForm((current) => ({ ...current, excludePattern: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
+                      value={form.sourceVariants}
+                      onChange={(event) => setForm((current) => ({ ...current, sourceVariants: event.target.value }))}
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                     />
                   </label>
                 </div>
+                <label className="space-y-2 block">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Exclude phrases (separate with |)</span>
+                  <input
+                    value={form.excludePattern}
+                    placeholder="a lot|lots of"
+                    onChange={(event) => setForm((current) => ({ ...current, excludePattern: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                  />
+                </label>
                 <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
                   <input
                     type="checkbox"

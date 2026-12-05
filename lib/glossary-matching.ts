@@ -6,7 +6,12 @@
 export type GlossaryMatchRule = {
   /** Extra target spellings that count as the term being present. */
   acceptVariants?: readonly string[] | null;
-  /** Case-insensitive regex; its matches in the source are ignored before looking for the English term. */
+  /** Extra English spellings that count as the term in the source (e.g. a plural). */
+  sourceVariants?: readonly string[] | null;
+  /**
+   * `|`-separated literal phrases (case-insensitive). Their occurrences in the source are ignored before
+   * looking for the English term. Never compiled as user regex syntax.
+   */
   excludePattern?: string | null;
   caseSensitive?: boolean | null;
   /** Reference hint only: never counted as missing. */
@@ -14,33 +19,40 @@ export type GlossaryMatchRule = {
 };
 
 /** Source usages of "Lot" that are the English idiom ("a lot", "lots of"), not the Sims parcel term. */
-export const SIMS_LOT_EXCLUDE_PATTERN = String.raw`\ba\s+lots?\b|\blots?\s+of\b`;
+export const SIMS_LOT_EXCLUDE_PATTERN = 'a lot|a lots|lot of|lots of';
+
+const MAX_EXCLUDE_LENGTH = 200;
+const MAX_EXCLUDE_PHRASES = 20;
+const MAX_EXCLUDE_PHRASE_LENGTH = 60;
+const BEFORE_WORD = String.raw`(?<![\p{L}\p{N}_])`;
+const AFTER_WORD = String.raw`(?![\p{L}\p{N}_])`;
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Nested quantifiers like (a+)+ and backreferences are the usual catastrophic-backtracking shapes.
-const UNSAFE_PATTERN = /\([^()]*[+*][^()]*\)\s*[+*{]|\\[1-9]|\\k</;
+function splitPhrases(value: string): string[] {
+  return value.split('|').map((phrase) => phrase.trim());
+}
 
-export function isValidExcludePattern(pattern: string): boolean {
-  if (UNSAFE_PATTERN.test(pattern)) return false;
-  try {
-    new RegExp(pattern, 'i');
-    return true;
-  } catch {
-    return false;
-  }
+export function isValidExcludePhrases(value: string): boolean {
+  if (value.length > MAX_EXCLUDE_LENGTH) return false;
+  if (!value.trim()) return true;
+  const phrases = splitPhrases(value);
+  return (
+    phrases.length <= MAX_EXCLUDE_PHRASES &&
+    phrases.every((phrase) => phrase.length > 0 && phrase.length <= MAX_EXCLUDE_PHRASE_LENGTH)
+  );
 }
 
 // Blank with spaces (not delete) so the surrounding word boundaries stay intact.
-function blankExcluded(text: string, pattern: string | null | undefined): string {
-  if (!pattern) return text;
-  try {
-    return text.replace(new RegExp(pattern, 'gi'), (match) => ' '.repeat(match.length));
-  } catch {
-    return text;
-  }
+function blankExcluded(text: string, phrases: string | null | undefined): string {
+  const alternatives = splitPhrases(phrases ?? '')
+    .filter(Boolean)
+    .map((phrase) => phrase.split(/\s+/).map(escapeRegExp).join(String.raw`\s+`));
+  if (alternatives.length === 0) return text;
+  const pattern = new RegExp(`${BEFORE_WORD}(?:${alternatives.join('|')})${AFTER_WORD}`, 'giu');
+  return text.replace(pattern, (match) => ' '.repeat(match.length));
 }
 
 function containsTerm(term: string, text: string, caseSensitive: boolean): boolean {
@@ -52,13 +64,13 @@ function containsTerm(term: string, text: string, caseSensitive: boolean): boole
 }
 
 export function sourceHasTerm(englishTerm: string, sourceText: string, rule: GlossaryMatchRule = {}): boolean {
-  const term = englishTerm.trim();
   const text = sourceText.trim();
-  if (!term || !text) return false;
+  if (!text || !englishTerm.trim()) return false;
+  const terms = [englishTerm, ...(rule.sourceVariants ?? [])].map((term) => term.trim()).filter(Boolean);
   const caseSensitive = rule.caseSensitive === true;
-  // Run the stored regex only on text that already contains the term.
-  if (!containsTerm(term, text, caseSensitive)) return false;
-  return containsTerm(term, blankExcluded(text, rule.excludePattern), caseSensitive);
+  const anyTerm = (haystack: string) => terms.some((term) => containsTerm(term, haystack, caseSensitive));
+  // Blank exclusions only in text that already contains a term.
+  return anyTerm(text) && anyTerm(blankExcluded(text, rule.excludePattern));
 }
 
 export function targetHasTerm(

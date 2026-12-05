@@ -79,6 +79,7 @@ async function main() {
   } = await import('../lib/workspace-text-utils');
   const {
     buildTranslationReviewAudit,
+    getApprovalWarnings,
   } = await import('../lib/translation-review-audit');
   const {
     hasSimsLotUsage,
@@ -2011,6 +2012,14 @@ async function main() {
   assert.equal(auditBlocked.glossaryAudit.lockedMissing[0]?.englishTerm, 'Trait');
   assert.ok(auditBlocked.reviewBlockers.includes('format_mismatch'));
   assert.ok(auditBlocked.reviewBlockers.includes('locked_glossary_missing:Trait'));
+  assert.deepEqual(getApprovalWarnings(auditPass), []);
+  const blockedWarnings = getApprovalWarnings(auditBlocked);
+  assert.ok(blockedWarnings.includes('Protected syntax does not match the source.'));
+  assert.ok(blockedWarnings.includes('Locked glossary term missing: Trait -> Đặc Điểm'));
+  const lintOnlyAudit = buildTranslationReviewAudit({ sourceText: 'Hello', targetText: 'Xin chào  bạn' });
+  assert.equal(lintOnlyAudit.reviewBlockers.length, 0);
+  assert.deepEqual(getApprovalWarnings(lintOnlyAudit), lintOnlyAudit.lint.map((issue) => issue.message));
+  assert.ok(getApprovalWarnings(lintOnlyAudit).length > 0);
 
   const auditReferenceOnly = buildTranslationReviewAudit({
     sourceText: 'Moodlet gained',

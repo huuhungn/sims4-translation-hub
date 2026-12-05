@@ -10,6 +10,8 @@ type WorkspaceConfirmDialogProps = {
   description: string;
   confirmLabel: string;
   confirming: boolean;
+  /** Disables only the confirm button, e.g. while a required input is empty. */
+  confirmDisabled?: boolean;
   tone?: 'danger' | 'warning';
   onCancel: () => void;
   onConfirm: () => void;
@@ -24,6 +26,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
     description,
     confirmLabel,
     confirming,
+    confirmDisabled = false,
     tone = 'danger',
     onCancel,
     onConfirm,
@@ -83,7 +86,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
           <button
             type="button"
             onClick={onConfirm}
-            disabled={confirming}
+            disabled={confirming || confirmDisabled}
             className={cn(
               'inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-40',
               toneClasses.button

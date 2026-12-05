@@ -2615,6 +2615,8 @@ export async function updateTranslationSuggestion(input: {
 export async function approveTranslationSuggestion(input: {
   suggestionId: number;
   approvedBy: string;
+  /** Reviewer's reason for approving past audit warnings; kept in the audit log details. */
+  warningOverrideReason?: string;
 }): Promise<{
   translationId: number;
   suggestionId: number;
@@ -2701,6 +2703,7 @@ export async function approveTranslationSuggestion(input: {
           translationId: suggestion.translationId,
           source: suggestion.source,
           version: nextVersion,
+          ...(input.warningOverrideReason ? { warningOverrideReason: input.warningOverrideReason } : {}),
         },
         performedBy: input.approvedBy,
         createdAt: now,

@@ -10,6 +10,11 @@ const paramsSchema = z.object({
   id: z.coerce.number().int(),
 });
 
+// The body is optional: only warning overrides send one.
+const bodySchema = z.object({
+  warningOverrideReason: z.string().trim().min(1).max(500).optional(),
+});
+
 function getEditorId(request: NextRequest): string {
   return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
 }
@@ -20,9 +25,11 @@ export async function POST(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
+    const body = bodySchema.parse(await request.json().catch(() => ({})));
     const result = await approveTranslationSuggestion({
       suggestionId: params.id,
       approvedBy: getEditorId(request),
+      warningOverrideReason: body.warningOverrideReason,
     });
     const workspaceRow = await getWorkspaceStringById(`target:${result.translationId}`, {
       editorId: getEditorId(request),

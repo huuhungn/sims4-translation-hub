@@ -86,6 +86,7 @@ import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '@/lib/works
 import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import {
   buildTranslationReviewAudit,
+  getApprovalWarnings,
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
@@ -2306,6 +2307,13 @@ function WorkspacePageContent() {
   const [deletingMemoryId, setDeletingMemoryId] = useState<number | null>(null);
   const [cancellingQueue, setCancellingQueue] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
+  // Approving an option whose audit has warnings waits here for the reviewer's reason.
+  const [warningApproval, setWarningApproval] = useState<{
+    option: WorkspaceSuggestion;
+    warnings: string[];
+    advance: boolean;
+  } | null>(null);
+  const [warningReason, setWarningReason] = useState('');
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -4187,7 +4195,11 @@ function WorkspacePageContent() {
     }
   };
 
-  const handleApproveSuggestion = async (optionOrId: WorkspaceSuggestion | number): Promise<boolean> => {
+  // Returns false without approving when the option has audit warnings and no reason yet: the reason dialog opens instead.
+  const handleApproveSuggestion = async (
+    optionOrId: WorkspaceSuggestion | number,
+    approveOptions: { warningReason?: string; advance?: boolean } = {}
+  ): Promise<boolean> => {
     if (!detail || !selectedId || approvingSuggestionId !== null || detailMutationLocked) return false;
 
     const requestedOption =
@@ -4195,6 +4207,22 @@ function WorkspacePageContent() {
         ? suggestionsRef.current.find((suggestion) => suggestion.id === optionOrId) ?? null
         : optionOrId;
     const requestedId = typeof optionOrId === 'number' ? optionOrId : optionOrId.id;
+
+    if (requestedOption && !approveOptions.warningReason) {
+      const warnings = getApprovalWarnings(
+        buildTranslationReviewAudit({
+          sourceText: detail.sourceText ?? detail.englishText ?? '',
+          targetText: requestedOption.suggestedText ?? '',
+          glossaryEntries: reviewGlossaryEntries,
+        })
+      );
+      if (warnings.length > 0) {
+        setErrorMessage(null);
+        setWarningReason('');
+        setWarningApproval({ option: requestedOption, warnings, advance: approveOptions.advance === true });
+        return false;
+      }
+    }
 
     setApprovingSuggestionId(requestedId);
     setErrorMessage(null);
@@ -4229,8 +4257,12 @@ function WorkspacePageContent() {
       const response = await fetch(`/api/workspace/suggestions/${suggestionId}/approve`, {
         method: 'POST',
         headers: {
+          ...(approveOptions.warningReason ? { 'Content-Type': 'application/json' } : {}),
           'x-editor-id': EDITOR_ID,
         },
+        body: approveOptions.warningReason
+          ? JSON.stringify({ warningOverrideReason: approveOptions.warningReason })
+          : undefined,
       });
       const payload = await readJsonResponse<WorkspaceSuggestionApproveResponse>(
         response,
@@ -5299,7 +5331,7 @@ function WorkspacePageContent() {
       return;
     }
 
-    const approved = await handleApproveSuggestionRef.current(recommended);
+    const approved = await handleApproveSuggestionRef.current(recommended, { advance: true });
     if (approved) {
       selectNextWorkspaceRow();
     }
@@ -5348,6 +5380,7 @@ function WorkspacePageContent() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (warningApproval) return;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const target = event.target as HTMLElement | null;
@@ -5512,6 +5545,7 @@ function WorkspacePageContent() {
     setSelectedId,
     suggestionsLoadedFor,
     suggestionsLoading,
+    warningApproval,
   ]);
 
   const editingOption = editingSuggestionId === null
@@ -6030,6 +6064,53 @@ function WorkspacePageContent() {
           }}
           onConfirm={() => void handleConfirmDialog()}
         />
+
+        <WorkspaceConfirmDialog
+          isOpen={warningApproval !== null}
+          title="Approve despite warnings?"
+          description="This translation has audit warnings. Give a short reason to approve it anyway; the reason is recorded with the approval."
+          confirmLabel="Approve Anyway"
+          confirming={approvingSuggestionId !== null}
+          confirmDisabled={!warningReason.trim()}
+          tone="warning"
+          onCancel={() => setWarningApproval(null)}
+          onConfirm={() => {
+            const reason = warningReason.trim();
+            if (!warningApproval || !reason) return;
+            // Keep the dialog (and the typed reason) open when the approval fails.
+            void handleApproveSuggestion(warningApproval.option, {
+              warningReason: reason,
+              advance: warningApproval.advance,
+            }).then((ok) => {
+              if (!ok) return;
+              setWarningApproval(null);
+              if (warningApproval.advance) selectNextWorkspaceRow();
+            });
+          }}
+        >
+          <ul className="max-h-48 list-disc space-y-1 overflow-y-auto pl-5 text-sm text-foreground">
+            {warningApproval?.warnings.map((warning, index) => (
+              <li key={`${index}:${warning}`}>{warning}</li>
+            ))}
+          </ul>
+          <label className="mt-4 block text-sm font-semibold text-foreground">
+            Reason <span className="font-normal text-muted-foreground">(required)</span>
+            <textarea
+              value={warningReason}
+              onChange={(event) => setWarningReason(event.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder="Why this warning is acceptable"
+              className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+          {/* The page-level error banner sits behind the dialog overlay. */}
+          {errorMessage ? (
+            <div role="alert" className="mt-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">
+              {errorMessage}
+            </div>
+          ) : null}
+        </WorkspaceConfirmDialog>
 
         <AnimatePresence>
           {activeErrorMessage ? (

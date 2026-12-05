@@ -2121,6 +2121,7 @@ function WorkspacePageContent() {
     suggestions,
     suggestionsLoading,
     suggestionsError,
+    suggestionsLoadedFor,
     setSuggestions,
   } = useWorkspaceSuggestions({
     selectedId,
@@ -4907,8 +4908,12 @@ function WorkspacePageContent() {
   // One click: add the memory text as a TM suggestion, then approve it through the normal approve flow.
   const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string) => {
     if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
+    if (!selectedId || suggestionsLoadedFor !== selectedId) {
+      setErrorMessage('Vietnamese Options for this row are still loading. Try again once they appear.');
+      return;
+    }
 
-    // Evaluation blockers live on loaded options and are matched by text; the create response omits them.
+    // Evaluation blockers live on the loaded options (deduplicated by text), so match by text before creating.
     const blockedMessage =
       'This translation already has evaluation blockers or could not be checked. Review it in Vietnamese Options before approving.';
     const sameText = (suggestion: WorkspaceSuggestion) =>
@@ -4928,8 +4933,7 @@ function WorkspacePageContent() {
     try {
       const result = await createSuggestion('tm', text);
       const option = normalizeWorkspaceOption(result.suggestion);
-      const loaded = suggestionsRef.current.find((suggestion) => suggestion.id === option.id);
-      if (hasBlockingEvaluationRisk(option) || (loaded && hasBlockingEvaluationRisk(loaded)) || (!result.created && !loaded)) {
+      if (hasBlockingEvaluationRisk(option)) {
         refreshSuggestions();
         setErrorMessage(blockedMessage);
         return;
@@ -7334,7 +7338,12 @@ function WorkspacePageContent() {
                                           `${formatPackLabel(match.dlcTag)} reference`
                                         )
                                       }
-                                      disabled={detailMutationLocked || approvingSuggestionId !== null || approvingExactMatch}
+                                      disabled={
+                                        detailMutationLocked ||
+                                        approvingSuggestionId !== null ||
+                                        approvingExactMatch ||
+                                        suggestionsLoadedFor !== selectedId
+                                      }
                                       className={cn(compactActionButtonBase, actionButtonVariants.primary)}
                                       title="Same English source: add this translation as a suggestion and approve it"
                                     >

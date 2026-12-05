@@ -66,6 +66,8 @@ export function useWorkspaceSuggestions(input: {
   const [suggestions, setSuggestions] = useState<WorkspaceSuggestionHook[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
+  // Row id the current suggestions were loaded for; null while loading, after an error or with no row.
+  const [suggestionsLoadedFor, setSuggestionsLoadedFor] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,11 +77,13 @@ export function useWorkspaceSuggestions(input: {
         setSuggestions([]);
         setSuggestionsLoading(false);
         setSuggestionsError(null);
+        setSuggestionsLoadedFor(null);
         return;
       }
 
       setSuggestionsLoading(true);
       setSuggestionsError(null);
+      setSuggestionsLoadedFor(null);
 
       try {
         const response = await fetch(`/api/workspace/strings/${encodeURIComponent(input.selectedId)}/suggestions`, {
@@ -92,6 +96,7 @@ export function useWorkspaceSuggestions(input: {
 
         if (!cancelled) {
           setSuggestions(payload.data ?? []);
+          setSuggestionsLoadedFor(input.selectedId);
         }
       } catch (error) {
         if (!cancelled) {
@@ -116,6 +121,7 @@ export function useWorkspaceSuggestions(input: {
     suggestions,
     suggestionsLoading,
     suggestionsError,
+    suggestionsLoadedFor,
     setSuggestions,
   };
 }

@@ -2496,17 +2496,40 @@ function WorkspacePageContent() {
     ],
     []
   );
+  // Approved counts change as rows are approved; refetched when the pack menu opens or on quick select.
+  const [approvedCountsByFile, setApprovedCountsByFile] = useState<Record<string, number> | null>(null);
+  const refreshApprovedCounts = useCallback(async (): Promise<Record<string, number>> => {
+    const response = await fetch('/api/workspace/options', { cache: 'no-store' });
+    const payload = await readJsonResponse<{
+      success: boolean;
+      data?: { filesByProject: Record<string, Array<{ id: string; approvedCount?: number }>> };
+      error?: { message?: string };
+    }>(response, '/api/workspace/options');
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(getErrorMessageFromPayload(payload, 'Failed to load approved counts.'));
+    }
+
+    const counts = Object.fromEntries(
+      Object.values(payload.data.filesByProject)
+        .flat()
+        .map((file) => [file.id, file.approvedCount ?? 0])
+    );
+    setApprovedCountsByFile(counts);
+    return counts;
+  }, []);
   const vanillaPackOptions = useMemo<WorkspacePackMultiSelectOption[]>(
     () =>
       fileOptions.map((option) => ({
         id: option.sourceScopeKey,
         label: formatPackLabel(option.sourceScopeKey),
         description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey} · ${(
-          option.approvedCount ?? 0
+          approvedCountsByFile?.[option.id] ??
+          option.approvedCount ??
+          0
         ).toLocaleString()} approved`,
         icon: <Gamepad2 className="h-4 w-4" />,
       })),
-    [fileOptions]
+    [approvedCountsByFile, fileOptions]
   );
   const modProjectOptions = useMemo<WorkspaceScopeOption[]>(
     () =>
@@ -5594,9 +5617,22 @@ function WorkspacePageContent() {
     setReplaceModalOpen(false);
     setSelectedPackKeys(nextValues);
   };
-  const approvedPackKeys = fileOptions
-    .filter((option) => (option.approvedCount ?? 0) > 0)
-    .map((option) => option.sourceScopeKey);
+  const approvedPackCount = fileOptions.filter(
+    (option) => (approvedCountsByFile?.[option.id] ?? option.approvedCount ?? 0) > 0
+  ).length;
+  const selectApprovedPacks = async () => {
+    try {
+      const counts = await refreshApprovedCounts();
+      const keys = fileOptions.filter((option) => (counts[option.id] ?? 0) > 0).map((option) => option.sourceScopeKey);
+      if (keys.length === 0) {
+        setErrorMessage('No packs have approved translations yet.');
+        return;
+      }
+      changePackSelection(keys);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to load approved counts.');
+    }
+  };
   // Several selected packs export together as one .package (STBL stays one file per pack).
   const bundleFileIds =
     workspaceKind === 'vanilla' && selectedPackKeys.length > 1
@@ -5695,6 +5731,7 @@ function WorkspacePageContent() {
                   disabled={optionsLoading || vanillaPackOptions.length === 0}
                   className="min-w-[260px] lg:min-w-[330px]"
                   onChange={changePackSelection}
+                  onOpen={() => void refreshApprovedCounts().catch(() => undefined)}
                 />
               ) : (
                 <div className="flex items-center gap-2">
@@ -5747,8 +5784,8 @@ function WorkspacePageContent() {
                   {workspaceKind === 'vanilla' ? (
                     <button
                       type="button"
-                      disabled={approvedPackKeys.length === 0 || exportingFormat !== null}
-                      onClick={() => changePackSelection(approvedPackKeys)}
+                      disabled={optionsLoading || exportingFormat !== null}
+                      onClick={() => void selectApprovedPacks()}
                       title="Select only the packs that have approved translations"
                       className={cn(
                         compactActionButtonBase,
@@ -5757,7 +5794,7 @@ function WorkspacePageContent() {
                       )}
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      Approved packs ({approvedPackKeys.length})
+                      Approved packs ({approvedPackCount})
                     </button>
                   ) : null}
                   {(

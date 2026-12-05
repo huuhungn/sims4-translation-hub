@@ -20,6 +20,8 @@ export function WorkspacePackMultiSelect(props: {
   disabled?: boolean;
   className?: string;
   onChange: (nextValues: string[]) => void;
+  /** Called each time the menu opens, for example to refresh per-pack counts. */
+  onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -126,6 +128,7 @@ export function WorkspacePackMultiSelect(props: {
         onClick={() => {
           if (!props.disabled) {
             updateMenuGeometry();
+            if (!open) props.onOpen?.();
             setOpen((current) => !current);
           }
         }}

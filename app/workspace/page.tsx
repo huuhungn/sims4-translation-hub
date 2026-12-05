@@ -4901,6 +4901,24 @@ function WorkspacePageContent() {
     }
   };
 
+  // One click: add the memory text as a TM suggestion, then approve it through the normal approve flow.
+  const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string) => {
+    if (!detail || detailMutationLocked || approvingSuggestionId !== null) return;
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const created = await createSuggestion('tm', text);
+      refreshSuggestions();
+      if (await handleApproveSuggestion(normalizeWorkspaceOption(created.suggestion))) {
+        setSuccessMessage(`Approved the exact translation memory match from ${sourceLabel}.`);
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to approve translation memory match');
+    }
+  };
+
   const handleDeleteSemanticMemory = async (memoryId: number) => {
     if (!detail || deletingMemoryId !== null) {
       return;
@@ -7276,6 +7294,28 @@ function WorkspacePageContent() {
                                   {formatPackLabel(match.dlcTag)} | Similarity {(1 - (match.distance ?? 1)).toFixed(2)}
                                 </div>
                                 <div className="flex items-center gap-2">
+                                  {/* Exact source text only: the % pill ignores case and spacing, which is too loose to approve on. */}
+                                  {match.vietnameseText?.trim() && match.englishText?.trim() === currentSourceText.trim() ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleApproveExactMemoryMatch(
+                                          match.vietnameseText ?? '',
+                                          `${formatPackLabel(match.dlcTag)} reference`
+                                        )
+                                      }
+                                      disabled={detailMutationLocked || approvingSuggestionId !== null}
+                                      className={cn(compactActionButtonBase, actionButtonVariants.primary)}
+                                      title="Same English source: add this translation as a suggestion and approve it"
+                                    >
+                                      {approvingSuggestionId !== null ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="h-4 w-4" />
+                                      )}
+                                      Approve exact match
+                                    </button>
+                                  ) : null}
                                   <button
                                     type="button"
 	                                    onClick={() =>
@@ -7285,7 +7325,12 @@ function WorkspacePageContent() {
 	                                      )
 	                                    }
 	                                    disabled={detailMutationLocked}
-	                                    className={cn(compactActionButtonBase, actionButtonVariants.primary)}
+	                                    className={cn(
+	                                      compactActionButtonBase,
+	                                      match.englishText?.trim() === currentSourceText.trim()
+	                                        ? actionButtonVariants.outline
+	                                        : actionButtonVariants.primary
+	                                    )}
 	                                  >
 	                                    Apply as Suggestion
 	                                  </button>

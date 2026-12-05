@@ -994,7 +994,8 @@ export async function retrieveRagEvidence(
     stableHash({
       source: 'glossary',
       ...cacheScope,
-      englishText: normalizeText(translation.englishText),
+      // Not lowercased: case-sensitive glossary entries match differently on casing alone.
+      englishText: translation.englishText.trim(),
     }),
     () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText),
     signal

@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
-import { ilike, inArray, sql } from 'drizzle-orm';
+import { ilike, inArray, or, sql } from 'drizzle-orm';
 import { getExcludedTermsByProject, normalizeGlossaryTermKey } from '@/lib/glossary-status';
 import { SIMS_LOT_EXCLUDE_PATTERN, sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { buildProtectedSyntaxAudit } from '@/lib/translation-review-audit';
@@ -293,6 +293,21 @@ async function auditTerm(
     includeEvidence: boolean;
   }
 ): Promise<GlossaryImpactTermResult> {
+  const termKey = normalizeGlossaryTermKey(config.englishTerm);
+  // Prefilter on the term and every source variant any project defines for it, so variant-only rows reach the matcher.
+  const prefilterTerms = [
+    ...new Set(
+      [
+        config.englishTerm,
+        ...(config.sourceVariants ?? []),
+        ...[...options.rulesByProjectTerm]
+          .filter(([key]) => key.endsWith(`::${termKey}`))
+          .flatMap(([, rule]) => rule.sourceVariants ?? []),
+      ]
+        .map((term) => term.trim())
+        .filter(Boolean)
+    ),
+  ];
   const rows = await db
     .select({
       id: translations.id,
@@ -310,13 +325,12 @@ async function auditTerm(
     .where(
       options.statuses?.length
         ? inArray(translations.status, options.statuses)
-        : ilike(translations.englishText, `%${config.englishTerm}%`)
+        : or(...prefilterTerms.map((term) => ilike(translations.englishText, `%${term}%`)))
     );
 
   const maybeTermRows = options.statuses?.length
-    ? rows.filter((row) => row.englishText.toLowerCase().includes(config.englishTerm.toLowerCase()))
+    ? rows.filter((row) => prefilterTerms.some((term) => row.englishText.toLowerCase().includes(term.toLowerCase())))
     : rows;
-  const termKey = normalizeGlossaryTermKey(config.englishTerm);
   const ruleFor = (projectId: string | null): GlossaryMatchRule =>
     (projectId && options.rulesByProjectTerm.get(`${projectId}::${termKey}`)) || { sourceVariants: config.sourceVariants, excludePattern: config.excludePattern };
   const sourceRows = maybeTermRows

@@ -51,8 +51,14 @@ function blankExcluded(text: string, phrases: string | null | undefined): string
     .filter(Boolean)
     .map((phrase) => phrase.split(/\s+/).map(escapeRegExp).join(String.raw`\s+`));
   if (alternatives.length === 0) return text;
-  const pattern = new RegExp(`${BEFORE_WORD}(?:${alternatives.join('|')})${AFTER_WORD}`, 'giu');
-  return text.replace(pattern, (match) => ' '.repeat(match.length));
+  // Match each phrase against the original text and blank the union, so overlapping phrases work in any order.
+  const blanked = new Array<boolean>(text.length).fill(false);
+  for (const alternative of alternatives) {
+    for (const match of text.matchAll(new RegExp(`${BEFORE_WORD}${alternative}${AFTER_WORD}`, 'giu'))) {
+      blanked.fill(true, match.index, match.index + match[0].length);
+    }
+  }
+  return text.split('').map((char, index) => (blanked[index] ? ' ' : char)).join('');
 }
 
 function containsTerm(term: string, text: string, caseSensitive: boolean): boolean {

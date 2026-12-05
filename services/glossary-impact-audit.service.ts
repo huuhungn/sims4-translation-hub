@@ -255,10 +255,12 @@ export function renderGlossaryImpactAuditMarkdown(result: GlossaryImpactAuditRes
 }
 
 // Core terms a project's glossary marks as excluded are not enforced there, so that project's rows are not audited for them.
+type ProjectTermRule = GlossaryMatchRule & { englishTerm: string };
+
 // Accepted rows also supply the project's own matching rules (exclusion, variants, case, ambiguity) for each core term.
 async function loadCoreGlossaryByProject(): Promise<{
   excludedByProject: Map<string, Set<string>>;
-  rulesByProjectTerm: Map<string, GlossaryMatchRule>;
+  rulesByProjectTerm: Map<string, ProjectTermRule>;
 }> {
   const rows = await db
     .select({
@@ -276,7 +278,7 @@ async function loadCoreGlossaryByProject(): Promise<{
       sql`lower(btrim(${glossary.englishTerm}))`,
       CORE_GLOSSARY_IMPACT_TERMS.map((term) => normalizeGlossaryTermKey(term.englishTerm))
     ));
-  const rulesByProjectTerm = new Map<string, GlossaryMatchRule>();
+  const rulesByProjectTerm = new Map<string, ProjectTermRule>();
   for (const row of rows) {
     if (row.status === 'accepted') rulesByProjectTerm.set(`${row.projectId}::${normalizeGlossaryTermKey(row.englishTerm)}`, row);
   }
@@ -287,7 +289,7 @@ async function auditTerm(
   config: GlossaryImpactTermConfig,
   options: {
     excludedByProject: Map<string, Set<string>>;
-    rulesByProjectTerm: Map<string, GlossaryMatchRule>;
+    rulesByProjectTerm: Map<string, ProjectTermRule>;
     sampleLimit: number;
     statuses: TranslationStatus[] | null;
     includeEvidence: boolean;
@@ -331,11 +333,19 @@ async function auditTerm(
   const maybeTermRows = options.statuses?.length
     ? rows.filter((row) => prefilterTerms.some((term) => row.englishText.toLowerCase().includes(term.toLowerCase())))
     : rows;
-  const ruleFor = (projectId: string | null): GlossaryMatchRule =>
-    (projectId && options.rulesByProjectTerm.get(`${projectId}::${termKey}`)) || { sourceVariants: config.sourceVariants, excludePattern: config.excludePattern };
+  const ruleFor = (projectId: string | null): ProjectTermRule =>
+    (projectId && options.rulesByProjectTerm.get(`${projectId}::${termKey}`)) || {
+      englishTerm: config.englishTerm,
+      sourceVariants: config.sourceVariants,
+      excludePattern: config.excludePattern,
+    };
   const sourceRows = maybeTermRows
     .filter((row) => !(row.projectId && options.excludedByProject.get(row.projectId)?.has(termKey)))
-    .filter((row) => sourceHasTerm(config.englishTerm, row.englishText, ruleFor(row.projectId)));
+    .filter((row) => {
+      const rule = ruleFor(row.projectId);
+      // The project's stored spelling matters when its rule is case-sensitive.
+      return sourceHasTerm(rule.englishTerm, row.englishText, rule);
+    });
 
   const variantCounts: Record<string, number> = {};
   let canonicalPresent = 0;

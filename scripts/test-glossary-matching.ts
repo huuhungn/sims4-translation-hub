@@ -150,4 +150,12 @@ const glossaryService = readFileSync('services/glossary.service.ts', 'utf8');
 assert.match(glossaryService, /includeReference \? undefined : and\(eq\(glossary\.isLocked, true\), eq\(glossary\.ambiguous, false\)\)/);
 assert.match(readFileSync('services/rag-retrieval.service.ts', 'utf8'), /eq\(glossary\.ambiguous, false\)/);
 
+// Overlapping exclusion phrases blank their union in any order.
+for (const excludePattern of ['a lot|a lot of lots', 'a lot of lots|a lot']) {
+  assert.equal(sourceHasTerm('Lot', 'Buy a lot of lots', { sourceVariants: ['Lots'], excludePattern }), false);
+}
+// Astral characters before an exclusion do not shift the blanked span.
+assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot', { excludePattern: SIMS_LOT_EXCLUDE_PATTERN }), false);
+assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot near the Lot', { excludePattern: SIMS_LOT_EXCLUDE_PATTERN }), true);
+
 console.log('glossary matching tests passed');

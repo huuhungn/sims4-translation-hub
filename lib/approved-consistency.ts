@@ -113,6 +113,24 @@ export function appendDismissalId(ids: string[], id: string): string[] {
   return [...ids.filter((existing) => existing !== id), id].slice(-APPROVED_CONSISTENCY_MAX_DISMISSALS);
 }
 
+/**
+ * Lists with the stored dismissals. A rejected list (HTTP 400) would lock the panel, so the dismissals are
+ * reset once through `onReset` and the listing is fetched again without them. Other errors propagate.
+ */
+export async function listWithDismissalReset<T>(
+  dismissals: string[],
+  fetchListing: (dismissals: string[]) => Promise<T>,
+  onReset: () => void
+): Promise<T> {
+  try {
+    return await fetchListing(dismissals);
+  } catch (error) {
+    if (dismissals.length === 0 || (error as { status?: number }).status !== 400) throw error;
+    onReset();
+    return fetchListing([]);
+  }
+}
+
 /** Splits groups by a reviewer's dismissal ids; a changed variant set gives a new id and shows the group again. */
 export function partitionDismissedGroups(
   groups: ApprovedConsistencyGroup[],

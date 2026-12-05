@@ -8,6 +8,7 @@ import {
   approvedConsistencyDismissalId,
   approvedConsistencyFingerprint,
   buildApprovedConsistencyGroups,
+  listWithDismissalReset,
   parseDismissalIds,
   partitionDismissedGroups,
   planApprovedConsistencyUpdate,
@@ -142,4 +143,46 @@ assert.equal(visibleCapped.length, APPROVED_CONSISTENCY_MAX_GROUPS);
 assert.equal(visibleCapped.at(-1)?.key, bigGroups[total - 1].key); // the 201st is now reachable
 assert.equal(bigSplit.dismissed.length, 1);
 
-console.log('approved consistency tests passed');
+// A 400 on stored dismissals resets them once and lists again; nothing else retries.
+async function checkDismissalReset() {
+  const stored = [approvedConsistencyDismissalId(bigGroups[0])];
+  const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status });
+  const run = async (dismissals: string[], failures: Array<number | null>) => {
+    const calls: string[][] = [];
+    let resets = 0;
+    const listing = listWithDismissalReset(
+      dismissals,
+      async (sent) => {
+        calls.push(sent);
+        const status = failures[calls.length - 1];
+        if (status) throw httpError(status);
+        return 'listing';
+      },
+      () => {
+        resets += 1;
+      }
+    );
+    const outcome = await listing.then(
+      (value) => ({ value, error: null as Error | null }),
+      (error: Error) => ({ value: null, error })
+    );
+    return { ...outcome, calls, resets };
+  };
+
+  assert.deepEqual(await run(stored, [null]), { value: 'listing', error: null, calls: [stored], resets: 0 });
+  assert.deepEqual(await run(stored, [400, null]), { value: 'listing', error: null, calls: [stored, []], resets: 1 });
+
+  const retryFails = await run(stored, [400, 400]);
+  assert.equal(retryFails.error?.message, 'HTTP 400');
+  assert.deepEqual([retryFails.calls, retryFails.resets], [[stored, []], 1]);
+
+  const serverError = await run(stored, [500]);
+  assert.equal(serverError.error?.message, 'HTTP 500');
+  assert.deepEqual([serverError.calls, serverError.resets], [[stored], 0]);
+
+  const emptyRejected = await run([], [400]);
+  assert.equal(emptyRejected.error?.message, 'HTTP 400');
+  assert.deepEqual([emptyRejected.calls, emptyRejected.resets], [[[]], 0]);
+}
+
+checkDismissalReset().then(() => console.log('approved consistency tests passed'));

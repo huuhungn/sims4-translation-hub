@@ -39,6 +39,20 @@ export async function GET(request: NextRequest) {
       format: request.nextUrl.searchParams.get('format') ?? undefined,
     });
     const preflightOnly = request.nextUrl.searchParams.get('preflight') === '1';
+    const testMode = request.nextUrl.searchParams.get('test') === '1';
+
+    if (testMode && query.success && query.data.format !== 'package') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: { code: 'VALIDATION_ERROR', message: 'test=1 requires format=package.' },
+        },
+        { status: 400 }
+      );
+    }
+
+    // Marks a response as a test build so it is never mistaken for a shippable file.
+    const testHeaders: Record<string, string> = testMode ? { 'X-Export-Test-Mode': '1' } : {};
 
     if (query.success && query.data.fileIds) {
       const fileIds = [...new Set(query.data.fileIds)];
@@ -55,9 +69,10 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      const bundle = await exportWorkspacePackageBundle(fileIds);
+      const bundle = await exportWorkspacePackageBundle(fileIds, testMode);
       return new NextResponse(toBody(bundle.binary), {
         headers: {
+          ...testHeaders,
           'Content-Type': 'application/octet-stream',
           'Content-Disposition': `attachment; filename="${bundle.filename}"`,
           'X-Export-Record-Count': String(bundle.recordCount),
@@ -92,11 +107,12 @@ export async function GET(request: NextRequest) {
 
     const exported =
       parsed.format === 'package'
-        ? await exportWorkspacePackage(parsed.fileId)
+        ? await exportWorkspacePackage(parsed.fileId, testMode)
         : await exportWorkspaceStbl(parsed.fileId);
 
     return new NextResponse(toBody(exported.binary), {
       headers: {
+        ...testHeaders,
         'Content-Type': 'application/octet-stream',
         'Content-Disposition': `attachment; filename="${exported.filename}"`,
         'X-Export-Record-Count': String(exported.recordCount),

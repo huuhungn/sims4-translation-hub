@@ -2501,7 +2501,9 @@ function WorkspacePageContent() {
       fileOptions.map((option) => ({
         id: option.sourceScopeKey,
         label: formatPackLabel(option.sourceScopeKey),
-        description: option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey,
+        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey} · ${(
+          option.approvedCount ?? 0
+        ).toLocaleString()} approved`,
         icon: <Gamepad2 className="h-4 w-4" />,
       })),
     [fileOptions]
@@ -5584,6 +5586,17 @@ function WorkspacePageContent() {
         ? (fileOptions.find((option) => option.sourceScopeKey === selectedPackKeys[0])?.id ?? null)
         : null
       : selectedFileId;
+  const changePackSelection = (nextValues: string[]) => {
+    clearSelection();
+    setHistoryStack([]);
+    setFutureStack([]);
+    setPendingTextOverrides({});
+    setReplaceModalOpen(false);
+    setSelectedPackKeys(nextValues);
+  };
+  const approvedPackKeys = fileOptions
+    .filter((option) => (option.approvedCount ?? 0) > 0)
+    .map((option) => option.sourceScopeKey);
   // Several selected packs export together as one .package (STBL stays one file per pack).
   const bundleFileIds =
     workspaceKind === 'vanilla' && selectedPackKeys.length > 1
@@ -5681,14 +5694,7 @@ function WorkspacePageContent() {
                   leadingIcon={<Gamepad2 className="h-4 w-4" />}
                   disabled={optionsLoading || vanillaPackOptions.length === 0}
                   className="min-w-[260px] lg:min-w-[330px]"
-                  onChange={(nextValues) => {
-                    clearSelection();
-                    setHistoryStack([]);
-                    setFutureStack([]);
-                    setPendingTextOverrides({});
-                    setReplaceModalOpen(false);
-                    setSelectedPackKeys(nextValues);
-                  }}
+                  onChange={changePackSelection}
                 />
               ) : (
                 <div className="flex items-center gap-2">
@@ -5738,6 +5744,22 @@ function WorkspacePageContent() {
                   ) : (
                     <span className="text-xs text-muted-foreground">Select packs to export</span>
                   )}
+                  {workspaceKind === 'vanilla' ? (
+                    <button
+                      type="button"
+                      disabled={approvedPackKeys.length === 0 || exportingFormat !== null}
+                      onClick={() => changePackSelection(approvedPackKeys)}
+                      title="Select only the packs that have approved translations"
+                      className={cn(
+                        compactActionButtonBase,
+                        actionButtonVariants.outline,
+                        'whitespace-nowrap normal-case tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+                      )}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Approved packs ({approvedPackKeys.length})
+                    </button>
+                  ) : null}
                   {(
                     [
                       { format: 'package', label: 'Download .package', variant: actionButtonVariants.primary },

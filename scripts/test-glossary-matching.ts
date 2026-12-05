@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   SIMS_LOT_EXCLUDE_PATTERN,
   findSourceTermRanges,
+  findTargetTermRanges,
   formatAcceptedVariants,
   isValidExcludePhrases,
   sourceHasTerm,
@@ -197,6 +198,26 @@ const cases: Array<[string, string, Parameters<typeof sourceHasTerm>[2]]> = [
 ];
 for (const [term, text, rule] of cases) {
   assert.equal(findSourceTermRanges(text, term, rule).length > 0, sourceHasTerm(term, text, rule), `${term} in ${text}`);
+}
+
+// Target highlighting covers accepted variants, prefers the longer spelling and stays whole-word.
+const targetSpans = (text: string, term: string, variants: string[] | null = []) =>
+  findTargetTermRanges(text, term, variants).map(({ start, end }) => text.slice(start, end));
+assert.deepEqual(targetSpans('Mua Lô Đất rồi xây trên lô này', 'Lô Đất', ['Lô']), ['Lô Đất', 'lô']);
+assert.deepEqual(targetSpans('Mua Lô Đất rồi xây trên lô này', 'Lô Đất'), ['Lô Đất']);
+assert.deepEqual(targetSpans('Mua Lô Đất', 'Lô', ['Lô Đất']), ['Lô Đất']);
+assert.deepEqual(targetSpans('Lốc xoáy', 'Lô Đất', ['Lô']), []);
+assert.deepEqual(targetSpans('Mua lô', 'Lô Đất', null), []);
+assert.deepEqual(findTargetTermRanges('', 'Lô Đất', ['Lô']), []);
+const targetCases: Array<[string, string, string[]]> = [
+  ['Lô Đất', 'Mua lô này', ['Lô']],
+  ['Lô Đất', 'Mua lô này', []],
+  ['Lô Đất', 'Lốc xoáy', ['Lô']],
+  ['Đặc Điểm', 'Chọn đặc điểm mới', ['Tính Cách']],
+  ['Đặc Điểm', 'Chọn tính cách mới', ['Tính Cách']],
+];
+for (const [term, text, variants] of targetCases) {
+  assert.equal(findTargetTermRanges(text, term, variants).length > 0, targetHasTerm(text, term, variants), `${term} in ${text}`);
 }
 
 console.log('glossary matching tests passed');

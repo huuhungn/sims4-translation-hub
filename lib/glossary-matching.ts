@@ -95,13 +95,22 @@ export function findSourceTermRanges(
   rule: GlossaryMatchRule = {}
 ): Array<{ start: number; end: number }> {
   const terms = [englishTerm, ...(rule.sourceVariants ?? [])].map((term) => term.trim()).filter(Boolean);
-  if (!sourceText || terms.length === 0) return [];
-  const mask = excludedMask(sourceText, rule.excludePattern);
-  const flags = rule.caseSensitive === true ? 'gu' : 'giu';
+  if (!sourceText) return [];
+  return findTermRanges(sourceText, terms, rule.caseSensitive === true, excludedMask(sourceText, rule.excludePattern));
+}
+
+// Whole-word ranges of the terms in the given order; a later term never overlaps an earlier range or a masked position.
+function findTermRanges(
+  text: string,
+  terms: readonly string[],
+  caseSensitive: boolean,
+  mask: boolean[] | null = null
+): Array<{ start: number; end: number }> {
+  const flags = caseSensitive ? 'gu' : 'giu';
   const ranges: Array<{ start: number; end: number }> = [];
   for (const term of terms) {
     const pattern = /[\p{L}\p{N}]/u.test(term) ? `${BEFORE_WORD}${escapeRegExp(term)}${AFTER_WORD}` : escapeRegExp(term);
-    for (const match of sourceText.matchAll(new RegExp(pattern, flags))) {
+    for (const match of text.matchAll(new RegExp(pattern, flags))) {
       const start = match.index;
       const end = start + match[0].length;
       if (mask?.slice(start, end).some(Boolean)) continue;
@@ -129,4 +138,20 @@ export function targetHasTerm(
     const term = candidate.trim();
     return term.length > 0 && containsTerm(term, text, false);
   });
+}
+
+/**
+ * Target positions of the Vietnamese term or an accepted variant, for highlighting. Uses the same rules as
+ * targetHasTerm (whole words, case-insensitive); longer spellings win, so "Lô Đất" is not split into "Lô".
+ */
+export function findTargetTermRanges(
+  targetText: string,
+  vietnameseTerm: string,
+  acceptVariants: readonly string[] | null = []
+): Array<{ start: number; end: number }> {
+  const terms = [vietnameseTerm, ...(acceptVariants ?? [])]
+    .map((term) => term.trim())
+    .filter(Boolean)
+    .sort((left, right) => right.length - left.length);
+  return findTermRanges(targetText, terms, false);
 }

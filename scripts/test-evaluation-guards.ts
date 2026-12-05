@@ -89,6 +89,8 @@ async function main() {
   const {
     dedupeWorkspaceOptionsForDisplay,
     isForceApprovalEligibleCandidate,
+    approvalReasonKey,
+    warningOverrideReasonsByApproval,
   } = await import('../services/translation-suggestions.service');
   const {
     buildWorkspaceFocusHref,
@@ -1637,6 +1639,37 @@ async function main() {
   assert.equal(mergedUploadAi[0].optionKey, 'suggestion:1');
   assert.equal(mergedUploadAi[0].source, 'human');
   assert.deepEqual(mergedUploadAi[0].originLabels, ['Upload', 'AI']);
+
+  // A warning-override reason on a history entry survives a merge into a same-text option, whichever wins.
+  const historyWithReason = makeWorkspaceOption({
+    id: -9,
+    rawId: 9,
+    optionKey: 'history:9',
+    kind: 'history',
+    source: 'history',
+    suggestedText: uploadedDuplicate.suggestedText,
+    sourceLabel: 'Version History',
+    warningOverrideReason: 'Name is intentionally untranslated.',
+  });
+  for (const order of [[uploadedDuplicate, historyWithReason], [historyWithReason, uploadedDuplicate]]) {
+    const merged = dedupeWorkspaceOptionsForDisplay(order);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].warningOverrideReason, 'Name is intentionally untranslated.');
+  }
+  assert.equal('warningOverrideReason' in mergedUploadAi[0], false);
+
+  const approvedAt = new Date('2026-12-05T10:00:00.123Z');
+  const reasons = warningOverrideReasonsByApproval([
+    { details: { translationId: 1, version: 3, warningOverrideReason: '  Keep the brand name.  ' }, createdAt: approvedAt },
+    { details: { translationId: 1, version: 4 }, createdAt: approvedAt },
+    { details: { translationId: 1, version: '5', warningOverrideReason: 'wrong version type' }, createdAt: approvedAt },
+    { details: { translationId: 1, version: 6, warningOverrideReason: '   ' }, createdAt: approvedAt },
+    { details: null, createdAt: approvedAt },
+    { details: 'not an object', createdAt: approvedAt },
+  ]);
+  assert.deepEqual([...reasons], [[approvalReasonKey(3, approvedAt), 'Keep the brand name.']]);
+  // Unapprove then re-approve reuses version 3; the newer version row has a different timestamp, so no stale reason.
+  assert.equal(reasons.get(approvalReasonKey(3, new Date('2026-12-05T11:00:00.000Z'))), undefined);
 
   const aiOnly = dedupeWorkspaceOptionsForDisplay([aiDuplicate]);
   assert.deepEqual(aiOnly[0].originLabels, ['AI']);

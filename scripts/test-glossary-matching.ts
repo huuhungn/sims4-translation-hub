@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { SIMS_LOT_EXCLUDE_PATTERN, formatAcceptedVariants, isValidExcludePhrases, sourceHasTerm, targetHasTerm } from '../lib/glossary-matching';
+import {
+  SIMS_LOT_EXCLUDE_PATTERN,
+  findSourceTermRanges,
+  formatAcceptedVariants,
+  isValidExcludePhrases,
+  sourceHasTerm,
+  targetHasTerm,
+} from '../lib/glossary-matching';
 import { glossaryMatchingFieldsSchema } from '../lib/glossary-status';
 import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
 
@@ -161,5 +168,35 @@ assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot near the Lot', { excludePatte
 // Prompt guidance names accepted target variants.
 assert.equal(formatAcceptedVariants(['Đặc Tính', ' ', 'đặc điểm']), ' (also accepted: Đặc Tính, đặc điểm)');
 assert.equal(formatAcceptedVariants([]), '');
+
+// Highlight ranges follow the same rules: exclusions, source variants, case, whole words.
+const spans = (text: string, term: string, rule = {}) =>
+  findSourceTermRanges(text, term, rule).map(({ start, end }) => text.slice(start, end));
+assert.deepEqual(spans('Buy a lot of food, then visit the Lot', 'Lot', lotWithPlural), ['Lot']);
+assert.deepEqual(spans('Residential Lots and one lot', 'Lot', lotWithPlural), ['Lots', 'lot']);
+assert.deepEqual(spans('Residential Lots', 'Lot', lot), []);
+assert.deepEqual(spans('Lot and lot', 'Lot', { caseSensitive: true }), ['Lot']);
+assert.deepEqual(spans('Lot and lot', 'Lot'), ['Lot', 'lot']);
+assert.deepEqual(spans('Portrait of a Trait', 'Trait'), ['Trait']);
+assert.deepEqual(spans('Open Build/Buy mode', 'Build/Buy'), ['Build/Buy']);
+assert.deepEqual(spans('a lot a lot Lot', 'Lot', lot), ['Lot']);
+assert.deepEqual(spans('\u{1F3E0} a lot near the Lot', 'Lot', lot), ['Lot']);
+assert.deepEqual(findSourceTermRanges('', 'Lot'), []);
+assert.deepEqual(findSourceTermRanges('Lot', '  '), []);
+// Whenever the matcher says the term is present, there is something to highlight, and vice versa.
+const cases: Array<[string, string, Parameters<typeof sourceHasTerm>[2]]> = [
+  ['Lot', 'Buy a lot of food', lot],
+  ['Lot', 'There are lots of rewards.', lotWithPlural],
+  ['Lot', 'Visit a lot of friends, then go to the Lot', lot],
+  ['Lot', 'Residential Lots', lotWithPlural],
+  ['Lot', 'Residential Lots', lot],
+  ['Lot', 'this lot is big', { caseSensitive: true }],
+  ['Lot', 'Buy a lot of lots', { sourceVariants: ['Lots'], excludePattern: 'a lot of lots|a lot' }],
+  ['Trait', 'Portrait reference image', {}],
+  ['Build/Buy', 'Open Build/Buy mode', {}],
+];
+for (const [term, text, rule] of cases) {
+  assert.equal(findSourceTermRanges(text, term, rule).length > 0, sourceHasTerm(term, text, rule), `${term} in ${text}`);
+}
 
 console.log('glossary matching tests passed');

@@ -259,13 +259,53 @@ export function stripProtectedSyntax(value: string): string {
   return decodeSimsText(value).replace(NESTED_SIM_BRANCH_PATTERN, ' ').replace(PROTECTED_SYNTAX_PATTERN, ' ');
 }
 
+// True when sourceItems[index] and the next item form one gender pair ({M0.his}{F0.her}) with no protected syntax inside.
+function isDroppableGenderPair(items: ProtectedSyntaxItem[], index: number): boolean {
+  const first = items[index];
+  const second = items[index + 1];
+  if (!first || !second || first.index + first.text.length !== second.index) return false;
+  const a = first.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(first.text) : null;
+  const b = second.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(second.text) : null;
+  return Boolean(
+    a && b &&
+    a[1][0] !== b[1][0] &&
+    a[1].slice(1) === b[1].slice(1) &&
+    syntaxKey(first) === `placeholder:{${a[1]}.*}` &&
+    syntaxKey(second) === `placeholder:{${b[1]}.*}`
+  );
+}
+
+// Vietnamese often leaves out a repeated possessive, and the game shows nothing for a pair that is absent, so a whole
+// gender pair may be omitted. Returns the source keys without the omitted pairs, or null when the candidate differs in
+// any other way (a lone M or F branch, reordering, other syntax).
+function sourceKeysWithOmittedPairs(sourceItems: ProtectedSyntaxItem[], candidateKeys: string[]): string[] | null {
+  const kept: string[] = [];
+  let next = 0;
+  for (let index = 0; index < sourceItems.length; index += 1) {
+    const key = syntaxKey(sourceItems[index]);
+    if (isDroppableGenderPair(sourceItems, index)) {
+      const pairKey = syntaxKey(sourceItems[index + 1]);
+      if (candidateKeys[next] === key && candidateKeys[next + 1] === pairKey) {
+        kept.push(key, pairKey);
+        next += 2;
+      }
+      index += 1;
+      continue;
+    }
+    if (candidateKeys[next] !== key) return null;
+    kept.push(key);
+    next += 1;
+  }
+  return next === candidateKeys.length ? kept : null;
+}
+
 export function compareProtectedSyntax(sourceText: string, candidateText: string): ProtectedSyntaxComparison {
   const sourceItems = extractProtectedSyntax(sourceText);
   const candidateItems = extractProtectedSyntax(candidateText);
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
-  const sourceKeys = sourceItems.map(syntaxKey);
   const candidateKeys = candidateItems.map(syntaxKey);
+  const sourceKeys = sourceKeysWithOmittedPairs(sourceItems, candidateKeys) ?? sourceItems.map(syntaxKey);
   const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
   const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
   const sourceLineBreaks = sourceLineBreakSequence.length;

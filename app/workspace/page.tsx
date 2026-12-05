@@ -60,6 +60,7 @@ import {
   WorkspaceListRow,
   type WorkspaceAiQueueState as WorkspaceRowAiQueueState,
 } from '@/components/workspace/WorkspaceListRow';
+import { ApprovedConsistencyPanel } from '@/components/workspace/ApprovedConsistencyPanel';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import { WorkspaceProgressOverlay } from '@/components/workspace/WorkspaceProgressOverlay';
 import { WorkspaceScopeSelect, type WorkspaceScopeOption } from '@/components/workspace/WorkspaceScopeSelect';
@@ -6341,6 +6342,9 @@ function WorkspacePageContent() {
                             Scan approved rows to find deterministic warnings before re-evaluating them.
                           </div>
                         )}
+                        <ApprovedConsistencyPanel
+                          onApplied={() => refreshWorkspaceData({ list: true, detail: true, suggestions: true })}
+                        />
                       </div>
                     ) : null}
                   </div>

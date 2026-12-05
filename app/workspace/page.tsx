@@ -2291,6 +2291,9 @@ function WorkspacePageContent() {
   const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
   const [approvingSuggestionId, setApprovingSuggestionId] = useState<number | null>(null);
+  const [approvingExactMatch, setApprovingExactMatch] = useState(false);
+  // Synchronous lock: state updates land too late to stop a double click on the two-request flow.
+  const approvingExactMatchRef = useRef(false);
   const [deletingSuggestionId, setDeletingSuggestionId] = useState<number | null>(null);
   const [evaluatingSuggestionId, setEvaluatingSuggestionId] = useState<number | null>(null);
   const [clearingEvaluationKey, setClearingEvaluationKey] = useState<string | null>(null);
@@ -4903,19 +4906,36 @@ function WorkspacePageContent() {
 
   // One click: add the memory text as a TM suggestion, then approve it through the normal approve flow.
   const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string) => {
-    if (!detail || detailMutationLocked || approvingSuggestionId !== null) return;
+    if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
 
+    approvingExactMatchRef.current = true;
+    setApprovingExactMatch(true);
     setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      const created = await createSuggestion('tm', text);
-      refreshSuggestions();
-      if (await handleApproveSuggestion(normalizeWorkspaceOption(created.suggestion))) {
+      const result = await createSuggestion('tm', text);
+      const option = normalizeWorkspaceOption(result.suggestion);
+      // An existing suggestion may carry evaluation blockers the create response omits; check the loaded copy.
+      const loaded = suggestionsRef.current.find((suggestion) => suggestion.id === option.id);
+      if (hasBlockingEvaluationRisk(option) || (loaded && hasBlockingEvaluationRisk(loaded)) || (!result.created && !loaded)) {
+        refreshSuggestions();
+        setErrorMessage(
+          'This translation memory suggestion already exists and may have evaluation blockers. Review it in Vietnamese Options before approving.'
+        );
+        return;
+      }
+
+      if (await handleApproveSuggestion(option)) {
         setSuccessMessage(`Approved the exact translation memory match from ${sourceLabel}.`);
+      } else {
+        refreshSuggestions();
       }
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to approve translation memory match');
+    } finally {
+      approvingExactMatchRef.current = false;
+      setApprovingExactMatch(false);
     }
   };
 
@@ -7304,11 +7324,11 @@ function WorkspacePageContent() {
                                           `${formatPackLabel(match.dlcTag)} reference`
                                         )
                                       }
-                                      disabled={detailMutationLocked || approvingSuggestionId !== null}
+                                      disabled={detailMutationLocked || approvingSuggestionId !== null || approvingExactMatch}
                                       className={cn(compactActionButtonBase, actionButtonVariants.primary)}
                                       title="Same English source: add this translation as a suggestion and approve it"
                                     >
-                                      {approvingSuggestionId !== null ? (
+                                      {approvingExactMatch ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
                                       ) : (
                                         <CheckCircle2 className="h-4 w-4" />

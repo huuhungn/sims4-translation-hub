@@ -28,6 +28,7 @@
     "test:evaluation-guards": "tsx scripts/test-evaluation-guards.ts",
     "test:dictionary-reindex": "tsx scripts/test-dictionary-reindex-classification.ts",
     "test:approved-quality-sweep": "tsx scripts/test-approved-quality-sweep.ts",
+    "test:approved-consistency": "tsx scripts/test-approved-consistency.ts",
     "test:auth-guards": "tsx scripts/test-auth-guards.ts",
     "test:translation-lint": "tsx scripts/test-translation-lint.ts",
     "test:stbl-preflight": "tsx scripts/test-stbl-preflight.ts",

@@ -26,6 +26,7 @@ import {
   getExactDictionaryReferences,
   type DictionaryReferenceMatch,
 } from './dictionary-reference-memory.service';
+import { formatAcceptedVariants } from '@/lib/glossary-matching';
 import { getGlossaryMatchesForText, type GlossaryPromptEntry } from './glossary.service';
 import { getSemanticTranslationMatches } from './semantic-memory.service';
 import type { AiContextTranslationInput } from './ai-context-pack.service';
@@ -1172,7 +1173,7 @@ export async function retrieveRagEvidence(
       trustLevel: 'critical',
       sourceLabel: 'Locked glossary',
       englishText: entry.englishTerm,
-      referenceText: `${entry.englishTerm} => ${entry.vietnameseTerm}${entry.rulesContext ? ` | ${entry.rulesContext}` : ''}`,
+      referenceText: `${entry.englishTerm} => ${entry.vietnameseTerm}${formatAcceptedVariants(entry.acceptVariants)}${entry.rulesContext ? ` | ${entry.rulesContext}` : ''}`,
       vietnameseText: entry.vietnameseTerm,
       index,
     })),

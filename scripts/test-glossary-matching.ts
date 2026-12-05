@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { SIMS_LOT_EXCLUDE_PATTERN, isValidExcludePhrases, sourceHasTerm, targetHasTerm } from '../lib/glossary-matching';
+import { SIMS_LOT_EXCLUDE_PATTERN, formatAcceptedVariants, isValidExcludePhrases, sourceHasTerm, targetHasTerm } from '../lib/glossary-matching';
 import { glossaryMatchingFieldsSchema } from '../lib/glossary-status';
 import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
 
@@ -157,5 +157,9 @@ for (const excludePattern of ['a lot|a lot of lots', 'a lot of lots|a lot']) {
 // Astral characters before an exclusion do not shift the blanked span.
 assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot', { excludePattern: SIMS_LOT_EXCLUDE_PATTERN }), false);
 assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot near the Lot', { excludePattern: SIMS_LOT_EXCLUDE_PATTERN }), true);
+
+// Prompt guidance names accepted target variants.
+assert.equal(formatAcceptedVariants(['Đặc Tính', ' ', 'đặc điểm']), ' (also accepted: Đặc Tính, đặc điểm)');
+assert.equal(formatAcceptedVariants([]), '');
 
 console.log('glossary matching tests passed');

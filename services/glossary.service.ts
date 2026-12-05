@@ -3,7 +3,7 @@ import { glossary, translations } from '@/db/schema';
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { resolveExcludedReason, type GlossaryStatus } from '@/lib/glossary-status';
-import { SIMS_LOT_EXCLUDE_PATTERN, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
+import { SIMS_LOT_EXCLUDE_PATTERN, formatAcceptedVariants, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { ensureDefaultProject, ensureProjectById } from './project.service';
 
 export interface GlossaryListOptions {
@@ -810,7 +810,7 @@ export function formatGlossaryForPrompt(entries: GlossaryPromptEntry[]): string 
   return entries
     .map((entry, index) => {
       const contextSuffix = entry.rulesContext ? ` | Context: ${entry.rulesContext}` : '';
-      return `${index + 1}. ${entry.englishTerm} => ${entry.vietnameseTerm}${contextSuffix}`;
+      return `${index + 1}. ${entry.englishTerm} => ${entry.vietnameseTerm}${formatAcceptedVariants(entry.acceptVariants)}${contextSuffix}`;
     })
     .join('\n');
 }

@@ -1,3 +1,4 @@
+import { formatAcceptedVariants } from '@/lib/glossary-matching';
 import { formatGlossaryForPrompt, type GlossaryPromptEntry } from './glossary.service';
 import { buildPronounAdvisoryContext } from './pronoun.service';
 import { type DictionaryReferenceMatch } from './dictionary-reference-memory.service';
@@ -239,7 +240,7 @@ function buildQualityHints(input: {
     .slice(0, 6)
     .map((entry) => {
       const sameAsSource = entry.englishTerm.trim().toLowerCase() === entry.vietnameseTerm.trim().toLowerCase();
-      return `${entry.englishTerm} => ${entry.vietnameseTerm}${sameAsSource ? ' (preserve as source)' : ''}`;
+      return `${entry.englishTerm} => ${entry.vietnameseTerm}${formatAcceptedVariants(entry.acceptVariants)}${sameAsSource ? ' (preserve as source)' : ''}`;
     });
   if (lockedTerms.length > 0) {
     hints.push(`Locked glossary terms are authoritative: ${lockedTerms.join('; ')}.`);

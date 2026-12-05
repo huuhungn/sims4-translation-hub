@@ -79,6 +79,12 @@ export function sourceHasTerm(englishTerm: string, sourceText: string, rule: Glo
   return anyTerm(text) && anyTerm(blankExcluded(text, rule.excludePattern));
 }
 
+/** Prompt suffix naming the target spellings that also satisfy the term, so evaluators do not penalize them. */
+export function formatAcceptedVariants(acceptVariants: readonly string[] | null | undefined): string {
+  const variants = (acceptVariants ?? []).map((variant) => variant.trim()).filter(Boolean);
+  return variants.length > 0 ? ` (also accepted: ${variants.join(', ')})` : '';
+}
+
 export function targetHasTerm(
   targetText: string,
   vietnameseTerm: string,

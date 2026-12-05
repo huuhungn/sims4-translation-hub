@@ -92,20 +92,38 @@ export function sourceHasTerm(englishTerm: string, sourceText: string, rule: Glo
 export function findSourceTermRanges(
   sourceText: string,
   englishTerm: string,
-  rule: GlossaryMatchRule = {}
-): Array<{ start: number; end: number }> {
+  rule: GlossaryMatchRule = {},
+  blocked: readonly TextRange[] = []
+): TextRange[] {
   const terms = [englishTerm, ...(rule.sourceVariants ?? [])].map((term) => term.trim()).filter(Boolean);
-  if (!sourceText || terms.length === 0) return [];
-  const mask = excludedMask(sourceText, rule.excludePattern);
-  const flags = rule.caseSensitive === true ? 'gu' : 'giu';
-  const ranges: Array<{ start: number; end: number }> = [];
+  if (!sourceText) return [];
+  return findTermRanges(sourceText, terms, rule.caseSensitive === true, excludedMask(sourceText, rule.excludePattern), blocked);
+}
+
+type TextRange = { start: number; end: number };
+
+/**
+ * Whole-word ranges of the terms in the given order. A match is skipped when it touches a masked position, a blocked
+ * range (e.g. another entry's highlight) or an earlier match, so a blocked long spelling leaves room for a shorter one.
+ */
+function findTermRanges(
+  text: string,
+  terms: readonly string[],
+  caseSensitive: boolean,
+  mask: boolean[] | null,
+  blocked: readonly TextRange[]
+): TextRange[] {
+  const flags = caseSensitive ? 'gu' : 'giu';
+  const ranges: TextRange[] = [];
+  const overlaps = (start: number, end: number, others: readonly TextRange[]) =>
+    others.some((range) => start < range.end && end > range.start);
   for (const term of terms) {
     const pattern = /[\p{L}\p{N}]/u.test(term) ? `${BEFORE_WORD}${escapeRegExp(term)}${AFTER_WORD}` : escapeRegExp(term);
-    for (const match of sourceText.matchAll(new RegExp(pattern, flags))) {
+    for (const match of text.matchAll(new RegExp(pattern, flags))) {
       const start = match.index;
       const end = start + match[0].length;
       if (mask?.slice(start, end).some(Boolean)) continue;
-      if (ranges.some((range) => start < range.end && end > range.start)) continue;
+      if (overlaps(start, end, blocked) || overlaps(start, end, ranges)) continue;
       ranges.push({ start, end });
     }
   }
@@ -129,4 +147,21 @@ export function targetHasTerm(
     const term = candidate.trim();
     return term.length > 0 && containsTerm(term, text, false);
   });
+}
+
+/**
+ * Target positions of the Vietnamese term or an accepted variant, for highlighting. Uses the same rules as
+ * targetHasTerm (whole words, case-insensitive); longer spellings win, so "Lô Đất" is not split into "Lô".
+ */
+export function findTargetTermRanges(
+  targetText: string,
+  vietnameseTerm: string,
+  acceptVariants: readonly string[] | null = [],
+  blocked: readonly TextRange[] = []
+): TextRange[] {
+  const terms = [vietnameseTerm, ...(acceptVariants ?? [])]
+    .map((term) => term.trim())
+    .filter(Boolean)
+    .sort((left, right) => right.length - left.length);
+  return findTermRanges(targetText, terms, false, null, blocked);
 }

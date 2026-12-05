@@ -45,14 +45,12 @@ import type {
   TranslationSuggestionSource,
   TranslationSuggestionSourceExtended,
 } from '@/types';
-import { findSourceTermRanges, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
+import { findSourceTermRanges, findTargetTermRanges, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import {
   findWorkspaceProtectedRanges,
-  findWorkspaceTermRanges,
   replaceWorkspaceText,
-  workspaceRangesOverlap,
   type WorkspaceTextRange,
 } from '@/lib/workspace-text-utils';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
@@ -1644,11 +1642,16 @@ function buildSourceHighlightRanges(
     const term = getGlossaryDisplayTerm(match).trim();
     if (term.length < 2) continue;
 
-    // Source highlights follow the entry's matching rules (variants, exclusions, case); target text stays literal.
+    // Highlights follow the entry's matching rules: source variants, exclusions and case, or accepted target variants.
     const termRanges =
       glossarySide === 'source'
-        ? findSourceTermRanges(text, term, match).filter((range) => !workspaceRangesOverlap(range.start, range.end, blockedRanges))
-        : findWorkspaceTermRanges(text, term, blockedRanges);
+        ? findSourceTermRanges(text, term, match, blockedRanges)
+        : findTargetTermRanges(
+            text,
+            term,
+            match.acceptVariants?.filter((variant) => variant.trim().length >= 2),
+            blockedRanges
+          );
     for (const termRange of termRanges) {
       ranges.push({
         ...termRange,

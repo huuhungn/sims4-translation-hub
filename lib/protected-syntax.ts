@@ -160,6 +160,8 @@ function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: s
   const sourceDecoded = decodeSimsText(sourceText);
   const sourceItems = extractProtectedSyntax(sourceText);
   const candidateItems = extractProtectedSyntax(candidateText);
+  // With an omitted gender pair the occurrence-based anchors are ambiguous, so do not guess where breaks go.
+  if (candidateItems.length !== sourceItems.length) return candidateText;
   const insertions: Array<{ index: number; text: string }> = [];
 
   for (const group of sourceGroups) {
@@ -259,13 +261,54 @@ export function stripProtectedSyntax(value: string): string {
   return decodeSimsText(value).replace(NESTED_SIM_BRANCH_PATTERN, ' ').replace(PROTECTED_SYNTAX_PATTERN, ' ');
 }
 
+// True when sourceItems[index] and the next item form one gender pair ({M0.his}{F0.her}) with no protected syntax inside.
+function isDroppableGenderPair(items: ProtectedSyntaxItem[], index: number): boolean {
+  const first = items[index];
+  const second = items[index + 1];
+  if (!first || !second || first.index + first.text.length !== second.index) return false;
+  const a = first.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(first.text) : null;
+  const b = second.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(second.text) : null;
+  return Boolean(
+    a && b &&
+    a[1][0] !== b[1][0] &&
+    a[1].slice(1) === b[1].slice(1) &&
+    syntaxKey(first) === `placeholder:{${a[1]}.*}` &&
+    syntaxKey(second) === `placeholder:{${b[1]}.*}`
+  );
+}
+
+// Vietnamese often leaves out a repeated possessive, and the game shows nothing for a pair that is absent, so a whole
+// gender pair may be omitted. True when the candidate equals the source keys with some such pairs left out, and differs
+// in no other way (a lone M or F branch, reordering, other syntax). Tries both keeping and omitting each pair.
+function matchesWithOmittedPairs(sourceItems: ProtectedSyntaxItem[], candidateKeys: string[]): boolean {
+  // Candidate positions reachable after each source item; iterative so long strings cannot overflow the stack.
+  let positions = new Set([0]);
+  for (let index = 0; index < sourceItems.length && positions.size > 0; ) {
+    const key = syntaxKey(sourceItems[index]);
+    const next = new Set<number>();
+    if (isDroppableGenderPair(sourceItems, index)) {
+      const pairKey = syntaxKey(sourceItems[index + 1]);
+      for (const position of positions) {
+        next.add(position);
+        if (candidateKeys[position] === key && candidateKeys[position + 1] === pairKey) next.add(position + 2);
+      }
+      index += 2;
+    } else {
+      for (const position of positions) if (candidateKeys[position] === key) next.add(position + 1);
+      index += 1;
+    }
+    positions = next;
+  }
+  return positions.has(candidateKeys.length);
+}
+
 export function compareProtectedSyntax(sourceText: string, candidateText: string): ProtectedSyntaxComparison {
   const sourceItems = extractProtectedSyntax(sourceText);
   const candidateItems = extractProtectedSyntax(candidateText);
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
-  const sourceKeys = sourceItems.map(syntaxKey);
   const candidateKeys = candidateItems.map(syntaxKey);
+  const sourceKeys = matchesWithOmittedPairs(sourceItems, candidateKeys) ? candidateKeys : sourceItems.map(syntaxKey);
   const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
   const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
   const sourceLineBreaks = sourceLineBreakSequence.length;

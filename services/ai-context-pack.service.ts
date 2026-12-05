@@ -136,7 +136,7 @@ function formatRulesForSource(englishText: string): string {
     `Sims placeholders/tokens: ${tokens.length > 0 ? tokens.join(' ') : 'None'}`,
     formatProtectedSyntaxSummary(englishText),
     ...(hasGenderBranch(englishText) ? [
-      'GENDER BRANCHES: keep each {M0.…}/{F0.…} branch with the same letter and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}). Choose pronouns that fit the Sim and context.',
+      'GENDER BRANCHES: keep each {M0.…}/{F0.…} branch with the same letter and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}). Choose pronouns that fit the Sim and context. When the owner is the subject or obvious, leave out a possessive pair or write "mình"; drop the whole {M0.…}{F0.…} pair, never one branch.',
     ] : []),
     ...(hasUiHighlightTags ? [
       'TAG INTEGRATION: The Vietnamese text around each tag must integrate the tagged content seamlessly into one natural sentence. Do NOT translate a word outside the tag and then repeat it inside — this creates a stutter when rendered.',

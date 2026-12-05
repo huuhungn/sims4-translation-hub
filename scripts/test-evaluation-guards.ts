@@ -89,6 +89,7 @@ async function main() {
   const {
     dedupeWorkspaceOptionsForDisplay,
     isForceApprovalEligibleCandidate,
+    warningOverrideReasonsByVersion,
   } = await import('../services/translation-suggestions.service');
   const {
     buildWorkspaceFocusHref,
@@ -1637,6 +1638,34 @@ async function main() {
   assert.equal(mergedUploadAi[0].optionKey, 'suggestion:1');
   assert.equal(mergedUploadAi[0].source, 'human');
   assert.deepEqual(mergedUploadAi[0].originLabels, ['Upload', 'AI']);
+
+  // A warning-override reason on a history entry survives a merge into a same-text option, whichever wins.
+  const historyWithReason = makeWorkspaceOption({
+    id: -9,
+    rawId: 9,
+    optionKey: 'history:9',
+    kind: 'history',
+    source: 'history',
+    suggestedText: uploadedDuplicate.suggestedText,
+    sourceLabel: 'Version History',
+    warningOverrideReason: 'Name is intentionally untranslated.',
+  });
+  for (const order of [[uploadedDuplicate, historyWithReason], [historyWithReason, uploadedDuplicate]]) {
+    const merged = dedupeWorkspaceOptionsForDisplay(order);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].warningOverrideReason, 'Name is intentionally untranslated.');
+  }
+  assert.equal('warningOverrideReason' in mergedUploadAi[0], false);
+
+  const reasons = warningOverrideReasonsByVersion([
+    { translationId: 1, version: 3, warningOverrideReason: '  Keep the brand name.  ' },
+    { translationId: 1, version: 4 },
+    { translationId: 1, version: '5', warningOverrideReason: 'wrong version type' },
+    { translationId: 1, version: 6, warningOverrideReason: '   ' },
+    null,
+    'not an object',
+  ]);
+  assert.deepEqual([...reasons], [[3, 'Keep the brand name.']]);
 
   const aiOnly = dedupeWorkspaceOptionsForDisplay([aiDuplicate]);
   assert.deepEqual(aiOnly[0].originLabels, ['AI']);

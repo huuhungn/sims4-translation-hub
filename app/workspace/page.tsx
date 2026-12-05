@@ -388,6 +388,7 @@ type WorkspaceSuggestion = {
   version?: number | null;
   editedBy?: string | null;
   editSource?: string | null;
+  warningOverrideReason?: string | null;
   scoreStatus?: CandidateScore['scoreStatus'];
   isNotScored?: boolean;
   notScoredReason?: string | null;
@@ -8073,6 +8074,12 @@ function WorkspacePageContent() {
                                       keyPrefix: `vietnamese-option-${workspaceOptionKey}`,
                                     })}
 	                              </div>
+                                {suggestion.warningOverrideReason ? (
+                                  <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-900">
+                                    <span className="font-black">Approved despite warnings:</span>{' '}
+                                    <span className="whitespace-pre-wrap break-words">{suggestion.warningOverrideReason}</span>
+                                  </div>
+                                ) : null}
                                 {renderReviewAuditPanel(suggestionReviewAudit, 'Format / Glossary Audit')}
 	                              {scorePercent !== null || isSuggestionNotScored(suggestion) ? renderWhyThisScore(suggestion, splitWarnings) : null}
                                 {suggestion.ragEvidenceSummary ||

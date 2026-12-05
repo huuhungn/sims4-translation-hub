@@ -177,6 +177,8 @@ export interface WorkspaceOptionDto {
   version?: number | null;
   editedBy?: string | null;
   editSource?: string | null;
+  /** Reason a reviewer gave when approving this version despite review warnings. */
+  warningOverrideReason?: string | null;
   scoreStatus?: CandidateScore['scoreStatus'];
   isNotScored?: boolean;
   notScoredReason?: string | null;
@@ -1028,6 +1030,25 @@ function markCurrentDraftOption(option: WorkspaceOptionDto): WorkspaceOptionDto 
   };
 }
 
+/** Maps approved versions to the warning-override reason recorded in their approval audit details. */
+export function warningOverrideReasonsByVersion(detailsList: unknown[]): Map<number, string> {
+  const reasons = new Map<number, string>();
+  for (const details of detailsList) {
+    if (!details || typeof details !== 'object') continue;
+    const { version, warningOverrideReason } = details as { version?: unknown; warningOverrideReason?: unknown };
+    if (typeof version === 'number' && typeof warningOverrideReason === 'string' && warningOverrideReason.trim()) {
+      reasons.set(version, warningOverrideReason.trim());
+    }
+  }
+  return reasons;
+}
+
+// Merging a history entry into a same-text suggestion must not drop the history entry's override reason.
+function keepWarningOverrideReason(primary: WorkspaceOptionDto, other: WorkspaceOptionDto) {
+  const reason = primary.warningOverrideReason ?? other.warningOverrideReason;
+  return reason ? { warningOverrideReason: reason } : {};
+}
+
 function dedupeWorkspaceOptions(options: WorkspaceOptionDto[]): WorkspaceOptionDto[] {
   const deduped = new Map<string, WorkspaceOptionDto>();
 
@@ -1057,11 +1078,13 @@ function dedupeWorkspaceOptions(options: WorkspaceOptionDto[]): WorkspaceOptionD
     ) {
       deduped.set(dedupeKey, {
         ...optionWithOrigins,
+        ...keepWarningOverrideReason(optionWithOrigins, current),
         originLabels: mergeWorkspaceOptionOriginLabels(optionWithOrigins, current),
       });
     } else {
       deduped.set(dedupeKey, {
         ...current,
+        ...keepWarningOverrideReason(current, optionWithOrigins),
         originLabels: mergeWorkspaceOptionOriginLabels(current, optionWithOrigins),
       });
     }
@@ -1165,6 +1188,17 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
       .where(eq(translationVersions.translationId, translationId))
       .orderBy(desc(translationVersions.version), desc(translationVersions.createdAt), desc(translationVersions.id))
       .limit(100);
+    const approvalReasonRows = await db
+      .select({ details: auditLog.details })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.action, 'translation.suggestion_approved'),
+          sql`${auditLog.details}->>'translationId' = ${String(translationId)}`,
+          sql`${auditLog.details}->>'warningOverrideReason' is not null`
+        )
+      );
+    const overrideReasons = warningOverrideReasonsByVersion(approvalReasonRows.map((row) => row.details));
 
     const scoring = {
       candidateScores: translation.candidateScores,
@@ -1178,7 +1212,12 @@ export async function listWorkspaceOptions(translationId: number): Promise<Works
       dedupeWorkspaceOptionsForDisplay([
         ...suggestionRows.map((row) => attachOptionScore(toSuggestionOption(row), scoring, freshness)),
         ...historyRows.map((row) => {
-          const option = attachOptionScore(toHistoryOption(row), scoring, freshness);
+          const reason = row.editSource === 'approve_suggestion' ? overrideReasons.get(row.version) : undefined;
+          const option = attachOptionScore(
+            { ...toHistoryOption(row), ...(reason ? { warningOverrideReason: reason } : {}) },
+            scoring,
+            freshness
+          );
           return currentDraftText && row.vietnameseText.trim() === currentDraftText
             ? markCurrentDraftOption(option)
             : option;

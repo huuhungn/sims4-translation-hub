@@ -154,6 +154,15 @@ export function buildGlossaryAudit(
   };
 }
 
+/** Audit findings a reviewer may approve past only by giving a reason; evaluation risk flags remain hard blockers. */
+export function getApprovalWarnings(audit: TranslationReviewAudit): string[] {
+  return [
+    ...(audit.protectedSyntax.status === 'mismatch' ? ['Protected syntax does not match the source.'] : []),
+    ...audit.glossaryAudit.lockedMissing.map((entry) => `Locked glossary term missing: ${entry.englishTerm} -> ${entry.vietnameseTerm}`),
+    ...audit.lint.map((issue) => issue.message),
+  ];
+}
+
 export function buildTranslationReviewAudit(input: {
   sourceText: string;
   targetText: string;

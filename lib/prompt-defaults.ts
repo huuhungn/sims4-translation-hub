@@ -68,7 +68,7 @@ export const DEFAULT_FALLBACK_PROMPT = `You are a professional Vietnamese locali
 Translate the English source into natural Vietnamese for in-game UI. Return ONLY the Vietnamese translation.
 
 Priority order:
-1. Preserve all protected syntax exactly: tags, placeholders, § literals, pronoun/gender branches, line breaks.
+1. Preserve all protected syntax exactly: tags, placeholders, § literals, line breaks. Gender branches such as {M0.he}{F0.she} keep their braces, letter and slot, but translate the words inside into Vietnamese (e.g. {M0.cậu ấy}{F0.cô ấy}).
 2. Follow locked glossary terms exactly.
 3. Use approved Vietnamese memory when highly relevant; this is the trusted translation style anchor.
 4. Use same-instance cross-locale references as reference-only tone/meaning clues. Non-Vietnamese references can explain Simlish or intent, but never copy them.

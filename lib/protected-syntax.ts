@@ -69,8 +69,17 @@ function classifyProtectedSyntax(value: string): ProtectedSyntaxKind {
   return 'token';
 }
 
+// The game shows the words inside a gender branch ({M0.he}{F0.she}), and official translations localize them
+// ({M0.Er}{F0.Sie}), so only the branch letter and slot have to match the source.
+const GENDER_BRANCH_PATTERN = /^\{([MF]\d+)\.[^{}]*\}$/;
+
 function sequence(values: ProtectedSyntaxItem[]): string[] {
   return values.map((item) => `${item.kind}:${item.kind === 'tag' ? normalizeTag(item.text) : item.text}`);
+}
+
+function syntaxKey(item: ProtectedSyntaxItem): string {
+  const branch = item.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(item.text) : null;
+  return branch ? `placeholder:{${branch[1]}.*}` : sequence([item])[0];
 }
 
 function diffSequence(left: string[], right: string[]): string[] {
@@ -263,18 +272,20 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
   const candidateItems = extractProtectedSyntax(candidateText);
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
+  const sourceKeys = sourceItems.map(syntaxKey);
+  const candidateKeys = candidateItems.map(syntaxKey);
   const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
   const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
   const sourceLineBreaks = sourceLineBreakSequence.length;
   const candidateLineBreaks = candidateLineBreakSequence.length;
-  const missing = diffSequence(sourceSequence, candidateSequence);
-  const unexpected = diffSequence(candidateSequence, sourceSequence);
+  const missing = diffSequence(sourceKeys, candidateKeys);
+  const unexpected = diffSequence(candidateKeys, sourceKeys);
 
   return {
     matches:
       sequencesMatch(sourceLineBreakSequence, candidateLineBreakSequence) &&
-      sourceSequence.length === candidateSequence.length &&
-      sourceSequence.every((value, index) => value === candidateSequence[index]),
+      sourceKeys.length === candidateKeys.length &&
+      sourceKeys.every((value, index) => value === candidateKeys[index]),
     source: sourceSequence,
     candidate: candidateSequence,
     missing,
@@ -328,7 +339,7 @@ export function repairGeneratedProtectedSyntax(
       const sourceItem = sourceItems[index];
       const candidateItem = candidateItems[index];
       if (!sourceItem || !candidateItem) continue;
-      if (sourceItem.kind !== candidateItem.kind || sourceItem.text === candidateItem.text) continue;
+      if (sourceItem.kind !== candidateItem.kind || syntaxKey(sourceItem) === syntaxKey(candidateItem)) continue;
 
       repaired =
         repaired.slice(0, candidateItem.index) +

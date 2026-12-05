@@ -2785,7 +2785,7 @@ Hard rules:
 - Score absolute production quality from 1 to 100 using meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, and contextFit.
 - Return qualityVerdict: excellent (90-100), usable (75-89), weak (50-74), or bad (<50).
 - vietnameseNaturalness is highest priority.
-- HTML tags, Sims placeholders, Â§ literals, line breaks, and pronoun/gender branches must be preserved exactly.
+- HTML tags, Sims placeholders, Â§ literals, and line breaks must be preserved exactly. Gender branches such as {{M0.he}}{{F0.she}} must keep their braces, letter and slot; Vietnamese words inside them are correct, not a format error.
 - Render mentally after stripping tags; repeated words, tag-adjacent duplicated meaning, or awkward flow must score lower.
 - Reasoning must quote only text that literally appears in that option. Do not cite invented Vietnamese text.
 - Preserve source structural separators, especially " - ".
@@ -2817,7 +2817,7 @@ Options:
 
 Rules:
 - Score 1 to 100 for Vietnamese quality and source meaning.
-- Preserve tags, placeholders, line breaks, pronoun/gender branches, and separators.
+- Preserve tags, placeholders, line breaks, and separators. Keep gender branch structure ({{M0.…}}{{F0.…}}) and translate the words inside into Vietnamese.
 - Reasoning must quote only text present in the option.
 - Return every listed optionKey exactly once as optionScores.
 
@@ -3310,7 +3310,7 @@ Hard rules:
 - Vietnamese naturalness matters: a fluent Vietnamese UI string should beat a literal or mixed-English string. vietnameseNaturalness is the HIGHEST-PRIORITY rubric dimension.
 - Do not be lenient because this is the only available Vietnamese option. A weak single option must still get a weak/bad absolute score so it can be found by Low Confidence.
 - If score is 85 or higher, reasoning must cite concrete evidence that the translation is genuinely strong.
-- HTML tags, Sims placeholders, § literals, line breaks, and pronoun/gender branches must be preserved exactly.
+- HTML tags, Sims placeholders, § literals, and line breaks must be preserved exactly. Gender branches such as {{M0.he}}{{F0.she}} must keep their braces, letter and slot; Vietnamese words inside them are correct, not a format error.
 - MENTAL RENDER TEST: Mentally strip all HTML/XML tags and read the plain text aloud as one sentence. If a word or phrase is repeated (stuttering), or the sentence does not flow naturally, score vietnameseNaturalness at 20 or lower.
 - TAG-ADJACENT REDUNDANCY: If Vietnamese text immediately before or after an HTML tag semantically duplicates the content inside that tag, this is a severe fluency defect. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons". Penalize heavily.
 - REASONING GROUNDING: Your reasoning MUST reference ONLY text that actually appears in the candidate string. Never fabricate or substitute translations not present. If the candidate says "Bài Học", write "Bài Học" — not "Hướng Dẫn" or any other text.

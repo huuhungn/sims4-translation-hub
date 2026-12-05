@@ -870,6 +870,22 @@ async function main() {
   assert.equal(protectedSequence.matches, true);
   assert.deepEqual(protectedSequence.simsLiterals.source, ['§2,000']);
 
+  // Gender branches may carry Vietnamese words, but the branch letter, slot and order must still match.
+  const genderSource = '{0.SimFirstName} misses {M0.his}{F0.her} friend. {M0.He}{F0.She} is sad.';
+  assert.equal(
+    compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}{F0.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches,
+    true
+  );
+  assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.his}{F0.her}. {M0.He}{F0.She} buồn.').matches, true);
+  assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M1.của cậu ấy}{F1.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, false);
+  assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {F0.của cô ấy}{M0.của cậu ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, false);
+  assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, false);
+  assert.equal(compareProtectedSyntax('{0.SimFirstName} won', '{0.TênSim} thắng').matches, false);
+  assert.equal(
+    repairGeneratedProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}{F0.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').text,
+    '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}{F0.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.'
+  );
+
   const marketingSourceWithLiteralBreaks =
     'Intro copy.\\n\\n<font color="#1A81E1">Expansion Pack Features:</font>\\n\\n<ul type="circle"><li>An Endless Journey</li></ul>\\n\\nFooter <span class="link"><a href="event:https://www.ea.com/legal/user-agreement">EA User Agreement</a></span>.';
   const marketingCandidateOneLine =

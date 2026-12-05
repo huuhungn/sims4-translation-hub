@@ -188,4 +188,29 @@ assert.equal(codes('Use ngưòi', 'Dùng ngưòi').includes('malformed_vi_syllab
 assert.equal(codes('Hello', 'Chào ngưòi'.normalize('NFD')).includes('malformed_vi_syllable'), true, 'decomposed text is still checked');
 assert.equal(codes('Hello', 'Chào người'.normalize('NFD')).includes('malformed_vi_syllable'), false, 'valid decomposed text');
 
+// Tone mark placement: old style on the second vowel of an open oa, oe, uy syllable becomes the new style.
+const nfc = (text: string) => text.normalize('NFC');
+const toneFix = (target: string) => fixFor('Hello', nfc(target), 'tone_mark_placement');
+assert.equal(toneFix('hoà'), nfc('hòa'));
+assert.equal(toneFix('Khoẻ mạnh'), nfc('Khỏe mạnh'));
+assert.equal(toneFix('thuỷ'), nfc('thủy'));
+assert.equal(toneFix('HOÀ'), nfc('HÒA'));
+assert.equal(toneFix('Hoà'), nfc('Hòa'));
+assert.equal(toneFix('tuỳ chọn'), nfc('tùy chọn'));
+assert.equal(toneFix('hoạ hoá hoả hoã tuý tuỷ tuỹ tuỵ xoè xoé xoẻ xoẽ xoẹ'), nfc('họa hóa hỏa hõa túy tủy tũy tụy xòe xóe xỏe xõe xọe'));
+assert.equal(toneFix('hoà và khoẻ, thuỷ và tuỳ'), nfc('hòa và khỏe, thủy và tùy'), 'several occurrences');
+assert.equal(toneFix('Chào {0.SimFirstName} hoà'), nfc('Chào {0.SimFirstName} hòa'));
+for (const ok of ['hoàn', 'hoạt', 'khoắn', 'thuyền', 'tuyết', 'quyển', 'hoằng', 'quý', 'quỳ', 'quỷ', 'quỹ', 'quỵ', 'Quý', 'hòa', 'khỏe', 'thủy', 'tùy', 'huỳnh', 'khuỷu', 'Xin chào']) {
+  assert.equal(codes('Hello', nfc(ok)).includes('tone_mark_placement'), false, `not flagged: ${ok}`);
+}
+assert.equal(codes('Hello', nfc('Chào {0.hoà}')).includes('tone_mark_placement'), false, 'placeholder');
+assert.equal(codes('Hello', nfc('Chào <a href="https://x.example/hoà">bạn</a>')).includes('tone_mark_placement'), false, 'tag and URL');
+assert.equal(codes('Hello %s', nfc('Chào %s')).includes('tone_mark_placement'), false, 'format token');
+assert.equal(codes('Hello', nfc('Chào [hoà]')).includes('tone_mark_placement'), false, 'bracket token');
+assert.equal(toneFix('hoà [hoà] {0.hoà}'), nfc('hòa [hoà] {0.hoà}'), 'only text outside protected syntax changes');
+assert.equal(applyTranslationLintFixes('', nfc('thuỷ hoà')), nfc('thủy hòa'));
+assert.equal(applyTranslationLintFixes('', nfc('thủy hòa')), nfc('thủy hòa'), 'idempotent');
+assert.equal(applyTranslationLintFixes('', applyTranslationLintFixes('', nfc('Khoẻ HOÀ'))), nfc('Khỏe HÒA'));
+assert.equal(applyTranslationLintFixes('', 'hoà'.normalize('NFD')), nfc('hòa'), 'decomposed text is normalised first');
+
 console.log('translation lint tests passed');

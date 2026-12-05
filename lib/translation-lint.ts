@@ -15,7 +15,8 @@ export type TranslationLintCode =
   | 'first_letter_case'
   | 'number_mismatch'
   | 'repeated_word'
-  | 'malformed_vi_syllable';
+  | 'malformed_vi_syllable'
+  | 'tone_mark_placement';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -221,6 +222,20 @@ function isMalformedVietnameseSyllable(word: string): boolean {
   return ['c', 'ch', 'p', 't'].includes(coda) && tones[0] !== VI_ACUTE && tones[0] !== VI_DOT_BELOW;
 }
 
+// Old-style tone placement in the open syllables oa, oe and uy ("hoà", "thuỷ"); this project writes the tone on the first vowel.
+// "qu" + y keeps its tone ("quý": the u belongs to qu), and any letter after the pair makes a closed syllable ("hoàn", "thuyền").
+// Format tokens (%s, [token]) are matched first and returned unchanged.
+const OLD_TONE_PATTERN = /(%\w+|\[[^\[\]]+\])|(?:([oO])([àáảãạèéẻẽẹÀÁẢÃẠÈÉẺẼẸ])|(?<![qQ])([uU])([ỳýỷỹỵỲÝỶỸỴ]))(?![\p{L}\p{M}])/gu;
+
+function moveToneToFirstVowel(text: string): string {
+  return text.replace(OLD_TONE_PATTERN, (match, token?: string, o?: string, oMarked?: string, u?: string, uMarked?: string) => {
+    if (token) return match;
+    const first = o ?? u ?? '';
+    const [base, tone] = (oMarked ?? uMarked ?? '').normalize('NFD');
+    return `${(first + tone).normalize('NFC')}${base}`;
+  });
+}
+
 function vietnameseWords(text: string): string[] {
   return splitSegments(text)
     .filter((segment) => !segment.isProtected)
@@ -344,6 +359,15 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   if (repeated && !findRepeatedWord(source)) {
     // No automatic fix: Vietnamese reduplication ("xanh xanh") is productive and often intended.
     issues.push({ code: 'repeated_word', message: `Repeated word "${repeated}"; check it is intended.` });
+  }
+
+  const toneFixed = mapOutsideProtected(target, moveToneToFirstVowel);
+  if (toneFixed !== target) {
+    issues.push({
+      code: 'tone_mark_placement',
+      message: 'Old-style tone placement (oà, oè, uỳ); this project puts the tone on the first vowel (òa, òe, ùy).',
+      fixed: toneFixed,
+    });
   }
 
   const malformed = findMalformedVietnameseSyllables(target, source);

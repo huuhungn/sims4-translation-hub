@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { SIMS_LOT_EXCLUDE_PATTERN, formatAcceptedVariants, isValidExcludePhrases, sourceHasTerm, targetHasTerm } from '../lib/glossary-matching';
+import { glossaryMatchingFieldsSchema } from '../lib/glossary-status';
+import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
+
+const lot = { excludePattern: SIMS_LOT_EXCLUDE_PATTERN };
+const lotWithPlural = { ...lot, sourceVariants: ['Lots'] };
+
+// The migration backfills the same phrases the code seeds.
+assert.equal(SIMS_LOT_EXCLUDE_PATTERN, 'a lot|a lots|lot of|lots of');
+assert.ok(readFileSync('db/migrations/0035_glossary_source_variants.sql', 'utf8').includes(`'${SIMS_LOT_EXCLUDE_PATTERN}'`));
+
+// Exclude phrases: the English idiom is not the term, the parcel meaning is.
+assert.equal(sourceHasTerm('Lot', 'Buy a lot of food', lot), false);
+assert.equal(sourceHasTerm('Lot', 'That is a lot of clutter.', lot), false);
+assert.equal(sourceHasTerm('Lot', 'There are lots of rewards.', lotWithPlural), false);
+assert.equal(sourceHasTerm('Lot', 'lots of fun', lotWithPlural), false);
+assert.equal(sourceHasTerm('Lot', 'We have A LOT   OF fun', lot), false);
+assert.equal(sourceHasTerm('Lot', 'Lot Type', lot), true);
+assert.equal(sourceHasTerm('Lot', 'No traits are assigned to this lot.', lot), true);
+assert.equal(sourceHasTerm('Lot', 'Visit a lot of friends, then go to the Lot', lot), true);
+assert.equal(sourceHasTerm('Lot', 'a lot a lot Lot', lot), true);
+assert.equal(sourceHasTerm('Lot', 'Lot Type', {}), true);
+assert.equal(sourceHasTerm('Lot', 'Buy a lot of food', {}), true);
+
+// Source variants count as the term; exclusions apply to them too.
+assert.equal(sourceHasTerm('Lot', 'Residential Lots', lot), false);
+assert.equal(sourceHasTerm('Lot', 'Residential Lots', lotWithPlural), true);
+assert.equal(sourceHasTerm('Lot', 'Buy lots of food', lotWithPlural), false);
+assert.equal(sourceHasTerm('Lot', 'Buy a lot', lotWithPlural), false);
+assert.equal(sourceHasTerm('Lot', 'Buy a lot of food and visit Lots', lotWithPlural), true);
+
+// Plain matching keeps whole-word semantics.
+assert.equal(sourceHasTerm('Trait', 'Portrait reference image'), false);
+assert.equal(sourceHasTerm('Trait', 'Trait reference label'), true);
+assert.equal(sourceHasTerm('Build/Buy', 'Open Build/Buy mode'), true);
+assert.equal(sourceHasTerm('', 'anything'), false);
+
+// Case sensitivity applies to the English term in the source only.
+assert.equal(sourceHasTerm('Lot', 'this lot is big'), true);
+assert.equal(sourceHasTerm('Lot', 'this lot is big', { caseSensitive: true }), false);
+assert.equal(sourceHasTerm('Lot', 'Lot Type', { caseSensitive: true }), true);
+assert.equal(targetHasTerm('mot lo dat lon', 'Lo Dat'), true);
+
+// Accepted variants satisfy target presence.
+assert.equal(targetHasTerm('Chon dac diem', 'Đặc Điểm'), false);
+assert.equal(targetHasTerm('Chon dac diem', 'Đặc Điểm', ['Dac Diem']), true);
+assert.equal(targetHasTerm('Chọn đặc điểm của Sim', 'Đặc Điểm', ['đặc điểm']), true);
+assert.equal(targetHasTerm('Chon dac diem', 'Đặc Điểm', ['  ', 'Dac Diem']), true);
+assert.equal(targetHasTerm('', 'Đặc Điểm', ['Dac Diem']), false);
+
+// Stored values are only ever literal phrases: regex syntax is never compiled, so it cannot backtrack.
+const hostileSource = `Lot ${'a'.repeat(5000)}!`;
+for (const hostile of ['(a|aa)+$', '(a+)+$', String.raw`(\w*)*x`, '(', '[', String.raw`(lot)\s+\1`]) {
+  const started = performance.now();
+  assert.equal(sourceHasTerm('Lot', hostileSource, { excludePattern: hostile }), true);
+  assert.ok(performance.now() - started < 50, `exclude phrases ${hostile} must match quickly`);
+}
+assert.equal(sourceHasTerm('Lot', 'Lot (a|aa)+$', { excludePattern: '(a|aa)+$' }), true);
+assert.equal(sourceHasTerm('Lot', '(a)+', { excludePattern: '(a)+' }), false);
+assert.doesNotThrow(() => sourceHasTerm('Lot', 'a lot of fun', { excludePattern: '(' }));
+
+// Phrase list limits.
+assert.equal(isValidExcludePhrases(SIMS_LOT_EXCLUDE_PATTERN), true);
+assert.equal(isValidExcludePhrases(''), true);
+assert.equal(isValidExcludePhrases('a lot||lots of'), false);
+assert.equal(isValidExcludePhrases('a lot|'), false);
+assert.equal(isValidExcludePhrases('x'.repeat(61)), false);
+assert.equal(isValidExcludePhrases(Array.from({ length: 21 }, (_, i) => `p${i}`).join('|')), false);
+assert.equal(isValidExcludePhrases('x'.repeat(201)), false);
+
+// Request validation rejects bad phrase lists and oversized variant lists.
+const bodySchema = z.object(glossaryMatchingFieldsSchema);
+assert.equal(bodySchema.safeParse({ excludePattern: 'a lot||lots of' }).success, false);
+assert.equal(bodySchema.safeParse({ excludePattern: 'x'.repeat(201) }).success, false);
+assert.equal(bodySchema.safeParse({ excludePattern: SIMS_LOT_EXCLUDE_PATTERN, caseSensitive: true }).success, true);
+assert.equal(bodySchema.safeParse({ excludePattern: null }).success, true);
+for (const field of ['acceptVariants', 'sourceVariants'] as const) {
+  assert.equal(bodySchema.safeParse({ [field]: Array.from({ length: 21 }, (_, i) => `v${i}`) }).success, false);
+  assert.equal(bodySchema.safeParse({ [field]: ['ok', '   '] }).success, false);
+  assert.equal(bodySchema.safeParse({ [field]: ['x'.repeat(201)] }).success, false);
+  assert.deepEqual(bodySchema.parse({ [field]: ['  Lots '] })[field], ['Lots']);
+}
+
+// Review audit: entry data drives matching, variants and ambiguity.
+const lotEntry = {
+  englishTerm: 'Lot',
+  vietnameseTerm: 'Lô Đất',
+  isLocked: true,
+  excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+  sourceVariants: ['Lots'],
+};
+const idiom = buildTranslationReviewAudit({
+  sourceText: 'Buy a lot of food',
+  targetText: 'Mua nhieu thuc an',
+  glossaryEntries: [lotEntry],
+});
+assert.deepEqual(idiom.glossaryAudit.lockedMissing, []);
+const parcel = buildTranslationReviewAudit({
+  sourceText: 'Save this lot',
+  targetText: 'Luu khu nay',
+  glossaryEntries: [lotEntry],
+});
+assert.equal(parcel.glossaryAudit.lockedMissing.length, 1);
+assert.deepEqual(parcel.reviewBlockers, ['locked_glossary_missing:Lot']);
+const plural = buildTranslationReviewAudit({
+  sourceText: 'Residential Lots',
+  targetText: 'Khu dan cu',
+  glossaryEntries: [lotEntry],
+});
+assert.equal(plural.glossaryAudit.lockedMissing.length, 1);
+assert.deepEqual(plural.reviewBlockers, ['locked_glossary_missing:Lot']);
+const pluralPresent = buildTranslationReviewAudit({
+  sourceText: 'Residential Lots',
+  targetText: 'Các Lô Đất dân cư',
+  glossaryEntries: [lotEntry],
+});
+assert.deepEqual(pluralPresent.glossaryAudit.lockedMissing, []);
+
+const trait = { englishTerm: 'Trait', vietnameseTerm: 'Đặc Điểm', isLocked: true };
+const variantAudit = buildTranslationReviewAudit({
+  sourceText: 'Pick a Trait',
+  targetText: 'Chon dac diem',
+  glossaryEntries: [{ ...trait, acceptVariants: ['Dac Diem'] }],
+});
+assert.deepEqual(variantAudit.glossaryAudit.lockedMissing, []);
+assert.equal(variantAudit.glossaryAudit.lockedMatched.length, 1);
+
+const ambiguousAudit = buildTranslationReviewAudit({
+  sourceText: 'Pick a Trait',
+  targetText: 'Chon mot muc',
+  glossaryEntries: [{ ...trait, ambiguous: true }],
+});
+assert.deepEqual(ambiguousAudit.glossaryAudit.lockedMissing, []);
+assert.equal(ambiguousAudit.glossaryAudit.referenceMatched.length, 1);
+assert.deepEqual(ambiguousAudit.reviewBlockers, []);
+assert.deepEqual(getApprovalWarnings(ambiguousAudit), []);
+
+const unambiguousAudit = buildTranslationReviewAudit({
+  sourceText: 'Pick a Trait',
+  targetText: 'Chon mot muc',
+  glossaryEntries: [trait],
+});
+assert.equal(unambiguousAudit.glossaryAudit.lockedMissing.length, 1);
+
+// Prompt retrieval has no pure filter (it is a SQL condition), so check the source keeps ambiguous rows out of it.
+const glossaryService = readFileSync('services/glossary.service.ts', 'utf8');
+assert.match(glossaryService, /includeReference \? undefined : and\(eq\(glossary\.isLocked, true\), eq\(glossary\.ambiguous, false\)\)/);
+assert.match(readFileSync('services/rag-retrieval.service.ts', 'utf8'), /eq\(glossary\.ambiguous, false\)/);
+
+// Overlapping exclusion phrases blank their union in any order.
+for (const excludePattern of ['a lot|a lot of lots', 'a lot of lots|a lot']) {
+  assert.equal(sourceHasTerm('Lot', 'Buy a lot of lots', { sourceVariants: ['Lots'], excludePattern }), false);
+}
+// Astral characters before an exclusion do not shift the blanked span.
+assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot', { excludePattern: SIMS_LOT_EXCLUDE_PATTERN }), false);
+assert.equal(sourceHasTerm('Lot', '\u{1F3E0} a lot near the Lot', { excludePattern: SIMS_LOT_EXCLUDE_PATTERN }), true);
+
+// Prompt guidance names accepted target variants.
+assert.equal(formatAcceptedVariants(['Đặc Tính', ' ', 'đặc điểm']), ' (also accepted: Đặc Tính, đặc điểm)');
+assert.equal(formatAcceptedVariants([]), '');
+
+console.log('glossary matching tests passed');

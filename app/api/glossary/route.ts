@@ -5,7 +5,7 @@ import {
   listGlossaryEntries,
 } from '@/services/glossary.service';
 import { formatErrorResponse } from '@/lib/errors';
-import { glossaryStatusSchema } from '@/lib/glossary-status';
+import { glossaryMatchingFieldsSchema, glossaryStatusSchema } from '@/lib/glossary-status';
 import { optionalBooleanQuerySchema } from '@/lib/query-params';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +25,7 @@ const glossaryCreateSchema = z.object({
   vietnameseTerm: z.string().trim().min(1),
   rulesContext: z.string().trim().optional(),
   isLocked: z.boolean().optional(),
+  ...glossaryMatchingFieldsSchema,
 });
 
 function getEditorId(request: NextRequest): string {

@@ -1,3 +1,4 @@
+import { sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from './glossary-matching';
 import { compareProtectedSyntax } from './protected-syntax';
 import { decodeSimsText } from './textUtils';
 import { lintTranslation, type TranslationLintIssue } from './translation-lint';
@@ -8,7 +9,7 @@ export type ReviewGlossaryEntry = {
   vietnameseTerm: string;
   rulesContext?: string | null;
   isLocked?: boolean;
-};
+} & GlossaryMatchRule;
 
 export type ProtectedSyntaxAudit = {
   status: 'pass' | 'mismatch';
@@ -51,45 +52,6 @@ export type TranslationReviewAudit = {
   lint: TranslationLintIssue[];
 };
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function isLotTerm(value: string): boolean {
-  return value.trim().toLocaleLowerCase('en-US') === 'lot';
-}
-
-function hasSimsLotUsage(text: string): boolean {
-  for (const match of text.matchAll(/\bLots?\b/gi)) {
-    const index = match.index ?? 0;
-    const before = text.slice(Math.max(0, index - 16), index);
-    const after = text.slice(index + match[0].length, index + match[0].length + 16);
-    if (/\ba\s+$/i.test(before)) continue;
-    if (/^\s+of\b/i.test(after)) continue;
-    return true;
-  }
-  return false;
-}
-
-function termAppearsInText(termInput: string, textInput: string): boolean {
-  const term = decodeSimsText(termInput).trim();
-  const text = decodeSimsText(textInput).trim();
-  if (!term || !text) return false;
-
-  if (isLotTerm(term)) {
-    return hasSimsLotUsage(text);
-  }
-
-  const lowerTerm = term.toLocaleLowerCase('vi-VN');
-  const lowerText = text.toLocaleLowerCase('vi-VN');
-  if (!lowerText.includes(lowerTerm)) return false;
-
-  const needsBoundary = /[\p{L}\p{N}]/u.test(term);
-  if (!needsBoundary) return true;
-
-  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(term)}([^\\p{L}\\p{N}_]|$)`, 'iu').test(text);
-}
-
 export function buildProtectedSyntaxAudit(sourceText: string, targetText: string): ProtectedSyntaxAudit {
   const comparison = compareProtectedSyntax(sourceText, targetText);
   const lineBreakMismatch =
@@ -124,6 +86,8 @@ export function buildGlossaryAudit(
   glossaryEntries: ReviewGlossaryEntry[]
 ): GlossaryAudit {
   const deduped = new Map<string, GlossaryAuditTerm>();
+  const source = decodeSimsText(sourceText);
+  const target = decodeSimsText(targetText);
 
   for (const entry of glossaryEntries) {
     const englishTerm = entry.englishTerm?.trim();
@@ -133,7 +97,7 @@ export function buildGlossaryAudit(
     if (deduped.has(key)) continue;
 
     const isLocked = entry.isLocked !== false;
-    const sourceMatched = termAppearsInText(englishTerm, sourceText);
+    const sourceMatched = sourceHasTerm(decodeSimsText(englishTerm), source, entry);
     if (!sourceMatched) continue;
 
     deduped.set(key, {
@@ -142,15 +106,16 @@ export function buildGlossaryAudit(
       vietnameseTerm,
       isLocked,
       sourceMatched,
-      targetMatched: termAppearsInText(vietnameseTerm, targetText),
+      targetMatched: targetHasTerm(target, decodeSimsText(vietnameseTerm), entry.acceptVariants?.map((variant) => decodeSimsText(variant))),
     });
   }
 
   const terms = [...deduped.values()];
   return {
-    lockedMissing: terms.filter((entry) => entry.isLocked && !entry.targetMatched),
+    lockedMissing: terms.filter((entry) => entry.isLocked && !entry.ambiguous && !entry.targetMatched),
     lockedMatched: terms.filter((entry) => entry.isLocked && entry.targetMatched),
-    referenceMatched: terms.filter((entry) => !entry.isLocked),
+    // Ambiguous terms are hints: when absent from the target they are shown here instead of as missing.
+    referenceMatched: terms.filter((entry) => !entry.isLocked || (entry.ambiguous && !entry.targetMatched)),
   };
 }
 

@@ -5,6 +5,7 @@ import type {
   TranslationSuggestionSourceExtended,
   TranslationSuggestionStatus,
 } from '@/types';
+import type { GlossaryMatchRule } from '@/lib/glossary-matching';
 import type { WorkspaceListItemHook } from './useWorkspaceList';
 
 export type WorkspaceDetailHook = WorkspaceListItemHook & {
@@ -63,7 +64,7 @@ export type WorkspaceDetailHook = WorkspaceListItemHook & {
     vietnameseTerm: string;
     rulesContext: string | null;
     isLocked?: boolean;
-  }>;
+  } & GlossaryMatchRule>;
   translationMemory: Array<{
     memoryId: number;
     translationId: number;

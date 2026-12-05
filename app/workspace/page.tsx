@@ -45,6 +45,7 @@ import type {
   TranslationSuggestionSource,
   TranslationSuggestionSourceExtended,
 } from '@/types';
+import { sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import {
@@ -1582,7 +1583,7 @@ type SourceGlossaryMatch = {
   vietnameseTerm: string;
   rulesContext: string | null;
   isLocked?: boolean;
-};
+} & GlossaryMatchRule;
 
 type GlossaryListResponse = {
   success: boolean;
@@ -1664,11 +1665,15 @@ function getMatchedGlossaryEntriesForText(
   glossaryMatches: SourceGlossaryMatch[] = []
 ): SourceGlossaryMatch[] {
   if (!text.trim() || glossaryMatches.length === 0) return [];
-  const protectedRanges = findWorkspaceProtectedRanges(text);
+  // Same rules as the server matcher (variants, exclusions, case), with protected syntax masked out.
+  let maskedText = text;
+  for (const range of findWorkspaceProtectedRanges(text)) {
+    maskedText = maskedText.slice(0, range.start) + ' '.repeat(range.end - range.start) + maskedText.slice(range.end);
+  }
   return glossaryMatches.filter((entry) => {
     const term = entry.englishTerm?.trim();
     if (!term || term.length <= 1) return false;
-    return findWorkspaceTermRanges(text, term, protectedRanges).length > 0;
+    return sourceHasTerm(term, maskedText, entry);
   });
 }
 
@@ -2207,6 +2212,11 @@ function WorkspacePageContent() {
           vietnameseTerm,
           rulesContext: entry.rulesContext ?? null,
           isLocked: entry.isLocked !== false,
+          acceptVariants: entry.acceptVariants,
+          sourceVariants: entry.sourceVariants,
+          excludePattern: entry.excludePattern,
+          caseSensitive: entry.caseSensitive,
+          ambiguous: entry.ambiguous,
         });
       }
     }

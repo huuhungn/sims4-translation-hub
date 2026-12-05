@@ -8,6 +8,7 @@ import {
   uniqueIndex,
   index,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { projects } from './projects';
 
 export const glossary = pgTable(
@@ -21,6 +22,11 @@ export const glossary = pgTable(
     isLocked: boolean('is_locked').notNull().default(true),
     status: text('status').$type<'accepted' | 'excluded'>().notNull().default('accepted'),
     excludedReason: text('excluded_reason'),
+    acceptVariants: text('accept_variants').array().notNull().default(sql`'{}'::text[]`),
+    sourceVariants: text('source_variants').array().notNull().default(sql`'{}'::text[]`),
+    excludePattern: text('exclude_pattern'),
+    caseSensitive: boolean('case_sensitive').notNull().default(false),
+    ambiguous: boolean('ambiguous').notNull().default(false),
     createdBy: text('created_by').notNull().default('system'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

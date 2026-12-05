@@ -37,6 +37,7 @@
     "test:community-tm-import": "tsx scripts/test-community-tm-import.ts",
     "test:prompt-tone-style": "tsx scripts/test-prompt-tone-style.ts",
     "test:glossary-status": "tsx scripts/test-glossary-status.ts",
+    "test:glossary-matching": "tsx scripts/test-glossary-matching.ts",
     "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50",
     "audit:rag-knowledge": "tsx scripts/audit-rag-knowledge-quality.ts",
     "ops:evaluation-regression": "tsx scripts/live-evaluation-regression.ts",

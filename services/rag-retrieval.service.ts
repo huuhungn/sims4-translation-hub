@@ -26,6 +26,7 @@ import {
   getExactDictionaryReferences,
   type DictionaryReferenceMatch,
 } from './dictionary-reference-memory.service';
+import { formatAcceptedVariants } from '@/lib/glossary-matching';
 import { getGlossaryMatchesForText, type GlossaryPromptEntry } from './glossary.service';
 import { getSemanticTranslationMatches } from './semantic-memory.service';
 import type { AiContextTranslationInput } from './ai-context-pack.service';
@@ -994,7 +995,8 @@ export async function retrieveRagEvidence(
     stableHash({
       source: 'glossary',
       ...cacheScope,
-      englishText: normalizeText(translation.englishText),
+      // Not lowercased: case-sensitive glossary entries match differently on casing alone.
+      englishText: translation.englishText.trim(),
     }),
     () => getGlossaryMatchesForText(translation.projectId ?? null, translation.englishText),
     signal
@@ -1171,7 +1173,7 @@ export async function retrieveRagEvidence(
       trustLevel: 'critical',
       sourceLabel: 'Locked glossary',
       englishText: entry.englishTerm,
-      referenceText: `${entry.englishTerm} => ${entry.vietnameseTerm}${entry.rulesContext ? ` | ${entry.rulesContext}` : ''}`,
+      referenceText: `${entry.englishTerm} => ${entry.vietnameseTerm}${formatAcceptedVariants(entry.acceptVariants)}${entry.rulesContext ? ` | ${entry.rulesContext}` : ''}`,
       vietnameseText: entry.vietnameseTerm,
       index,
     })),
@@ -1515,6 +1517,7 @@ async function loadSeedRows(
       .innerJoin(glossary, and(
         eq(glossary.projectId, translations.projectId),
         eq(glossary.isLocked, true),
+        eq(glossary.ambiguous, false),
         eq(glossary.status, 'accepted'),
         sql`${translations.englishText} ilike '%' || ${glossary.englishTerm} || '%'`
       ))

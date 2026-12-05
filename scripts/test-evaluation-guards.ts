@@ -82,10 +82,10 @@ async function main() {
     getApprovalWarnings,
   } = await import('../lib/translation-review-audit');
   const {
-    hasSimsLotUsage,
-    termAppearsInSource,
-    targetHasCanonical,
-  } = await import('../services/glossary-impact-audit.service');
+    SIMS_LOT_EXCLUDE_PATTERN,
+    sourceHasTerm,
+    targetHasTerm,
+  } = await import('../lib/glossary-matching');
   const {
     dedupeWorkspaceOptionsForDisplay,
     isForceApprovalEligibleCandidate,
@@ -2103,6 +2103,8 @@ async function main() {
         vietnameseTerm: 'Lo Dat',
         rulesContext: 'Build/world parcel term.',
         isLocked: true,
+        excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+        sourceVariants: ['Lots'],
       },
     ],
   });
@@ -2118,6 +2120,8 @@ async function main() {
         vietnameseTerm: 'Lo Dat',
         rulesContext: 'Build/world parcel term.',
         isLocked: true,
+        excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+        sourceVariants: ['Lots'],
       },
     ],
   });
@@ -2132,16 +2136,19 @@ async function main() {
         vietnameseTerm: 'Lo Dat',
         rulesContext: 'Build/world parcel term.',
         isLocked: true,
+        excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
+        sourceVariants: ['Lots'],
       },
     ],
   });
   assert.deepEqual(lotsGameplayContextPass.glossaryAudit.lockedMissing, []);
-  assert.equal(termAppearsInSource('Trait', 'Portrait reference image'), false);
-  assert.equal(termAppearsInSource('Trait', 'Trait reference label'), true);
-  assert.equal(hasSimsLotUsage('That is a lot of clutter.'), false);
-  assert.equal(hasSimsLotUsage('There are lots of rewards.'), false);
-  assert.equal(hasSimsLotUsage('No traits are assigned to this lot.'), true);
-  assert.equal(targetHasCanonical('day la dac diem tot', 'Dac Diem'), true);
+  const lotRule = { excludePattern: SIMS_LOT_EXCLUDE_PATTERN };
+  assert.equal(sourceHasTerm('Trait', 'Portrait reference image'), false);
+  assert.equal(sourceHasTerm('Trait', 'Trait reference label'), true);
+  assert.equal(sourceHasTerm('Lot', 'That is a lot of clutter.', lotRule), false);
+  assert.equal(sourceHasTerm('Lot', 'There are lots of rewards.', lotRule), false);
+  assert.equal(sourceHasTerm('Lot', 'No traits are assigned to this lot.', lotRule), true);
+  assert.equal(targetHasTerm('day la dac diem tot', 'Dac Diem'), true);
   assert.match(liveEvaluationRegressionSource, /46762/);
   assert.match(liveEvaluationRegressionSource, /assertAllTargetsReported/);
   assert.match(liveEvaluationRegressionSource, /RegressionProfile = 'core' \| 'quality-small' \| 'medium' \| 'broad' \| 'hardcase' \| 'stress'/);

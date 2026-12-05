@@ -51,7 +51,6 @@ import { getPackDisplayName } from '@/lib/sims-reference';
 import {
   findWorkspaceProtectedRanges,
   replaceWorkspaceText,
-  workspaceRangesOverlap,
   type WorkspaceTextRange,
 } from '@/lib/workspace-text-utils';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
@@ -1644,11 +1643,15 @@ function buildSourceHighlightRanges(
     if (term.length < 2) continue;
 
     // Highlights follow the entry's matching rules: source variants, exclusions and case, or accepted target variants.
-    const termRanges = (
+    const termRanges =
       glossarySide === 'source'
-        ? findSourceTermRanges(text, term, match)
-        : findTargetTermRanges(text, term, match.acceptVariants)
-    ).filter((range) => !workspaceRangesOverlap(range.start, range.end, blockedRanges));
+        ? findSourceTermRanges(text, term, match, blockedRanges)
+        : findTargetTermRanges(
+            text,
+            term,
+            match.acceptVariants?.filter((variant) => variant.trim().length >= 2),
+            blockedRanges
+          );
     for (const termRange of termRanges) {
       ranges.push({
         ...termRange,

@@ -209,6 +209,19 @@ assert.deepEqual(targetSpans('Mua Lô Đất', 'Lô', ['Lô Đất']), ['Lô Đ�
 assert.deepEqual(targetSpans('Lốc xoáy', 'Lô Đất', ['Lô']), []);
 assert.deepEqual(targetSpans('Mua lô', 'Lô Đất', null), []);
 assert.deepEqual(findTargetTermRanges('', 'Lô Đất', ['Lô']), []);
+// Another entry's highlight blocks the long variant, so the shorter spelling still gets a highlight.
+const blockedText = 'Hộ Gia Đình mới';
+const blockedBy = findTargetTermRanges(blockedText, 'Gia Đình');
+assert.deepEqual(
+  findTargetTermRanges(blockedText, 'Hộ', ['Hộ Gia Đình'], blockedBy).map(({ start, end }) => blockedText.slice(start, end)),
+  ['Hộ']
+);
+assert.deepEqual(
+  findSourceTermRanges('Residential Lots', 'Lot', { sourceVariants: ['Residential Lots', 'Lots'] }, [{ start: 0, end: 11 }]).map(
+    ({ start, end }) => 'Residential Lots'.slice(start, end)
+  ),
+  ['Lots']
+);
 const targetCases: Array<[string, string, string[]]> = [
   ['Lô Đất', 'Mua lô này', ['Lô']],
   ['Lô Đất', 'Mua lô này', []],

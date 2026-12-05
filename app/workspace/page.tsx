@@ -5532,15 +5532,24 @@ function WorkspacePageContent() {
         ? (fileOptions.find((option) => option.sourceScopeKey === selectedPackKeys[0])?.id ?? null)
         : null
       : selectedFileId;
+  // Several selected packs export together as one .package (STBL stays one file per pack).
+  const bundleFileIds =
+    workspaceKind === 'vanilla' && selectedPackKeys.length > 1
+      ? selectedPackKeys.flatMap((key) => fileOptions.find((option) => option.sourceScopeKey === key)?.id ?? [])
+      : [];
   const downloadWorkspaceExport = async (format: 'package' | 'stbl') => {
-    if (!exportFileId || exportingFormat) return;
+    const bundle = format === 'package' && bundleFileIds.length > 1;
+    if ((!exportFileId && !bundle) || exportingFormat) return;
 
     setExportingFormat(format);
     setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      const response = await fetch(`/api/workspace/export?file_id=${encodeURIComponent(exportFileId)}&format=${format}`);
+      const target = bundle
+        ? `file_ids=${bundleFileIds.map(encodeURIComponent).join(',')}`
+        : `file_id=${encodeURIComponent(exportFileId ?? '')}`;
+      const response = await fetch(`/api/workspace/export?${target}&format=${format}`);
 
       if (!response.ok) {
         const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
@@ -5561,9 +5570,14 @@ function WorkspacePageContent() {
       URL.revokeObjectURL(url);
 
       const warningCount = Number(response.headers.get('x-export-warning-count') ?? 0);
+      const packCount = response.headers.get('x-export-pack-count');
+      const skippedPacks = response.headers.get('x-export-skipped-packs');
       setSuccessMessage(
-        `Exported ${response.headers.get('x-export-record-count') ?? '0'} records to ${filename}.` +
-          (warningCount > 0 ? ` ${warningCount} preflight warning(s).` : '')
+        `Exported ${response.headers.get('x-export-record-count') ?? '0'} records` +
+          (packCount ? ` from ${packCount} packs` : '') +
+          ` to ${filename}.` +
+          (warningCount > 0 ? ` ${warningCount} preflight warning(s).` : '') +
+          (skippedPacks ? ` Skipped (no approved strings): ${skippedPacks.split(',').join(', ')}.` : '')
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Export failed.');
@@ -5661,8 +5675,12 @@ function WorkspacePageContent() {
               {workspaceKind === 'vanilla' || selectedFileId ? (
                 <div role="group" aria-label="Export" className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Export</span>
-                  {exportFileId ? null : (
-                    <span className="text-xs text-muted-foreground">Select a single pack to export</span>
+                  {exportFileId ? null : bundleFileIds.length > 1 ? (
+                    <span className="text-xs text-muted-foreground">
+                      {bundleFileIds.length} packs in one .package; STBL needs a single pack
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Select packs to export</span>
                   )}
                   {(
                     [
@@ -5673,7 +5691,10 @@ function WorkspacePageContent() {
                     <button
                       key={format}
                       type="button"
-                      disabled={!exportFileId || exportingFormat !== null}
+                      disabled={
+                        (!exportFileId && !(format === 'package' && bundleFileIds.length > 1)) ||
+                        exportingFormat !== null
+                      }
                       onClick={() => void downloadWorkspaceExport(format)}
                       className={cn(
                         compactActionButtonBase,

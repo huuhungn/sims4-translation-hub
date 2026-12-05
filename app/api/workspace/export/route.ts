@@ -1,14 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { exportWorkspacePackage, exportWorkspaceStbl, preflightWorkspaceStbl } from '@/services/workspace.service';
+import {
+  exportWorkspacePackage,
+  exportWorkspacePackageBundle,
+  exportWorkspaceStbl,
+  preflightWorkspacePacks,
+  preflightWorkspaceStbl,
+} from '@/services/workspace.service';
 import { formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
 const exportQuerySchema = z.object({
   fileId: z.string().uuid().optional(),
+  fileIds: z.array(z.string().uuid()).min(1).max(500).optional(),
   format: z.enum(['stbl', 'package']).default('stbl'),
 });
+
+function toBody(binary: Uint8Array): ArrayBuffer {
+  const body = new ArrayBuffer(binary.byteLength);
+  new Uint8Array(body).set(binary);
+  return body;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,8 +30,43 @@ export async function GET(request: NextRequest) {
         request.nextUrl.searchParams.get('file_id') ??
         request.nextUrl.searchParams.get('fileId') ??
         undefined,
+      // file_ids=a,b,c bundles several packs into one .package.
+      fileIds: request.nextUrl.searchParams
+        .get('file_ids')
+        ?.split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
       format: request.nextUrl.searchParams.get('format') ?? undefined,
     });
+    const preflightOnly = request.nextUrl.searchParams.get('preflight') === '1';
+
+    if (query.success && query.data.fileIds) {
+      const fileIds = [...new Set(query.data.fileIds)];
+      if (preflightOnly) {
+        return NextResponse.json({ success: true, data: await preflightWorkspacePacks(fileIds) });
+      }
+      if (query.data.format !== 'package') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: { code: 'VALIDATION_ERROR', message: 'Exporting several packs at once requires format=package.' },
+          },
+          { status: 400 }
+        );
+      }
+
+      const bundle = await exportWorkspacePackageBundle(fileIds);
+      return new NextResponse(toBody(bundle.binary), {
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${bundle.filename}"`,
+          'X-Export-Record-Count': String(bundle.recordCount),
+          'X-Export-Warning-Count': String(bundle.warningCount),
+          'X-Export-Pack-Count': String(bundle.packCount),
+          'X-Export-Skipped-Packs': bundle.skippedPacks.join(','),
+        },
+      });
+    }
 
     if (!query.success || !query.data.fileId) {
       return NextResponse.json(
@@ -28,7 +76,7 @@ export async function GET(request: NextRequest) {
             code: 'VALIDATION_ERROR',
             message: query.success
               ? 'file_id is required to export a workspace file.'
-              : 'file_id must be a UUID and format must be stbl or package.',
+              : 'file_id must be a UUID, file_ids a comma-separated list of up to 500 UUIDs, and format stbl or package.',
           },
         },
         { status: 400 }
@@ -36,7 +84,7 @@ export async function GET(request: NextRequest) {
     }
     const parsed = { ...query.data, fileId: query.data.fileId };
 
-    if (request.nextUrl.searchParams.get('preflight') === '1') {
+    if (preflightOnly) {
       return NextResponse.json({ success: true, data: await preflightWorkspaceStbl(parsed.fileId) });
     }
 
@@ -45,10 +93,7 @@ export async function GET(request: NextRequest) {
         ? await exportWorkspacePackage(parsed.fileId)
         : await exportWorkspaceStbl(parsed.fileId);
 
-    const body = new ArrayBuffer(exported.binary.byteLength);
-    new Uint8Array(body).set(exported.binary);
-
-    return new NextResponse(body, {
+    return new NextResponse(toBody(exported.binary), {
       headers: {
         'Content-Type': 'application/octet-stream',
         'Content-Disposition': `attachment; filename="${exported.filename}"`,

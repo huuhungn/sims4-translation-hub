@@ -241,5 +241,10 @@ assert.equal(targetHasTerm(String.raw`Một\nSimsy`, 'Sims'), false);
 assert.equal(sourceHasTerm('Lot', String.raw`Title\nLot traits`, lot), true);
 assert.equal(sourceHasTerm('Lot', String.raw`Wow\na lot of fun`, lot), false);
 assert.deepEqual(targetSpans(String.raw`Một\nLô đất`, 'Lô Đất', ['Lô']), ['Lô đất']);
+assert.equal(sourceHasTerm('Lot', String.raw`A\r\nLot`, { caseSensitive: true }), true);
+assert.deepEqual(
+  findSourceTermRanges(String.raw`Wow\na lot of fun\nLot traits`, 'Lot', lot).map(({ start, end }) => [start, end]),
+  [[19, 22]]
+);
 
 console.log('glossary matching tests passed');

@@ -25,7 +25,7 @@ const MAX_EXCLUDE_LENGTH = 200;
 const MAX_EXCLUDE_PHRASES = 20;
 const MAX_EXCLUDE_PHRASE_LENGTH = 60;
 // Sims strings carry line breaks as the literal two characters "\n", so a word right after one still starts a word.
-const ESCAPED_BREAK = String.raw`\\[nrt]`;
+const ESCAPED_BREAK = String.raw`\\[nr]`;
 const BEFORE_WORD = String.raw`(?:(?<![\p{L}\p{N}_])|(?<=${ESCAPED_BREAK}))`;
 const AFTER_WORD = String.raw`(?![\p{L}\p{N}_])`;
 

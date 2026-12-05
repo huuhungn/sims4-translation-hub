@@ -25,7 +25,7 @@ function formatPacks(packs: string[]): string {
   return packs.length > MAX_PACKS_SHOWN ? `${shown} +${packs.length - MAX_PACKS_SHOWN}` : shown;
 }
 
-export function ApprovedConsistencyPanel() {
+export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void }) {
   const [groups, setGroups] = useState<ApprovedConsistencyGroup[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -59,6 +59,7 @@ export function ApprovedConsistencyPanel() {
       });
       setNotice(`Updated ${result.changedCount} approved row${result.changedCount === 1 ? '' : 's'}.`);
       setPending(null);
+      if (result.changedCount > 0) onApplied?.();
       await load();
     } catch (applyError) {
       setError(applyError instanceof Error ? applyError.message : 'Failed to apply the chosen text.');

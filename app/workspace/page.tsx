@@ -6342,7 +6342,9 @@ function WorkspacePageContent() {
                             Scan approved rows to find deterministic warnings before re-evaluating them.
                           </div>
                         )}
-                        <ApprovedConsistencyPanel />
+                        <ApprovedConsistencyPanel
+                          onApplied={() => refreshWorkspaceData({ list: true, detail: true, suggestions: true })}
+                        />
                       </div>
                     ) : null}
                   </div>

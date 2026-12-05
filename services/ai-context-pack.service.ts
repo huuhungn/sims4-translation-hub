@@ -23,6 +23,7 @@ import {
   extractProtectedHtmlTags,
   extractProtectedTokens,
   formatProtectedSyntaxSummary,
+  hasGenderBranch,
 } from '@/lib/protected-syntax';
 import { env } from '@/lib/env';
 import {
@@ -134,7 +135,7 @@ function formatRulesForSource(englishText: string): string {
     `HTML/XML tags: ${tags.length > 0 ? tags.join(' ') : 'None'}`,
     `Sims placeholders/tokens: ${tokens.length > 0 ? tokens.join(' ') : 'None'}`,
     formatProtectedSyntaxSummary(englishText),
-    ...(/\{[MF]\d+\.[^{}]*\}/.test(englishText) ? [
+    ...(hasGenderBranch(englishText) ? [
       'GENDER BRANCHES: keep each {M0.…}/{F0.…} branch with the same letter and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}). Choose pronouns that fit the Sim and context.',
     ] : []),
     ...(hasUiHighlightTags ? [

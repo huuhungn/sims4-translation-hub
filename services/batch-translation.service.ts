@@ -341,6 +341,7 @@ Generation guidance:
 Rules:
 - Translate every item.
 - Preserve all game tags exactly, including placeholders like {{0.SimName}}, XML tags, and formatting tokens.
+- Gender branches such as {{M0.he}}{{F0.she}} keep their braces, letter and slot, but translate the words inside into Vietnamese.
 - Preserve HTML attributes, URLs, CSS classes, Sims literals, line breaks, trademarks, pack/product names, and official-looking feature titles unless glossary context says otherwise.
 - Keep tone consistent across the whole batch.
 - Use approved memory and glossary entries only when they are clearly relevant and improve consistency.

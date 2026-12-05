@@ -2498,6 +2498,12 @@ function WorkspacePageContent() {
   );
   // Approved counts change as rows are approved; refetched when the pack menu opens or on quick select.
   const [approvedCountsByFile, setApprovedCountsByFile] = useState<Record<string, number> | null>(null);
+  const [selectingApprovedPacks, setSelectingApprovedPacks] = useState(false);
+  // Latest scope, read after the counts request so a stale quick select never overwrites newer navigation.
+  const latestScopeKeyRef = useRef(scopeKey);
+  useEffect(() => {
+    latestScopeKeyRef.current = scopeKey;
+  }, [scopeKey]);
   const refreshApprovedCounts = useCallback(async (): Promise<Record<string, number>> => {
     const response = await fetch('/api/workspace/options', { cache: 'no-store' });
     const payload = await readJsonResponse<{
@@ -5621,8 +5627,11 @@ function WorkspacePageContent() {
     (option) => (approvedCountsByFile?.[option.id] ?? option.approvedCount ?? 0) > 0
   ).length;
   const selectApprovedPacks = async () => {
+    const startedFor = scopeKey;
+    setSelectingApprovedPacks(true);
     try {
       const counts = await refreshApprovedCounts();
+      if (latestScopeKeyRef.current !== startedFor) return;
       const keys = fileOptions.filter((option) => (counts[option.id] ?? 0) > 0).map((option) => option.sourceScopeKey);
       if (keys.length === 0) {
         setErrorMessage('No packs have approved translations yet.');
@@ -5631,6 +5640,8 @@ function WorkspacePageContent() {
       changePackSelection(keys);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to load approved counts.');
+    } finally {
+      setSelectingApprovedPacks(false);
     }
   };
   // Several selected packs export together as one .package (STBL stays one file per pack).
@@ -5784,7 +5795,7 @@ function WorkspacePageContent() {
                   {workspaceKind === 'vanilla' ? (
                     <button
                       type="button"
-                      disabled={optionsLoading || exportingFormat !== null}
+                      disabled={optionsLoading || exportingFormat !== null || selectingApprovedPacks}
                       onClick={() => void selectApprovedPacks()}
                       title="Select only the packs that have approved translations"
                       className={cn(

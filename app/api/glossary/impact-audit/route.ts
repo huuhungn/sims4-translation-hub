@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api-response';
+import { optionalBooleanQuerySchema } from '@/lib/query-params';
 import { getGlossaryImpactAudit } from '@/services/glossary-impact-audit.service';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,7 @@ const querySchema = z.object({
   sampleLimit: z.coerce.number().int().min(1).max(200).optional(),
   terms: z.string().trim().optional(),
   status: z.string().trim().optional(),
-  includeEvidence: z.coerce.boolean().optional(),
+  includeEvidence: optionalBooleanQuerySchema,
 });
 
 function parseCsv(value: string | undefined): string[] | undefined {

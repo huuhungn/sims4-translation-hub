@@ -100,7 +100,7 @@ export function useWorkspaceInsights(input: {
 
       const params = new URLSearchParams();
       params.set('projectId', projectId ?? '');
-      params.set('search', keywords.join(' '));
+      params.set('query', keywords.join(' '));
       params.set('status', 'accepted');
       setGlossarySuggestionsLoading(true);
       setGlossarySuggestionsError(null);

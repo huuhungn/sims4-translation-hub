@@ -63,7 +63,9 @@ export async function GET(request: NextRequest) {
           'X-Export-Record-Count': String(bundle.recordCount),
           'X-Export-Warning-Count': String(bundle.warningCount),
           'X-Export-Pack-Count': String(bundle.packCount),
-          'X-Export-Skipped-Packs': bundle.skippedPacks.join(','),
+          'X-Export-Skipped-Count': String(bundle.skippedPacks.length),
+          // Capped so the header stays small; the count above carries the full total.
+          'X-Export-Skipped-Packs': bundle.skippedPacks.slice(0, 20).join(','),
         },
       });
     }

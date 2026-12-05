@@ -6,13 +6,14 @@ import {
 } from '@/services/glossary.service';
 import { formatErrorResponse } from '@/lib/errors';
 import { glossaryStatusSchema } from '@/lib/glossary-status';
+import { optionalBooleanQuerySchema } from '@/lib/query-params';
 
 export const dynamic = 'force-dynamic';
 
 const glossaryListSchema = z.object({
   projectId: z.string().uuid().optional(),
   query: z.string().trim().optional(),
-  isLocked: z.coerce.boolean().optional(),
+  isLocked: optionalBooleanQuerySchema,
   status: glossaryStatusSchema.optional(),
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(200).optional(),

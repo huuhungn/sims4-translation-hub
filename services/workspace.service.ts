@@ -28,7 +28,7 @@ import {
 } from '@/services/semantic-memory.service';
 import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/translation-suggestions.service';
 import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
-import { DEFAULT_LOCALE_NAME, getLocaleQueryValues } from '@/lib/sims-reference';
+import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
@@ -259,7 +259,6 @@ export interface WorkspacePackageBundleResult {
 }
 
 export type WorkspaceAssignment = ResolvedWorkspaceScope;
-export const WORKSPACE_TARGET_LOCALE = 'Vietnamese';
 
 function makeTargetRowId(id: number): string {
   return `target:${id}`;
@@ -1167,7 +1166,8 @@ async function loadStblExportRows(fileId: string) {
         )`
       )
     )
-    .orderBy(asc(translations.instanceId));
+    // Duplicate keys: the later row overwrites, so order ties by recency to make the newest approved row win.
+    .orderBy(asc(translations.instanceId), asc(translations.updatedAt), asc(translations.id));
 
   return { file, rows };
 }

@@ -2292,7 +2292,8 @@ function WorkspacePageContent() {
   const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
   const [approvingSuggestionId, setApprovingSuggestionId] = useState<number | null>(null);
-  const [approvingExactMatch, setApprovingExactMatch] = useState(false);
+  // Key of the TM card whose exact match is being approved; only that card shows the spinner.
+  const [approvingExactMatchKey, setApprovingExactMatchKey] = useState<string | null>(null);
   // Synchronous lock: state updates land too late to stop a double click on the two-request flow.
   const approvingExactMatchRef = useRef(false);
   const [deletingSuggestionId, setDeletingSuggestionId] = useState<number | null>(null);
@@ -2505,23 +2506,18 @@ function WorkspacePageContent() {
     latestScopeKeyRef.current = scopeKey;
   }, [scopeKey]);
   const refreshApprovedCounts = useCallback(async (): Promise<Record<string, number>> => {
-    const response = await fetch('/api/workspace/options', { cache: 'no-store' });
+    const response = await fetch('/api/workspace/approved-counts', { cache: 'no-store' });
     const payload = await readJsonResponse<{
       success: boolean;
-      data?: { filesByProject: Record<string, Array<{ id: string; approvedCount?: number }>> };
+      data?: Record<string, number>;
       error?: { message?: string };
-    }>(response, '/api/workspace/options');
+    }>(response, '/api/workspace/approved-counts');
     if (!response.ok || !payload.success || !payload.data) {
       throw new Error(getErrorMessageFromPayload(payload, 'Failed to load approved counts.'));
     }
 
-    const counts = Object.fromEntries(
-      Object.values(payload.data.filesByProject)
-        .flat()
-        .map((file) => [file.id, file.approvedCount ?? 0])
-    );
-    setApprovedCountsByFile(counts);
-    return counts;
+    setApprovedCountsByFile(payload.data);
+    return payload.data;
   }, []);
   const vanillaPackOptions = useMemo<WorkspacePackMultiSelectOption[]>(
     () =>
@@ -2529,9 +2525,8 @@ function WorkspacePageContent() {
         id: option.sourceScopeKey,
         label: formatPackLabel(option.sourceScopeKey),
         description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey} · ${(
-          approvedCountsByFile?.[option.id] ??
-          option.approvedCount ??
-          0
+          // The counts route omits files with no approved rows, so a loaded map means 0 when absent.
+          approvedCountsByFile ? (approvedCountsByFile[option.id] ?? 0) : (option.approvedCount ?? 0)
         ).toLocaleString()} approved`,
         icon: <Gamepad2 className="h-4 w-4" />,
       })),
@@ -4937,7 +4932,7 @@ function WorkspacePageContent() {
   };
 
   // One click: add the memory text as a TM suggestion, then approve it through the normal approve flow.
-  const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string) => {
+  const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string, matchKey: string) => {
     if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
     if (!selectedId || suggestionsLoadedFor !== selectedId) {
       setErrorMessage('Vietnamese Options for this row are still loading. Try again once they appear.');
@@ -4955,7 +4950,7 @@ function WorkspacePageContent() {
     }
 
     approvingExactMatchRef.current = true;
-    setApprovingExactMatch(true);
+    setApprovingExactMatchKey(matchKey);
     // 0 matches no option: it disables every other approve control (and the Enter shortcut) during creation.
     setApprovingSuggestionId(0);
     setErrorMessage(null);
@@ -4979,7 +4974,7 @@ function WorkspacePageContent() {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to approve translation memory match');
     } finally {
       approvingExactMatchRef.current = false;
-      setApprovingExactMatch(false);
+      setApprovingExactMatchKey(null);
       setApprovingSuggestionId(null);
     }
   };
@@ -5624,7 +5619,7 @@ function WorkspacePageContent() {
     setSelectedPackKeys(nextValues);
   };
   const approvedPackCount = fileOptions.filter(
-    (option) => (approvedCountsByFile?.[option.id] ?? option.approvedCount ?? 0) > 0
+    (option) => (approvedCountsByFile ? (approvedCountsByFile[option.id] ?? 0) : (option.approvedCount ?? 0)) > 0
   ).length;
   const selectApprovedPacks = async () => {
     const startedFor = scopeKey;
@@ -5684,13 +5679,15 @@ function WorkspacePageContent() {
       const warningCount = Number(response.headers.get('x-export-warning-count') ?? 0);
       const packCount = response.headers.get('x-export-pack-count');
       const skippedPacks = response.headers.get('x-export-skipped-packs')?.split(',').filter(Boolean) ?? [];
+      // The slug list header is capped, so the count header is authoritative for the total.
+      const skippedCount = Number(response.headers.get('x-export-skipped-count') ?? skippedPacks.length);
       setSuccessMessage(
         `Exported ${response.headers.get('x-export-record-count') ?? '0'} records` +
           (packCount ? ` from ${packCount} packs` : '') +
           ` to ${filename}.` +
           (warningCount > 0 ? ` ${warningCount} preflight warning(s).` : '') +
-          (skippedPacks.length > 5
-            ? ` Skipped ${skippedPacks.length} packs with no approved strings.`
+          (skippedCount > 5
+            ? ` Skipped ${skippedCount} packs with no approved strings.`
             : skippedPacks.length > 0
               ? ` Skipped (no approved strings): ${skippedPacks.join(', ')}.`
               : '')
@@ -7405,19 +7402,20 @@ function WorkspacePageContent() {
                                       onClick={() =>
                                         void handleApproveExactMemoryMatch(
                                           match.vietnameseText ?? '',
-                                          `${formatPackLabel(match.dlcTag)} reference`
+                                          `${formatPackLabel(match.dlcTag)} reference`,
+                                          `${match.translationId}-${index}`
                                         )
                                       }
                                       disabled={
                                         detailMutationLocked ||
                                         approvingSuggestionId !== null ||
-                                        approvingExactMatch ||
+                                        approvingExactMatchKey !== null ||
                                         suggestionsLoadedFor !== selectedId
                                       }
                                       className={cn(compactActionButtonBase, actionButtonVariants.primary)}
                                       title="Same English source: add this translation as a suggestion and approve it"
                                     >
-                                      {approvingExactMatch ? (
+                                      {approvingExactMatchKey === `${match.translationId}-${index}` ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
                                       ) : (
                                         <CheckCircle2 className="h-4 w-4" />

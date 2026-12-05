@@ -146,6 +146,7 @@ export const PACK_TAG_BY_NAME: PackTagByName = {
 };
 
 export const DEFAULT_LOCALE_NAME = 'English';
+export const WORKSPACE_TARGET_LOCALE = 'Vietnamese';
 export const DEFAULT_PACK_TAG = 'BASE_GAME';
 
 export const LOCALE_NAME_BY_ID = Object.fromEntries(

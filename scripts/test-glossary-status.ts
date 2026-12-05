@@ -8,6 +8,7 @@ import {
   normalizeGlossaryTermKey,
   resolveExcludedReason,
 } from '../lib/glossary-status';
+import { optionalBooleanQuerySchema } from '../lib/query-params';
 
 // Schema: only the two known statuses pass; anything else is a validation error (HTTP 400 in the routes).
 assert.deepEqual([...GLOSSARY_STATUSES], ['accepted', 'excluded']);
@@ -15,6 +16,14 @@ assert.equal(glossaryStatusSchema.parse('accepted'), 'accepted');
 assert.equal(glossaryStatusSchema.parse('excluded'), 'excluded');
 for (const bad of ['', 'Accepted', 'rejected', null, 1]) {
   assert.equal(glossaryStatusSchema.safeParse(bad).success, false, `rejects ${String(bad)}`);
+}
+
+// Query-string booleans: "false" must stay false (z.coerce.boolean() would make it true); anything else is rejected.
+assert.equal(optionalBooleanQuerySchema.parse('true'), true);
+assert.equal(optionalBooleanQuerySchema.parse('false'), false);
+assert.equal(optionalBooleanQuerySchema.parse(undefined), undefined);
+for (const bad of ['', '0', '1', 'TRUE', 'yes']) {
+  assert.equal(optionalBooleanQuerySchema.safeParse(bad).success, false, `rejects ${bad}`);
 }
 
 // A failed status parse reaches the routes' error helper, which must answer 400 (not 500).

@@ -833,11 +833,13 @@ server.registerTool(
   'sims4_glossary_search',
   {
     title: 'Search Glossary',
-    description: 'Searches Sims 4 glossary terms used to enforce terminology in AI generation and evaluation.',
+    description:
+      'Searches Sims 4 glossary terms used to enforce terminology in AI generation and evaluation. Returns accepted terms by default. Excluded terms (status "excluded") are a record only and must not be enforced.',
     inputSchema: {
       projectId: z.string().uuid().optional(),
       query: z.string().trim().max(300).optional(),
       isLocked: z.boolean().optional(),
+      status: z.enum(['accepted', 'excluded']).optional(),
       page: z.number().int().min(1).optional(),
       pageSize: z.number().int().min(1).max(200).optional(),
     },
@@ -854,6 +856,7 @@ server.registerTool(
         projectId: input.projectId,
         query: input.query,
         isLocked: input.isLocked,
+        status: input.status ?? 'accepted',
         page: input.page,
         pageSize: input.pageSize,
       })

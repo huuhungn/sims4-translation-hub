@@ -8,7 +8,14 @@ import type {
   ResolvedWorkspaceScope,
   SourceScopeKind,
 } from '@/types';
-import { DEFAULT_LOCALE_NAME, DEFAULT_PACK_TAG, getLocaleQueryValues, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
+import {
+  DEFAULT_LOCALE_NAME,
+  DEFAULT_PACK_TAG,
+  getLocaleQueryValues,
+  getPackDisplayName,
+  normalizePackTag,
+  WORKSPACE_TARGET_LOCALE,
+} from '@/lib/sims-reference';
 import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 
 export const DEFAULT_PROJECT_KEY = 'sims4-core';
@@ -939,6 +946,19 @@ export async function deleteProjectCascade(input: {
   }
 }
 
+export async function getApprovedCountsByFile(): Promise<Record<string, number>> {
+  try {
+    const rows = await db
+      .select({ fileId: translations.fileId, total: count() })
+      .from(translations)
+      .where(and(eq(translations.status, 'approved'), eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE)))
+      .groupBy(translations.fileId);
+    return Object.fromEntries(rows.map((row) => [row.fileId, Number(row.total)]));
+  } catch (error) {
+    throw new DatabaseError('Failed to load approved counts', error);
+  }
+}
+
 export async function getWorkspaceOptions(): Promise<{
   defaults: {
     resolvedScope: ResolvedWorkspaceScope;
@@ -947,17 +967,12 @@ export async function getWorkspaceOptions(): Promise<{
   filesByProject: Record<string, Array<ProjectFileListItem & { approvedCount: number }>>;
 }> {
   try {
-    const [assignment, allProjects, allFiles, approvedRows] = await Promise.all([
+    const [assignment, allProjects, allFiles, approvedByFile] = await Promise.all([
       ensureDefaultWorkspaceAssignment(),
       listProjects({ includeArchived: false }),
       listProjectFiles(),
-      db
-        .select({ fileId: translations.fileId, total: count() })
-        .from(translations)
-        .where(eq(translations.status, 'approved'))
-        .groupBy(translations.fileId),
+      getApprovedCountsByFile(),
     ]);
-    const approvedByFile = new Map(approvedRows.map((row) => [row.fileId, Number(row.total)]));
 
     return {
       defaults: {
@@ -967,7 +982,7 @@ export async function getWorkspaceOptions(): Promise<{
       filesByProject: allFiles.reduce<Record<string, Array<ProjectFileListItem & { approvedCount: number }>>>(
         (acc, file) => {
           acc[file.projectId] ??= [];
-          acc[file.projectId].push({ ...file, approvedCount: approvedByFile.get(file.id) ?? 0 });
+          acc[file.projectId].push({ ...file, approvedCount: approvedByFile[file.id] ?? 0 });
           return acc;
         },
         {}

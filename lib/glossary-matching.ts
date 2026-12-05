@@ -45,20 +45,26 @@ export function isValidExcludePhrases(value: string): boolean {
   );
 }
 
-// Blank with spaces (not delete) so the surrounding word boundaries stay intact.
-function blankExcluded(text: string, phrases: string | null | undefined): string {
+// Marks the UTF-16 positions covered by any exclusion phrase; null when there are no phrases.
+function excludedMask(text: string, phrases: string | null | undefined): boolean[] | null {
   const alternatives = splitPhrases(phrases ?? '')
     .filter(Boolean)
     .map((phrase) => phrase.split(/\s+/).map(escapeRegExp).join(String.raw`\s+`));
-  if (alternatives.length === 0) return text;
-  // Match each phrase against the original text and blank the union, so overlapping phrases work in any order.
-  const blanked = new Array<boolean>(text.length).fill(false);
+  if (alternatives.length === 0) return null;
+  // Match each phrase against the original text and mark the union, so overlapping phrases work in any order.
+  const mask = new Array<boolean>(text.length).fill(false);
   for (const alternative of alternatives) {
     for (const match of text.matchAll(new RegExp(`${BEFORE_WORD}${alternative}${AFTER_WORD}`, 'giu'))) {
-      blanked.fill(true, match.index, match.index + match[0].length);
+      mask.fill(true, match.index, match.index + match[0].length);
     }
   }
-  return text.split('').map((char, index) => (blanked[index] ? ' ' : char)).join('');
+  return mask;
+}
+
+// Blank with spaces (not delete) so the surrounding word boundaries stay intact.
+function blankExcluded(text: string, phrases: string | null | undefined): string {
+  const mask = excludedMask(text, phrases);
+  return mask ? text.split('').map((char, index) => (mask[index] ? ' ' : char)).join('') : text;
 }
 
 function containsTerm(term: string, text: string, caseSensitive: boolean): boolean {
@@ -77,6 +83,33 @@ export function sourceHasTerm(englishTerm: string, sourceText: string, rule: Glo
   const anyTerm = (haystack: string) => terms.some((term) => containsTerm(term, haystack, caseSensitive));
   // Blank exclusions only in text that already contains a term.
   return anyTerm(text) && anyTerm(blankExcluded(text, rule.excludePattern));
+}
+
+/**
+ * Source positions of the English term or a source variant, for highlighting. Uses the same rules as sourceHasTerm:
+ * case sensitivity, whole words, and no match that touches an exclusion phrase.
+ */
+export function findSourceTermRanges(
+  sourceText: string,
+  englishTerm: string,
+  rule: GlossaryMatchRule = {}
+): Array<{ start: number; end: number }> {
+  const terms = [englishTerm, ...(rule.sourceVariants ?? [])].map((term) => term.trim()).filter(Boolean);
+  if (!sourceText || terms.length === 0) return [];
+  const mask = excludedMask(sourceText, rule.excludePattern);
+  const flags = rule.caseSensitive === true ? 'gu' : 'giu';
+  const ranges: Array<{ start: number; end: number }> = [];
+  for (const term of terms) {
+    const pattern = /[\p{L}\p{N}]/u.test(term) ? `${BEFORE_WORD}${escapeRegExp(term)}${AFTER_WORD}` : escapeRegExp(term);
+    for (const match of sourceText.matchAll(new RegExp(pattern, flags))) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (mask?.slice(start, end).some(Boolean)) continue;
+      if (ranges.some((range) => start < range.end && end > range.start)) continue;
+      ranges.push({ start, end });
+    }
+  }
+  return ranges.sort((left, right) => left.start - right.start);
 }
 
 /** Prompt suffix naming the target spellings that also satisfy the term, so evaluators do not penalize them. */

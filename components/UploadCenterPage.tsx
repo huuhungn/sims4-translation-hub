@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminWorkflowSteps, type AdminWorkflowStep } from '@/components/admin/AdminWorkflowSteps';
+import { CommunityTmImportCard } from '@/components/CommunityTmImportCard';
 import {
   buildDictionaryValidationSummary,
   orderDictionarySourceFiles,
@@ -2012,6 +2013,8 @@ export default function UploadCenterPage() {
           config={activeConfig}
           onUploadComplete={() => setRecentImportsRefreshKey((value) => value + 1)}
         />
+
+        <CommunityTmImportCard />
       </div>
     </main>
   );

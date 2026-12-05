@@ -2275,6 +2275,7 @@ function WorkspacePageContent() {
   const glossarySuggestionsError = semanticContextError;
   const vectorContext = semanticContext.vectorContext;
   const translationMemory = semanticContext.translationMemory;
+  const communityReference = semanticContext.communityReference ?? [];
   const currentSourceText = detail?.sourceText ?? detail?.englishText ?? '';
   const [activeInsightTab, setActiveInsightTab] = useState<InsightTab>('glossary');
   const [unapproving, setUnapproving] = useState(false);
@@ -7533,6 +7534,32 @@ function WorkspacePageContent() {
                             </div>
                           ))
                         )}
+                        {!semanticContextLoading && communityReference.length > 0 ? (
+                          <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                            <div className="text-xs font-bold uppercase tracking-wide text-amber-700">
+                              Community reference — not reviewed
+                            </div>
+                            {communityReference.map((match) => (
+                              <div key={`community-reference-${match.id}`} className="mt-3 rounded-xl border border-border bg-card p-4">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <div className="text-xs font-semibold text-muted-foreground">{match.label}</div>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleApplyTranslationMemory(match.vietnameseText, match.label)}
+                                    disabled={detailMutationLocked}
+                                    className={cn(compactActionButtonBase, actionButtonVariants.outline)}
+                                  >
+                                    Apply as Suggestion
+                                  </button>
+                                </div>
+                                <FuzzyMatchSource source={currentSourceText} candidate={match.englishText} className="mt-3 text-sm font-medium text-foreground" />
+                                <div className="mt-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-sm text-amber-700">
+                                  {match.vietnameseText}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                     )}
                   </div>

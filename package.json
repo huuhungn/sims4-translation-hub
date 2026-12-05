@@ -34,6 +34,7 @@
     "test:stbl-preflight": "tsx scripts/test-stbl-preflight.ts",
     "test:package-export": "tsx scripts/test-package-export.ts",
     "test:fuzzy-match": "tsx scripts/test-fuzzy-match.ts",
+    "test:community-tm-import": "tsx scripts/test-community-tm-import.ts",
     "test:prompt-tone-style": "tsx scripts/test-prompt-tone-style.ts",
     "test:glossary-status": "tsx scripts/test-glossary-status.ts",
     "test:rag-quality": "tsx scripts/evaluate-rag-quality.ts --limit=50",

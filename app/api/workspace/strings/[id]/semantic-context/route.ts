@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api-response';
+import { getCommunityTmMatches } from '@/services/community-tm.service';
 import { getWorkspaceStringById } from '@/services/workspace.service';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,7 @@ export async function GET(
       vectorContext: item.vectorContext,
       glossaryMatches: item.glossaryMatches,
       translationMemory: item.translationMemory,
+      communityReference: await getCommunityTmMatches(item.sourceText),
     });
   } catch (error) {
     return fail(error);

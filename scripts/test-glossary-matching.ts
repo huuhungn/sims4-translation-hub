@@ -45,6 +45,13 @@ assert.equal(targetHasTerm('', 'Đặc Điểm', ['Dac Diem']), false);
 // An invalid stored regex never throws and excludes nothing.
 assert.equal(isValidExcludePattern('('), false);
 assert.equal(isValidExcludePattern(SIMS_LOT_EXCLUDE_PATTERN), true);
+// Catastrophic-backtracking shapes are rejected at write time.
+assert.equal(isValidExcludePattern('(a+)+$'), false);
+assert.equal(isValidExcludePattern(String.raw`(\w*)*x`), false);
+assert.equal(isValidExcludePattern(String.raw`(lot)\s+\1`), false);
+assert.equal(isValidExcludePattern(String.raw`\bkind\s+of\b`), true);
+// A stored pattern only runs when the term is present.
+assert.equal(sourceHasTerm('Lot', 'Nothing here', { excludePattern: '(a+)+$' }), false);
 assert.doesNotThrow(() => sourceHasTerm('Lot', 'a lot of fun', { excludePattern: '(' }));
 assert.equal(sourceHasTerm('Lot', 'a lot of fun', { excludePattern: '(' }), true);
 

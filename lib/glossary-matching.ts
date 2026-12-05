@@ -20,7 +20,11 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// Nested quantifiers like (a+)+ and backreferences are the usual catastrophic-backtracking shapes.
+const UNSAFE_PATTERN = /\([^()]*[+*][^()]*\)\s*[+*{]|\\[1-9]|\\k</;
+
 export function isValidExcludePattern(pattern: string): boolean {
+  if (UNSAFE_PATTERN.test(pattern)) return false;
   try {
     new RegExp(pattern, 'i');
     return true;
@@ -51,7 +55,10 @@ export function sourceHasTerm(englishTerm: string, sourceText: string, rule: Glo
   const term = englishTerm.trim();
   const text = sourceText.trim();
   if (!term || !text) return false;
-  return containsTerm(term, blankExcluded(text, rule.excludePattern), rule.caseSensitive === true);
+  const caseSensitive = rule.caseSensitive === true;
+  // Run the stored regex only on text that already contains the term.
+  if (!containsTerm(term, text, caseSensitive)) return false;
+  return containsTerm(term, blankExcluded(text, rule.excludePattern), caseSensitive);
 }
 
 export function targetHasTerm(

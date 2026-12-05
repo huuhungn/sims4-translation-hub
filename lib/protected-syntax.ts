@@ -85,9 +85,7 @@ function sequence(values: ProtectedSyntaxItem[]): string[] {
 function syntaxKey(item: ProtectedSyntaxItem): string {
   const branch = item.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(item.text) : null;
   if (!branch) return sequence([item])[0];
-  const inner = [...branch[2].matchAll(BRANCH_INNER_SYNTAX_PATTERN)].map((match) =>
-    classifyProtectedSyntax(match[0]) === 'tag' ? normalizeTag(match[0]) : match[0]
-  );
+  const inner = [...branch[2].matchAll(BRANCH_INNER_SYNTAX_PATTERN)].map((match) => match[0]);
   return `placeholder:{${branch[1]}.*${inner.join('')}}`;
 }
 
@@ -333,7 +331,9 @@ export function repairGeneratedProtectedSyntax(
       const sourceItem = sourceItems[index];
       const candidateItem = candidateItems[index];
       if (!sourceItem || !candidateItem) continue;
-      if (sourceItem.kind !== candidateItem.kind || syntaxKey(sourceItem) === syntaxKey(candidateItem)) continue;
+      if (sourceItem.kind !== candidateItem.kind || sourceItem.text === candidateItem.text) continue;
+      // A translated gender branch with the same letter, slot and inner syntax is correct; keep its Vietnamese words.
+      if (GENDER_BRANCH_PATTERN.test(sourceItem.text) && syntaxKey(sourceItem) === syntaxKey(candidateItem)) continue;
 
       repaired =
         repaired.slice(0, candidateItem.index) +

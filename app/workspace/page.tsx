@@ -4908,21 +4908,30 @@ function WorkspacePageContent() {
   const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string) => {
     if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
 
+    // Evaluation blockers live on loaded options and are matched by text; the create response omits them.
+    const blockedMessage =
+      'This translation already has evaluation blockers or could not be checked. Review it in Vietnamese Options before approving.';
+    const sameText = (suggestion: WorkspaceSuggestion) =>
+      getWorkspaceOptionTextKey(suggestion.suggestedText ?? suggestion.text ?? '') === getWorkspaceOptionTextKey(text);
+    if (suggestionsRef.current.some((suggestion) => sameText(suggestion) && hasBlockingEvaluationRisk(suggestion))) {
+      setErrorMessage(blockedMessage);
+      return;
+    }
+
     approvingExactMatchRef.current = true;
     setApprovingExactMatch(true);
+    // 0 matches no option: it disables every other approve control (and the Enter shortcut) during creation.
+    setApprovingSuggestionId(0);
     setErrorMessage(null);
     setSuccessMessage(null);
 
     try {
       const result = await createSuggestion('tm', text);
       const option = normalizeWorkspaceOption(result.suggestion);
-      // An existing suggestion may carry evaluation blockers the create response omits; check the loaded copy.
       const loaded = suggestionsRef.current.find((suggestion) => suggestion.id === option.id);
       if (hasBlockingEvaluationRisk(option) || (loaded && hasBlockingEvaluationRisk(loaded)) || (!result.created && !loaded)) {
         refreshSuggestions();
-        setErrorMessage(
-          'This translation memory suggestion already exists and may have evaluation blockers. Review it in Vietnamese Options before approving.'
-        );
+        setErrorMessage(blockedMessage);
         return;
       }
 
@@ -4936,6 +4945,7 @@ function WorkspacePageContent() {
     } finally {
       approvingExactMatchRef.current = false;
       setApprovingExactMatch(false);
+      setApprovingSuggestionId(null);
     }
   };
 

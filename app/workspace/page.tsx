@@ -2496,15 +2496,46 @@ function WorkspacePageContent() {
     ],
     []
   );
+  // Approved counts change as rows are approved; refetched when the pack menu opens or on quick select.
+  const [approvedCountsByFile, setApprovedCountsByFile] = useState<Record<string, number> | null>(null);
+  const [selectingApprovedPacks, setSelectingApprovedPacks] = useState(false);
+  // Latest scope, read after the counts request so a stale quick select never overwrites newer navigation.
+  const latestScopeKeyRef = useRef(scopeKey);
+  useEffect(() => {
+    latestScopeKeyRef.current = scopeKey;
+  }, [scopeKey]);
+  const refreshApprovedCounts = useCallback(async (): Promise<Record<string, number>> => {
+    const response = await fetch('/api/workspace/options', { cache: 'no-store' });
+    const payload = await readJsonResponse<{
+      success: boolean;
+      data?: { filesByProject: Record<string, Array<{ id: string; approvedCount?: number }>> };
+      error?: { message?: string };
+    }>(response, '/api/workspace/options');
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(getErrorMessageFromPayload(payload, 'Failed to load approved counts.'));
+    }
+
+    const counts = Object.fromEntries(
+      Object.values(payload.data.filesByProject)
+        .flat()
+        .map((file) => [file.id, file.approvedCount ?? 0])
+    );
+    setApprovedCountsByFile(counts);
+    return counts;
+  }, []);
   const vanillaPackOptions = useMemo<WorkspacePackMultiSelectOption[]>(
     () =>
       fileOptions.map((option) => ({
         id: option.sourceScopeKey,
         label: formatPackLabel(option.sourceScopeKey),
-        description: option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey,
+        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey} · ${(
+          approvedCountsByFile?.[option.id] ??
+          option.approvedCount ??
+          0
+        ).toLocaleString()} approved`,
         icon: <Gamepad2 className="h-4 w-4" />,
       })),
-    [fileOptions]
+    [approvedCountsByFile, fileOptions]
   );
   const modProjectOptions = useMemo<WorkspaceScopeOption[]>(
     () =>
@@ -5584,6 +5615,35 @@ function WorkspacePageContent() {
         ? (fileOptions.find((option) => option.sourceScopeKey === selectedPackKeys[0])?.id ?? null)
         : null
       : selectedFileId;
+  const changePackSelection = (nextValues: string[]) => {
+    clearSelection();
+    setHistoryStack([]);
+    setFutureStack([]);
+    setPendingTextOverrides({});
+    setReplaceModalOpen(false);
+    setSelectedPackKeys(nextValues);
+  };
+  const approvedPackCount = fileOptions.filter(
+    (option) => (approvedCountsByFile?.[option.id] ?? option.approvedCount ?? 0) > 0
+  ).length;
+  const selectApprovedPacks = async () => {
+    const startedFor = scopeKey;
+    setSelectingApprovedPacks(true);
+    try {
+      const counts = await refreshApprovedCounts();
+      if (latestScopeKeyRef.current !== startedFor) return;
+      const keys = fileOptions.filter((option) => (counts[option.id] ?? 0) > 0).map((option) => option.sourceScopeKey);
+      if (keys.length === 0) {
+        setErrorMessage('No packs have approved translations yet.');
+        return;
+      }
+      changePackSelection(keys);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to load approved counts.');
+    } finally {
+      setSelectingApprovedPacks(false);
+    }
+  };
   // Several selected packs export together as one .package (STBL stays one file per pack).
   const bundleFileIds =
     workspaceKind === 'vanilla' && selectedPackKeys.length > 1
@@ -5681,14 +5741,8 @@ function WorkspacePageContent() {
                   leadingIcon={<Gamepad2 className="h-4 w-4" />}
                   disabled={optionsLoading || vanillaPackOptions.length === 0}
                   className="min-w-[260px] lg:min-w-[330px]"
-                  onChange={(nextValues) => {
-                    clearSelection();
-                    setHistoryStack([]);
-                    setFutureStack([]);
-                    setPendingTextOverrides({});
-                    setReplaceModalOpen(false);
-                    setSelectedPackKeys(nextValues);
-                  }}
+                  onChange={changePackSelection}
+                  onOpen={() => void refreshApprovedCounts().catch(() => undefined)}
                 />
               ) : (
                 <div className="flex items-center gap-2">
@@ -5738,6 +5792,22 @@ function WorkspacePageContent() {
                   ) : (
                     <span className="text-xs text-muted-foreground">Select packs to export</span>
                   )}
+                  {workspaceKind === 'vanilla' ? (
+                    <button
+                      type="button"
+                      disabled={optionsLoading || exportingFormat !== null || selectingApprovedPacks}
+                      onClick={() => void selectApprovedPacks()}
+                      title="Select only the packs that have approved translations"
+                      className={cn(
+                        compactActionButtonBase,
+                        actionButtonVariants.outline,
+                        'whitespace-nowrap normal-case tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+                      )}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Approved packs ({approvedPackCount})
+                    </button>
+                  ) : null}
                   {(
                     [
                       { format: 'package', label: 'Download .package', variant: actionButtonVariants.primary },

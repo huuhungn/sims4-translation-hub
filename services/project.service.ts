@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, lot51StringSources, projectFiles, projectSourceStrings, projects, translations } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
@@ -944,25 +944,34 @@ export async function getWorkspaceOptions(): Promise<{
     resolvedScope: ResolvedWorkspaceScope;
   };
   projects: ProjectListItem[];
-  filesByProject: Record<string, ProjectFileListItem[]>;
+  filesByProject: Record<string, Array<ProjectFileListItem & { approvedCount: number }>>;
 }> {
   try {
-    const [assignment, allProjects, allFiles] = await Promise.all([
+    const [assignment, allProjects, allFiles, approvedRows] = await Promise.all([
       ensureDefaultWorkspaceAssignment(),
       listProjects({ includeArchived: false }),
       listProjectFiles(),
+      db
+        .select({ fileId: translations.fileId, total: count() })
+        .from(translations)
+        .where(eq(translations.status, 'approved'))
+        .groupBy(translations.fileId),
     ]);
+    const approvedByFile = new Map(approvedRows.map((row) => [row.fileId, Number(row.total)]));
 
     return {
       defaults: {
         resolvedScope: assignment,
       },
       projects: allProjects,
-      filesByProject: allFiles.reduce<Record<string, ProjectFileListItem[]>>((acc, file) => {
-        acc[file.projectId] ??= [];
-        acc[file.projectId].push(file);
-        return acc;
-      }, {}),
+      filesByProject: allFiles.reduce<Record<string, Array<ProjectFileListItem & { approvedCount: number }>>>(
+        (acc, file) => {
+          acc[file.projectId] ??= [];
+          acc[file.projectId].push({ ...file, approvedCount: approvedByFile.get(file.id) ?? 0 });
+          return acc;
+        },
+        {}
+      ),
     };
   } catch (error) {
     throw new DatabaseError('Failed to load workspace options', error);

@@ -39,6 +39,8 @@ export interface WorkspaceOptionFile {
   title: string;
   sourceScopeKind: ResolvedWorkspaceScope['sourceScopeKind'];
   sourceScopeKey: string;
+  /** Approved translations in this file (all source lifecycles); export may skip inactive sources. */
+  approvedCount?: number;
 }
 
 type WorkspaceOptionsResponse = {

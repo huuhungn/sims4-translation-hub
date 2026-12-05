@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import {
+  APPROVED_CONSISTENCY_DISMISSAL_ID_PATTERN,
+  APPROVED_CONSISTENCY_MAX_DISMISSALS,
+  APPROVED_CONSISTENCY_MAX_GROUPS,
   APPROVED_CONSISTENCY_MAX_IDS,
+  appendDismissalId,
+  approvedConsistencyDismissalId,
+  approvedConsistencyFingerprint,
   buildApprovedConsistencyGroups,
+  parseDismissalIds,
+  partitionDismissedGroups,
   planApprovedConsistencyUpdate,
 } from '../lib/approved-consistency';
 
@@ -61,5 +69,77 @@ assert.deepEqual(planApprovedConsistencyUpdate(planRows, 'Lưu lại'), { idsToC
 assert.deepEqual(planApprovedConsistencyUpdate(planRows, 'Lưu'), { idsToChange: [2, 3] });
 assert.equal(planApprovedConsistencyUpdate(planRows, 'Ghi'), null);
 assert.equal(planApprovedConsistencyUpdate([], 'Lưu'), null);
+
+// Dismissal: keyed by group key + fingerprint of the distinct Vietnamese variants.
+const saveGroup = groups.find((group) => group.key === 'save')!;
+const cancelGroup = groups.find((group) => group.key === 'cancel')!;
+const saveFingerprint = approvedConsistencyFingerprint(saveGroup);
+assert.equal(saveFingerprint, JSON.stringify(['Lưu', 'Lưu lại'])); // sorted, counts ignored
+const saveId = approvedConsistencyDismissalId(saveGroup);
+const dismissedSave = [saveId];
+assert.match(saveId, APPROVED_CONSISTENCY_DISMISSAL_ID_PATTERN);
+assert.equal(approvedConsistencyDismissalId({ ...saveGroup }), saveId); // deterministic
+assert.notEqual(approvedConsistencyDismissalId(cancelGroup), saveId);
+let split = partitionDismissedGroups(groups, dismissedSave);
+assert.deepEqual(split.dismissed.map((group) => group.key), ['save']);
+assert.deepEqual(split.visible.map((group) => group.key), ['cancel']);
+// More rows with the same variants stay dismissed; a new variant brings the group back.
+const moreRows = buildApprovedConsistencyGroups([
+  row('save', 'Lưu', [10, 30], ['EP01']),
+  row('save', 'Lưu lại', [11], ['BASE_GAME']),
+]);
+assert.equal(partitionDismissedGroups(moreRows, dismissedSave).dismissed.length, 1);
+const newVariant = buildApprovedConsistencyGroups([
+  row('save', 'Lưu', [10], ['EP01']),
+  row('save', 'Lưu lại', [11], ['BASE_GAME']),
+  row('save', 'Ghi', [12], ['GP02']),
+]);
+assert.equal(partitionDismissedGroups(newVariant, dismissedSave).visible.length, 1);
+// No dismissals, other keys, and prototype keys never match.
+split = partitionDismissedGroups(groups, []);
+assert.equal(split.visible.length, 2);
+assert.equal(split.dismissed.length, 0);
+assert.equal(partitionDismissedGroups(groups, new Set([saveId])).dismissed.length, 1); // Set input works too
+
+// Ids stay fixed-length for huge keys and fingerprints, so stored state can never exceed the route limits.
+const hugeGroup = {
+  ...saveGroup,
+  key: 'k'.repeat(5000),
+  variants: [{ ...saveGroup.variants[0], vietnameseText: 'ư'.repeat(5000) }, saveGroup.variants[1]],
+};
+const hugeId = approvedConsistencyDismissalId(hugeGroup);
+assert.match(hugeId, APPROVED_CONSISTENCY_DISMISSAL_ID_PATTERN);
+assert.ok(approvedConsistencyFingerprint(hugeGroup).length > 5000);
+assert.equal(partitionDismissedGroups([hugeGroup], [hugeId]).dismissed.length, 1);
+
+// Stored data: 5001 ids keep the newest 5000; the old map format and malformed entries are ignored.
+const candidateIds = Array.from({ length: APPROVED_CONSISTENCY_MAX_DISMISSALS + 1 }, (_, index) =>
+  `${index.toString(16).padStart(14, '0')}:${'a'.repeat(14)}`
+);
+const storedIds = parseDismissalIds(candidateIds);
+assert.equal(storedIds.length, APPROVED_CONSISTENCY_MAX_DISMISSALS);
+assert.equal(storedIds[0], candidateIds[1]);
+assert.equal(appendDismissalId(candidateIds.slice(1), saveId).length, APPROVED_CONSISTENCY_MAX_DISMISSALS);
+assert.equal(appendDismissalId(candidateIds.slice(1), saveId).at(-1), saveId);
+assert.equal(appendDismissalId(candidateIds.slice(1), saveId)[0], candidateIds[2]); // oldest dropped
+assert.deepEqual(appendDismissalId([saveId, hugeId], saveId), [hugeId, saveId]); // re-adding moves it to the end
+assert.deepEqual(parseDismissalIds({ save: saveFingerprint }), []);
+assert.deepEqual(parseDismissalIds([saveId, 7, 'nope', `${'A'.repeat(14)}:${'a'.repeat(14)}`]), [saveId]);
+assert.deepEqual(parseDismissalIds(null), []);
+
+// Cap order (as in the service): uncapped build, dismissals filtered, then the cap, so a dismissed group frees a slot.
+const total = APPROVED_CONSISTENCY_MAX_GROUPS + 1;
+const bigRows = Array.from({ length: total }, (_, index) => [
+  row(`g${String(index).padStart(3, '0')}`, 'A', Array.from({ length: total - index }, (_, id) => index * 1000 + id), ['P']),
+  row(`g${String(index).padStart(3, '0')}`, 'B', [index * 1000 + 999], ['P']),
+]).flat();
+const bigGroups = buildApprovedConsistencyGroups(bigRows, Infinity);
+assert.equal(bigGroups.length, total);
+assert.equal(buildApprovedConsistencyGroups(bigRows).length, APPROVED_CONSISTENCY_MAX_GROUPS);
+const bigSplit = partitionDismissedGroups(bigGroups, [approvedConsistencyDismissalId(bigGroups[0])]);
+const visibleCapped = bigSplit.visible.slice(0, APPROVED_CONSISTENCY_MAX_GROUPS);
+assert.equal(visibleCapped.length, APPROVED_CONSISTENCY_MAX_GROUPS);
+assert.equal(visibleCapped.at(-1)?.key, bigGroups[total - 1].key); // the 201st is now reachable
+assert.equal(bigSplit.dismissed.length, 1);
 
 console.log('approved consistency tests passed');

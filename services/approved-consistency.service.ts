@@ -4,7 +4,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import {
+  APPROVED_CONSISTENCY_MAX_GROUPS,
   buildApprovedConsistencyGroups,
+  partitionDismissedGroups,
   planApprovedConsistencyUpdate,
   type ApprovedConsistencyGroup,
 } from '@/lib/approved-consistency';
@@ -13,7 +15,13 @@ import { approveTranslationSuggestion, createTranslationSuggestion } from '@/ser
 // Exact source text, trimmed: case and line breaks are meaningful in game strings ("SKILLS" vs "Skills").
 const englishKeySql = sql`btrim(${translations.englishText})`;
 
-export async function listApprovedConsistencyGroups(): Promise<ApprovedConsistencyGroup[]> {
+/** Dismissal ids (see approvedConsistencyDismissalId) are applied before the cap so dismissed groups never hide later ones. */
+export async function listApprovedConsistencyGroups(dismissed: string[] = []): Promise<{
+  groups: ApprovedConsistencyGroup[];
+  dismissedGroups: ApprovedConsistencyGroup[];
+  visibleTotal: number;
+  dismissedTotal: number;
+}> {
   try {
     const rows = await db.execute<{
       key: string;
@@ -40,15 +48,23 @@ export async function listApprovedConsistencyGroups(): Promise<ApprovedConsisten
       where key in (select key from variants group by key having count(*) > 1)
     `);
 
-    return buildApprovedConsistencyGroups(
+    const all = buildApprovedConsistencyGroups(
       rows.map((row) => ({
         key: row.key,
         englishText: row.english_text,
         vietnameseText: row.vietnamese_text,
         translationIds: row.translation_ids,
         packs: row.packs,
-      }))
+      })),
+      Infinity
     );
+    const split = partitionDismissedGroups(all, dismissed);
+    return {
+      groups: split.visible.slice(0, APPROVED_CONSISTENCY_MAX_GROUPS),
+      dismissedGroups: split.dismissed.slice(0, APPROVED_CONSISTENCY_MAX_GROUPS),
+      visibleTotal: split.visible.length,
+      dismissedTotal: split.dismissed.length,
+    };
   } catch (error) {
     throw new DatabaseError('Failed to list approved consistency groups', error);
   }

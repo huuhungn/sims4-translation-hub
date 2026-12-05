@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  APPROVED_CONSISTENCY_MAX_GROUPS,
   APPROVED_CONSISTENCY_MAX_IDS,
   approvedConsistencyFingerprint,
   buildApprovedConsistencyGroups,
@@ -90,5 +91,20 @@ split = partitionDismissedGroups(groups, {});
 assert.equal(split.visible.length, 2);
 assert.equal(split.dismissed.length, 0);
 assert.equal(partitionDismissedGroups([{ ...cancelGroup, key: 'toString' }], {}).visible.length, 1);
+
+// Cap order (as in the service): uncapped build, dismissals filtered, then the cap, so a dismissed group frees a slot.
+const total = APPROVED_CONSISTENCY_MAX_GROUPS + 1;
+const bigRows = Array.from({ length: total }, (_, index) => [
+  row(`g${String(index).padStart(3, '0')}`, 'A', Array.from({ length: total - index }, (_, id) => index * 1000 + id), ['P']),
+  row(`g${String(index).padStart(3, '0')}`, 'B', [index * 1000 + 999], ['P']),
+]).flat();
+const bigGroups = buildApprovedConsistencyGroups(bigRows, Infinity);
+assert.equal(bigGroups.length, total);
+assert.equal(buildApprovedConsistencyGroups(bigRows).length, APPROVED_CONSISTENCY_MAX_GROUPS);
+const bigSplit = partitionDismissedGroups(bigGroups, { [bigGroups[0].key]: approvedConsistencyFingerprint(bigGroups[0]) });
+const visibleCapped = bigSplit.visible.slice(0, APPROVED_CONSISTENCY_MAX_GROUPS);
+assert.equal(visibleCapped.length, APPROVED_CONSISTENCY_MAX_GROUPS);
+assert.equal(visibleCapped.at(-1)?.key, bigGroups[total - 1].key); // the 201st is now reachable
+assert.equal(bigSplit.dismissed.length, 1);
 
 console.log('approved consistency tests passed');

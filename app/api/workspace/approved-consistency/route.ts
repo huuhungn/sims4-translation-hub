@@ -16,7 +16,8 @@ function getEditorId(request: NextRequest): string {
 
 export async function GET() {
   try {
-    return ok({ groups: await listApprovedConsistencyGroups() });
+    const { groups } = await listApprovedConsistencyGroups();
+    return ok({ groups });
   } catch (error) {
     return fail(error);
   }

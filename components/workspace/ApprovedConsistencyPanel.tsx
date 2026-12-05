@@ -3,13 +3,16 @@
 import { useState } from 'react';
 import { Loader2, RefreshCcw } from 'lucide-react';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
-import {
-  approvedConsistencyFingerprint,
-  partitionDismissedGroups,
-  type ApprovedConsistencyGroup,
-} from '@/lib/approved-consistency';
+import { approvedConsistencyFingerprint, type ApprovedConsistencyGroup } from '@/lib/approved-consistency';
 
 type ApiEnvelope<T> = { success: boolean; data?: T; error?: { message?: string } };
+
+type ConsistencyListing = {
+  groups: ApprovedConsistencyGroup[];
+  dismissedGroups: ApprovedConsistencyGroup[];
+  visibleTotal: number;
+  dismissedTotal: number;
+};
 
 type PendingApply = { group: ApprovedConsistencyGroup; vietnameseText: string; count: number };
 
@@ -52,7 +55,7 @@ function formatPacks(packs: string[]): string {
 }
 
 export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void }) {
-  const [groups, setGroups] = useState<ApprovedConsistencyGroup[] | null>(null);
+  const [result, setResult] = useState<ConsistencyListing | null>(null);
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,15 +64,32 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
   const [dismissedMap, setDismissedMap] = useState<Record<string, string>>(readDismissed);
   const [showDismissed, setShowDismissed] = useState(false);
 
-  const { visible, dismissed } = groups
-    ? partitionDismissedGroups(groups, dismissedMap)
-    : { visible: [], dismissed: [] };
-  const dismissedKeys = new Set(dismissed.map((group) => group.key));
-  const listed = showDismissed ? groups ?? [] : visible;
+  const dismissedKeys = new Set(result?.dismissedGroups.map((group) => group.key));
+  const listed = result ? (showDismissed ? [...result.groups, ...result.dismissedGroups] : result.groups) : [];
+
+  const load = async (dismissals: Record<string, string> = dismissedMap) => {
+    setLoading(true);
+    setError(null);
+    try {
+      // The server drops dismissed groups before its cap, so they never hide later conflicts.
+      setResult(
+        await requestJson<ConsistencyListing>('/api/workspace/approved-consistency/list', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ dismissed: dismissals }),
+        })
+      );
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : 'Failed to check consistency.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const updateDismissed = (next: Record<string, string>) => {
     setDismissedMap(next);
     writeDismissed(next);
+    void load(next);
   };
 
   const dismiss = (group: ApprovedConsistencyGroup) =>
@@ -79,19 +99,6 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
     const rest = { ...dismissedMap };
     delete rest[group.key];
     updateDismissed(rest);
-  };
-
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await requestJson<{ groups: ApprovedConsistencyGroup[] }>('/api/workspace/approved-consistency');
-      setGroups(data.groups);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to check consistency.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const apply = async () => {
@@ -132,20 +139,22 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
           Check cross-pack consistency
         </button>
-        {groups ? (
+        {result ? (
           <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold">
-            {visible.length} conflicting English text{visible.length === 1 ? '' : 's'}
+            {result.visibleTotal > result.groups.length
+              ? `Showing ${result.groups.length} of ${result.visibleTotal}`
+              : `${result.visibleTotal} conflicting English text${result.visibleTotal === 1 ? '' : 's'}`}
           </span>
         ) : null}
-        {dismissed.length > 0 ? (
+        {result && result.dismissedTotal > 0 ? (
           <button
             type="button"
             onClick={() => setShowDismissed((value) => !value)}
             aria-pressed={showDismissed}
-            aria-label={`${showDismissed ? 'Hide' : 'Show'} ${dismissed.length} dismissed conflicting English text${dismissed.length === 1 ? '' : 's'}`}
+            aria-label={`${showDismissed ? 'Hide' : 'Show'} ${result.dismissedTotal} dismissed conflicting English text${result.dismissedTotal === 1 ? '' : 's'}`}
             className={`rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
           >
-            {dismissed.length} dismissed · {showDismissed ? 'Hide' : 'Show'}
+            {result.dismissedTotal} dismissed · {showDismissed ? 'Hide' : 'Show'}
           </button>
         ) : null}
         {notice ? <span className="font-bold text-emerald-800">{notice}</span> : null}
@@ -153,12 +162,12 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
       {error ? (
         <div className="mt-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 font-semibold text-rose-700">{error}</div>
       ) : null}
-      {groups && groups.length === 0 ? (
+      {result && result.visibleTotal === 0 && result.dismissedTotal === 0 ? (
         <div className="mt-2 text-amber-900/80">
           No conflicts: every English text has a single approved Vietnamese translation.
         </div>
       ) : null}
-      {groups && groups.length > 0 && visible.length === 0 && !showDismissed ? (
+      {result && result.visibleTotal === 0 && result.dismissedTotal > 0 && !showDismissed ? (
         <div className="mt-2 text-amber-900/80">All conflicts are dismissed.</div>
       ) : null}
       {listed.length > 0 ? (
@@ -176,6 +185,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                   <button
                     type="button"
                     onClick={() => restore(group)}
+                    disabled={applying || loading}
                     aria-label={`Restore dismissed conflict for ${group.englishText}`}
                     className={`shrink-0 rounded-md border border-amber-500 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
                   >
@@ -185,6 +195,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                   <button
                     type="button"
                     onClick={() => dismiss(group)}
+                    disabled={applying || loading}
                     aria-label={`Dismiss conflict for ${group.englishText}`}
                     className={`shrink-0 rounded-md border border-amber-500 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
                   >

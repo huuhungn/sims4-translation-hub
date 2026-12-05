@@ -30,3 +30,14 @@ export function getExcludedTermsByProject(
   }
   return result;
 }
+
+/** The reason only describes an exclusion: accepting clears it, an omitted reason keeps the stored one. */
+export function resolveExcludedReason(
+  nextStatus: GlossaryStatus,
+  requested: string | null | undefined,
+  existing: string | null
+): string | null {
+  if (nextStatus === 'accepted') return null;
+  if (requested === undefined) return existing;
+  return requested?.trim() || null;
+}

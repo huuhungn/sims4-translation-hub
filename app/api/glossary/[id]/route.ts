@@ -21,6 +21,7 @@ const glossaryUpdateSchema = z.object({
   rulesContext: z.string().trim().nullable().optional(),
   isLocked: z.boolean().optional(),
   status: glossaryStatusSchema.optional(),
+  excludedReason: z.string().trim().max(500).nullable().optional(),
 });
 
 function normalizeBody(input: z.infer<typeof glossaryUpdateSchema>) {

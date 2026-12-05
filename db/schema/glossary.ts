@@ -20,6 +20,7 @@ export const glossary = pgTable(
     rulesContext: text('rules_context'),
     isLocked: boolean('is_locked').notNull().default(true),
     status: text('status').$type<'accepted' | 'excluded'>().notNull().default('accepted'),
+    excludedReason: text('excluded_reason'),
     createdBy: text('created_by').notNull().default('system'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

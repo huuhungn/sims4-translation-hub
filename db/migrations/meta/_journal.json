@@ -232,6 +232,13 @@
       "when": 1779112800000,
       "tag": "0032_glossary_status",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1779199200000,
+      "tag": "0033_glossary_excluded_reason",
+      "breakpoints": true
     }
   ]
 }

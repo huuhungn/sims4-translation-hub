@@ -2,7 +2,7 @@ import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
-import type { GlossaryStatus } from '@/lib/glossary-status';
+import { resolveExcludedReason, type GlossaryStatus } from '@/lib/glossary-status';
 import { ensureDefaultProject, ensureProjectById } from './project.service';
 
 export interface GlossaryListOptions {
@@ -21,6 +21,7 @@ export interface GlossaryWriteInput {
   rulesContext?: string;
   isLocked?: boolean;
   status?: GlossaryStatus;
+  excludedReason?: string | null;
 }
 
 export interface GlossaryPromptEntry {
@@ -704,6 +705,9 @@ export async function updateGlossaryEntry(
     throw new ValidationError('englishTerm and vietnameseTerm cannot be empty');
   }
 
+  const nextStatus = input.status ?? existing.status;
+  const nextExcludedReason = resolveExcludedReason(nextStatus, input.excludedReason, existing.excludedReason);
+
   try {
     const [row] = await db
       .update(glossary)
@@ -713,7 +717,8 @@ export async function updateGlossaryEntry(
         vietnameseTerm: nextVietnamese,
         rulesContext: input.rulesContext === undefined ? existing.rulesContext : input.rulesContext?.trim() || null,
         isLocked: input.isLocked === undefined ? existing.isLocked : input.isLocked,
-        status: input.status ?? existing.status,
+        status: nextStatus,
+        excludedReason: nextExcludedReason,
         updatedAt: new Date(),
       })
       .where(eq(glossary.id, id))

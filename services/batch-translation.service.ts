@@ -187,6 +187,7 @@ Use the reference context below only when it is relevant. If reference context i
 
 Rules:
 - Preserve placeholders, XML/HTML tags, formatting codes, URLs, Sims literals, line breaks, and the Sims § symbol exactly.
+- Gender branches such as {M0.he}{F0.she} keep their braces, letter and slot, but translate the words inside into Vietnamese (e.g. {M0.cậu ấy}{F0.cô ấy}).
 - Preserve pack/product names, IDs, variable names, and file keys unless locked glossary says otherwise.
 - Follow locked glossary terms exactly.
 - Keep playful Sims 4 tone without adding new facts.
@@ -340,6 +341,7 @@ Generation guidance:
 Rules:
 - Translate every item.
 - Preserve all game tags exactly, including placeholders like {{0.SimName}}, XML tags, and formatting tokens.
+- Gender branches such as {{M0.he}}{{F0.she}} keep their braces, letter and slot, but translate the words inside into Vietnamese.
 - Preserve HTML attributes, URLs, CSS classes, Sims literals, line breaks, trademarks, pack/product names, and official-looking feature titles unless glossary context says otherwise.
 - Keep tone consistent across the whole batch.
 - Use approved memory and glossary entries only when they are clearly relevant and improve consistency.

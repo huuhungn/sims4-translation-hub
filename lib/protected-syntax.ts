@@ -69,8 +69,24 @@ function classifyProtectedSyntax(value: string): ProtectedSyntaxKind {
   return 'token';
 }
 
+// The game shows the words inside a gender branch ({M0.he}{F0.she}), and official translations localize them
+// ({M0.Er}{F0.Sie}), so only the branch letter, slot and any protected syntax inside have to match the source.
+const GENDER_BRANCH_PATTERN = /^\{([MF]\d+)\.([^{}]*)\}$/;
+const BRANCH_INNER_SYNTAX_PATTERN = new RegExp(`${LINE_BREAK_UNIT_PATTERN.source}|${PROTECTED_SYNTAX_PATTERN.source}`, 'g');
+
+export function hasGenderBranch(value: string): boolean {
+  return extractProtectedSyntax(value).some((item) => item.kind === 'placeholder' && GENDER_BRANCH_PATTERN.test(item.text));
+}
+
 function sequence(values: ProtectedSyntaxItem[]): string[] {
   return values.map((item) => `${item.kind}:${item.kind === 'tag' ? normalizeTag(item.text) : item.text}`);
+}
+
+function syntaxKey(item: ProtectedSyntaxItem): string {
+  const branch = item.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(item.text) : null;
+  if (!branch) return sequence([item])[0];
+  const inner = [...branch[2].matchAll(BRANCH_INNER_SYNTAX_PATTERN)].map((match) => match[0]);
+  return `placeholder:{${branch[1]}.*${inner.join('')}}`;
 }
 
 function diffSequence(left: string[], right: string[]): string[] {
@@ -111,24 +127,16 @@ function sequencesMatch(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-function findNthOccurrenceIndex(value: string, search: string, occurrence: number): number {
-  if (!search || occurrence <= 0) return -1;
-  let fromIndex = 0;
-  for (let index = 1; index <= occurrence; index += 1) {
-    const foundIndex = value.indexOf(search, fromIndex);
-    if (foundIndex < 0) return -1;
-    if (index === occurrence) return foundIndex;
-    fromIndex = foundIndex + search.length;
-  }
-  return -1;
-}
-
-function getProtectedSyntaxOccurrence(items: ProtectedSyntaxItem[], itemIndex: number): number {
-  const item = items[itemIndex];
-  if (!item) return 0;
-  return items
-    .slice(0, itemIndex + 1)
-    .filter((candidate) => candidate.text === item.text).length;
+// Finds the candidate item that corresponds to sourceItems[itemIndex] by structural key and occurrence, so a
+// translated gender branch still anchors line breaks.
+function findCorrespondingItem(
+  sourceItems: ProtectedSyntaxItem[],
+  itemIndex: number,
+  candidateItems: ProtectedSyntaxItem[]
+): ProtectedSyntaxItem | null {
+  const key = syntaxKey(sourceItems[itemIndex]);
+  const occurrence = sourceItems.slice(0, itemIndex + 1).filter((item) => syntaxKey(item) === key).length;
+  return candidateItems.filter((item) => syntaxKey(item) === key)[occurrence - 1] ?? null;
 }
 
 function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: string): string {
@@ -151,6 +159,7 @@ function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: s
 
   const sourceDecoded = decodeSimsText(sourceText);
   const sourceItems = extractProtectedSyntax(sourceText);
+  const candidateItems = extractProtectedSyntax(candidateText);
   const insertions: Array<{ index: number; text: string }> = [];
 
   for (const group of sourceGroups) {
@@ -158,13 +167,9 @@ function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: s
     const nextItem = nextItemIndex >= 0 ? sourceItems[nextItemIndex] : null;
 
     if (nextItem && sourceDecoded.slice(group.end, nextItem.index).trim() === '') {
-      const candidateIndex = findNthOccurrenceIndex(
-        candidateText,
-        nextItem.text,
-        getProtectedSyntaxOccurrence(sourceItems, nextItemIndex)
-      );
-      if (candidateIndex >= 0) {
-        insertions.push({ index: candidateIndex, text: group.text });
+      const candidateItem = findCorrespondingItem(sourceItems, nextItemIndex, candidateItems);
+      if (candidateItem) {
+        insertions.push({ index: candidateItem.index, text: group.text });
         continue;
       }
     }
@@ -176,13 +181,9 @@ function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: s
     const previousEnd = previousItem.index + previousItem.text.length;
     if (sourceDecoded.slice(previousEnd, group.index).trim() !== '') continue;
 
-    const candidateIndex = findNthOccurrenceIndex(
-      candidateText,
-      previousItem.text,
-      getProtectedSyntaxOccurrence(sourceItems, previousItemIndex)
-    );
-    if (candidateIndex >= 0) {
-      insertions.push({ index: candidateIndex + previousItem.text.length, text: group.text });
+    const candidateItem = findCorrespondingItem(sourceItems, previousItemIndex, candidateItems);
+    if (candidateItem) {
+      insertions.push({ index: candidateItem.index + candidateItem.text.length, text: group.text });
     }
   }
 
@@ -263,18 +264,20 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
   const candidateItems = extractProtectedSyntax(candidateText);
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
+  const sourceKeys = sourceItems.map(syntaxKey);
+  const candidateKeys = candidateItems.map(syntaxKey);
   const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
   const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
   const sourceLineBreaks = sourceLineBreakSequence.length;
   const candidateLineBreaks = candidateLineBreakSequence.length;
-  const missing = diffSequence(sourceSequence, candidateSequence);
-  const unexpected = diffSequence(candidateSequence, sourceSequence);
+  const missing = diffSequence(sourceKeys, candidateKeys);
+  const unexpected = diffSequence(candidateKeys, sourceKeys);
 
   return {
     matches:
       sequencesMatch(sourceLineBreakSequence, candidateLineBreakSequence) &&
-      sourceSequence.length === candidateSequence.length &&
-      sourceSequence.every((value, index) => value === candidateSequence[index]),
+      sourceKeys.length === candidateKeys.length &&
+      sourceKeys.every((value, index) => value === candidateKeys[index]),
     source: sourceSequence,
     candidate: candidateSequence,
     missing,
@@ -329,6 +332,8 @@ export function repairGeneratedProtectedSyntax(
       const candidateItem = candidateItems[index];
       if (!sourceItem || !candidateItem) continue;
       if (sourceItem.kind !== candidateItem.kind || sourceItem.text === candidateItem.text) continue;
+      // A translated gender branch with the same letter, slot and inner syntax is correct; keep its Vietnamese words.
+      if (GENDER_BRANCH_PATTERN.test(sourceItem.text) && syntaxKey(sourceItem) === syntaxKey(candidateItem)) continue;
 
       repaired =
         repaired.slice(0, candidateItem.index) +
@@ -357,5 +362,6 @@ export function formatProtectedSyntaxSummary(sourceText: string): string {
     `Sims protected literals: ${sims}`,
     `Line breaks: ${comparison.sourceLineBreaks}`,
     'Preserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.',
+    ...(hasGenderBranch(sourceText) ? ['Exception: translate the plain words inside gender branches ({M0.…}{F0.…}).'] : []),
   ].join('\n');
 }

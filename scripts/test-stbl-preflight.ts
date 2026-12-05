@@ -26,14 +26,14 @@ for (const instanceId of ['', 'xyz!', '0x1FFFFFFFF']) {
   assert.throws(() => writeStbl([{ instance_id: instanceId, text: 'x' }]));
 }
 
-// duplicate_key: warning on the superseded entry, matched by parsed key, last wins.
+// duplicate_key: error on the superseded entry, matched by parsed key, so the export is refused.
 const dup = preflightStblEntries([
   { instanceId: '0x0000000A', targetText: 'first' },
   { instanceId: 'a', targetText: 'second' },
 ]);
-assert.deepEqual(dup.issues.map((issue) => `${issue.code}:${issue.severity}:${issue.instanceId}`), ['duplicate_key:warning:0x0000000A']);
-assert.equal(dup.warningCount, 1);
-assert.equal(dup.errorCount, 0);
+assert.deepEqual(dup.issues.map((issue) => `${issue.code}:${issue.severity}:${issue.instanceId}`), ['duplicate_key:error:0x0000000A']);
+assert.equal(dup.warningCount, 0);
+assert.equal(dup.errorCount, 1);
 
 // control_chars: warning for C0 except tab/CR/LF.
 assert.deepEqual(codes([{ instanceId: '1', targetText: `a${BELL}b` }]), ['control_chars:warning']);
@@ -52,19 +52,18 @@ assert.equal(tooLong.errorCount, 1);
 assert.deepEqual(codes([{ instanceId: '1', targetText: 'ế'.repeat(Math.floor(limit / 3) + 1) }]), ['too_long:error']);
 assert.deepEqual(codes([{ instanceId: '1', targetText: 'a\n'.repeat(limit / 3 + 1) }]), ['too_long:error']);
 assert.throws(() => writeStbl([{ instance_id: '1', text: 'a'.repeat(limit + 1) }]));
-// A too-long entry that is overwritten by a later duplicate does not break writeStbl, so it is not an error.
+// A too-long entry that is overwritten by a later duplicate is only reported as the duplicate, not as too_long.
 const overwritten = preflightStblEntries([
   { instanceId: '1', targetText: 'a'.repeat(limit + 1) },
   { instanceId: '1', targetText: 'ok' },
 ]);
-assert.equal(overwritten.errorCount, 0);
+assert.deepEqual(overwritten.issues.map((issue) => `${issue.code}:${issue.severity}`), ['duplicate_key:error']);
 assert.doesNotThrow(() => writeStbl([{ instance_id: '1', text: 'a'.repeat(limit + 1) }, { instance_id: '1', text: 'ok' }]));
 
 // errorCount 0 means writeStbl does not throw.
 const valid = [
   { instanceId: '0x00000001', targetText: 'Một' },
   { instanceId: '2', targetText: 'Hai\nba' },
-  { instanceId: '0x00000001', targetText: 'Một (mới)' },
   { instanceId: '3', targetText: `x${BELL}` },
 ];
 const validResult = preflightStblEntries(valid);

@@ -1201,7 +1201,7 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
         .map((issue) => `${issue.instanceId}: ${issue.message}`)
         .join(' ');
       throw new ValidationError(
-        `STBL export blocked by ${preflight.errorCount} preflight error(s). ${details} Run the export with preflight=1 for the full list.`
+        `STBL export of ${file.slug} blocked by ${preflight.errorCount} preflight error(s). ${details} Run the export with preflight=1 for the full list.`
       );
     }
 
@@ -1278,8 +1278,16 @@ export async function exportWorkspacePackageBundle(fileIds: string[]): Promise<W
     const blocked = packs.filter((pack) => pack.preflight.errorCount > 0);
     if (blocked.length > 0) {
       const names = blocked.map((pack) => `${pack.file.slug} (${pack.preflight.errorCount})`).join(', ');
+      const details = blocked
+        .flatMap((pack) =>
+          pack.preflight.issues
+            .filter((issue) => issue.severity === 'error')
+            .map((issue) => `${pack.file.slug} ${issue.instanceId}: ${issue.message}`)
+        )
+        .slice(0, 3)
+        .join(' ');
       throw new ValidationError(
-        `Package export blocked by preflight errors in ${blocked.length} pack(s): ${names}. Run the export with preflight=1 for the full report.`
+        `Package export blocked by preflight errors in ${blocked.length} pack(s): ${names}. ${details} Run the export with preflight=1 for the full report.`
       );
     }
 

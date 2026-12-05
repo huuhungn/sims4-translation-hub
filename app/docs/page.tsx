@@ -47,6 +47,9 @@ const hotkeys = [
   { key: 'Ctrl+Y / Ctrl+Shift+Z', vi: 'Redo trong Drafting Area hoặc redo replace tùy vị trí focus', en: 'Redo Drafting Area edits or replace operations depending on focus' },
   { key: 'Tab / Shift+Tab', vi: 'Di chuyển giữa các dòng khi không focus ô nhập liệu', en: 'Move between rows when no input is focused' },
   { key: 'Enter', vi: 'Approve lựa chọn phù hợp khi không focus ô nhập liệu', en: 'Approve the eligible option when no input is focused' },
+  { key: 'Ctrl+1–9', vi: 'Đưa lựa chọn thứ N của dòng đang chọn vào Drafting Area (không approve)', en: 'Load the Nth option of the selected row into the Drafting Area (does not approve)' },
+  { key: 'Ctrl+Shift+S', vi: 'Chép văn bản nguồn vào Drafting Area', en: 'Copy the source text into the Drafting Area' },
+  { key: 'Alt+↑ / Alt+↓', vi: 'Nhảy tới dòng chưa approve trước/sau', en: 'Jump to the previous/next row that is not approved' },
   { key: 'Esc', vi: 'Đóng modal hoặc clear selection', en: 'Close a modal or clear selection' },
 ];
 

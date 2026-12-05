@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
+
+const free = { modalOpen: false, inOtherEditable: false };
+const ev = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  altKey: false,
+  ...mods,
+});
+
+// Ctrl/Cmd+1..9 apply the Nth suggestion (0-based index).
+assert.deepEqual(getWorkspaceShortcutAction(ev('1', { ctrlKey: true }), free), { type: 'apply-suggestion', index: 0 });
+assert.deepEqual(getWorkspaceShortcutAction(ev('9', { metaKey: true }), free), { type: 'apply-suggestion', index: 8 });
+assert.equal(getWorkspaceShortcutAction(ev('0', { ctrlKey: true }), free), null);
+assert.equal(getWorkspaceShortcutAction(ev('1'), free), null);
+assert.equal(getWorkspaceShortcutAction(ev('1', { ctrlKey: true, shiftKey: true }), free), null);
+assert.equal(getWorkspaceShortcutAction(ev('1', { ctrlKey: true, altKey: true }), free), null);
+
+// Ctrl/Cmd+Shift+S copies the source text; plain Ctrl+S is left alone.
+assert.deepEqual(getWorkspaceShortcutAction(ev('S', { ctrlKey: true, shiftKey: true }), free), { type: 'copy-source' });
+assert.deepEqual(getWorkspaceShortcutAction(ev('s', { metaKey: true, shiftKey: true }), free), { type: 'copy-source' });
+assert.equal(getWorkspaceShortcutAction(ev('s', { ctrlKey: true }), free), null);
+
+// Alt+ArrowDown/Up jump between rows; other modifier mixes and plain arrows do not.
+assert.deepEqual(getWorkspaceShortcutAction(ev('ArrowDown', { altKey: true }), free), { type: 'jump-unapproved', direction: 1 });
+assert.deepEqual(getWorkspaceShortcutAction(ev('ArrowUp', { altKey: true }), free), { type: 'jump-unapproved', direction: -1 });
+assert.equal(getWorkspaceShortcutAction(ev('ArrowDown'), free), null);
+assert.equal(getWorkspaceShortcutAction(ev('ArrowDown', { altKey: true, ctrlKey: true }), free), null);
+assert.equal(getWorkspaceShortcutAction(ev('ArrowDown', { altKey: true, shiftKey: true }), free), null);
+
+// Nothing fires with a modal open or while typing in another input.
+for (const context of [
+  { modalOpen: true, inOtherEditable: false },
+  { modalOpen: false, inOtherEditable: true },
+]) {
+  assert.equal(getWorkspaceShortcutAction(ev('1', { ctrlKey: true }), context), null);
+  assert.equal(getWorkspaceShortcutAction(ev('s', { ctrlKey: true, shiftKey: true }), context), null);
+  assert.equal(getWorkspaceShortcutAction(ev('ArrowUp', { altKey: true }), context), null);
+}
+
+// findNextUnapprovedIndex skips approved rows, does not wrap, and starts from -1 when nothing is selected.
+const rows = ['approved', 'draft', 'approved', 'approved', 'needs_review', 'approved'].map((status) => ({ status }));
+assert.equal(findNextUnapprovedIndex(rows, 0, 1), 1);
+assert.equal(findNextUnapprovedIndex(rows, 1, 1), 4);
+assert.equal(findNextUnapprovedIndex(rows, 4, 1), null);
+assert.equal(findNextUnapprovedIndex(rows, 4, -1), 1);
+assert.equal(findNextUnapprovedIndex(rows, 1, -1), null);
+assert.equal(findNextUnapprovedIndex(rows, -1, 1), 1);
+assert.equal(findNextUnapprovedIndex([], -1, 1), null);
+
+console.log('workspace-shortcuts tests passed');

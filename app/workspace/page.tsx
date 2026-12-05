@@ -81,6 +81,7 @@ import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
+import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '@/lib/workspace-shortcuts';
 import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import {
   buildTranslationReviewAudit,
@@ -2754,6 +2755,21 @@ function WorkspacePageContent() {
     },
     [detailMutationLocked, draftText, setDraftTextWithHistory]
   );
+  const handleEditSuggestion = useCallback(
+    (suggestion: WorkspaceSuggestion) => {
+      if (detailMutationLocked || suggestion.status === 'processing') return;
+      setEditingSuggestionId(suggestion.id);
+      loadDraftBaseline(suggestion.suggestedText ?? '', { focus: true });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [detailMutationLocked, loadDraftBaseline]
+  );
+  const handleCopySourceToDraft = useCallback(() => {
+    const sourceText = detail?.sourceText ?? detail?.englishText ?? '';
+    if (!sourceText || savingSuggestion || detailMutationLocked) return;
+    setDraftTextWithHistory(sourceText, { start: sourceText.length, end: sourceText.length }, 'replace');
+    restoreDraftSelection({ start: sourceText.length, end: sourceText.length });
+  }, [detail, detailMutationLocked, restoreDraftSelection, savingSuggestion, setDraftTextWithHistory]);
   const selectedEvaluableIds = useMemo(
     () =>
       selectedRows
@@ -5403,6 +5419,28 @@ function WorkspacePageContent() {
         }
       }
 
+      const shortcut = getWorkspaceShortcutAction(event, {
+        modalOpen: replaceModalOpen || confirmDialog !== null,
+        inOtherEditable: isEditableTarget && !inDraftTextarea,
+      });
+      if (shortcut) {
+        event.preventDefault();
+        if (shortcut.type === 'jump-unapproved') {
+          const safeItems = itemsRef.current;
+          const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
+          const nextIndex = findNextUnapprovedIndex(safeItems, currentIndex, shortcut.direction);
+          if (nextIndex !== null) setSelectedId(safeItems[nextIndex].id);
+        } else if (!selectedId) {
+          return;
+        } else if (shortcut.type === 'copy-source') {
+          handleCopySourceToDraft();
+        } else {
+          const suggestion = displaySuggestions[shortcut.index];
+          if (suggestion) handleEditSuggestion(suggestion);
+        }
+        return;
+      }
+
       if (!isMod) {
         return;
       }
@@ -5455,8 +5493,12 @@ function WorkspacePageContent() {
   }, [
     clearSelection,
     closeFindReplaceModal,
+    confirmDialog,
+    displaySuggestions,
+    handleCopySourceToDraft,
     handleDraftRedo,
     handleDraftUndo,
+    handleEditSuggestion,
     handleRedo,
     handleUndo,
     openFindReplaceModal,
@@ -7474,6 +7516,9 @@ function WorkspacePageContent() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
 	                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Vietnamese Options</div>
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          Ctrl+1–9 apply option · Ctrl+Shift+S copy source · Alt+↑/↓ next unapproved row
+                        </span>
                         {(suggestions ?? []).some((suggestion) => getSuggestionScorePercent(suggestion) !== null) ? (
                           <button
                             type="button"
@@ -7767,12 +7812,7 @@ function WorkspacePageContent() {
                                 <div className="flex items-center gap-2">
 	                                  <button
 	                                    type="button"
-	                                    onClick={() => {
-	                                        if (optionMutationLocked) return;
-	                                        setEditingSuggestionId(suggestion.id);
-	                                        loadDraftBaseline(suggestion.suggestedText ?? '', { focus: true });
-	                                        window.scrollTo({ top: 0, behavior: 'smooth' });
-	                                    }}
+	                                    onClick={() => handleEditSuggestion(suggestion)}
 	                                    disabled={optionMutationLocked}
 	                                    className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
 	                                  >

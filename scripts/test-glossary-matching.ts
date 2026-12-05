@@ -233,4 +233,18 @@ for (const [term, text, variants] of targetCases) {
   assert.equal(findTargetTermRanges(text, term, variants).length > 0, targetHasTerm(text, term, variants), `${term} in ${text}`);
 }
 
+// A literal "\n" line break (backslash + n) in Sims strings ends the previous word.
+assert.equal(targetHasTerm(String.raw`Tuyệt vời!\n\nSims giờ đây`, 'Sims'), true);
+assert.equal(targetHasTerm(String.raw`Dòng một\nLô đất của bạn`, 'Lô Đất'), true);
+assert.equal(targetHasTerm('nSims giờ đây', 'Sims'), false);
+assert.equal(targetHasTerm(String.raw`Một\nSimsy`, 'Sims'), false);
+assert.equal(sourceHasTerm('Lot', String.raw`Title\nLot traits`, lot), true);
+assert.equal(sourceHasTerm('Lot', String.raw`Wow\na lot of fun`, lot), false);
+assert.deepEqual(targetSpans(String.raw`Một\nLô đất`, 'Lô Đất', ['Lô']), ['Lô đất']);
+assert.equal(sourceHasTerm('Lot', String.raw`A\r\nLot`, { caseSensitive: true }), true);
+assert.deepEqual(
+  findSourceTermRanges(String.raw`Wow\na lot of fun\nLot traits`, 'Lot', lot).map(({ start, end }) => [start, end]),
+  [[19, 22]]
+);
+
 console.log('glossary matching tests passed');

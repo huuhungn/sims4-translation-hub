@@ -6,6 +6,7 @@ import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmD
 import {
   appendDismissalId,
   approvedConsistencyDismissalId,
+  listWithDismissalReset,
   parseDismissalIds,
   type ApprovedConsistencyGroup,
 } from '@/lib/approved-consistency';
@@ -84,15 +85,12 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
     setError(null);
     try {
       // The server drops dismissed groups before its cap, so they never hide later conflicts.
-      try {
-        setResult(await fetchListing(dismissals));
-      } catch (listError) {
-        // A rejected dismissal list (400) would lock the panel, so clear the stored dismissals once and retry.
-        if (dismissals.length === 0 || (listError as { status?: number }).status !== 400) throw listError;
-        setDismissedIds([]);
-        writeDismissed([]);
-        setResult(await fetchListing([]));
-      }
+      setResult(
+        await listWithDismissalReset(dismissals, fetchListing, () => {
+          setDismissedIds([]);
+          writeDismissed([]);
+        })
+      );
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Failed to check consistency.');
     } finally {

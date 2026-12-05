@@ -5571,13 +5571,17 @@ function WorkspacePageContent() {
 
       const warningCount = Number(response.headers.get('x-export-warning-count') ?? 0);
       const packCount = response.headers.get('x-export-pack-count');
-      const skippedPacks = response.headers.get('x-export-skipped-packs');
+      const skippedPacks = response.headers.get('x-export-skipped-packs')?.split(',').filter(Boolean) ?? [];
       setSuccessMessage(
         `Exported ${response.headers.get('x-export-record-count') ?? '0'} records` +
           (packCount ? ` from ${packCount} packs` : '') +
           ` to ${filename}.` +
           (warningCount > 0 ? ` ${warningCount} preflight warning(s).` : '') +
-          (skippedPacks ? ` Skipped (no approved strings): ${skippedPacks.split(',').join(', ')}.` : '')
+          (skippedPacks.length > 5
+            ? ` Skipped ${skippedPacks.length} packs with no approved strings.`
+            : skippedPacks.length > 0
+              ? ` Skipped (no approved strings): ${skippedPacks.join(', ')}.`
+              : '')
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Export failed.');

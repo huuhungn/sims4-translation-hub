@@ -5434,7 +5434,8 @@ function WorkspacePageContent() {
           return;
         } else if (shortcut.type === 'copy-source') {
           handleCopySourceToDraft();
-        } else {
+        } else if (!suggestionsLoading && suggestionsLoadedFor === selectedId) {
+          // Options from the previous row stay in state until the new row's fetch succeeds.
           const suggestion = displaySuggestions[shortcut.index];
           if (suggestion) handleEditSuggestion(suggestion);
         }
@@ -5507,6 +5508,8 @@ function WorkspacePageContent() {
     selectedId,
     selectedIds.length,
     setSelectedId,
+    suggestionsLoadedFor,
+    suggestionsLoading,
   ]);
 
   const editingOption = editingSuggestionId === null

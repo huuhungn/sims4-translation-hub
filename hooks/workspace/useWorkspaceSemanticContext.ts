@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { WorkspaceDetailHook } from './useWorkspaceDetail';
 
+export type CommunityReferenceMatch = {
+  id: number;
+  englishText: string;
+  vietnameseText: string;
+  label: string;
+};
+
 export type WorkspaceSemanticContextHook = Pick<
   WorkspaceDetailHook,
   'vectorContext' | 'glossaryMatches' | 'translationMemory'
->;
+> & { communityReference: CommunityReferenceMatch[] };
 
 type WorkspaceSemanticContextResponse = {
   success: boolean;
@@ -16,6 +23,7 @@ const EMPTY_CONTEXT: WorkspaceSemanticContextHook = {
   vectorContext: [],
   glossaryMatches: [],
   translationMemory: [],
+  communityReference: [],
 };
 
 export function useWorkspaceSemanticContext(input: {

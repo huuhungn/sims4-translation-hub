@@ -524,6 +524,8 @@ type RagHealthReport = {
   glossary: {
     totalEntries: number;
     lockedEntries: number;
+    excludedEntries?: number;
+    recentExcludedTerms?: string[];
   };
   scoreFreshness?: {
     evaluationVersion: string;
@@ -1679,7 +1681,12 @@ export default function PromptsPage() {
         {
           label: 'Glossary',
           ok: preflight.glossary.totalEntries > 0,
-          detail: `${preflight.glossary.totalEntries.toLocaleString()} terms, ${preflight.glossary.lockedEntries.toLocaleString()} locked`,
+          detail:
+            `${preflight.glossary.totalEntries.toLocaleString()} terms, ${preflight.glossary.lockedEntries.toLocaleString()} locked` +
+            `${preflight.glossary.excludedEntries ? `, ${preflight.glossary.excludedEntries.toLocaleString()} excluded` : ''}`,
+          description: preflight.glossary.recentExcludedTerms?.length
+            ? `Excluded terms are kept as a record but never enforced. Recently excluded: ${preflight.glossary.recentExcludedTerms.join(', ')}.`
+            : undefined,
         },
         {
           label: 'Approved memory',

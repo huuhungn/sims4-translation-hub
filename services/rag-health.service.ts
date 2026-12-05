@@ -235,6 +235,8 @@ export type RagHealthReport = {
   glossary: {
     totalEntries: number;
     lockedEntries: number;
+    excludedEntries: number;
+    recentExcludedTerms: string[];
   };
   scoreFreshness: {
     evaluationVersion: string;
@@ -1871,14 +1873,23 @@ async function getSemanticMemoryHealth(): Promise<RagHealthReport['semanticMemor
 }
 
 async function getGlossaryHealth(): Promise<RagHealthReport['glossary']> {
-  const [[totalRows], [lockedRows]] = await Promise.all([
+  const [[totalRows], [lockedRows], [excludedRows], recentExcluded] = await Promise.all([
     db.select({ total: count() }).from(glossary).where(eq(glossary.status, 'accepted')),
     db.select({ total: count() }).from(glossary).where(and(eq(glossary.status, 'accepted'), eq(glossary.isLocked, true))),
+    db.select({ total: count() }).from(glossary).where(eq(glossary.status, 'excluded')),
+    db
+      .select({ englishTerm: glossary.englishTerm })
+      .from(glossary)
+      .where(eq(glossary.status, 'excluded'))
+      .orderBy(desc(glossary.updatedAt))
+      .limit(5),
   ]);
 
   return {
     totalEntries: Number(totalRows?.total ?? 0),
     lockedEntries: Number(lockedRows?.total ?? 0),
+    excludedEntries: Number(excludedRows?.total ?? 0),
+    recentExcludedTerms: recentExcluded.map((row) => row.englishTerm),
   };
 }
 

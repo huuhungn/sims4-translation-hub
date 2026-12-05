@@ -1878,7 +1878,7 @@ async function getGlossaryHealth(): Promise<RagHealthReport['glossary']> {
     db.select({ total: count() }).from(glossary).where(and(eq(glossary.status, 'accepted'), eq(glossary.isLocked, true))),
     db.select({ total: count() }).from(glossary).where(eq(glossary.status, 'excluded')),
     db
-      .select({ englishTerm: glossary.englishTerm })
+      .select({ englishTerm: glossary.englishTerm, excludedReason: glossary.excludedReason })
       .from(glossary)
       .where(eq(glossary.status, 'excluded'))
       .orderBy(desc(glossary.updatedAt))
@@ -1889,7 +1889,9 @@ async function getGlossaryHealth(): Promise<RagHealthReport['glossary']> {
     totalEntries: Number(totalRows?.total ?? 0),
     lockedEntries: Number(lockedRows?.total ?? 0),
     excludedEntries: Number(excludedRows?.total ?? 0),
-    recentExcludedTerms: recentExcluded.map((row) => row.englishTerm),
+    recentExcludedTerms: recentExcluded.map((row) =>
+      row.excludedReason ? `${row.englishTerm} (${row.excludedReason.slice(0, 80)})` : row.englishTerm
+    ),
   };
 }
 

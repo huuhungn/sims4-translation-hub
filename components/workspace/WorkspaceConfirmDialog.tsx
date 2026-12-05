@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -12,6 +13,8 @@ type WorkspaceConfirmDialogProps = {
   tone?: 'danger' | 'warning';
   onCancel: () => void;
   onConfirm: () => void;
+  /** Optional extra content, such as an input, shown between the description and the buttons. */
+  children?: ReactNode;
 };
 
 export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
@@ -24,6 +27,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
     tone = 'danger',
     onCancel,
     onConfirm,
+    children,
   } = props;
 
   if (!isOpen) {
@@ -64,6 +68,8 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {children ? <div className="mt-4">{children}</div> : null}
 
         <div className="mt-5 flex items-center justify-end gap-2">
           <button

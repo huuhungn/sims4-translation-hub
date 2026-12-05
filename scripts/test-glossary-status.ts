@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { formatErrorResponse } from '../lib/errors';
-import { GLOSSARY_STATUSES, getExcludedTermsByProject, glossaryStatusSchema, normalizeGlossaryTermKey } from '../lib/glossary-status';
+import {
+  GLOSSARY_STATUSES,
+  getExcludedTermsByProject,
+  glossaryStatusSchema,
+  normalizeGlossaryTermKey,
+  resolveExcludedReason,
+} from '../lib/glossary-status';
 
 // Schema: only the two known statuses pass; anything else is a validation error (HTTP 400 in the routes).
 assert.deepEqual([...GLOSSARY_STATUSES], ['accepted', 'excluded']);
@@ -56,5 +62,12 @@ assert.match(read('hooks/workspace/useWorkspaceInsights.ts'), /params\.set\('sta
 // The management list must not filter by default so excluded terms stay visible.
 const listFn = glossaryService.slice(glossaryService.indexOf('export async function listGlossaryEntries'));
 assert.doesNotMatch(listFn.slice(0, listFn.indexOf('export async function getGlossaryEntryById')), accepted);
+
+// Exclusion reason: accepting clears it, omitting keeps it, blank clears it, text is trimmed.
+assert.equal(resolveExcludedReason('accepted', 'kept?', 'old'), null);
+assert.equal(resolveExcludedReason('excluded', undefined, 'old'), 'old');
+assert.equal(resolveExcludedReason('excluded', '  ', 'old'), null);
+assert.equal(resolveExcludedReason('excluded', null, 'old'), null);
+assert.equal(resolveExcludedReason('excluded', '  Too generic  ', null), 'Too generic');
 
 console.log('glossary status tests passed');

@@ -2311,7 +2311,7 @@ function WorkspacePageContent() {
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
   const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
   const [syncingWorkspaceFromDictionary, setSyncingWorkspaceFromDictionary] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<'package' | 'stbl' | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'package' | 'stbl' | 'test' | null>(null);
   const [lastWorkspaceSyncSummary, setLastWorkspaceSyncSummary] = useState<{
     scopeKey: string | null;
     data: WorkspaceSyncResponse['data'];
@@ -5690,11 +5690,11 @@ function WorkspacePageContent() {
     workspaceKind === 'vanilla' && selectedPackKeys.length > 1
       ? selectedPackKeys.flatMap((key) => fileOptions.find((option) => option.sourceScopeKey === key)?.id ?? [])
       : [];
-  const downloadWorkspaceExport = async (format: 'package' | 'stbl') => {
+  const downloadWorkspaceExport = async (format: 'package' | 'stbl', test = false) => {
     const bundle = format === 'package' && bundleFileIds.length > 1;
     if ((!exportFileId && !bundle) || exportingFormat) return;
 
-    setExportingFormat(format);
+    setExportingFormat(test ? 'test' : format);
     setErrorMessage(null);
     setSuccessMessage(null);
 
@@ -5702,7 +5702,7 @@ function WorkspacePageContent() {
       const target = bundle
         ? `file_ids=${bundleFileIds.map(encodeURIComponent).join(',')}`
         : `file_id=${encodeURIComponent(exportFileId ?? '')}`;
-      const response = await fetch(`/api/workspace/export?${target}&format=${format}`);
+      const response = await fetch(`/api/workspace/export?${target}&format=${format}${test ? '&test=1' : ''}`);
 
       if (!response.ok) {
         const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
@@ -5879,6 +5879,24 @@ function WorkspacePageContent() {
                       {label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    disabled={(!exportFileId && bundleFileIds.length <= 1) || exportingFormat !== null}
+                    onClick={() => void downloadWorkspaceExport('package', true)}
+                    title="Prefixes each string with [key] to check in-game which strings are translated. Do not distribute."
+                    className={cn(
+                      compactActionButtonBase,
+                      actionButtonVariants.outline,
+                      'whitespace-nowrap normal-case tracking-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
+                    )}
+                  >
+                    {exportingFormat === 'test' ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    Test .package
+                  </button>
                 </div>
               ) : null}
             </div>

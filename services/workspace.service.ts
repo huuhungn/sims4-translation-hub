@@ -31,6 +31,7 @@ import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.servi
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
+import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 
@@ -1190,7 +1191,17 @@ function buildPackageInstance(projectId: string, fileSlug: string): bigint {
   return buildStblInstance(`sims4-translation-hub:${projectId}:${fileSlug}`);
 }
 
-export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStblExportResult> {
+// Test mode runs after preflight so it never changes preflight results; the marker is applied once, here.
+function toStblEntries(rows: Array<{ instanceId: string; vietnameseText: string }>, testMode: boolean) {
+  return rows.map((row) => ({
+    instance_id: row.instanceId,
+    text: testMode ? markTestStringIfFits(row.instanceId, row.vietnameseText) : row.vietnameseText,
+  }));
+}
+
+const TEST_FILENAME_SUFFIX = '-TEST';
+
+export async function exportWorkspaceStbl(fileId: string, testMode = false): Promise<WorkspaceStblExportResult> {
   try {
     const { file, preflight, exportableRows } = await buildStblExport(fileId);
 
@@ -1210,16 +1221,11 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
     }
 
     return {
-      filename: `${sanitizeExportFilename(file.slug || file.title)}.stbl`,
+      filename: `${sanitizeExportFilename(file.slug || file.title)}${testMode ? TEST_FILENAME_SUFFIX : ''}.stbl`,
       projectId: file.projectId,
       fileSlug: file.slug,
       recordCount: exportableRows.length,
-      binary: writeStbl(
-        exportableRows.map((row) => ({
-          instance_id: row.instanceId,
-          text: row.vietnameseText,
-        }))
-      ),
+      binary: writeStbl(toStblEntries(exportableRows, testMode)),
       preflight,
     };
   } catch (error) {
@@ -1231,8 +1237,8 @@ export async function exportWorkspaceStbl(fileId: string): Promise<WorkspaceStbl
   }
 }
 
-export async function exportWorkspacePackage(fileId: string): Promise<WorkspaceStblExportResult> {
-  const exported = await exportWorkspaceStbl(fileId);
+export async function exportWorkspacePackage(fileId: string, testMode = false): Promise<WorkspaceStblExportResult> {
+  const exported = await exportWorkspaceStbl(fileId, testMode);
 
   return {
     ...exported,
@@ -1268,7 +1274,10 @@ export async function preflightWorkspacePacks(fileIds: string[]): Promise<Worksp
 }
 
 /** One .package holding one STBL resource per pack, so a single file installs every selected pack. */
-export async function exportWorkspacePackageBundle(fileIds: string[]): Promise<WorkspacePackageBundleResult> {
+export async function exportWorkspacePackageBundle(
+  fileIds: string[],
+  testMode = false
+): Promise<WorkspacePackageBundleResult> {
   try {
     const packs = [];
     for (const fileId of fileIds) {
@@ -1297,14 +1306,14 @@ export async function exportWorkspacePackageBundle(fileIds: string[]): Promise<W
     }
 
     return {
-      filename: `sims4_translation_hub_${exportable.length}_packs.package`,
+      filename: `sims4_translation_hub_${exportable.length}_packs${testMode ? TEST_FILENAME_SUFFIX : ''}.package`,
       recordCount: exportable.reduce((sum, pack) => sum + pack.exportableRows.length, 0),
       packCount: exportable.length,
       skippedPacks: packs.filter((pack) => pack.exportableRows.length === 0).map((pack) => pack.file.slug),
       warningCount: packs.reduce((sum, pack) => sum + pack.preflight.warningCount, 0),
       binary: writeStblPackage(
         exportable.map((pack) => ({
-          stbl: writeStbl(pack.exportableRows.map((row) => ({ instance_id: row.instanceId, text: row.vietnameseText }))),
+          stbl: writeStbl(toStblEntries(pack.exportableRows, testMode)),
           instance: buildPackageInstance(pack.file.projectId, pack.file.slug),
         }))
       ),

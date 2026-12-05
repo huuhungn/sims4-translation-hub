@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { buildStblInstance, fnv1a64, STBL_RESOURCE_GROUP, STBL_RESOURCE_TYPE, writeStblPackage } from '../lib/package-writer';
 import { writeStbl } from '../lib/stbl-writer';
+import { markTestString, markTestStringIfFits } from '../lib/test-package-marker';
 
 // FNV-1a 64 reference vectors.
 assert.equal(fnv1a64(''), 0xcbf29ce484222325n);
@@ -84,5 +85,23 @@ assert.deepEqual(multi.subarray(96 + stbl.length, multiIndex), stbl2);
 
 assert.throws(() => writeStblPackage([]), /at least one/);
 assert.throws(() => writeStblPackage([{ stbl, instance }, { stbl: stbl2, instance }]), /Duplicate/);
+
+// Test-package marker: last 4 hex digits of the 32-bit key, uppercase, zero padded, ASCII only.
+assert.equal(markTestString('0xA1B2C3D4', 'Xin chào'), '[C3D4] Xin chào');
+assert.equal(markTestStringIfFits('0x1', 'ok'), '[0001] ok');
+const nearLimit = 'a'.repeat(0xffff - 3);
+assert.equal(markTestStringIfFits('0x1', nearLimit), nearLimit, 'a marker that would overflow the STBL limit is skipped');
+assert.equal(markTestString('a1b2c3d4', 'x'), '[C3D4] x', 'bare hex key');
+assert.equal(markTestString(0xa1b2c3d4, 'x'), '[C3D4] x', 'numeric key');
+assert.equal(markTestString('0x0000002A', 'x'), '[002A] x', 'zero padded to 4 digits');
+assert.equal(markTestString('0x00000000', 'x'), '[0000] x');
+assert.equal(markTestString('0xFFFFFFFF', 'x'), '[FFFF] x');
+assert.match(markTestString('0xDEADBEEF', ''), /^\[[0-9A-F]{4}\] $/);
+assert.ok(/^[\x20-\x7e]*$/.test(markTestString('0x1234ABCD', '').slice(0, 7)), 'prefix is printable ASCII');
+assert.throws(() => markTestString('not-a-key', 'x'));
+
+// The marked text goes through the same STBL writer, with the prefix at the start of the stored string.
+const markedStbl = writeStbl([{ instance_id: '0x0000002A', text: markTestString('0x0000002A', 'Xin chào') }]);
+assert.ok(new TextDecoder().decode(markedStbl).endsWith('[002A] Xin chào'));
 
 console.log('package export tests passed');

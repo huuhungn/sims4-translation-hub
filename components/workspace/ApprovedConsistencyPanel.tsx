@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import { Loader2, RefreshCcw } from 'lucide-react';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
-import { approvedConsistencyFingerprint, type ApprovedConsistencyGroup } from '@/lib/approved-consistency';
+import {
+  appendDismissalId,
+  approvedConsistencyDismissalId,
+  parseDismissalIds,
+  type ApprovedConsistencyGroup,
+} from '@/lib/approved-consistency';
 
 type ApiEnvelope<T> = { success: boolean; data?: T; error?: { message?: string } };
 
@@ -21,18 +26,16 @@ const DISMISSED_KEY = 'sims4hub-approved-consistency-dismissed';
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60 focus-visible:ring-offset-1';
 
-/** Dismissals (group key -> variant fingerprint) live in this browser only. */
-function readDismissed(): Record<string, string> {
+/** Dismissal ids (newest last) live in this browser only; anything that is not an array of valid ids is dropped. */
+function readDismissed(): string[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '{}');
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+    return parseDismissalIds(JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]'));
   } catch {
-    return {};
+    return [];
   }
 }
 
-function writeDismissed(dismissed: Record<string, string>) {
+function writeDismissed(dismissed: string[]) {
   try {
     localStorage.setItem(DISMISSED_KEY, JSON.stringify(dismissed));
   } catch {
@@ -44,7 +47,9 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: 'no-store', ...init });
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (!response.ok || !payload?.success || payload.data === undefined) {
-    throw new Error(payload?.error?.message ?? `Request failed (${response.status}).`);
+    throw Object.assign(new Error(payload?.error?.message ?? `Request failed (${response.status}).`), {
+      status: response.status,
+    });
   }
   return payload.data;
 }
@@ -61,24 +66,33 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingApply | null>(null);
-  const [dismissedMap, setDismissedMap] = useState<Record<string, string>>(readDismissed);
+  const [dismissedIds, setDismissedIds] = useState<string[]>(readDismissed);
   const [showDismissed, setShowDismissed] = useState(false);
 
   const dismissedKeys = new Set(result?.dismissedGroups.map((group) => group.key));
   const listed = result ? (showDismissed ? [...result.groups, ...result.dismissedGroups] : result.groups) : [];
 
-  const load = async (dismissals: Record<string, string> = dismissedMap) => {
+  const fetchListing = (dismissals: string[]) =>
+    requestJson<ConsistencyListing>('/api/workspace/approved-consistency/list', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dismissed: dismissals }),
+    });
+
+  const load = async (dismissals: string[] = dismissedIds) => {
     setLoading(true);
     setError(null);
     try {
       // The server drops dismissed groups before its cap, so they never hide later conflicts.
-      setResult(
-        await requestJson<ConsistencyListing>('/api/workspace/approved-consistency/list', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ dismissed: dismissals }),
-        })
-      );
+      try {
+        setResult(await fetchListing(dismissals));
+      } catch (listError) {
+        // A rejected dismissal list (400) would lock the panel, so clear the stored dismissals once and retry.
+        if (dismissals.length === 0 || (listError as { status?: number }).status !== 400) throw listError;
+        setDismissedIds([]);
+        writeDismissed([]);
+        setResult(await fetchListing([]));
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Failed to check consistency.');
     } finally {
@@ -86,19 +100,19 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
     }
   };
 
-  const updateDismissed = (next: Record<string, string>) => {
-    setDismissedMap(next);
+  const updateDismissed = (next: string[]) => {
+    setDismissedIds(next);
     writeDismissed(next);
     void load(next);
   };
 
-  const dismiss = (group: ApprovedConsistencyGroup) =>
-    updateDismissed({ ...dismissedMap, [group.key]: approvedConsistencyFingerprint(group) });
+  const dismiss = (group: ApprovedConsistencyGroup) => {
+    updateDismissed(appendDismissalId(dismissedIds, approvedConsistencyDismissalId(group)));
+  };
 
   const restore = (group: ApprovedConsistencyGroup) => {
-    const rest = { ...dismissedMap };
-    delete rest[group.key];
-    updateDismissed(rest);
+    const id = approvedConsistencyDismissalId(group);
+    updateDismissed(dismissedIds.filter((existing) => existing !== id));
   };
 
   const apply = async () => {

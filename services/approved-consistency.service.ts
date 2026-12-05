@@ -15,8 +15,8 @@ import { approveTranslationSuggestion, createTranslationSuggestion } from '@/ser
 // Exact source text, trimmed: case and line breaks are meaningful in game strings ("SKILLS" vs "Skills").
 const englishKeySql = sql`btrim(${translations.englishText})`;
 
-/** Dismissals (key -> variant fingerprint) are applied before the cap so dismissed groups never hide later ones. */
-export async function listApprovedConsistencyGroups(dismissed: Record<string, string> = {}): Promise<{
+/** Dismissal ids (see approvedConsistencyDismissalId) are applied before the cap so dismissed groups never hide later ones. */
+export async function listApprovedConsistencyGroups(dismissed: string[] = []): Promise<{
   groups: ApprovedConsistencyGroup[];
   dismissedGroups: ApprovedConsistencyGroup[];
   visibleTotal: number;

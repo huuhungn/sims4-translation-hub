@@ -3,6 +3,7 @@ import { glossary, translations } from '@/db/schema';
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { resolveExcludedReason, type GlossaryStatus } from '@/lib/glossary-status';
+import { SIMS_LOT_EXCLUDE_PATTERN, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { ensureDefaultProject, ensureProjectById } from './project.service';
 
 export interface GlossaryListOptions {
@@ -22,9 +23,13 @@ export interface GlossaryWriteInput {
   isLocked?: boolean;
   status?: GlossaryStatus;
   excludedReason?: string | null;
+  acceptVariants?: string[];
+  excludePattern?: string | null;
+  caseSensitive?: boolean;
+  ambiguous?: boolean;
 }
 
-export interface GlossaryPromptEntry {
+export interface GlossaryPromptEntry extends GlossaryMatchRule {
   id: number;
   englishTerm: string;
   vietnameseTerm: string;
@@ -42,6 +47,7 @@ type RecommendedSimsGlossarySeedEntry = {
   vietnameseTerm: string;
   rulesContext: string;
   isLocked?: boolean;
+  excludePattern?: string;
 };
 
 type RecommendedSimsGlossarySeedUpdate = RecommendedSimsGlossarySeedEntry & {
@@ -155,6 +161,7 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[
     englishTerm: 'Lot',
     vietnameseTerm: 'Lô Đất',
     rulesContext: 'Build/world parcel term. Use only when the source refers to a playable place/parcel, not the idiom "a lot".',
+    excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
   },
   {
     englishTerm: 'Trait',
@@ -480,6 +487,10 @@ export async function createGlossaryEntry(
         vietnameseTerm,
         rulesContext: input.rulesContext?.trim() || null,
         isLocked: input.isLocked ?? true,
+        acceptVariants: input.acceptVariants ?? [],
+        excludePattern: input.excludePattern?.trim() || null,
+        caseSensitive: input.caseSensitive ?? false,
+        ambiguous: input.ambiguous ?? false,
         createdBy,
       })
       .returning();
@@ -511,7 +522,7 @@ async function getRecommendedGlossaryAffectedRows(
           eq(translations.projectId, projectId),
           ilike(translations.englishText, `%${entry.englishTerm}%`)
         ));
-      const matches = candidates.filter((row) => termAppearsInText(entry.englishTerm, row.englishText));
+      const matches = candidates.filter((row) => sourceHasTerm(entry.englishTerm, row.englishText, entry));
       const approvedCount = matches.filter((row) => row.status === 'approved').length;
 
       return {
@@ -648,6 +659,7 @@ export async function seedRecommendedSimsGlossary(
                 vietnameseTerm: entry.vietnameseTerm,
                 rulesContext: entry.rulesContext,
                 isLocked: entry.isLocked ?? true,
+                excludePattern: entry.excludePattern ?? null,
                 createdBy,
               }))
             )
@@ -717,6 +729,10 @@ export async function updateGlossaryEntry(
         vietnameseTerm: nextVietnamese,
         rulesContext: input.rulesContext === undefined ? existing.rulesContext : input.rulesContext?.trim() || null,
         isLocked: input.isLocked === undefined ? existing.isLocked : input.isLocked,
+        acceptVariants: input.acceptVariants ?? existing.acceptVariants,
+        excludePattern: input.excludePattern === undefined ? existing.excludePattern : input.excludePattern?.trim() || null,
+        caseSensitive: input.caseSensitive ?? existing.caseSensitive,
+        ambiguous: input.ambiguous ?? existing.ambiguous,
         status: nextStatus,
         excludedReason: nextExcludedReason,
         updatedAt: new Date(),
@@ -740,48 +756,6 @@ export async function deleteGlossaryEntry(id: number): Promise<void> {
   }
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function isLotTerm(value: string): boolean {
-  return value.trim().toLocaleLowerCase('en-US') === 'lot';
-}
-
-function hasSimsLotUsage(text: string): boolean {
-  for (const match of text.matchAll(/\bLots?\b/gi)) {
-    const index = match.index ?? 0;
-    const before = text.slice(Math.max(0, index - 16), index);
-    const after = text.slice(index + match[0].length, index + match[0].length + 16);
-    if (/\ba\s+$/i.test(before)) continue;
-    if (/^\s+of\b/i.test(after)) continue;
-    return true;
-  }
-  return false;
-}
-
-export function termAppearsInText(englishTerm: string, englishText: string): boolean {
-  const term = englishTerm.trim();
-  const text = englishText.trim();
-  if (!term || !text) return false;
-
-  if (isLotTerm(term)) {
-    return hasSimsLotUsage(text);
-  }
-
-  const lowerTerm = term.toLowerCase();
-  const lowerText = text.toLowerCase();
-  if (!lowerText.includes(lowerTerm)) return false;
-
-  // For terms that contain letters/digits, enforce token boundaries to reduce noise.
-  const hasAlphaNumeric = /[\p{L}\p{N}]/u.test(term);
-  if (!hasAlphaNumeric) return true;
-
-  const escaped = escapeRegExp(term);
-  const pattern = new RegExp(`(^|[^\\p{L}\\p{N}_])${escaped}([^\\p{L}\\p{N}_]|$)`, 'iu');
-  return pattern.test(text);
-}
-
 export async function getGlossaryMatchesForText(
   projectId: string | null | undefined,
   englishText: string,
@@ -800,6 +774,10 @@ export async function getGlossaryMatchesForText(
         vietnameseTerm: glossary.vietnameseTerm,
         rulesContext: glossary.rulesContext,
         isLocked: glossary.isLocked,
+        acceptVariants: glossary.acceptVariants,
+        excludePattern: glossary.excludePattern,
+        caseSensitive: glossary.caseSensitive,
+        ambiguous: glossary.ambiguous,
       })
       .from(glossary)
       .where(
@@ -811,7 +789,7 @@ export async function getGlossaryMatchesForText(
       );
 
     return rows
-      .filter((row) => termAppearsInText(row.englishTerm, englishText))
+      .filter((row) => sourceHasTerm(row.englishTerm, englishText, row))
       .sort((a, b) => b.englishTerm.length - a.englishTerm.length)
       .slice(0, limit);
   } catch (error) {

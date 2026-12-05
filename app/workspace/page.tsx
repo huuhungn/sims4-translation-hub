@@ -45,6 +45,7 @@ import type {
   TranslationSuggestionSource,
   TranslationSuggestionSourceExtended,
 } from '@/types';
+import type { GlossaryMatchRule } from '@/lib/glossary-matching';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import {
@@ -1582,7 +1583,7 @@ type SourceGlossaryMatch = {
   vietnameseTerm: string;
   rulesContext: string | null;
   isLocked?: boolean;
-};
+} & GlossaryMatchRule;
 
 type GlossaryListResponse = {
   success: boolean;
@@ -2207,6 +2208,10 @@ function WorkspacePageContent() {
           vietnameseTerm,
           rulesContext: entry.rulesContext ?? null,
           isLocked: entry.isLocked !== false,
+          acceptVariants: entry.acceptVariants,
+          excludePattern: entry.excludePattern,
+          caseSensitive: entry.caseSensitive,
+          ambiguous: entry.ambiguous,
         });
       }
     }

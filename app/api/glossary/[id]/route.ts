@@ -6,7 +6,7 @@ import {
   updateGlossaryEntry,
 } from '@/services/glossary.service';
 import { formatErrorResponse } from '@/lib/errors';
-import { glossaryStatusSchema } from '@/lib/glossary-status';
+import { glossaryMatchingFieldsSchema, glossaryStatusSchema } from '@/lib/glossary-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,7 @@ const glossaryUpdateSchema = z.object({
   isLocked: z.boolean().optional(),
   status: glossaryStatusSchema.optional(),
   excludedReason: z.string().trim().max(500).nullable().optional(),
+  ...glossaryMatchingFieldsSchema,
 });
 
 function normalizeBody(input: z.infer<typeof glossaryUpdateSchema>) {

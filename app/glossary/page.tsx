@@ -23,6 +23,10 @@ type GlossaryEntry = {
   isLocked: boolean;
   status: 'accepted' | 'excluded';
   excludedReason: string | null;
+  acceptVariants: string[];
+  excludePattern: string | null;
+  caseSensitive: boolean;
+  ambiguous: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -48,6 +52,10 @@ type FormState = {
   vietnameseTerm: string;
   rulesContext: string;
   isLocked: boolean;
+  acceptVariants: string;
+  excludePattern: string;
+  caseSensitive: boolean;
+  ambiguous: boolean;
 };
 
 const INITIAL_FORM: FormState = {
@@ -55,6 +63,10 @@ const INITIAL_FORM: FormState = {
   vietnameseTerm: '',
   rulesContext: '',
   isLocked: true,
+  acceptVariants: '',
+  excludePattern: '',
+  caseSensitive: false,
+  ambiguous: false,
 };
 
 export default function GlossaryPage() {
@@ -132,6 +144,10 @@ export default function GlossaryPage() {
       vietnameseTerm: entry.vietnameseTerm,
       rulesContext: entry.rulesContext || '',
       isLocked: entry.isLocked,
+      acceptVariants: entry.acceptVariants.join(', '),
+      excludePattern: entry.excludePattern ?? '',
+      caseSensitive: entry.caseSensitive,
+      ambiguous: entry.ambiguous,
     });
     setModalOpen(true);
   };
@@ -150,7 +166,11 @@ export default function GlossaryPage() {
           'Content-Type': 'application/json',
           'x-editor-id': 'admin@sims4.local',
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          acceptVariants: form.acceptVariants.split(',').map((variant) => variant.trim()).filter(Boolean),
+          excludePattern: form.excludePattern.trim() || null,
+        }),
       });
 
       const payload = (await response.json()) as GlossaryMutationResponse;
@@ -270,6 +290,16 @@ export default function GlossaryPage() {
           {entry.isLocked ? 'Locked' : 'Unlocked'}
         </span>
       ),
+    },
+    {
+      key: 'ambiguous',
+      header: 'Matching',
+      render: (entry) =>
+        entry.ambiguous ? (
+          <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-700">
+            Ambiguous
+          </span>
+        ) : null,
     },
     {
       key: 'status',
@@ -506,6 +536,42 @@ export default function GlossaryPage() {
                     className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
                   />
                   Lock this term for prompt injection
+                </label>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <label className="space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Accept Variants (comma-separated)</span>
+                    <input
+                      value={form.acceptVariants}
+                      onChange={(event) => setForm((current) => ({ ...current, acceptVariants: event.target.value }))}
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                    />
+                  </label>
+                  <label className="space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Exclude Pattern (regex on source)</span>
+                    <input
+                      value={form.excludePattern}
+                      onChange={(event) => setForm((current) => ({ ...current, excludePattern: event.target.value }))}
+                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
+                    />
+                  </label>
+                </div>
+                <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+                  <input
+                    type="checkbox"
+                    checked={form.caseSensitive}
+                    onChange={(event) => setForm((current) => ({ ...current, caseSensitive: event.target.checked }))}
+                    className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                  />
+                  Case sensitive
+                </label>
+                <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+                  <input
+                    type="checkbox"
+                    checked={form.ambiguous}
+                    onChange={(event) => setForm((current) => ({ ...current, ambiguous: event.target.checked }))}
+                    className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                  />
+                  Ambiguous (reference only)
                 </label>
                 <div className="flex justify-end gap-3">
                   <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70">

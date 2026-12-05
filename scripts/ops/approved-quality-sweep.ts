@@ -553,6 +553,10 @@ async function loadGlossaryEntries(projectIds: Array<string | null>): Promise<Ma
       vietnameseTerm: glossary.vietnameseTerm,
       rulesContext: glossary.rulesContext,
       isLocked: glossary.isLocked,
+      acceptVariants: glossary.acceptVariants,
+      excludePattern: glossary.excludePattern,
+      caseSensitive: glossary.caseSensitive,
+      ambiguous: glossary.ambiguous,
     })
     .from(glossary)
     .where(and(inArray(glossary.projectId, ids), eq(glossary.status, 'accepted')));
@@ -566,6 +570,10 @@ async function loadGlossaryEntries(projectIds: Array<string | null>): Promise<Ma
       vietnameseTerm: row.vietnameseTerm,
       rulesContext: row.rulesContext,
       isLocked: row.isLocked,
+      acceptVariants: row.acceptVariants,
+      excludePattern: row.excludePattern,
+      caseSensitive: row.caseSensitive,
+      ambiguous: row.ambiguous,
     });
     byProject.set(row.projectId, entries);
   }

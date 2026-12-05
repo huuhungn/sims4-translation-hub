@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
 import { ilike, inArray, sql } from 'drizzle-orm';
 import { getExcludedTermsByProject, normalizeGlossaryTermKey } from '@/lib/glossary-status';
+import { SIMS_LOT_EXCLUDE_PATTERN, sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { buildProtectedSyntaxAudit } from '@/lib/translation-review-audit';
 import type { CandidateScore, TranslationStatus } from '@/types';
 
@@ -10,7 +11,8 @@ export type GlossaryImpactSeverity = 'ok' | 'needs_review' | 'approved_review';
 export type GlossaryImpactTermConfig = {
   englishTerm: string;
   canonicalVietnamese: string;
-  sourceMatcher?: (text: string) => boolean;
+  /** Default source exclusion, used where the project's glossary has no accepted row for the term. */
+  excludePattern?: string;
   variantPatterns: Array<{
     label: string;
     pattern: RegExp;
@@ -135,7 +137,7 @@ export const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
   {
     englishTerm: 'Lot',
     canonicalVietnamese: 'Lô Đất',
-    sourceMatcher: hasSimsLotUsage,
+    excludePattern: SIMS_LOT_EXCLUDE_PATTERN,
     variantPatterns: [
       { label: 'unchanged Lot', pattern: /\bLot\b/iu },
       { label: 'khu đất', pattern: /\bkhu\s+đất\b/iu },
@@ -143,26 +145,6 @@ export const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
     ],
   },
 ];
-
-export function hasSimsLotUsage(text: string): boolean {
-  for (const match of text.matchAll(/\bLots?\b/gi)) {
-    const index = match.index ?? 0;
-    const before = text.slice(Math.max(0, index - 16), index);
-    const after = text.slice(index + match[0].length, index + match[0].length + 16);
-    if (/\ba\s+$/i.test(before)) continue;
-    if (/^\s+of\b/i.test(after)) continue;
-    return true;
-  }
-  return false;
-}
-
-export function termAppearsInSource(term: string, text: string): boolean {
-  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(term)}([^\\p{L}\\p{N}_]|$)`, 'iu').test(text);
-}
-
-export function targetHasCanonical(targetText: string, canonical: string): boolean {
-  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(canonical)}([^\\p{L}\\p{N}_]|$)`, 'iu').test(targetText);
-}
 
 export function buildGlossaryImpactWorkspaceHref(row: {
   id: number;
@@ -197,11 +179,12 @@ export async function getGlossaryImpactAudit(
   options: GlossaryImpactAuditOptions = {}
 ): Promise<GlossaryImpactAuditResult> {
   const sampleLimit = normalizeSampleLimit(options.sampleLimit);
-  const excludedByProject = await loadExcludedCoreTermsByProject();
+  const { excludedByProject, rulesByProjectTerm } = await loadCoreGlossaryByProject();
   const selectedTerms = selectTerms(options.terms);
   const terms = await Promise.all(
     selectedTerms.map((term) => auditTerm(term, {
       excludedByProject,
+      rulesByProjectTerm,
       sampleLimit,
       statuses: normalizeStatuses(options.statuses),
       includeEvidence: Boolean(options.includeEvidence),
@@ -270,21 +253,38 @@ export function renderGlossaryImpactAuditMarkdown(result: GlossaryImpactAuditRes
 }
 
 // Core terms a project's glossary marks as excluded are not enforced there, so that project's rows are not audited for them.
-async function loadExcludedCoreTermsByProject(): Promise<Map<string, Set<string>>> {
+// Accepted rows also supply the project's own matching rules (exclusion, variants, case, ambiguity) for each core term.
+async function loadCoreGlossaryByProject(): Promise<{
+  excludedByProject: Map<string, Set<string>>;
+  rulesByProjectTerm: Map<string, GlossaryMatchRule>;
+}> {
   const rows = await db
-    .select({ projectId: glossary.projectId, englishTerm: glossary.englishTerm, status: glossary.status })
+    .select({
+      projectId: glossary.projectId,
+      englishTerm: glossary.englishTerm,
+      status: glossary.status,
+      acceptVariants: glossary.acceptVariants,
+      excludePattern: glossary.excludePattern,
+      caseSensitive: glossary.caseSensitive,
+      ambiguous: glossary.ambiguous,
+    })
     .from(glossary)
     .where(inArray(
       sql`lower(btrim(${glossary.englishTerm}))`,
       CORE_GLOSSARY_IMPACT_TERMS.map((term) => normalizeGlossaryTermKey(term.englishTerm))
     ));
-  return getExcludedTermsByProject(rows);
+  const rulesByProjectTerm = new Map<string, GlossaryMatchRule>();
+  for (const row of rows) {
+    if (row.status === 'accepted') rulesByProjectTerm.set(`${row.projectId}::${normalizeGlossaryTermKey(row.englishTerm)}`, row);
+  }
+  return { excludedByProject: getExcludedTermsByProject(rows), rulesByProjectTerm };
 }
 
 async function auditTerm(
   config: GlossaryImpactTermConfig,
   options: {
     excludedByProject: Map<string, Set<string>>;
+    rulesByProjectTerm: Map<string, GlossaryMatchRule>;
     sampleLimit: number;
     statuses: TranslationStatus[] | null;
     includeEvidence: boolean;
@@ -314,18 +314,18 @@ async function auditTerm(
     ? rows.filter((row) => row.englishText.toLowerCase().includes(config.englishTerm.toLowerCase()))
     : rows;
   const termKey = normalizeGlossaryTermKey(config.englishTerm);
+  const ruleFor = (projectId: string | null): GlossaryMatchRule =>
+    (projectId && options.rulesByProjectTerm.get(`${projectId}::${termKey}`)) || { excludePattern: config.excludePattern };
   const sourceRows = maybeTermRows
     .filter((row) => !(row.projectId && options.excludedByProject.get(row.projectId)?.has(termKey)))
-    .filter((row) =>
-      config.sourceMatcher ? config.sourceMatcher(row.englishText) : termAppearsInSource(config.englishTerm, row.englishText)
-    );
+    .filter((row) => sourceHasTerm(config.englishTerm, row.englishText, ruleFor(row.projectId)));
 
   const variantCounts: Record<string, number> = {};
   let canonicalPresent = 0;
   const affectedRows: GlossaryImpactSampleRow[] = [];
 
   for (const row of sourceRows) {
-    const result = classifyRow(config, row, options.includeEvidence);
+    const result = classifyRow(config, row, options.includeEvidence, ruleFor(row.projectId));
     if (result.canonicalPresent) {
       canonicalPresent += 1;
     }
@@ -354,7 +354,8 @@ async function auditTerm(
     canonicalVietnamese: config.canonicalVietnamese,
     sourceHits: sourceRows.length,
     canonicalPresent,
-    canonicalMissing: sourceRows.length - canonicalPresent,
+    // Ambiguous terms are never missing, so only rows needing follow-up count (== rows without the canonical term).
+    canonicalMissing: affectedRows.length,
     approvedReview: approvedIssueRows.length,
     needsReview: needsReviewRows.length,
     variantCounts,
@@ -374,10 +375,11 @@ function classifyRow(config: GlossaryImpactTermConfig, row: {
   aiSuggestion: string | null;
   candidates: string[];
   candidateScores: CandidateScore[] | null;
-}, includeEvidence: boolean): { canonicalPresent: boolean; variant: string | null; severity: GlossaryImpactSeverity; affectedRow: GlossaryImpactSampleRow } {
-  const canonicalPresent = targetHasCanonical(row.vietnameseText, config.canonicalVietnamese);
+}, includeEvidence: boolean, rule: GlossaryMatchRule): { canonicalPresent: boolean; variant: string | null; severity: GlossaryImpactSeverity; affectedRow: GlossaryImpactSampleRow } {
+  const canonicalPresent = targetHasTerm(row.vietnameseText, config.canonicalVietnamese, rule.acceptVariants);
   const variant = config.variantPatterns.find((candidate) => candidate.pattern.test(row.vietnameseText))?.label ?? null;
-  const severity: GlossaryImpactSeverity = canonicalPresent ? 'ok' : row.status === 'approved' ? 'approved_review' : 'needs_review';
+  const severity: GlossaryImpactSeverity =
+    canonicalPresent || rule.ambiguous ? 'ok' : row.status === 'approved' ? 'approved_review' : 'needs_review';
   const affectedRow: GlossaryImpactSampleRow = {
     id: row.id,
     instanceId: row.instanceId,
@@ -393,6 +395,7 @@ function classifyRow(config: GlossaryImpactTermConfig, row: {
     affectedRow.evaluationEvidence = buildEvaluationEvidence({
       englishTerm: config.englishTerm,
       canonicalVietnamese: config.canonicalVietnamese,
+      acceptVariants: rule.acceptVariants,
       sourceText: row.englishText,
       currentVietnameseText: row.vietnameseText,
       hasCandidateOptions: hasGlossaryReviewCandidateOptions(row),
@@ -410,6 +413,7 @@ function classifyRow(config: GlossaryImpactTermConfig, row: {
 function buildEvaluationEvidence(input: {
   englishTerm: string;
   canonicalVietnamese: string;
+  acceptVariants: GlossaryMatchRule['acceptVariants'];
   sourceText: string;
   currentVietnameseText: string;
   hasCandidateOptions: boolean;
@@ -443,7 +447,7 @@ function buildEvaluationEvidence(input: {
   const selected = selectBestEvidenceScore(scores);
   const percent = getScorePercent(selected);
   const protectedSyntax = buildProtectedSyntaxAudit(input.sourceText, selected.text || input.currentVietnameseText);
-  const candidateGlossaryMissing = targetHasCanonical(selected.text, input.canonicalVietnamese) ? [] : [input.englishTerm];
+  const candidateGlossaryMissing = targetHasTerm(selected.text, input.canonicalVietnamese, input.acceptVariants) ? [] : [input.englishTerm];
   const hardBlockers = collectHardBlockers(selected, protectedSyntax.status);
   const operationalWarnings = collectOperationalWarnings(selected);
   const timedOutSources = collectTimedOutSources(operationalWarnings);
@@ -649,10 +653,6 @@ function previewText(value: string, maxLength = 180): string {
 
 function uniqueSorted(values: number[]): number[] {
   return [...new Set(values)].sort((left, right) => left - right);
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function escapeMarkdownTable(value: string): string {

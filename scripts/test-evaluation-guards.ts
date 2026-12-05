@@ -891,6 +891,8 @@ async function main() {
   assert.equal(compareProtectedSyntax('{M0.§100 tip}{F0.§100 tip}', '{M0.§999 boa}{F0.§999 boa}').matches, false);
   assert.equal(compareProtectedSyntax('{M0.{0.SimFirstName}}', '{M0.{0.TênSim}}').matches, false);
   assert.equal(compareProtectedSyntax('{N0.x}', '{N0.y}').matches, false);
+  assert.equal(compareProtectedSyntax('{M0.Hello\\nworld}{F0.Hello world}', '{M0.Xin\\nchào}{F0.Xin chào}').matches, true);
+  assert.equal(compareProtectedSyntax('{M0.Hello\\nworld}{F0.Hello world}', '{M0.Xin chào}{F0.Xin\\nchào}').matches, false);
   // A dropped line break next to a translated branch is restored and keeps the Vietnamese words.
   const repairedGenderBreak = repairGeneratedProtectedSyntax('Hello\\n{M0.he}{F0.she} left.', 'Xin chào {M0.cậu ấy}{F0.cô ấy} đã đi.');
   assert.equal(repairedGenderBreak.text, 'Xin chào\\n{M0.cậu ấy}{F0.cô ấy} đã đi.');

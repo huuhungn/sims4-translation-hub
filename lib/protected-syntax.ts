@@ -72,6 +72,7 @@ function classifyProtectedSyntax(value: string): ProtectedSyntaxKind {
 // The game shows the words inside a gender branch ({M0.he}{F0.she}), and official translations localize them
 // ({M0.Er}{F0.Sie}), so only the branch letter, slot and any protected syntax inside have to match the source.
 const GENDER_BRANCH_PATTERN = /^\{([MF]\d+)\.([^{}]*)\}$/;
+const BRANCH_INNER_SYNTAX_PATTERN = new RegExp(`${LINE_BREAK_UNIT_PATTERN.source}|${PROTECTED_SYNTAX_PATTERN.source}`, 'g');
 
 export function hasGenderBranch(value: string): boolean {
   return extractProtectedSyntax(value).some((item) => item.kind === 'placeholder' && GENDER_BRANCH_PATTERN.test(item.text));
@@ -84,7 +85,7 @@ function sequence(values: ProtectedSyntaxItem[]): string[] {
 function syntaxKey(item: ProtectedSyntaxItem): string {
   const branch = item.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(item.text) : null;
   if (!branch) return sequence([item])[0];
-  const inner = [...branch[2].matchAll(PROTECTED_SYNTAX_PATTERN)].map((match) =>
+  const inner = [...branch[2].matchAll(BRANCH_INNER_SYNTAX_PATTERN)].map((match) =>
     classifyProtectedSyntax(match[0]) === 'tag' ? normalizeTag(match[0]) : match[0]
   );
   return `placeholder:{${branch[1]}.*${inner.join('')}}`;

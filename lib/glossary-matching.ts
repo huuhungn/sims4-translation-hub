@@ -24,7 +24,9 @@ export const SIMS_LOT_EXCLUDE_PATTERN = 'a lot|a lots|lot of|lots of';
 const MAX_EXCLUDE_LENGTH = 200;
 const MAX_EXCLUDE_PHRASES = 20;
 const MAX_EXCLUDE_PHRASE_LENGTH = 60;
-const BEFORE_WORD = String.raw`(?<![\p{L}\p{N}_])`;
+// Sims strings carry line breaks as the literal two characters "\n", so a word right after one still starts a word.
+const ESCAPED_BREAK = String.raw`\\[nrt]`;
+const BEFORE_WORD = String.raw`(?:(?<![\p{L}\p{N}_])|(?<=${ESCAPED_BREAK}))`;
 const AFTER_WORD = String.raw`(?![\p{L}\p{N}_])`;
 
 function escapeRegExp(value: string): string {
@@ -72,7 +74,7 @@ function containsTerm(term: string, text: string, caseSensitive: boolean): boole
   if (!/[\p{L}\p{N}]/u.test(term)) {
     return caseSensitive ? text.includes(term) : text.toLowerCase().includes(term.toLowerCase());
   }
-  return new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(term)}([^\\p{L}\\p{N}_]|$)`, caseSensitive ? 'u' : 'iu').test(text);
+  return new RegExp(`${BEFORE_WORD}${escapeRegExp(term)}${AFTER_WORD}`, caseSensitive ? 'u' : 'iu').test(text);
 }
 
 export function sourceHasTerm(englishTerm: string, sourceText: string, rule: GlossaryMatchRule = {}): boolean {

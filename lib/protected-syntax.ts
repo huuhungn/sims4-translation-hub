@@ -281,23 +281,25 @@ function isDroppableGenderPair(items: ProtectedSyntaxItem[], index: number): boo
 // gender pair may be omitted. True when the candidate equals the source keys with some such pairs left out, and differs
 // in no other way (a lone M or F branch, reordering, other syntax). Tries both keeping and omitting each pair.
 function matchesWithOmittedPairs(sourceItems: ProtectedSyntaxItem[], candidateKeys: string[]): boolean {
-  const memo = new Map<number, boolean>();
-  const walk = (index: number, next: number): boolean => {
-    if (index >= sourceItems.length) return next === candidateKeys.length;
-    const id = index * (candidateKeys.length + 1) + next;
-    const cached = memo.get(id);
-    if (cached !== undefined) return cached;
+  // Candidate positions reachable after each source item; iterative so long strings cannot overflow the stack.
+  let positions = new Set([0]);
+  for (let index = 0; index < sourceItems.length && positions.size > 0; ) {
     const key = syntaxKey(sourceItems[index]);
-    const result = isDroppableGenderPair(sourceItems, index)
-      ? walk(index + 2, next) ||
-        (candidateKeys[next] === key &&
-          candidateKeys[next + 1] === syntaxKey(sourceItems[index + 1]) &&
-          walk(index + 2, next + 2))
-      : candidateKeys[next] === key && walk(index + 1, next + 1);
-    memo.set(id, result);
-    return result;
-  };
-  return walk(0, 0);
+    const next = new Set<number>();
+    if (isDroppableGenderPair(sourceItems, index)) {
+      const pairKey = syntaxKey(sourceItems[index + 1]);
+      for (const position of positions) {
+        next.add(position);
+        if (candidateKeys[position] === key && candidateKeys[position + 1] === pairKey) next.add(position + 2);
+      }
+      index += 2;
+    } else {
+      for (const position of positions) if (candidateKeys[position] === key) next.add(position + 1);
+      index += 1;
+    }
+    positions = next;
+  }
+  return positions.has(candidateKeys.length);
 }
 
 export function compareProtectedSyntax(sourceText: string, candidateText: string): ProtectedSyntaxComparison {

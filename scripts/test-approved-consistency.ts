@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   APPROVED_CONSISTENCY_MAX_IDS,
+  approvedConsistencyFingerprint,
   buildApprovedConsistencyGroups,
+  partitionDismissedGroups,
   planApprovedConsistencyUpdate,
 } from '../lib/approved-consistency';
 
@@ -61,5 +63,32 @@ assert.deepEqual(planApprovedConsistencyUpdate(planRows, 'Lưu lại'), { idsToC
 assert.deepEqual(planApprovedConsistencyUpdate(planRows, 'Lưu'), { idsToChange: [2, 3] });
 assert.equal(planApprovedConsistencyUpdate(planRows, 'Ghi'), null);
 assert.equal(planApprovedConsistencyUpdate([], 'Lưu'), null);
+
+// Dismissal: keyed by group key + fingerprint of the distinct Vietnamese variants.
+const saveGroup = groups.find((group) => group.key === 'save')!;
+const cancelGroup = groups.find((group) => group.key === 'cancel')!;
+const saveFingerprint = approvedConsistencyFingerprint(saveGroup);
+assert.equal(saveFingerprint, JSON.stringify(['Lưu', 'Lưu lại'])); // sorted, counts ignored
+const dismissedSave = { [saveGroup.key]: saveFingerprint };
+let split = partitionDismissedGroups(groups, dismissedSave);
+assert.deepEqual(split.dismissed.map((group) => group.key), ['save']);
+assert.deepEqual(split.visible.map((group) => group.key), ['cancel']);
+// More rows with the same variants stay dismissed; a new variant brings the group back.
+const moreRows = buildApprovedConsistencyGroups([
+  row('save', 'Lưu', [10, 30], ['EP01']),
+  row('save', 'Lưu lại', [11], ['BASE_GAME']),
+]);
+assert.equal(partitionDismissedGroups(moreRows, dismissedSave).dismissed.length, 1);
+const newVariant = buildApprovedConsistencyGroups([
+  row('save', 'Lưu', [10], ['EP01']),
+  row('save', 'Lưu lại', [11], ['BASE_GAME']),
+  row('save', 'Ghi', [12], ['GP02']),
+]);
+assert.equal(partitionDismissedGroups(newVariant, dismissedSave).visible.length, 1);
+// No dismissals, other keys, and prototype keys never match.
+split = partitionDismissedGroups(groups, {});
+assert.equal(split.visible.length, 2);
+assert.equal(split.dismissed.length, 0);
+assert.equal(partitionDismissedGroups([{ ...cancelGroup, key: 'toString' }], {}).visible.length, 1);
 
 console.log('approved consistency tests passed');

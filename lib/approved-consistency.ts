@@ -73,6 +73,24 @@ export function buildApprovedConsistencyGroups(
     .slice(0, maxGroups);
 }
 
+/** Identity of a group's current set of distinct Vietnamese variants; order and counts do not matter. */
+export function approvedConsistencyFingerprint(group: ApprovedConsistencyGroup): string {
+  return JSON.stringify(group.variants.map((variant) => variant.vietnameseText).sort());
+}
+
+/** Splits groups by a reviewer's dismissals (key -> fingerprint); a changed variant set shows the group again. */
+export function partitionDismissedGroups(
+  groups: ApprovedConsistencyGroup[],
+  dismissed: Record<string, string>
+): { visible: ApprovedConsistencyGroup[]; dismissed: ApprovedConsistencyGroup[] } {
+  const result = { visible: [] as ApprovedConsistencyGroup[], dismissed: [] as ApprovedConsistencyGroup[] };
+  for (const group of groups) {
+    const isDismissed = Object.hasOwn(dismissed, group.key) && dismissed[group.key] === approvedConsistencyFingerprint(group);
+    result[isDismissed ? 'dismissed' : 'visible'].push(group);
+  }
+  return result;
+}
+
 /** Which rows of a group must change to adopt `chosenText`; null when it is not a current variant. */
 export function planApprovedConsistencyUpdate(
   rows: Array<{ id: number; vietnameseText: string }>,

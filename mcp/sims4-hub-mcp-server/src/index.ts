@@ -829,6 +829,31 @@ server.registerTool(
     )
 );
 
+// Mirrors glossaryMatchingFieldsSchema in lib/glossary-status.ts (rootDir is src, so it cannot be imported); the API validates the phrase list.
+const glossaryMatchingFields = {
+  acceptVariants: z
+    .array(z.string().trim().min(1).max(200))
+    .max(20)
+    .optional()
+    .describe('Extra accepted Vietnamese spellings besides vietnameseTerm.'),
+  sourceVariants: z
+    .array(z.string().trim().min(1).max(200))
+    .max(20)
+    .optional()
+    .describe('Extra English spellings that also match this term.'),
+  excludePattern: z
+    .string()
+    .trim()
+    .max(200)
+    .nullable()
+    .optional()
+    .describe(
+      'Literal phrases (NOT regex) separated by |, up to 20 phrases of max 60 characters each; matches inside these phrases are ignored. Null clears it on update.'
+    ),
+  caseSensitive: z.boolean().optional().describe('Match the English term case-sensitively.'),
+  ambiguous: z.boolean().optional().describe('Mark the term as ambiguous so it is kept out of locked prompt guidance.'),
+};
+
 server.registerTool(
   'sims4_glossary_search',
   {
@@ -892,6 +917,7 @@ server.registerTool(
       vietnameseTerm: z.string().trim().min(1).max(300),
       rulesContext: z.string().trim().max(2000).optional(),
       isLocked: z.boolean().optional(),
+      ...glossaryMatchingFields,
     },
     annotations: {
       readOnlyHint: false,
@@ -908,6 +934,11 @@ server.registerTool(
         vietnameseTerm: input.vietnameseTerm,
         rulesContext: input.rulesContext,
         isLocked: input.isLocked,
+        acceptVariants: input.acceptVariants,
+        sourceVariants: input.sourceVariants,
+        excludePattern: input.excludePattern,
+        caseSensitive: input.caseSensitive,
+        ambiguous: input.ambiguous,
       })
     )
 );
@@ -924,6 +955,7 @@ server.registerTool(
       vietnameseTerm: z.string().trim().min(1).max(300).optional(),
       rulesContext: z.string().trim().max(2000).nullable().optional(),
       isLocked: z.boolean().optional(),
+      ...glossaryMatchingFields,
     },
     annotations: {
       readOnlyHint: false,
@@ -940,6 +972,11 @@ server.registerTool(
         vietnameseTerm: input.vietnameseTerm,
         rulesContext: input.rulesContext,
         isLocked: input.isLocked,
+        acceptVariants: input.acceptVariants,
+        sourceVariants: input.sourceVariants,
+        excludePattern: input.excludePattern,
+        caseSensitive: input.caseSensitive,
+        ambiguous: input.ambiguous,
       })
     )
 );

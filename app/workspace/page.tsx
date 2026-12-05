@@ -2121,6 +2121,7 @@ function WorkspacePageContent() {
     suggestions,
     suggestionsLoading,
     suggestionsError,
+    suggestionsLoadedFor,
     setSuggestions,
   } = useWorkspaceSuggestions({
     selectedId,
@@ -2291,6 +2292,9 @@ function WorkspacePageContent() {
   const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
   const [approvingSuggestionId, setApprovingSuggestionId] = useState<number | null>(null);
+  const [approvingExactMatch, setApprovingExactMatch] = useState(false);
+  // Synchronous lock: state updates land too late to stop a double click on the two-request flow.
+  const approvingExactMatchRef = useRef(false);
   const [deletingSuggestionId, setDeletingSuggestionId] = useState<number | null>(null);
   const [evaluatingSuggestionId, setEvaluatingSuggestionId] = useState<number | null>(null);
   const [clearingEvaluationKey, setClearingEvaluationKey] = useState<string | null>(null);
@@ -4901,6 +4905,54 @@ function WorkspacePageContent() {
     }
   };
 
+  // One click: add the memory text as a TM suggestion, then approve it through the normal approve flow.
+  const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string) => {
+    if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
+    if (!selectedId || suggestionsLoadedFor !== selectedId) {
+      setErrorMessage('Vietnamese Options for this row are still loading. Try again once they appear.');
+      return;
+    }
+
+    // Evaluation blockers live on the loaded options (deduplicated by text), so match by text before creating.
+    const blockedMessage =
+      'This translation already has evaluation blockers or could not be checked. Review it in Vietnamese Options before approving.';
+    const sameText = (suggestion: WorkspaceSuggestion) =>
+      getWorkspaceOptionTextKey(suggestion.suggestedText ?? suggestion.text ?? '') === getWorkspaceOptionTextKey(text);
+    if (suggestionsRef.current.some((suggestion) => sameText(suggestion) && hasBlockingEvaluationRisk(suggestion))) {
+      setErrorMessage(blockedMessage);
+      return;
+    }
+
+    approvingExactMatchRef.current = true;
+    setApprovingExactMatch(true);
+    // 0 matches no option: it disables every other approve control (and the Enter shortcut) during creation.
+    setApprovingSuggestionId(0);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const result = await createSuggestion('tm', text);
+      const option = normalizeWorkspaceOption(result.suggestion);
+      if (hasBlockingEvaluationRisk(option)) {
+        refreshSuggestions();
+        setErrorMessage(blockedMessage);
+        return;
+      }
+
+      if (await handleApproveSuggestion(option)) {
+        setSuccessMessage(`Approved the exact translation memory match from ${sourceLabel}.`);
+      } else {
+        refreshSuggestions();
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to approve translation memory match');
+    } finally {
+      approvingExactMatchRef.current = false;
+      setApprovingExactMatch(false);
+      setApprovingSuggestionId(null);
+    }
+  };
+
   const handleDeleteSemanticMemory = async (memoryId: number) => {
     if (!detail || deletingMemoryId !== null) {
       return;
@@ -7276,6 +7328,33 @@ function WorkspacePageContent() {
                                   {formatPackLabel(match.dlcTag)} | Similarity {(1 - (match.distance ?? 1)).toFixed(2)}
                                 </div>
                                 <div className="flex items-center gap-2">
+                                  {/* Exact source text only: the % pill ignores case and spacing, which is too loose to approve on. */}
+                                  {match.vietnameseText?.trim() && match.englishText?.trim() === currentSourceText.trim() ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void handleApproveExactMemoryMatch(
+                                          match.vietnameseText ?? '',
+                                          `${formatPackLabel(match.dlcTag)} reference`
+                                        )
+                                      }
+                                      disabled={
+                                        detailMutationLocked ||
+                                        approvingSuggestionId !== null ||
+                                        approvingExactMatch ||
+                                        suggestionsLoadedFor !== selectedId
+                                      }
+                                      className={cn(compactActionButtonBase, actionButtonVariants.primary)}
+                                      title="Same English source: add this translation as a suggestion and approve it"
+                                    >
+                                      {approvingExactMatch ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="h-4 w-4" />
+                                      )}
+                                      Approve exact match
+                                    </button>
+                                  ) : null}
                                   <button
                                     type="button"
 	                                    onClick={() =>
@@ -7285,7 +7364,12 @@ function WorkspacePageContent() {
 	                                      )
 	                                    }
 	                                    disabled={detailMutationLocked}
-	                                    className={cn(compactActionButtonBase, actionButtonVariants.primary)}
+	                                    className={cn(
+	                                      compactActionButtonBase,
+	                                      match.englishText?.trim() === currentSourceText.trim()
+	                                        ? actionButtonVariants.outline
+	                                        : actionButtonVariants.primary
+	                                    )}
 	                                  >
 	                                    Apply as Suggestion
 	                                  </button>

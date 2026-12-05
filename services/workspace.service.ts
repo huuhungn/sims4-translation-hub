@@ -31,7 +31,7 @@ import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.servi
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
-import { markTestString } from '@/lib/test-package-marker';
+import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 
@@ -1195,7 +1195,7 @@ function buildPackageInstance(projectId: string, fileSlug: string): bigint {
 function toStblEntries(rows: Array<{ instanceId: string; vietnameseText: string }>, testMode: boolean) {
   return rows.map((row) => ({
     instance_id: row.instanceId,
-    text: testMode ? markTestString(row.instanceId, row.vietnameseText) : row.vietnameseText,
+    text: testMode ? markTestStringIfFits(row.instanceId, row.vietnameseText) : row.vietnameseText,
   }));
 }
 

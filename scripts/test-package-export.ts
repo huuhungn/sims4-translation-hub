@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { buildStblInstance, fnv1a64, STBL_RESOURCE_GROUP, STBL_RESOURCE_TYPE, writeStblPackage } from '../lib/package-writer';
 import { writeStbl } from '../lib/stbl-writer';
-import { markTestString } from '../lib/test-package-marker';
+import { markTestString, markTestStringIfFits } from '../lib/test-package-marker';
 
 // FNV-1a 64 reference vectors.
 assert.equal(fnv1a64(''), 0xcbf29ce484222325n);
@@ -88,6 +88,9 @@ assert.throws(() => writeStblPackage([{ stbl, instance }, { stbl: stbl2, instanc
 
 // Test-package marker: last 4 hex digits of the 32-bit key, uppercase, zero padded, ASCII only.
 assert.equal(markTestString('0xA1B2C3D4', 'Xin chào'), '[C3D4] Xin chào');
+assert.equal(markTestStringIfFits('0x1', 'ok'), '[0001] ok');
+const nearLimit = 'a'.repeat(0xffff - 3);
+assert.equal(markTestStringIfFits('0x1', nearLimit), nearLimit, 'a marker that would overflow the STBL limit is skipped');
 assert.equal(markTestString('a1b2c3d4', 'x'), '[C3D4] x', 'bare hex key');
 assert.equal(markTestString(0xa1b2c3d4, 'x'), '[C3D4] x', 'numeric key');
 assert.equal(markTestString('0x0000002A', 'x'), '[002A] x', 'zero padded to 4 digits');

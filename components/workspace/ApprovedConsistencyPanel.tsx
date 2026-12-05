@@ -62,8 +62,11 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
       if (result.changedCount > 0) onApplied?.();
       await load();
     } catch (applyError) {
-      setError(applyError instanceof Error ? applyError.message : 'Failed to apply the chosen text.');
       setPending(null);
+      // Rows are applied one by one, so a failure can leave earlier rows already changed.
+      onApplied?.();
+      await load();
+      setError(applyError instanceof Error ? applyError.message : 'Failed to apply the chosen text.');
     } finally {
       setApplying(false);
     }
@@ -117,7 +120,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                       onClick={() =>
                         setPending({ group, vietnameseText: variant.vietnameseText, count: group.totalCount - variant.count })
                       }
-                      disabled={applying}
+                      disabled={applying || loading}
                       className="shrink-0 rounded-md border border-amber-600 bg-amber-600 px-2 py-0.5 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       Use for all

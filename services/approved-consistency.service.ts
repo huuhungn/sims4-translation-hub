@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { translations } from '@/db/schema';
 import { and, eq, sql } from 'drizzle-orm';
-import { DatabaseError, ValidationError } from '@/lib/errors';
+import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import {
   buildApprovedConsistencyGroups,
@@ -10,8 +10,8 @@ import {
 } from '@/lib/approved-consistency';
 import { approveTranslationSuggestion, createTranslationSuggestion } from '@/services/translation-suggestions.service';
 
-// Trim + collapse whitespace + lowercase, the same normalisation the workspace uses to compare option texts.
-const englishKeySql = sql`btrim(regexp_replace(lower(${translations.englishText}), '[[:space:]]+', ' ', 'g'))`;
+// Exact source text, trimmed: case and line breaks are meaningful in game strings ("SKILLS" vs "Skills").
+const englishKeySql = sql`btrim(${translations.englishText})`;
 
 export async function listApprovedConsistencyGroups(): Promise<ApprovedConsistencyGroup[]> {
   try {
@@ -72,6 +72,7 @@ export async function applyApprovedConsistencyVariant(input: {
         and(
           eq(translations.status, 'approved'),
           eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE),
+          sql`btrim(${translations.vietnameseText}) <> ''`,
           sql`${englishKeySql} = ${input.key}`
         )
       );
@@ -94,7 +95,7 @@ export async function applyApprovedConsistencyVariant(input: {
 
     return { changedCount: plan.idsToChange.length };
   } catch (error) {
-    if (error instanceof ValidationError) throw error;
+    if (error instanceof ValidationError || error instanceof NotFoundError) throw error;
     throw new DatabaseError('Failed to apply approved consistency variant', error);
   }
 }

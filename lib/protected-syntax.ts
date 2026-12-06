@@ -298,8 +298,13 @@ function isVerbBranchPair(group: ProtectedSyntaxItem[]): boolean {
   return IRREGULAR_VERB_FORMS.has(`${singular}|${plural}`) || singular === `${plural}s` || singular === `${plural}es`;
 }
 
-// Adjacent branches of one slot ({M0.he}{F0.she}) form one unit whose branch order does not matter to the game; a
-// repeated letter starts the next unit ({M0.his}{F0.her}{M0.brother}{F0.sister} is two).
+function branchFamily(letters: string): string {
+  if (GENDER_BRANCH_LETTERS.has(letters)) return 'gender';
+  return letters === 'S' || letters === 'P' ? 'number' : 'other';
+}
+
+// Adjacent branches of one slot and family ({M0.he}{F0.she}) form one unit whose branch order does not matter to the
+// game; a repeated letter or another family starts the next unit ({M0.his}{F0.her}{S0.Cat}{P0.Cats} is two).
 function placeholderUnits(items: ProtectedSyntaxItem[]): PlaceholderUnit[] {
   const units: PlaceholderUnit[] = [];
   for (let index = 0; index < items.length; ) {
@@ -312,6 +317,7 @@ function placeholderUnits(items: ProtectedSyntaxItem[]): PlaceholderUnit[] {
       const branch = next ? matchBranch(next) : null;
       if (!next || !branch || previous.index + previous.text.length !== next.index) break;
       if (branch.slot !== first.slot || letters.includes(branch.letters)) break;
+      if (branchFamily(branch.letters) !== branchFamily(first.letters)) break;
       group.push(next);
       letters.push(branch.letters);
     }
@@ -357,7 +363,9 @@ function placeholdersMatchLoosely(sourceItems: ProtectedSyntaxItem[], candidateI
   return source.segments.every((sourceUnits, segment) => {
     const extras = [...candidate.segments[segment]];
     const missing: PlaceholderUnit[] = [];
-    for (const unit of sourceUnits) {
+    // Required units claim candidate units first, so an optional unit with the same key cannot take a required one's match.
+    const optional = (unit: PlaceholderUnit) => unit.droppable || unit.pronounSlot !== null;
+    for (const unit of [...sourceUnits].sort((left, right) => Number(optional(left)) - Number(optional(right)))) {
       const index = extras.findIndex((extra) => extra.key === unit.key);
       if (index >= 0) extras.splice(index, 1);
       else missing.push(unit);

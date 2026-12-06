@@ -958,6 +958,12 @@ async function main() {
   assert.equal(compareProtectedSyntax('{0.SimFirstName} {S0.is}{P0.are} happy', '{0.SimFirstName} vui').matches, true);
   assert.equal(compareProtectedSyntax('{0.SimFirstName} {S0.needs}{P0.need} food', '{0.SimFirstName} cần đồ ăn').matches, true);
   assert.equal(compareProtectedSyntax('{1.Number} {S1.Cat}{P1.Cats}', '{1.Number}').matches, false);
+  // Adjacent gender and number branches are separate units, and a dropped verb never takes a required noun's match.
+  assert.equal(compareProtectedSyntax('{M0.his}{F0.her}{S0.Cat}{P0.Cats}', '{S0.mèo}{P0.mèo}').matches, true);
+  assert.equal(
+    compareProtectedSyntax('{0.SimFirstName} {S0.is}{P0.are} watching {S0.Cat}{P0.Cats}', '{0.SimFirstName} xem {S0.mèo}{P0.mèo}').matches,
+    true
+  );
   assert.equal(compareProtectedSyntax("Let's {T0.Mess Around}{DAE0.WooHoo}!", 'Cùng nào!').matches, false);
   assert.equal(compareProtectedSyntax('{0.SimFirstName} ate {S.Fish Taco}{P.Fish Tacos}', '{0.SimFirstName} đã ăn').matches, false);
   // A repeated letter starts a new group, so one of two adjacent pairs may still be dropped.

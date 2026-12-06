@@ -165,7 +165,8 @@ function normalizeLineBreakGroupsFromSource(sourceText: string, candidateText: s
     for (let index = candidateGroups.length - 1; index >= 0; index -= 1) {
       const candidateGroup = candidateGroups[index];
       const sourceGroup = sourceGroups[index];
-      if (!candidateGroup || !sourceGroup || candidateGroup.text === sourceGroup.text) continue;
+      if (!candidateGroup || !sourceGroup) continue;
+      if (candidateGroup.text.replace(/\r\n?/g, '\n') === sourceGroup.text.replace(/\r\n?/g, '\n')) continue;
       repaired = `${repaired.slice(0, candidateGroup.index)}${sourceGroup.text}${repaired.slice(candidateGroup.end)}`;
     }
     return repaired;

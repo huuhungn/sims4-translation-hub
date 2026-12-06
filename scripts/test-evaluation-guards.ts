@@ -1020,6 +1020,7 @@ async function main() {
   assert.equal(compareProtectedSyntax('Line one.\r\nLine two.\r\n', 'Dòng một.\nDòng hai.\n').matches, true);
   assert.equal(compareProtectedSyntax('Line one.\r\nLine two.', 'Dòng một.\\nDòng hai.').matches, false);
   assert.equal(compareProtectedSyntax('Line one.\r\nLine two.', 'Dòng một. Dòng hai.').matches, false);
+  assert.equal(repairGeneratedProtectedSyntax('Line one.\r\nLine two.', 'Dòng một.\nDòng hai.').changed, false);
 
   const tiedScores = applyCandidateCloseTiePolicy([
     {

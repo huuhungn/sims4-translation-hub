@@ -54,6 +54,7 @@ async function main() {
   } = await import('../lib/workspace-queue-utils');
   const {
     compareProtectedSyntax,
+    hasGenderBranch,
     repairGeneratedProtectedSyntax,
   } = await import('../lib/protected-syntax');
   const {
@@ -944,6 +945,26 @@ async function main() {
   assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {M1.cậu ấy}{F1.cô ấy} ngay.').matches, false);
   assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {M0.cậu ấy} ngay.').matches, false);
   assert.equal(compareProtectedSyntax('Tell {0.SimFirstName} now.', 'Nói ngay.').matches, false);
+  // A pronoun token may only become a full M/F gender group.
+  assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {X0.a}{Y0.b} ngay.').matches, false);
+  assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {S0.him}{P0.them} ngay.').matches, false);
+  assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {M0.him}{N0.them} ngay.').matches, false);
+  // {P0.ObjectName} is a token, not a branch with words.
+  const graft = 'Graft with {P0.ObjectName} to get {P1.ObjectName}';
+  assert.equal(compareProtectedSyntax(graft, 'Ghép với {P0.cây} để có {P1.hoa}').matches, false);
+  assert.equal(compareProtectedSyntax(graft, 'Ghép với {P0.ObjectName} để có {P1.ObjectName}').matches, true);
+  assert.equal(hasGenderBranch(graft), false);
+  // Gender and numbered verb groups may be dropped; noun and name branches may not.
+  assert.equal(compareProtectedSyntax('{0.SimFirstName} {S0.is}{P0.are} happy', '{0.SimFirstName} vui').matches, true);
+  assert.equal(compareProtectedSyntax("Let's {T0.Mess Around}{DAE0.WooHoo}!", 'Cùng nào!').matches, false);
+  assert.equal(compareProtectedSyntax('{0.SimFirstName} ate {S.Fish Taco}{P.Fish Tacos}', '{0.SimFirstName} đã ăn').matches, false);
+  // A repeated letter starts a new group, so one of two adjacent pairs may still be dropped.
+  assert.equal(compareProtectedSyntax('{M0.his }{F0.her }{M0.brother}{F0.sister}', '{M0.anh trai}{F0.chị gái}').matches, true);
+  // Line breaks are not guessed into a candidate whose placeholders moved.
+  assert.equal(
+    repairGeneratedProtectedSyntax('{0.SimFirstName}\\n{1.SimFirstName} won', '{1.SimFirstName} thua {0.SimFirstName}').text,
+    '{1.SimFirstName} thua {0.SimFirstName}'
+  );
   // Repair leaves a valid reordered candidate alone instead of swapping its placeholders back by position.
   assert.equal(
     repairGeneratedProtectedSyntax('{0.SimFirstName} gave {1.SimFirstName} a gift.', '{1.SimFirstName} nhận quà từ {0.SimFirstName}.').text,

@@ -124,8 +124,11 @@ function firstReplace(value: string, search: string, replacement: string): strin
   return `${value.slice(0, index)}${replacement}${value.slice(index + search.length)}`;
 }
 
+// Editor saves turn real CRLF/CR into LF, so a real break counts as LF; escaped \r\n text stays its own kind.
 function extractLineBreakSequence(value: string): string[] {
-  return [...decodeSimsText(value).matchAll(LINE_BREAK_UNIT_PATTERN)].map((match) => match[0]);
+  return [...decodeSimsText(value).matchAll(LINE_BREAK_UNIT_PATTERN)].map((match) =>
+    match[0] === '\r\n' || match[0] === '\r' ? '\n' : match[0]
+  );
 }
 
 function extractLineBreakGroups(value: string): LineBreakGroup[] {

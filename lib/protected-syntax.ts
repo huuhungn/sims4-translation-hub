@@ -81,7 +81,9 @@ const BRANCH_INNER_SYNTAX_PATTERN = new RegExp(`${LINE_BREAK_UNIT_PATTERN.source
 
 function matchBranch(item: ProtectedSyntaxItem): { letters: string; slot: string; inner: string } | null {
   const match = item.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(item.text) : null;
-  if (!match || BRANCH_TOKEN_FIELD_PATTERN.test(match[3])) return null;
+  if (!match) return null;
+  // Only a numbered non-gender form ({P0.ObjectName}, {S3.ObjectName}) is a token; {M0.Money} or {S.String} is a branch.
+  if (match[2] !== '' && !GENDER_BRANCH_LETTERS.has(match[1]) && BRANCH_TOKEN_FIELD_PATTERN.test(match[3])) return null;
   return { letters: match[1], slot: match[2], inner: match[3] };
 }
 

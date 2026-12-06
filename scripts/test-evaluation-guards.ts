@@ -954,6 +954,9 @@ async function main() {
   assert.equal(compareProtectedSyntax(graft, 'Ghép với {P0.cây} để có {P1.hoa}').matches, false);
   assert.equal(compareProtectedSyntax(graft, 'Ghép với {P0.ObjectName} để có {P1.ObjectName}').matches, true);
   assert.equal(hasGenderBranch(graft), false);
+  // A gender or slotless branch whose English word happens to be a field name is still translatable.
+  assert.equal(compareProtectedSyntax('{M0.Money}{F0.Money}', '{M0.Tiền}{F0.Tiền}').matches, true);
+  assert.equal(compareProtectedSyntax('{S.String}{P.Strings}', '{S.Dây}{P.Dây}').matches, true);
   // Gender and numbered verb groups may be dropped; noun and name branches may not.
   assert.equal(compareProtectedSyntax('{0.SimFirstName} {S0.is}{P0.are} happy', '{0.SimFirstName} vui').matches, true);
   assert.equal(compareProtectedSyntax('{0.SimFirstName} {S0.needs}{P0.need} food', '{0.SimFirstName} cần đồ ăn').matches, true);

@@ -287,6 +287,17 @@ interface PlaceholderUnit {
   genderSlot: string | null;
 }
 
+const IRREGULAR_VERB_FORMS = new Set(['is|are', "isn't|aren't", 'was|were', "wasn't|weren't", 'has|have', "hasn't|haven't", 'does|do', "doesn't|don't"]);
+
+// True for an English singular/plural verb pair ({S0.is}{P0.are}, {S0.needs}{P0.need}), which Vietnamese does not inflect.
+function isVerbBranchPair(group: ProtectedSyntaxItem[]): boolean {
+  const forms = new Map(group.map((item) => [matchBranch(item)?.letters, matchBranch(item)?.inner.trim().toLowerCase() ?? '']));
+  const singular = forms.get('S');
+  const plural = forms.get('P');
+  if (!singular || !plural) return false;
+  return IRREGULAR_VERB_FORMS.has(`${singular}|${plural}`) || singular === `${plural}s` || singular === `${plural}es`;
+}
+
 // Adjacent branches of one slot ({M0.he}{F0.she}) form one unit whose branch order does not matter to the game; a
 // repeated letter starts the next unit ({M0.his}{F0.her}{M0.brother}{F0.sister} is two).
 function placeholderUnits(items: ProtectedSyntaxItem[]): PlaceholderUnit[] {
@@ -307,11 +318,11 @@ function placeholderUnits(items: ProtectedSyntaxItem[]): PlaceholderUnit[] {
     const keys = group.map(syntaxKey);
     const plain = first !== null && group.length > 1 && keys.every((key, at) => key === `placeholder:{${letters[at]}${first.slot}.*}`);
     const gender = plain && letters.every((letter) => GENDER_BRANCH_LETTERS.has(letter));
-    // A noun or name branch ({S.Taco}{P.Tacos}, {T0.Mess Around}{DAE0.WooHoo}) carries meaning, so it may not be dropped.
-    const numberedVerb = plain && first.slot !== '' && letters.every((letter) => letter === 'S' || letter === 'P');
+    // A noun or name branch ({S1.Cat}{P1.Cats}, {T0.Mess Around}{DAE0.WooHoo}) carries meaning, so only a verb may be dropped.
+    const verb = plain && group.length === 2 && isVerbBranchPair(group);
     units.push({
       key: [...keys].sort().join(''),
-      droppable: gender || numberedVerb,
+      droppable: gender || verb,
       pronounSlot: SIM_PRONOUN_TOKEN_PATTERN.exec(items[index].text)?.[1] ?? null,
       genderSlot: gender && letters.includes('M') && letters.includes('F') ? first.slot : null,
     });

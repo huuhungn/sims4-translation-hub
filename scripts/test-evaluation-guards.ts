@@ -870,7 +870,7 @@ async function main() {
   assert.equal(protectedSequence.matches, true);
   assert.deepEqual(protectedSequence.simsLiterals.source, ['§2,000']);
 
-  // Gender branches may carry Vietnamese words, but the branch letter, slot and order must still match.
+  // Gender branches may carry Vietnamese words, but the branch letters and slot must still match.
   const genderSource = '{0.SimFirstName} misses {M0.his}{F0.her} friend. {M0.He}{F0.She} is sad.';
   assert.equal(
     compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}{F0.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches,
@@ -878,9 +878,9 @@ async function main() {
   );
   assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.his}{F0.her}. {M0.He}{F0.She} buồn.').matches, true);
   assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M1.của cậu ấy}{F1.của cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, false);
-  assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {F0.của cô ấy}{M0.của cậu ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, false);
+  assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {F0.của cô ấy}{M0.của cậu ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, true);
   assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.của cậu ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn.').matches, false);
-  // A whole gender pair may be left out (a repeated possessive); a lone branch, an extra pair or reordering still fails.
+  // A whole gender pair may be left out (a repeated possessive) and placeholders may move; a lone branch or an extra pair still fails.
   const omittedPair = compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn mình. {M0.Cậu ấy}{F0.Cô ấy} buồn.');
   assert.equal(omittedPair.matches, true);
   assert.deepEqual(omittedPair.missing, []);
@@ -889,7 +889,7 @@ async function main() {
   assert.equal(compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn mình. {F0.Cô ấy} buồn.').matches, false);
   assert.equal(
     compareProtectedSyntax(genderSource, '{M0.Cậu ấy}{F0.Cô ấy} và {0.SimFirstName} nhớ bạn mình.').matches,
-    false
+    true
   );
   assert.equal(
     compareProtectedSyntax(genderSource, '{0.SimFirstName} nhớ bạn {M0.cậu ấy}{F0.cô ấy}. {M0.Cậu ấy}{F0.Cô ấy} buồn {M0.lắm}{F0.lắm}.').matches,
@@ -923,9 +923,32 @@ async function main() {
   assert.equal(compareProtectedSyntax('{M0.<b>Happy</b>}{F0.<b>Happy</b>}', '{M0.Vui}{F0.Vui}').matches, false);
   assert.equal(compareProtectedSyntax('{M0.§100 tip}{F0.§100 tip}', '{M0.§999 boa}{F0.§999 boa}').matches, false);
   assert.equal(compareProtectedSyntax('{M0.{0.SimFirstName}}', '{M0.{0.TênSim}}').matches, false);
-  assert.equal(compareProtectedSyntax('{N0.x}', '{N0.y}').matches, false);
+  assert.equal(compareProtectedSyntax('{N0.x}', '{N1.y}').matches, false);
   assert.equal(compareProtectedSyntax('{M0.Hello\\nworld}{F0.Hello world}', '{M0.Xin\\nchào}{F0.Xin chào}').matches, true);
   assert.equal(compareProtectedSyntax('{M0.Hello\\nworld}{F0.Hello world}', '{M0.Xin chào}{F0.Xin\\nchào}').matches, false);
+  // Number, setting and they branches are translated like gender ones.
+  assert.equal(compareProtectedSyntax('{1.Number} {S1.Cat}{P1.Cats}', '{1.Number} {S1.con mèo}{P1.con mèo}').matches, true);
+  assert.equal(compareProtectedSyntax('{T0.Mess Around}{DAE0.WooHoo}', '{T0.Tình Tứ}{DAE0.Ân Ái}').matches, true);
+  assert.equal(compareProtectedSyntax('{S.Fish Taco}{P.Fish Tacos}', '{S.Bánh Taco Cá}{P.Bánh Taco Cá}').matches, true);
+  assert.equal(compareProtectedSyntax('{S.Fish Taco}{P.Fish Tacos}', '{S0.Bánh Taco Cá}{P0.Bánh Taco Cá}').matches, false);
+  assert.equal(compareProtectedSyntax('{M0.he}{F0.she}{N0.they}', '{M0.anh ấy}{F0.cô ấy}{N0.họ}').matches, true);
+  assert.equal(compareProtectedSyntax('{M0.he}{F0.she}{N0.they}', '{M0.anh ấy}{F0.cô ấy}').matches, false);
+  // Placeholders may move between the same tags, but never across a tag.
+  assert.equal(compareProtectedSyntax('{0.SimFirstName} gave {1.SimFirstName} a gift.', '{1.SimFirstName} nhận quà từ {0.SimFirstName}.').matches, true);
+  assert.equal(compareProtectedSyntax('<b>{0.SimFirstName}</b> won', '<b></b>{0.SimFirstName} thắng').matches, false);
+  assert.equal(compareProtectedSyntax('<b>a</b><i>b</i>', '<i>b</i><b>a</b>').matches, false);
+  assert.equal(compareProtectedSyntax('{0.String} %s {1.String}', '{0.String} {1.String} %s').matches, false);
+  // A {N.SimPronoun...} token may be left out or written as a plain branch group of its slot, nothing else.
+  assert.equal(compareProtectedSyntax('{0.SimFirstName} lost {0.SimPronounPossessiveDependent} keys.', '{0.SimFirstName} làm mất chìa khoá.').matches, true);
+  assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective|xxUpper} now.', 'Nói với {M0.cậu ấy}{F0.cô ấy} ngay.').matches, true);
+  assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {M1.cậu ấy}{F1.cô ấy} ngay.').matches, false);
+  assert.equal(compareProtectedSyntax('Tell {0.SimPronounObjective} now.', 'Nói với {M0.cậu ấy} ngay.').matches, false);
+  assert.equal(compareProtectedSyntax('Tell {0.SimFirstName} now.', 'Nói ngay.').matches, false);
+  // Repair leaves a valid reordered candidate alone instead of swapping its placeholders back by position.
+  assert.equal(
+    repairGeneratedProtectedSyntax('{0.SimFirstName} gave {1.SimFirstName} a gift.', '{1.SimFirstName} nhận quà từ {0.SimFirstName}.').text,
+    '{1.SimFirstName} nhận quà từ {0.SimFirstName}.'
+  );
   // Case-sensitive tag attributes are still restored by repair, outside and inside gender branches.
   assert.equal(
     repairGeneratedProtectedSyntax('Read <a href="https://example.com/Help">this</a>.', 'Đọc <a href="https://example.com/help">mục này</a>.').text,

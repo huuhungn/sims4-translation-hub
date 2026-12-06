@@ -69,9 +69,11 @@ function classifyProtectedSyntax(value: string): ProtectedSyntaxKind {
   return 'token';
 }
 
-// The game shows the words inside a gender branch ({M0.he}{F0.she}), and official translations localize them
-// ({M0.Er}{F0.Sie}), so only the branch letter, slot and any protected syntax inside have to match the source.
-const GENDER_BRANCH_PATTERN = /^\{([MF]\d+)\.([^{}]*)\}$/;
+// The game shows the words inside a branch it picks by gender ({M0.he}{F0.she}{N0.they}), number ({S0.is}{P0.are})
+// or setting ({T0.Mess Around}{DAE0.WooHoo}), with or without a slot ({S.Taco}{P.Tacos}), and official translations
+// localize them ({M0.Er}{F0.Sie}), so only the branch letters, slot and any protected syntax inside have to match.
+const GENDER_BRANCH_PATTERN = /^\{([A-Z]+\d*)\.([^{}]*)\}$/;
+const SIM_PRONOUN_TOKEN_PATTERN = /^\{(\d+)\.SimPronoun\w*(?:\|\w+)?\}$/;
 const BRANCH_INNER_SYNTAX_PATTERN = new RegExp(`${LINE_BREAK_UNIT_PATTERN.source}|${PROTECTED_SYNTAX_PATTERN.source}`, 'g');
 
 export function hasGenderBranch(value: string): boolean {
@@ -261,45 +263,82 @@ export function stripProtectedSyntax(value: string): string {
   return decodeSimsText(value).replace(NESTED_SIM_BRANCH_PATTERN, ' ').replace(PROTECTED_SYNTAX_PATTERN, ' ');
 }
 
-// True when sourceItems[index] and the next item form one gender pair ({M0.his}{F0.her}) with no protected syntax inside.
-function isDroppableGenderPair(items: ProtectedSyntaxItem[], index: number): boolean {
-  const first = items[index];
-  const second = items[index + 1];
-  if (!first || !second || first.index + first.text.length !== second.index) return false;
-  const a = first.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(first.text) : null;
-  const b = second.kind === 'placeholder' ? GENDER_BRANCH_PATTERN.exec(second.text) : null;
-  return Boolean(
-    a && b &&
-    a[1][0] !== b[1][0] &&
-    a[1].slice(1) === b[1].slice(1) &&
-    syntaxKey(first) === `placeholder:{${a[1]}.*}` &&
-    syntaxKey(second) === `placeholder:{${b[1]}.*}`
-  );
+interface PlaceholderUnit {
+  key: string;
+  // Slot of a whole branch group with no syntax inside ({M0.his}{F0.her}), which may be left out.
+  droppableSlot: string | null;
+  // Slot of a {0.SimPronoun…} token, which may be left out or written as a branch group of the same slot.
+  pronounSlot: string | null;
 }
 
-// Vietnamese often leaves out a repeated possessive, and the game shows nothing for a pair that is absent, so a whole
-// gender pair may be omitted. True when the candidate equals the source keys with some such pairs left out, and differs
-// in no other way (a lone M or F branch, reordering, other syntax). Tries both keeping and omitting each pair.
-function matchesWithOmittedPairs(sourceItems: ProtectedSyntaxItem[], candidateKeys: string[]): boolean {
-  // Candidate positions reachable after each source item; iterative so long strings cannot overflow the stack.
-  let positions = new Set([0]);
-  for (let index = 0; index < sourceItems.length && positions.size > 0; ) {
-    const key = syntaxKey(sourceItems[index]);
-    const next = new Set<number>();
-    if (isDroppableGenderPair(sourceItems, index)) {
-      const pairKey = syntaxKey(sourceItems[index + 1]);
-      for (const position of positions) {
-        next.add(position);
-        if (candidateKeys[position] === key && candidateKeys[position + 1] === pairKey) next.add(position + 2);
-      }
-      index += 2;
-    } else {
-      for (const position of positions) if (candidateKeys[position] === key) next.add(position + 1);
-      index += 1;
+// Adjacent branches of one slot ({M0.he}{F0.she}) form one unit whose branch order does not matter to the game.
+function placeholderUnits(items: ProtectedSyntaxItem[]): PlaceholderUnit[] {
+  const units: PlaceholderUnit[] = [];
+  for (let index = 0; index < items.length; ) {
+    const branch = GENDER_BRANCH_PATTERN.exec(items[index].text);
+    const group = [items[index]];
+    while (branch) {
+      const previous = group[group.length - 1];
+      const next = items[index + group.length];
+      const nextBranch = next ? GENDER_BRANCH_PATTERN.exec(next.text) : null;
+      if (!next || !nextBranch || previous.index + previous.text.length !== next.index) break;
+      if (nextBranch[1].replace(/^[A-Z]+/, '') !== branch[1].replace(/^[A-Z]+/, '')) break;
+      group.push(next);
     }
-    positions = next;
+    const keys = group.map(syntaxKey);
+    const slot = branch ? branch[1].replace(/^[A-Z]+/, '') : null;
+    const letters = group.map((item) => GENDER_BRANCH_PATTERN.exec(item.text)?.[1].replace(/\d+$/, ''));
+    const plain = keys.every((key, at) => key === `placeholder:{${letters[at]}${slot}.*}`);
+    units.push({
+      key: [...keys].sort().join(''),
+      droppableSlot: group.length > 1 && plain && new Set(letters).size === group.length ? slot : null,
+      pronounSlot: SIM_PRONOUN_TOKEN_PATTERN.exec(items[index].text)?.[1] ?? null,
+    });
+    index += group.length;
   }
-  return positions.has(candidateKeys.length);
+  return units;
+}
+
+// Splits items at every tag, token and § literal (which keep their order); placeholders between them form one segment.
+function splitAtAnchors(items: ProtectedSyntaxItem[]): { anchors: string[]; segments: PlaceholderUnit[][] } {
+  const anchors: string[] = [];
+  const segments: ProtectedSyntaxItem[][] = [[]];
+  for (const item of items) {
+    if (item.kind === 'placeholder') {
+      segments[segments.length - 1].push(item);
+    } else {
+      anchors.push(syntaxKey(item));
+      segments.push([]);
+    }
+  }
+  return { anchors, segments: segments.map(placeholderUnits) };
+}
+
+// The game fills placeholders by index and picks branches by letter, so their order is free between two anchors, a
+// whole plain branch group may be left out (Vietnamese drops a repeated possessive), and a {0.SimPronoun…} token may be
+// left out or replaced by a plain branch group of its slot. Everything else must match the source exactly.
+function placeholdersMatchLoosely(sourceItems: ProtectedSyntaxItem[], candidateItems: ProtectedSyntaxItem[]): boolean {
+  const source = splitAtAnchors(sourceItems);
+  const candidate = splitAtAnchors(candidateItems);
+  if (!sequencesMatch(source.anchors, candidate.anchors)) return false;
+
+  return source.segments.every((sourceUnits, segment) => {
+    const extras = [...candidate.segments[segment]];
+    const missing: PlaceholderUnit[] = [];
+    for (const unit of sourceUnits) {
+      const index = extras.findIndex((extra) => extra.key === unit.key);
+      if (index >= 0) extras.splice(index, 1);
+      else missing.push(unit);
+    }
+    if (missing.some((unit) => unit.droppableSlot === null && unit.pronounSlot === null)) return false;
+    const pronounSlots = missing.flatMap((unit) => (unit.pronounSlot === null ? [] : [unit.pronounSlot]));
+    return extras.every((extra) => {
+      const index = extra.droppableSlot === null ? -1 : pronounSlots.indexOf(extra.droppableSlot);
+      if (index < 0) return false;
+      pronounSlots.splice(index, 1);
+      return true;
+    });
+  });
 }
 
 export function compareProtectedSyntax(sourceText: string, candidateText: string): ProtectedSyntaxComparison {
@@ -308,7 +347,7 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
   const sourceSequence = sequence(sourceItems);
   const candidateSequence = sequence(candidateItems);
   const candidateKeys = candidateItems.map(syntaxKey);
-  const sourceKeys = matchesWithOmittedPairs(sourceItems, candidateKeys) ? candidateKeys : sourceItems.map(syntaxKey);
+  const sourceKeys = placeholdersMatchLoosely(sourceItems, candidateItems) ? candidateKeys : sourceItems.map(syntaxKey);
   const sourceLineBreakSequence = extractLineBreakSequence(sourceText);
   const candidateLineBreakSequence = extractLineBreakSequence(candidateText);
   const sourceLineBreaks = sourceLineBreakSequence.length;
@@ -367,22 +406,27 @@ export function repairGeneratedProtectedSyntax(
   }
 
   const sourceItems = extractProtectedSyntax(sourceText);
-  let candidateItems = extractProtectedSyntax(repaired);
+  const candidateItems = extractProtectedSyntax(repaired);
 
-  if (sourceItems.length === candidateItems.length) {
-    for (let index = candidateItems.length - 1; index >= 0; index -= 1) {
-      const sourceItem = sourceItems[index];
-      const candidateItem = candidateItems[index];
+  // A valid candidate may reorder or leave out placeholders ({1.SimFirstName} before {0.SimFirstName}), so then only its
+  // tags, tokens and § literals are restored, paired in order; otherwise items are paired by position.
+  const loose = placeholdersMatchLoosely(sourceItems, candidateItems);
+  if (loose || sourceItems.length === candidateItems.length) {
+    const sourcePicked = loose ? sourceItems.filter((item) => item.kind !== 'placeholder') : sourceItems;
+    const candidatePicked = loose ? candidateItems.filter((item) => item.kind !== 'placeholder') : candidateItems;
+    // Walk backwards so each replacement leaves the indexes of earlier items valid.
+    for (let index = candidatePicked.length - 1; index >= 0; index -= 1) {
+      const sourceItem = sourcePicked[index];
+      const candidateItem = candidatePicked[index];
       if (!sourceItem || !candidateItem) continue;
       if (sourceItem.kind !== candidateItem.kind || sourceItem.text === candidateItem.text) continue;
-      // A translated gender branch with the same letter, slot and inner syntax is correct; keep its Vietnamese words.
+      // A translated branch with the same letters, slot and inner syntax is correct; keep its Vietnamese words.
       if (GENDER_BRANCH_PATTERN.test(sourceItem.text) && syntaxKey(sourceItem) === syntaxKey(candidateItem)) continue;
 
       repaired =
         repaired.slice(0, candidateItem.index) +
         sourceItem.text +
         repaired.slice(candidateItem.index + candidateItem.text.length);
-      candidateItems = extractProtectedSyntax(repaired);
     }
   }
 
@@ -405,6 +449,6 @@ export function formatProtectedSyntaxSummary(sourceText: string): string {
     `Sims protected literals: ${sims}`,
     `Line breaks: ${comparison.sourceLineBreaks}`,
     'Preserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.',
-    ...(hasGenderBranch(sourceText) ? ['Exception: translate the plain words inside gender branches ({M0.…}{F0.…}).'] : []),
+    ...(hasGenderBranch(sourceText) ? ['Exception: translate the plain words inside branches ({M0.…}{F0.…}, {S0.…}{P0.…}).'] : []),
   ].join('\n');
 }

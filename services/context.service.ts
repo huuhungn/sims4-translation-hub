@@ -5,7 +5,7 @@ import { env } from '@/lib/env';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { sql, eq } from 'drizzle-orm';
 import { DatabaseError, OllamaError } from '@/lib/errors';
-import { createOllamaFetch, runWithOllamaRagSlot } from './ollama.service';
+import { createOllamaFetch, LOCAL_MODEL_NOT_CONFIGURED_MESSAGE, runWithOllamaRagSlot } from './ollama.service';
 
 /**
  * Generates embeddings for the provided text and saves it to the database
@@ -50,6 +50,12 @@ function getEmbeddingCacheKey(text: string): string {
   return `${env.OLLAMA_EMBED_MODEL}:${fullTextHash}`;
 }
 
+function requireEmbedModel(): void {
+  if (!env.OLLAMA_EMBED_MODEL?.trim()) {
+    throw new OllamaError(LOCAL_MODEL_NOT_CONFIGURED_MESSAGE);
+  }
+}
+
 function pruneEmbeddingCache(): void {
   if (embeddingCache.size <= EMBEDDING_CACHE_MAX_SIZE) return;
   const now = Date.now();
@@ -65,6 +71,7 @@ export async function embedBatchWithOllama(
   timeoutMs = env.OLLAMA_TIMEOUT_MS,
   options: { signal?: AbortSignal } = {}
 ): Promise<number[][]> {
+  requireEmbedModel();
   return await runWithOllamaRagSlot(
     () => embedBatchWithOllamaUnqueued(texts, timeoutMs, options),
     {
@@ -114,6 +121,7 @@ export async function embedTextWithOllama(
   timeoutMs = env.OLLAMA_TIMEOUT_MS,
   options: { signal?: AbortSignal } = {}
 ): Promise<number[]> {
+  requireEmbedModel();
   const cacheKey = getEmbeddingCacheKey(text);
   const cached = embeddingCache.get(cacheKey);
   const now = Date.now();

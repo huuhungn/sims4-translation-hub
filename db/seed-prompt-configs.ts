@@ -13,8 +13,6 @@ type SeedArgs = {
   modelName: string;
 };
 
-const DEFAULT_PROMPT_MODEL = 'gemma4:e4b';
-
 function readValue(args: string[], name: string): string | null {
   const index = args.indexOf(name);
   return index >= 0 ? args[index + 1] ?? null : null;
@@ -23,7 +21,7 @@ function readValue(args: string[], name: string): string | null {
 function parseArgs(argv = process.argv.slice(2)): SeedArgs {
   return {
     force: argv.includes('--force'),
-    modelName: (readValue(argv, '--model') ?? DEFAULT_PROMPT_MODEL).trim() || DEFAULT_PROMPT_MODEL,
+    modelName: (readValue(argv, '--model') ?? process.env.OLLAMA_CHAT_MODEL ?? '').trim(),
   };
 }
 
@@ -75,6 +73,9 @@ async function seedPromptConfig(args: SeedArgs) {
 async function main() {
   loadLocalEnvFile();
   const args = parseArgs();
+  if (!args.modelName) {
+    throw new Error('[db:seed-prompts] Pass --model <name> or set OLLAMA_CHAT_MODEL.');
+  }
   await seedPromptConfig(args);
 }
 

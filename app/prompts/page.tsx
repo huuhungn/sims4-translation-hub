@@ -586,16 +586,16 @@ export default function PromptsPage() {
     ollamaReachable: boolean;
     ollamaError: string | null;
   }>({
-    configuredChatModel: 'gemma4:e4b',
-    evaluationChatModel: 'gemma4:e4b',
-    translationDraftModel: 'gemma4:e4b',
+    configuredChatModel: '',
+    evaluationChatModel: '',
+    translationDraftModel: '',
     translationDraftProfile: 'auto',
     chatProviderOrder: ['ollama'],
     activeChatProvider: 'ollama',
-    runtimeChatModel: 'gemma4:e4b',
-    evaluationRuntimeModel: 'gemma4:e4b',
-    translationDraftRuntimeModel: 'gemma4:e4b',
-    ollamaChatModel: 'gemma4:e4b',
+    runtimeChatModel: '',
+    evaluationRuntimeModel: '',
+    translationDraftRuntimeModel: '',
+    ollamaChatModel: '',
     ollamaReachable: false,
     ollamaError: null,
   });
@@ -687,7 +687,7 @@ export default function PromptsPage() {
       .then(([promptData, modelData]: [{ success: boolean; data?: PromptTemplate[] }, OllamaModelsPayload]) => {
         const loadedPrompts: PromptTemplate[] = promptData.success ? (promptData.data ?? []) : [];
         const loadedModels: string[] = modelData.success ? (modelData.models ?? []) : [];
-        const configuredChatModel = modelData.configuredChatModel || 'gemma4:e4b';
+        const configuredChatModel = modelData.configuredChatModel || '';
         const evaluationChatModel = modelData.evaluationChatModel || configuredChatModel;
         const translationDraftModel = modelData.translationDraftModel || configuredChatModel;
         const runtimeChatModel = modelData.runtimeChatModel || configuredChatModel;
@@ -723,7 +723,7 @@ export default function PromptsPage() {
         ]);
         setPromptConfigLoaded(true);
 
-        const initialModel = configuredChatModel || loadedModels[0] || 'gemma4:e4b';
+        const initialModel = configuredChatModel || loadedModels[0] || '';
         setSelectedModel(initialModel);
         const existing = findPromptForModel(initialModel, loadedPrompts);
         if (existing) {
@@ -735,7 +735,7 @@ export default function PromptsPage() {
         }
       })
       .catch(() => {
-        setSelectedModel('gemma4:e4b');
+        setSelectedModel('');
         setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
         setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
         setPromptConfigLoaded(true);
@@ -2233,13 +2233,9 @@ export default function PromptsPage() {
               style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em', paddingRight: '2.5rem' }}
             >
               <option value="" disabled>Select a prompt model...</option>
-              {availableModels.length > 0 ? (
-                availableModels.map(model => (
-                  <option key={model} value={model}>{model}</option>
-                ))
-              ) : (
-                <option value={selectedModel || 'gemma4:e4b'}>{selectedModel || 'gemma4:e4b'}</option>
-              )}
+              {availableModels.map(model => (
+                <option key={model} value={model}>{model}</option>
+              ))}
             </select>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2 xl:max-w-[48%]">

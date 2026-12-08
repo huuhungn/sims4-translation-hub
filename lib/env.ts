@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { DEFAULT_OLLAMA_EMBED_MODEL } from './embedding-config';
 
 /**
  * Zod schema for all environment variables.
@@ -17,9 +16,10 @@ const envSchema = z.object({
   OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
   OLLAMA_FALLBACK_BASE_URLS: z.string().default('http://127.0.0.1:11434,http://localhost:11434,http://host.docker.internal:11434'),
   AI_CHAT_PROVIDER_ORDER: z.string().default('ollama'),
-  OLLAMA_CHAT_MODEL: z.string().default('gemma4:e4b-8k-gpu'),
-  EVALUATION_CHAT_MODEL: z.string().default('gemma4:e4b-8k-gpu'),
-  TRANSLATION_DRAFT_MODEL: z.string().default('gemma4:e4b-8k-gpu'),
+  // Local models are opt-in: an empty name turns the AI feature off and model calls fail with a clear error.
+  OLLAMA_CHAT_MODEL: z.string().default(''),
+  EVALUATION_CHAT_MODEL: z.string().default(''),
+  TRANSLATION_DRAFT_MODEL: z.string().default(''),
   TRANSLATION_DRAFT_PROFILE: z.enum(['auto', 'default', 'translategemma']).default('default'),
   OPENMODEL_API_KEY: z.string().default(''),
   OPENMODEL_BASE_URL: z.string().default('https://api.openmodel.ai/v1'),
@@ -35,8 +35,8 @@ const envSchema = z.object({
   NINEROUTER_CHAT_MAX_CONCURRENT: z.coerce.number().int().min(1).max(10).default(2),
   NINEROUTER_CHAT_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).max(120).default(30),
   NINEROUTER_CHAT_QUEUE_TIMEOUT_MS: z.coerce.number().int().min(1_000).default(600_000),
-  OLLAMA_RERANK_MODEL: z.string().default('qwen3-embedding:8b'),
-  OLLAMA_EMBED_MODEL: z.string().default(DEFAULT_OLLAMA_EMBED_MODEL),
+  OLLAMA_RERANK_MODEL: z.string().default(''),
+  OLLAMA_EMBED_MODEL: z.string().default(''),
   OLLAMA_EMBED_KEEP_ALIVE: z.string().default('30m'),
   OLLAMA_UNLOAD_EMBED_BEFORE_CHAT: z.enum(['0', '1']).default('1'),
   OLLAMA_MODEL_UNLOAD_TIMEOUT_MS: z.coerce.number().int().min(1_000).default(10_000),

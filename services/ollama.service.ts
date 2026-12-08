@@ -972,12 +972,19 @@ async function fetchOllamaTagsWithRetry(): Promise<{ models: Array<{ name: strin
   );
 }
 
+export const LOCAL_MODEL_NOT_CONFIGURED_MESSAGE =
+  'No local AI model is configured. Set OLLAMA_CHAT_MODEL / OLLAMA_EMBED_MODEL (and the related *_MODEL variables) to enable AI features.';
+
 /**
  * Validates if a required model exists in the configured Ollama instance.
  * Throws a descriptive error if the model is missing or if Ollama is unreachable.
  * @param modelName The name of the model to check (e.g., 'nous-hermes2:latest')
  */
 export async function verifyModelExists(modelName: string): Promise<void> {
+  if (!modelName?.trim()) {
+    throw new OllamaError(LOCAL_MODEL_NOT_CONFIGURED_MESSAGE);
+  }
+
   const cacheKey = getModelCheckCacheKey(modelName);
   const cached = modelCheckCache.get(cacheKey);
   const now = Date.now();
@@ -1564,6 +1571,9 @@ export async function rerankWithCrossEncoder(input: {
 
   if (input.passages.length === 0) {
     return { scores: [], latencyMs: Date.now() - startedAt };
+  }
+  if (!(input.model ?? env.OLLAMA_RERANK_MODEL)?.trim()) {
+    throw new OllamaError(LOCAL_MODEL_NOT_CONFIGURED_MESSAGE);
   }
 
   return await runWithOllamaRagSlot(

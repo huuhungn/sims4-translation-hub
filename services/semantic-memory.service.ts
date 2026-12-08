@@ -323,6 +323,11 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
       return { action: 'skipped' };
     }
 
+    // No local embedding model configured: keep the source snapshot update above, skip the vector.
+    if (!env.OLLAMA_EMBED_MODEL?.trim()) {
+      return { action: 'skipped' };
+    }
+
     const packContext = translation.dlcTag && translation.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(translation.dlcTag)}] ` : '';
 
     // Check for gender variants

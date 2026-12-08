@@ -172,7 +172,6 @@ const DEFAULT_TRANSLATE_CHUNK_SIZE = 5;
 const DEFAULT_EVALUATE_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
-const DEFAULT_OLLAMA_CHAT_MODEL = 'gemma4:e4b';
 const OLLAMA_MODEL_PREFLIGHT_TIMEOUT_MS = 5_000;
 const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused'];
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
@@ -260,10 +259,13 @@ function uniqueValues(values: Array<string | null | undefined>): string[] {
 }
 
 function getRequiredOllamaModels(rows: SelectedRow[], args: RunArgs): string[] {
-  const chatModel = process.env.OLLAMA_CHAT_MODEL?.trim() || DEFAULT_OLLAMA_CHAT_MODEL;
+  const chatModel = process.env.OLLAMA_CHAT_MODEL?.trim();
   const evaluationModel = process.env.EVALUATION_CHAT_MODEL?.trim() || chatModel;
   const draftModel = args.draftModelName?.trim() || process.env.TRANSLATION_DRAFT_MODEL?.trim() || chatModel;
   const needsTranslation = rows.some((row) => row.shouldTranslate);
+  if (!evaluationModel || (needsTranslation && !draftModel)) {
+    throw new Error('No local AI model is configured for this run. Set EVALUATION_CHAT_MODEL / TRANSLATION_DRAFT_MODEL or OLLAMA_CHAT_MODEL.');
+  }
   return uniqueValues([
     needsTranslation ? draftModel : null,
     evaluationModel,

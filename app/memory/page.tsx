@@ -8,7 +8,7 @@ import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
 import { AdminTableShell } from '@/components/admin/AdminTableShell';
 import { AdminToolbar } from '@/components/admin/AdminToolbar';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
-import { DEFAULT_OLLAMA_EMBED_MODEL, EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
+import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
 import { cn } from '@/lib/utils';
 
 type MemoryRow = {
@@ -336,7 +336,7 @@ export default function MemoryPage() {
             <Database className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
             <div>
               <div className="font-bold text-foreground">Dictionary vectors are elsewhere</div>
-              <p className="mt-1 leading-6">Dictionary source rows and qwen3 embedding coverage are managed in Prompt Settings, not on this page.</p>
+              <p className="mt-1 leading-6">Dictionary source rows and embedding coverage are managed in Prompt Settings, not on this page.</p>
             </div>
           </div>
           <div className="flex gap-3">
@@ -344,7 +344,7 @@ export default function MemoryPage() {
             <div>
               <div className="font-bold text-foreground">Active embedding config</div>
               <p className="mt-1 leading-6">
-                {DEFAULT_OLLAMA_EMBED_MODEL} with {EMBEDDING_VECTOR_DIMENSIONS.toLocaleString()} dimensions. Version and coverage diagnostics live in Prompt Settings.
+                The model set in OLLAMA_EMBED_MODEL, {EMBEDDING_VECTOR_DIMENSIONS.toLocaleString()} dimensions. Version and coverage diagnostics live in Prompt Settings.
               </p>
             </div>
           </div>

@@ -260,12 +260,12 @@ function uniqueValues(values: Array<string | null | undefined>): string[] {
 
 function getRequiredOllamaModels(rows: SelectedRow[], args: RunArgs): string[] {
   const chatModel = process.env.OLLAMA_CHAT_MODEL?.trim();
-  if (!chatModel) {
-    throw new Error('No local AI model is configured. Set OLLAMA_CHAT_MODEL before running this script.');
-  }
   const evaluationModel = process.env.EVALUATION_CHAT_MODEL?.trim() || chatModel;
   const draftModel = args.draftModelName?.trim() || process.env.TRANSLATION_DRAFT_MODEL?.trim() || chatModel;
   const needsTranslation = rows.some((row) => row.shouldTranslate);
+  if (!evaluationModel || (needsTranslation && !draftModel)) {
+    throw new Error('No local AI model is configured for this run. Set EVALUATION_CHAT_MODEL / TRANSLATION_DRAFT_MODEL or OLLAMA_CHAT_MODEL.');
+  }
   return uniqueValues([
     needsTranslation ? draftModel : null,
     evaluationModel,

@@ -451,7 +451,7 @@ assert.match(packageJsonSource, /ops:stale-score-reevaluation-run/);
 assert.match(packageJsonSource, /ops:full-game-readiness-report/);
 assert.match(packageJsonSource, /db:seed-prompts/);
 assert.match(packageJsonSource, /db:setup": "npm run db:init && npm run db:migrate && npm run db:seed-prompts"/);
-assert.match(seedPromptConfigsSource, /Pass --model <name> or set OLLAMA_CHAT_MODEL/);
+assert.match(seedPromptConfigsSource, /No local AI model configured; skipped/);
 assert.match(seedPromptConfigsSource, /DEFAULT_EVALUATION_PROMPT/);
 assert.match(seedPromptConfigsSource, /DEFAULT_FALLBACK_PROMPT/);
 assert.match(seedPromptConfigsSource, /already exists; keeping existing row/);

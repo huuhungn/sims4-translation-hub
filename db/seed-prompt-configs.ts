@@ -74,7 +74,9 @@ async function main() {
   loadLocalEnvFile();
   const args = parseArgs();
   if (!args.modelName) {
-    throw new Error('[db:seed-prompts] Pass --model <name> or set OLLAMA_CHAT_MODEL.');
+    // db:setup runs this in init-db; with no local model the app must still start.
+    console.log('[db:seed-prompts] No local AI model configured; skipped. Pass --model <name> or set OLLAMA_CHAT_MODEL.');
+    return;
   }
   await seedPromptConfig(args);
 }

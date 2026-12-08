@@ -1572,6 +1572,9 @@ export async function rerankWithCrossEncoder(input: {
   if (input.passages.length === 0) {
     return { scores: [], latencyMs: Date.now() - startedAt };
   }
+  if (!(input.model ?? env.OLLAMA_RERANK_MODEL)?.trim()) {
+    throw new OllamaError(LOCAL_MODEL_NOT_CONFIGURED_MESSAGE);
+  }
 
   return await runWithOllamaRagSlot(
     async () => {

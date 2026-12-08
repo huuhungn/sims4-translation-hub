@@ -18,11 +18,16 @@ async function main() {
     assert.equal(env[key], '', `${key} must default to empty`);
   }
 
+  const { OllamaError } = await import('../lib/errors');
   const ollama = await import('../services/ollama.service');
   const context = await import('../services/context.service');
-  const expected = { message: ollama.LOCAL_MODEL_NOT_CONFIGURED_MESSAGE };
+  const expected = (error: unknown) =>
+    error instanceof OllamaError && error.message === ollama.LOCAL_MODEL_NOT_CONFIGURED_MESSAGE;
 
   await assert.rejects(ollama.verifyModelExists(''), expected);
+  await assert.rejects(ollama.verifyModelExists('   '), expected);
+  await assert.rejects(ollama.getChatModel(), expected);
+  await assert.rejects(ollama.rerankWithCrossEncoder({ query: 'q', passages: ['p'] }), expected);
   await assert.rejects(ollama.invokeOllamaChatText({ prompt: 'hi' }), expected);
   await assert.rejects(ollama.getRerankModel(), expected);
   await assert.rejects(context.embedTextWithOllama('hi'), expected);

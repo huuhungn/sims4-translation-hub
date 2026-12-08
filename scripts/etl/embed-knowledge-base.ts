@@ -115,7 +115,7 @@ async function main() {
             .update(gameKnowledgeBase)
             .set({
               embedding,
-              embeddingModel: env.OLLAMA_EMBED_MODEL || 'qwen3-embedding:8b',
+              embeddingModel: env.OLLAMA_EMBED_MODEL,
               updatedAt: new Date(),
             })
             .where(eq(gameKnowledgeBase.id, row.id));

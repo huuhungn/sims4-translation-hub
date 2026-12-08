@@ -41,6 +41,7 @@ import {
   invokeOpenModelChatText,
   runWithNineRouterChatSlot,
   runWithOpenModelChatSlot,
+  LOCAL_MODEL_NOT_CONFIGURED_MESSAGE,
 } from './ollama.service';
 import { embedTextWithOllama } from './context.service';
 import { getActivePrompts } from './prompt.service';
@@ -604,7 +605,7 @@ async function getRagQualityHealth(): Promise<RagHealthReport['ragQuality']> {
   return {
     retrievalVersion: RAG_RETRIEVAL_VERSION,
     rerank: {
-      enabled: true,
+      enabled: Boolean(env.OLLAMA_RERANK_MODEL?.trim()),
       strategy: 'hybrid_fusion_with_local_llm_fallback',
       timeoutMs: RAG_RERANK_TIMEOUT_MS,
       modelName: env.OLLAMA_RERANK_MODEL,
@@ -1752,6 +1753,21 @@ async function checkOllamaEmbeddingModelOnce(
   let modelExists = false;
   let embeddingSmokeTest = false;
   let observedEmbeddingDimensions: number | null = null;
+
+  if (!env.OLLAMA_EMBED_MODEL?.trim()) {
+    return {
+      ok: false,
+      baseUrl: env.OLLAMA_BASE_URL,
+      embeddingModel: '',
+      expectedEmbeddingDimensions: EMBEDDING_VECTOR_DIMENSIONS,
+      observedEmbeddingDimensions: null,
+      modelExists: false,
+      embeddingSmokeTest: false,
+      latencyMs: 0,
+      error: LOCAL_MODEL_NOT_CONFIGURED_MESSAGE,
+      ragSlots: getOllamaRagSlotSnapshot(),
+    };
+  }
 
   const response = await createOllamaFetch(env.OLLAMA_HEALTH_TIMEOUT_MS)(`${env.OLLAMA_BASE_URL}/api/tags`);
   if (!response.ok) {

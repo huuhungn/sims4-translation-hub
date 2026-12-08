@@ -662,7 +662,7 @@ assert.match(fullGameReadinessReportSource, /Bulk quality run manual-review rows
 assert.match(fullGameReadinessReportSource, /Queues idle and no failed jobs/);
 assert.match(fullGameReadinessReportSource, /fanon_reference/);
 assert.match(fullGameReadinessReportSource, /readyForFullAutomation/);
-assert.match(translationDraftModelAbSource, /translategemma:12b/);
+assert.match(translationDraftModelAbSource, /Pass --models <a,b> or set OLLAMA_CHAT_MODEL/);
 assert.match(translationDraftModelAbSource, /\/api\/workspace\/batch-translate/);
 assert.match(translationDraftModelAbSource, /draftModelName: modelName/);
 assert.match(translationDraftModelAbSource, /\/api\/workspace\/evaluate/);

@@ -105,8 +105,10 @@ function uniqueValues(values: string[]): string[] {
 }
 
 function parseArgs(argv = process.argv.slice(2)): Args {
-  const defaultChatModel = process.env.OLLAMA_CHAT_MODEL?.trim() || 'gemma4:e4b';
-  const models = uniqueValues((readValue(argv, '--models') ?? `${defaultChatModel},translategemma:12b`).split(','));
+  const models = uniqueValues((readValue(argv, '--models') ?? process.env.OLLAMA_CHAT_MODEL ?? '').split(','));
+  if (models.length === 0) {
+    throw new Error('Pass --models <a,b> or set OLLAMA_CHAT_MODEL.');
+  }
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, ''),
     limit: Math.max(1, Math.min(200, readNumber(argv, '--limit') ?? DEFAULT_LIMIT)),

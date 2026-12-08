@@ -1859,6 +1859,9 @@ export async function resetDictionaryReferenceVectorIndex(input: {
     let runsDeleted = 0;
     let queueJobsRemoved = 0;
     const model = input.model?.trim() || env.OLLAMA_EMBED_MODEL;
+    if (!model && ['selected', 'pack', 'locale', 'model'].includes(input.scope)) {
+      throw new AppError('This reset scope needs an embedding model: pass model or set OLLAMA_EMBED_MODEL.', 400, 'RESET_MODEL_REQUIRED');
+    }
 
     if (input.scope === 'selected') {
       if (sourceIds.length === 0) {

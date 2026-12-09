@@ -26,6 +26,9 @@ jobs:
         run: npx eslint .
       - name: Tests that need no database or Ollama
         # test:rag-quality reads Postgres, so it only runs locally with the stack up.
+        # db/index.ts needs DATABASE_URL at import time; nothing listens there, the tests never connect.
+        env:
+          DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
         run: |
           for t in $(node -p "Object.keys(require('./package.json').scripts).filter(s => s.startsWith('test:') && s !== 'test:rag-quality').join(' ')"); do
             echo "::group::$t"

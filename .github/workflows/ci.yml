@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Lint

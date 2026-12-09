@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx eslint .
+      - name: Tests that need no database or Ollama
+        # test:rag-quality reads Postgres, so it only runs locally with the stack up.
+        run: |
+          for t in $(node -p "Object.keys(require('./package.json').scripts).filter(s => s.startsWith('test:') && s !== 'test:rag-quality').join(' ')"); do
+            echo "::group::$t"
+            npm run -s "$t"
+            echo "::endgroup::"
+          done

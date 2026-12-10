@@ -1135,9 +1135,21 @@ async function loadStblExportRows(fileId: string) {
     .select({
       instanceId: translations.instanceId,
       vietnameseText: translations.vietnameseText,
-      englishText: translations.englishText,
+      // Preflight compares with the current source: english_text keeps the text from the last edit, so it goes stale
+      // when the source changes (a source that gained a <font> tag would flag the matching translation).
+      sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${projectSourceStrings.text}, ${translations.englishText})`,
     })
     .from(translations)
+    .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
+    .leftJoin(
+      projectSourceStrings,
+      and(
+        eq(projectSourceStrings.fileId, translations.fileId),
+        eq(projectSourceStrings.instanceId, translations.instanceId),
+        eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
+        eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
+      )
+    )
     .where(
       and(
         eq(translations.fileId, fileId),
@@ -1178,7 +1190,7 @@ async function buildStblExport(fileId: string) {
   const preflight = preflightStblEntries(
     rows.map((row) => ({
       instanceId: row.instanceId,
-      sourceText: row.englishText,
+      sourceText: row.sourceText,
       targetText: row.vietnameseText,
     }))
   );

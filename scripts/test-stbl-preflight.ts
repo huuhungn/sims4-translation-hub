@@ -81,4 +81,25 @@ assert.equal(capped.warningCount, 250);
 assert.equal(capped.errorCount, 1);
 assert.equal(capped.issues[0].code, 'invalid_key');
 
+// Export preflight passes the current source text (services/workspace.service.ts, loadStblExportRows), not the
+// stale english_text. Real case: the base-game source 0x05C96583 gained a <font> tag and the translation follows it.
+const fontTarget = "<font color='#EC262E'>Mở khóa bằng cách mua vật phẩm tại cửa hàng đồ cũ ThrifTea.</font>";
+const fontSource = "<font color='#EC262E'>Unlock by purchasing the item at ThrifTea's thrift store.</font>";
+assert.deepEqual(codes([{ instanceId: '0x05C96583', sourceText: fontSource, targetText: fontTarget }]), []);
+// The stale pre-tag English is what raised the 41 false warnings.
+assert.deepEqual(
+  codes([{ instanceId: '0x05C96583', sourceText: "Unlock by purchasing the item at ThrifTea's thrift store.", targetText: fontTarget }]),
+  ['protected_syntax_mismatch:warning']
+);
+// A real mismatch against the current source is still reported: the translation dropped the closing tag.
+assert.deepEqual(
+  codes([{ instanceId: '0x05C96583', sourceText: fontSource, targetText: "<font color='#EC262E'>Mở khóa bằng cách mua vật phẩm." }]),
+  ['protected_syntax_mismatch:warning']
+);
+// And a dropped token.
+assert.deepEqual(
+  codes([{ instanceId: '0x00000002', sourceText: '{0.SimFirstName} is hungry.', targetText: 'Đói bụng.' }]),
+  ['protected_syntax_mismatch:warning']
+);
+
 console.log('stbl-preflight tests passed');

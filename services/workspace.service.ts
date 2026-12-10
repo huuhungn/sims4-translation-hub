@@ -27,7 +27,7 @@ import {
   type SemanticScheduleResult,
 } from '@/services/semantic-memory.service';
 import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/translation-suggestions.service';
-import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
+import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
@@ -1137,19 +1137,9 @@ async function loadStblExportRows(fileId: string) {
       vietnameseText: translations.vietnameseText,
       // Preflight compares with the current source: english_text keeps the text from the last edit, so it goes stale
       // when the source changes (a source that gained a <font> tag would flag the matching translation).
-      sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${projectSourceStrings.text}, ${translations.englishText})`,
+      sourceText: currentSourceTextAtReviewSql(),
     })
     .from(translations)
-    .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
-    .leftJoin(
-      projectSourceStrings,
-      and(
-        eq(projectSourceStrings.fileId, translations.fileId),
-        eq(projectSourceStrings.instanceId, translations.instanceId),
-        eq(projectSourceStrings.sourceScopeKind, translations.sourceScopeKind),
-        eq(projectSourceStrings.sourceScopeKey, translations.sourceScopeKey)
-      )
-    )
     .where(
       and(
         eq(translations.fileId, fileId),
@@ -1190,7 +1180,7 @@ async function buildStblExport(fileId: string) {
   const preflight = preflightStblEntries(
     rows.map((row) => ({
       instanceId: row.instanceId,
-      sourceText: row.sourceText,
+      sourceText: row.sourceText ?? undefined,
       targetText: row.vietnameseText,
     }))
   );

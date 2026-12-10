@@ -27,7 +27,7 @@ import {
   type SemanticScheduleResult,
 } from '@/services/semantic-memory.service';
 import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/translation-suggestions.service';
-import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
+import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
@@ -1135,7 +1135,9 @@ async function loadStblExportRows(fileId: string) {
     .select({
       instanceId: translations.instanceId,
       vietnameseText: translations.vietnameseText,
-      englishText: translations.englishText,
+      // Preflight compares with the current source: english_text keeps the text from the last edit, so it goes stale
+      // when the source changes (a source that gained a <font> tag would flag the matching translation).
+      sourceText: currentSourceTextAtReviewSql(),
     })
     .from(translations)
     .where(
@@ -1178,7 +1180,7 @@ async function buildStblExport(fileId: string) {
   const preflight = preflightStblEntries(
     rows.map((row) => ({
       instanceId: row.instanceId,
-      sourceText: row.englishText,
+      sourceText: row.sourceText ?? undefined,
       targetText: row.vietnameseText,
     }))
   );

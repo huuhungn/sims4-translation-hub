@@ -20,8 +20,14 @@ function describeUse(use: GameStringUse): string {
   return `${use.field} of ${owner || 'tuning'} (${use.pack})`;
 }
 
+const SIM_PRONOUN_SLOT = /\{(\d+)\.SimPronoun\w*(?:\|\w+)?\}/g;
+
 /** Prompt lines saying where the game shows this string, and whether Sim gender may change its wording. */
-export function formatGameStringContext(context: GameStringContextInput | null, maxUses = 3): string[] {
+export function formatGameStringContext(
+  context: GameStringContextInput | null,
+  englishText = '',
+  maxUses = 3
+): string[] {
   if (!context) return [];
   const lines: string[] = [];
   const uses = [...new Set(context.contexts.map(describeUse))];
@@ -30,12 +36,14 @@ export function formatGameStringContext(context: GameStringContextInput | null, 
     lines.push(`gameUsage: ${uses.slice(0, maxUses).join('; ')}${more}`);
   }
   if (context.genderSlots.length > 0) {
-    const slots = context.genderSlots.map((slot) => `{M${slot}.…}{F${slot}.…}`).join(' ');
     const locales = [...new Set(context.genderLocales)].join(', ');
-    lines.push(
-      `genderHint: ${locales} split this string by the gender of Sim ${context.genderSlots.join(', ')}; ` +
-        `use ${slots} branches only where the Vietnamese wording differs by gender.`
-    );
+    // The syntax check only accepts a new {Mn.}{Fn.} pair in place of a {n.SimPronoun…} token of the same slot.
+    const pronounSlots = new Set([...englishText.matchAll(SIM_PRONOUN_SLOT)].map((m) => Number(m[1])));
+    const branchable = context.genderSlots.filter((slot) => pronounSlots.has(slot));
+    const advice = branchable.length > 0
+      ? `where the Vietnamese wording differs by gender, write ${branchable.map((slot) => `{M${slot}.…}{F${slot}.…}`).join(' ')} in place of that Sim's pronoun token.`
+      : 'pick Vietnamese wording that fits either gender; do not add new {M…}{F…} branches.';
+    lines.push(`genderHint: ${locales} split this string by the gender of Sim ${context.genderSlots.join(', ')}; ${advice}`);
   }
   return lines;
 }

@@ -26,6 +26,14 @@ assert.equal(
   lines[0],
   'gameUsage: buff_name of Buff Buff_Happy (EP01); Build/Buy object name; tooltip of Objective obj_1 (BG) (+1 more)'
 );
-assert.match(lines[1], /^genderHint: FRE_FR, POL_PL split this string by the gender of Sim 0; use \{M0\.…\}\{F0\.…\} branches/);
+assert.match(lines[1], /^genderHint: FRE_FR, POL_PL split this string by the gender of Sim 0; pick Vietnamese wording that fits either gender/);
+
+// With a pronoun token of that slot in the source, the hint offers the branch pair the syntax check accepts.
+const withPronoun = formatGameStringContext(
+  { contexts: [], genderSlots: [0, 1], genderLocales: ['FRE_FR'] },
+  '{0.SimFirstName} hugs {0.SimPronounObjective}'
+);
+assert.match(withPronoun[0], /write \{M0\.…\}\{F0\.…\} in place of that Sim's pronoun token\.$/);
+assert.ok(!withPronoun[0].includes('{M1.'));
 
 console.log('game-string-context tests passed');

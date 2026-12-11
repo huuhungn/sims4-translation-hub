@@ -62,7 +62,7 @@ async function main() {
            (SELECT count(DISTINCT t.instance_id)::int FROM translations t
               JOIN game_string_contexts g ON g.string_key = t.instance_id) AS matched_translations
     FROM game_string_contexts
-  `)).rows as Array<{ total: number; gendered: number; matched_translations: number }>;
+  `)) as unknown as Array<{ total: number; gendered: number; matched_translations: number }>;
   console.log(`[load-string-contexts] game ${gameVersion}: ${JSON.stringify(check)}`);
   process.exit(0);
 }

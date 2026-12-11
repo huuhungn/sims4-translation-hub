@@ -123,7 +123,7 @@ function formatSourceMeta(translation: AiContextTranslationInput, gameString: Ga
     translation.categoryTag
       ? `category: ${translation.categoryTag} (${expandCategoryContext(translation.categoryTag)})`
       : '',
-    ...formatGameStringContext(gameString),
+    ...formatGameStringContext(gameString, translation.englishText),
   ].filter(Boolean).join('\n'));
 }
 

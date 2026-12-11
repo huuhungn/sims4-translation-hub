@@ -33,6 +33,8 @@ import {
 } from '@/lib/rag-profile';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import { expandCategoryContext } from '@/lib/xml-context-extractor';
+import { formatGameStringContext, type GameStringContextInput } from '@/lib/game-string-context';
+import { getGameStringContext } from './game-string-context.service';
 import type { SemanticTranslationMatch } from '@/types';
 import type { SourceScopeKind } from '@/types';
 
@@ -109,7 +111,7 @@ function uniqueValues(values: string[]): string[] {
   return [...new Set(values.filter((value) => value.trim().length > 0))];
 }
 
-function formatSourceMeta(translation: AiContextTranslationInput): string {
+function formatSourceMeta(translation: AiContextTranslationInput, gameString: GameStringContextInput | null): string {
   const pack = translation.dlcTag || translation.sourceScopeKey || 'BASE_GAME';
   const packLabel = getPackDisplayName(pack) || pack;
   return noneIfEmpty([
@@ -121,6 +123,7 @@ function formatSourceMeta(translation: AiContextTranslationInput): string {
     translation.categoryTag
       ? `category: ${translation.categoryTag} (${expandCategoryContext(translation.categoryTag)})`
       : '',
+    ...formatGameStringContext(gameString, translation.englishText),
   ].filter(Boolean).join('\n'));
 }
 
@@ -377,7 +380,7 @@ export async function buildAiContextPack(
     forceSkipGameKnowledge ||
     !profileSettings.allowGameKnowledge ||
     (!translation.categoryTag && profileInfo.profile !== 'long_marketing_or_tagged');
-  const [retrievalResult, pronounResult, gameKnowledgeResult] =
+  const [retrievalResult, pronounResult, gameKnowledgeResult, gameStringContext] =
     await Promise.all([
       retrieveRagEvidence(translation, {
         action: options.action,
@@ -429,6 +432,10 @@ export async function buildAiContextPack(
               latencyMs: contextTimeoutMs,
             };
           }),
+      getGameStringContext(translation.instanceId).catch((error) => {
+        console.warn('[AIContextPack] Failed to load game string context.', error);
+        return null;
+      }),
     ]);
   const gameKnowledgeMatches = gameKnowledgeResult.matches;
   const gameKnowledgeContext = gameKnowledgeResult.context;
@@ -495,7 +502,7 @@ export async function buildAiContextPack(
     .join('\n\n') || 'None';
 
   return {
-    sourceMeta: formatSourceMeta(translation),
+    sourceMeta: formatSourceMeta(translation, gameStringContext),
     formatRules: formatRulesForSource(translation.englishText),
     glossaryText,
     approvedMemory,

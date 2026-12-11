@@ -32,6 +32,9 @@ export type { SimsPack, NewSimsPack, SimsPackType } from './simsPacks';
 export { translationContextRules } from './translationContextRules';
 export type { TranslationContextRule, NewTranslationContextRule } from './translationContextRules';
 
+export { gameStringContexts } from './gameStringContexts';
+export type { GameStringContext, NewGameStringContext, GameStringUse } from './gameStringContexts';
+
 export { semanticTranslationMemory } from './semanticTranslationMemory';
 export type {
   SemanticTranslationMemoryEntry,

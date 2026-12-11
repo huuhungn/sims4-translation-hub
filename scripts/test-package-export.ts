@@ -1,3 +1,4 @@
+import { deflateSync, inflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { buildStblInstance, fnv1a64, STBL_RESOURCE_GROUP, STBL_RESOURCE_TYPE, writeStblPackage } from '../lib/package-writer';
 import { writeStbl } from '../lib/stbl-writer';
@@ -26,9 +27,10 @@ const stbl = writeStbl([
 ]);
 const bytes = writeStblPackage([{ stbl, instance }]);
 const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-const indexOffset = 96 + stbl.length;
+const packed = deflateSync(stbl, { level: 9 });
+const indexOffset = 96 + packed.length;
 
-assert.equal(bytes.length, 96 + stbl.length + 4 + 32);
+assert.equal(bytes.length, 96 + packed.length + 4 + 32);
 assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'DBPF');
 assert.equal(view.getUint32(4, true), 2);
 assert.equal(view.getUint32(8, true), 1);
@@ -50,13 +52,13 @@ assert.equal(view.getUint32(entry + 8, true), Number(instance >> 32n), 'instance
 assert.equal(view.getUint32(entry + 8, true) >>> 24, 0x00, 'instance top byte is the English locale');
 assert.equal(view.getUint32(entry + 12, true), Number(instance & 0xffffffffn), 'instance low');
 assert.equal(view.getUint32(entry + 16, true), 96, 'resource offset');
-assert.equal(view.getUint32(entry + 20, true), (stbl.length | 0x80000000) >>> 0, 'file size with bit 31 set');
+assert.equal(view.getUint32(entry + 20, true), (packed.length | 0x80000000) >>> 0, 'stored size with bit 31 set');
 assert.equal(view.getUint32(entry + 24, true), stbl.length, 'mem size');
-assert.equal(view.getUint16(entry + 28, true), 0, 'compression type');
+assert.equal(view.getUint16(entry + 28, true), 0x5a42, 'zlib compression type');
 assert.equal(view.getUint16(entry + 30, true), 1, 'committed');
 
-// The embedded resource is the STBL output, byte for byte.
-assert.deepEqual(bytes.subarray(96, 96 + stbl.length), stbl);
+// The embedded resource inflates back to the STBL output, byte for byte.
+assert.deepEqual(new Uint8Array(inflateSync(bytes.subarray(96, indexOffset))), stbl);
 
 // Deterministic output.
 assert.deepEqual(writeStblPackage([{ stbl, instance }]), bytes);
@@ -69,7 +71,8 @@ const multi = writeStblPackage([
   { stbl: stbl2, instance: instance2 },
 ]);
 const multiView = new DataView(multi.buffer, multi.byteOffset, multi.byteLength);
-const multiIndex = 96 + stbl.length + stbl2.length;
+const packed2 = deflateSync(stbl2, { level: 9 });
+const multiIndex = 96 + packed.length + packed2.length;
 assert.equal(multi.length, multiIndex + 4 + 32 * 2);
 assert.equal(multiView.getUint32(36, true), 2, 'multi index entry count');
 assert.equal(multiView.getUint32(44, true), 4 + 64, 'multi index size');
@@ -78,10 +81,10 @@ const second = multiIndex + 4 + 32;
 assert.equal(multiView.getUint32(multiIndex + 4 + 16, true), 96, 'first resource offset');
 assert.equal(multiView.getUint32(second + 8, true), Number(instance2 >> 32n), 'second instance high');
 assert.equal(multiView.getUint32(second + 12, true), Number(instance2 & 0xffffffffn), 'second instance low');
-assert.equal(multiView.getUint32(second + 16, true), 96 + stbl.length, 'second resource offset');
+assert.equal(multiView.getUint32(second + 16, true), 96 + packed.length, 'second resource offset');
 assert.equal(multiView.getUint32(second + 24, true), stbl2.length, 'second mem size');
-assert.deepEqual(multi.subarray(96, 96 + stbl.length), stbl);
-assert.deepEqual(multi.subarray(96 + stbl.length, multiIndex), stbl2);
+assert.deepEqual(new Uint8Array(inflateSync(multi.subarray(96, 96 + packed.length))), stbl);
+assert.deepEqual(new Uint8Array(inflateSync(multi.subarray(96 + packed.length, multiIndex))), stbl2);
 
 assert.throws(() => writeStblPackage([]), /at least one/);
 assert.throws(() => writeStblPackage([{ stbl, instance }, { stbl: stbl2, instance }]), /Duplicate/);

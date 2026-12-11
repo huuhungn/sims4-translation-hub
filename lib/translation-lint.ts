@@ -16,7 +16,8 @@ export type TranslationLintCode =
   | 'number_mismatch'
   | 'repeated_word'
   | 'malformed_vi_syllable'
-  | 'tone_mark_placement';
+  | 'tone_mark_placement'
+  | 'english_branch';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -244,6 +245,19 @@ function vietnameseWords(text: string): string[] {
 }
 
 /** Words in the target that cannot be Vietnamese syllables; words also present in the source are skipped. */
+// Branch groups such as {M0.he}{F0.she} or {S0.is}{P0.are}: the game shows the words inside, so they need translating.
+const BRANCH_PATTERN = /\{([MFNSP])(\d+)\.([^{}]*)\}/g;
+const PLAIN_WORDS = /^[A-Za-z' -]*[A-Za-z][A-Za-z' -]*$/;
+
+/** Branches in the target that still hold the source's English words for the same letter and slot. */
+export function findEnglishBranches(source: string, target: string): string[] {
+  const key = (m: RegExpMatchArray) => `${m[1]}${m[2]}.${m[3].trim().toLowerCase()}`;
+  const english = new Set([...source.matchAll(BRANCH_PATTERN)].map(key));
+  return [...new Set([...target.matchAll(BRANCH_PATTERN)]
+    .filter((m) => PLAIN_WORDS.test(m[3].trim()) && english.has(key(m)))
+    .map((m) => m[0]))];
+}
+
 export function findMalformedVietnameseSyllables(target: string, source: string): string[] {
   const sourceWords = new Set(vietnameseWords(source).map((word) => word.toLocaleLowerCase('vi-VN')));
   const found = new Map<string, string>();
@@ -376,6 +390,11 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     const more = malformed.length > 5 ? ` and ${malformed.length - 5} more` : '';
     // Warning only: a typo fix needs a human, and the UI keys issues by code, so one issue lists every word.
     issues.push({ code: 'malformed_vi_syllable', message: `Possible misspelled Vietnamese syllables: ${shown}${more}.` });
+  }
+
+  const englishBranches = findEnglishBranches(source, target);
+  if (englishBranches.length > 0) {
+    issues.push({ code: 'english_branch', message: `Branch still in English: ${englishBranches.slice(0, 4).join(' ')}.` });
   }
 
   // Safety net: a style fix must never add, drop or reshape protected syntax.

@@ -253,6 +253,13 @@
       "when": 1779372000000,
       "tag": "0035_glossary_source_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1779458400000,
+      "tag": "0036_game_string_contexts",
+      "breakpoints": true
     }
   ]
 }

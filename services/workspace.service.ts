@@ -31,6 +31,7 @@ import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
+import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
@@ -1203,6 +1204,13 @@ function toStblEntries(rows: Array<{ instanceId: string; vietnameseText: string 
 
 const TEST_FILENAME_SUFFIX = '-TEST';
 
+/** "_20261212_g1.130.60.1030": export date (Vietnam time) and the game build the hub's string contexts came from. */
+async function exportFilenameStamp(): Promise<string> {
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()).replace(/-/g, '');
+  const version = await getLoadedGameVersion().catch(() => null);
+  return `_${date}${version ? `_g${version}` : ''}`;
+}
+
 export async function exportWorkspaceStbl(fileId: string, testMode = false): Promise<WorkspaceStblExportResult> {
   try {
     const { file, preflight, exportableRows } = await buildStblExport(fileId);
@@ -1244,7 +1252,7 @@ export async function exportWorkspacePackage(fileId: string, testMode = false): 
 
   return {
     ...exported,
-    filename: exported.filename.replace(/\.stbl$/, '.package'),
+    filename: exported.filename.replace(/(-TEST)?\.stbl$/, `${await exportFilenameStamp()}$1.package`),
     binary: writeStblPackage([
       { stbl: exported.binary, instance: buildPackageInstance(exported.projectId, exported.fileSlug) },
     ]),
@@ -1308,7 +1316,7 @@ export async function exportWorkspacePackageBundle(
     }
 
     return {
-      filename: `sims4_translation_hub_${exportable.length}_packs${testMode ? TEST_FILENAME_SUFFIX : ''}.package`,
+      filename: `sims4_translation_hub_${exportable.length}_packs${await exportFilenameStamp()}${testMode ? TEST_FILENAME_SUFFIX : ''}.package`,
       recordCount: exportable.reduce((sum, pack) => sum + pack.exportableRows.length, 0),
       packCount: exportable.length,
       skippedPacks: packs.filter((pack) => pack.exportableRows.length === 0).map((pack) => pack.file.slug),

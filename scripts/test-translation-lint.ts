@@ -23,6 +23,14 @@ assert.deepEqual(codes('', ''), []);
 assert.deepEqual(codes('Hello', ''), []);
 assert.deepEqual(codes('Walk slowly', 'Đi từ từ'), []);
 
+// English words left inside a branch group are flagged; translated, partly translated or name branches are not.
+assert.ok(codes('{M0.He}{F0.She} is happy', '{M0.He}{F0.She} đang vui').includes('english_branch'));
+assert.match(lintTranslation('{M0.his}{F0.her} bag', 'túi {M0.his}{F0.của cô ấy}').find((i) => i.code === 'english_branch')?.message ?? '', /\{M0\.his\}/);
+assert.ok(!codes('{M0.his}{F0.her} bag', 'túi {M0.his}{F0.của cô ấy}').includes('lookalike_characters'));
+assert.deepEqual(codes('{M0.He}{F0.She} is happy', '{M0.Cậu ấy}{F0.Cô ấy} đang vui'), []);
+assert.deepEqual(codes('{0.SimFirstName} is {S0.a cat}{P0.cats}', '{0.SimFirstName} là {S0.con mèo}{P0.những con mèo}'), []);
+assert.ok(!codes('{M0.he}{F0.she} left', '{F0.he} rời đi').includes('english_branch'));
+
 // NFC and lookalikes.
 const nfd = 'Xin chào'.normalize('NFD');
 assert.ok(codes('Hello', nfd).includes('not_nfc'));

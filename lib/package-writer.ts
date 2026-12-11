@@ -1,3 +1,5 @@
+import { deflateSync } from 'node:zlib';
+
 const DBPF_HEADER_SIZE = 96;
 const INDEX_ENTRY_SIZE = 32;
 const INDEX_FLAGS_SIZE = 4;
@@ -5,6 +7,8 @@ const INDEX_FLAGS_SIZE = 4;
 export const STBL_RESOURCE_TYPE = 0x220557da;
 export const STBL_RESOURCE_GROUP = 0x80000000;
 export const ENGLISH_LOCALE_CODE = 0x00;
+/** zlib, the compression the game's own packages use for most resources */
+export const ZLIB_COMPRESSION = 0x5a42;
 
 // BigInt() calls instead of literals: tsconfig targets ES2017, which rejects `123n`.
 const FNV64_OFFSET_BASIS = BigInt('0xcbf29ce484222325');
@@ -38,7 +42,7 @@ export interface StblPackageResource {
   instance: bigint;
 }
 
-/** Writes an uncompressed DBPF 2.1 package holding one STBL resource per entry, in the given order. */
+/** Writes a DBPF 2.1 package holding one zlib-compressed STBL resource per entry, in the given order. */
 export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>): Uint8Array {
   if (resources.length === 0) {
     throw new Error('A package needs at least one STBL resource.');
@@ -46,7 +50,8 @@ export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>):
 
   const seenInstances = new Set<bigint>();
   let dataSize = 0;
-  for (const { stbl, instance } of resources) {
+  const stored = resources.map(({ stbl }) => deflateSync(stbl, { level: 9 }));
+  for (const [i, { instance }] of resources.entries()) {
     if (instance < BigInt(0) || instance > UINT64_MASK) {
       throw new Error('Resource instance must fit in 64 bits.');
     }
@@ -54,7 +59,7 @@ export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>):
       throw new Error(`Duplicate STBL resource instance 0x${instance.toString(16)}.`);
     }
     seenInstances.add(instance);
-    dataSize += stbl.length;
+    dataSize += stored[i].length;
   }
 
   const indexOffset = DBPF_HEADER_SIZE + dataSize;
@@ -82,22 +87,23 @@ export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>):
   view.setUint32(indexOffset, 0, true); // flags
   let resourceOffset = DBPF_HEADER_SIZE;
   let entry = indexOffset + INDEX_FLAGS_SIZE;
-  for (const { stbl, instance } of resources) {
-    if (stbl.length >= 0x80000000) {
+  for (const [i, { stbl, instance }] of resources.entries()) {
+    const data = stored[i];
+    if (stbl.length >= 0x80000000 || data.length >= 0x80000000) {
       throw new Error('STBL resource is too large for a DBPF package.');
     }
 
-    output.set(stbl, resourceOffset);
+    output.set(data, resourceOffset);
     view.setUint32(entry, STBL_RESOURCE_TYPE, true);
     view.setUint32(entry + 4, STBL_RESOURCE_GROUP, true);
     view.setUint32(entry + 8, Number(instance >> SHIFT_32), true); // instance high
     view.setUint32(entry + 12, Number(instance & UINT32_MASK), true); // instance low
     view.setUint32(entry + 16, resourceOffset, true); // resource offset
-    view.setUint32(entry + 20, (stbl.length | 0x80000000) >>> 0, true); // file size, bit 31 set
-    view.setUint32(entry + 24, stbl.length, true); // mem size
-    view.setUint16(entry + 28, 0x0000, true); // compression type: uncompressed
+    view.setUint32(entry + 20, (data.length | 0x80000000) >>> 0, true); // stored size, bit 31 set
+    view.setUint32(entry + 24, stbl.length, true); // mem size (uncompressed)
+    view.setUint16(entry + 28, ZLIB_COMPRESSION, true); // compression type
     view.setUint16(entry + 30, 1, true); // committed
-    resourceOffset += stbl.length;
+    resourceOffset += data.length;
     entry += INDEX_ENTRY_SIZE;
   }
 

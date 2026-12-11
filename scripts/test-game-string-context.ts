@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { formatGameStringContext, normalizeGameStringKey } from '../lib/game-string-context';
+
+assert.equal(normalizeGameStringKey('0x9b467b30'), '0x9B467B30');
+assert.equal(normalizeGameStringKey('0XEB006'), '0x000EB006');
+assert.equal(normalizeGameStringKey('EB006'), '0x000EB006');
+assert.equal(normalizeGameStringKey('0x123456789'), null);
+assert.equal(normalizeGameStringKey('not hex'), null);
+
+assert.deepEqual(formatGameStringContext(null), []);
+assert.deepEqual(formatGameStringContext({ contexts: [], genderSlots: [], genderLocales: [] }), []);
+
+const buff = { pack: 'EP01', kind: 'tuning' as const, class: 'Buff', type: 'buff', name: 'Buff_Happy', field: 'buff_name' };
+const lines = formatGameStringContext({
+  contexts: [
+    buff,
+    { ...buff }, // duplicate uses collapse
+    { pack: 'BG', kind: 'catalog', class: 'CatalogObject', type: 'object', name: '', field: 'catalog_name' },
+    { pack: 'BG', kind: 'simdata', class: 'Objective', type: '', name: 'obj_1', field: 'tooltip' },
+    { pack: 'BG', kind: 'simdata', class: 'Objective', type: '', name: 'obj_2', field: 'tooltip' },
+  ],
+  genderSlots: [0],
+  genderLocales: ['FRE_FR', 'POL_PL', 'FRE_FR'],
+});
+assert.equal(
+  lines[0],
+  'gameUsage: buff_name of Buff Buff_Happy (EP01); Build/Buy object name; tooltip of Objective obj_1 (BG) (+1 more)'
+);
+assert.match(lines[1], /^genderHint: FRE_FR, POL_PL split this string by the gender of Sim 0; use \{M0\.…\}\{F0\.…\} branches/);
+
+console.log('game-string-context tests passed');

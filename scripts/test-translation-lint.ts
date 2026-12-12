@@ -33,6 +33,12 @@ assert.ok(!codes('Go to the park', 'Đi tới công viên to').includes('untrans
 assert.ok(!codes('{M0.his}{F0.her} and the bag', 'túi {M0.his}{F0.her}').includes('untranslated_english'));
 assert.ok(!codes('From the Blast from the Past Event', 'Từ Sự Kiện Blast from the Past').includes('untranslated_english'));
 assert.ok(!codes("Play Don't Wake The Llama", "Chơi Don't Wake The Llama").includes('untranslated_english'));
+assert.ok(codes('Talk About the Weather With Them', 'Talk About the Weather With Them').includes('untranslated_english'));
+assert.ok(codes('Don\u2019t forget the cake for your friend', 'Don\u2019t forget the cake for your friend').includes('untranslated_english'));
+assert.ok(codes('Take the\\nbag of the Sim home', 'Take the\\nbag of the Sim home').includes('untranslated_english'));
+assert.ok(codes('Tell \u201Cthe joke\u201D to your friend and the family', 'Kể \u201Cthe joke to your friend and the family\u201D').includes('untranslated_english'));
+assert.equal(lintTranslation('Find the cat and the dog', 'Tìm the cat and the dog').find((i) => i.code === 'untranslated_english')?.message,
+  'Looks untranslated: "the cat and the dog" is still English.');
 assert.ok(codes('Your Sim is tired of the noise. Find a quiet place.', 'Sim của bạn is tired of the noise. Tìm nơi yên tĩnh.').includes('untranslated_english'));
 
 // English words left inside a branch group are flagged; translated, partly translated or name branches are not.

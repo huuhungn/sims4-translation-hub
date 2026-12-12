@@ -646,6 +646,7 @@ export default function PromptsPage() {
     '{qualityHintsText}',
     '{candidateMemory}',
     '{pronounContext}',
+    '{gameKnowledgeContext}',
     '{context}',
     '{contextText}',
     '{format_instructions}',

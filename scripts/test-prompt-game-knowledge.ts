@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_FALLBACK_PROMPT, renderFallbackPromptTemplate } from '../lib/prompt-defaults';
+import type { GameKnowledgeMatch } from '../services/game-knowledge.service';
+
+process.env.SKIP_ENV_VALIDATION = '1';
 
 const knowledge = '1. [wiki:skill | BG] Writing (similarity: 0.71)\n   Writing is a skill...';
 const header = 'Game knowledge (wiki/tuning, background only):';
@@ -22,4 +26,35 @@ for (const empty of [undefined, 'None', 'None available']) {
   assert.ok(!rendered.includes(header), String(empty));
 }
 
-console.log('prompt game knowledge tests passed');
+// Templates using {contextText} already carry game knowledge: no second copy.
+const withContext = renderFallbackPromptTemplate('Context:\n{contextText}\n\nEnglish source:\n{englishText}', {
+  englishText: 'Hi', contextText: knowledge, gameKnowledgeContext: knowledge,
+});
+assert.equal(withContext.split('Writing is a skill').length - 1, 1);
+
+// Raw game text with $-patterns is inserted literally.
+const dollar = "Costs $' and $$ and $&";
+const fromDollar = renderFallbackPromptTemplate(custom, { englishText: 'Hi', gameKnowledgeContext: dollar });
+assert.ok(fromDollar.includes(dollar));
+assert.equal(fromDollar.split('English source:').length - 1, 1);
+
+// The cutoff uses the raw cosine distance, not the boosted one (imported after SKIP_ENV_VALIDATION is set).
+async function main() {
+  const { keepRelevantGameKnowledge } = await import('../services/game-knowledge.service');
+  const match = (distance: number, rawDistance?: number) => ({ distance, rawDistance, title: 't' }) as GameKnowledgeMatch;
+  assert.equal(keepRelevantGameKnowledge([match(0.1, 0.22)]).length, 1);
+  assert.equal(keepRelevantGameKnowledge([match(0.1, 0.2201)]).length, 0, 'boost must not let a weak match in');
+  assert.equal(keepRelevantGameKnowledge([match(0.3)]).length, 0, 'falls back to distance');
+
+  // Batch translation prompts (both templates) carry the retrieved game knowledge.
+  const batchSource = readFileSync('services/batch-translation.service.ts', 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(batchSource.includes('gameKnowledge:\n${item.gameKnowledgeContext}'));
+  assert.ok(batchSource.includes('${contextPack.gameKnowledgeContext}'));
+
+  console.log('prompt game knowledge tests passed');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

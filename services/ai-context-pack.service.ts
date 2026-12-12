@@ -17,6 +17,7 @@ import {
 import {
   searchGameKnowledge,
   formatGameKnowledgeForPrompt,
+  keepRelevantGameKnowledge,
   type GameKnowledgeMatch,
 } from './game-knowledge.service';
 import {
@@ -39,8 +40,6 @@ import type { SemanticTranslationMatch } from '@/types';
 import type { SourceScopeKind } from '@/types';
 
 const GAME_KNOWLEDGE_TIMEOUT_SKIP_TTL_MS = 60_000;
-// Measured 2026-12-12 on 30 random UI strings (qwen3-embedding:8b): matches below ~0.78 similarity were mostly off-topic.
-const GAME_KNOWLEDGE_MAX_DISTANCE = 0.22;
 let skipGameKnowledgeUntil = 0;
 
 export interface AiContextTranslationInput {
@@ -336,7 +335,7 @@ async function buildGameKnowledgeContext(
         translation.sourceScopeKey ?? '',
       ],
       limit: 3,
-    }).then((found) => found.filter((match) => match.distance <= GAME_KNOWLEDGE_MAX_DISTANCE));
+    }).then(keepRelevantGameKnowledge);
     return { matches, context: formatGameKnowledgeForPrompt(matches), warning: null, timedOutSource: null, latencyMs: Date.now() - startedAt };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -497,7 +496,7 @@ export async function buildAiContextPack(
     ? 'None'
     : formatCandidateMemory(translation, retrievalResult.selectedEvidence);
   const contextText = [approvedMemory, crossLocaleExactReferences, dictionaryContext, candidateMemory, gameKnowledgeContext]
-    .filter((value) => value !== 'None')
+    .filter((value) => !/^None( available)?$/.test(value.trim()))
     .join('\n\n') || 'None';
 
   return {

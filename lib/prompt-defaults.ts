@@ -1,4 +1,4 @@
-export const PROMPT_RECOMMENDED_VERSION = 'v4.2';
+export const PROMPT_RECOMMENDED_VERSION = 'v4.3';
 
 export const DEFAULT_EVALUATION_PROMPT = `Evaluate Vietnamese candidates for The Sims 4 localization.
 
@@ -209,25 +209,27 @@ export function renderFallbackPromptTemplate(
           .filter((section) => !section.endsWith('\nNone'))
           .join('\n\n') || dictionaryContext;
   let rendered = template
-    .replaceAll('{englishText}', values.englishText)
-    .replaceAll('{contextText}', contextText)
-    .replaceAll('{context}', contextText)
-    .replaceAll('{sourceMeta}', values.sourceMeta ?? 'None')
-    .replaceAll('{formatRules}', values.formatRules ?? 'None')
-    .replaceAll('{approvedMemory}', values.approvedMemory ?? contextText)
-    .replaceAll('{crossLocaleExactReferences}', crossLocaleExactReferences)
-    .replaceAll('{dictionaryContext}', dictionaryContextForTemplate)
-    .replaceAll('{qualityHintsText}', values.qualityHintsText ?? 'None')
-    .replaceAll('{candidateMemory}', values.candidateMemory ?? 'None')
-    .replaceAll('{glossaryText}', values.glossaryText ?? 'None')
-    .replaceAll('{pronounContext}', values.pronounContext ?? 'None')
-    .replaceAll('{gameKnowledgeContext}', gameKnowledgeContext);
+    .replaceAll('{englishText}', () => values.englishText)
+    .replaceAll('{contextText}', () => contextText)
+    .replaceAll('{context}', () => contextText)
+    .replaceAll('{sourceMeta}', () => values.sourceMeta ?? 'None')
+    .replaceAll('{formatRules}', () => values.formatRules ?? 'None')
+    .replaceAll('{approvedMemory}', () => values.approvedMemory ?? contextText)
+    .replaceAll('{crossLocaleExactReferences}', () => crossLocaleExactReferences)
+    .replaceAll('{dictionaryContext}', () => dictionaryContextForTemplate)
+    .replaceAll('{qualityHintsText}', () => values.qualityHintsText ?? 'None')
+    .replaceAll('{candidateMemory}', () => values.candidateMemory ?? 'None')
+    .replaceAll('{glossaryText}', () => values.glossaryText ?? 'None')
+    .replaceAll('{pronounContext}', () => values.pronounContext ?? 'None')
+    .replaceAll('{gameKnowledgeContext}', () => gameKnowledgeContext);
 
   // Saved custom prompts predate this section; add it so retrieved game knowledge still reaches the model.
-  if (!template.includes('{gameKnowledgeContext}') && !/^None( available)?$/.test(gameKnowledgeContext.trim())) {
+  // {contextText} already carries game knowledge, so only templates without it get the extra section.
+  const templateHasGameKnowledge = ['{gameKnowledgeContext}', '{contextText}', '{context}'].some((key) => template.includes(key));
+  if (!templateHasGameKnowledge && !/^None( available)?$/.test(gameKnowledgeContext.trim())) {
     const section = `Game knowledge (wiki/tuning, background only):\n${gameKnowledgeContext}`;
     rendered = rendered.includes('\n\nEnglish source:')
-      ? rendered.replace('\n\nEnglish source:', `\n\n${section}\n\nEnglish source:`)
+      ? rendered.replace('\n\nEnglish source:', () => `\n\n${section}\n\nEnglish source:`)
       : `${rendered}\n\n${section}`;
   }
 

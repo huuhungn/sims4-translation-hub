@@ -219,6 +219,9 @@ ${contextPack.candidateMemory}
 Pronoun guidance:
 ${contextPack.pronounContext}
 
+Game knowledge (wiki/tuning, background only):
+${contextPack.gameKnowledgeContext}
+
 Please translate the following English text into Vietnamese:
 
 

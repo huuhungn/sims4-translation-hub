@@ -39,6 +39,8 @@ import type { SemanticTranslationMatch } from '@/types';
 import type { SourceScopeKind } from '@/types';
 
 const GAME_KNOWLEDGE_TIMEOUT_SKIP_TTL_MS = 60_000;
+// Measured 2026-12-12 on 30 random UI strings (qwen3-embedding:8b): matches below ~0.78 similarity were mostly off-topic.
+const GAME_KNOWLEDGE_MAX_DISTANCE = 0.22;
 let skipGameKnowledgeUntil = 0;
 
 export interface AiContextTranslationInput {
@@ -334,7 +336,7 @@ async function buildGameKnowledgeContext(
         translation.sourceScopeKey ?? '',
       ],
       limit: 3,
-    });
+    }).then((found) => found.filter((match) => match.distance <= GAME_KNOWLEDGE_MAX_DISTANCE));
     return { matches, context: formatGameKnowledgeForPrompt(matches), warning: null, timedOutSource: null, latencyMs: Date.now() - startedAt };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -376,10 +378,7 @@ export async function buildAiContextPack(
   const profileSettings = getRagContextProfileSettings(profileInfo);
   const forceSkipGameKnowledge = options.forceSkipGameKnowledge === true;
   const forceSkipPronounAdvisory = options.forceSkipPronounAdvisory === true;
-  const skipGameKnowledge =
-    forceSkipGameKnowledge ||
-    !profileSettings.allowGameKnowledge ||
-    (!translation.categoryTag && profileInfo.profile !== 'long_marketing_or_tagged');
+  const skipGameKnowledge = forceSkipGameKnowledge || !profileSettings.allowGameKnowledge;
   const [retrievalResult, pronounResult, gameKnowledgeResult, gameStringContext] =
     await Promise.all([
       retrieveRagEvidence(translation, {

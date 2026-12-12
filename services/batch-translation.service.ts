@@ -327,6 +327,7 @@ export async function generateBatchTranslations(
         qualityHintsText: contextPack.qualityHintsText,
         candidateMemory: contextPack.candidateMemory,
         pronounContext: contextPack.pronounContext,
+        gameKnowledgeContext: contextPack.gameKnowledgeContext,
         glossaryMatches: contextPack.glossaryMatches,
       };
     }
@@ -347,6 +348,7 @@ Rules:
 - Use approved memory and glossary entries only when they are clearly relevant and improve consistency.
 - Treat same-instance cross-locale references and dictionary references as context clues only; they are not approved Vietnamese memory.
 - Cross-locale references can help tone, Simlish, and meaning, but they must not be copied or used as approval evidence by themselves.
+- Game knowledge (wiki/tuning) only explains what a term means in the game; never copy its English wording.
 - If Context Matches look unrelated, weak, or noisy, ignore them and translate naturally.
 - Return one result per input item and preserve the same order.
 
@@ -380,6 +382,8 @@ ${item.qualityHintsText}
 candidateMemory:
 ${item.candidateMemory}
 pronounGuidance: ${item.pronounContext}
+gameKnowledge:
+${item.gameKnowledgeContext}
 `.trim()
     )
     .join('\n\n');

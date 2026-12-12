@@ -133,11 +133,11 @@ export function getRagContextProfileSettings(
   return {
     dictionaryLimit: 8,
     selectedEvidenceLimit: 10,
-    allowGameKnowledge: false,
+    allowGameKnowledge: true,
     allowRerank: true,
     routingReasons: [
       'normal UI source: use hybrid reference retrieval with moderate evidence budget',
-      'normal UI source: skip game knowledge unless a stronger category/profile signal is present',
+      'normal UI source: add game knowledge that passes the similarity cutoff',
     ],
   };
 }

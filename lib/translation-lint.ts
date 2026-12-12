@@ -333,8 +333,8 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   }
 
   // U+FFFD is what a wrong-codepage round trip leaves for Vietnamese letters ("Kh\uFFFDng B? S\uFFFDt"); the game shows a box.
-  if (target.includes('\uFFFD') && !source.includes('\uFFFD')) {
-    issues.push({ code: 'encoding_damage', message: 'Contains the replacement character \uFFFD: the text was damaged by an encoding conversion; retype it.' });
+  if (target.split('\uFFFD').length > source.split('\uFFFD').length) {
+    issues.push({ code: 'encoding_damage', message: 'Contains the replacement character \uFFFD: the text was damaged by an encoding conversion; re-enter the Vietnamese text.' });
   }
 
   if (testOutsideProtected(target, INVISIBLE_PATTERN) && !testOutsideProtected(source, INVISIBLE_PATTERN)) {

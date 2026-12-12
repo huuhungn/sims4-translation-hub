@@ -2184,6 +2184,7 @@ async function main() {
   assert.ok(blockedWarnings.includes('Locked glossary term missing: Trait -> Đặc Điểm'));
   const lintOnlyAudit = buildTranslationReviewAudit({ sourceText: 'Hello', targetText: 'Xin chào  bạn' });
   assert.equal(lintOnlyAudit.reviewBlockers.length, 0);
+  assert.deepEqual(buildTranslationReviewAudit({ sourceText: 'Leave No Stone Unturned', targetText: 'Kh\uFFFDng B? S\uFFFDt' }).reviewBlockers, ['encoding_damage']);
   assert.deepEqual(getApprovalWarnings(lintOnlyAudit), lintOnlyAudit.lint.map((issue) => issue.message));
   assert.ok(getApprovalWarnings(lintOnlyAudit).length > 0);
 

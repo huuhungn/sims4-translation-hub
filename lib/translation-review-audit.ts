@@ -135,15 +135,18 @@ export function buildTranslationReviewAudit(input: {
 }): TranslationReviewAudit {
   const protectedSyntax = buildProtectedSyntaxAudit(input.sourceText, input.targetText);
   const glossaryAudit = buildGlossaryAudit(input.sourceText, input.targetText, input.glossaryEntries ?? []);
+  const lint = lintTranslation(input.sourceText, input.targetText);
   const reviewBlockers = [
     ...(protectedSyntax.status === 'mismatch' ? ['format_mismatch'] : []),
     ...glossaryAudit.lockedMissing.map((entry) => `locked_glossary_missing:${entry.englishTerm}`),
+    // Lost letters cannot be approved past: the game draws U+FFFD as a box.
+    ...(lint.some((issue) => issue.code === 'encoding_damage') ? ['encoding_damage'] : []),
   ];
 
   return {
     protectedSyntax,
     glossaryAudit,
     reviewBlockers,
-    lint: lintTranslation(input.sourceText, input.targetText),
+    lint,
   };
 }

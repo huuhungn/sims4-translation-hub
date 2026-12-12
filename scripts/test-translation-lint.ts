@@ -27,6 +27,8 @@ assert.deepEqual(codes('Walk slowly', 'Đi từ từ'), []);
 assert.ok(codes('Take care of your plants', 'Take care of your plants').includes('untranslated_english'));
 assert.ok(codes('Leave No Stone Unturned', 'Kh\uFFFDng B? S\uFFFDt Manh M?i N\uFFFDo').includes('encoding_damage'));
 assert.ok(!codes('Leave No Stone Unturned', 'Không Bỏ Sót Manh Mối Nào').includes('encoding_damage'));
+assert.ok(!codes('Bad \uFFFD byte', 'Byte \uFFFD hỏng').includes('encoding_damage'));
+assert.ok(codes('Bad \uFFFD byte', 'Byte \uFFFD h\uFFFDng').includes('encoding_damage'));
 assert.ok(codes('Ask {0.SimFirstName} about the party', 'Hỏi {0.SimFirstName} about the party').includes('untranslated_english'));
 assert.ok(!codes('The Sims™ 4 Get Together', 'The Sims™ 4 Get Together').includes('untranslated_english'));
 assert.ok(!codes('For Rent', 'For Rent').includes('untranslated_english'));

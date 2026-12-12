@@ -1898,6 +1898,8 @@ async function main() {
   assert.match(evaluationServiceSource, /format: 'json'/);
   assert.match(evaluationServiceSource, /const thinkingEnabled = evaluationMode === 'deep'/);
   assert.match(evaluationServiceSource, /think: thinkingEnabled/);
+  assert.match(evaluationServiceSource, /numPredict: numPredictWithThinking\(WORKSPACE_BATCH_EVAL_NUM_PREDICT, thinkingEnabled\)/);
+  assert.match(evaluationServiceSource, /numPredict: numPredictWithThinking\(WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT, thinkingEnabled\)/);
   assert.match(evaluationServiceSource, /deepEvaluateReason/);
   assert.match(envSource, /EVALUATION_QUALITY_CONCURRENCY/);
   assert.match(envSource, /EVALUATION_DEEP_CONCURRENCY/);

@@ -25,6 +25,8 @@ assert.deepEqual(codes('Walk slowly', 'Đi từ từ'), []);
 
 // A phrase left in English is flagged; pack/brand names, single glue words and translated text are not.
 assert.ok(codes('Take care of your plants', 'Take care of your plants').includes('untranslated_english'));
+assert.ok(codes('Leave No Stone Unturned', 'Kh\uFFFDng B? S\uFFFDt Manh M?i N\uFFFDo').includes('encoding_damage'));
+assert.ok(!codes('Leave No Stone Unturned', 'Không Bỏ Sót Manh Mối Nào').includes('encoding_damage'));
 assert.ok(codes('Ask {0.SimFirstName} about the party', 'Hỏi {0.SimFirstName} about the party').includes('untranslated_english'));
 assert.ok(!codes('The Sims™ 4 Get Together', 'The Sims™ 4 Get Together').includes('untranslated_english'));
 assert.ok(!codes('For Rent', 'For Rent').includes('untranslated_english'));

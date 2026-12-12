@@ -19,6 +19,7 @@
     "test:dictionary-import-hardening": "tsx scripts/test-dictionary-import-hardening.ts",
     "test:knowledge-sync-progress": "tsx scripts/test-knowledge-sync-progress.ts",
     "test:wiki-audit": "tsx scripts/test-wiki-audit.ts",
+    "test:refresh-tuning-knowledge": "tsx scripts/test-refresh-tuning-knowledge.ts",
     "test:pack-sync-safety": "tsx scripts/test-pack-sync-safety.ts",
     "test:workspace-source-changed-filter": "tsx scripts/test-workspace-source-changed-filter.ts",
     "test:workspace-shortcuts": "tsx scripts/test-workspace-shortcuts.ts",

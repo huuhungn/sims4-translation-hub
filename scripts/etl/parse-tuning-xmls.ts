@@ -26,7 +26,7 @@ import { buildStblIndex, normalizeHexId } from './build-stbl-index';
 
 // --- Types ---
 
-interface TuningRecord {
+export interface TuningRecord {
   sourceKey: string;
   pack: string;
   tuningType: string;
@@ -65,7 +65,7 @@ const BARE_HEX_REGEX =
   /<T[^>]*n="(display_name|buff_name|buff_description|trait_name|trait_description|career_name|career_description|interaction_name|tooltip|display_name_gender_neutral|display_text|object_name|recipe_name|recipe_description|aspiration_name|aspiration_description)"[^>]*>0x([0-9A-Fa-f]{4,16})<\/T>/g;
 
 /** Tuning name prefix → human-readable category */
-const TUNING_TYPE_DISPLAY: Record<string, string> = {
+export const TUNING_TYPE_DISPLAY: Record<string, string> = {
   buff: 'Buff/Moodlet',
   trait: 'Trait',
   interaction: 'Interaction',
@@ -197,7 +197,7 @@ function parseTuningFile(
   };
 }
 
-function formatRole(raw: string): string {
+export function formatRole(raw: string): string {
   return raw
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
@@ -208,7 +208,7 @@ function formatRole(raw: string): string {
     .replace(/^Trait Description$/, 'Description');
 }
 
-function formatTitle(
+export function formatTitle(
   tuningName: string,
   tuningType: string,
   typeLabel: string
@@ -260,7 +260,7 @@ function shouldMarkMissingTuningRows(options: ParseOptions): boolean {
   return !options.dryRun && options.limit === 0 && !options.packFilter;
 }
 
-async function ensureTuningImportRun(
+export async function ensureTuningImportRun(
   importRunId: string,
   expectedCount: number,
   markMissing: boolean,
@@ -289,7 +289,7 @@ async function ensureTuningImportRun(
   });
 }
 
-async function finalizeTuningImportRun(
+export async function finalizeTuningImportRun(
   importRunId: string,
   upsertedCount: number,
   markMissing: boolean
@@ -340,7 +340,7 @@ async function finalizeTuningImportRun(
   return missingRows.length;
 }
 
-async function upsertBatch(records: TuningRecord[], importRunId: string): Promise<number> {
+export async function upsertBatch(records: TuningRecord[], importRunId: string): Promise<number> {
   // Dynamic import to avoid requiring DB in dry-run mode
   const { db } = await import('../../db');
   const { gameKnowledgeBase } = await import('../../db/schema');
@@ -533,7 +533,9 @@ async function main() {
   console.log(`  Duration: ${elapsed}s`);
 }
 
-main().catch((err) => {
-  console.error('Fatal error:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('Fatal error:', err);
+    process.exit(1);
+  });
+}

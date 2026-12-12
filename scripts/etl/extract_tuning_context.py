@@ -10,7 +10,7 @@ Writes one JSON line per string key:
 gender_slots appear only when English has no {M0./F0.} branch for that slot but another locale does.
 
 The game folder is read-only input (the installed game works; nothing is written there). Usage:
-  python -I scripts/etl/extract_tuning_context.py <game copy root> <out.jsonl> [--max-per-key 6]
+  python -I scripts/etl/extract_tuning_context.py <game folder> <out.jsonl> [--max-per-key 6]
 """
 import argparse
 import array
@@ -254,6 +254,7 @@ def locale_slots(root, locale):
 
 def catalog_text_keys(data, keys):
     """String keys from `keys` stored as 32-bit little-endian values anywhere in `data` (any byte alignment)."""
+    assert array.array('I').itemsize == 4 and sys.byteorder == 'little', 'catalog_text_keys reads native uint32'
     found = set()
     for shift in range(4):
         n = (len(data) - shift) // 4
@@ -337,6 +338,10 @@ def main():
     english = locale_slots(root, 'ENG_US')
     # Second pass: English keys no tuning, SimData or COBJ field names yet, looked up in catalog resources.
     missing = set(english) - set(ctx)
+    # Real text belongs to one kind of entry (many colour swatches may share it); a value found across many
+    # entry kinds is more likely a common 32-bit constant (1.0f, -1, flags). Game 1.130: no key spans > 2 kinds.
+    max_kinds = 3
+    hits = collections.defaultdict(set)
     for path in sorted([*root.rglob('Simulation*Build*.package'), *root.rglob('Client*Build*.package')]):
         rel = path.relative_to(root)
         if any(p.lower() in ('delta_le', '__installer') for p in rel.parts):
@@ -345,10 +350,21 @@ def main():
         with open(path, 'rb') as f:
             for typ, _inst, pos, size, comp in sorted(read_index(f), key=lambda r: r[2]):
                 label = CATALOG_TEXT_TYPES.get(typ)
-                data = read_resource(f, pos, size, comp) if label else None
-                for key in catalog_text_keys(data, missing) if data else ():
-                    stats['catalog_text_refs'] += 1
-                    add(key, {'pack': pack, 'kind': 'catalog', 'class': label, 'type': '%08X' % typ, 'name': '', 'field': 'catalog_text'})
+                if not label:
+                    continue
+                data = read_resource(f, pos, size, comp)
+                if data is None:
+                    stats['catalog_text_skipped_compression'] += 1
+                    continue
+                for key in catalog_text_keys(data, missing):
+                    hits[key].add((pack, label, typ, pos, str(rel)))
+    for key, entries in hits.items():
+        if len({e[2] for e in entries}) > max_kinds:
+            stats['catalog_text_dropped_common'] += 1
+            continue
+        for pack, label, typ, _pos, _rel in sorted(entries, key=lambda e: (e[4], e[3])):
+            stats['catalog_text_refs'] += 1
+            add(key, {'pack': pack, 'kind': 'catalog', 'class': label, 'type': '%08X' % typ, 'name': '', 'field': 'catalog_text'})
     hints = gender_slots(root, english)
     stats['gender_hint_keys'] = len(hints)
     kind_order = {'tuning': 0, 'simdata': 1, 'catalog': 2}  # most specific first

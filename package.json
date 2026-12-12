@@ -59,7 +59,8 @@
     "ops:evaluation-quality-review": "tsx scripts/ops/evaluation-quality-review.ts",
     "ops:glossary-impact-audit": "tsx scripts/ops/glossary-impact-audit.ts",
     "backfill:wiki-context": "tsx scripts/backfill-wiki-context-metadata.ts --dry-run",
-    "archive:wiki-runs": "tsx scripts/archive-superseded-wiki-runs.ts"
+    "archive:wiki-runs": "tsx scripts/archive-superseded-wiki-runs.ts",
+    "test:prompt-game-knowledge": "tsx scripts/test-prompt-game-knowledge.ts"
   },
   "dependencies": {
     "@langchain/community": "^1.1.27",

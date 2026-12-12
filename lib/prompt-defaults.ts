@@ -1,4 +1,4 @@
-export const PROMPT_RECOMMENDED_VERSION = 'v4.2';
+export const PROMPT_RECOMMENDED_VERSION = 'v4.3';
 
 export const DEFAULT_EVALUATION_PROMPT = `Evaluate Vietnamese candidates for The Sims 4 localization.
 
@@ -73,15 +73,16 @@ Priority order:
 3. Use approved Vietnamese memory when highly relevant; this is the trusted translation style anchor.
 4. Use same-instance cross-locale references as reference-only tone/meaning clues. Non-Vietnamese references can explain Simlish or intent, but never copy them.
 5. Use semantic dictionary references only as lower-trust context clues. They are references, not approval evidence.
-6. Keep Simlish, game-specific proper nouns, world names, neighborhood names, pack names, and character names unchanged unless glossary explicitly says otherwise.
-7. Do not preserve generic Title Case UI labels/actions/statuses as if they were names. Translate labels like Happy Memory, Sad Memory, Family, Friend, Listen to Blues, Broken Engagement, and relationship states into Vietnamese unless a locked glossary says to keep them.
-8. Prefer fluent Vietnamese UI tone over literal word-for-word translation.
-9. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.
-10. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.
-11. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.
-12. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.
-13. Do not add explanations, quotes, markdown, alternatives, or metadata.
-14. Never replace the Sims § symbol with ?, S, $, or another symbol.
+6. Use game knowledge (The Sims Wiki pages and game tuning text) only as background on what a term, object, interaction or skill means in the game. Never copy its English wording, and ignore it when it does not match the source.
+7. Keep Simlish, game-specific proper nouns, world names, neighborhood names, pack names, and character names unchanged unless glossary explicitly says otherwise.
+8. Do not preserve generic Title Case UI labels/actions/statuses as if they were names. Translate labels like Happy Memory, Sad Memory, Family, Friend, Listen to Blues, Broken Engagement, and relationship states into Vietnamese unless a locked glossary says to keep them.
+9. Prefer fluent Vietnamese UI tone over literal word-for-word translation.
+10. Write for players in Viet Nam: clear, friendly, compact, and natural in a game interface.
+11. Avoid stiff textbook Vietnamese, excessive Sino-Vietnamese phrasing, and word-for-word English structure.
+12. Preserve the source intent: instructional text should be helpful, flavor text can be playful, warnings should be direct.
+13. Treat unapproved candidate/upload memory as low-trust inspiration only. Do not copy it unless it is clearly correct and safe.
+14. Do not add explanations, quotes, markdown, alternatives, or metadata.
+15. Never replace the Sims § symbol with ?, S, $, or another symbol.
 
 Source metadata:
 {sourceMeta}
@@ -100,6 +101,9 @@ Same-instance cross-locale references:
 
 Semantic dictionary/reference context:
 {dictionaryContext}
+
+Game knowledge (wiki/tuning, background only):
+{gameKnowledgeContext}
 
 Quality hints:
 {qualityHintsText}
@@ -187,9 +191,11 @@ export function renderFallbackPromptTemplate(
     candidateMemory?: string;
     glossaryText?: string;
     pronounContext?: string;
+    gameKnowledgeContext?: string;
   }
 ): string {
   const contextText = values.contextText ?? 'None';
+  const gameKnowledgeContext = values.gameKnowledgeContext ?? 'None';
   const dictionaryContext = values.dictionaryContext ?? 'None';
   const crossLocaleExactReferences = values.crossLocaleExactReferences ?? 'None';
   const hasCrossLocalePlaceholder = template.includes('{crossLocaleExactReferences}');
@@ -203,18 +209,29 @@ export function renderFallbackPromptTemplate(
           .filter((section) => !section.endsWith('\nNone'))
           .join('\n\n') || dictionaryContext;
   let rendered = template
-    .replaceAll('{englishText}', values.englishText)
-    .replaceAll('{contextText}', contextText)
-    .replaceAll('{context}', contextText)
-    .replaceAll('{sourceMeta}', values.sourceMeta ?? 'None')
-    .replaceAll('{formatRules}', values.formatRules ?? 'None')
-    .replaceAll('{approvedMemory}', values.approvedMemory ?? contextText)
-    .replaceAll('{crossLocaleExactReferences}', crossLocaleExactReferences)
-    .replaceAll('{dictionaryContext}', dictionaryContextForTemplate)
-    .replaceAll('{qualityHintsText}', values.qualityHintsText ?? 'None')
-    .replaceAll('{candidateMemory}', values.candidateMemory ?? 'None')
-    .replaceAll('{glossaryText}', values.glossaryText ?? 'None')
-    .replaceAll('{pronounContext}', values.pronounContext ?? 'None');
+    .replaceAll('{englishText}', () => values.englishText)
+    .replaceAll('{contextText}', () => contextText)
+    .replaceAll('{context}', () => contextText)
+    .replaceAll('{sourceMeta}', () => values.sourceMeta ?? 'None')
+    .replaceAll('{formatRules}', () => values.formatRules ?? 'None')
+    .replaceAll('{approvedMemory}', () => values.approvedMemory ?? contextText)
+    .replaceAll('{crossLocaleExactReferences}', () => crossLocaleExactReferences)
+    .replaceAll('{dictionaryContext}', () => dictionaryContextForTemplate)
+    .replaceAll('{qualityHintsText}', () => values.qualityHintsText ?? 'None')
+    .replaceAll('{candidateMemory}', () => values.candidateMemory ?? 'None')
+    .replaceAll('{glossaryText}', () => values.glossaryText ?? 'None')
+    .replaceAll('{pronounContext}', () => values.pronounContext ?? 'None')
+    .replaceAll('{gameKnowledgeContext}', () => gameKnowledgeContext);
+
+  // Saved custom prompts predate this section; add it so retrieved game knowledge still reaches the model.
+  // {contextText} already carries game knowledge, so only templates without it get the extra section.
+  const templateHasGameKnowledge = ['{gameKnowledgeContext}', '{contextText}', '{context}'].some((key) => template.includes(key));
+  if (!templateHasGameKnowledge && !/^None( available)?$/.test(gameKnowledgeContext.trim())) {
+    const section = `Game knowledge (wiki/tuning, background only):\n${gameKnowledgeContext}`;
+    rendered = rendered.includes('\n\nEnglish source:')
+      ? rendered.replace('\n\nEnglish source:', () => `\n\n${section}\n\nEnglish source:`)
+      : `${rendered}\n\n${section}`;
+  }
 
   if (!template.includes('{englishText}')) {
     rendered = `${rendered}\nEnglish Source: ${values.englishText}`;

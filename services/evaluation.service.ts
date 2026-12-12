@@ -2445,6 +2445,7 @@ export async function evaluateTranslationCandidates(
     action: 'candidate_evaluation',
     persistTrace: true,
     includeSelfMemory: translation.status === 'approved',
+    forceSkipGameKnowledge: true,
   });
   const prompts = await getActivePrompts();
   const parser = StructuredOutputParser.fromZodSchema(candidateEvaluationSchema);
@@ -3255,6 +3256,7 @@ export async function evaluateSingleTranslationText(
   }, {
     action: 'single_evaluation',
     persistTrace: true,
+    forceSkipGameKnowledge: true,
   });
   const prompts = await getActivePrompts();
   const parser = StructuredOutputParser.fromZodSchema(singleCandidateEvaluationSchema);

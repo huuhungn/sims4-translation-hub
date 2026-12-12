@@ -30,6 +30,8 @@ export interface GameKnowledgeMatch {
   title: string;
   summary: string;
   distance: number;
+  /** Cosine distance before pack/category/source boosts. */
+  rawDistance?: number;
 }
 
 export interface GameKnowledgeSearchOptions {
@@ -164,6 +166,7 @@ export async function searchGameKnowledge(
         title: gameKnowledgeBase.title,
         summary: gameKnowledgeBase.summary,
         distance: finalDistance,
+        rawDistance: baseDistance,
       })
       .from(gameKnowledgeBase)
       .where(and(...whereConditions))
@@ -176,6 +179,7 @@ export async function searchGameKnowledge(
       contextKind: row.contextKind as ContextKind | null,
       contextTags: row.contextTags ?? null,
       distance: row.distance ?? 1,
+      rawDistance: row.rawDistance ?? 1,
     }));
   } catch (error) {
     throw new DatabaseError('Failed to search game knowledge base', error);
@@ -185,6 +189,18 @@ export async function searchGameKnowledge(
 /**
  * Formats game knowledge matches for prompt injection.
  */
+// Measured 2026-12-12 on 90 random normal UI strings (qwen3-embedding:8b, raw cosine before boosts):
+// top matches at raw similarity >= 0.80 were on topic, 0.75-0.78 mixed, below 0.75 mostly off topic.
+export const GAME_KNOWLEDGE_MAX_RAW_DISTANCE = 0.22;
+
+/** Drops matches whose raw (unboosted) cosine distance is above the cutoff, so pack boosts cannot let weak matches in. */
+export function keepRelevantGameKnowledge(
+  matches: GameKnowledgeMatch[],
+  maxRawDistance = GAME_KNOWLEDGE_MAX_RAW_DISTANCE
+): GameKnowledgeMatch[] {
+  return matches.filter((match) => (match.rawDistance ?? match.distance) <= maxRawDistance);
+}
+
 export function formatGameKnowledgeForPrompt(
   matches: GameKnowledgeMatch[]
 ): string {
@@ -202,7 +218,7 @@ export function formatGameKnowledgeForPrompt(
       const sourceLabel = match.sourceType === 'wiki'
         ? ` | ${match.sourceConfidence ?? 'unknown'} | source: ${match.sourceConfidence === 'fanon_reference' ? 'The Sims Wiki Fanon reference' : 'The Sims Wiki'}`
         : '';
-      const distLabel = `(similarity: ${(1 - match.distance).toFixed(2)})`;
+      const distLabel = `(similarity: ${(1 - (match.rawDistance ?? match.distance)).toFixed(2)})`;
 
       return `${index + 1}. [${typeTag}${packTag}${tagLabel}${sourceLabel}] ${match.title} ${distLabel}\n   ${match.summary.slice(0, 200)}${match.summary.length > 200 ? '...' : ''}`;
     })

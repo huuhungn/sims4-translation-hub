@@ -1582,7 +1582,7 @@ async function main() {
   assert.equal(compactProfileSettings.allowRerank, false);
   const normalProfileSettings = getRagContextProfileSettings('normal_ui');
   assert.equal(normalProfileSettings.dictionaryLimit, 8);
-  assert.equal(normalProfileSettings.allowGameKnowledge, false);
+  assert.equal(normalProfileSettings.allowGameKnowledge, true);
   const longProfileSettings = getRagContextProfileSettings('long_marketing_or_tagged');
   assert.equal(longProfileSettings.dictionaryLimit, 12);
   assert.equal(longProfileSettings.allowGameKnowledge, true);

@@ -17,6 +17,7 @@ import {
 import {
   searchGameKnowledge,
   formatGameKnowledgeForPrompt,
+  keepRelevantGameKnowledge,
   type GameKnowledgeMatch,
 } from './game-knowledge.service';
 import {
@@ -334,7 +335,7 @@ async function buildGameKnowledgeContext(
         translation.sourceScopeKey ?? '',
       ],
       limit: 3,
-    });
+    }).then(keepRelevantGameKnowledge);
     return { matches, context: formatGameKnowledgeForPrompt(matches), warning: null, timedOutSource: null, latencyMs: Date.now() - startedAt };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -376,10 +377,7 @@ export async function buildAiContextPack(
   const profileSettings = getRagContextProfileSettings(profileInfo);
   const forceSkipGameKnowledge = options.forceSkipGameKnowledge === true;
   const forceSkipPronounAdvisory = options.forceSkipPronounAdvisory === true;
-  const skipGameKnowledge =
-    forceSkipGameKnowledge ||
-    !profileSettings.allowGameKnowledge ||
-    (!translation.categoryTag && profileInfo.profile !== 'long_marketing_or_tagged');
+  const skipGameKnowledge = forceSkipGameKnowledge || !profileSettings.allowGameKnowledge;
   const [retrievalResult, pronounResult, gameKnowledgeResult, gameStringContext] =
     await Promise.all([
       retrieveRagEvidence(translation, {
@@ -498,7 +496,7 @@ export async function buildAiContextPack(
     ? 'None'
     : formatCandidateMemory(translation, retrievalResult.selectedEvidence);
   const contextText = [approvedMemory, crossLocaleExactReferences, dictionaryContext, candidateMemory, gameKnowledgeContext]
-    .filter((value) => value !== 'None')
+    .filter((value) => !/^None( available)?$/.test(value.trim()))
     .join('\n\n') || 'None';
 
   return {

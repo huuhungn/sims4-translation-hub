@@ -2,7 +2,10 @@ import { integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 export interface GameStringUse {
   pack: string;
-  /** tuning = combined XML tuning, simdata = binary tuning tables, catalog = Build/Buy object name or description */
+  /**
+   * tuning = combined XML tuning, simdata = binary tuning tables, catalog = Build/Buy object name or description,
+   * or (field "catalog_text") text of a Build/Buy or CAS catalog entry whose class names the entry kind
+   */
   kind: 'tuning' | 'simdata' | 'catalog';
   class: string;
   type: string;

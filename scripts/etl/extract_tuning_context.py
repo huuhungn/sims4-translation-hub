@@ -2,15 +2,18 @@
 
 Reads every Simulation*Build*.package under a copy of the game folder: the combined tuning resource
 (all XML tuning of that pack, deduplicated into shared <g> nodes referenced by <r x=..>) and catalog
-objects (COBJ, name and description keys). Writes one JSON line per string key:
+objects (COBJ, name and description keys). Keys still without a context are then looked up in the
+Build/Buy and CAS catalog resources of Simulation*Build and Client*Build packages (CATALOG_TEXT_TYPES).
+Writes one JSON line per string key:
   {"key": "0x1234ABCD", "contexts": [{"pack": "EP01", "kind": "tuning", "class": "Buff",
    "type": "buff", "name": "buff_Happy", "field": "buff_name"}, ...], "gender_slots": [0], "gender_locales": ["FR"]}
 gender_slots appear only when English has no {M0./F0.} branch for that slot but another locale does.
 
-The game copy is read-only input. Usage:
-  python -I scripts/etl/extract_tuning_context.py <game copy root> <out.jsonl> [--max-per-key 6]
+The game folder is read-only input (the installed game works; nothing is written there). Usage:
+  python -I scripts/etl/extract_tuning_context.py <game folder> <out.jsonl> [--max-per-key 6]
 """
 import argparse
+import array
 import collections
 import json
 import pathlib
@@ -22,6 +25,21 @@ import zlib
 
 COMBINED_TUNING = 0x62E94D38
 CATALOG_OBJECT = 0x319E4F1D
+# Catalog resource types whose raw data holds the string keys of their own name, description or unlock hint
+# at no fixed offset. Kept only where a control scan with random keys (2026-12-12, game 1.130) hit at most
+# 2% as often as the real untranslated-context keys; CAS parts (034AEECB, 10%) and others stay out.
+# Labels come from the English text of the keys found in each type.
+CATALOG_TEXT_TYPES = {
+    0x319E4F1D: 'Build/Buy object', 0x71BDB8A2: 'CAS styled outfit', 0x729F6C4F: 'lot or neighborhood',
+    0xA680EA4B: 'neighborhood', 0xD65DAFF9: 'world', 0x74050B1F: 'Build/Buy room or set',
+    0xD5F0F921: 'wall pattern', 0xB4F762C9: 'floor pattern', 0x0418FE2A: 'fence', 0xEBCBB16C: 'terrain paint',
+    0x1D6DF1CF: 'column', 0x1C1CF1F7: 'railing', 0xF1EDBD86: 'roof pattern', 0x91EDBD3E: 'roof shape',
+    0x9A20CD1C: 'staircase', 0x2FAE983E: 'foundation', 0x07936CE0: 'pool or fountain shape',
+    0x3F0C529A: 'spandrel', 0x99C07284: 'platform', 0xA057811C: 'frieze', 0x9151E6BC: 'half wall',
+    0xFE33068E: 'half wall trim', 0x84C23219: 'trim', 0xA5DFFCF3: 'pool trim', 0xE7ADA79D: 'fountain trim',
+    0x13CF0ED2: 'Build/Buy decoration', 0xFF56010C: 'Build/Buy item', 0x26AF8338: 'pet coat pattern',
+    0x1427C109: 'terrain tool',
+}
 HEX_KEY = re.compile(r"^0x([0-9A-Fa-f]{1,8})$")
 
 
@@ -218,29 +236,41 @@ def stbl_entries(b):
         pos += length
 
 
-def gender_slots(root):
+def locale_slots(root, locale):
+    """Return {key: gender slots used} for every string of one locale's STBLs."""
+    out = {}
+    for path in root.rglob(f'Strings_{locale}.package'):
+        if any(p.lower() in ('delta_le', '__installer') for p in path.relative_to(root).parts):
+            continue
+        with open(path, 'rb') as f:
+            for typ, _inst, pos, size, comp in list(read_index(f)):
+                data = read_resource(f, pos, size, comp) if typ == STBL else None
+                if data:
+                    for key, text in stbl_entries(data):
+                        slots = {int(n) for n in GENDER_BRANCH.findall(text)}
+                        out[key] = out.get(key, set()) | slots
+    return out
+
+
+def catalog_text_keys(data, keys):
+    """String keys from `keys` stored as 32-bit little-endian values anywhere in `data` (any byte alignment)."""
+    assert array.array('I').itemsize == 4 and sys.byteorder == 'little', 'catalog_text_keys reads native uint32'
+    found = set()
+    for shift in range(4):
+        n = (len(data) - shift) // 4
+        if n > 0:
+            found.update(keys.intersection(array.array('I', data[shift:shift + 4 * n])))
+    return found
+
+
+def gender_slots(root, english):
     """Return {key: (slots, locales)} where English has no {Mn./Fn.} branch for slot n but another locale does.
 
     Those strings usually refer to a Sim whose gender changes the wording, which Vietnamese may need too.
     """
-    def read(locale):
-        out = {}
-        for path in root.rglob(f'Strings_{locale}.package'):
-            if any(p.lower() in ('delta_le', '__installer') for p in path.relative_to(root).parts):
-                continue
-            with open(path, 'rb') as f:
-                for typ, _inst, pos, size, comp in list(read_index(f)):
-                    data = read_resource(f, pos, size, comp) if typ == STBL else None
-                    if data:
-                        for key, text in stbl_entries(data):
-                            slots = {int(n) for n in GENDER_BRANCH.findall(text)}
-                            out[key] = out.get(key, set()) | slots
-        return out
-
-    english = read('ENG_US')
     hints = {}
     for locale in HINT_LOCALES:
-        for key, slots in read(locale).items():
+        for key, slots in locale_slots(root, locale).items():
             if key not in english:
                 continue
             extra = slots - english[key]
@@ -251,7 +281,7 @@ def gender_slots(root):
 
 
 def pack_of(rel):
-    parts = [p for p in rel.parts[:-1] if p.lower() not in ('delta', 'data', 'simulation')]
+    parts = [p for p in rel.parts[:-1] if p.lower() not in ('delta', 'data', 'simulation', 'client')]
     return parts[0].upper() if parts else 'BG'
 
 
@@ -305,7 +335,37 @@ def main():
                             stats['catalog_refs'] += 1
                             add(key, {'pack': pack, 'kind': 'catalog', 'class': 'CatalogObject', 'type': 'object', 'name': '', 'field': field})
 
-    hints = gender_slots(root)
+    english = locale_slots(root, 'ENG_US')
+    # Second pass: English keys no tuning, SimData or COBJ field names yet, looked up in catalog resources.
+    missing = set(english) - set(ctx)
+    # Real text belongs to one kind of entry (many colour swatches may share it); a value found across many
+    # entry kinds is more likely a common 32-bit constant (1.0f, -1, flags). Game 1.130: no key spans > 2 kinds.
+    max_kinds = 3
+    hits = collections.defaultdict(set)
+    for path in sorted([*root.rglob('Simulation*Build*.package'), *root.rglob('Client*Build*.package')]):
+        rel = path.relative_to(root)
+        if any(p.lower() in ('delta_le', '__installer') for p in rel.parts):
+            continue
+        pack = pack_of(rel)
+        with open(path, 'rb') as f:
+            for typ, _inst, pos, size, comp in sorted(read_index(f), key=lambda r: r[2]):
+                label = CATALOG_TEXT_TYPES.get(typ)
+                if not label:
+                    continue
+                data = read_resource(f, pos, size, comp)
+                if data is None:
+                    stats['catalog_text_skipped_compression'] += 1
+                    continue
+                for key in catalog_text_keys(data, missing):
+                    hits[key].add((pack, label, typ, pos, str(rel)))
+    for key, entries in hits.items():
+        if len({e[2] for e in entries}) > max_kinds:
+            stats['catalog_text_dropped_common'] += 1
+            continue
+        for pack, label, typ, _pos, _rel in sorted(entries, key=lambda e: (e[4], e[3])):
+            stats['catalog_text_refs'] += 1
+            add(key, {'pack': pack, 'kind': 'catalog', 'class': label, 'type': '%08X' % typ, 'name': '', 'field': 'catalog_text'})
+    hints = gender_slots(root, english)
     stats['gender_hint_keys'] = len(hints)
     kind_order = {'tuning': 0, 'simdata': 1, 'catalog': 2}  # most specific first
     with open(a.out, 'w', encoding='utf-8') as out:

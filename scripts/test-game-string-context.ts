@@ -36,4 +36,14 @@ const withPronoun = formatGameStringContext(
 assert.match(withPronoun[0], /write \{M0\.…\}\{F0\.…\} in place of that Sim's pronoun token\.$/);
 assert.ok(!withPronoun[0].includes('{M1.'));
 
+// Catalog entries found by the raw key scan name their kind instead of a field.
+assert.deepEqual(
+  formatGameStringContext({
+    contexts: [{ pack: 'EP01', kind: 'catalog', class: 'wall pattern', type: 'D5F0F921', name: '', field: 'catalog_text' }],
+    genderSlots: [],
+    genderLocales: [],
+  }),
+  ['gameUsage: wall pattern text (name, description or unlock hint)']
+);
+
 console.log('game-string-context tests passed');

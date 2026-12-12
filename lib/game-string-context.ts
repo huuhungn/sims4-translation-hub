@@ -14,6 +14,8 @@ export function normalizeGameStringKey(raw: string): string | null {
 
 function describeUse(use: GameStringUse): string {
   if (use.kind === 'catalog') {
+    // catalog_text: the key sits somewhere in that catalog entry (name, description or unlock hint).
+    if (use.field === 'catalog_text') return `${use.class} text (name, description or unlock hint)`;
     return use.field === 'catalog_description' ? 'Build/Buy object description' : 'Build/Buy object name';
   }
   const owner = [use.class, use.name].filter(Boolean).join(' ');

@@ -1060,6 +1060,7 @@ export async function getChatModel(options: {
   const numPredict = options.numPredict;
   const format = options.format;
   // Thinking models (gemma4, qwen3) think by default in Ollama: ~2,000 extra tokens per call and empty answers. Opt in only.
+  // Models with named levels (gpt-oss: low/medium/high) cannot turn it off; Ollama then uses their lowest level.
   const think = options.think ?? false;
 
   if (

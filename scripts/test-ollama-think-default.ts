@@ -19,11 +19,13 @@ async function main() {
     throw new Error(`unexpected fetch ${url}`);
   }) as typeof fetch;
 
-  const { invokeOllamaChatText } = await import('../services/ollama.service');
+  const { getChatModel, invokeOllamaChatText } = await import('../services/ollama.service');
   assert.equal(await invokeOllamaChatText({ prompt: 'hi' }), 'ok');
   assert.equal(bodies.at(-1)?.think, false, 'think defaults to false');
   await invokeOllamaChatText({ prompt: 'hi', think: true });
   assert.equal(bodies.at(-1)?.think, true, 'an explicit opt-in is kept');
+  assert.equal((await getChatModel()).think, false, 'the LangChain chat model defaults to think:false');
+  assert.equal((await getChatModel({ think: true })).think, true, 'and keeps an explicit opt-in');
   console.log('ollama think default tests passed');
 }
 

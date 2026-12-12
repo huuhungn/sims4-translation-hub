@@ -17,7 +17,8 @@ export type TranslationLintCode =
   | 'repeated_word'
   | 'malformed_vi_syllable'
   | 'tone_mark_placement'
-  | 'english_branch';
+  | 'english_branch'
+  | 'untranslated_english';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -244,6 +245,38 @@ function vietnameseWords(text: string): string[] {
     .flatMap((segment) => segment.text.normalize('NFC').replace(VI_FORMAT_TOKEN, ' ').match(/[\p{L}\p{M}]+/gu) ?? []);
 }
 
+// English function words that are not also everyday Vietnamese words ('to', 'a', 'an', 'in', 'can', 'be' are left out).
+const ENGLISH_GLUE = new Set([
+  'the', 'and', 'of', 'your', 'you', 'with', 'for', 'this', 'that', 'is', 'are', 'was', 'will', 'not', 'from', 'have', 'has',
+  'what', 'when', 'their', 'they', 'it\'s', 'don\'t', 'can\'t', 'there', 'about', 'some', 'into', 'been', 'would', 'should',
+]);
+
+/**
+ * Runs of 3+ plain English words in the target that hold two of the source's English function words and a lowercase
+ * content word: a sentence left untranslated. Title Case runs ("Blast from the Past", "Don't Wake the Llama") are names.
+ */
+export function findUntranslatedEnglish(source: string, target: string): string[] {
+  const sourceWords = new Set(source.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? []);
+  const runs: string[] = [];
+  for (const segment of splitSegments(target.replace(BRANCH_PATTERN, ' \u0000 '))) {
+    if (segment.isProtected) continue;
+    let run: string[] = [];
+    const flush = () => {
+      const bare = run.map((word) => word.replace(/[^A-Za-z']/g, ''));
+      const glue = new Set(bare.map((w) => w.toLowerCase()).filter((w) => ENGLISH_GLUE.has(w) && sourceWords.has(w)));
+      const lowerContent = bare.some((w) => /^[a-z]/.test(w) && !ENGLISH_GLUE.has(w.toLowerCase()) && sourceWords.has(w.toLowerCase()));
+      if (run.length >= 3 && glue.size >= 2 && lowerContent) runs.push(run.join(' '));
+      run = [];
+    };
+    for (const word of segment.text.replace(/\u2019/g, "'").split(/\s+/)) {
+      if (/^["'(\[]?[A-Za-z]+(?:['-][A-Za-z]+)*[.,!?;:"')\]]*$/.test(word)) run.push(word);
+      else flush();
+    }
+    flush();
+  }
+  return runs;
+}
+
 /** Words in the target that cannot be Vietnamese syllables; words also present in the source are skipped. */
 // Branch groups such as {M0.he}{F0.she} or {S0.is}{P0.are}: the game shows the words inside, so they need translating.
 const BRANCH_PATTERN = /\{([MFNSP])(\d+)\.([^{}]*)\}/g;
@@ -395,6 +428,13 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   const englishBranches = findEnglishBranches(source, target);
   if (englishBranches.length > 0) {
     issues.push({ code: 'english_branch', message: `Branch still in English: ${englishBranches.slice(0, 4).join(' ')}.` });
+  }
+
+  // Warning only: names and titles stay English by design; the check skips Title Case runs.
+  const leftEnglish = findUntranslatedEnglish(source, target);
+  if (leftEnglish.length > 0) {
+    const shown = leftEnglish.slice(0, 2).map((run) => `"${run.length > 60 ? `${run.slice(0, 57)}...` : run}"`).join(', ');
+    issues.push({ code: 'untranslated_english', message: `Looks untranslated: ${shown} is still English.` });
   }
 
   // Safety net: a style fix must never add, drop or reshape protected syntax.

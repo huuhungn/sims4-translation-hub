@@ -23,6 +23,18 @@ assert.deepEqual(codes('', ''), []);
 assert.deepEqual(codes('Hello', ''), []);
 assert.deepEqual(codes('Walk slowly', 'Đi từ từ'), []);
 
+// A phrase left in English is flagged; pack/brand names, single glue words and translated text are not.
+assert.ok(codes('Take care of your plants', 'Take care of your plants').includes('untranslated_english'));
+assert.ok(codes('Ask {0.SimFirstName} about the party', 'Hỏi {0.SimFirstName} about the party').includes('untranslated_english'));
+assert.ok(!codes('The Sims™ 4 Get Together', 'The Sims™ 4 Get Together').includes('untranslated_english'));
+assert.ok(!codes('For Rent', 'For Rent').includes('untranslated_english'));
+assert.ok(!codes('Take care of your plants', 'Chăm sóc cây của bạn').includes('untranslated_english'));
+assert.ok(!codes('Go to the park', 'Đi tới công viên to').includes('untranslated_english'));
+assert.ok(!codes('{M0.his}{F0.her} and the bag', 'túi {M0.his}{F0.her}').includes('untranslated_english'));
+assert.ok(!codes('From the Blast from the Past Event', 'Từ Sự Kiện Blast from the Past').includes('untranslated_english'));
+assert.ok(!codes("Play Don't Wake The Llama", "Chơi Don't Wake The Llama").includes('untranslated_english'));
+assert.ok(codes('Your Sim is tired of the noise. Find a quiet place.', 'Sim của bạn is tired of the noise. Tìm nơi yên tĩnh.').includes('untranslated_english'));
+
 // English words left inside a branch group are flagged; translated, partly translated or name branches are not.
 assert.ok(codes('{M0.He}{F0.She} is happy', '{M0.He}{F0.She} đang vui').includes('english_branch'));
 assert.match(lintTranslation('{M0.his}{F0.her} bag', 'túi {M0.his}{F0.của cô ấy}').find((i) => i.code === 'english_branch')?.message ?? '', /\{M0\.his\}/);

@@ -18,7 +18,8 @@ export type TranslationLintCode =
   | 'malformed_vi_syllable'
   | 'tone_mark_placement'
   | 'english_branch'
-  | 'untranslated_english';
+  | 'untranslated_english'
+  | 'encoding_damage';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -329,6 +330,11 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
       message: 'Uses Icelandic Ð/ð instead of Vietnamese Đ/đ.',
       fixed: replaceOutsideProtected(target, LOOKALIKE_PATTERN, (char: string) => LOOKALIKE_MAP[char] ?? char),
     });
+  }
+
+  // U+FFFD is what a wrong-codepage round trip leaves for Vietnamese letters ("Kh\uFFFDng B? S\uFFFDt"); the game shows a box.
+  if (target.split('\uFFFD').length > source.split('\uFFFD').length) {
+    issues.push({ code: 'encoding_damage', message: 'Contains the replacement character \uFFFD: the text was damaged by an encoding conversion; re-enter the Vietnamese text.' });
   }
 
   if (testOutsideProtected(target, INVISIBLE_PATTERN) && !testOutsideProtected(source, INVISIBLE_PATTERN)) {

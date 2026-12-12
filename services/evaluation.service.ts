@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { numPredictWithThinking } from '@/lib/thinking-budget';
 import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
@@ -2895,7 +2896,7 @@ Rules:
                   modelName: getConfiguredEvaluationChatModelName(),
                   timeoutMs: effectiveTimeoutMs,
                   useFallbackBaseUrls: true,
-                  numPredict: WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT,
+                  numPredict: numPredictWithThinking(WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT, thinkingEnabled),
                   format: 'json',
                   think: thinkingEnabled,
                   signal,
@@ -2928,7 +2929,7 @@ Rules:
                 modelName: getConfiguredEvaluationChatModelName(),
                 timeoutMs: effectiveTimeoutMs,
                 useFallbackBaseUrls: true,
-                numPredict: WORKSPACE_BATCH_EVAL_NUM_PREDICT,
+                numPredict: numPredictWithThinking(WORKSPACE_BATCH_EVAL_NUM_PREDICT, thinkingEnabled),
                 format: 'json',
                 think: thinkingEnabled,
                 signal,

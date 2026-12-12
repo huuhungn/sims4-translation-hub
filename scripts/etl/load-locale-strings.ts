@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import 'dotenv/config';
+import { DEFAULT_LOCALE_NAME, normalizeLocaleName } from '../../lib/sims-reference';
 
 const CHUNK = 5000;
 
@@ -23,7 +24,8 @@ async function main() {
   const { ingestSourceDictionaryPayload } = await import('../../services/dictionary.service');
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.jsonl')).sort()) {
     const rows = readFileSync(path.join(dir, file), 'utf-8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
-    if (rows.some((row) => /^english$/i.test(String(row.lang)))) throw new Error(`${file}: English rows are not loaded here`);
+    // A row without a language would default to English and overwrite the hub's own English source.
+    if (rows.some((row) => !row.lang || normalizeLocaleName(row.lang) === DEFAULT_LOCALE_NAME)) throw new Error(`${file}: only non-English rows with a language are loaded here`);
     const importRunId = randomUUID();
     const totals = { inserted: 0, changed: 0, unchanged: 0, invalid: 0 };
     const totalChunks = Math.ceil(rows.length / CHUNK);
@@ -31,7 +33,7 @@ async function main() {
       const result = await ingestSourceDictionaryPayload(rows.slice(i, i + CHUNK), {
         importRunId,
         mode: 'merge',
-        chunkIndex: i / CHUNK,
+        chunkIndex: i / CHUNK + 1,
         totalChunks,
       });
       totals.inserted += result.sourceInsertedCount;

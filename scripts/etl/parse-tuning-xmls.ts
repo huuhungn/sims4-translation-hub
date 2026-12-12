@@ -323,6 +323,7 @@ export async function finalizeTuningImportRun(
     .where(sql`
       ${gameKnowledgeBase.sourceType} = 'tuning'
       and ${gameKnowledgeBase.knowledgeLifecycle} = 'active'
+      and ${gameKnowledgeBase.sourceKey} not like 'game-context:%'
       and ${gameKnowledgeBase.lastImportRunId} is distinct from ${importRunId}
     `)
     .returning({ id: gameKnowledgeBase.id });

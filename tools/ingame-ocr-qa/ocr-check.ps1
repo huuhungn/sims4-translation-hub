@@ -78,10 +78,19 @@ try {
             if ($c.Count -ne 4) { throw '-Crop takes four numbers: x,y,width,height.' }
             New-Object Drawing.Rectangle($c[0], $c[1], $c[2], $c[3])
         } else { New-Object Drawing.Rectangle(0, 0, $source.Width, $source.Height) }
+        $inside = New-Object Drawing.Rectangle(0, 0, $source.Width, $source.Height)
+        if ($rect.Width -le 0 -or $rect.Height -le 0 -or -not $inside.Contains($rect)) {
+            throw "-Crop $($rect.X),$($rect.Y),$($rect.Width),$($rect.Height) is not inside the $($source.Width)x$($source.Height) image."
+        }
         $bitmap = New-Object Drawing.Bitmap(($rect.Width * $Scale), ($rect.Height * $Scale))
         $g = [Drawing.Graphics]::FromImage($bitmap)
         $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.DrawImage($source, (New-Object Drawing.Rectangle(0, 0, $bitmap.Width, $bitmap.Height)), $rect, [Drawing.GraphicsUnit]::Pixel)
+        # Without a tiled wrap mode, bicubic scaling blends the edges with transparent black and draws a thin border
+        # that Tesseract reads as letters.
+        $wrap = New-Object Drawing.Imaging.ImageAttributes
+        $wrap.SetWrapMode([Drawing.Drawing2D.WrapMode]::TileFlipXY)
+        $g.DrawImage($source, (New-Object Drawing.Rectangle(0, 0, $bitmap.Width, $bitmap.Height)), $rect.X, $rect.Y, $rect.Width, $rect.Height, [Drawing.GraphicsUnit]::Pixel, $wrap)
+        $wrap.Dispose()
         $g.Dispose()
         $png = Join-Path $work 'region.png'
         $bitmap.Save($png, [Drawing.Imaging.ImageFormat]::Png)
@@ -92,20 +101,41 @@ try {
     $outBase = Join-Path $work 'ocr'
     $tessArgs = @($png, $outBase, '-l', $Lang, '--psm', $Psm)
     if ($TessdataDir) { $tessArgs += @('--tessdata-dir', $TessdataDir) }
+    # Windows PowerShell 5.1 turns any native stderr line into a terminating error under 'Stop'; check the exit code instead.
+    $ErrorActionPreference = 'Continue'
     & $Tesseract @tessArgs 2>$null
+    $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0) { throw "Tesseract failed (exit $LASTEXITCODE). Is '$Lang' installed? Pass -TessdataDir if it lives elsewhere." }
     $lines = @(Get-CleanLines ([IO.File]::ReadAllText("$outBase.txt", $utf8)))
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# 3. Report.
+# 3. Report. No text at all is a failed check, not a pass: a wrong crop or screenshot must not look clean.
+if ($lines.Count -eq 0) {
+    [Console]::Error.WriteLine('No text found in the region: check -Crop, the screenshot and -Psm.')
+    exit 2
+}
+
+# A phrase counts only on whole-word boundaries, so a fragment such as "ngu" does not match inside "nguoi".
+function Test-Phrase([string]$Haystack, [string]$Needle) {
+    $at = $Haystack.IndexOf($Needle, [StringComparison]::Ordinal)
+    while ($at -ge 0) {
+        $end = $at + $Needle.Length
+        $before = ($at -eq 0) -or -not [char]::IsLetterOrDigit($Haystack[$at - 1])
+        $after = ($end -ge $Haystack.Length) -or -not [char]::IsLetterOrDigit($Haystack[$end])
+        if ($before -and $after) { return $true }
+        $at = $Haystack.IndexOf($Needle, $at + 1, [StringComparison]::Ordinal)
+    }
+    return $false
+}
+
 if ($Against) {
     $ocr = ConvertTo-Key ($lines -join ' ')
     $miss = 0
     foreach ($phrase in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Against).Path, $utf8)) {
         if (-not $phrase.Trim()) { continue }
-        if ($ocr.Contains((ConvertTo-Key $phrase))) { "PASS  $phrase" } else { "MISS  $phrase"; $miss++ }
+        if (Test-Phrase $ocr (ConvertTo-Key $phrase)) { "PASS  $phrase" } else { "MISS  $phrase"; $miss++ }
     }
     "--- $miss missing"
     exit [int]($miss -gt 0)
@@ -119,7 +149,7 @@ if ($HubSet) {
     $notFound = 0
     foreach ($line in $lines) {
         $key = ConvertTo-Key $line
-        if ($hub.Contains($key)) { "OK       $line"; continue }
+        if (Test-Phrase $hub $key) { "OK       $line"; continue }
         # Names, numbers and other tokens the game fills in at run time break a whole-line match:
         # accept a line whose leading words (at least 60% of it) are in the hub.
         $words = $key -split ' '
@@ -127,7 +157,7 @@ if ($HubSet) {
         for ($n = $words.Count - 1; $n -ge 2; $n--) {
             $head = $words[0..($n - 1)] -join ' '
             if ($head.Length -lt 0.6 * $key.Length) { break }
-            if ($hub.Contains($head)) { $partial = $true; break }
+            if (Test-Phrase $hub $head) { $partial = $true; break }
         }
         if ($partial) { "PARTIAL  $line" } else { "NOT HUB  $line"; $notFound++ }
     }

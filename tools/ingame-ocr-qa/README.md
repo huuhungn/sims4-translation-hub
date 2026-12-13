@@ -12,6 +12,9 @@ the result. Three modes:
 | Expected phrases | `... -Against expected.txt` | `PASS` / `MISS` per phrase | 1 if any `MISS` |
 | Hub set | `... -HubSet hubset.txt` | `OK` / `PARTIAL` / `NOT HUB` per OCR line | 1 if any `NOT HUB` |
 
+Every mode exits 2 when the region yields no text (a wrong crop or screenshot is a failed check, not a pass), and
+stops with an error when `-Crop` is not inside the image.
+
 ## Requirements
 
 - Windows PowerShell 5.1 or PowerShell 7 (uses `System.Drawing`, so Windows only).
@@ -43,7 +46,8 @@ the result. Three modes:
    before the first word (a coin read as `9`). Those are stripped, and lines that are not mostly letters are dropped.
 7. **Compare** in a forgiving form: lower case, single spaces, quote marks removed (OCR often drops or bends them).
    `-Against` checks that each expected phrase occurs somewhere in the OCR text. `-HubSet` checks that each OCR line
-   is a substring of some hub string; when the game fills in a name or number at run time, a whole-line match fails,
+   occurs inside some hub string. Both match on whole-word boundaries, so a fragment never matches inside a longer
+   word; when the game fills in a name or number at run time, a whole-line match fails,
    so a line whose leading words (at least 60% of it) are in the hub is reported as `PARTIAL` instead of `NOT HUB`.
 
 ## What OCR reads well, and what it does not

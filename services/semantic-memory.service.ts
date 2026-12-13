@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, projects, semanticTranslationMemory, translations } from '@/db/schema';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
@@ -389,6 +389,34 @@ export async function syncSemanticMemoryForTranslation(translationId: number): P
   }
 }
 
+/**
+ * Returns the vector saved by syncSemanticMemoryForTranslation for exactly the text a
+ * query would embed (same pack prefix, same English, no gender-variant expansion), if any.
+ */
+async function findStoredSemanticQueryEmbedding(
+  trimmedEnglish: string,
+  dlcTag: string | null | undefined
+): Promise<number[] | null> {
+  // Sync embeds both gender variants for such text, so its stored vector differs from the query's.
+  if (generateGenderVariants(trimmedEnglish)) return null;
+  const isBaseGame = !dlcTag || dlcTag === 'BASE_GAME';
+  const [row] = await db
+    .select({ embedding: semanticTranslationMemory.embedding })
+    .from(semanticTranslationMemory)
+    .where(
+      and(
+        eq(semanticTranslationMemory.englishText, trimmedEnglish),
+        eq(semanticTranslationMemory.embeddingModel, env.OLLAMA_EMBED_MODEL),
+        isNotNull(semanticTranslationMemory.embedding),
+        isBaseGame
+          ? or(isNull(semanticTranslationMemory.dlcTag), eq(semanticTranslationMemory.dlcTag, 'BASE_GAME'))
+          : eq(semanticTranslationMemory.dlcTag, dlcTag)
+      )
+    )
+    .limit(1);
+  return row?.embedding ?? null;
+}
+
 function buildSelect(vectorString: string) {
   const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;
 
@@ -639,6 +667,7 @@ export async function getSemanticTranslationMatches(
     const packContext = options?.dlcTag && options.dlcTag !== 'BASE_GAME' ? `[The Sims 4 ${getPackDisplayName(options.dlcTag)}] ` : '';
     const queryVector = await embedTextWithOllama(packContext + trimmedEnglish, options?.timeoutMs, {
       signal: options?.signal,
+      storedVector: () => findStoredSemanticQueryEmbedding(trimmedEnglish, options?.dlcTag),
     });
     const vectorString = `[${queryVector.join(',')}]`;
     const distance = sql<number>`${semanticTranslationMemory.embedding} <=> ${vectorString}::vector(4096)`;

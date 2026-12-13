@@ -21,6 +21,7 @@ import { TtlCache } from '@/lib/ttl-cache';
 import { decodeSimsText } from '@/lib/textUtils';
 import { toSimilarityScore } from '@/lib/vector-thresholds';
 import { rerankWithCrossEncoder } from './ollama.service';
+import { getEmbeddingSourceStats } from './context.service';
 import {
   getDictionaryReferenceMatches,
   getExactDictionaryReferences,
@@ -129,6 +130,8 @@ export interface RagCacheSourceDiagnostics {
 export interface RagCacheDiagnostics {
   checkedAt: string;
   sources: Record<string, RagCacheSourceDiagnostics>;
+  /** Query embeddings served from memory, from vectors already stored in the database, or by Ollama. */
+  embeddingSources: ReturnType<typeof getEmbeddingSourceStats>;
 }
 
 export interface RagEvidenceItem {
@@ -273,6 +276,7 @@ export function getRagCacheDiagnostics(): RagCacheDiagnostics {
         ];
       })
     ),
+    embeddingSources: getEmbeddingSourceStats(),
   };
 }
 

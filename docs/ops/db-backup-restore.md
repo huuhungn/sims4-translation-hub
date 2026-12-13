@@ -25,7 +25,9 @@ one-off safety dump before a risky change).
 
 What the checks mean:
 
-- **Table of contents**: `pg_restore --list` reads the dump; a truncated or corrupt file fails here.
+- **Table of contents**: `pg_restore --list` reads the dump's header and table of contents. A damaged start of file
+  fails here (the file is then renamed to `.bad`), but the check does not read the table data: a file cut short
+  later still passes. Only `-VerifyRestore` proves the data restores.
 - **Restore check** (`-VerifyRestore`): restores into `sims4_restore_check_<stamp>` in the same container, compares
   row counts of `translations` (all and approved), `project_files`, `lot51_string_sources`, `glossary`,
   `translation_versions` with the live database, then drops the scratch database even when the check fails.
@@ -51,19 +53,25 @@ task with `docker compose up -d db`. Remove it with `Unregister-ScheduledTask -T
 
 ## Restore for real
 
-Restoring over the live database replaces every row. Take a fresh dump first (`-Purpose BeforeRestore`).
+Restore into a new database first and swap names only after it reads back, so a failed restore never leaves the
+hub without a database. Take a fresh dump first (`-Purpose BeforeRestore`).
 
 ```powershell
+$dump = 'D:\dev-cold\Sims4Hub_DbBackup_2026-12-14_v1.dump'
+# 1. Check the file you are about to restore against its .sha256.
+(Get-FileHash $dump -Algorithm SHA256).Hash.ToLowerInvariant(); Get-Content "$dump.sha256"
+# 2. Restore into a new database (cmd.exe redirection keeps the binary stream intact).
+docker exec sims4-db psql -U postgres -c "create database sims4_translation_hub_new"
+cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error < $dump"
+# 3. Read back before touching the live database.
+docker exec sims4-db psql -U postgres -d sims4_translation_hub_new -Atc "select status, count(*) from translations group by status"
+# 4. Swap: stop the app, keep the old database under another name, put the new one in place.
 docker compose stop web worker
-# 1. Check the file you are about to restore.
-Get-FileHash D:\dev-cold\Sims4Hub_DbBackup_2026-12-14_v1.dump -Algorithm SHA256   # compare with the .sha256 file
-# 2. Recreate the database and restore into it (cmd.exe redirection keeps the binary stream intact).
-docker exec sims4-db psql -U postgres -c "drop database sims4_translation_hub with (force)"
-docker exec sims4-db psql -U postgres -c "create database sims4_translation_hub"
-cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub --no-owner --exit-on-error < D:\dev-cold\Sims4Hub_DbBackup_2026-12-14_v1.dump"
-# 3. Read back.
-docker exec sims4-db psql -U postgres -d sims4_translation_hub -Atc "select status, count(*) from translations group by status"
+docker exec sims4-db psql -U postgres -c "alter database sims4_translation_hub rename to sims4_translation_hub_old"
+docker exec sims4-db psql -U postgres -c "alter database sims4_translation_hub_new rename to sims4_translation_hub"
 docker compose up -d web worker
+# 5. Drop sims4_translation_hub_old only after the hub has been checked.
 ```
 
+If step 2 or 3 fails, drop `sims4_translation_hub_new`; the live database was never touched.
 A practice restore never needs these steps: `-VerifyRestore` does the same into a scratch database.

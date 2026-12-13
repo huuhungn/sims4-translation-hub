@@ -19,20 +19,28 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\backup-db.ps1 -VerifyRestore
 #>
 [CmdletBinding()]
+# Values go into cmd.exe command lines and SQL, so they are limited to plain names and paths.
 param(
-    [string]$Container = 'sims4-db',
-    [string]$Database = 'sims4_translation_hub',
-    [string]$DbUser = 'postgres',
-    [string]$Dest = 'D:\dev-cold',
-    [string]$Topic = 'Sims4Hub',
-    [string]$Purpose = 'DbBackup',
+    [ValidatePattern('^[A-Za-z0-9_.-]+$')][string]$Container = 'sims4-db',
+    [ValidatePattern('^[A-Za-z0-9_]+$')][string]$Database = 'sims4_translation_hub',
+    [ValidatePattern('^[A-Za-z0-9_]+$')][string]$DbUser = 'postgres',
+    [ValidatePattern('^[^"&%|<>^]+$')][string]$Dest = 'D:\dev-cold',
+    [ValidatePattern('^[A-Za-z0-9-]+$')][string]$Topic = 'Sims4Hub',
+    [ValidatePattern('^[A-Za-z0-9-]+$')][string]$Purpose = 'DbBackup',
     [switch]$VerifyRestore
 )
 $ErrorActionPreference = 'Stop'
 $checkTables = @('translations', 'project_files', 'lot51_string_sources', 'glossary', 'translation_versions')
 
+# Windows PowerShell 5.1 turns a native program's stderr line (a psql NOTICE, a docker error) into a terminating
+# error under 'Stop', which hides the exit code and the friendly message; native calls run under 'Continue'.
+function Invoke-Native([scriptblock]$Command) {
+    $ErrorActionPreference = 'Continue'
+    & $Command
+}
+
 function Invoke-Psql([string]$Db, [string]$Sql) {
-    $out = & docker exec $Container psql -U $DbUser -d $Db -v ON_ERROR_STOP=1 -Atc $Sql
+    $out = Invoke-Native { docker exec $Container psql -U $DbUser -d $Db -v ON_ERROR_STOP=1 -Atc $Sql 2>$null }
     if ($LASTEXITCODE -ne 0) { throw "psql failed on $Db : $Sql" }
     return $out
 }
@@ -43,11 +51,13 @@ function Get-TableCounts([string]$Db) {
         $exists = Invoke-Psql $Db "select to_regclass('public.$table') is not null"
         if ($exists -eq 't') { $counts[$table] = [long](Invoke-Psql $Db "select count(*) from public.$table") }
     }
-    $counts['translations_approved'] = [long](Invoke-Psql $Db "select count(*) from translations where status = 'approved'")
+    if ($counts.Contains('translations')) {
+        $counts['translations_approved'] = [long](Invoke-Psql $Db "select count(*) from translations where status = 'approved'")
+    }
     return $counts
 }
 
-$state = & docker inspect -f '{{.State.Running}}' $Container 2>$null
+$state = Invoke-Native { docker inspect -f '{{.State.Running}}' $Container 2>$null }
 if ($state -ne 'true') { throw "Container $Container is not running. Start it with: docker compose up -d db" }
 if (-not (Test-Path -LiteralPath $Dest)) { New-Item -ItemType Directory -Path $Dest | Out-Null }
 
@@ -69,7 +79,11 @@ $size = (Get-Item -LiteralPath $file).Length
 Write-Host ("[backup-db] dump done: {0:N0} bytes in {1:N0} s" -f $size, ((Get-Date) - $started).TotalSeconds)
 
 $toc = cmd /c "docker exec -i $Container pg_restore --list < `"$file`""
-if ($LASTEXITCODE -ne 0 -or -not $toc) { throw "pg_restore --list could not read $file" }
+if ($LASTEXITCODE -ne 0 -or -not $toc) {
+    # Keep the file for inspection, but never under a name that looks like a good backup.
+    Move-Item -LiteralPath $file -Destination "$file.bad" -Force
+    throw "pg_restore --list could not read the dump; it was renamed to $file.bad"
+}
 $tableData = @($toc | Where-Object { $_ -match ' TABLE DATA ' }).Count
 Write-Host "[backup-db] table of contents OK: $(@($toc).Count) entries, $tableData with table data"
 
@@ -97,8 +111,13 @@ if ($VerifyRestore) {
         # A DIFF can also mean the hub wrote rows after the dump started; rerun with the web and worker stopped.
         if ($bad -gt 0) { throw "$bad table count(s) differ between the live and restored databases." }
     } finally {
-        Invoke-Psql 'postgres' "drop database if exists $scratch" | Out-Null
-        Write-Host "[backup-db] dropped $scratch"
+        # A failed drop (pg_restore still running after Ctrl+C) must not hide the original error.
+        try {
+            Invoke-Psql 'postgres' "drop database if exists $scratch with (force)" | Out-Null
+            Write-Host "[backup-db] dropped $scratch"
+        } catch {
+            Write-Warning "Could not drop $scratch; drop it by hand: docker exec $Container psql -U $DbUser -c `"drop database $scratch with (force)`""
+        }
     }
 }
 

@@ -96,12 +96,12 @@
   {
     "englishTerm": "Trait",
     "vietnameseTerm": "Đặc Điểm",
-    "rulesContext": "Sim trait/gameplay attribute. Use Đặc Điểm in UI labels; sentence-case usage is acceptable in prose."
+    "rulesContext": "Sim trait/gameplay attribute. Use the standard term in Title Case in UI labels; sentence-case usage is acceptable in prose."
   },
   {
     "englishTerm": "Aspiration",
     "vietnameseTerm": "Khát Vọng",
-    "rulesContext": "Sim aspiration/long-term goal category. Use Khát Vọng in UI labels; sentence-case usage is acceptable in prose."
+    "rulesContext": "Sim aspiration/long-term goal category. Use the standard term in Title Case in UI labels; sentence-case usage is acceptable in prose."
   },
   {
     "englishTerm": "Career",

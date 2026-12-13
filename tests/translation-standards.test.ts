@@ -66,6 +66,15 @@ assert.deepEqual(codes('Club Perks', 'Đặc Quyền Câu Lạc Bộ'), []);
 assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'), ['forbidden_term', 'proper_name_translated']);
 // One finding per replaced spelling: the Grim Reaper entry no longer repeats the Reaper one.
 assert.deepEqual(finding('The Grim Reaper is here', 'Thần Chết ở đây', 'forbidden_term')?.terms, ['Reaper']);
+// A replaced spelling inside another source term's standard spelling is that term's wording: the Grimtern (owner
+// decision 2026-12-14) is "Thực Tập Sinh Thần Chết", so its "thần chết" is not the forbidden spelling for "Reaper".
+assert.deepEqual(codes('Play with a Grimtern', 'Chơi với một Thực Tập Sinh Thần Chết'), []);
+assert.deepEqual(codes('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), []);
+assert.deepEqual(codes('Ask the Grimterns about the Reaper', 'Hỏi các Thực Tập Sinh Thần Chết về Grim Reaper'), []);
+// ...but a lone "Thần Chết" next to it is still flagged, and so is the wording when the source has no Grimtern.
+assert.deepEqual(codes('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Thần Chết'), ['forbidden_term']);
+assert.deepEqual(codes('An intern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), ['forbidden_term']);
+assert.deepEqual(codes('Meet the Grimtern', 'Gặp Grimtern'), ['english_term_left']);
 // Only when the source has the term: "khu đất" is fine for other words.
 assert.deepEqual(codes('Wide field', 'Khu đất rộng'), []);
 
@@ -84,6 +93,12 @@ assert.deepEqual(codes('a willow creek bed', 'lòng suối liễu'), []);
 assert.deepEqual(codes('Visit Willow Creek', 'Đến willow creek'), ['proper_name_translated']);
 assert.deepEqual(codes('Take a Photo of Two Sims', 'Chụp ảnh hai sim'), ['proper_name_translated']);
 assert.deepEqual(codes('Take a Photo of Two Sims', 'Chụp ảnh hai Sim'), []);
+// All caps still counts as the kept name (an upper-case heading); mixed or lower case does not.
+assert.deepEqual(codes('Visit Willow Creek', 'ĐẾN WILLOW CREEK'), []);
+assert.deepEqual(codes('Visit Willow Creek', '<b>WILLOW CREEK</b> đang chờ'), []);
+assert.deepEqual(codes('Ask the Sims', 'HỎI CÁC SIM'), []);
+assert.deepEqual(codes('Visit Willow Creek', 'Đến Willow creek'), ['proper_name_translated']);
+assert.deepEqual(codes('Visit Willow Creek', 'ĐẾN LẠCH LIỄU'), ['proper_name_translated']);
 // A term without caseSensitive still matches in any case.
 assert.deepEqual(codes('Feed the llamas', 'Cho LLAMA ăn'), []);
 // A replaced spelling is wrong in any case, even for a case-sensitive term ("Reaper").
@@ -109,8 +124,13 @@ assert.deepEqual(codes('Grand Delicioso', 'Grand Delicioso'), []);
 assert.deepEqual(codes('{0.SimFirstName} successfully Burgliated an object.', '{0.SimFirstName} đã trộm vật phẩm thành công.'), []);
 assert.deepEqual(codes('Nothing is more thrilling than Burgliating objects from others.', 'Không gì hồi hộp hơn việc trộm đồ của người khác.'), []);
 assert.deepEqual(codes('Recently Burgliated an Object', 'Vừa trộm một Vật Phẩm'), []);
-// The Spanish exclamation in a food description is not the spell.
+// The Spanish exclamation in a food description is not the spell; only that exact sentence is excluded.
 assert.deepEqual(codes('Served with a side of salad. Delicioso!', 'Ăn kèm salad. Tuyệt hảo!'), []);
+assert.deepEqual(codes('Cast Delicioso!', 'Thi Triển Ngon Lành!'), ['proper_name_translated']);
+assert.deepEqual(codes('Cast Delicioso!', 'Thi Triển Delicioso!'), []);
+// "Infatuate" is also an English verb: only the exact capitalized name counts, not "infatuated" or "Infatuated".
+assert.deepEqual(codes('Infatuated with {0.SimFirstName}', 'Say mê {0.SimFirstName}'), []);
+assert.deepEqual(codes('Infatuate', 'Gây Say Mê'), ['proper_name_translated']);
 
 // Wired into lintTranslation, with protected syntax blanked: {0.SimFirstName} is not the word "Sim".
 assert.deepEqual(lintTranslation('{0.SimFirstName} went out', '{0.SimFirstName} đã ra ngoài').filter((issue) => issue.terms), []);

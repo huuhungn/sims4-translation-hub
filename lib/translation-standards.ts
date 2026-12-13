@@ -126,12 +126,16 @@ const mentions = (lowerText: string, spellings: readonly string[]) => {
   return lower.some((spelling) => lowerText.includes(spelling));
 };
 // Spelling lists per term, built once so the cache above can key on them.
-const spellingLists = new WeakMap<StandardTerm, { english: string[]; standard: string[]; accepted: string[] }>();
+const spellingLists = new WeakMap<StandardTerm, { english: string[]; standard: string[]; targetVariants: string[] }>();
 function spellingsOf(term: StandardTerm) {
   let lists = spellingLists.get(term);
   if (!lists) {
     const accepted = acceptedSpellings(term);
-    lists = { english: [term.en, ...(term.sourceVariants ?? [])], standard: [term.vi, ...accepted], accepted };
+    const standard = [term.vi, ...accepted];
+    // A case-sensitive spelling still counts in all caps ("WILLOW CREEK" in an upper-case heading).
+    const upper = term.caseSensitive ? standard.map((spelling) => spelling.toLocaleUpperCase('vi-VN')) : [];
+    const targetVariants = [...new Set([...accepted, ...upper])].filter((spelling) => spelling !== term.vi);
+    lists = { english: [term.en, ...(term.sourceVariants ?? [])], standard, targetVariants };
     spellingLists.set(term, lists);
   }
   return lists;
@@ -143,9 +147,9 @@ const acceptedSpellings = (term: StandardTerm) => [...(term.acceptVariants ?? []
 
 // The standard spelling and accepted variants follow the term's caseSensitive, so "willow creek" is not "Willow Creek".
 const hasStandardSpelling = (text: string, term: StandardTerm) =>
-  targetHasTerm(text, term.vi, spellingsOf(term).accepted, term.caseSensitive === true);
+  targetHasTerm(text, term.vi, spellingsOf(term).targetVariants, term.caseSensitive === true);
 const standardSpellingRanges = (text: string, term: StandardTerm) =>
-  findTargetTermRanges(text, term.vi, spellingsOf(term).accepted, [], term.caseSensitive === true);
+  findTargetTermRanges(text, term.vi, spellingsOf(term).targetVariants, [], term.caseSensitive === true);
 
 function blankRanges(text: string, ranges: readonly { start: number; end: number }[]): string {
   let result = text;
@@ -169,6 +173,7 @@ export function findStandardsIssues(sourceText: string, targetText: string, stan
   const englishLeft: StandardTerm[] = [];
   const forbidden: { term: StandardTerm; spelling: string }[] = [];
   let withoutKeptEnglish: string | null = null;
+  let withoutSourceTerms: string | null = null;
 
   for (const term of standards.terms) {
     const spellings = spellingsOf(term);
@@ -184,9 +189,11 @@ export function findStandardsIssues(sourceText: string, targetText: string, stan
       if (sourceHasTerm(term.en, rest, term)) englishLeft.push(term);
     }
 
-    // Replaced spellings stay case-insensitive: "Thần Chết" is as wrong as "thần chết".
+    // Replaced spellings stay case-insensitive: "Thần Chết" is as wrong as "thần chết". One inside the standard spelling
+    // of another term the source has is that term's wording ("Thực Tập Sinh Thần Chết" for "Grimtern"), so it is blanked.
     if (term.forbidden.length > 0 && mentions(lowerTarget, term.forbidden)) {
-      for (const spelling of term.forbidden) if (targetHasTerm(target, spelling)) forbidden.push({ term, spelling });
+      withoutSourceTerms ??= blankSourceTerms(source, lowerSource, target, lowerTarget, standards);
+      for (const spelling of term.forbidden) if (targetHasTerm(withoutSourceTerms, spelling)) forbidden.push({ term, spelling });
     }
   }
 
@@ -230,6 +237,19 @@ export function restateStandardsFinding(
   const terms = enTerms.flatMap((en) => standards.terms.filter((term) => term.en === en).slice(0, 1));
   if (terms.length === 0) return null;
   return code === 'english_term_left' ? englishLeftMessage(terms) : keptNamesMessage(terms);
+}
+
+// Standard spellings of the translated terms the source has, blanked before looking for replaced spellings.
+function blankSourceTerms(source: string, lowerSource: string, target: string, lowerTarget: string, standards: TranslationStandards): string {
+  return standards.terms
+    .filter(
+      (term) =>
+        !keptEnglish(term) &&
+        mentions(lowerTarget, spellingsOf(term).standard) &&
+        mentions(lowerSource, spellingsOf(term).english) &&
+        sourceHasTerm(term.en, source, term)
+    )
+    .reduce((text, term) => blankRanges(text, standardSpellingRanges(text, term)), target);
 }
 
 // Only names the source also has, in any accepted spelling ("Toddler Stuff" in a credits line), so a kept name in the

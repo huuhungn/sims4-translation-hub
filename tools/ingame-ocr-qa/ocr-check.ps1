@@ -23,8 +23,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Image,
-    # "x,y,width,height" in screenshot pixels; the whole image when omitted (a string, so -File callers work too)
-    [string]$Crop,
+    # x,y,width,height in screenshot pixels; the whole image when omitted. String array: works as 1,2,3,4 in a
+    # PowerShell session and as "1,2,3,4" through powershell -File.
+    [string[]]$Crop,
     [string]$Against,
     [string]$HubSet,
     [ValidateRange(1, 4)][int]$Scale = 2,
@@ -73,7 +74,7 @@ try {
     $source = [Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Image).Path)
     try {
         $rect = if ($Crop) {
-            $c = @($Crop -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
+            $c = @(($Crop -join ',') -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
             if ($c.Count -ne 4) { throw '-Crop takes four numbers: x,y,width,height.' }
             New-Object Drawing.Rectangle($c[0], $c[1], $c[2], $c[3])
         } else { New-Object Drawing.Rectangle(0, 0, $source.Width, $source.Height) }

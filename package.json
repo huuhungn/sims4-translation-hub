@@ -41,6 +41,7 @@
     "test:lint-syntax-mismatch": "tsx tests/lint-syntax-mismatch.test.ts",
     "test:lint-encoding-damage": "tsx tests/lint-encoding-damage.test.ts",
     "test:translation-standards": "tsx tests/translation-standards.test.ts",
+    "test:glossary-seed": "tsx tests/glossary-seed.test.ts",
     "test:ollama-think-default": "tsx scripts/test-ollama-think-default.ts",
     "test:thinking-budget": "tsx scripts/test-thinking-budget.ts",
     "test:local-ai-priority": "tsx scripts/test-local-ai-priority.ts",

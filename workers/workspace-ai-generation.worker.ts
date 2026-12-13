@@ -17,7 +17,7 @@ import {
 } from '@/lib/job-cancellation';
 import { env } from '@/lib/env';
 import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
-import { getConfiguredChatRuntimeModelName } from '@/services/ollama.service';
+import { getConfiguredChatRuntimeModelName, runWithLocalAiPriority } from '@/services/ollama.service';
 
 async function updateWorkspaceAiGenerationProgress(
   job: Job<WorkspaceAiGenerationJobData>,
@@ -30,158 +30,162 @@ async function updateWorkspaceAiGenerationProgress(
   }
 }
 
-export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobData>(
-  WORKSPACE_AI_GENERATION_QUEUE_NAME,
-  async (job: Job<WorkspaceAiGenerationJobData>) => {
-    const { translationId, suggestionId, editorId } = job.data;
-    const draftModelName = getTranslationDraftModelName(job.data.draftModelName);
-    const runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
-    const draftProfile = getTranslationDraftProfile(draftModelName);
-    const jobId = String(job.id ?? '');
-    const startedAtMs = Date.now();
-    console.log(`[WorkspaceAiGenerationWorker] Processing translation ${translationId} via suggestion ${suggestionId}.`);
+async function processWorkspaceAiGenerationJob(job: Job<WorkspaceAiGenerationJobData>) {
+  const { translationId, suggestionId, editorId } = job.data;
+  const draftModelName = getTranslationDraftModelName(job.data.draftModelName);
+  const runtimeModelName = getConfiguredChatRuntimeModelName(draftModelName);
+  const draftProfile = getTranslationDraftProfile(draftModelName);
+  const jobId = String(job.id ?? '');
+  const startedAtMs = Date.now();
+  console.log(`[WorkspaceAiGenerationWorker] Processing translation ${translationId} via suggestion ${suggestionId}.`);
 
-    try {
-      await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-      await updateWorkspaceAiGenerationProgress(job, {
-        stage: 'loading_translation',
-        translationId,
-        completed: 0,
-        total: 3,
-        draftModelName: runtimeModelName,
-        draftProfile,
-        elapsedMs: Date.now() - startedAtMs,
-      });
+  try {
+    await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
+    await updateWorkspaceAiGenerationProgress(job, {
+      stage: 'loading_translation',
+      translationId,
+      completed: 0,
+      total: 3,
+      draftModelName: runtimeModelName,
+      draftProfile,
+      elapsedMs: Date.now() - startedAtMs,
+    });
 
-      const [translation] = await listTranslationsForBatchTranslation([translationId]);
-      if (!translation) {
-        const reason = `Translation ${translationId} was not found for AI generation.`;
-        await failProcessingAiSuggestion({
-          suggestionId,
-          reason,
-          failedBy: editorId,
-        });
-        return { skipped: true, reason };
-      }
-
-      await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-      const generated = await generateFallbackTranslationWithMetadata({
-        id: translation.id,
-        instanceId: translation.instanceId,
-        projectId: translation.projectId,
-        fileId: translation.fileId,
-        dlcTag: translation.dlcTag,
-        categoryTag: translation.categoryTag,
-        englishText: translation.englishText,
-        vietnameseText: translation.vietnameseText,
-        aiSuggestion: translation.aiSuggestion,
-        status: translation.status,
-        candidates: [],
-        candidateScores: null,
-      }, {
-        onLlmQueueWaitStart: async () => {
-          await updateWorkspaceAiGenerationProgress(job, {
-            stage: 'waiting_for_chat_slot',
-            translationId,
-            completed: 1,
-            total: 3,
-            draftModelName: runtimeModelName,
-            draftProfile,
-            message: 'Waiting for chat provider slot',
-            elapsedMs: Date.now() - startedAtMs,
-          });
-        },
-        onLlmStart: async () => {
-          await updateWorkspaceAiGenerationProgress(job, {
-            stage: 'generating_suggestion',
-            translationId,
-            completed: 1,
-            total: 3,
-            draftModelName: runtimeModelName,
-            draftProfile,
-            message: `Generating AI suggestion with ${runtimeModelName}`,
-            elapsedMs: Date.now() - startedAtMs,
-          });
-        },
-        draftModelName,
-      });
-
-      await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-      await updateWorkspaceAiGenerationProgress(job, {
-        stage: 'saving_suggestion',
-        translationId,
-        completed: 2,
-        total: 3,
-        draftModelName: generated.modelName,
-        draftProfile: generated.draftProfile,
-        elapsedMs: Date.now() - startedAtMs,
-      });
-
-      await completeProcessingAiSuggestion({
+    const [translation] = await listTranslationsForBatchTranslation([translationId]);
+    if (!translation) {
+      const reason = `Translation ${translationId} was not found for AI generation.`;
+      await failProcessingAiSuggestion({
         suggestionId,
-        suggestedText: generated.text,
-        evaluationReason: generated.provider === 'approved_memory'
-          ? `Single-row AI suggestion reused an exact approved-memory match (${generated.draftProfile}).`
-          : `Single-row AI suggestion generated. Draft model: ${generated.modelName} (${generated.draftProfile}).`,
-        completedBy: editorId,
+        reason,
+        failedBy: editorId,
       });
+      return { skipped: true, reason };
+    }
 
-      await updateWorkspaceAiGenerationProgress(job, {
-        stage: 'completed',
-        translationId,
-        completed: 3,
-        total: 3,
-        draftModelName: generated.modelName,
-        draftProfile: generated.draftProfile,
-        elapsedMs: Date.now() - startedAtMs,
-      });
-      await clearJobCancellation(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-
-      return {
-        translationId,
-        suggestionId,
-        generated: true,
-      };
-    } catch (error) {
-      if (isJobCancellationError(error)) {
-        const reason = error.message || 'AI job stopped by user.';
-        await failProcessingAiSuggestion({
-          suggestionId,
-          reason,
-          failedBy: editorId,
-        });
+    await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
+    const generated = await generateFallbackTranslationWithMetadata({
+      id: translation.id,
+      instanceId: translation.instanceId,
+      projectId: translation.projectId,
+      fileId: translation.fileId,
+      dlcTag: translation.dlcTag,
+      categoryTag: translation.categoryTag,
+      englishText: translation.englishText,
+      vietnameseText: translation.vietnameseText,
+      aiSuggestion: translation.aiSuggestion,
+      status: translation.status,
+      candidates: [],
+      candidateScores: null,
+    }, {
+      onLlmQueueWaitStart: async () => {
         await updateWorkspaceAiGenerationProgress(job, {
-          stage: 'stopped',
+          stage: 'waiting_for_chat_slot',
           translationId,
-          completed: 0,
-          total: 1,
-          message: reason,
+          completed: 1,
+          total: 3,
+          draftModelName: runtimeModelName,
+          draftProfile,
+          message: 'Waiting for chat provider slot',
           elapsedMs: Date.now() - startedAtMs,
         });
-        job.discard();
-        await clearJobCancellation(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
-        throw error;
-      }
-
-      const reason = error instanceof Error ? error.message : 'Unknown AI generation failure.';
-      const maxAttempts = typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 1;
-      const isFinalAttempt = job.attemptsMade + 1 >= maxAttempts;
-
-      if (isFinalAttempt) {
-        await failProcessingAiSuggestion({
-          suggestionId,
-          reason,
-          failedBy: editorId,
+      },
+      onLlmStart: async () => {
+        await updateWorkspaceAiGenerationProgress(job, {
+          stage: 'generating_suggestion',
+          translationId,
+          completed: 1,
+          total: 3,
+          draftModelName: runtimeModelName,
+          draftProfile,
+          message: `Generating AI suggestion with ${runtimeModelName}`,
+          elapsedMs: Date.now() - startedAtMs,
         });
-      } else {
-        console.warn(
-          `[WorkspaceAiGenerationWorker] Job ${job.id} failed attempt ${job.attemptsMade + 1}/${maxAttempts}; retrying without marking suggestion failed.`,
-          reason
-        );
-      }
+      },
+      draftModelName,
+    });
+
+    await assertJobNotCancelled(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
+    await updateWorkspaceAiGenerationProgress(job, {
+      stage: 'saving_suggestion',
+      translationId,
+      completed: 2,
+      total: 3,
+      draftModelName: generated.modelName,
+      draftProfile: generated.draftProfile,
+      elapsedMs: Date.now() - startedAtMs,
+    });
+
+    await completeProcessingAiSuggestion({
+      suggestionId,
+      suggestedText: generated.text,
+      evaluationReason: generated.provider === 'approved_memory'
+        ? `Single-row AI suggestion reused an exact approved-memory match (${generated.draftProfile}).`
+        : `Single-row AI suggestion generated. Draft model: ${generated.modelName} (${generated.draftProfile}).`,
+      completedBy: editorId,
+    });
+
+    await updateWorkspaceAiGenerationProgress(job, {
+      stage: 'completed',
+      translationId,
+      completed: 3,
+      total: 3,
+      draftModelName: generated.modelName,
+      draftProfile: generated.draftProfile,
+      elapsedMs: Date.now() - startedAtMs,
+    });
+    await clearJobCancellation(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
+
+    return {
+      translationId,
+      suggestionId,
+      generated: true,
+    };
+  } catch (error) {
+    if (isJobCancellationError(error)) {
+      const reason = error.message || 'AI job stopped by user.';
+      await failProcessingAiSuggestion({
+        suggestionId,
+        reason,
+        failedBy: editorId,
+      });
+      await updateWorkspaceAiGenerationProgress(job, {
+        stage: 'stopped',
+        translationId,
+        completed: 0,
+        total: 1,
+        message: reason,
+        elapsedMs: Date.now() - startedAtMs,
+      });
+      job.discard();
+      await clearJobCancellation(WORKSPACE_AI_GENERATION_QUEUE_NAME, jobId);
       throw error;
     }
-  },
+
+    const reason = error instanceof Error ? error.message : 'Unknown AI generation failure.';
+    const maxAttempts = typeof job.opts.attempts === 'number' && job.opts.attempts > 0 ? job.opts.attempts : 1;
+    const isFinalAttempt = job.attemptsMade + 1 >= maxAttempts;
+
+    if (isFinalAttempt) {
+      await failProcessingAiSuggestion({
+        suggestionId,
+        reason,
+        failedBy: editorId,
+      });
+    } else {
+      console.warn(
+        `[WorkspaceAiGenerationWorker] Job ${job.id} failed attempt ${job.attemptsMade + 1}/${maxAttempts}; retrying without marking suggestion failed.`,
+        reason
+      );
+    }
+    throw error;
+  }
+}
+
+export const workspaceAiGenerationWorker = new Worker<WorkspaceAiGenerationJobData>(
+  WORKSPACE_AI_GENERATION_QUEUE_NAME,
+  // A person is waiting on this one suggestion: let its local AI calls pass queued bulk and evaluation calls.
+  (job: Job<WorkspaceAiGenerationJobData>) =>
+    runWithLocalAiPriority('interactive', () => processWorkspaceAiGenerationJob(job)),
   {
     connection: getRedisConnection(),
     concurrency: Math.max(1, env.WORKER_CONCURRENCY),

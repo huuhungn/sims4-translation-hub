@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { db } from '@/db';
 import { translationContexts } from '@/db/schema';
 import { env } from '@/lib/env';
+import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { sql, eq } from 'drizzle-orm';
 import { DatabaseError, OllamaError } from '@/lib/errors';
@@ -116,10 +117,33 @@ async function embedBatchWithOllamaUnqueued(
   return data.embeddings as number[][];
 }
 
+const embeddingStats = { memoryHits: 0, storedHits: 0, storedLookupErrors: 0, ollamaCalls: 0 };
+
+/** Where query embeddings came from since this process started. */
+export function getEmbeddingSourceStats(): typeof embeddingStats {
+  return { ...embeddingStats };
+}
+
+/** A stored vector is reused only when it has the active model's full dimension and only finite values. */
+export function isReusableStoredEmbedding(vector: unknown): vector is number[] {
+  return (
+    Array.isArray(vector) &&
+    vector.length === EMBEDDING_VECTOR_DIMENSIONS &&
+    vector.every((value) => typeof value === 'number' && Number.isFinite(value))
+  );
+}
+
+export type StoredEmbeddingLookup = () => Promise<number[] | null | undefined>;
+
+/**
+ * Embeds text with Ollama. `storedVector` may return a vector already saved in the
+ * database for exactly this text and model; using it skips the Ollama call, which on a
+ * small GPU also avoids reloading the embedding model after a chat call unloaded it.
+ */
 export async function embedTextWithOllama(
   text: string,
   timeoutMs = env.OLLAMA_TIMEOUT_MS,
-  options: { signal?: AbortSignal } = {}
+  options: { signal?: AbortSignal; storedVector?: StoredEmbeddingLookup } = {}
 ): Promise<number[]> {
   requireEmbedModel();
   const cacheKey = getEmbeddingCacheKey(text);
@@ -127,10 +151,28 @@ export async function embedTextWithOllama(
   const now = Date.now();
 
   if (cached && now - cached.cachedAt < EMBEDDING_CACHE_TTL_MS) {
+    embeddingStats.memoryHits += 1;
     return cached.vector;
   }
 
   const computeEmbedding = async () => {
+    if (options.storedVector) {
+      try {
+        const stored = await options.storedVector();
+        if (isReusableStoredEmbedding(stored)) {
+          embeddingStats.storedHits += 1;
+          embeddingCache.set(cacheKey, { vector: stored, cachedAt: Date.now() });
+          pruneEmbeddingCache();
+          return stored;
+        }
+      } catch (error) {
+        // A failed lookup only costs the saving; Ollama below still answers.
+        embeddingStats.storedLookupErrors += 1;
+        console.warn(`[Embedding] Stored vector lookup failed, embedding with Ollama: ${getErrorMessage(error)}`);
+      }
+    }
+
+    embeddingStats.ollamaCalls += 1;
     try {
       const vector = await runWithOllamaRagSlot(
         () => embedTextWithOllamaEmbedEndpoint(text, timeoutMs, options),

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { JobType } from 'bullmq';
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   dictionaryReferenceEmbeddings,
@@ -893,9 +893,27 @@ async function assertDictionaryReferenceIndexNotCancelled(
   await options.assertNotCancelled?.();
 }
 
+async function findStoredDictionaryEmbedding(text: string): Promise<number[] | null> {
+  const [row] = await db
+    .select({ embedding: dictionaryReferenceEmbeddings.embedding })
+    .from(dictionaryReferenceEmbeddings)
+    .where(
+      and(
+        eq(dictionaryReferenceEmbeddings.embeddingTextHash, hashText(text)),
+        eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL),
+        isNotNull(dictionaryReferenceEmbeddings.embedding)
+      )
+    )
+    .limit(1);
+  return row?.embedding ?? null;
+}
+
 async function embedDictionaryReferenceText(
   input: DictionaryEmbeddingInput,
-  options: DictionaryReferenceIndexCancellationOptions = {}
+  options: DictionaryReferenceIndexCancellationOptions & {
+    /** Query path only: reuse a vector already indexed for the identical text. Indexing always re-embeds. */
+    reuseStoredVector?: boolean;
+  } = {}
 ): Promise<DictionaryReferenceEmbeddingResult> {
   const attempts = buildDictionaryEmbeddingAttempts(input);
   const failedAttempts: string[] = [];
@@ -907,7 +925,10 @@ async function embedDictionaryReferenceText(
       const embedding = await embedTextWithOllama(
         attempt.text,
         options.timeoutMs ?? env.DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS,
-        { signal: options.signal }
+        {
+          signal: options.signal,
+          storedVector: options.reuseStoredVector ? () => findStoredDictionaryEmbedding(attempt.text) : undefined,
+        }
       );
       const warnings = attempt.warning ? [...input.warnings, attempt.warning] : input.warnings;
       return {
@@ -3208,6 +3229,7 @@ export async function getDictionaryReferenceMatches(input: {
     }
 
     const queryEmbedding = await embedDictionaryReferenceText(queryInput, {
+      reuseStoredVector: true,
       timeoutMs: input.timeoutMs,
       signal: input.signal,
     });

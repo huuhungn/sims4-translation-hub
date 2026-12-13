@@ -27,6 +27,7 @@ import {
   Gamepad2,
   Languages,
   Loader2,
+  MoveHorizontal,
   Play,
   Plus,
   Puzzle,
@@ -6064,6 +6065,9 @@ function WorkspacePageContent() {
                     { id: 'all', label: 'All Rows', icon: <CheckCircle2 className="h-4 w-4" /> },
                     { id: 'empty', label: 'Empty Rows', icon: <X className="h-4 w-4" /> },
                     { id: 'has_content', label: 'Translated Rows', icon: <FileText className="h-4 w-4" /> },
+                    // Filtered on the server with the same rules as the row badges (components/workspace/review-signals.ts).
+                    { id: 'long_target', label: 'Dài bất thường so với EN', icon: <MoveHorizontal className="h-4 w-4" /> },
+                    { id: 'same_as_source', label: 'VI trùng EN', icon: <Languages className="h-4 w-4" /> },
                   ]}
                   placeholder="Content Filter"
                   leadingIcon={<FileText className="h-4 w-4" />}

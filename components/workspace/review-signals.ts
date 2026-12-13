@@ -5,9 +5,10 @@ export type ReviewSignal =
   | { kind: 'long_target'; ratio: number };
 
 // Game tokens ({0.SimFirstName}, <b>, \n) do not count toward the visible length.
-const TOKEN_PATTERN = /\{[^{}]*\}|<[^<>]*>|\\n/g;
-const LONG_RATIO = 1.8;
-const LONG_MIN_CHARS = 24;
+// The workspace list filters run the same rules in SQL (services/workspace.service.ts), so these are shared.
+export const TOKEN_PATTERN = /\{[^{}]*\}|<[^<>]*>|\\n/g;
+export const LONG_RATIO = 1.8;
+export const LONG_MIN_CHARS = 24;
 
 // Counted in code points after NFC, so decomposed Vietnamese (base letter + combining marks) is not over-counted.
 function visibleLength(text: string): number {

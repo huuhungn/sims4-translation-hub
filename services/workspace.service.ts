@@ -34,11 +34,12 @@ import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
+import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
-export type WorkspaceContentFilter = 'all' | 'empty' | 'has_content';
+export { WORKSPACE_CONTENT_FILTERS, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
 
 export interface WorkspaceListOptions {
   projectId?: string;
@@ -577,7 +578,10 @@ export interface WorkspaceFocusResolveResult {
   matchedBy: 'translation_id' | 'instance_id_translation' | 'instance_id_source';
 }
 
-function buildContentWhere(content: WorkspaceContentFilter) {
+function buildContentWhere(content: WorkspaceContentFilter, sourceText: SQL) {
+  if (content === 'long_target' || content === 'same_as_source') {
+    return buildReviewSignalWhere(content, sourceText);
+  }
   if (content === 'empty') {
     return or(isNull(translations.id), isNull(translations.vietnameseText), eq(translations.vietnameseText, ''));
   }
@@ -693,7 +697,7 @@ function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   }
 
   if (scope.content) {
-    const contentWhere = buildContentWhere(scope.content);
+    const contentWhere = buildContentWhere(scope.content, sql`${translations.englishText}`);
     if (contentWhere) whereClauses.push(contentWhere);
   }
 
@@ -737,7 +741,10 @@ function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: s
   }
 
   if (scope.content) {
-    const contentWhere = buildContentWhere(scope.content);
+    const contentWhere = buildContentWhere(
+      scope.content,
+      sql`coalesce(${lot51StringSources.value}, ${translations.englishText})`
+    );
     if (contentWhere) whereClauses.push(contentWhere);
   }
 

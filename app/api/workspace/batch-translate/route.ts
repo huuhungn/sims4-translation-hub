@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { listTranslationsForBatchTranslation } from '@/services/translation.service';
+import { WORKSPACE_CONTENT_FILTERS } from '@/services/workspace.service';
 import { AppError, DatabaseError } from '@/lib/errors';
 import { collectTranslationIdsFromJob, getBatchTranslateJobId, getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import type { WorkspaceBulkFilterScopeData } from '@/lib/queue';
@@ -35,7 +36,7 @@ const filterScopeSchema = z.object({
     'target_unchanged',
   ]).optional(),
   aiScore: z.enum(['all', 'evaluated', 'pending', 'high_confidence', 'low_confidence']).optional(),
-  content: z.enum(['all', 'empty', 'has_content']).optional(),
+  content: z.enum(WORKSPACE_CONTENT_FILTERS).optional(),
   search: z.string().trim().max(300).optional(),
 });
 const selectionSchema = z.discriminatedUnion('mode', [

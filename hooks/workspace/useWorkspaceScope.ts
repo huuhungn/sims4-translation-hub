@@ -24,7 +24,9 @@ export type WorkspaceSourceFilter =
   | 'target_candidate_added'
   | 'target_unchanged';
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
-export type WorkspaceContentFilter = 'all' | 'empty' | 'has_content';
+// Same values as WORKSPACE_CONTENT_FILTERS in services/workspace.service.ts; long_target and same_as_source run on the server.
+export const WORKSPACE_CONTENT_FILTER_OPTIONS = ['all', 'empty', 'has_content', 'long_target', 'same_as_source'] as const;
+export type WorkspaceContentFilter = (typeof WORKSPACE_CONTENT_FILTER_OPTIONS)[number];
 export interface WorkspaceOptionProject {
   id: string;
   key: string;
@@ -98,7 +100,7 @@ function normalizeAiScoreFilter(value: string | null): WorkspaceAiScoreFilter {
 }
 
 function normalizeContentFilter(value: string | null): WorkspaceContentFilter {
-  return value === 'empty' || value === 'has_content' ? value : 'all';
+  return WORKSPACE_CONTENT_FILTER_OPTIONS.find((option) => option === value) ?? 'all';
 }
 
 function sortPackFiles(files: WorkspaceOptionFile[]): WorkspaceOptionFile[] {

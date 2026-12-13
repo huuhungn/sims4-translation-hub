@@ -65,7 +65,9 @@
     "archive:wiki-runs": "tsx scripts/archive-superseded-wiki-runs.ts",
     "test:prompt-game-knowledge": "tsx scripts/test-prompt-game-knowledge.ts",
     "test:package-readback": "tsx scripts/test-package-readback.ts",
-    "export:package": "tsx scripts/release/export-package.ts"
+    "export:package": "tsx scripts/release/export-package.ts",
+    "test:game-patch-delta": "tsx scripts/test-game-patch-delta.ts",
+    "delta:game-patch": "tsx scripts/release/game-patch-delta.ts"
   },
   "dependencies": {
     "@langchain/community": "^1.1.27",

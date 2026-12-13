@@ -337,26 +337,28 @@ function countProtectedSyntax(text: string, lineBreaks: number): SyntaxCounts {
 // Encoding damage the game cannot show: each finding is listed only when the target has more of it than the source.
 // UTF-8 Vietnamese read as Windows-1252 or Latin-1 ("KhÃ´ng" for "Không", "Ä‘" for "đ") leaves a lead
 // character (Ã, Ä, Æ, á + º/»...) followed by a byte-range character. A codepage that cannot hold the
-// letter leaves U+FFFD or "?" ("Kh?ng"), and Latin-1 leaves C1 control characters.
+// letter leaves U+FFFD or "?" ("Kh?ng B? S?t"), and Latin-1 leaves C1 control characters.
 const CP1252_HIGH = String.fromCharCode(
   0x20ac, 0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021, 0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0x017d,
   0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0x017e, 0x0178
 );
-// Punctuation that may follow a real word ending in Â or Ã ("NGÃ”"), so it never counts after those two.
-const WORD_TRAILERS = String.fromCharCode(0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2013, 0x2014, 0x2022, 0xa0, 0xab, 0xbb, 0xb7);
+// Closing punctuation that may follow a real capitalised word ending in Â or Ã ("“NGÃ”", "ĐÃ…").
+const WORD_TRAILERS = String.fromCharCode(0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2013, 0x2014, 0x2022, 0xab, 0xbb, 0xb7);
 const MOJIBAKE_TAIL = `[\\x80-\\xBF${CP1252_HIGH}]`;
 const MOJIBAKE_PATTERN = new RegExp(
   [
     // Leads that never start a Vietnamese letter: Ä (đ, ă, ĩ), Å (ũ), Æ (ơ, ư).
     `[\\xC4\\xC5\\xC6]${MOJIBAKE_TAIL}`,
-    // Â and Ã are Vietnamese capitals, so a word-trailing mark after them is not damage.
-    `[\\xC2\\xC3](?![${WORD_TRAILERS}])${MOJIBAKE_TAIL}`,
+    // Â and Ã are Vietnamese capitals: after a lowercase letter they are always damage ("KhÃ”ng" is not a word),
+    // otherwise closing punctuation that ends the word ("NGÃ” ") is not, but the same mark before a letter is ("KHÃ”NG" for "KHÔNG").
+    `(?<=\\p{Ll})[\\xC2\\xC3]${MOJIBAKE_TAIL}`,
+    `[\\xC2\\xC3](?![${WORD_TRAILERS}](?!\\p{L}))${MOJIBAKE_TAIL}`,
     // Three-byte letters (ạ...ỹ) read as á + º/» + one more.
     `\\xE1[\\xBA\\xBB]${MOJIBAKE_TAIL}`,
     // Decomposed tone marks (U+0300, U+0301, U+0303, U+0309, U+0323) read as Ì + one more.
     `\\xCC[\\x80\\x81\\x83\\x89\\xA3${String.fromCharCode(0x20ac, 0x0192, 0x2030)}]`,
   ].join('|'),
-  'g'
+  'gu'
 );
 const C1_CONTROL_PATTERN = /[\x80-\x9F]/g;
 const QUESTION_IN_WORD_PATTERN = /(?<=\p{L})\?(?=\p{Ll})/gu;
@@ -373,7 +375,8 @@ export function findEncodingDamage(source: string, target: string): string[] {
     findings.push(`UTF-8 read as Windows-1252: ${sample}`);
   }
   if (count(target, C1_CONTROL_PATTERN) > count(source, C1_CONTROL_PATTERN)) findings.push('C1 control characters');
-  if (count(target, QUESTION_IN_WORD_PATTERN) > count(source, QUESTION_IN_WORD_PATTERN)) findings.push('"?" in place of a letter');
+  // Damage hits every accented letter, so one "?" inside a word ("sao?được") is more likely a missing space than lost text.
+  if (count(target, QUESTION_IN_WORD_PATTERN) - count(source, QUESTION_IN_WORD_PATTERN) >= 2) findings.push('"?" in place of letters');
   return findings;
 }
 

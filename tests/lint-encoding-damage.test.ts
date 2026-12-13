@@ -16,6 +16,10 @@ assert.deepEqual(findEncodingDamage(source, clean), []);
 assert.deepEqual(findEncodingDamage('"No!"', `"NGÃ${String.fromCharCode(0x201d)}`), []);
 assert.deepEqual(findEncodingDamage('Wait...', `TẤT CẢ ĐÃ${String.fromCharCode(0x2026)}`), []);
 assert.deepEqual(findEncodingDamage('Is it?', 'Thật sao? Được'), []);
+assert.deepEqual(findEncodingDamage('ÂM NHẠC', 'ÂM NHẠC'), []);
+assert.deepEqual(findEncodingDamage('Done.', 'ĐÃ— xong'), []);
+// One "?" inside a word is a missing space, not lost letters.
+assert.deepEqual(findEncodingDamage('Really? Yes', 'Thật sao?được'), []);
 assert.deepEqual(findEncodingDamage('Open page?id=1', 'Mở page?id=1'), []);
 assert.equal(damaged(source, clean), false);
 
@@ -27,6 +31,11 @@ assert.ok(damaged(source, cp1252));
 assert.ok(damaged('Lot', asWindows1252('Lô đất')));
 assert.ok(damaged('Fan', asWindows1252('Người hâm mộ')));
 assert.ok(damaged('Done', asWindows1252('Xong rồi')));
+// Capitals whose second byte reads as punctuation (Ô as Ã + U+201D, à as Ã + NBSP) are caught when a letter follows or precedes.
+// A lone all-caps word ending in Ó/Ô ("CÓ") reads like "NGÃ" + a closing quote; the next damaged letter gives it away.
+for (const word of ['KHÔNG', 'CÓ THỂ', 'Ôi', 'Và', 'Nhà', 'MÕM']) {
+  assert.match(findEncodingDamage('Text', asWindows1252(word)).join(), /UTF-8 read as Windows-1252/, word);
+}
 // Decomposed tone marks read as Ì + one more.
 assert.match(findEncodingDamage('Dance', asWindows1252('Múa'.normalize('NFD'))).join(), /UTF-8 read as Windows-1252/);
 
@@ -36,7 +45,7 @@ assert.ok(findEncodingDamage(source, latin1).includes('C1 control characters'));
 
 // Fail: a codepage without the letter leaves U+FFFD or "?" inside the word.
 assert.ok(findEncodingDamage(source, `Kh${REPLACEMENT}ng B? S${REPLACEMENT}t`).includes(`replacement character ${REPLACEMENT}`));
-assert.ok(findEncodingDamage(source, 'Kh?ng B? S?t Manh M?i N?o').includes('"?" in place of a letter'));
+assert.ok(findEncodingDamage(source, 'Kh?ng B? S?t Manh M?i N?o').includes('"?" in place of letters'));
 
 // Only damage beyond the source counts.
 assert.deepEqual(findEncodingDamage(`Bad ${REPLACEMENT} byte`, `Byte ${REPLACEMENT} hỏng`), []);

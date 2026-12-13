@@ -10,13 +10,18 @@ assert.equal(packName('gp05/Strings_ENG_US.package'), 'GP05');
 assert.ok(layerOrder('EP01/Strings_ENG_US.package') < layerOrder('Delta_LE/EP01/Strings_ENG_US.package'));
 assert.ok(layerOrder('Delta_LE/EP01/Strings_ENG_US.package') < layerOrder('Delta/EP01/Strings_ENG_US.package'));
 
-// Delta: new, changed, blank and removed keys; whitespace-only edits do not count.
+// Delta: new, changed, blank and removed keys. CRLF and end whitespace are noise; spacing inside the text is content.
 const table = (entries: Array<[number, string]>): StringTable => new Map(entries.map(([k, text]) => [k, { pack: 'EP01', text }]));
-const baseline = table([[1, 'Hello'], [2, 'Old text'], [3, 'Same  text '], [4, 'Gone']]);
-const current = table([[1, 'Hello'], [2, 'New text'], [3, 'Same text'], [5, 'Brand new'], [6, ' '], [7, '']]);
+const baseline = table([
+  [1, 'Hello'], [2, 'Old text'], [3, 'Same text '], [4, 'Gone'], [8, 'Two\r\nlines'], [9, 'One space'], [10, 'Line\nbreak'],
+]);
+const current = table([
+  [1, 'Hello'], [2, 'New text'], [3, ' Same text'], [5, 'Brand new'], [6, ' '], [7, ''], [8, 'Two\nlines'],
+  [9, 'One  space'], [10, 'Line break'],
+]);
 const diff = diffTables(current, baseline);
 assert.deepEqual(diff.added, [5]);
-assert.deepEqual(diff.changed, [2]);
+assert.deepEqual(diff.changed, [2, 9, 10], 'inner spacing and line-break edits count as changes');
 assert.deepEqual(diff.blank, [6, 7]);
 assert.deepEqual(diff.removed, [4]);
 

@@ -11,7 +11,8 @@
  * --out       output folder: game-english.csv (this build's snapshot, the next run's baseline), new.csv and
  *             changed.csv (TS4 Extractor format: Key,Pack,Locale,Source Text, ready for the hub's source import),
  *             removed.csv, summary.json.
- * Whitespace-only differences (trailing spaces, CRLF) are storage noise and do not count as a change; new or changed
+ * Only storage noise is ignored: CRLF vs LF and whitespace at the ends of a string. Any other edit, including spaces
+ * or line breaks inside the text, counts as a change; new or changed
  * strings that are blank have nothing to translate and are only counted (blankSkipped).
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -75,8 +76,8 @@ export function readSnapshot(csvText: string): StringTable {
   return strings;
 }
 
-// Game strings write line breaks as a literal \n, so folding real whitespace never hides a line-break edit.
-const squash = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
+// Storage noise only (CRLF, leading or trailing whitespace); spacing inside the text is content and is compared as is.
+const squash = (text: string) => text.replace(/\r\n?/g, '\n').trim();
 
 /** New and changed keys hold text to translate; blank strings (the game ships some) have nothing and are only counted. */
 export function diffTables(current: StringTable, baseline: StringTable) {
@@ -165,7 +166,7 @@ async function main() {
   writeFileSync(path.join(out, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
 
   console.log(`${LOG} package files ${summary.packageFiles}, game strings ${summary.gameStrings}, baseline ${summary.baselineStrings} (${baselineLabel})`);
-  console.log(`${LOG} new ${summary.new}  changed ${summary.changed} (whitespace-only ignored)  blank skipped ${summary.blankSkipped}  removed ${summary.removed}`);
+  console.log(`${LOG} new ${summary.new}  changed ${summary.changed} (CRLF and end whitespace ignored)  blank skipped ${summary.blankSkipped}  removed ${summary.removed}`);
   console.log(`${LOG} new by pack: ${Object.entries(summary.newByPack).map(([p, n]) => `${p} ${n}`).join(', ') || 'none'}`);
   console.log(`${LOG} wrote ${out}: game-english.csv (next baseline), new.csv, changed.csv, removed.csv, summary.json`);
 }

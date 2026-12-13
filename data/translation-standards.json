@@ -133,6 +133,13 @@
       "note": "R3 standard 2026-12."
     },
     {
+      "en": "Delicioso",
+      "vi": "Delicioso",
+      "caseSensitive": true,
+      "excludePattern": "Delicioso!",
+      "note": "Realm of Magic spell name, kept English like keepEnglish.spell_name (owner decision, review round 10, 2026-12-13). Listed here for its exclusion: a food description ends with the Spanish exclamation \"Delicioso!\", which is not the spell."
+    },
+    {
       "en": "Sims",
       "vi": "Sims",
       "acceptVariants": [
@@ -608,6 +615,30 @@
       "Copperdale High School",
       "The Bluffs",
       "Von Haunt Estate"
+    ],
+    "spell_name": [
+      "Burgliate",
+      "Chillio",
+      "Copypasto",
+      "Decursify",
+      "Dedeathify",
+      "Deliriate",
+      "Despairio",
+      "Duplicato",
+      "Floralorial",
+      "Furio",
+      "Herbio",
+      "Homewardial",
+      "Infatuate",
+      "Inferniate",
+      "Minionize",
+      "Morphiate",
+      "Necrocall",
+      "Repairio",
+      "Scruberoo",
+      "Strangeify",
+      "Transportalate",
+      "Zipzap"
     ],
     "world_name": [
       "Anchorpoint Wharf",

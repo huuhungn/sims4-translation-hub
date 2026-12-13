@@ -141,6 +141,12 @@ const keptEnglish = (term: StandardTerm) => term.vi === term.en;
 // A kept-English name may keep the source's plural ("Llamas").
 const acceptedSpellings = (term: StandardTerm) => [...(term.acceptVariants ?? []), ...(keptEnglish(term) ? (term.sourceVariants ?? []) : [])];
 
+// The standard spelling and accepted variants follow the term's caseSensitive, so "willow creek" is not "Willow Creek".
+const hasStandardSpelling = (text: string, term: StandardTerm) =>
+  targetHasTerm(text, term.vi, spellingsOf(term).accepted, term.caseSensitive === true);
+const standardSpellingRanges = (text: string, term: StandardTerm) =>
+  findTargetTermRanges(text, term.vi, spellingsOf(term).accepted, [], term.caseSensitive === true);
+
 function blankRanges(text: string, ranges: readonly { start: number; end: number }[]): string {
   let result = text;
   for (const range of ranges) result = `${result.slice(0, range.start)}${' '.repeat(range.end - range.start)}${result.slice(range.end)}`;
@@ -169,15 +175,16 @@ export function findStandardsIssues(sourceText: string, targetText: string, stan
     if (!mentions(lowerSource, spellings.english) || !sourceHasTerm(term.en, source, term)) continue;
 
     if (keptEnglish(term)) {
-      if (!mentions(lowerTarget, spellings.standard) || !targetHasTerm(target, term.vi, spellings.accepted)) translatedNames.push(term);
+      if (!mentions(lowerTarget, spellings.standard) || !hasStandardSpelling(target, term)) translatedNames.push(term);
     } else if (mentions(lowerTarget, spellings.english)) {
       // English allowed by the standards is blanked first: the term's own spelling ("Reaper" inside "Grim Reaper") and
       // kept-English names ("The Sims 4 Toddler Stuff" for "Toddler").
       withoutKeptEnglish ??= blankKeptEnglish(source, lowerSource, target, lowerTarget, standards);
-      const rest = blankRanges(withoutKeptEnglish, findTargetTermRanges(withoutKeptEnglish, term.vi, spellings.accepted));
+      const rest = blankRanges(withoutKeptEnglish, standardSpellingRanges(withoutKeptEnglish, term));
       if (sourceHasTerm(term.en, rest, term)) englishLeft.push(term);
     }
 
+    // Replaced spellings stay case-insensitive: "Thần Chết" is as wrong as "thần chết".
     if (term.forbidden.length > 0 && mentions(lowerTarget, term.forbidden)) {
       for (const spelling of term.forbidden) if (targetHasTerm(target, spelling)) forbidden.push({ term, spelling });
     }
@@ -234,7 +241,7 @@ function blankKeptEnglish(source: string, lowerSource: string, target: string, l
         keptEnglish(term) &&
         mentions(lowerTarget, spellingsOf(term).standard) &&
         mentions(lowerSource, spellingsOf(term).standard) &&
-        targetHasTerm(source, term.vi, spellingsOf(term).accepted)
+        hasStandardSpelling(source, term)
     )
-    .reduce((text, term) => blankRanges(text, findTargetTermRanges(text, term.vi, spellingsOf(term).accepted)), target);
+    .reduce((text, term) => blankRanges(text, standardSpellingRanges(text, term)), target);
 }

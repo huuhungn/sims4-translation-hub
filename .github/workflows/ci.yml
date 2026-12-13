@@ -1,16 +1,50 @@
 name: CI
 
+# Private repo: Actions minutes are billed, so the work is tiered.
+# Tier 1 (every PR): a few-second job that looks at the changed paths.
+# Tier 2 (only when code or build config changed): typecheck, lint and the DB-free unit tests.
+# Heavy checks (test:rag-quality, live evaluation, anything that needs Postgres or Ollama) never run here;
+# run them locally with the stack up. workflow_dispatch runs tier 2 on demand for any branch.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Did code or build config change?
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA"...HEAD)
+          echo "$changed"
+          # Docs, PowerShell tools and other non-TypeScript files cannot break typecheck, lint or the tests.
+          if grep -Eq '\.(ts|tsx|js|jsx|mjs|cjs|json)$|^(package-lock\.json|\.npmrc|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|drizzle\.config\.ts|\.github/workflows/)' <<< "$changed"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "No code or build config changed: typecheck, lint and tests are skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   checks:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

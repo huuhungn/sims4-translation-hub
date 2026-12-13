@@ -697,7 +697,12 @@ function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
   }
 
   if (scope.content) {
-    const contentWhere = buildContentWhere(scope.content, sql`${translations.englishText}`);
+    // Same source text the row and its badge show. Every query that passes a content filter here left-joins
+    // lot51StringSources on translations.sourceId (list, counts, bulk ids); bulk delete passes no content filter.
+    const contentWhere = buildContentWhere(
+      scope.content,
+      sql`coalesce(${lot51StringSources.value}, ${translations.englishText})`
+    );
     if (contentWhere) whereClauses.push(contentWhere);
   }
 

@@ -35,6 +35,7 @@
     "test:game-string-context": "tsx scripts/test-game-string-context.ts",
     "test:translation-lint": "tsx scripts/test-translation-lint.ts",
     "test:lint-syntax-mismatch": "tsx tests/lint-syntax-mismatch.test.ts",
+    "test:lint-encoding-damage": "tsx tests/lint-encoding-damage.test.ts",
     "test:ollama-think-default": "tsx scripts/test-ollama-think-default.ts",
     "test:thinking-budget": "tsx scripts/test-thinking-budget.ts",
     "test:stbl-preflight": "tsx scripts/test-stbl-preflight.ts",

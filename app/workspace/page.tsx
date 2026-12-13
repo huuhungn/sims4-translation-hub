@@ -2342,6 +2342,10 @@ function WorkspacePageContent() {
   // Undo for the last bulk approve, shown only while its own success message is on screen.
   const [bulkApproveUndo, setBulkApproveUndo] = useState<{ ids: number[]; message: string } | null>(null);
   const [undoingBulkApprove, setUndoingBulkApprove] = useState(false);
+  const bulkApproveUndoRef = useRef(bulkApproveUndo);
+  useEffect(() => {
+    bulkApproveUndoRef.current = bulkApproveUndo;
+  }, [bulkApproveUndo]);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
   const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
   const [syncingWorkspaceFromDictionary, setSyncingWorkspaceFromDictionary] = useState(false);
@@ -4914,8 +4918,10 @@ function WorkspacePageContent() {
         throw new Error(getErrorMessageFromPayload(payload, 'Failed to undo the bulk approval'));
       }
 
-      setBulkApproveUndo(null);
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
+      // A newer bulk approve may have finished meanwhile; keep its undo button and message.
+      if (bulkApproveUndoRef.current?.ids !== ids) return;
+      setBulkApproveUndo(null);
       setSuccessMessage(
         payload.data.skippedCount > 0
           ? `Đã hoàn tác ${payload.data.unapprovedCount} dòng về Needs Review; ${payload.data.skippedCount} dòng đã đổi trạng thái từ trước nên giữ nguyên.`
@@ -6224,7 +6230,7 @@ function WorkspacePageContent() {
                   ) : (
                     <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  Hoàn tác ({bulkApproveUndo.ids.length})
+                  Hoàn tác: {bulkApproveUndo.ids.length} dòng về Needs Review
                 </button>
               ) : null}
             </motion.div>

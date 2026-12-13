@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
-import { compareWithExpected, hexKey, readPackageStbls, type ReadbackComparison } from './package-readback';
+import { compareWithExpected, readPackageStbls, type ExpectedPack, type ReadbackComparison } from './package-readback';
 
 loadLocalEnvFile();
 process.env.DATABASE_URL ||= 'postgresql://postgres:postgres@localhost:5433/sims4_translation_hub';
@@ -61,6 +61,7 @@ async function main() {
   const { db } = await import('../../db');
   const { exportWorkspacePackageBundle } = await import('../../services/workspace.service');
   const { normalizeStblText, parseStblKey } = await import('../../lib/stbl-writer');
+  const { buildStblInstance } = await import('../../lib/package-writer');
 
   const fileIds = values.files
     ? values.files.split(',').map((id) => id.trim()).filter(Boolean)
@@ -69,12 +70,18 @@ async function main() {
           sql`select distinct file_id from translations where status = 'approved' and file_id is not null order by file_id`
         )) as unknown as { file_id: string }[]
       ).map((row) => row.file_id);
+  if (fileIds.length === 0) throw new Error('No project file has an approved row; nothing to export.');
   console.log(`${LOG} packs to export: ${fileIds.length}`);
 
-  // Expected content, queried here rather than taken from the exporter: approved, non-empty rows whose source is
-  // still active (the exporter's rule). Approved rows on a retired source are counted, not expected.
+  // Expected content, queried here rather than taken from the exporter: per pack, approved non-empty rows whose
+  // source is still active (the exporter's rule), the newest row winning on a duplicate key. Approved rows on a
+  // retired source are counted, not expected.
+  const ids = sql.join(fileIds.map((id) => sql`${id}::uuid`), sql`, `);
+  const files = (await db.execute(
+    sql`select id, project_id, slug from project_files where id in (${ids})`
+  )) as unknown as { id: string; project_id: string; slug: string }[];
   const rows = (await db.execute(sql`
-    select t.instance_id, t.vietnamese_text,
+    select t.file_id, t.instance_id, t.vietnamese_text,
       case
         when t.source_id is not null then exists (
           select 1 from lot51_string_sources s
@@ -86,21 +93,27 @@ async function main() {
             and coalesce(p.source_lifecycle, 'active') = 'active')
       end as active
     from translations t
-    where t.status = 'approved'
-      and t.file_id in (${sql.join(fileIds.map((id) => sql`${id}::uuid`), sql`, `)})
-      and btrim(t.vietnamese_text) <> ''
-  `)) as unknown as { instance_id: string; vietnamese_text: string; active: boolean }[];
-  const expected = new Map<number, Set<string>>();
+    where t.status = 'approved' and t.file_id in (${ids})
+    order by t.updated_at, t.id
+  `)) as unknown as { file_id: string; instance_id: string; vietnamese_text: string; active: boolean }[];
+  const packByFile = new Map<string, ExpectedPack & { instance: bigint }>();
+  for (const file of files) {
+    // Same stable name as the exporter's package instance (services/workspace.service.ts buildPackageInstance).
+    const instance = buildStblInstance(`sims4-translation-hub:${file.project_id}:${file.slug}`);
+    packByFile.set(file.id, { name: file.slug, instance, strings: new Map() });
+  }
   let retiredRows = 0;
   for (const row of rows) {
+    if (row.vietnamese_text.trim().length === 0) continue;
     if (!row.active) {
       retiredRows += 1;
       continue;
     }
-    const key = parseStblKey(row.instance_id);
-    const texts = expected.get(key) ?? new Set<string>();
-    texts.add(normalizeStblText(row.vietnamese_text));
-    expected.set(key, texts);
+    packByFile.get(row.file_id)?.strings.set(parseStblKey(row.instance_id), normalizeStblText(row.vietnamese_text));
+  }
+  const expected = new Map<bigint, ExpectedPack>();
+  for (const pack of packByFile.values()) {
+    if (pack.strings.size > 0) expected.set(pack.instance, pack);
   }
 
   const reports: VariantReport[] = [];
@@ -114,7 +127,7 @@ async function main() {
 
     const onDisk = readFileSync(target);
     const comparison = compareWithExpected(readPackageStbls(onDisk), expected, testMode);
-    const sample = (keys: number[]) => keys.slice(0, 5).map(hexKey);
+    const sample = (items: string[]) => items.slice(0, 5);
     const report: VariantReport = {
       ...comparison,
       file: target,
@@ -136,6 +149,8 @@ async function main() {
         comparison.missing.length === 0 &&
         comparison.mismatch.length === 0 &&
         comparison.notApproved.length === 0 &&
+        comparison.missingTables.length === 0 &&
+        comparison.unknownTables.length === 0 &&
         comparison.tables === bundle.packCount,
     };
     reports.push(report);
@@ -144,10 +159,11 @@ async function main() {
     console.log(`${LOG} ${path.basename(target)}`);
     console.log(`  size ${report.bytes} B  sha256 ${report.sha256}`);
     console.log(`  packs ${report.packs} (tables read back ${report.tables})  records ${report.records}  warnings ${report.warnings}  skipped ${report.skippedPacks.length}`);
-    console.log(`  keys in package ${report.packageKeys}  approved keys ${report.expectedKeys}  approved rows on retired sources ${retiredRows}`);
+    console.log(`  strings in package ${report.packageKeys}  expected ${report.expectedKeys}  approved rows on retired sources ${retiredRows}`);
+    console.log(`  tables missing ${report.missingTables.length}  unknown ${report.unknownTables.length}`);
     console.log(`  missing ${report.missing}  mismatch ${report.mismatch}  not approved ${report.notApproved}${testMode ? `  unmarked ${report.unmarked}` : ''}`);
     for (const [label, keys] of Object.entries(report.samples)) {
-      if (keys.length) console.log(`  ${label}: ${keys.join(' ')}`);
+      if (keys.length) console.log(`  ${label}: ${keys.join(', ')}`);
     }
     console.log(`  ${report.ok ? 'OK' : 'FAILED'}  report ${target}.report.json`);
   }

@@ -115,62 +115,78 @@ export function stripTestMarker(key: number, text: string): string {
   return text.startsWith(marker) ? text.slice(marker.length) : text;
 }
 
+/** What one pack must hold: the newest approved text of each key, normalized as the STBL stores it. */
+export interface ExpectedPack {
+  name: string;
+  strings: Map<number, string>;
+}
+
 export interface ReadbackComparison {
   tables: number;
   packageKeys: number;
   expectedKeys: number;
-  /** approved key with an active source that the package lacks */
-  missing: number[];
-  /** key whose package text is not one of its approved texts */
-  mismatch: number[];
-  /** package key with no approved row at all */
-  notApproved: number[];
+  /** expected pack with no table in the package */
+  missingTables: string[];
+  /** table whose instance matches no expected pack, or a second table for the same pack */
+  unknownTables: string[];
+  /** "pack 0xKEY": expected key absent from its pack's table */
+  missing: string[];
+  /** "pack 0xKEY": key whose text differs from the newest approved text */
+  mismatch: string[];
+  /** "pack 0xKEY": key in a table with no approved row in that pack */
+  notApproved: string[];
   /** test variant only: strings without the marker (kept plain because the marker would overflow the STBL limit) */
   unmarked: number;
 }
 
 /**
- * Compares the package with the hub: `expected` maps each approved key to the set of its approved texts,
- * already normalized the way the STBL stores them (CR dropped, LF written as a literal \n).
+ * Compares the package with the hub pack by pack. `expected` is keyed by the STBL resource instance, so a text
+ * in the wrong pack, or an older approved text winning over the newest one, is reported.
  */
 export function compareWithExpected(
   resources: StblResource[],
-  expected: Map<number, Set<string>>,
+  expected: Map<bigint, ExpectedPack>,
   testVariant: boolean
 ): ReadbackComparison {
-  const packageTexts = new Map<number, string[]>();
-  let unmarked = 0;
+  const result: ReadbackComparison = {
+    tables: resources.length,
+    packageKeys: 0,
+    expectedKeys: 0,
+    missingTables: [],
+    unknownTables: [],
+    missing: [],
+    mismatch: [],
+    notApproved: [],
+    unmarked: 0,
+  };
+  const seen = new Set<bigint>();
   for (const resource of resources) {
+    const pack = expected.get(resource.instance);
+    if (!pack || seen.has(resource.instance)) {
+      result.unknownTables.push(`0x${resource.instance.toString(16).padStart(16, '0')}`);
+      continue;
+    }
+    seen.add(resource.instance);
     for (const [key, raw] of resource.strings) {
+      result.packageKeys += 1;
       const text = testVariant ? stripTestMarker(key, raw) : raw;
-      if (testVariant && text === raw) {
-        unmarked += 1;
-      }
-      packageTexts.set(key, [...(packageTexts.get(key) ?? []), text]);
+      if (testVariant && text === raw) result.unmarked += 1;
+      const want = pack.strings.get(key);
+      if (want === undefined) result.notApproved.push(`${pack.name} ${hexKey(key)}`);
+      else if (want !== text) result.mismatch.push(`${pack.name} ${hexKey(key)}`);
+    }
+    for (const key of pack.strings.keys()) {
+      if (!resource.strings.has(key)) result.missing.push(`${pack.name} ${hexKey(key)}`);
     }
   }
-
-  const missing: number[] = [];
-  const mismatch: number[] = [];
-  const notApproved: number[] = [];
-  for (const key of expected.keys()) {
-    if (!packageTexts.has(key)) missing.push(key);
+  for (const [instance, pack] of expected) {
+    result.expectedKeys += pack.strings.size;
+    if (!seen.has(instance)) {
+      result.missingTables.push(pack.name);
+      for (const key of pack.strings.keys()) result.missing.push(`${pack.name} ${hexKey(key)}`);
+    }
   }
-  for (const [key, texts] of packageTexts) {
-    const approved = expected.get(key);
-    if (!approved) notApproved.push(key);
-    else if (texts.some((text) => !approved.has(text))) mismatch.push(key);
-  }
-
-  return {
-    tables: resources.length,
-    packageKeys: packageTexts.size,
-    expectedKeys: expected.size,
-    missing,
-    mismatch,
-    notApproved,
-    unmarked,
-  };
+  return result;
 }
 
 export const hexKey = (key: number) => `0x${key.toString(16).toUpperCase().padStart(8, '0')}`;

@@ -28,13 +28,16 @@ For each variant the command prints, and writes next to the package as `<package
 
 - size and `sha256` of the file as written to disk;
 - packs exported vs STBL tables read back, records, preflight warnings, skipped packs;
-- keys in the package vs approved keys in the hub, plus approved rows whose source is retired (the exporter leaves them out);
-- `missing`: approved key (active source) absent from the package;
-- `mismatch`: key whose package text is none of its approved texts (CR dropped, LF compared as a literal `\n`, the STBL convention);
-- `not approved`: package key with no approved row;
+- strings in the package vs strings expected, plus approved rows whose source is retired (the exporter leaves them out);
+- tables: expected packs with no table (`missing`) and tables that match no pack (`unknown`). Each table is matched to
+  its pack through the STBL instance, so the comparison is per pack, not a global key set;
+- `missing`: expected key absent from its pack's table (listed as `<pack slug> 0xKEY`);
+- `mismatch`: key whose text is not the pack's newest approved text (newest `updated_at`, then `id`, the exporter's
+  rule; CR dropped, LF compared as a literal `\n`, the STBL convention);
+- `not approved`: key in a pack's table with no approved row in that pack;
 - `unmarked` (TEST only): strings left without the marker because it would overflow the 65,535-byte STBL limit.
 
-Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys and one table per pack.
+Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, and exactly one table per exported pack.
 Exit code 1 means a check failed or the export was blocked (preflight errors are printed by the exporter).
 
 ## Typical round

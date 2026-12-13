@@ -5886,7 +5886,7 @@ function WorkspacePageContent() {
               <h1
                 ref={workspaceHeadingRef}
                 tabIndex={-1}
-                className="mt-1 text-2xl font-black tracking-tight text-foreground focus:outline-none"
+                className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 Sims 4 Localization Workspace
               </h1>
@@ -6608,6 +6608,7 @@ function WorkspacePageContent() {
             <div
               ref={workspaceListRef}
               tabIndex={-1}
+              role="region"
               aria-label="Danh sách chuỗi"
               className="workspace-list-scrollbar order-3 min-h-0 flex-1 overflow-y-auto py-3 pr-4 pl-3 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >

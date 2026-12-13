@@ -39,5 +39,9 @@ assert.match(page, /ref=\{bulkApproveUndoButtonRef\}/);
 assert.match(page, /handOffFocus\(button, \[workspaceListRef\.current, workspaceHeadingRef\.current\]\)/);
 assert.match(page, /aria-disabled=\{undoingBulkApprove\}/);
 assert.match(page, /ref=\{workspaceListRef\}\s+tabIndex=\{-1\}/);
+// Both targets are named or visible when they take focus: the list is a named region, the heading shows a focus ring.
+assert.match(page, /ref=\{workspaceListRef\}\s+tabIndex=\{-1\}\s+role="region"\s+aria-label="Danh sách chuỗi"/);
+assert.match(page, /ref=\{workspaceHeadingRef\}\s+tabIndex=\{-1\}\s+className="[^"]*focus-visible:ring-2[^"]*"/);
+assert.doesNotMatch(page, /ref=\{workspaceHeadingRef\}\s+tabIndex=\{-1\}\s+className="[^"]*focus:outline-none/);
 
 console.log('focus hand-off tests passed');

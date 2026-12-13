@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import rawStandards from '../data/translation-standards.json';
+import { targetHasTerm } from '../lib/glossary-matching';
 import { lintTranslation } from '../lib/translation-lint';
 import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
 import { compileTranslationStandards, findStandardsIssues, packNameTerms, TRANSLATION_STANDARDS } from '../lib/translation-standards';
@@ -79,6 +80,37 @@ assert.deepEqual(codes('Requires The Sims™ 4 Pastel Pop Kit', 'Cần Bộ Kit 
 assert.deepEqual(codes('Requires The Sims 4 Snowy Escape', 'Cần gói Chốn Tuyết'), ['proper_name_translated']);
 // Names are case-sensitive: lowercase words are not the name.
 assert.deepEqual(codes('a willow creek bed', 'lòng suối liễu'), []);
+// ...in the target too: a lowercased name is not the kept name, and a lowercased accepted variant is not the variant.
+assert.deepEqual(codes('Visit Willow Creek', 'Đến willow creek'), ['proper_name_translated']);
+assert.deepEqual(codes('Take a Photo of Two Sims', 'Chụp ảnh hai sim'), ['proper_name_translated']);
+assert.deepEqual(codes('Take a Photo of Two Sims', 'Chụp ảnh hai Sim'), []);
+// A term without caseSensitive still matches in any case.
+assert.deepEqual(codes('Feed the llamas', 'Cho LLAMA ăn'), []);
+// A replaced spelling is wrong in any case, even for a case-sensitive term ("Reaper").
+assert.deepEqual(codes('The Reaper is here', 'Thần Chết ở đây'), ['forbidden_term']);
+assert.equal(targetHasTerm('Đến willow creek', 'Willow Creek'), true);
+assert.equal(targetHasTerm('Đến willow creek', 'Willow Creek', [], true), false);
+assert.equal(targetHasTerm('Hai sim', 'Sims', ['Sim'], true), false);
+assert.equal(targetHasTerm('Hai Sim', 'Sims', ['Sim'], true), true);
+
+// Realm of Magic spell names stay in English as names and labels (owner decisions, review rounds 9 and 10).
+const spellNames = [...TRANSLATION_STANDARDS.terms.filter((term) => term.category === 'spell_name').map((term) => term.en), 'Delicioso'];
+assert.equal(spellNames.length, 23);
+assert.deepEqual(codes('Burgliate', 'Burgliate'), []);
+assert.deepEqual(codes('Burgliate', 'Trộm'), ['proper_name_translated']);
+assert.deepEqual(codes('Tome of Burgliate', 'Sách Thuật Burgliate'), []);
+assert.deepEqual(codes('(From Burgliate Spell)', '(Từ Phép Burgliate)'), []);
+assert.deepEqual(codes('(From Burgliate Spell)', '(Từ Phép Trộm)'), ['proper_name_translated']);
+assert.deepEqual(codes('Always Transportalate', 'Luôn Transportalate'), []);
+assert.deepEqual(codes('Always Transportalate', 'Luôn Dịch Chuyển Tức Thời'), ['proper_name_translated']);
+assert.deepEqual(codes('Delicioso', 'Ngon Lành'), ['proper_name_translated']);
+assert.deepEqual(codes('Grand Delicioso', 'Grand Delicioso'), []);
+// The spell used as a verb keeps its Vietnamese meaning: inflected forms are not the name.
+assert.deepEqual(codes('{0.SimFirstName} successfully Burgliated an object.', '{0.SimFirstName} đã trộm vật phẩm thành công.'), []);
+assert.deepEqual(codes('Nothing is more thrilling than Burgliating objects from others.', 'Không gì hồi hộp hơn việc trộm đồ của người khác.'), []);
+assert.deepEqual(codes('Recently Burgliated an Object', 'Vừa trộm một Vật Phẩm'), []);
+// The Spanish exclamation in a food description is not the spell.
+assert.deepEqual(codes('Served with a side of salad. Delicioso!', 'Ăn kèm salad. Tuyệt hảo!'), []);
 
 // Wired into lintTranslation, with protected syntax blanked: {0.SimFirstName} is not the word "Sim".
 assert.deepEqual(lintTranslation('{0.SimFirstName} went out', '{0.SimFirstName} đã ra ngoài').filter((issue) => issue.terms), []);

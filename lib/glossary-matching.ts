@@ -141,29 +141,31 @@ export function formatAcceptedVariants(acceptVariants: readonly string[] | null 
 export function targetHasTerm(
   targetText: string,
   vietnameseTerm: string,
-  acceptVariants: readonly string[] | null = []
+  acceptVariants: readonly string[] | null = [],
+  caseSensitive = false
 ): boolean {
   const text = targetText.trim();
   if (!text) return false;
   return [vietnameseTerm, ...(acceptVariants ?? [])].some((candidate) => {
     const term = candidate.trim();
-    return term.length > 0 && containsTerm(term, text, false);
+    return term.length > 0 && containsTerm(term, text, caseSensitive);
   });
 }
 
 /**
  * Target positions of the Vietnamese term or an accepted variant, for highlighting. Uses the same rules as
- * targetHasTerm (whole words, case-insensitive); longer spellings win, so "Lô Đất" is not split into "Lô".
+ * targetHasTerm (whole words, case-insensitive by default); longer spellings win, so "Lô Đất" is not split into "Lô".
  */
 export function findTargetTermRanges(
   targetText: string,
   vietnameseTerm: string,
   acceptVariants: readonly string[] | null = [],
-  blocked: readonly TextRange[] = []
+  blocked: readonly TextRange[] = [],
+  caseSensitive = false
 ): TextRange[] {
   const terms = [vietnameseTerm, ...(acceptVariants ?? [])]
     .map((term) => term.trim())
     .filter(Boolean)
     .sort((left, right) => right.length - left.length);
-  return findTermRanges(targetText, terms, false, null, blocked);
+  return findTermRanges(targetText, terms, caseSensitive, null, blocked);
 }

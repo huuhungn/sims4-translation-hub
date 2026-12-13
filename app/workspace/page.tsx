@@ -6005,7 +6005,7 @@ function WorkspacePageContent() {
               <Link
                 href="/workspace/source-changes"
                 lang="vi"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground transition hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title="Dòng có bản tiếng Anh đổi sau khi đã lưu bản dịch"
               >
                 <FileDiff className="h-4 w-4" aria-hidden="true" />

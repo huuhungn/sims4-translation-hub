@@ -34,6 +34,8 @@ type ModelCheckCacheEntry = {
 };
 
 const modelCheckCache = new Map<string, ModelCheckCacheEntry>();
+// Digest per model tag from the last /api/tags check; changes when `ollama pull` replaces the weights.
+const verifiedModelDigests = new Map<string, string>();
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -974,7 +976,7 @@ export function createOllamaFetch(timeoutMs = env.OLLAMA_TIMEOUT_MS, options: {
   };
 }
 
-async function fetchOllamaTagsWithRetry(): Promise<{ models: Array<{ name: string }> }> {
+async function fetchOllamaTagsWithRetry(): Promise<{ models: Array<{ name: string; digest?: string }> }> {
   const ollamaFetch = createOllamaFetch(Math.min(env.OLLAMA_TIMEOUT_MS, MODEL_CHECK_TIMEOUT_MS));
   let lastError: unknown;
 
@@ -1032,9 +1034,9 @@ export async function verifyModelExists(modelName: string): Promise<void> {
 
   const promise = (async () => {
     const data = await fetchOllamaTagsWithRetry();
-    const modelExists = data.models.some((m) => m.name === modelName);
+    const model = data.models.find((m) => m.name === modelName);
 
-    if (!modelExists) {
+    if (!model) {
       throw new OllamaError(
         `Model '${modelName}' is not available locally. ` +
         `Please run: \`ollama pull ${modelName}\` on your Ollama host.`
@@ -1044,6 +1046,7 @@ export async function verifyModelExists(modelName: string): Promise<void> {
     modelCheckCache.set(cacheKey, {
       verifiedAt: Date.now(),
     });
+    if (model.digest) verifiedModelDigests.set(modelName, model.digest);
   })();
 
   modelCheckCache.set(cacheKey, {
@@ -1553,6 +1556,7 @@ const RERANK_TIMEOUT_MS = 6_000;
 
 function sanitizeRerankText(value: string): string {
   const sanitized = value
+    .normalize('NFC')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -1602,8 +1606,10 @@ export function getRerankVectorCacheStats(): typeof rerankVectorStats {
   return { ...rerankVectorStats };
 }
 
+// The digest keeps vectors from older weights of the same tag from being compared with new ones.
 function getRerankVectorCacheKey(model: string, text: string): string {
-  return `${model}:${createHash('sha256').update(text).digest('hex')}`;
+  const digest = verifiedModelDigests.get(model) ?? 'unknown-digest';
+  return `${model}@${digest}:${createHash('sha256').update(text).digest('hex')}`;
 }
 
 /**
@@ -1628,6 +1634,8 @@ export async function rerankWithCrossEncoder(input: {
   }
 
   const model = input.model ?? env.OLLAMA_RERANK_MODEL;
+  // Reads /api/tags at most once per MODEL_CHECK_TTL_MS and refreshes the digest used in cache keys; it never loads the model.
+  await verifyModelExists(model);
   const sanitizedQuery = sanitizeRerankText(input.query);
   const sanitizedPassages = input.passages.map(sanitizeRerankText);
   const allTexts = [sanitizedQuery, ...sanitizedPassages];
@@ -1654,8 +1662,6 @@ export async function rerankWithCrossEncoder(input: {
     async () => {
       const timeoutMs = input.timeoutMs ?? RERANK_TIMEOUT_MS;
       const ollamaFetch = createOllamaFetch(timeoutMs);
-
-      await verifyModelExists(model);
 
       // Batch embed only the texts that are not cached yet, in a single request.
       const missingIndexes = allTexts.map((_, index) => index).filter((index) => !vectors[index]);

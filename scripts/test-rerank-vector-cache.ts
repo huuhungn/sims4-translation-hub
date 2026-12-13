@@ -18,10 +18,11 @@ function vectorFor(text: string): number[] {
 }
 
 const embedRequests: string[][] = [];
+let modelDigest = 'digest-a';
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (url.endsWith('/api/tags')) {
-    return Response.json({ models: [{ name: 'test-rerank' }, { name: 'test-rerank:latest' }] });
+    return Response.json({ models: [{ name: 'test-rerank', digest: modelDigest }] });
   }
   assert.match(url, /\/api\/embed$/, `unexpected request ${url}`);
   const texts = JSON.parse(String(init?.body)).input as string[];
@@ -63,6 +64,24 @@ async function main() {
   assert.ok(Math.abs(third.scores[1] - cosine(vectorFor('Hot Sauce'), vectorFor('Hot Tub'))) < 1e-12);
 
   assert.deepEqual(ollama.getRerankVectorCacheStats(), { cachedTexts: 5, embeddedTexts: 4, ollamaCalls: 2 });
+
+  // Unicode forms: NFD input hits the vector cached for the NFC text.
+  const nfc = 'Ti\u1EBFng Vi\u1EC7t';
+  const nfd = nfc.normalize('NFD');
+  assert.notEqual(nfd, nfc);
+  await ollama.rerankWithCrossEncoder({ query: 'Hot Sauce', passages: [nfc] });
+  const requestsAfterNfc = embedRequests.length;
+  await ollama.rerankWithCrossEncoder({ query: 'Hot Sauce', passages: [nfd] });
+  assert.equal(embedRequests.length, requestsAfterNfc, 'NFD text must reuse the NFC vector');
+
+  // Re-pulled model (new digest, seen once the model check expires): cached vectors of the old
+  // weights are not reused, even though their own 30-minute TTL has not run out.
+  modelDigest = 'digest-b';
+  const realNow = Date.now;
+  Date.now = () => realNow() + 6 * 60 * 1000;
+  await ollama.rerankWithCrossEncoder({ query: 'Hot Sauce', passages: ['Tuong Ot', 'Sauce Pan'] });
+  Date.now = realNow;
+  assert.deepEqual(embedRequests.at(-1), ['Hot Sauce', 'Tuong Ot', 'Sauce Pan']);
 
   console.log('rerank vector cache: ok');
   process.exit(0);

@@ -9,6 +9,8 @@ import { inflateSync } from 'node:zlib';
 export const STBL_TYPE = 0x220557da;
 const COMPRESSION_NONE = 0x0000;
 const COMPRESSION_ZLIB = 0x5a42;
+/** EA's RefPack (QFS), which the game's own string packages use */
+const COMPRESSION_REFPACK = 0xffff;
 const COMPRESSION_DELETED = 0xffe0;
 
 export interface StblResource {
@@ -65,6 +67,8 @@ export function readPackageStbls(bytes: Uint8Array): StblResource[] {
     let data: Uint8Array;
     if (compression === COMPRESSION_ZLIB) {
       data = inflateSync(stored);
+    } else if (compression === COMPRESSION_REFPACK) {
+      data = decompressRefPack(stored);
     } else if (compression === COMPRESSION_NONE) {
       data = stored;
     } else {
@@ -81,6 +85,63 @@ export function readPackageStbls(bytes: Uint8Array): StblResource[] {
     });
   }
   return resources;
+}
+
+/** Decompresses an EA RefPack (QFS) stream: a 0xFB header, then literal runs and back-references. */
+export function decompressRefPack(input: Uint8Array): Uint8Array {
+  const flags = input[0];
+  if (input[1] !== 0xfb) {
+    throw new Error('Not a RefPack stream (missing 0xFB signature).');
+  }
+  const sizeBytes = flags & 0x80 ? 4 : 3;
+  let pos = 2 + (flags & 0x01 ? sizeBytes : 0); // optional compressed-size field
+  let size = 0;
+  for (let i = 0; i < sizeBytes; i += 1) size = size * 256 + input[pos + i];
+  pos += sizeBytes;
+
+  const out = new Uint8Array(size);
+  let outPos = 0;
+  while (pos < input.length) {
+    const b0 = input[pos++];
+    let plain: number;
+    let copy = 0;
+    let offset = 0;
+    if (b0 < 0x80) {
+      const b1 = input[pos++];
+      plain = b0 & 0x03;
+      copy = ((b0 & 0x1c) >> 2) + 3;
+      offset = ((b0 & 0x60) << 3) + b1 + 1;
+    } else if (b0 < 0xc0) {
+      const b1 = input[pos++];
+      const b2 = input[pos++];
+      plain = (b1 & 0xc0) >> 6;
+      copy = (b0 & 0x3f) + 4;
+      offset = ((b1 & 0x3f) << 8) + b2 + 1;
+    } else if (b0 < 0xe0) {
+      const b1 = input[pos++];
+      const b2 = input[pos++];
+      const b3 = input[pos++];
+      plain = b0 & 0x03;
+      copy = ((b0 & 0x0c) << 6) + b3 + 5;
+      offset = ((b0 & 0x10) << 12) + (b1 << 8) + b2 + 1;
+    } else if (b0 < 0xfc) {
+      plain = ((b0 & 0x1f) << 2) + 4;
+    } else {
+      plain = b0 & 0x03; // end marker with its last literals
+    }
+    if (outPos + plain + copy > size || pos + plain > input.length || offset > outPos + plain) {
+      throw new Error('Corrupt RefPack stream.');
+    }
+    out.set(input.subarray(pos, pos + plain), outPos);
+    pos += plain;
+    outPos += plain;
+    for (let i = 0; i < copy; i += 1, outPos += 1) out[outPos] = out[outPos - offset]; // may overlap: byte by byte
+    if (b0 >= 0xfc) break;
+  }
+  if (outPos !== size) {
+    throw new Error(`RefPack stream ended at ${outPos} of ${size} bytes.`);
+  }
+  return out;
 }
 
 /** Parses an STBL v5 resource into key -> text. */

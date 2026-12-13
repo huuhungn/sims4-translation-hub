@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from '@/lib/env';
@@ -57,12 +58,40 @@ function sleepWithAbort(ms: number, signal: AbortSignal | undefined, label: stri
 
 type OllamaChatSlotWaiter = {
   label: string;
+  priority?: LocalAiPriority;
   resolve: (release: () => void) => void;
   reject: (error: unknown) => void;
   signal?: AbortSignal;
   timeout: NodeJS.Timeout | null;
   abort: () => void;
 };
+
+/**
+ * interactive: a person is waiting on the result (a single workspace suggestion).
+ * background: bulk translation, evaluation, indexing and other queued work.
+ */
+export type LocalAiPriority = 'interactive' | 'background';
+
+const localAiPriorityStorage = new AsyncLocalStorage<LocalAiPriority>();
+
+/** Runs `task` so that every local Ollama chat or embedding call inside it waits in the given lane. */
+export function runWithLocalAiPriority<T>(priority: LocalAiPriority, task: () => Promise<T>): Promise<T> {
+  return localAiPriorityStorage.run(priority, task);
+}
+
+export function getLocalAiPriority(): LocalAiPriority {
+  return localAiPriorityStorage.getStore() ?? 'background';
+}
+
+/** Interactive waiters go ahead of every queued background waiter; each lane stays first-come, first-served. */
+function enqueueLocalAiWaiter(waiters: OllamaChatSlotWaiter[], waiter: OllamaChatSlotWaiter): void {
+  if (waiter.priority !== 'interactive') {
+    waiters.push(waiter);
+    return;
+  }
+  const firstBackgroundIndex = waiters.findIndex((queued) => queued.priority !== 'interactive');
+  waiters.splice(firstBackgroundIndex < 0 ? waiters.length : firstBackgroundIndex, 0, waiter);
+}
 
 const ollamaChatSlotWaiters: OllamaChatSlotWaiter[] = [];
 let activeOllamaChatSlots = 0;
@@ -309,6 +338,7 @@ async function acquireOllamaChatSlot(input: {
   return new Promise((resolve, reject) => {
     const waiter: OllamaChatSlotWaiter = {
       label,
+      priority: getLocalAiPriority(),
       resolve,
       reject,
       signal: input.signal,
@@ -327,7 +357,7 @@ async function acquireOllamaChatSlot(input: {
     }
 
     input.signal?.addEventListener('abort', waiter.abort, { once: true });
-    ollamaChatSlotWaiters.push(waiter);
+    enqueueLocalAiWaiter(ollamaChatSlotWaiters, waiter);
   });
 }
 
@@ -570,6 +600,7 @@ async function acquireOllamaRagSlot(input: {
   return new Promise((resolve, reject) => {
     const waiter: OllamaChatSlotWaiter = {
       label,
+      priority: getLocalAiPriority(),
       resolve,
       reject,
       signal: input.signal,
@@ -588,7 +619,7 @@ async function acquireOllamaRagSlot(input: {
     }
 
     input.signal?.addEventListener('abort', waiter.abort, { once: true });
-    ollamaRagSlotWaiters.push(waiter);
+    enqueueLocalAiWaiter(ollamaRagSlotWaiters, waiter);
   });
 }
 

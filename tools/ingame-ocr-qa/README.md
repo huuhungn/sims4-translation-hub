@@ -24,11 +24,13 @@ stops with an error when `-Crop` is not inside the image.
   model sets; tone marks are where Vietnamese OCR goes wrong, so accuracy matters more than speed here.
 
   ```powershell
-  New-Item -ItemType Directory -Force D:\dev-cache\tessdata_best | Out-Null
-  Invoke-WebRequest https://github.com/tesseract-ocr/tessdata_best/raw/main/vie.traineddata -OutFile D:\dev-cache\tessdata_best\vie.traineddata
+  $dir = Join-Path $env:LOCALAPPDATA 'tessdata_best'
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  Invoke-WebRequest https://github.com/tesseract-ocr/tessdata_best/raw/main/vie.traineddata -OutFile "$dir\vie.traineddata"
   ```
 
-  Then pass `-TessdataDir D:\dev-cache\tessdata_best`, or copy the file into Tesseract's own `tessdata` folder.
+  The script uses `%LOCALAPPDATA%\tessdata_best` on its own when the model is there. Elsewhere, pass
+  `-TessdataDir <folder>`, or copy the file into Tesseract's own `tessdata` folder.
 
 ## Method
 
@@ -72,7 +74,7 @@ docker exec sims4-db rm /tmp/hubset.txt
 ```
 
 `psql -o` writes UTF-8 inside the container and `docker cp` copies the bytes as they are, which avoids PowerShell's
-redirection re-encoding the file. About 150,000 lines (December 2026); `-HubSet` takes a few seconds on it.
+redirection re-encoding the file. About 150,000 distinct strings from the 167,228 approved rows (December 2026); `-HubSet` takes a few seconds on it.
 
 ## Expected phrases file
 

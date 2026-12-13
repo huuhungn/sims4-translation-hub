@@ -33,7 +33,8 @@ param(
     [int]$Psm = 6,
     [string]$Lang = 'vie',
     [string]$Tesseract,
-    # folder holding vie.traineddata from tessdata_best; Tesseract's own tessdata when omitted
+    # folder holding vie.traineddata from tessdata_best; default %LOCALAPPDATA%\tessdata_best when the model is
+    # there, else Tesseract's own tessdata
     [string]$TessdataDir
 )
 $ErrorActionPreference = 'Stop'
@@ -45,6 +46,10 @@ if ($Against -and $HubSet) { throw 'Use either -Against or -HubSet, not both.' }
 if (-not $Tesseract) {
     $cmd = Get-Command tesseract -ErrorAction SilentlyContinue
     $Tesseract = if ($cmd) { $cmd.Source } else { Join-Path $env:ProgramFiles 'Tesseract-OCR\tesseract.exe' }
+}
+if (-not $TessdataDir) {
+    $userModels = Join-Path $env:LOCALAPPDATA 'tessdata_best'
+    if (Test-Path -LiteralPath (Join-Path $userModels "$Lang.traineddata")) { $TessdataDir = $userModels }
 }
 if (-not (Test-Path -LiteralPath $Tesseract)) { throw "Tesseract not found at $Tesseract; install it or pass -Tesseract." }
 
@@ -143,7 +148,7 @@ if ($Against) {
 
 if ($HubSet) {
     # One big searchable text in comparison form, one hub string per line; a line is "in the hub" when it is a
-    # substring of some hub string. Normalized in one pass: a per-line loop is slow on 167k strings in PowerShell 5.1.
+    # substring of some hub string. Normalized in one pass: a per-line loop is slow on the ~150k distinct hub strings in PowerShell 5.1.
     $hub = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $HubSet).Path, $utf8).Normalize([Text.NormalizationForm]::FormC).ToLowerInvariant()
     $hub = "`n" + ($hub -replace '[\u2018\u2019\u201C\u201D''"]', '' -replace '[^\S\n]+', ' ' -replace ' ?\n ?', "`n") + "`n"
     $notFound = 0

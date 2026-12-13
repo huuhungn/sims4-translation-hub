@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Copy, Hourglass, Loader2 } from 'lucide-react';
+import { AlertTriangle, Copy, Hourglass, Languages, Loader2, MoveHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { TranslationStatus } from '@/types';
 import { StatusIcon } from './StatusIcon';
+import { getReviewSignals } from './review-signals';
 
 type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
 export type WorkspaceAiQueueState = 'idle' | 'queued' | 'generating' | 'evaluating' | 'failed';
@@ -95,6 +96,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     onCopyInstanceId,
   } = props;
   const packLabel = getPackDisplayName(item.dlcTag) || item.dlcTag || 'BASE_GAME';
+  const reviewSignals = getReviewSignals(item.sourceText || item.englishText || '', item.translatedText || item.vietnameseText || '');
   const displayStatus = normalizeDisplayStatus(item.displayStatus);
   const isQueued = aiQueueState === 'queued';
   const isGenerating = aiQueueState === 'generating' || aiQueueState === 'evaluating';
@@ -175,9 +177,9 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
             </label>
             <StatusIcon status={displayStatus} className="mt-0.5 shrink-0" />
             <div className="min-w-0">
-              <div className="group/instance flex items-center gap-2 truncate font-mono text-xs text-muted-foreground">
-                <span className="truncate">{item.stringKey || item.instanceId}</span>
-                <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground/70">
+              <div className="group/instance flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted-foreground">
+                <span className="shrink-0">{item.stringKey || item.instanceId}</span>
+                <span title={packLabel} className="max-w-full truncate rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground/70">
                   {packLabel}
                 </span>
                 <button
@@ -259,6 +261,29 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                 Source Changed
               </span>
             ) : null}
+            {reviewSignals.map((signal) =>
+              signal.kind === 'same_as_source' ? (
+                <span
+                  key={signal.kind}
+                  lang="vi"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900"
+                  title="Bản dịch giống hệt bản tiếng Anh. Soát xem đây là tên riêng cần giữ nguyên hay dòng bị sót."
+                >
+                  <Languages className="h-3 w-3" aria-hidden="true" />
+                  VI trùng EN
+                </span>
+              ) : (
+                <span
+                  key={signal.kind}
+                  lang="vi"
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/50 bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900"
+                  title={`Bản dịch dài gấp ${signal.ratio} lần bản tiếng Anh, có thể tràn khung trong game.`}
+                >
+                  <MoveHorizontal className="h-3 w-3" aria-hidden="true" />
+                  Dài ×{signal.ratio}
+                </span>
+              )
+            )}
             {item.confidenceScore !== null ? (
               <span
                 className={cn(

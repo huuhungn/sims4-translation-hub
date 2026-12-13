@@ -2,10 +2,20 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { MotionConfig } from 'framer-motion';
 import { Languages, Menu } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  // framer-motion animations ignore the CSS reduced-motion rule; this makes them honor the OS setting too.
+  return (
+    <MotionConfig reducedMotion="user">
+      <AppShellContent>{children}</AppShellContent>
+    </MotionConfig>
+  );
+}
+
+function AppShellContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = pathname === '/login' || pathname?.startsWith('/login/');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);

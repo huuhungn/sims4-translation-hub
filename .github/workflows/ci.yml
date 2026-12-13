@@ -35,11 +35,13 @@ jobs:
           changed=$(git diff --name-only "$BASE_SHA"...HEAD)
           echo "$changed"
           # Skip only when every changed file is inert: docs, PowerShell, text or images that no script reads.
-          # Some tests read docs, SQL migrations or docker-compose.yml, so anything named under scripts/ still runs.
+          # Some tests read docs, SQL migrations or docker-compose.yml, so a file named in script code still runs.
+          # Only code counts: a PowerShell tool or doc that merely points at another doc is not a reader.
           code=false
           while IFS= read -r f; do
             [ -z "$f" ] && continue
-            if grep -Eq '\.(md|ps1|txt|png|jpe?g|gif|svg)$' <<< "$f" && ! grep -rqF -- "$f" scripts/; then
+            if grep -Eq '\.(md|ps1|txt|png|jpe?g|gif|svg)$' <<< "$f" \
+              && ! grep -rqF --include='*.ts' --include='*.mjs' --include='*.js' --include='*.py' -- "$f" scripts/; then
               continue
             fi
             echo "runs checks: $f"

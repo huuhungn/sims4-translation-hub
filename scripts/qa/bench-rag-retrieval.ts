@@ -26,6 +26,7 @@ type ItemResult = {
   translationId: number;
   latencyMs: number;
   embedCalls: number;
+  timedOutSources: string[];
   selected: string[];
 };
 
@@ -104,6 +105,7 @@ async function main() {
       translationId: Number(row.id),
       latencyMs: Date.now() - itemStartedAt,
       embedCalls: embedCalls - callsBefore,
+      timedOutSources: result.timedOutSources.map((item) => item.source),
       selected: result.selectedEvidence.map((item) => `${item.kind}:${item.id}`),
     });
   }
@@ -118,14 +120,20 @@ async function main() {
     p95Ms: percentile(latencies, 95),
     embedCalls: items.reduce((sum, item) => sum + item.embedCalls, 0),
     itemsWithEmbedCall: items.filter((item) => item.embedCalls > 0).length,
+    itemsWithTimedOutSource: items.filter((item) => item.timedOutSources.length > 0).length,
   };
   console.log(JSON.stringify(summary, null, 2));
 
   if (args.compare) {
     const previous = JSON.parse(readFileSync(args.compare, 'utf8')) as { items: ItemResult[] };
     const previousById = new Map(previous.items.map((item) => [item.translationId, item.selected.join('|')]));
+    const previousTimedOut = new Set(previous.items.filter((item) => item.timedOutSources?.length).map((item) => item.translationId));
     const changed = items.filter((item) => previousById.has(item.translationId) && previousById.get(item.translationId) !== item.selected.join('|'));
-    console.log(`Selected evidence changed for ${changed.length}/${items.length} items.`);
+    const changedWithoutTimeout = changed.filter((item) => item.timedOutSources.length === 0 && !previousTimedOut.has(item.translationId));
+    console.log(
+      `Selected evidence changed for ${changed.length}/${items.length} items ` +
+        `(${changedWithoutTimeout.length} where no source timed out in either run).`
+    );
     for (const item of changed.slice(0, 10)) console.log(`  translation ${item.translationId}`);
   }
 

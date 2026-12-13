@@ -20,7 +20,8 @@ export type TranslationLintCode =
   | 'english_branch'
   | 'untranslated_english'
   | 'encoding_damage'
-  | 'syntax_mismatch';
+  | 'syntax_mismatch'
+  | 'stray_angle_bracket';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -38,6 +39,8 @@ const LOOKALIKE_TEST = /[\u00D0\u00F0]/;
 const ZERO_WIDTH_PATTERN = /[\u200B\u2060\uFEFF]/g;
 const NBSP_PATTERN = /\u00A0/g;
 const LOOKALIKE_PATTERN = /[\u00D0\u00F0]/g;
+// The game reads a lone "<" as the start of a tag and drops the rest of the string (TS4 Modders Reference).
+const STRAY_ANGLE_PATTERN = /</;
 // Vietnamese reduplication that is correct as written.
 const ALLOWED_REPEATS = new Set([
   'từ', 'dần', 'ngày', 'người', 'nhà', 'đâu', 'xa', 'lâu', 'thường', 'mãi', 'đời', 'rất', 'ha', 'hi', 'hì', 'hehe', 'haha',
@@ -439,6 +442,10 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   if (syntaxMismatch) {
     // No automatic fix here: the review audit's repair handles line breaks, and a lost placeholder needs a human.
     issues.push({ code: 'syntax_mismatch', message: `Protected syntax differs from the source: ${syntaxMismatch}.` });
+  }
+
+  if (testOutsideProtected(target, STRAY_ANGLE_PATTERN) && !testOutsideProtected(source, STRAY_ANGLE_PATTERN)) {
+    issues.push({ code: 'stray_angle_bracket', message: 'Has a "<" outside a tag; the game cuts the text off there.' });
   }
 
   if (testOutsideProtected(target, INVISIBLE_PATTERN) && !testOutsideProtected(source, INVISIBLE_PATTERN)) {

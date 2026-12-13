@@ -244,3 +244,9 @@ assert.equal(applyTranslationLintFixes('', applyTranslationLintFixes('', nfc('Kh
 assert.equal(applyTranslationLintFixes('', 'hoà'.normalize('NFD')), nfc('hòa'), 'decomposed text is normalised first');
 
 console.log('translation lint tests passed');
+
+// A lone "<" makes the game drop the rest of the string; tags and a "<" already in the source are fine.
+assert.ok(codes('Earn a Bachelor Degree', 'Đạt bằng < Cử nhân >').includes('stray_angle_bracket'));
+assert.ok(!codes('<b>Hot</b> tub', 'Bồn <b>nóng</b>').includes('stray_angle_bracket'));
+assert.ok(!codes('Love <3', 'Yêu <3').includes('stray_angle_bracket'));
+assert.ok(!codes('Use -> here', 'Dùng -> ở đây').includes('stray_angle_bracket'));

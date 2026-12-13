@@ -1,9 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from '@/lib/env';
 import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import { OllamaError } from '@/lib/errors';
+import { TtlCache } from '@/lib/ttl-cache';
 import { getRedisConnection } from '@/lib/queue';
 import { ChatOllama } from '@langchain/ollama';
 
@@ -1524,7 +1526,7 @@ export async function getRerankModel(): Promise<ChatOllama> {
   return instance;
 }
 
-function computeCosineSimilarity(a: number[], b: number[]): number {
+function computeCosineSimilarity(a: ArrayLike<number>, b: ArrayLike<number>): number {
   if (a.length !== b.length || a.length === 0) return 0;
 
   let dotProduct = 0;
@@ -1588,6 +1590,22 @@ function hasFiniteEmbeddingVector(value: unknown): value is number[] {
   return Array.isArray(value) && value.length > 0 && value.every((item) => Number.isFinite(item));
 }
 
+// Rerank passages repeat across strings (the same glossary terms and approved lines), so their vectors are
+// kept for a while. Float32Array halves memory: 2,000 vectors of 4,096 dimensions take about 32 MB.
+const RERANK_VECTOR_CACHE_TTL_MS = 30 * 60 * 1000;
+const RERANK_VECTOR_CACHE_MAX_ENTRIES = 2_000;
+const rerankVectorCache = new TtlCache<Float32Array>(RERANK_VECTOR_CACHE_TTL_MS, RERANK_VECTOR_CACHE_MAX_ENTRIES);
+const rerankVectorStats = { cachedTexts: 0, embeddedTexts: 0, ollamaCalls: 0 };
+
+/** Rerank texts served from the vector cache versus embedded by Ollama since this process started. */
+export function getRerankVectorCacheStats(): typeof rerankVectorStats {
+  return { ...rerankVectorStats };
+}
+
+function getRerankVectorCacheKey(model: string, text: string): string {
+  return `${model}:${createHash('sha256').update(text).digest('hex')}`;
+}
+
 /**
  * Rerank passages using cross-encoder embedding similarity.
  * Embeds the query and all passages in a batch call to /api/embed,
@@ -1609,24 +1627,48 @@ export async function rerankWithCrossEncoder(input: {
     throw new OllamaError(LOCAL_MODEL_NOT_CONFIGURED_MESSAGE);
   }
 
+  const model = input.model ?? env.OLLAMA_RERANK_MODEL;
+  const sanitizedQuery = sanitizeRerankText(input.query);
+  const sanitizedPassages = input.passages.map(sanitizeRerankText);
+  const allTexts = [sanitizedQuery, ...sanitizedPassages];
+  const cacheKeys = allTexts.map((text) => getRerankVectorCacheKey(model, text));
+  const vectors: Array<ArrayLike<number> | undefined> = cacheKeys.map((key) => rerankVectorCache.get(key));
+  const scoreFromVectors = (): CrossEncoderRerankResult => {
+    const queryVector = vectors[0]!;
+    return {
+      scores: vectors.slice(1).map((passageVector) =>
+        passageVector ? computeCosineSimilarity(queryVector, passageVector) : 0
+      ),
+      latencyMs: Date.now() - startedAt,
+      fallbackReason: null,
+    };
+  };
+
+  // Every text cached: no slot wait and no model load.
+  if (vectors.every(Boolean)) {
+    rerankVectorStats.cachedTexts += allTexts.length;
+    return scoreFromVectors();
+  }
+
   return await runWithOllamaRagSlot(
     async () => {
-      const model = input.model ?? env.OLLAMA_RERANK_MODEL;
       const timeoutMs = input.timeoutMs ?? RERANK_TIMEOUT_MS;
       const ollamaFetch = createOllamaFetch(timeoutMs);
 
       await verifyModelExists(model);
 
-      // Batch embed: query + all passages in a single request
-      const sanitizedQuery = sanitizeRerankText(input.query);
-      const sanitizedPassages = input.passages.map(sanitizeRerankText);
-      const allTexts = [sanitizedQuery, ...sanitizedPassages];
+      // Batch embed only the texts that are not cached yet, in a single request.
+      const missingIndexes = allTexts.map((_, index) => index).filter((index) => !vectors[index]);
+      const missingTexts = missingIndexes.map((index) => allTexts[index]);
+      rerankVectorStats.cachedTexts += allTexts.length - missingTexts.length;
+      rerankVectorStats.embeddedTexts += missingTexts.length;
+      rerankVectorStats.ollamaCalls += 1;
       const response = await ollamaFetch(`${env.OLLAMA_BASE_URL}/api/embed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
-          input: allTexts,
+          input: missingTexts,
           keep_alive: env.OLLAMA_EMBED_KEEP_ALIVE,
         }),
       });
@@ -1648,32 +1690,30 @@ export async function rerankWithCrossEncoder(input: {
       const data = (await response.json()) as { embeddings?: number[][] };
       const embeddings = data.embeddings;
 
-      if (!embeddings || embeddings.length !== allTexts.length) {
+      if (!embeddings || embeddings.length !== missingTexts.length) {
         throw new OllamaError(
-          `Cross-encoder rerank returned ${embeddings?.length ?? 0} embeddings, expected ${allTexts.length}.`
+          `Cross-encoder rerank returned ${embeddings?.length ?? 0} embeddings, expected ${missingTexts.length}.`
         );
       }
 
-      // First embedding is the query, rest are passages
-      const queryVector = embeddings[0];
-      if (!hasFiniteEmbeddingVector(queryVector)) {
+      missingIndexes.forEach((textIndex, embeddingIndex) => {
+        const vector = embeddings[embeddingIndex];
+        // Non-finite vectors are neither cached nor scored: the query falls back below, a passage scores 0.
+        if (!hasFiniteEmbeddingVector(vector)) return;
+        const stored = Float32Array.from(vector);
+        rerankVectorCache.set(cacheKeys[textIndex], stored);
+        vectors[textIndex] = stored;
+      });
+
+      // First vector is the query, the rest are passages
+      if (!vectors[0]) {
         return {
           scores: computeLexicalRerankScores(sanitizedQuery, sanitizedPassages),
           latencyMs: Date.now() - startedAt,
           fallbackReason: `Cross-encoder returned a non-finite query embedding; used deterministic lexical rerank fallback.`,
         };
       }
-      const scores = embeddings.slice(1).map((passageVector) =>
-        hasFiniteEmbeddingVector(passageVector)
-          ? computeCosineSimilarity(queryVector, passageVector)
-          : 0
-      );
-
-      return {
-        scores,
-        latencyMs: Date.now() - startedAt,
-        fallbackReason: null,
-      };
+      return scoreFromVectors();
     },
     { label: 'Ollama cross-encoder rerank' }
   );

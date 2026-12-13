@@ -2311,7 +2311,7 @@ function WorkspacePageContent() {
   const glossarySuggestionsError = semanticContextError;
   const vectorContext = semanticContext.vectorContext;
   const translationMemory = semanticContext.translationMemory;
-  const communityReference = semanticContext.communityReference ?? [];
+  const communityReference = semanticContext.communityReference;
   const currentSourceText = detail?.sourceText ?? detail?.englishText ?? '';
   const [activeInsightTab, setActiveInsightTab] = useState<InsightTab>('glossary');
   const [unapproving, setUnapproving] = useState(false);

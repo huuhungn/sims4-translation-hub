@@ -2465,7 +2465,7 @@ export default function PromptsPage() {
             <DictionaryMetricTile
               label="Embedding hiện hành"
               value={indexLoading || !dictionaryIndex ? 'Đang kiểm tra…' : currentIndexedSources.toLocaleString()}
-              description={dictionaryIndex ? `${dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ` : 'Đang tải trạng thái chỉ mục'}
+              description={dictionaryIndex ? `${dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ` : 'Đang tải trạng thái chỉ mục…'}
               tone="emerald"
             />
             <DictionaryMetricTile

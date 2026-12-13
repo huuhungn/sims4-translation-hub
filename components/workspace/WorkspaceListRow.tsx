@@ -96,7 +96,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     onCopyInstanceId,
   } = props;
   const packLabel = getPackDisplayName(item.dlcTag) || item.dlcTag || 'BASE_GAME';
-  const reviewSignals = getReviewSignals(item.sourceText || item.englishText || '', item.translatedText || item.vietnameseText || '');
+  const reviewSignals = getReviewSignals(item.sourceText || item.englishText || '', item.translatedText || item.vietnameseText || item.aiSuggestion || '');
   const displayStatus = normalizeDisplayStatus(item.displayStatus);
   const isQueued = aiQueueState === 'queued';
   const isGenerating = aiQueueState === 'generating' || aiQueueState === 'evaluating';
@@ -178,7 +178,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
             <StatusIcon status={displayStatus} className="mt-0.5 shrink-0" />
             <div className="min-w-0">
               <div className="group/instance flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted-foreground">
-                <span className="shrink-0">{item.stringKey || item.instanceId}</span>
+                <span className="min-w-0 break-all">{item.stringKey || item.instanceId}</span>
                 <span title={packLabel} className="max-w-full truncate rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground/70">
                   {packLabel}
                 </span>

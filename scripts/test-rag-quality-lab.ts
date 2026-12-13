@@ -134,7 +134,7 @@ assert.match(dockerComposeSource, /OPENMODEL_CHAT_MODEL: \$\{OPENMODEL_CHAT_MODE
 assert.match(aiTasksPageSource, /Tình trạng nguồn RAG/);
 assert.match(aiTasksPageSource, /\/api\/ai\/rag-health/);
 assert.match(aiTasksPageSource, /Tình trạng nhà cung cấp AI/);
-assert.match(aiTasksPageSource, /nhà cung cấp chat/);
+assert.match(aiTasksPageSource, />Nhà cung cấp chat</);
 assert.match(aiTasksPageSource, /Nhà cung cấp RAG/);
 assert.match(aiTasksPageSource, /OpenModel/);
 assert.match(aiTasksPageSource, /Mô hình embedding/);

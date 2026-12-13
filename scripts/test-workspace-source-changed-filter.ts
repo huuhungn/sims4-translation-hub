@@ -34,7 +34,7 @@ const dictionaryStateHelper = extractSourceRange(
 assert.match(dictionaryStateHelper, /sourceState === 'changed'[\s\S]*buildDictionarySourceChangedWhere\(scope\)/);
 assert.match(dictionaryStateHelper, /sourceState\.startsWith\('target_'\)[\s\S]*translations\.lastTargetImportState/);
 
-assert.match(workspacePageSource, /Cần soát/);
+assert.match(workspacePageSource, /label: 'Cần soát',/);
 assert.match(workspacePageSource, /Bản tiếng Anh đã đổi/);
 assert.match(workspacePageSource, /Độ tin cậy cao \(>= 85\)/);
 assert.match(workspacePageSource, /Dòng đã dịch/);

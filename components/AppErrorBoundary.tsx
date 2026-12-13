@@ -51,7 +51,7 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, App
               this.setState({ hasError: false });
               this.props.onRetry?.();
             }}
-            className="mt-5 inline-flex items-center justify-center rounded-xl border border-rose-300/35 bg-rose-400/15 px-4 py-2 text-sm font-bold text-rose-50 transition hover:bg-rose-400/25"
+            className="mt-5 inline-flex items-center justify-center rounded-xl border border-rose-400/45 bg-card px-4 py-2 text-sm font-bold text-rose-700 transition hover:bg-rose-500/10"
           >
             {this.props.retryLabel ?? 'Retry'}
           </button>

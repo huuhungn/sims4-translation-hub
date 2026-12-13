@@ -4,7 +4,7 @@ import './globals.css';
 import { AppShell } from '@/components/AppShell';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
+const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: 'Sims 4 Translation Hub',

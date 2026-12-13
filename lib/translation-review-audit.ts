@@ -124,7 +124,8 @@ export function getApprovalWarnings(audit: TranslationReviewAudit): string[] {
   return [
     ...(audit.protectedSyntax.status === 'mismatch' ? ['Protected syntax does not match the source.'] : []),
     ...audit.glossaryAudit.lockedMissing.map((entry) => `Locked glossary term missing: ${entry.englishTerm} -> ${entry.vietnameseTerm}`),
-    ...audit.lint.map((issue) => issue.message),
+    // The syntax_mismatch lint restates the protected-syntax line above, so it is listed once.
+    ...audit.lint.filter((issue) => issue.code !== 'syntax_mismatch').map((issue) => issue.message),
   ];
 }
 

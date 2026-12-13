@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { describeSyntaxMismatch, lintTranslation } from '../lib/translation-lint';
+import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
+
+const syntaxIssue = (source: string, target: string) => lintTranslation(source, target).find((issue) => issue.code === 'syntax_mismatch');
+
+// Pass: every kind of protected syntax kept, in any order the review audit accepts.
+assert.equal(syntaxIssue('{0.SimFirstName} is happy', '{0.SimFirstName} đang vui'), undefined);
+assert.equal(syntaxIssue('Line one\\nLine two', 'Dòng một\\nDòng hai'), undefined);
+assert.equal(syntaxIssue('<b>Hot</b> tub', 'Bồn <b>nóng</b>'), undefined);
+assert.equal(syntaxIssue('Cost §100', 'Giá §100'), undefined);
+assert.equal(syntaxIssue('Use %s now', 'Dùng %s ngay'), undefined);
+assert.equal(syntaxIssue('{0.SimFirstName} and {1.SimFirstName}', '{1.SimFirstName} và {0.SimFirstName}'), undefined);
+// Allowed variations from the protected-syntax rules: a dropped gender pair, a pronoun token written as a gender group.
+assert.equal(syntaxIssue('{M0.He}{F0.She} is here', 'Cậu ấy ở đây'), undefined);
+assert.equal(syntaxIssue('{0.SimPronounSubjective} is here', '{M0.Cậu ấy}{F0.Cô ấy} ở đây'), undefined);
+
+// Fail: each kind reports its own count.
+assert.equal(describeSyntaxMismatch('{0.SimFirstName} is happy', 'đang vui'), 'placeholders {..} 1 -> 0; missing {0.SimFirstName}');
+assert.equal(describeSyntaxMismatch('Line one\\nLine two', 'Dòng một Dòng hai'), 'line breaks 1 -> 0');
+assert.equal(describeSyntaxMismatch('Line one\\nLine two', 'Dòng một\\n\\nDòng hai'), 'line breaks 1 -> 2');
+assert.equal(describeSyntaxMismatch('<b>Hot</b> tub', 'Bồn <b>nóng'), 'tags <..> 2 -> 1; missing </b>');
+assert.equal(describeSyntaxMismatch('Cost §100', 'Giá 100'), '§ literals 1 -> 0; missing §100');
+assert.equal(describeSyntaxMismatch('Use %s now', 'Dùng ngay'), 'format tokens (%s, [..]) 1 -> 0; missing %s');
+assert.equal(describeSyntaxMismatch('Hi', 'Chào {0.SimFirstName}'), 'placeholders {..} 0 -> 1; unexpected {0.SimFirstName}');
+assert.match(syntaxIssue('{0.SimFirstName} is happy', 'đang vui')?.message ?? '', /^Protected syntax differs from the source: placeholders/);
+// A mismatch is never auto-fixed: a lost placeholder needs a human.
+assert.equal(syntaxIssue('{0.SimFirstName} is happy', 'đang vui')?.fixed, undefined);
+
+// The approval list names the mismatch once (the audit line), not again through the lint.
+const audit = buildTranslationReviewAudit({ sourceText: '{0.SimFirstName} is happy', targetText: 'đang vui' });
+assert.ok(audit.lint.some((issue) => issue.code === 'syntax_mismatch'));
+const warnings = getApprovalWarnings(audit);
+assert.ok(warnings.includes('Protected syntax does not match the source.'));
+assert.equal(warnings.filter((warning) => warning.startsWith('Protected syntax')).length, 1);
+
+console.log('lint syntax mismatch tests passed');

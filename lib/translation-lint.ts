@@ -1,4 +1,4 @@
-import { compareProtectedSyntax } from './protected-syntax';
+import { compareProtectedSyntax, extractProtectedSyntax } from './protected-syntax';
 import { findWorkspaceProtectedRanges } from './workspace-text-utils';
 
 // Non-blocking style checks for a Vietnamese target against its English source.
@@ -19,7 +19,8 @@ export type TranslationLintCode =
   | 'tone_mark_placement'
   | 'english_branch'
   | 'untranslated_english'
-  | 'encoding_damage';
+  | 'encoding_damage'
+  | 'syntax_mismatch';
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
@@ -312,6 +313,49 @@ export function findMalformedVietnameseSyllables(target: string, source: string)
   return [...found.values()];
 }
 
+type SyntaxCounts = { placeholders: number; formatTokens: number; tags: number; lineBreaks: number; sectionSigns: number };
+
+const SYNTAX_LABELS: Record<keyof SyntaxCounts, string> = {
+  placeholders: 'placeholders {..}',
+  formatTokens: 'format tokens (%s, [..])',
+  tags: 'tags <..>',
+  lineBreaks: 'line breaks',
+  sectionSigns: '\u00A7 literals',
+};
+
+function countProtectedSyntax(text: string, lineBreaks: number): SyntaxCounts {
+  const counts: SyntaxCounts = { placeholders: 0, formatTokens: 0, tags: 0, lineBreaks, sectionSigns: 0 };
+  for (const item of extractProtectedSyntax(text)) {
+    if (item.kind === 'tag') counts.tags += 1;
+    else if (item.kind === 'sims_literal') counts.sectionSigns += 1;
+    else if (item.kind === 'placeholder') counts.placeholders += 1;
+    else counts.formatTokens += 1;
+  }
+  return counts;
+}
+
+/**
+ * Explains a protected-syntax mismatch by kind and count ("placeholders {..} 2 -> 1"), or by the tokens that moved
+ * when every count agrees. Uses the review audit's comparison, so allowed variations (a dropped gender pair, a pronoun
+ * token written as a gender group) never show up here.
+ */
+export function describeSyntaxMismatch(source: string, target: string): string | null {
+  const comparison = compareProtectedSyntax(source, target);
+  if (comparison.matches) return null;
+  const sourceCounts = countProtectedSyntax(source, comparison.lineBreaks.source.length);
+  const targetCounts = countProtectedSyntax(target, comparison.lineBreaks.candidate.length);
+  const counted = (Object.keys(SYNTAX_LABELS) as (keyof SyntaxCounts)[])
+    .filter((kind) => sourceCounts[kind] !== targetCounts[kind])
+    .map((kind) => `${SYNTAX_LABELS[kind]} ${sourceCounts[kind]} -> ${targetCounts[kind]}`);
+  const listed = (label: string, items: string[]) => (items.length > 0 ? [`${label} ${items.slice(0, 3).map((key) => key.replace(/^[a-z_]+:/, '')).join(' ')}`] : []);
+  const details = [
+    ...counted,
+    ...listed('missing', comparison.missing),
+    ...listed('unexpected', comparison.unexpected),
+  ];
+  return details.length > 0 ? details.join('; ') : 'same syntax in a different order';
+}
+
 export function lintTranslation(sourceText: string, targetText: string): TranslationLintIssue[] {
   const source = sourceText ?? '';
   const target = targetText ?? '';
@@ -335,6 +379,12 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   // U+FFFD is what a wrong-codepage round trip leaves for Vietnamese letters ("Kh\uFFFDng B? S\uFFFDt"); the game shows a box.
   if (target.split('\uFFFD').length > source.split('\uFFFD').length) {
     issues.push({ code: 'encoding_damage', message: 'Contains the replacement character \uFFFD: the text was damaged by an encoding conversion; re-enter the Vietnamese text.' });
+  }
+
+  const syntaxMismatch = describeSyntaxMismatch(source, target);
+  if (syntaxMismatch) {
+    // No automatic fix here: the review audit's repair handles line breaks, and a lost placeholder needs a human.
+    issues.push({ code: 'syntax_mismatch', message: `Protected syntax differs from the source: ${syntaxMismatch}.` });
   }
 
   if (testOutsideProtected(target, INVISIBLE_PATTERN) && !testOutsideProtected(source, INVISIBLE_PATTERN)) {

@@ -126,12 +126,16 @@ const mentions = (lowerText: string, spellings: readonly string[]) => {
   return lower.some((spelling) => lowerText.includes(spelling));
 };
 // Spelling lists per term, built once so the cache above can key on them.
-const spellingLists = new WeakMap<StandardTerm, { english: string[]; standard: string[]; accepted: string[] }>();
+const spellingLists = new WeakMap<StandardTerm, { english: string[]; standard: string[]; targetVariants: string[] }>();
 function spellingsOf(term: StandardTerm) {
   let lists = spellingLists.get(term);
   if (!lists) {
     const accepted = acceptedSpellings(term);
-    lists = { english: [term.en, ...(term.sourceVariants ?? [])], standard: [term.vi, ...accepted], accepted };
+    const standard = [term.vi, ...accepted];
+    // A case-sensitive spelling still counts in all caps ("WILLOW CREEK" in an upper-case heading).
+    const upper = term.caseSensitive ? standard.map((spelling) => spelling.toLocaleUpperCase('vi-VN')) : [];
+    const targetVariants = [...new Set([...accepted, ...upper])].filter((spelling) => spelling !== term.vi);
+    lists = { english: [term.en, ...(term.sourceVariants ?? [])], standard, targetVariants };
     spellingLists.set(term, lists);
   }
   return lists;
@@ -143,9 +147,9 @@ const acceptedSpellings = (term: StandardTerm) => [...(term.acceptVariants ?? []
 
 // The standard spelling and accepted variants follow the term's caseSensitive, so "willow creek" is not "Willow Creek".
 const hasStandardSpelling = (text: string, term: StandardTerm) =>
-  targetHasTerm(text, term.vi, spellingsOf(term).accepted, term.caseSensitive === true);
+  targetHasTerm(text, term.vi, spellingsOf(term).targetVariants, term.caseSensitive === true);
 const standardSpellingRanges = (text: string, term: StandardTerm) =>
-  findTargetTermRanges(text, term.vi, spellingsOf(term).accepted, [], term.caseSensitive === true);
+  findTargetTermRanges(text, term.vi, spellingsOf(term).targetVariants, [], term.caseSensitive === true);
 
 function blankRanges(text: string, ranges: readonly { start: number; end: number }[]): string {
   let result = text;

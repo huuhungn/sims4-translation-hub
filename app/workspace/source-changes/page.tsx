@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FileDiff, Loader2, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
@@ -101,11 +102,40 @@ function SourceDiff({ previous, current }: { previous: string | null; current: s
 }
 
 export default function SourceChangesPage() {
+  // useSearchParams needs a Suspense boundary to prerender.
+  return (
+    <Suspense fallback={null}>
+      <SourceChangesContent />
+    </Suspense>
+  );
+}
+
+function SourceChangesContent() {
   const [scope, setScope] = useState<ResolvedWorkspaceScope | null>(null);
   const [packs, setPacks] = useState<Array<{ key: string; label: string }>>([]);
-  const [pack, setPack] = useState('');
-  const [statusScope, setStatusScope] = useState<StatusScope>('approved');
-  const [page, setPage] = useState(1);
+  // Filters and page live in the URL so a filtered view can be reloaded, shared and returned to with Back.
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const pack = searchParams.get('pack') ?? '';
+  const statusScope: StatusScope = searchParams.get('status') === 'all' ? 'all' : 'approved';
+  const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const updateQuery = useCallback(
+    (changes: { pack?: string; status?: StatusScope; page?: number }) => {
+      const next = new URLSearchParams(searchParams.toString());
+      const apply = (key: string, value: string | undefined, defaultValue: string) => {
+        if (value === undefined) return;
+        if (value === defaultValue) next.delete(key);
+        else next.set(key, value);
+      };
+      apply('pack', changes.pack, '');
+      apply('status', changes.status, 'approved');
+      apply('page', changes.page === undefined ? undefined : String(changes.page), '1');
+      const query = next.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams]
+  );
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [result, setResult] = useState<{ key: string; rows: ChangedRow[]; total: number; totalPages: number } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
@@ -220,8 +250,7 @@ export default function SourceChangesPage() {
             className={controlClassName}
             value={pack}
             onChange={(event) => {
-              setPack(event.target.value);
-              setPage(1);
+              updateQuery({ pack: event.target.value, page: 1 });
             }}
           >
             <option value="">Tất cả pack</option>
@@ -238,8 +267,7 @@ export default function SourceChangesPage() {
             className={controlClassName}
             value={statusScope}
             onChange={(event) => {
-              setStatusScope(event.target.value as StatusScope);
-              setPage(1);
+              updateQuery({ status: event.target.value as StatusScope, page: 1 });
             }}
           >
             <option value="approved">Chỉ dòng đã duyệt</option>
@@ -271,7 +299,7 @@ export default function SourceChangesPage() {
           <p className="text-base font-semibold text-foreground">Không có dòng nào cần so lại</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {statusScope === 'approved'
-              ? 'Mọi dòng đã duyệt đều khớp bản tiếng Anh hiện tại. Chọn "Mọi trạng thái" để xem cả dòng chưa duyệt.'
+              ? 'Mọi dòng đã duyệt đều khớp bản tiếng Anh hiện tại. Chọn “Mọi trạng thái” để xem cả dòng chưa duyệt.'
               : 'Không dòng nào có bản tiếng Anh thay đổi sau lần lưu bản dịch.'}
           </p>
         </div>
@@ -337,7 +365,7 @@ export default function SourceChangesPage() {
 
       {!error && totalPages > 1 ? (
         <nav aria-label="Phân trang" className="flex items-center justify-center gap-3">
-          <button type="button" className={buttonClassName} disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
+          <button type="button" className={buttonClassName} disabled={page <= 1 || loading} onClick={() => updateQuery({ page: page - 1 })}>
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             Trước
           </button>
@@ -348,7 +376,7 @@ export default function SourceChangesPage() {
             type="button"
             className={buttonClassName}
             disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => updateQuery({ page: page + 1 })}
           >
             Sau
             <ChevronRight className="h-4 w-4" aria-hidden="true" />

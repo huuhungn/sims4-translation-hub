@@ -34,12 +34,21 @@ jobs:
           fi
           changed=$(git diff --name-only "$BASE_SHA"...HEAD)
           echo "$changed"
-          # Docs, PowerShell tools and other non-TypeScript files cannot break typecheck, lint or the tests.
-          if grep -Eq '\.(ts|tsx|js|jsx|mjs|cjs|json)$|^(package-lock\.json|\.npmrc|tsconfig\.json|eslint\.config\.mjs|next\.config\.ts|drizzle\.config\.ts|\.github/workflows/)' <<< "$changed"; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "No code or build config changed: typecheck, lint and tests are skipped." >> "$GITHUB_STEP_SUMMARY"
+          # Skip only when every changed file is inert: docs, PowerShell, text or images that no script reads.
+          # Some tests read docs, SQL migrations or docker-compose.yml, so anything named under scripts/ still runs.
+          code=false
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            if grep -Eq '\.(md|ps1|txt|png|jpe?g|gif|svg)$' <<< "$f" && ! grep -rqF -- "$f" scripts/; then
+              continue
+            fi
+            echo "runs checks: $f"
+            code=true
+            break
+          done <<< "$changed"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = false ]; then
+            echo "Only inert files changed: typecheck, lint and tests are skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   checks:

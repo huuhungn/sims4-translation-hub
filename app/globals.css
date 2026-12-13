@@ -591,3 +591,36 @@ body {
 .dark .hover\:border-\[\#F59E0B\]:hover {
   border-color: #F59E0B;
 }
+
+/*
+ * Accessibility baseline. In @layer base so component utilities (focus-visible:ring-*, outline-none) still win.
+ */
+@layer base {
+  /* Keyboard focus is always visible, even on controls that set no focus style of their own. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--ring));
+    outline-offset: 2px;
+  }
+
+  /* Numbers in table columns keep their width while they update. */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

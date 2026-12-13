@@ -46,6 +46,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <a
+        href="#main-content"
+        className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Chuyển tới nội dung chính
+      </a>
       <Sidebar mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
       {mobileNavOpen ? (
         <button
@@ -73,7 +79,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <span className="text-sm font-bold uppercase tracking-widest">Sims 4 Hub</span>
         </header>
-        <main className="relative isolate w-full flex-1 overflow-y-auto transition-all duration-300">{children}</main>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative isolate w-full flex-1 overflow-y-auto transition-all duration-300 focus:outline-none"
+        >{children}</main>
       </div>
     </>
   );

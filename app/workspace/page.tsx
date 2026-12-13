@@ -78,6 +78,7 @@ import {
   type WorkspaceFilter,
   type WorkspaceSourceFilter,
 } from '@/hooks/workspace/useWorkspaceScope';
+import { handOffFocus } from '@/hooks/workspace/focus-handoff';
 import { useWorkspaceList, type WorkspaceListItemHook } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
@@ -2359,6 +2360,15 @@ function WorkspacePageContent() {
   useEffect(() => {
     bulkApproveUndoRef.current = bulkApproveUndo;
   }, [bulkApproveUndo]);
+  const workspaceListRef = useRef<HTMLDivElement | null>(null);
+  const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  // React runs this cleanup before it removes the button, so a focused button can still hand focus to the list.
+  const bulkApproveUndoButtonRef = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      handOffFocus(button, [workspaceListRef.current, workspaceHeadingRef.current]);
+    };
+  }, []);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
   const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
   const [syncingWorkspaceFromDictionary, setSyncingWorkspaceFromDictionary] = useState(false);
@@ -5873,7 +5883,13 @@ function WorkspacePageContent() {
                 <CheckSquare className="h-4 w-4 text-blue-700" />
                 Translator Workspace
               </div>
-              <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground">Sims 4 Localization Workspace</h1>
+              <h1
+                ref={workspaceHeadingRef}
+                tabIndex={-1}
+                className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                Sims 4 Localization Workspace
+              </h1>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-3">
@@ -6231,11 +6247,13 @@ function WorkspacePageContent() {
               <span className="min-w-0 flex-1">{successMessage}</span>
               {bulkApproveUndo?.message === successMessage ? (
                 <button
+                  ref={bulkApproveUndoButtonRef}
                   type="button"
                   lang="vi"
                   onClick={() => void handleUndoBulkApprove()}
-                  disabled={undoingBulkApprove}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-card px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-500/10 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+                  // aria-disabled, not disabled: a disabled button drops keyboard focus while the undo runs.
+                  aria-disabled={undoingBulkApprove}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-card px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-500/10 aria-disabled:cursor-wait aria-disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
                   title="Đưa các dòng vừa duyệt về trạng thái trước đó; dòng đã bị sửa sau lần duyệt được giữ nguyên"
                 >
                   {undoingBulkApprove ? (
@@ -6587,7 +6605,13 @@ function WorkspacePageContent() {
               </div>
             </div>
 
-            <div className="workspace-list-scrollbar order-3 min-h-0 flex-1 overflow-y-auto py-3 pr-4 pl-3 select-none">
+            <div
+              ref={workspaceListRef}
+              tabIndex={-1}
+              role="region"
+              aria-label="Danh sách chuỗi"
+              className="workspace-list-scrollbar order-3 min-h-0 flex-1 overflow-y-auto py-3 pr-4 pl-3 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
               {initialListLoading ? (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

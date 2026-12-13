@@ -12,6 +12,9 @@ the result. Three modes:
 | Expected phrases | `... -Against expected.txt` | `PASS` / `MISS` per phrase | 1 if any `MISS` |
 | Hub set | `... -HubSet hubset.txt` | `OK` / `PARTIAL` / `NOT HUB` per OCR line | 1 if any `NOT HUB` |
 
+Every mode exits 2 when the region yields no text (a wrong crop or screenshot is a failed check, not a pass), and
+stops with an error when `-Crop` is not inside the image.
+
 ## Requirements
 
 - Windows PowerShell 5.1 or PowerShell 7 (uses `System.Drawing`, so Windows only).
@@ -21,11 +24,13 @@ the result. Three modes:
   model sets; tone marks are where Vietnamese OCR goes wrong, so accuracy matters more than speed here.
 
   ```powershell
-  New-Item -ItemType Directory -Force D:\dev-cache\tessdata_best | Out-Null
-  Invoke-WebRequest https://github.com/tesseract-ocr/tessdata_best/raw/main/vie.traineddata -OutFile D:\dev-cache\tessdata_best\vie.traineddata
+  $dir = Join-Path $env:LOCALAPPDATA 'tessdata_best'
+  New-Item -ItemType Directory -Force $dir | Out-Null
+  Invoke-WebRequest https://github.com/tesseract-ocr/tessdata_best/raw/main/vie.traineddata -OutFile "$dir\vie.traineddata"
   ```
 
-  Then pass `-TessdataDir D:\dev-cache\tessdata_best`, or copy the file into Tesseract's own `tessdata` folder.
+  The script uses `%LOCALAPPDATA%\tessdata_best` on its own when the model is there. Elsewhere, pass
+  `-TessdataDir <folder>`, or copy the file into Tesseract's own `tessdata` folder.
 
 ## Method
 
@@ -43,7 +48,8 @@ the result. Three modes:
    before the first word (a coin read as `9`). Those are stripped, and lines that are not mostly letters are dropped.
 7. **Compare** in a forgiving form: lower case, single spaces, quote marks removed (OCR often drops or bends them).
    `-Against` checks that each expected phrase occurs somewhere in the OCR text. `-HubSet` checks that each OCR line
-   is a substring of some hub string; when the game fills in a name or number at run time, a whole-line match fails,
+   occurs inside some hub string. Both match on whole-word boundaries, so a fragment never matches inside a longer
+   word; when the game fills in a name or number at run time, a whole-line match fails,
    so a line whose leading words (at least 60% of it) are in the hub is reported as `PARTIAL` instead of `NOT HUB`.
 
 ## What OCR reads well, and what it does not
@@ -68,7 +74,7 @@ docker exec sims4-db rm /tmp/hubset.txt
 ```
 
 `psql -o` writes UTF-8 inside the container and `docker cp` copies the bytes as they are, which avoids PowerShell's
-redirection re-encoding the file. About 150,000 lines (December 2026); `-HubSet` takes a few seconds on it.
+redirection re-encoding the file. About 150,000 distinct strings from the 167,228 approved rows (December 2026); `-HubSet` takes a few seconds on it.
 
 ## Expected phrases file
 

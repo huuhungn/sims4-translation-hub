@@ -34,22 +34,22 @@ const dictionaryStateHelper = extractSourceRange(
 assert.match(dictionaryStateHelper, /sourceState === 'changed'[\s\S]*buildDictionarySourceChangedWhere\(scope\)/);
 assert.match(dictionaryStateHelper, /sourceState\.startsWith\('target_'\)[\s\S]*translations\.lastTargetImportState/);
 
-assert.match(workspacePageSource, /Needs Review/);
-assert.match(workspacePageSource, /Source Changed/);
-assert.match(workspacePageSource, /High Confidence \(>= 85\)/);
-assert.match(workspacePageSource, /Translated Rows/);
+assert.match(workspacePageSource, /Cần soát/);
+assert.match(workspacePageSource, /Bản tiếng Anh đã đổi/);
+assert.match(workspacePageSource, /Độ tin cậy cao \(>= 85\)/);
+assert.match(workspacePageSource, /Dòng đã dịch/);
 assert.doesNotMatch(workspacePageSource, /workspaceFilterPresets/);
 assert.doesNotMatch(workspacePageSource, /applyFilterPreset/);
 assert.doesNotMatch(workspacePageSource, /Pending Best/);
 assert.match(workspacePageSource, /function isSafeRecommendedWorkspaceOption/);
 assert.match(workspacePageSource, /key === 'enter'[\s\S]*handleApproveRecommendedAndAdvanceRef\.current/);
-assert.match(workspacePageSource, /No safe recommended\/best option is available for Ctrl\+Enter/);
+assert.match(workspacePageSource, /Chưa có phương án đề xuất\/tốt nhất an toàn cho Ctrl\+Enter/);
 assert.match(workspacePageSource, /\/api\/workspace\/strings\/bulk-approve-best/);
-assert.match(workspacePageSource, /Approve Best/);
-assert.match(workspacePageSource, /Imported draft/);
-assert.match(workspacePageSource, /AI suggestion/);
-assert.match(workspacePageSource, /Version History/);
-assert.match(workspacePageSource, /Translation Memory/);
+assert.match(workspacePageSource, /Duyệt phương án tốt nhất/);
+assert.match(workspacePageSource, /Bản nháp đã nhập/);
+assert.match(workspacePageSource, /Gợi ý AI/);
+assert.match(workspacePageSource, /Lịch sử phiên bản/);
+assert.match(workspacePageSource, /Bộ nhớ dịch/);
 assert.match(workspacePageSource, /const shouldDeferWorkspaceCounts[\s\S]*workspaceKind === 'vanilla'/);
 assert.match(workspacePageSource, /deferCounts: shouldDeferWorkspaceCounts/);
 

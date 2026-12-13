@@ -205,14 +205,14 @@ class UploadChunkError extends Error {
 const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
   source: {
     mode: 'source',
-    eyebrow: 'Game Source',
-    title: 'Game Source (English)',
+    eyebrow: 'Bản gốc của game',
+    title: 'Bản gốc của game (tiếng Anh)',
     description:
-      'Import immutable English source strings from the Desktop Extractor. Primary CSV format is Key,Pack,Locale,Source Text; legacy Key,Value,Locale,Pack is still accepted.',
+      'Nhập chuỗi bản tiếng Anh (không sửa được) từ Desktop Extractor. Định dạng CSV chính là Key,Pack,Locale,Source Text; định dạng cũ Key,Value,Locale,Pack vẫn được chấp nhận.',
     endpoint: '/api/ingest/source',
     icon: Gamepad2,
     accentClassName: 'text-blue-600',
-    acceptedHeaders: 'Key,Pack,Locale,Source Text or Key,Value,Locale,Pack',
+    acceptedHeaders: 'Key,Pack,Locale,Source Text hoặc Key,Value,Locale,Pack',
     templateFilename: 'source-example.csv',
     templateRows: [
       { Key: '0x3810DE7A', Pack: 'Base Game', Locale: 'English', 'Source Text': 'Enable Checkbox' },
@@ -221,24 +221,24 @@ const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
       { Key: '0x91AF33CC', Pack: 'EP02', Locale: 'English', 'Source Text': 'Start Club Gathering' },
     ],
     summaryFields: [
-      { key: 'receivedCount', label: 'Received' },
-      { key: 'processedCount', label: 'Processed' },
-      { key: 'sourceInsertedCount', label: 'Source Inserted' },
-      { key: 'sourceUpdatedCount', label: 'Source Updated' },
-      { key: 'changedCount', label: 'Changed' },
-      { key: 'unchangedCount', label: 'Unchanged' },
-      { key: 'missingCount', label: 'Missing' },
-      { key: 'staleMarkedCount', label: 'Marked Stale' },
-      { key: 'pendingVectorRefresh', label: 'Pending Vector Refresh' },
-      { key: 'invalidCount', label: 'Invalid' },
+      { key: 'receivedCount', label: 'Đã nhận' },
+      { key: 'processedCount', label: 'Đã xử lý' },
+      { key: 'sourceInsertedCount', label: 'Bản gốc thêm mới' },
+      { key: 'sourceUpdatedCount', label: 'Bản gốc cập nhật' },
+      { key: 'changedCount', label: 'Đã đổi' },
+      { key: 'unchangedCount', label: 'Không đổi' },
+      { key: 'missingCount', label: 'Bị thiếu' },
+      { key: 'staleMarkedCount', label: 'Đánh dấu lỗi thời' },
+      { key: 'pendingVectorRefresh', label: 'Chờ làm mới vector' },
+      { key: 'invalidCount', label: 'Không hợp lệ' },
     ],
   },
   vietnamese: {
     mode: 'vietnamese',
-    eyebrow: 'Vietnamese Target',
-    title: 'Vietnamese Translation',
+    eyebrow: 'Bản dịch tiếng Việt',
+    title: 'Bản dịch tiếng Việt',
     description:
-      'Import existing Vietnamese translations with a compact two-column CSV. The system matches each key against English source rows and updates every matching pack.',
+      'Nhập bản dịch tiếng Việt có sẵn bằng CSV gọn hai cột. Hệ thống khớp từng key với các dòng bản tiếng Anh và cập nhật mọi pack khớp.',
     endpoint: '/api/ingest/vietnamese-simple',
     icon: Languages,
     accentClassName: 'text-sky-600',
@@ -251,16 +251,16 @@ const UPLOAD_CONFIGS: Record<UploadMode, UploadConfig> = {
       { Key: '0x91AF33CC', 'Translated Text': 'Bat dau Buoi hop Cau lac bo' },
     ],
     summaryFields: [
-      { key: 'receivedCount', label: 'Received' },
-      { key: 'processedCount', label: 'Processed Records' },
-      { key: 'matchedSourceCount', label: 'Matched Sources' },
-      { key: 'targetInsertedCount', label: 'Targets Inserted' },
-      { key: 'targetUpdatedCount', label: 'Targets Updated' },
-      { key: 'targetUnchangedCount', label: 'Unchanged' },
-      { key: 'protectedApprovedCount', label: 'Protected Approved' },
-      { key: 'candidateAddedCount', label: 'Candidates Added' },
-      { key: 'orphanCount', label: 'Orphans' },
-      { key: 'invalidCount', label: 'Invalid' },
+      { key: 'receivedCount', label: 'Đã nhận' },
+      { key: 'processedCount', label: 'Bản ghi đã xử lý' },
+      { key: 'matchedSourceCount', label: 'Bản gốc khớp' },
+      { key: 'targetInsertedCount', label: 'Bản dịch thêm mới' },
+      { key: 'targetUpdatedCount', label: 'Bản dịch cập nhật' },
+      { key: 'targetUnchangedCount', label: 'Không đổi' },
+      { key: 'protectedApprovedCount', label: 'Đã duyệt được giữ' },
+      { key: 'candidateAddedCount', label: 'Phương án đã thêm' },
+      { key: 'orphanCount', label: 'Mồ côi' },
+      { key: 'invalidCount', label: 'Không hợp lệ' },
     ],
   },
 };
@@ -354,31 +354,31 @@ function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummar
     <Card className="space-y-5 p-5 md:p-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div>
-          <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Import Diagnostics</h3>
+          <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Chẩn đoán lượt nhập</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Matched breakdown: {inserted.toLocaleString()} inserted + {updated.toLocaleString()} updated + {unchanged.toLocaleString()} unchanged + {protectedApproved.toLocaleString()} protected = {matchedBreakdown.toLocaleString()} of {matched.toLocaleString()} matched sources.
+            Chi tiết khớp: {inserted.toLocaleString()} thêm mới + {updated.toLocaleString()} cập nhật + {unchanged.toLocaleString()} không đổi + {protectedApproved.toLocaleString()} được giữ = {matchedBreakdown.toLocaleString()} / {matched.toLocaleString()} bản gốc khớp.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <DiagnosticsDownloadButton label="Orphans CSV" filename="vietnamese-import-orphans.csv" samples={diagnostics.orphanSamples} />
-          <DiagnosticsDownloadButton label="Protected CSV" filename="vietnamese-import-protected-approved.csv" samples={diagnostics.protectedApprovedSamples} />
-          <DiagnosticsDownloadButton label="Variants CSV" filename="vietnamese-import-variants.csv" samples={diagnostics.variantSamples} />
-          <DiagnosticsDownloadButton label="Candidates CSV" filename="vietnamese-import-candidates.csv" samples={diagnostics.candidateSamples} />
+          <DiagnosticsDownloadButton label="CSV mồ côi" filename="vietnamese-import-orphans.csv" samples={diagnostics.orphanSamples} />
+          <DiagnosticsDownloadButton label="CSV được giữ" filename="vietnamese-import-protected-approved.csv" samples={diagnostics.protectedApprovedSamples} />
+          <DiagnosticsDownloadButton label="CSV biến thể" filename="vietnamese-import-variants.csv" samples={diagnostics.variantSamples} />
+          <DiagnosticsDownloadButton label="CSV phương án" filename="vietnamese-import-candidates.csv" samples={diagnostics.candidateSamples} />
         </div>
       </div>
 
       {protectedApproved > 0 ? (
         <div className="rounded-xl border border-badge-emerald-border bg-badge-emerald px-4 py-3 text-sm font-semibold text-badge-emerald-foreground">
-          {protectedApproved.toLocaleString()} approved row(s) were preserved. Imported text was added as human candidates instead of overwriting approved translations.
+          Đã giữ nguyên {protectedApproved.toLocaleString()} dòng đã duyệt. Văn bản nhập vào được thêm thành phương án của người dịch thay vì ghi đè bản dịch đã duyệt.
         </div>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ['Exact duplicates skipped', diagnostics.exactDuplicateSkippedCount],
-          ['Keys with variants', diagnostics.keysWithVariantCount],
-          ['Variant records', diagnostics.variantRecordCount],
-          ['Orphan samples', diagnostics.orphanSamples.length],
+          ['Trùng khớp hoàn toàn, bỏ qua', diagnostics.exactDuplicateSkippedCount],
+          ['Key có biến thể', diagnostics.keysWithVariantCount],
+          ['Bản ghi biến thể', diagnostics.variantRecordCount],
+          ['Mẫu mồ côi', diagnostics.orphanSamples.length],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-border bg-muted px-4 py-3">
             <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
@@ -389,7 +389,7 @@ function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummar
 
       {orphanReasonEntries.length > 0 ? (
         <div className="rounded-xl border border-border bg-muted px-4 py-3">
-          <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Orphan reasons</div>
+          <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Lý do mồ côi</div>
           <div className="mt-2 flex flex-wrap gap-2">
             {orphanReasonEntries.map(([reason, count]) => (
               <span key={reason} className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground/70">
@@ -424,7 +424,7 @@ function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
         try {
           if (results.errors.length > 0) {
             const first = results.errors[0];
-            throw new Error(`CSV parse error on row ${first.row ?? 'unknown'}: ${first.message}`);
+            throw new Error(`Lỗi đọc CSV ở dòng ${first.row ?? 'không rõ'}: ${first.message}`);
           }
 
           const headers = (results.meta.fields ?? []).map(normalizeHeader);
@@ -445,7 +445,7 @@ async function parseUploadXlsx(file: File, mode: UploadMode): Promise<ParsedCsv>
     await workbook.xlsx.load(await file.arrayBuffer());
     const worksheet = workbook.worksheets[0];
     if (!worksheet) {
-      throw new Error('The uploaded file has no worksheet.');
+      throw new Error('Tệp tải lên không có trang tính nào.');
     }
 
     const headers = Array.from({ length: worksheet.columnCount }, (_, index) =>
@@ -469,7 +469,7 @@ async function parseUploadXlsx(file: File, mode: UploadMode): Promise<ParsedCsv>
 
     return buildParsedResult(headers, normalizedData, mode);
   } catch (error) {
-    throw error instanceof Error ? error : new Error('Failed to parse XLSX file.');
+    throw error instanceof Error ? error : new Error('Không đọc được tệp XLSX.');
   }
 }
 
@@ -482,7 +482,7 @@ function buildParsedResult(
     const isPrimary = headersEqual(headers, SOURCE_PRIMARY_HEADERS);
     const isCompat = headersEqual(headers, SOURCE_COMPAT_HEADERS);
     if (!isPrimary && !isCompat) {
-      throw new Error(`Header must be exactly ${SOURCE_PRIMARY_HEADERS.join(', ')} or ${SOURCE_COMPAT_HEADERS.join(', ')}.`);
+      throw new Error(`Dòng tiêu đề phải đúng là ${SOURCE_PRIMARY_HEADERS.join(', ')} hoặc ${SOURCE_COMPAT_HEADERS.join(', ')}.`);
     }
 
     const rows = data
@@ -494,7 +494,7 @@ function buildParsedResult(
       }))
       .filter((row) => row.Key || row.Pack || row.Locale || row['Source Text'].trim());
 
-    if (rows.length === 0) throw new Error('File parsed successfully, but no data rows were found.');
+    if (rows.length === 0) throw new Error('Đã đọc tệp nhưng không tìm thấy dòng dữ liệu nào.');
     return {
       rows,
       previewColumns: [...SOURCE_PRIMARY_HEADERS],
@@ -508,7 +508,7 @@ function buildParsedResult(
   }
 
   if (!headersEqual(headers, VIETNAMESE_HEADERS)) {
-    throw new Error(`Header must be exactly: ${VIETNAMESE_HEADERS.join(', ')}`);
+    throw new Error(`Dòng tiêu đề phải đúng là: ${VIETNAMESE_HEADERS.join(', ')}`);
   }
 
   const rows = data
@@ -518,18 +518,18 @@ function buildParsedResult(
     }))
     .filter((row) => row.Key || row['Translated Text']);
 
-  if (rows.length === 0) throw new Error('File parsed successfully, but no data rows were found.');
+  if (rows.length === 0) throw new Error('Đã đọc tệp nhưng không tìm thấy dòng dữ liệu nào.');
   return { rows, previewColumns: [...VIETNAMESE_HEADERS], previewRows: rows.slice(0, 5) };
 }
 
 async function parseUploadFiles(files: File[], mode: UploadMode): Promise<ParsedCsv> {
   if (files.length === 0) {
-    throw new Error('Choose a CSV or XLSX file before parsing.');
+    throw new Error('Hãy chọn tệp CSV hoặc XLSX trước khi đọc.');
   }
 
   if (mode !== 'source') {
     if (files.length > 1) {
-      throw new Error('Vietnamese target import accepts one file at a time.');
+      throw new Error('Nhập bản dịch tiếng Việt chỉ nhận một tệp mỗi lần.');
     }
     const file = files[0];
     const isXlsx = /\.xlsx?$/i.test(file.name);
@@ -545,7 +545,7 @@ async function parseUploadFiles(files: File[], mode: UploadMode): Promise<Parsed
   for (const file of ordered.files) {
     const isXlsx = /\.xlsx?$/i.test(file.name);
     if (ordered.shape === 'multipart' && isXlsx) {
-      throw new Error('Multipart Dictionary_Import parts must be CSV files.');
+      throw new Error('Các phần Dictionary_Import nhiều phần phải là tệp CSV.');
     }
     parsedParts.push(isXlsx ? await parseUploadXlsx(file, mode) : await parseUploadCsv(file, mode));
   }
@@ -588,7 +588,7 @@ function isAbortError(error: unknown): boolean {
 }
 
 function getUnknownErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown upload error.';
+  return error instanceof Error ? error.message : 'Lỗi tải lên không rõ.';
 }
 
 function isRetryableUploadStatus(status: number): boolean {
@@ -805,7 +805,7 @@ async function fetchPackCodesForTemplate(): Promise<string[]> {
   const payload = (await response.json().catch(() => null)) as PacksApiResponse | null;
 
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? `Failed to load pack codes (HTTP ${response.status}).`);
+    throw new Error(payload?.error?.message ?? `Không tải được mã pack (HTTP ${response.status}).`);
   }
 
   return payload?.data?.packCodes?.filter(Boolean) ?? [];
@@ -865,8 +865,8 @@ async function downloadXlsxTemplate(config: UploadConfig): Promise<TemplateDownl
           allowBlank: false,
           formulae: [`PackCodes!$A$1:$A$${packCodes.length}`],
           showErrorMessage: true,
-          errorTitle: 'Invalid Pack Code',
-          error: 'Choose a pack code from the dropdown.',
+          errorTitle: 'Mã pack không hợp lệ',
+          error: 'Hãy chọn mã pack trong danh sách.',
         };
       }
     }
@@ -882,7 +882,7 @@ async function downloadXlsxTemplate(config: UploadConfig): Promise<TemplateDownl
 
   return packCodes.length > 0
     ? {}
-    : { warning: 'XLSX downloaded without Pack dropdown validation. Sync the Packs catalog first, then download the Source template again.' };
+    : { warning: 'Đã tải XLSX xuống nhưng không có danh sách chọn Pack. Hãy đồng bộ danh mục Pack trước, rồi tải lại mẫu bản gốc.' };
 }
 
 async function downloadTemplate(config: UploadConfig, format: 'csv' | 'xlsx'): Promise<TemplateDownloadResult> {
@@ -896,7 +896,7 @@ async function downloadTemplate(config: UploadConfig, format: 'csv' | 'xlsx'): P
   } catch (error) {
     console.error('[upload-template] Failed to generate XLSX template.', error);
     downloadCsvTemplate(config);
-    throw new Error('Could not generate the XLSX template. A CSV fallback was downloaded instead.');
+    throw new Error('Không tạo được mẫu XLSX. Đã tải mẫu CSV thay thế.');
   }
 }
 
@@ -907,7 +907,7 @@ function extractErrorMessage(response: Response, payload: ApiChunkResponse | nul
         .slice(0, 3)
         .map((issue) => {
           if (issue && typeof issue === 'object' && 'message' in issue) {
-            return String((issue as { message?: unknown }).message ?? 'Invalid value');
+            return String((issue as { message?: unknown }).message ?? 'Giá trị không hợp lệ');
           }
           return String(issue);
         })
@@ -918,11 +918,11 @@ function extractErrorMessage(response: Response, payload: ApiChunkResponse | nul
     .slice(0, 3)
     .map((issue) => {
       const path = issue.path?.length ? `${issue.path.join('.')}: ` : '';
-      return `${path}${issue.message ?? 'Invalid value'}`;
+      return `${path}${issue.message ?? 'Giá trị không hợp lệ'}`;
     })
     .join(' | ');
-  const sample = payload?.errorsSample?.[0]?.reason ? ` First row issue: ${payload.errorsSample[0].reason}` : '';
-  const base = payload?.error?.message ?? `Server returned HTTP ${response.status}.`;
+  const sample = payload?.errorsSample?.[0]?.reason ? ` Lỗi ở dòng đầu tiên: ${payload.errorsSample[0].reason}` : '';
+  const base = payload?.error?.message ?? `Máy chủ trả về HTTP ${response.status}.`;
   return [base, detailsSummary, validationSummary, sample].filter(Boolean).join(' ');
 }
 
@@ -996,9 +996,9 @@ function getNumericCounter(payload: ApiChunkResponse, key: string): number {
 }
 
 function getRunModeLabel(run: ImportRunSummary): string {
-  if (run.mode === 'merge_mark_missing') return 'Full snapshot';
-  if (run.mode === 'merge_only') return 'Target merge';
-  return 'Merge';
+  if (run.mode === 'merge_mark_missing') return 'Snapshot đầy đủ';
+  if (run.mode === 'merge_only') return 'Gộp bản dịch';
+  return 'Gộp';
 }
 
 function getRunSnapshotSummary(run: ImportRunSummary): { fullSnapshot?: boolean; shape?: string; fileNames: string[] } | null {
@@ -1063,14 +1063,14 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
         });
         const payload = (await response.json().catch(() => null)) as ImportRunsApiResponse | null;
         if (!response.ok || payload?.success === false) {
-          throw new Error(payload?.error?.message ?? `Failed to load import runs (HTTP ${response.status}).`);
+          throw new Error(payload?.error?.message ?? `Không tải được các lượt nhập (HTTP ${response.status}).`);
         }
         if (!cancelled) {
           setRuns(payload?.data?.runs ?? []);
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(loadError instanceof Error ? loadError.message : 'Failed to load recent imports.');
+          setError(loadError instanceof Error ? loadError.message : 'Không tải được các lượt nhập gần đây.');
         }
       } finally {
         if (!cancelled) {
@@ -1089,8 +1089,8 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
     <Card className="p-5 md:p-6">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Recent Imports</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Latest source and Vietnamese target import runs.</p>
+          <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Lượt nhập gần đây</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Các lượt nhập bản gốc và bản dịch tiếng Việt mới nhất.</p>
         </div>
         {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : null}
       </div>
@@ -1103,7 +1103,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
 
       {!loading && runs.length === 0 && !error ? (
         <div className="mt-4 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-          No import runs yet.
+          Chưa có lượt nhập nào.
         </div>
       ) : null}
 
@@ -1112,13 +1112,13 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
           <table className="min-w-full divide-y divide-border text-sm">
             <thead className="text-left text-xs uppercase tracking-[0.18em] text-muted-foreground">
               <tr>
-                <th className="px-3 py-2">Kind</th>
-                <th className="px-3 py-2">Mode</th>
-                <th className="px-3 py-2">Rows</th>
-                <th className="px-3 py-2">Changes</th>
-                <th className="px-3 py-2">Missing</th>
-                <th className="px-3 py-2">Updated</th>
-                <th className="px-3 py-2">Details</th>
+                <th className="px-3 py-2">Loại</th>
+                <th className="px-3 py-2">Chế độ</th>
+                <th className="px-3 py-2">Dòng</th>
+                <th className="px-3 py-2">Thay đổi</th>
+                <th className="px-3 py-2">Bị thiếu</th>
+                <th className="px-3 py-2">Cập nhật lúc</th>
+                <th className="px-3 py-2">Chi tiết</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -1136,7 +1136,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                         {run.processedCount.toLocaleString()} / {run.receivedCount.toLocaleString()}
                       </td>
                       <td className="px-3 py-3 text-foreground/80">
-                        +{run.insertedCount.toLocaleString()} / {run.changedCount.toLocaleString()} changed
+                        +{run.insertedCount.toLocaleString()} / {run.changedCount.toLocaleString()} đã đổi
                       </td>
                       <td className="px-3 py-3 text-foreground/80">{run.missingCount.toLocaleString()}</td>
                       <td className="px-3 py-3 text-muted-foreground">{new Date(run.updatedAt).toLocaleString()}</td>
@@ -1146,7 +1146,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                           onClick={() => setExpandedRunId(isExpanded ? null : run.id)}
                           className="rounded-lg border border-border px-3 py-1.5 text-xs font-bold text-foreground/70 transition-colors hover:bg-muted"
                         >
-                          {isExpanded ? 'Hide' : 'View'}
+                          {isExpanded ? 'Ẩn' : 'Xem'}
                         </button>
                       </td>
                     </tr>
@@ -1155,46 +1155,46 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                         <td colSpan={7} className="bg-muted px-3 py-4">
                           <div className="grid gap-3 text-xs text-muted-foreground md:grid-cols-2 xl:grid-cols-4">
                             <div>
-                              <div className="font-bold uppercase tracking-widest text-foreground/70">Run ID</div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">ID lượt chạy</div>
                               <div className="mt-1 break-all">{run.id}</div>
                             </div>
                             <div>
-                              <div className="font-bold uppercase tracking-widest text-foreground/70">Scope</div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Phạm vi</div>
                               <div className="mt-1">{run.scopeKey || 'global'}</div>
                             </div>
                             <div>
-                              <div className="font-bold uppercase tracking-widest text-foreground/70">Counters</div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Bộ đếm</div>
                               <div className="mt-1">
-                                {run.unchangedCount.toLocaleString()} unchanged, {run.staleTranslationsCount.toLocaleString()} stale, {run.orphanCount.toLocaleString()} orphan
+                                {run.unchangedCount.toLocaleString()} không đổi, {run.staleTranslationsCount.toLocaleString()} lỗi thời, {run.orphanCount.toLocaleString()} mồ côi
                               </div>
                             </div>
                             <div>
-                              <div className="font-bold uppercase tracking-widest text-foreground/70">Vector Refresh</div>
-                              <div className="mt-1">{run.pendingVectorRefresh ? 'Pending' : 'No pending refresh'}</div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Làm mới vector</div>
+                              <div className="mt-1">{run.pendingVectorRefresh ? 'Chờ xử lý' : 'Không có lượt làm mới đang chờ'}</div>
                             </div>
                             <div>
                               <div className="font-bold uppercase tracking-widest text-foreground/70">Snapshot</div>
                               <div className="mt-1">
                                 {snapshot
-                                  ? `${snapshot.fullSnapshot ? 'Full' : 'Merge'} / ${snapshot.shape ?? 'unknown'}`
-                                  : 'No snapshot metadata'}
+                                  ? `${snapshot.fullSnapshot ? 'Đầy đủ' : 'Gộp'} / ${snapshot.shape ?? 'không rõ'}`
+                                  : 'Không có metadata snapshot'}
                               </div>
                             </div>
                             <div className="md:col-span-2">
-                              <div className="font-bold uppercase tracking-widest text-foreground/70">Files</div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Tệp</div>
                               <div className="mt-1 break-words">
-                                {snapshot?.fileNames.length ? snapshot.fileNames.join(', ') : 'No files recorded'}
+                                {snapshot?.fileNames.length ? snapshot.fileNames.join(', ') : 'Không ghi nhận tệp nào'}
                               </div>
                             </div>
                             <div>
-                              <div className="font-bold uppercase tracking-widest text-foreground/70">Created</div>
+                              <div className="font-bold uppercase tracking-widest text-foreground/70">Tạo lúc</div>
                               <div className="mt-1">{getRunCreatedAt(run)}</div>
                             </div>
                             {targetDiagnostics ? (
                               <div className="md:col-span-2 xl:col-span-4">
-                                <div className="font-bold uppercase tracking-widest text-foreground/70">Target Merge Diagnostics</div>
+                                <div className="font-bold uppercase tracking-widest text-foreground/70">Chẩn đoán gộp bản dịch</div>
                                 <div className="mt-1">
-                                  {targetDiagnostics.protectedApprovedCount.toLocaleString()} protected approved, {targetDiagnostics.candidateAddedCount.toLocaleString()} candidates added, {targetDiagnostics.exactDuplicateSkippedCount.toLocaleString()} exact duplicates skipped, {targetDiagnostics.keysWithVariantCount.toLocaleString()} variant keys, {targetDiagnostics.variantRecordCount.toLocaleString()} variant records.
+                                  {targetDiagnostics.protectedApprovedCount.toLocaleString()} đã duyệt được giữ, {targetDiagnostics.candidateAddedCount.toLocaleString()} phương án đã thêm, {targetDiagnostics.exactDuplicateSkippedCount.toLocaleString()} trùng khớp hoàn toàn bị bỏ qua, {targetDiagnostics.keysWithVariantCount.toLocaleString()} key có biến thể, {targetDiagnostics.variantRecordCount.toLocaleString()} bản ghi biến thể.
                                 </div>
                                 {Object.keys(targetDiagnostics.orphanReasonCounts).length > 0 ? (
                                   <div className="mt-2 flex flex-wrap gap-2">
@@ -1259,23 +1259,23 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
   const fullSnapshotUploadReady = fullSnapshotPreviewReady && (!fullSnapshotNeedsMissingAck || snapshotMissingAcknowledged);
   const workflowSteps: AdminWorkflowStep[] = [
     {
-      label: 'Parse',
-      description: fileName || 'Choose CSV or XLSX',
+      label: 'Đọc tệp',
+      description: fileName || 'Chọn CSV hoặc XLSX',
       state: rows.length > 0 ? 'done' : phase === 'parsing' ? 'current' : phase === 'error' ? 'blocked' : 'current',
     },
     {
-      label: 'Map',
+      label: 'Ghép cột',
       description: config.acceptedHeaders,
       state: rows.length > 0 ? 'done' : phase === 'error' ? 'blocked' : 'pending',
     },
     {
-      label: 'Validate',
-      description: rows.length > 0 ? `${rows.length.toLocaleString()} rows ready` : 'Header and row rules',
+      label: 'Kiểm tra',
+      description: rows.length > 0 ? `${rows.length.toLocaleString()} dòng sẵn sàng` : 'Quy tắc tiêu đề và dòng',
       state: rows.length > 0 ? 'done' : phase === 'error' ? 'blocked' : 'pending',
     },
     {
-      label: 'Upload',
-      description: summary ? 'Chunk upload complete' : `Chunks of ${CHUNK_SIZE.toLocaleString()}`,
+      label: 'Tải lên',
+      description: summary ? 'Đã tải lên xong các phần' : `Mỗi phần ${CHUNK_SIZE.toLocaleString()} dòng`,
       state: phase === 'success' ? 'done' : phase === 'uploading' ? 'current' : 'pending',
     },
   ];
@@ -1322,7 +1322,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         });
         const payload = (await response.json().catch(() => null)) as SnapshotPreviewApiResponse | null;
         if (!response.ok || payload?.success === false || !payload?.data) {
-          throw new Error(payload?.error?.message ?? `Snapshot preview failed (HTTP ${response.status}).`);
+          throw new Error(payload?.error?.message ?? `Không xem trước được snapshot (HTTP ${response.status}).`);
         }
         setSnapshotPreview(payload.data);
         setSnapshotPreviewPhase('success');
@@ -1332,7 +1332,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         }
         setSnapshotPreview(null);
         setSnapshotPreviewPhase('error');
-        setSnapshotPreviewError(previewError instanceof Error ? previewError.message : 'Snapshot preview failed.');
+        setSnapshotPreviewError(previewError instanceof Error ? previewError.message : 'Không xem trước được snapshot.');
       }
     }
 
@@ -1369,7 +1369,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
   const handleFiles = useCallback(async (files: File[]) => {
     if (files.length === 0) return;
     isAbortedRef.current = false;
-    setFileName(files.length === 1 ? files[0].name : `${files.length} files selected`);
+    setFileName(files.length === 1 ? files[0].name : `Đã chọn ${files.length} tệp`);
     setMessage(null);
     setSummary(null);
     setDiagnostics(null);
@@ -1395,18 +1395,18 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
       setValidationSummary(parsed.validationSummary ?? (config.mode === 'source' ? buildDictionaryValidationSummary(parsed.rows) : null));
       setImportShape(parsed.importShape ?? (config.mode === 'source' ? 'single' : null));
       setSourceFileNames(parsed.fileNames ?? files.map((file) => file.name));
-      setFileName(parsed.fileNames?.length ? parsed.fileNames.join(', ') : (files.length === 1 ? files[0].name : `${files.length} files selected`));
+      setFileName(parsed.fileNames?.length ? parsed.fileNames.join(', ') : (files.length === 1 ? files[0].name : `Đã chọn ${files.length} tệp`));
       setPhase('ready');
       const skippedBlankRows = parsed.validationSummary?.missingTextCount ?? 0;
       setMessage({
         type: 'success',
         text: skippedBlankRows > 0
-          ? `Parsed ${parsed.rows.length.toLocaleString()} rows. ${skippedBlankRows.toLocaleString()} blank Source Text row(s) will be skipped.`
-          : `Parsed ${parsed.rows.length.toLocaleString()} rows. Review the preview, then start upload.`,
+          ? `Đã đọc ${parsed.rows.length.toLocaleString()} dòng. Sẽ bỏ qua ${skippedBlankRows.toLocaleString()} dòng có Source Text trống.`
+          : `Đã đọc ${parsed.rows.length.toLocaleString()} dòng. Hãy xem lại phần xem trước rồi bắt đầu tải lên.`,
       });
     } catch (error) {
       setPhase('error');
-      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Failed to parse file.' });
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Không đọc được tệp.' });
     }
   }, [config.mode]);
 
@@ -1419,19 +1419,19 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
   const handleUpload = async () => {
     if (rows.length === 0 || phase === 'uploading') return;
     if (hasBlockingValidationErrors) {
-      setMessage({ type: 'error', text: 'Fix blocking validation errors before uploading.' });
+      setMessage({ type: 'error', text: 'Hãy sửa các lỗi kiểm tra đang chặn trước khi tải lên.' });
       return;
     }
     if (!hasUploadableRows) {
-      setMessage({ type: 'error', text: 'No importable rows are available for upload.' });
+      setMessage({ type: 'error', text: 'Không có dòng nào nhập được để tải lên.' });
       return;
     }
     if (!fullSnapshotPreviewReady) {
-      setMessage({ type: 'error', text: 'Wait for the full snapshot dry-run to finish before uploading.' });
+      setMessage({ type: 'error', text: 'Hãy chờ chạy thử snapshot đầy đủ xong rồi mới tải lên.' });
       return;
     }
     if (fullSnapshotNeedsMissingAck && !snapshotMissingAcknowledged) {
-      setMessage({ type: 'error', text: 'Confirm the missing-row warning before starting a full snapshot upload.' });
+      setMessage({ type: 'error', text: 'Hãy xác nhận cảnh báo dòng bị thiếu trước khi tải lên snapshot đầy đủ.' });
       return;
     }
 
@@ -1451,7 +1451,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     for (let index = 0; index < uploadChunks.length; index += 1) {
       if (isAbortedRef.current) {
         setPhase('ready');
-        setMessage({ type: 'error', text: 'Upload was cancelled. You can run it again from the parsed preview.' });
+        setMessage({ type: 'error', text: 'Đã hủy tải lên. Bạn có thể chạy lại từ phần xem trước đã đọc.' });
         setSummary(totals);
         abortRef.current = null;
         return;
@@ -1472,7 +1472,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
       for (let attempt = 1; attempt <= MAX_CHUNK_UPLOAD_ATTEMPTS; attempt += 1) {
         if (isAbortedRef.current) {
           setPhase('ready');
-          setMessage({ type: 'error', text: 'Upload was cancelled. You can run it again from the parsed preview.' });
+          setMessage({ type: 'error', text: 'Đã hủy tải lên. Bạn có thể chạy lại từ phần xem trước đã đọc.' });
           setSummary(totals);
           abortRef.current = null;
           return;
@@ -1497,7 +1497,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         } catch (error) {
           if (isAbortError(error)) {
             setPhase('ready');
-            setMessage({ type: 'error', text: 'Upload was cancelled. You can run it again from the parsed preview.' });
+            setMessage({ type: 'error', text: 'Đã hủy tải lên. Bạn có thể chạy lại từ phần xem trước đã đọc.' });
             setSummary(totals);
             abortRef.current = null;
             return;
@@ -1508,7 +1508,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
             setPhase('error');
             setMessage({
               type: 'error',
-              text: `Upload stopped at chunk ${currentChunk} of ${uploadChunks.length}. ${getUnknownErrorMessage(error)}`,
+              text: `Tải lên dừng ở phần ${currentChunk}/${uploadChunks.length}. ${getUnknownErrorMessage(error)}`,
             });
             setSummary(totals);
             abortRef.current = null;
@@ -1518,7 +1518,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
           const nextAttempt = attempt + 1;
           setMessage({
             type: 'info',
-            text: `Chunk ${currentChunk} of ${uploadChunks.length} failed (${getUnknownErrorMessage(error)}). Retrying attempt ${nextAttempt} of ${MAX_CHUNK_UPLOAD_ATTEMPTS}...`,
+            text: `Phần ${currentChunk}/${uploadChunks.length} thất bại (${getUnknownErrorMessage(error)}). Đang thử lại lần ${nextAttempt}/${MAX_CHUNK_UPLOAD_ATTEMPTS}…`,
           });
           await delay(CHUNK_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
         }
@@ -1528,7 +1528,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         setPhase('error');
         setMessage({
           type: 'error',
-          text: `Upload stopped at chunk ${currentChunk} of ${uploadChunks.length}. Empty server response after retry.`,
+          text: `Tải lên dừng ở phần ${currentChunk}/${uploadChunks.length}. Máy chủ trả về rỗng sau khi thử lại.`,
         });
         setSummary(totals);
         abortRef.current = null;
@@ -1557,7 +1557,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     setSummary(totals);
     setDiagnostics(config.mode === 'vietnamese' && hasUploadDiagnostics(diagnosticsTotals) ? diagnosticsTotals : null);
     setPhase('success');
-    setMessage({ type: 'success', text: `Upload complete. ${uploadRows.length.toLocaleString()} rows were sent in ${uploadChunks.length.toLocaleString()} chunks.` });
+    setMessage({ type: 'success', text: `Tải lên hoàn tất. Đã gửi ${uploadRows.length.toLocaleString()} dòng trong ${uploadChunks.length.toLocaleString()} phần.` });
     abortRef.current = null;
     isAbortedRef.current = false;
     onUploadComplete?.();
@@ -1569,12 +1569,12 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
       if (result.warning) {
         setMessage({ type: 'info', text: result.warning });
       } else if (format === 'xlsx') {
-        setMessage({ type: 'info', text: 'XLSX example template downloaded.' });
+        setMessage({ type: 'info', text: 'Đã tải mẫu XLSX xuống.' });
       }
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Could not download the example template.',
+        text: error instanceof Error ? error.message : 'Không tải được mẫu.',
       });
     }
   };
@@ -1630,7 +1630,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
               {rows.length > 0 ? (
                 <Button type="button" variant="secondary" onClick={reset} disabled={phase === 'uploading'}>
                   <RotateCcw className="h-4 w-4" />
-                  Reset
+                  Đặt lại
                 </Button>
               ) : null}
             </div>
@@ -1639,15 +1639,15 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
               <div className="rounded-2xl border border-border bg-card p-4">
                 <div className="text-2xl font-black text-foreground">{rows.length.toLocaleString()}</div>
-                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Parsed Rows</div>
+                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Dòng đã đọc</div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-4">
                 <div className="text-2xl font-black text-foreground">{chunks.length.toLocaleString()}</div>
-                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Chunks</div>
+                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Số phần</div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-4">
                 <div className="text-2xl font-black text-foreground">{CHUNK_SIZE.toLocaleString()}</div>
-                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Rows / Chunk</div>
+                <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Dòng / phần</div>
               </div>
             </div>
           </div>
@@ -1678,8 +1678,8 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
           )}
         >
           {phase === 'parsing' ? <Loader2 className="h-12 w-12 animate-spin text-blue-600" /> : <FileSpreadsheet className="h-12 w-12 text-muted-foreground" />}
-          <span className="mt-4 text-lg font-black text-foreground">{phase === 'parsing' ? 'Parsing file in browser...' : config.mode === 'source' ? 'Drop CSV / XLSX parts here or choose files' : 'Drop CSV / XLSX here or choose a file'}</span>
-          <span className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Required header: <code>{config.acceptedHeaders}</code></span>
+          <span className="mt-4 text-lg font-black text-foreground">{phase === 'parsing' ? 'Đang đọc tệp trong trình duyệt…' : config.mode === 'source' ? 'Thả các phần CSV / XLSX vào đây hoặc chọn tệp' : 'Thả CSV / XLSX vào đây hoặc chọn tệp'}</span>
+          <span className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Tiêu đề bắt buộc: <code>{config.acceptedHeaders}</code></span>
           {fileName ? <span className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">{fileName}</span> : null}
           <input type="file" multiple={config.mode === 'source'} accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={isBusy} onChange={handleInputChange} className="mt-6 block text-sm" />
         </label>
@@ -1691,8 +1691,8 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         <Card className="p-5 md:p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <h3 className="text-lg font-black text-foreground">Uploading chunk {progress.currentChunk} of {progress.totalChunks}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{progress.uploadedRows.toLocaleString()} of {progress.totalRows.toLocaleString()} rows uploaded.</p>
+              <h3 className="text-lg font-black text-foreground">Đang tải lên phần {progress.currentChunk}/{progress.totalChunks}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Đã tải lên {progress.uploadedRows.toLocaleString()}/{progress.totalRows.toLocaleString()} dòng.</p>
             </div>
             {phase === 'uploading' ? (
               <Button type="button" variant="danger" onClick={() => {
@@ -1700,7 +1700,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                 abortRef.current?.abort();
               }}>
                 <XCircle className="h-4 w-4" />
-                Cancel
+                Hủy
               </Button>
             ) : null}
           </div>
@@ -1730,9 +1730,9 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         <Card className="space-y-5 p-5 md:p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
-              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Validation Summary</h3>
+              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Tóm tắt kiểm tra</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                {validationSummary.totalRows.toLocaleString()} rows, {validationSummary.importableTextCount.toLocaleString()} importable, {validationSummary.localeCount.toLocaleString()} locales, {validationSummary.packCount.toLocaleString()} packs.
+                {validationSummary.totalRows.toLocaleString()} dòng, {validationSummary.importableTextCount.toLocaleString()} nhập được, {validationSummary.localeCount.toLocaleString()} locale, {validationSummary.packCount.toLocaleString()} pack.
               </p>
             </div>
             {config.mode === 'source' ? (
@@ -1754,9 +1754,9 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                   className="mt-1 h-4 w-4"
                 />
                 <span>
-                  <span className="block font-bold text-foreground">Full snapshot import</span>
+                  <span className="block font-bold text-foreground">Nhập snapshot đầy đủ</span>
                   <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                    Only this mode can mark previously active dictionary rows missing. Keep off for partial extractor exports.
+                    Chỉ chế độ này mới đánh dấu bị thiếu cho các dòng từ điển đang hoạt động trước đó. Hãy tắt khi nhập bản xuất extractor không đầy đủ.
                   </span>
                 </span>
               </label>
@@ -1765,14 +1765,14 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ['Duplicates', validationSummary.duplicateNaturalKeyCount],
-              ['Missing Key', validationSummary.missingKeyCount],
-              ['Missing Text', validationSummary.missingTextCount],
-              ['Multiline', validationSummary.multilineCount],
-              ['Tags', validationSummary.taggedTextCount],
-              ['Variables', validationSummary.variableTokenCount],
-              ['Unknown Packs', validationSummary.unknownPacks.length],
-              ['Unknown Locales', validationSummary.unknownLocales.length],
+              ['Trùng lặp', validationSummary.duplicateNaturalKeyCount],
+              ['Thiếu key', validationSummary.missingKeyCount],
+              ['Thiếu văn bản', validationSummary.missingTextCount],
+              ['Nhiều dòng', validationSummary.multilineCount],
+              ['Thẻ', validationSummary.taggedTextCount],
+              ['Biến', validationSummary.variableTokenCount],
+              ['Pack không rõ', validationSummary.unknownPacks.length],
+              ['Locale không rõ', validationSummary.unknownLocales.length],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
                 <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
@@ -1793,16 +1793,16 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
           ) : null}
           {validationSummary.unknownLocales.length > 0 ? (
             <div className="rounded-xl border border-badge-amber-border bg-card px-4 py-3 text-xs text-muted-foreground">
-              <span className="font-bold uppercase tracking-widest text-foreground/70">Unknown locales: </span>
+              <span className="font-bold uppercase tracking-widest text-foreground/70">Locale không rõ: </span>
               {validationSummary.unknownLocales.slice(0, 12).join(', ')}
-              {validationSummary.unknownLocales.length > 12 ? `, +${validationSummary.unknownLocales.length - 12} more` : ''}
+              {validationSummary.unknownLocales.length > 12 ? `, +${validationSummary.unknownLocales.length - 12} khác` : ''}
             </div>
           ) : null}
           {validationSummary.unknownPacks.length > 0 ? (
             <div className="rounded-xl border border-badge-amber-border bg-card px-4 py-3 text-xs text-muted-foreground">
-              <span className="font-bold uppercase tracking-widest text-foreground/70">Unknown packs: </span>
+              <span className="font-bold uppercase tracking-widest text-foreground/70">Pack không rõ: </span>
               {validationSummary.unknownPacks.slice(0, 12).join(', ')}
-              {validationSummary.unknownPacks.length > 12 ? `, +${validationSummary.unknownPacks.length - 12} more` : ''}
+              {validationSummary.unknownPacks.length > 12 ? `, +${validationSummary.unknownPacks.length - 12} khác` : ''}
             </div>
           ) : null}
 
@@ -1810,31 +1810,31 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
             <div className="rounded-xl border border-border bg-muted px-4 py-4">
               <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <div className="text-sm font-bold text-foreground">Full snapshot dry-run</div>
+                  <div className="text-sm font-bold text-foreground">Chạy thử snapshot đầy đủ</div>
                   <div className="mt-1 text-xs leading-5 text-muted-foreground">
-                    Upload is disabled until the server counts currently active rows that would become missing.
+                    Chưa thể tải lên cho đến khi máy chủ đếm xong số dòng đang hoạt động sẽ bị đánh dấu thiếu.
                   </div>
                 </div>
                 {snapshotPreviewPhase === 'loading' ? (
                   <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Previewing
+                    Đang xem trước
                   </div>
                 ) : null}
               </div>
               {snapshotPreviewPhase === 'error' ? (
                 <div className="mt-3 rounded-xl border border-badge-rose-border bg-badge-rose px-4 py-3 text-sm font-semibold text-badge-rose-foreground">
-                  {snapshotPreviewError ?? 'Snapshot preview failed.'}
+                  {snapshotPreviewError ?? 'Không xem trước được snapshot.'}
                 </div>
               ) : null}
               {snapshotPreviewPhase === 'success' && snapshotPreview ? (
                 <div className="mt-4 space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {[
-                      ['Incoming Keys', snapshotPreview.uniqueIncomingKeys],
-                      ['Active In Scope', snapshotPreview.activeRowCount],
-                      ['Would Mark Missing', snapshotPreview.missingCount],
-                      ['Scopes', snapshotPreview.scopeCount],
+                      ['Key nhận vào', snapshotPreview.uniqueIncomingKeys],
+                      ['Đang hoạt động trong phạm vi', snapshotPreview.activeRowCount],
+                      ['Sẽ đánh dấu thiếu', snapshotPreview.missingCount],
+                      ['Phạm vi', snapshotPreview.scopeCount],
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
                         <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
@@ -1849,9 +1849,9 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                           <tr>
                             <th className="px-3 py-2">Pack</th>
                             <th className="px-3 py-2">Locale</th>
-                            <th className="px-3 py-2">Incoming</th>
-                            <th className="px-3 py-2">Active</th>
-                            <th className="px-3 py-2">Missing</th>
+                            <th className="px-3 py-2">Nhận vào</th>
+                            <th className="px-3 py-2">Đang hoạt động</th>
+                            <th className="px-3 py-2">Bị thiếu</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -1871,13 +1871,13 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                   {snapshotPreview.missingSamples.length > 0 ? (
                     <div className="rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-xs text-badge-amber-foreground">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="font-bold uppercase tracking-widest">Missing sample</div>
+                        <div className="font-bold uppercase tracking-widest">Mẫu dòng bị thiếu</div>
                         <button
                           type="button"
                           onClick={handleMissingSampleDownload}
                           className="inline-flex min-h-8 items-center justify-center rounded-lg border border-badge-amber-border bg-card px-3 py-1.5 text-xs font-bold text-foreground/70 transition-colors hover:bg-muted"
                         >
-                          Download sample CSV
+                          Tải CSV mẫu xuống
                         </button>
                       </div>
                       <div className="mt-2 break-words">
@@ -1889,7 +1889,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                     </div>
                   ) : (
                     <div className="rounded-xl border border-badge-emerald-border bg-badge-emerald px-4 py-3 text-sm font-semibold text-badge-emerald-foreground">
-                      No active source rows in the detected scopes would be marked missing.
+                      Không có dòng bản gốc đang hoạt động nào trong các phạm vi đã phát hiện bị đánh dấu thiếu.
                     </div>
                   )}
                   {snapshotPreview.missingCount > 0 ? (
@@ -1902,9 +1902,9 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                         className="mt-1 h-4 w-4"
                       />
                       <span>
-                        <span className="block font-bold">Confirm missing-row update</span>
+                        <span className="block font-bold">Xác nhận cập nhật dòng bị thiếu</span>
                         <span className="mt-1 block text-xs leading-5">
-                          I understand this full snapshot can mark {snapshotPreview.missingCount.toLocaleString()} currently active source row(s) as missing.
+                          Tôi hiểu snapshot đầy đủ này có thể đánh dấu thiếu {snapshotPreview.missingCount.toLocaleString()} dòng bản gốc đang hoạt động.
                         </span>
                       </span>
                     </label>
@@ -1920,12 +1920,12 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         <Card className="overflow-hidden">
           <div className="flex flex-col gap-3 border-b border-border px-5 py-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Preview</h3>
-              <p className="mt-1 text-sm text-muted-foreground">First {previewRows.length} rows from the parsed file.</p>
+              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Xem trước</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{previewRows.length} dòng đầu của tệp đã đọc.</p>
             </div>
             <Button type="button" variant="primary" onClick={handleUpload} disabled={phase === 'uploading' || phase === 'parsing' || hasBlockingValidationErrors || !hasUploadableRows || !fullSnapshotUploadReady}>
               {phase === 'uploading' ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
-              {phase === 'uploading' ? 'Uploading...' : fullSnapshot ? 'Start Full Snapshot Upload' : 'Start Merge Upload'}
+              {phase === 'uploading' ? 'Đang tải lên…' : fullSnapshot ? 'Bắt đầu tải lên snapshot đầy đủ' : 'Bắt đầu tải lên kiểu gộp'}
             </Button>
           </div>
           <div className="overflow-x-auto">
@@ -1962,25 +1962,25 @@ export default function UploadCenterPage() {
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="bg-card px-6 py-8 md:px-8 border-b border-border">
-            <p className="text-xs font-bold uppercase tracking-[0.28em] text-badge-blue-foreground">Upload Center</p>
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-badge-blue-foreground">Trung tâm tải lên</p>
             <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <h1 className="text-4xl font-black tracking-tight text-foreground md:text-5xl">Import source and target strings</h1>
+                <h1 className="text-4xl font-black tracking-tight text-foreground md:text-5xl">Nhập chuỗi bản gốc và bản dịch</h1>
                 <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-                  One controlled ingestion surface for the Dictionary source table and Vietnamese Workspace targets. Files are parsed locally, validated before upload, then sent in safe sequential chunks.
+                  Một nơi nhập dữ liệu có kiểm soát cho bảng bản gốc của Từ điển và bản dịch tiếng Việt trong Không gian dịch. Tệp được đọc ngay trên máy, kiểm tra trước khi tải lên, rồi gửi lần lượt từng phần an toàn.
                 </p>
               </div>
               <div className="rounded-xl border border-badge-blue-border bg-badge-blue px-4 py-3 text-sm font-semibold text-badge-blue-foreground">
-                No full-page reloads. Cancel-safe chunk uploads.
+                Không tải lại cả trang. Tải lên từng phần, hủy an toàn.
               </div>
             </div>
-            <AdminInfoCallout title="Import/export boundaries" tone="amber" className="mt-5">
-              Upload parses, maps, validates, and writes Workspace or dictionary rows. XML entity encoding is handled by export/converter tools, so Sims tags, placeholders, and source text stay readable for search, RAG, and review.
+            <AdminInfoCallout title="Phạm vi nhập/xuất" tone="amber" className="mt-5">
+              Tải lên sẽ đọc, ghép cột, kiểm tra và ghi các dòng vào Không gian dịch hoặc Từ điển. Việc mã hóa thực thể XML do công cụ xuất/chuyển đổi xử lý, nên thẻ Sims, placeholder và bản tiếng Anh vẫn dễ đọc khi tìm, dùng RAG và soát.
             </AdminInfoCallout>
           </div>
 
           <div className="border-t border-border p-2">
-            <div className="grid gap-2 rounded-2xl bg-muted p-1 md:grid-cols-2" role="tablist" aria-label="Upload modes">
+            <div className="grid gap-2 rounded-2xl bg-muted p-1 md:grid-cols-2" role="tablist" aria-label="Chế độ tải lên">
               {(['source', 'vietnamese'] as const).map((mode) => {
                 const config = UPLOAD_CONFIGS[mode];
                 const Icon = config.icon;

@@ -717,7 +717,7 @@ function isSuggestionNotScored(
 
 function getSuggestionNotScoredReason(suggestion: WorkspaceSuggestion): string | null {
   if (!isSuggestionNotScored(suggestion)) return null;
-  return suggestion.notScoredReason ?? suggestion.qualityFallbackReason ?? suggestion.llmFallbackReason ?? 'The evaluator did not return a usable score.';
+  return suggestion.notScoredReason ?? suggestion.qualityFallbackReason ?? suggestion.llmFallbackReason ?? 'Bộ chấm điểm không trả về điểm dùng được.';
 }
 
 function getSuggestionScoreBadgeClass(scorePercent: number | null): string {
@@ -730,23 +730,23 @@ function getSuggestionScoreBadgeClass(scorePercent: number | null): string {
 function getSuggestionRiskLabel(flag: NonNullable<WorkspaceSuggestion['riskFlags']>[number]): string {
   switch (flag) {
     case 'source_copy':
-      return 'Disqualified: source copy';
+      return 'Bị loại: chép nguyên bản tiếng Anh';
     case 'english_dominant':
-      return 'Mostly English';
+      return 'Phần lớn là tiếng Anh';
     case 'mixed_language':
-      return 'Mixed language';
+      return 'Lẫn ngôn ngữ';
     case 'literal_mistranslation':
-      return 'Literal mistranslation';
+      return 'Dịch sai do bám sát chữ';
     case 'format_mismatch':
-      return 'Format mismatch';
+      return 'Sai định dạng';
     case 'grounding_hallucination':
-      return 'Grounding mismatch';
+      return 'Không khớp nguồn tham chiếu';
     case 'empty_translation':
-      return 'Empty';
+      return 'Trống';
     case 'close_tie':
-      return 'Needs review: close tie';
+      return 'Cần soát: điểm sát nhau';
     default:
-      return 'Needs review';
+      return 'Cần soát';
   }
 }
 
@@ -769,17 +769,17 @@ function isSafeRecommendedWorkspaceOption(suggestion: WorkspaceSuggestion): bool
 
 function getSuggestionScoreTitle(suggestion: WorkspaceSuggestion): string {
   if (isSuggestionNotScored(suggestion)) {
-    return `Not scored: ${getSuggestionNotScoredReason(suggestion) ?? 'retry evaluation before review.'}`;
+    return `Chưa chấm điểm: ${getSuggestionNotScoredReason(suggestion) ?? 'hãy chấm điểm lại trước khi soát.'}`;
   }
   const rubric = suggestion.rubric;
   const parts = [
     suggestion.scoreReasoning,
     rubric
-      ? `Rubric: meaning ${rubric.meaningAccuracy}, naturalness ${rubric.vietnameseNaturalness}, terminology ${rubric.terminologyConsistency}, tone ${rubric.simsTone}, format ${rubric.formatIntegrity}, context ${rubric.contextFit}.`
+      ? `Tiêu chí: nghĩa ${rubric.meaningAccuracy}, độ tự nhiên ${rubric.vietnameseNaturalness}, thuật ngữ ${rubric.terminologyConsistency}, giọng điệu ${rubric.simsTone}, định dạng ${rubric.formatIntegrity}, ngữ cảnh ${rubric.contextFit}.`
       : null,
-    suggestion.autoApproveBlockedReason ? `Auto-approve blocked: ${suggestion.autoApproveBlockedReason}` : null,
+    suggestion.autoApproveBlockedReason ? `Chặn tự động duyệt: ${suggestion.autoApproveBlockedReason}` : null,
   ].filter(Boolean);
-  return parts.join('\n') || 'AI evaluation score';
+  return parts.join('\n') || 'Điểm chấm AI';
 }
 
 function formatScoreTraceMs(value: number | null | undefined): string | null {
@@ -802,13 +802,13 @@ function getSuggestionHardBlockers(suggestion: WorkspaceSuggestion): string[] {
     blockers.add(getSuggestionRiskLabel(flag));
   }
   if (suggestion.formatStatus === 'mismatch') {
-    blockers.add('Protected syntax mismatch');
+    blockers.add('Sai cú pháp được bảo vệ');
   }
   if (suggestion.languageStatus === 'source_copy') {
-    blockers.add('Source copy');
+    blockers.add('Chép nguyên bản tiếng Anh');
   }
   for (const warning of suggestion.groundingWarnings ?? []) {
-    blockers.add(`Grounding: ${warning}`);
+    blockers.add(`Nguồn tham chiếu: ${warning}`);
   }
   return Array.from(blockers);
 }
@@ -897,38 +897,38 @@ function getSuggestionReviewStateLabel(
   suggestion: WorkspaceSuggestion,
   splitWarnings: { operationalWarnings: string[] }
 ): string | null {
-  if (isSuggestionNotScored(suggestion)) return 'Not scored';
-  if (shouldFixCandidateBeforeDeepEvaluate(suggestion)) return 'Fix candidate first';
-  if (hasOperationalTimeoutEvidence(suggestion, splitWarnings)) return 'Operational timeout';
-  if (hasOperationalWarningEvidence(suggestion, splitWarnings)) return 'Operational warning';
-  if (shouldOfferDeepEvaluate(suggestion, splitWarnings)) return 'Deep Evaluate available';
-  if (hasBlockingEvaluationRisk(suggestion)) return 'Hard blocker';
+  if (isSuggestionNotScored(suggestion)) return 'Chưa chấm điểm';
+  if (shouldFixCandidateBeforeDeepEvaluate(suggestion)) return 'Sửa phương án trước';
+  if (hasOperationalTimeoutEvidence(suggestion, splitWarnings)) return 'Quá thời gian vận hành';
+  if (hasOperationalWarningEvidence(suggestion, splitWarnings)) return 'Cảnh báo vận hành';
+  if (shouldOfferDeepEvaluate(suggestion, splitWarnings)) return 'Có thể chấm điểm sâu';
+  if (hasBlockingEvaluationRisk(suggestion)) return 'Lỗi chặn';
   return null;
 }
 
 function getSuggestionReviewStateBadgeClass(label: string): string {
-  if (label === 'Deep Evaluate available') return 'border-blue-400/35 bg-blue-500/12 text-blue-700';
-  if (label === 'Operational timeout' || label === 'Operational warning' || label === 'Not scored') return 'border-amber-400/35 bg-amber-500/12 text-amber-800';
+  if (label === 'Có thể chấm điểm sâu') return 'border-blue-400/35 bg-blue-500/12 text-blue-700';
+  if (label === 'Quá thời gian vận hành' || label === 'Cảnh báo vận hành' || label === 'Chưa chấm điểm') return 'border-amber-400/35 bg-amber-500/12 text-amber-800';
   return 'border-rose-400/35 bg-rose-500/12 text-rose-700';
 }
 
 function formatEvidenceWarning(warning: string): string {
   if (warning === 'no_approved_memory_evidence') {
-    return 'Manual review required: no approved memory evidence.';
+    return 'Cần soát thủ công: không có bằng chứng từ bộ nhớ đã duyệt.';
   }
   if (warning === 'reference_only_context') {
-    return 'Manual review required: selected RAG context is reference-only.';
+    return 'Cần soát thủ công: ngữ cảnh RAG đã chọn chỉ để tham khảo.';
   }
   if (warning === 'llm_rerank_fallback') {
-    return 'Rerank fallback: selected evidence was used without LLM reranking.';
+    return 'Rerank dự phòng: bằng chứng đã chọn được dùng mà không qua LLM rerank.';
   }
   if (warning.startsWith('source_timeout:')) {
-    const source = warning.split(':')[1]?.replaceAll('_', ' ') || 'RAG source';
-    return `Optional context timed out: ${source}.`;
+    const source = warning.split(':')[1]?.replaceAll('_', ' ') || 'nguồn RAG';
+    return `Ngữ cảnh tùy chọn bị quá thời gian: ${source}.`;
   }
   if (warning.startsWith('source_failed:')) {
-    const source = warning.split(':')[1]?.replaceAll('_', ' ') || 'RAG source';
-    return `Optional context failed: ${source}.`;
+    const source = warning.split(':')[1]?.replaceAll('_', ' ') || 'nguồn RAG';
+    return `Không lấy được ngữ cảnh tùy chọn: ${source}.`;
   }
   return warning;
 }
@@ -963,7 +963,7 @@ function renderReviewAuditPanel(
         {hasIssues ? <AlertCircle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
         <span className="font-black uppercase tracking-[0.14em]">{title}</span>
         <span className="rounded-full border border-current/20 px-2 py-0.5 font-bold">
-          {hasIssues ? `${protectedIssueCount + lockedMissingCount} issue${protectedIssueCount + lockedMissingCount === 1 ? '' : 's'}` : 'Pass'}
+          {hasIssues ? `${protectedIssueCount + lockedMissingCount} lỗi` : 'Đạt'}
         </span>
       </div>
 
@@ -971,19 +971,19 @@ function renderReviewAuditPanel(
         <div className="mt-2 space-y-1">
           {audit.protectedSyntax.missing.length > 0 ? (
             <div>
-              <span className="font-bold">Missing syntax:</span>{' '}
+              <span className="font-bold">Thiếu cú pháp:</span>{' '}
               {audit.protectedSyntax.missing.map(formatReviewAuditItem).join(', ')}
             </div>
           ) : null}
           {audit.protectedSyntax.unexpected.length > 0 ? (
             <div>
-              <span className="font-bold">Unexpected syntax:</span>{' '}
+              <span className="font-bold">Cú pháp thừa:</span>{' '}
               {audit.protectedSyntax.unexpected.map(formatReviewAuditItem).join(', ')}
             </div>
           ) : null}
           {audit.protectedSyntax.lineBreakMismatch ? (
             <div>
-              <span className="font-bold">Line breaks:</span> source {audit.protectedSyntax.sourceLineBreaks.length}, target {audit.protectedSyntax.targetLineBreaks.length}
+              <span className="font-bold">Xuống dòng:</span> bản tiếng Anh {audit.protectedSyntax.sourceLineBreaks.length}, bản dịch {audit.protectedSyntax.targetLineBreaks.length}
             </div>
           ) : null}
         </div>
@@ -991,7 +991,7 @@ function renderReviewAuditPanel(
 
       {lockedMissingCount > 0 ? (
         <div className="mt-2">
-          <span className="font-bold">Locked glossary missing:</span>{' '}
+          <span className="font-bold">Thiếu thuật ngữ khóa:</span>{' '}
           {audit.glossaryAudit.lockedMissing
             .map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`)
             .join('; ')}
@@ -1000,7 +1000,7 @@ function renderReviewAuditPanel(
 
       {audit.glossaryAudit.referenceMatched.length > 0 ? (
         <div className="mt-2 text-current/75">
-          <span className="font-bold">Reference terms:</span>{' '}
+          <span className="font-bold">Thuật ngữ tham khảo:</span>{' '}
           {audit.glossaryAudit.referenceMatched
             .slice(0, 4)
             .map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`)
@@ -1009,18 +1009,18 @@ function renderReviewAuditPanel(
       ) : null}
 
       {audit.lint.length > 0 ? (
-        <div role="group" className="mt-2 border-t border-current/15 pt-2 text-amber-900" aria-label="Style checks">
+        <div role="group" className="mt-2 border-t border-current/15 pt-2 text-amber-900" aria-label="Kiểm tra văn phong">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold">Style checks ({audit.lint.length}):</span>
+            <span className="font-bold">Kiểm tra văn phong ({audit.lint.length}):</span>
             {lintFix && audit.lint.filter((issue) => issue.fixed !== undefined).length > 1 ? (
               <button
                 type="button"
                 disabled={lintFix.disabled}
                 onClick={() => lintFix.apply(applyTranslationLintFixes(lintFix.sourceText, lintFix.targetText))}
-                aria-label={`Fix all ${audit.lint.filter((issue) => issue.fixed !== undefined).length} style issues`}
+                aria-label={`Sửa tất cả ${audit.lint.filter((issue) => issue.fixed !== undefined).length} lỗi văn phong`}
                 className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Fix all
+                Sửa tất cả
               </button>
             ) : null}
           </div>
@@ -1033,10 +1033,10 @@ function renderReviewAuditPanel(
                     type="button"
                     disabled={lintFix.disabled}
                     onClick={() => lintFix.apply(issue.fixed ?? lintFix.targetText)}
-                    aria-label={`Fix: ${issue.message}`}
+                    aria-label={`Sửa: ${issue.message}`}
                     className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Fix
+                    Sửa
                   </button>
                 ) : null}
               </li>
@@ -1054,10 +1054,10 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
   const notScoredReason = getSuggestionNotScoredReason(suggestion);
   const hardBlockers = getSuggestionHardBlockers(suggestion);
   const timingItems = [
-    suggestion.contextBuildMs !== undefined ? `Context ${formatScoreTraceMs(suggestion.contextBuildMs)}` : null,
+    suggestion.contextBuildMs !== undefined ? `Ngữ cảnh ${formatScoreTraceMs(suggestion.contextBuildMs)}` : null,
     suggestion.ragOnlyMs !== undefined ? `RAG ${formatScoreTraceMs(suggestion.ragOnlyMs)}` : null,
     suggestion.llmEvalMs !== undefined ? `LLM ${formatScoreTraceMs(suggestion.llmEvalMs)}` : null,
-    suggestion.retryMs !== undefined ? `Retry ${formatScoreTraceMs(suggestion.retryMs)}` : null,
+    suggestion.retryMs !== undefined ? `Thử lại ${formatScoreTraceMs(suggestion.retryMs)}` : null,
   ].filter((item): item is string => Boolean(item));
   const hasScoreMetadata =
     isNotScored ||
@@ -1084,15 +1084,15 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
   return (
     <details className="mt-3 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
       <summary className="cursor-pointer select-none font-black uppercase tracking-[0.14em] text-foreground">
-        {isNotScored ? 'Why not scored?' : 'Why this score?'}
+        {isNotScored ? 'Vì sao chưa chấm điểm?' : 'Vì sao có điểm này?'}
       </summary>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border border-border bg-background px-3 py-2">
-          <div className="font-black uppercase tracking-[0.14em] text-foreground">Verdict</div>
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Kết luận</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {isNotScored ? (
               <span className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 font-black text-slate-700">
-                Not scored
+                Chưa chấm điểm
               </span>
             ) : null}
             {scorePercent !== null ? (
@@ -1112,12 +1112,12 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
                   ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700'
                   : 'border-amber-500/25 bg-amber-500/10 text-amber-800'
               )}>
-                {suggestion.autoApproveEligible ? 'Eligible' : 'Not eligible'}
+                {suggestion.autoApproveEligible ? 'Đủ điều kiện tự duyệt' : 'Không đủ điều kiện tự duyệt'}
               </span>
             ) : null}
           </div>
           {isNotScored && notScoredReason ? (
-            <div className="mt-2 text-amber-800">Retry needed: {notScoredReason}</div>
+            <div className="mt-2 text-amber-800">Cần chấm lại: {notScoredReason}</div>
           ) : null}
           {suggestion.scoreReasoning ? (
             <div className="mt-2 text-foreground/80">{suggestion.scoreReasoning}</div>
@@ -1125,7 +1125,7 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
         </div>
 
         <div className="rounded-lg border border-border bg-background px-3 py-2">
-          <div className="font-black uppercase tracking-[0.14em] text-foreground">Hard blockers</div>
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Lỗi chặn</div>
           {hardBlockers.length > 0 ? (
             <ul className="mt-2 space-y-1 text-rose-700">
               {hardBlockers.map((blocker) => (
@@ -1133,64 +1133,64 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
               ))}
             </ul>
           ) : (
-            <div className="mt-2 text-emerald-700">None recorded.</div>
+            <div className="mt-2 text-emerald-700">Không ghi nhận lỗi nào.</div>
           )}
         </div>
 
         <div className="rounded-lg border border-border bg-background px-3 py-2">
-          <div className="font-black uppercase tracking-[0.14em] text-foreground">RAG evidence</div>
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Bằng chứng RAG</div>
           <div className="mt-2 space-y-1">
-            {suggestion.ragTrustLevel ? <div><span className="font-bold">Trust:</span> {formatTraceToken(suggestion.ragTrustLevel)}</div> : null}
-            {suggestion.contextCompleteness ? <div><span className="font-bold">Completeness:</span> {formatTraceToken(suggestion.contextCompleteness)}</div> : null}
-            {suggestion.contextProfile ? <div><span className="font-bold">Profile:</span> {formatTraceToken(suggestion.contextProfile)}</div> : null}
+            {suggestion.ragTrustLevel ? <div><span className="font-bold">Độ tin cậy:</span> {formatTraceToken(suggestion.ragTrustLevel)}</div> : null}
+            {suggestion.contextCompleteness ? <div><span className="font-bold">Độ đầy đủ:</span> {formatTraceToken(suggestion.contextCompleteness)}</div> : null}
+            {suggestion.contextProfile ? <div><span className="font-bold">Hồ sơ:</span> {formatTraceToken(suggestion.contextProfile)}</div> : null}
             {suggestion.ragEvidenceSummary ? (
-              <div><span className="font-bold">Evidence:</span> {suggestion.ragEvidenceSummary}</div>
+              <div><span className="font-bold">Bằng chứng:</span> {suggestion.ragEvidenceSummary}</div>
             ) : (
-              <div className="text-muted-foreground">No concise evidence summary recorded.</div>
+              <div className="text-muted-foreground">Chưa có tóm tắt bằng chứng.</div>
             )}
           </div>
         </div>
 
         <div className="rounded-lg border border-border bg-background px-3 py-2">
-          <div className="font-black uppercase tracking-[0.14em] text-foreground">Warnings</div>
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Cảnh báo</div>
           {splitWarnings.qualityWarnings.length > 0 ? (
             <div className="mt-2 text-amber-800">
-              <span className="font-bold">Quality:</span>{' '}
+              <span className="font-bold">Chất lượng:</span>{' '}
               {splitWarnings.qualityWarnings.map(formatEvidenceWarning).join(' ')}
             </div>
           ) : null}
           {splitWarnings.operationalWarnings.length > 0 ? (
             <div className="mt-2 text-slate-600">
-              <span className="font-bold">Operational:</span>{' '}
+              <span className="font-bold">Vận hành:</span>{' '}
               {splitWarnings.operationalWarnings.map(formatEvidenceWarning).join(' ')}
             </div>
           ) : null}
           {splitWarnings.qualityWarnings.length === 0 && splitWarnings.operationalWarnings.length === 0 ? (
-            <div className="mt-2 text-emerald-700">None recorded.</div>
+            <div className="mt-2 text-emerald-700">Không ghi nhận cảnh báo nào.</div>
           ) : null}
         </div>
 
         <div className="rounded-lg border border-border bg-background px-3 py-2 md:col-span-2">
-          <div className="font-black uppercase tracking-[0.14em] text-foreground">Timing</div>
+          <div className="font-black uppercase tracking-[0.14em] text-foreground">Thời gian</div>
           <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-            {suggestion.evaluationMode ? <span>Mode: {suggestion.evaluationMode}</span> : null}
-            {suggestion.thinkingEnabled !== undefined ? <span>Thinking: {suggestion.thinkingEnabled ? 'on' : 'off'}</span> : null}
-            {suggestion.modelName ? <span>Model: {suggestion.modelName}</span> : null}
+            {suggestion.evaluationMode ? <span>Chế độ: {suggestion.evaluationMode}</span> : null}
+            {suggestion.thinkingEnabled !== undefined ? <span>Suy luận: {suggestion.thinkingEnabled ? 'bật' : 'tắt'}</span> : null}
+            {suggestion.modelName ? <span>Mô hình: {suggestion.modelName}</span> : null}
             {suggestion.evaluationJobId ? (
               <a
                 href={`/ai-tasks?jobId=${encodeURIComponent(suggestion.evaluationJobId)}`}
                 className="inline-flex items-center gap-1 text-blue-700 underline-offset-2 hover:underline"
-                title="Open the persisted AI Task evidence for this score"
+                title="Mở bằng chứng tác vụ AI đã lưu cho điểm này"
               >
-                Task: {suggestion.evaluationJobId}
+                Tác vụ: {suggestion.evaluationJobId}
                 <ExternalLink className="h-3 w-3" />
               </a>
             ) : null}
-            {suggestion.evaluationRunCircuitKey ? <span>Run: {suggestion.evaluationRunCircuitKey}</span> : null}
-            {suggestion.evaluationJobCreatedAt ? <span>Task queued: {formatUpdatedAt(suggestion.evaluationJobCreatedAt)}</span> : null}
-            {suggestion.evaluationVersion ? <span>Eval: {suggestion.evaluationVersion}</span> : null}
+            {suggestion.evaluationRunCircuitKey ? <span>Lượt chạy: {suggestion.evaluationRunCircuitKey}</span> : null}
+            {suggestion.evaluationJobCreatedAt ? <span>Vào hàng đợi lúc: {formatUpdatedAt(suggestion.evaluationJobCreatedAt)}</span> : null}
+            {suggestion.evaluationVersion ? <span>Phiên bản chấm điểm: {suggestion.evaluationVersion}</span> : null}
             {timingItems.map((item) => <span key={item}>{item}</span>)}
-            {suggestion.qualityFallbackReason ? <span>Fallback: {suggestion.qualityFallbackReason}</span> : null}
+            {suggestion.qualityFallbackReason ? <span>Dự phòng: {suggestion.qualityFallbackReason}</span> : null}
             {suggestion.deepEvaluateReason ? <span>{suggestion.deepEvaluateReason}</span> : null}
           </div>
         </div>
@@ -1202,11 +1202,11 @@ function renderWhyThisScore(suggestion: WorkspaceSuggestion, splitWarnings: { qu
 function getContextCompletenessLabel(value: WorkspaceSuggestion['contextCompleteness']): string | null {
   switch (value) {
     case 'complete':
-      return 'Context complete';
+      return 'Ngữ cảnh đầy đủ';
     case 'degraded_safe':
-      return 'Context degraded but safe';
+      return 'Ngữ cảnh thiếu nhưng an toàn';
     case 'degraded_review_required':
-      return 'Context degraded: review required';
+      return 'Ngữ cảnh thiếu: cần soát';
     default:
       return null;
   }
@@ -1224,26 +1224,26 @@ function getWorkspaceOptionOriginLabel(option: Pick<WorkspaceSuggestion, 'source
   const createdBy = (option.createdBy ?? '').toLowerCase();
   const existingLabel = option.sourceLabel?.trim();
 
-  if (option.kind === 'history') return 'Version History';
-  if (source === 'ai') return 'AI suggestion';
-  if (source === 'tm') return 'Translation Memory';
+  if (option.kind === 'history') return 'Lịch sử phiên bản';
+  if (source === 'ai') return 'Gợi ý AI';
+  if (source === 'tm') return 'Bộ nhớ dịch';
   if (editSource.includes('import') || createdBy.includes('import') || existingLabel?.toLowerCase() === 'upload') {
-    return 'Imported draft';
+    return 'Bản nháp đã nhập';
   }
   if (existingLabel && !/^version\s+\d+$/i.test(existingLabel)) {
-    if (existingLabel === 'Human Draft') return 'Manual';
-    if (existingLabel === 'AI Suggestion') return 'AI suggestion';
-    if (existingLabel === 'Approved') return 'Manual';
+    if (existingLabel === 'Human Draft') return 'Thủ công';
+    if (existingLabel === 'AI Suggestion') return 'Gợi ý AI';
+    if (existingLabel === 'Approved') return 'Thủ công';
     return existingLabel;
   }
-  return 'Manual';
+  return 'Thủ công';
 }
 
 function getWorkspaceOptionOriginBadgeClass(label: string): string {
-  if (label === 'AI suggestion') return 'border border-blue-500/30 bg-blue-500/10 text-blue-700';
-  if (label === 'Translation Memory') return 'border border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-700';
-  if (label === 'Imported draft') return 'border border-cyan-400/35 bg-cyan-500/12 text-cyan-800';
-  if (label === 'Version History') return 'border border-violet-400/35 bg-violet-500/12 text-violet-700';
+  if (label === 'Gợi ý AI') return 'border border-blue-500/30 bg-blue-500/10 text-blue-700';
+  if (label === 'Bộ nhớ dịch') return 'border border-fuchsia-500/30 bg-fuchsia-500/10 text-fuchsia-700';
+  if (label === 'Bản nháp đã nhập') return 'border border-cyan-400/35 bg-cyan-500/12 text-cyan-800';
+  if (label === 'Lịch sử phiên bản') return 'border border-violet-400/35 bg-violet-500/12 text-violet-700';
   if (label === 'Approved') return 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-700';
   return 'border border-amber-500/30 bg-amber-500/10 text-amber-800';
 }
@@ -1315,7 +1315,7 @@ function readQueueProgress(progress: unknown): { stage: string | null; completed
 
 function getEvaluationQueueLabel(item: QueueStatusItem | null | undefined): string | null {
   if (!item || item.taskKind !== 'evaluation') return null;
-  if (item.state === 'queued') return 'Evaluation Queued';
+  if (item.state === 'queued') return 'Chấm điểm đang chờ';
   if (item.state !== 'generating') return null;
 
   const progress = readQueueProgress(item.progress);
@@ -1325,24 +1325,24 @@ function getEvaluationQueueLabel(item: QueueStatusItem | null | undefined): stri
     progress.total !== null &&
     progress.total > 0
   ) {
-    return `Evaluating option ${Math.min(progress.completed + 1, progress.total)}/${progress.total}`;
+    return `Đang chấm phương án ${Math.min(progress.completed + 1, progress.total)}/${progress.total}`;
   }
   if (progress.stage === 'evaluating_options_batch' && progress.total !== null && progress.total > 0) {
-    return `Evaluating ${progress.total} options`;
+    return `Đang chấm ${progress.total} phương án`;
   }
-  return 'Evaluating';
+  return 'Đang chấm điểm';
 }
 
 function getQueueStatusLabel(item: QueueStatusItem | null | undefined): string | null {
   if (!item) return null;
   if (item.taskKind === 'evaluation') return getEvaluationQueueLabel(item);
   if (item.taskKind === 'batch_translate') {
-    return item.state === 'queued' ? 'Translation Queued' : item.state === 'generating' ? 'Translating' : null;
+    return item.state === 'queued' ? 'Dịch đang chờ' : item.state === 'generating' ? 'Đang dịch' : null;
   }
   if (item.taskKind === 'generation') {
-    return item.state === 'queued' ? 'Generation Queued' : item.state === 'generating' ? 'Generating' : null;
+    return item.state === 'queued' ? 'Tạo gợi ý đang chờ' : item.state === 'generating' ? 'Đang tạo gợi ý' : null;
   }
-  return item.state === 'queued' ? 'Queued' : item.state === 'generating' ? 'Processing' : null;
+  return item.state === 'queued' ? 'Đang chờ' : item.state === 'generating' ? 'Đang chạy' : null;
 }
 
 function normalizeQueueSuggestionId(value: number | null | undefined): number | null {
@@ -1468,27 +1468,27 @@ const statusMeta: Record<
   }
 > = {
   pending: {
-    label: 'Pending',
+    label: 'Chờ xử lý',
     badgeClassName: 'border-slate-500/40 bg-slate-500/10 text-slate-700',
   },
   ai_translated: {
-    label: 'AI Suggested',
+    label: 'AI đã dịch',
     badgeClassName: 'border-blue-500/30 bg-blue-500/12 text-blue-700',
   },
   human_edited: {
-    label: 'Human Edited',
+    label: 'Người dịch đã sửa',
     badgeClassName: 'border-amber-500/30 bg-amber-500/12 text-amber-800',
   },
   approved: {
-    label: 'Approved',
+    label: 'Đã duyệt',
     badgeClassName: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700',
   },
   rejected: {
-    label: 'Rejected',
+    label: 'Từ chối',
     badgeClassName: 'border-rose-500/30 bg-rose-500/12 text-rose-700',
   },
   needs_review: {
-    label: 'Needs Review',
+    label: 'Cần soát',
     badgeClassName: 'border-orange-500/30 bg-orange-500/12 text-orange-700',
   },
 };
@@ -1502,53 +1502,53 @@ const displayStatusMeta: Record<
   }
 > = {
   not_translated: {
-    label: 'Not Translated',
+    label: 'Chưa dịch',
     badgeClassName: 'border-slate-500/40 bg-slate-500/12 text-slate-700',
     panelClassName: 'border-slate-500/30 bg-slate-500/10 text-slate-700',
   },
   draft: {
-    label: 'Draft',
+    label: 'Nháp',
     badgeClassName: 'border-amber-400/40 bg-amber-500/15 text-amber-800',
     panelClassName: 'border-amber-400/35 bg-amber-500/12 text-amber-800',
   },
   ai_suggested: {
-    label: 'AI Suggested',
+    label: 'AI gợi ý',
     badgeClassName: 'border-indigo-400/40 bg-indigo-500/15 text-indigo-700',
     panelClassName: 'border-indigo-400/35 bg-indigo-500/12 text-indigo-700',
   },
   needs_review: {
-    label: 'Needs Review',
+    label: 'Cần soát',
     badgeClassName: 'border-orange-400/40 bg-orange-500/15 text-orange-800',
     panelClassName: 'border-orange-400/35 bg-orange-500/12 text-orange-800',
   },
   approved: {
-    label: 'Approved',
+    label: 'Đã duyệt',
     badgeClassName: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-700',
     panelClassName: 'border-emerald-400/35 bg-emerald-500/12 text-emerald-700',
   },
   rejected: {
-    label: 'Rejected',
+    label: 'Từ chối',
     badgeClassName: 'border-rose-400/45 bg-rose-500/15 text-rose-700',
     panelClassName: 'border-rose-400/35 bg-rose-500/12 text-rose-700',
   },
 };
 
 function getStatusLabel(status: WorkspaceFilter | TranslationStatus | WorkspaceDisplayStatus): string {
-  if (status === 'all') return 'All';
+  if (status === 'all') return 'Tất cả';
   if (status in displayStatusMeta) return displayStatusMeta[status as WorkspaceDisplayStatus].label;
   return statusMeta[status as TranslationStatus]?.label ?? status;
 }
 
 function getSourceFilterLabel(sourceFilter: WorkspaceSourceFilter): string {
-  if (sourceFilter === 'changed') return 'Source Changed';
-  if (sourceFilter === 'missing') return 'Source Missing';
-  if (sourceFilter === 'active') return 'Active Sources';
-  if (sourceFilter === 'new') return 'New Source Import';
-  if (sourceFilter === 'target_new') return 'New Target Upload';
-  if (sourceFilter === 'target_changed') return 'Target Changed';
-  if (sourceFilter === 'target_candidate_added') return 'Upload Candidate Added';
-  if (sourceFilter === 'target_unchanged') return 'Target Unchanged';
-  return 'All Sources';
+  if (sourceFilter === 'changed') return 'Bản tiếng Anh đã đổi';
+  if (sourceFilter === 'missing') return 'Mất bản tiếng Anh';
+  if (sourceFilter === 'active') return 'Bản tiếng Anh hiện hành';
+  if (sourceFilter === 'new') return 'Bản tiếng Anh mới nhập';
+  if (sourceFilter === 'target_new') return 'Bản dịch mới tải lên';
+  if (sourceFilter === 'target_changed') return 'Bản dịch đã đổi';
+  if (sourceFilter === 'target_candidate_added') return 'Đã thêm phương án từ tệp tải lên';
+  if (sourceFilter === 'target_unchanged') return 'Bản dịch không đổi';
+  return 'Tất cả nguồn';
 }
 
 const aiScoreFilterOptions: WorkspaceAiScoreFilter[] = [
@@ -1562,15 +1562,15 @@ const aiScoreFilterOptions: WorkspaceAiScoreFilter[] = [
 function getAiScoreFilterLabel(filter: WorkspaceAiScoreFilter): string {
   switch (filter) {
     case 'all':
-      return 'All AI Scores';
+      return 'Tất cả điểm AI';
     case 'evaluated':
-      return 'Evaluated (Has Score)';
+      return 'Đã chấm điểm (có điểm)';
     case 'pending':
-      return 'Pending (No Score)';
+      return 'Chưa chấm điểm (không có điểm)';
     case 'high_confidence':
-      return 'High Confidence (>= 85)';
+      return 'Độ tin cậy cao (>= 85)';
     case 'low_confidence':
-      return 'Low Confidence (< 85)';
+      return 'Độ tin cậy thấp (< 85)';
     default:
       return filter;
   }
@@ -1581,9 +1581,9 @@ function getDisplayStatusMeta(status: unknown) {
 }
 
 function formatUpdatedAt(value: string | null | undefined): string {
-  if (!value) return 'Unknown';
+  if (!value) return 'Không rõ';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Unknown' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'Không rõ' : date.toLocaleString();
 }
 
 function getErrorMessageFromPayload(payload: { error?: { message?: string } } | undefined, fallback: string): string {
@@ -1644,8 +1644,8 @@ function buildSourceHighlightRanges(
       displayText: range.kind === 'line_break' ? formatLineBreakChip(value) : undefined,
       ariaLabel:
         range.kind === 'line_break'
-          ? `Insert line break ${formatLineBreakChip(value)}`
-          : `Insert protected syntax ${value}`,
+          ? `Chèn xuống dòng ${formatLineBreakChip(value)}`
+          : `Chèn cú pháp được bảo vệ ${value}`,
     };
   });
 
@@ -1677,8 +1677,8 @@ function buildSourceHighlightRanges(
         insertText: match.vietnameseTerm,
         ariaLabel:
           glossarySide === 'target'
-            ? `Insert glossary translation ${match.vietnameseTerm}`
-            : `Insert glossary term ${match.englishTerm} as ${match.vietnameseTerm}`,
+            ? `Chèn bản dịch thuật ngữ ${match.vietnameseTerm}`
+            : `Chèn thuật ngữ ${match.englishTerm} thành ${match.vietnameseTerm}`,
       });
       blockedRanges.push(termRange);
     }
@@ -1927,9 +1927,9 @@ function hasWorkspaceFocusTarget(searchParamsValue: string): boolean {
 
 function getWorkspaceFocusSourceLabel(source: string | null): string {
   if (source === 'glossary_review') {
-    return 'Glossary Review';
+    return 'Soát bảng thuật ngữ';
   }
-  return 'AI Tasks';
+  return 'Tác vụ AI';
 }
 
 async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
@@ -1943,7 +1943,7 @@ async function readJsonResponse<T>(response: Response, context: string): Promise
       contentType,
       bodyPreview: rawBody.slice(0, 1000),
     });
-    throw new Error(`Server Error (${response.status}): received non-JSON response from ${context}.`);
+    throw new Error(`Lỗi máy chủ (${response.status}): nhận phản hồi không phải JSON từ ${context}.`);
   }
 
   try {
@@ -1955,7 +1955,7 @@ async function readJsonResponse<T>(response: Response, context: string): Promise
       parseError: error instanceof Error ? error.message : String(error),
       bodyPreview: rawBody.slice(0, 1000),
     });
-    throw new Error(`Server Error (${response.status}): received invalid JSON response from ${context}.`);
+    throw new Error(`Lỗi máy chủ (${response.status}): nhận phản hồi JSON không hợp lệ từ ${context}.`);
   }
 }
 
@@ -2197,7 +2197,7 @@ function WorkspacePageContent() {
         });
         const payload = (await response.json()) as GlossaryListResponse;
         if (!response.ok || !payload.success || !Array.isArray(payload.data)) {
-          throw new Error(payload.error?.message || 'Failed to load glossary terms.');
+          throw new Error(payload.error?.message || 'Không tải được bảng thuật ngữ.');
         }
         if (!cancelled) {
           setLockedGlossaryCache(payload.data);
@@ -2504,7 +2504,7 @@ function WorkspacePageContent() {
         });
         const payload = (await response.json()) as WorkspaceFocusResponse;
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to resolve Workspace focus target.');
+          throw new Error(payload.error?.message || 'Không xác định được dòng cần mở trong Không gian dịch.');
         }
         if (cancelled) return;
 
@@ -2514,14 +2514,14 @@ function WorkspacePageContent() {
         setSelectedId(payload.data.rowId);
         setHighlightedExternalRowId(payload.data.rowId);
         const focusSourceLabel = getWorkspaceFocusSourceLabel(workspaceFocusRequest.focusSource);
-        setSuccessMessage(`Opened ${payload.data.item.instanceId} from ${focusSourceLabel}.`);
+        setSuccessMessage(`Đã mở ${payload.data.item.instanceId} từ ${focusSourceLabel}.`);
         skipNextFocusScopeResetRef.current = true;
         router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, payload.data.item), { scroll: false });
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
         if (!cancelled) {
           setFocusedExternalItem(null);
-          setErrorMessage(error instanceof Error ? error.message : 'Failed to resolve Workspace focus target.');
+          setErrorMessage(error instanceof Error ? error.message : 'Không xác định được dòng cần mở trong Không gian dịch.');
           router.replace(buildWorkspaceScopedHref(pathname, searchParamsKey), { scroll: false });
         }
       }
@@ -2548,14 +2548,14 @@ function WorkspacePageContent() {
     () => [
       {
         id: 'vanilla',
-        label: 'Vanilla Game',
-        description: 'Official DLC and pack strings from Dictionary-backed scopes',
+        label: 'Game gốc',
+        description: 'Chuỗi của game gốc và các pack DLC chính thức, lấy từ Từ điển',
         icon: <Gamepad2 className="h-4 w-4" />,
       },
       {
         id: 'mod',
-        label: 'Custom Mods',
-        description: 'Project-scoped mod translation workspaces',
+        label: 'Mod tùy chỉnh',
+        description: 'Không gian dịch mod theo từng dự án',
         icon: <Puzzle className="h-4 w-4" />,
       },
     ],
@@ -2577,7 +2577,7 @@ function WorkspacePageContent() {
       error?: { message?: string };
     }>(response, '/api/workspace/approved-counts');
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Failed to load approved counts.'));
+      throw new Error(getErrorMessageFromPayload(payload, 'Không tải được số chuỗi đã duyệt.'));
     }
 
     setApprovedCountsByFile(payload.data);
@@ -2588,10 +2588,10 @@ function WorkspacePageContent() {
       fileOptions.map((option) => ({
         id: option.sourceScopeKey,
         label: formatPackLabel(option.sourceScopeKey),
-        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Core source strings' : option.sourceScopeKey} · ${(
+        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Chuỗi gốc của game' : option.sourceScopeKey} · ${(
           // The counts route omits files with no approved rows, so a loaded map means 0 when absent.
           approvedCountsByFile ? (approvedCountsByFile[option.id] ?? 0) : (option.approvedCount ?? 0)
-        ).toLocaleString()} approved`,
+        ).toLocaleString()} đã duyệt`,
         icon: <Gamepad2 className="h-4 w-4" />,
       })),
     [approvedCountsByFile, fileOptions]
@@ -2657,20 +2657,20 @@ function WorkspacePageContent() {
   const detailMutationLocked = detailAiBusy;
   const evaluateOptionsLabel =
     evaluatingSuggestionId === -1
-      ? 'Queueing...'
+      ? 'Đang xếp hàng…'
       : detailEvaluationBusy
-        ? detailQueueLabel ?? 'Evaluating'
-        : 'Evaluate Options';
+        ? detailQueueLabel ?? 'Đang chấm điểm'
+        : 'Chấm điểm phương án';
   const generateAiLabel =
     singleEvaluating
-      ? 'Starting...'
+      ? 'Đang bắt đầu…'
       : detailGenerationBusy
-        ? detailQueueLabel ?? 'Generating...'
+        ? detailQueueLabel ?? 'Đang tạo gợi ý…'
         : detailEvaluationBusy
-          ? detailQueueLabel ?? 'Evaluation Queued'
+          ? detailQueueLabel ?? 'Chấm điểm đang chờ'
           : detailQueueItem?.taskKind === 'batch_translate' && isQueueItemBusy(detailQueueItem)
-            ? detailQueueLabel ?? 'Translating...'
-            : 'Generate AI Suggestion';
+            ? detailQueueLabel ?? 'Đang dịch…'
+            : 'Tạo gợi ý AI';
   const rememberDraftSelection = useCallback((target: HTMLTextAreaElement | null) => {
     if (!target) return;
     draftSelectionRef.current = {
@@ -2904,14 +2904,14 @@ function WorkspacePageContent() {
   }, [approvedWarningIds, queueItemsByTranslationId]);
   const approvedWarningProgressText =
     approvedWarningQueueProgress.total > 0 && approvedWarningQueueProgress.known > 0
-      ? `Rescore: ${approvedWarningQueueProgress.completed}/${approvedWarningQueueProgress.total} done${
-          approvedWarningQueueProgress.running > 0 ? `, ${approvedWarningQueueProgress.running} running` : ''
-        }${approvedWarningQueueProgress.queued > 0 ? `, ${approvedWarningQueueProgress.queued} queued` : ''}${
-          approvedWarningQueueProgress.failed > 0 ? `, ${approvedWarningQueueProgress.failed} failed` : ''
+      ? `Chấm lại: ${approvedWarningQueueProgress.completed}/${approvedWarningQueueProgress.total} xong${
+          approvedWarningQueueProgress.running > 0 ? `, ${approvedWarningQueueProgress.running} đang chạy` : ''
+        }${approvedWarningQueueProgress.queued > 0 ? `, ${approvedWarningQueueProgress.queued} đang chờ` : ''}${
+          approvedWarningQueueProgress.failed > 0 ? `, ${approvedWarningQueueProgress.failed} thất bại` : ''
         }`
       : approvedAudit?.warningCount
-        ? 'Rescore: not queued'
-        : 'Rescore: clear';
+        ? 'Chấm lại: chưa xếp hàng'
+        : 'Chấm lại: không có việc';
   useEffect(() => {
     if (statusFilter !== 'approved' || approvedWarningIds.length === 0) return;
     trackTranslationIds(approvedWarningIds);
@@ -2939,7 +2939,7 @@ function WorkspacePageContent() {
       : { kind: 'loaded' as const, rows: items };
   }, [items, selectedIdSet]);
   const replaceScopeLabel =
-    replaceScopeRows.kind === 'selected' ? 'selected loaded rows' : 'loaded rows';
+    replaceScopeRows.kind === 'selected' ? 'dòng đã chọn' : 'dòng đã tải';
   const replacePreview = useMemo(() => {
     const needle = replaceFindWhat;
     if (!needle) {
@@ -3172,7 +3172,7 @@ function WorkspacePageContent() {
       );
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to sync workspace from dictionary.'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không đồng bộ được Không gian dịch từ Từ điển.'));
       }
 
       setLastWorkspaceSyncSummary({
@@ -3187,15 +3187,15 @@ function WorkspacePageContent() {
       if (options?.manual) {
         setSuccessMessage(
           payload.data.scopeTotalAfterSync > 0
-            ? `Synced ${payload.data.syncedCount} English source rows. Workspace now has ${payload.data.scopeTotalAfterSync} records in scope.`
-            : 'Sync completed but no records were projected into the current Vanilla workspace scope.'
+            ? `Đã đồng bộ ${payload.data.syncedCount} dòng bản tiếng Anh. Không gian dịch hiện có ${payload.data.scopeTotalAfterSync} bản ghi trong phạm vi.`
+            : 'Đồng bộ xong nhưng không có bản ghi nào được đưa vào phạm vi Không gian dịch game gốc hiện tại.'
         );
       }
     } catch (error) {
       setErrorMessage(
         error instanceof Error
-          ? `Dictionary sync failed: ${error.message}`
-          : 'Dictionary sync failed for the current workspace file.'
+          ? `Đồng bộ Từ điển thất bại: ${error.message}`
+          : 'Đồng bộ Từ điển thất bại cho tệp hiện tại của Không gian dịch.'
       );
     } finally {
       syncingWorkspaceFromDictionaryRef.current = false;
@@ -3262,10 +3262,10 @@ function WorkspacePageContent() {
       setAllWorkspaceSelected(false);
       if (failed > 0) {
         setSuccessMessage(
-          `AI processing finished: ${completed}/${currentToast.total} completed, ${failed} failed.`
+          `AI xử lý xong: ${completed}/${currentToast.total} hoàn tất, ${failed} thất bại.`
         );
       } else {
-        setSuccessMessage(`AI processing finished: ${currentToast.total}/${currentToast.total} completed.`);
+        setSuccessMessage(`AI xử lý xong: ${currentToast.total}/${currentToast.total} hoàn tất.`);
       }
       return;
     }
@@ -3596,7 +3596,7 @@ function WorkspacePageContent() {
     setHistoryStack((current) => current.slice(0, -1));
     setFutureStack((current) => [...current, operation]);
     setErrorMessage(null);
-    setSuccessMessage(operation.label === 'bulk_replace' ? 'Undid Replace All.' : 'Undo applied.');
+    setSuccessMessage(operation.label === 'bulk_replace' ? 'Đã hoàn tác lần thay thế.' : 'Đã hoàn tác.');
   }, [applyTextChanges]);
 
   const handleRedo = useCallback(() => {
@@ -3616,7 +3616,7 @@ function WorkspacePageContent() {
       return next;
     });
     setErrorMessage(null);
-    setSuccessMessage(operation.label === 'bulk_replace' ? 'Redid Replace All.' : 'Redo applied.');
+    setSuccessMessage(operation.label === 'bulk_replace' ? 'Đã làm lại lần thay thế.' : 'Đã làm lại.');
   }, [applyTextChanges]);
 
   const clearEditorState = () => {
@@ -3791,7 +3791,7 @@ function WorkspacePageContent() {
     const trackedRowIds = trackedIds.map((id) => `target:${id}`);
     const queueableIds = trackedIds.filter((id) => !processingIdSet.has(`target:${id}`));
     if (queueableIds.length === 0) {
-      throw new Error('Selected rows are currently processing and cannot be queued again yet.');
+      throw new Error('Các dòng đã chọn đang được xử lý, chưa thể xếp hàng lại.');
     }
 
     markProcessing(queueableIds.map((id) => `target:${id}`));
@@ -3817,7 +3817,7 @@ function WorkspacePageContent() {
       const payload = await readJsonResponse<WorkspaceEvaluateResponse>(response, '/api/workspace/evaluate');
       if (!response.ok || !payload.success || !payload.data) {
         clearProcessing(trackedRowIds);
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to queue AI evaluation jobs'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được tác vụ chấm điểm AI'));
       }
 
       if (payload.data.queuedCount > 0) {
@@ -3856,11 +3856,11 @@ function WorkspacePageContent() {
         '/api/workspace/approved-quality-audit'
       );
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to load approved quality audit'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không tải được kết quả kiểm tra chất lượng dòng đã duyệt'));
       }
       setApprovedAudit(payload.data);
     } catch (error) {
-      setApprovedAuditError(error instanceof Error ? error.message : 'Failed to load approved quality audit');
+      setApprovedAuditError(error instanceof Error ? error.message : 'Không tải được kết quả kiểm tra chất lượng dòng đã duyệt');
     } finally {
       setApprovedAuditLoading(false);
     }
@@ -3873,7 +3873,7 @@ function WorkspacePageContent() {
       .map((finding) => finding.translationId);
 
     if (warningIds.length === 0) {
-      setSuccessMessage('No approved warning rows need evaluation.');
+      setSuccessMessage('Không có dòng đã duyệt nào có cảnh báo cần chấm điểm.');
       return;
     }
 
@@ -3891,11 +3891,11 @@ function WorkspacePageContent() {
       });
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Queued evaluate-only quality scoring for ${result.queuedCount} approved warning row${result.queuedCount === 1 ? '' : 's'} one row per job. Review scores before reapproving anything.`
-          : 'No approved warning rows were queued for evaluation.'
+          ? `Đã xếp hàng chấm điểm chất lượng (chỉ chấm, không duyệt) cho ${result.queuedCount} dòng đã duyệt có cảnh báo, mỗi dòng một tác vụ. Hãy soát điểm trước khi duyệt lại.`
+          : 'Không có dòng đã duyệt có cảnh báo nào được xếp hàng chấm điểm.'
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue approved warning evaluations');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được việc chấm điểm các dòng đã duyệt có cảnh báo');
     } finally {
       setApprovedAuditEvaluating(false);
     }
@@ -3906,7 +3906,7 @@ function WorkspacePageContent() {
     const queueableIds = trackedIds.filter((id) => !processingIdSet.has(`target:${id}`));
     const trackedRowIds = trackedIds.map((id) => `target:${id}`);
     if (queueableIds.length === 0) {
-      throw new Error('Selected rows are currently processing and cannot be queued again yet.');
+      throw new Error('Các dòng đã chọn đang được xử lý, chưa thể xếp hàng lại.');
     }
 
     markProcessing(queueableIds.map((id) => `target:${id}`));
@@ -3926,7 +3926,7 @@ function WorkspacePageContent() {
       );
       if (!response.ok || !payload.success || !payload.data) {
         clearProcessing(trackedRowIds);
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to queue batch AI translation jobs'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được tác vụ dịch AI hàng loạt'));
       }
 
       const batchData = payload.data;
@@ -3957,7 +3957,7 @@ function WorkspacePageContent() {
 
   const createSuggestion = async (source: TranslationSuggestionSource, suggestedText: string) => {
     if (!selectedId) {
-      throw new Error('Select a translation before creating a suggestion.');
+      throw new Error('Chọn một bản dịch trước khi tạo gợi ý.');
     }
 
     const suggestionParams = new URLSearchParams();
@@ -3987,7 +3987,7 @@ function WorkspacePageContent() {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Failed to create suggestion'));
+      throw new Error(getErrorMessageFromPayload(payload, 'Không tạo được gợi ý'));
     }
 
     return payload.data;
@@ -3998,7 +3998,7 @@ function WorkspacePageContent() {
 
     const suggestedText = draftText;
     if (!/\S/u.test(suggestedText)) {
-      setErrorMessage('Type a draft suggestion before saving.');
+      setErrorMessage('Nhập bản nháp gợi ý trước khi lưu.');
       return null;
     }
 
@@ -4049,14 +4049,14 @@ function WorkspacePageContent() {
       );
       setSaveState('saved');
       resetDraftHistory();
-      setSuccessMessage(result.created ? 'Suggestion saved.' : 'This suggestion already exists.');
+      setSuccessMessage(result.created ? 'Đã lưu gợi ý.' : 'Gợi ý này đã có.');
       window.setTimeout(() => {
         setSaveState((current) => (current === 'saved' ? 'idle' : current));
       }, 1000);
       return savedSuggestion.translationId;
     } catch (error) {
       setSaveState('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to save suggestion');
+      setErrorMessage(error instanceof Error ? error.message : 'Không lưu được gợi ý');
       return null;
     } finally {
       setSavingSuggestion(false);
@@ -4096,7 +4096,7 @@ function WorkspacePageContent() {
         '/api/workspace/evaluate-single'
       );
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to evaluate suggestion'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không chấm điểm được gợi ý'));
       }
 
       const evaluatedSuggestion = payload.data.suggestion;
@@ -4122,10 +4122,10 @@ function WorkspacePageContent() {
       const scorePercent = Math.round(
         Math.max(0, Math.min(100, payload.data.absoluteScore ?? payload.data.scorePercent ?? payload.data.score * 10))
       );
-      setSuccessMessage(`AI Evaluation Score: ${scorePercent}/100. ${payload.data.reasoning}`);
+      setSuccessMessage(`Điểm chấm AI: ${scorePercent}/100. ${payload.data.reasoning}`);
     } catch (err) {
       console.error(err);
-      setErrorMessage(err instanceof Error ? err.message : 'An error occurred during evaluation');
+      setErrorMessage(err instanceof Error ? err.message : 'Đã xảy ra lỗi khi chấm điểm');
     } finally {
       setEvaluatingSuggestionId(null);
     }
@@ -4158,7 +4158,7 @@ function WorkspacePageContent() {
       );
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to clear AI evaluation score'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được điểm chấm AI'));
       }
 
       if (payload.data.options) {
@@ -4192,12 +4192,12 @@ function WorkspacePageContent() {
       setSuccessMessage(
         payload.data.clearedCount > 0
           ? optionKey
-            ? 'AI score cleared. Run Evaluate again to rescore this option.'
-            : `Cleared ${payload.data.clearedCount} stored AI score${payload.data.clearedCount === 1 ? '' : 's'}. Run Evaluate Options to rescore.`
-          : 'No stored AI score was found for this selection.'
+            ? 'Đã xóa điểm AI. Chạy Chấm điểm lại để chấm phương án này.'
+            : `Đã xóa ${payload.data.clearedCount} điểm AI đã lưu. Chạy Chấm điểm phương án để chấm lại.`
+          : 'Không có điểm AI nào được lưu cho lựa chọn này.'
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to clear AI evaluation score');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xóa được điểm chấm AI');
     } finally {
       setClearingEvaluationKey(null);
     }
@@ -4226,7 +4226,7 @@ function WorkspacePageContent() {
       }
 
       if (!translationId) {
-        setErrorMessage('Save a Vietnamese draft before evaluating options for this row.');
+        setErrorMessage('Lưu một bản nháp tiếng Việt trước khi chấm điểm phương án cho dòng này.');
         return;
       }
 
@@ -4236,13 +4236,13 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `${options.evaluationMode === 'deep' ? 'Queued Deep Evaluate (evaluate-only)' : options.autoApprove ? 'Queued AI evaluation + approval' : 'Queued AI evaluation'} for ${result.eligibleCount} option set${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
+          ? `${options.evaluationMode === 'deep' ? 'Đã xếp hàng chấm điểm sâu (chỉ chấm)' : options.autoApprove ? 'Đã xếp hàng chấm điểm AI + duyệt' : 'Đã xếp hàng chấm điểm AI'} cho ${result.eligibleCount} bộ phương án. ${result.clearedEvaluationCount ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ trước.` : ''}`.trim()
           : result.clearedEvaluationCount
-            ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'}, but no new AI evaluation job was queued.`
-            : 'No new AI evaluation jobs were queued for this row.'
+            ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
+            : 'Không có tác vụ chấm điểm AI mới nào được xếp hàng cho dòng này.'
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue AI evaluation');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được việc chấm điểm AI');
     } finally {
       setEvaluatingSuggestionId(null);
     }
@@ -4323,14 +4323,14 @@ function WorkspacePageContent() {
       );
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to approve suggestion'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không duyệt được gợi ý'));
       }
 
       applyWorkspaceRowSnapshot(payload.data.workspaceRow);
-      setSuccessMessage('Suggestion approved and indexed for semantic memory.');
+      setSuccessMessage('Đã duyệt gợi ý và lập chỉ mục vào bộ nhớ ngữ nghĩa.');
       return true;
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to approve suggestion');
+      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt được gợi ý');
       return false;
     } finally {
       setApprovingSuggestionId(null);
@@ -4343,9 +4343,9 @@ function WorkspacePageContent() {
     setConfirmDialog({
       action: 'delete-suggestion',
       suggestionId,
-      title: 'Delete this suggestion?',
-      description: 'This will permanently remove the selected draft/suggestion.',
-      confirmLabel: 'Delete Suggestion',
+      title: 'Xóa gợi ý này?',
+      description: 'Bản nháp/gợi ý đã chọn sẽ bị xóa vĩnh viễn.',
+      confirmLabel: 'Xóa gợi ý',
       tone: 'danger',
     });
   };
@@ -4353,7 +4353,7 @@ function WorkspacePageContent() {
   const handleUnapprove = async () => {
     if (!detail || !selectedId || unapproving || detailMutationLocked || normalizeDisplayStatus(detail.displayStatus) !== 'approved') return;
     if (!detail.translationId) {
-      setErrorMessage('This source row has no target translation to unapprove yet.');
+      setErrorMessage('Dòng này chưa có bản dịch để bỏ duyệt.');
       return;
     }
 
@@ -4375,7 +4375,7 @@ function WorkspacePageContent() {
       );
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to unapprove translation'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không bỏ duyệt được bản dịch'));
       }
 
       const updatedData = payload.data;
@@ -4384,9 +4384,9 @@ function WorkspacePageContent() {
       } else {
         applySingleStatusChange(selectedId, 'needs_review', updatedData.version, updatedData.updatedAt, 'unapprove');
       }
-      setSuccessMessage(`Moved ${detail.stringKey || detail.instanceId} back to Needs Review.`);
+      setSuccessMessage(`Đã chuyển ${detail.stringKey || detail.instanceId} về Cần soát.`);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to unapprove translation');
+      setErrorMessage(error instanceof Error ? error.message : 'Không bỏ duyệt được bản dịch');
     } finally {
       setUnapproving(false);
     }
@@ -4395,7 +4395,7 @@ function WorkspacePageContent() {
   const handleDelete = async () => {
     if (!detail || !selectedId || deleting || detailMutationLocked || processingIdSet.has(selectedId)) return;
     if (!detail.translationId) {
-      setErrorMessage('This row only exists in the English source table; there is no Vietnamese target to delete.');
+      setErrorMessage('Dòng này chỉ có trong bảng bản tiếng Anh; không có bản dịch tiếng Việt để xóa.');
       return;
     }
 
@@ -4403,9 +4403,9 @@ function WorkspacePageContent() {
       action: 'delete-translation',
       rowId: selectedId,
       translationId: detail.translationId,
-      title: 'Delete this string?',
-      description: `This will permanently remove ${detail.stringKey || detail.instanceId} and its version history.`,
-      confirmLabel: 'Delete String',
+      title: 'Xóa chuỗi này?',
+      description: `${detail.stringKey || detail.instanceId} và lịch sử phiên bản của nó sẽ bị xóa vĩnh viễn.`,
+      confirmLabel: 'Xóa chuỗi',
       tone: 'danger',
     });
   };
@@ -4446,7 +4446,7 @@ function WorkspacePageContent() {
 
     setAllWorkspaceSelected(true);
     setSelectedIds(selectableVisibleItemIds);
-    setSuccessMessage(`Selected all ${totalItems} strings in the current workspace scope.`);
+    setSuccessMessage(`Đã chọn tất cả ${totalItems} chuỗi trong phạm vi Không gian dịch hiện tại.`);
   };
 
   const openFindReplaceModal = useCallback(() => {
@@ -4472,13 +4472,13 @@ function WorkspacePageContent() {
     setFutureStack([]);
     setSaveState('idle');
     refreshWorkspaceData({ list: true, detail: true, suggestions: false });
-    setSuccessMessage('Cleared local replacement overrides and reloaded workspace rows.');
+    setSuccessMessage('Đã xóa các thay thế cục bộ và tải lại các dòng của Không gian dịch.');
   }, [refreshWorkspaceData]);
 
   const handleReplaceAll = () => {
     const needle = replaceFindWhat;
     if (!needle) {
-      setErrorMessage('Enter text in "Find what" before running Replace All.');
+      setErrorMessage('Nhập nội dung vào ô "Tìm gì" trước khi thay thế.');
       return;
     }
 
@@ -4507,8 +4507,8 @@ function WorkspacePageContent() {
     if (changes.length === 0) {
       setErrorMessage(
         skippedProtectedMatches > 0
-          ? 'Only protected syntax matches were found. Enable "Include protected syntax" only if you deliberately need to edit placeholders, tags, URLs, or § literals.'
-          : `No matches found in ${replaceScopeLabel}.`
+          ? 'Chỉ tìm thấy kết quả nằm trong cú pháp được bảo vệ. Chỉ bật "Gồm cả cú pháp được bảo vệ" khi bạn thật sự cần sửa placeholder, thẻ, URL hoặc ký tự §.'
+          : `Không tìm thấy kết quả nào trong ${replaceScopeLabel}.`
       );
       return;
     }
@@ -4526,8 +4526,8 @@ function WorkspacePageContent() {
       applyTextChanges(operation.changes, 'redo');
       setSaveState('idle');
       setSuccessMessage(
-        `Replaced ${replacePreview.matches} match${replacePreview.matches === 1 ? '' : 'es'} in ${changes.length} ${replaceScopeLabel}.` +
-          (skippedProtectedMatches > 0 ? ` Skipped ${skippedProtectedMatches} protected match${skippedProtectedMatches === 1 ? '' : 'es'}.` : '')
+        `Đã thay ${replacePreview.matches} kết quả trong ${changes.length} ${replaceScopeLabel}.` +
+          (skippedProtectedMatches > 0 ? ` Bỏ qua ${skippedProtectedMatches} kết quả trong cú pháp được bảo vệ.` : '')
       );
       setReplaceModalOpen(false);
     } finally {
@@ -4541,9 +4541,9 @@ function WorkspacePageContent() {
       setConfirmDialog({
         action: 'bulk-ai',
         operation: 'evaluate',
-        title: 'Queue bulk AI evaluation?',
-        description: `This will evaluate all ${totalItems} rows matching the current Workspace filters in the background, split into about ${estimatedChunks} chunk${estimatedChunks === 1 ? '' : 's'}. Existing active, waiting, or delayed AI rows will be skipped by the worker.`,
-        confirmLabel: 'Queue Bulk Evaluate',
+        title: 'Xếp hàng chấm điểm AI hàng loạt?',
+        description: `Toàn bộ ${totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được chấm điểm ở nền, chia thành khoảng ${estimatedChunks} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
+        confirmLabel: 'Xếp hàng chấm điểm hàng loạt',
         tone: 'warning',
       });
       return;
@@ -4551,7 +4551,7 @@ function WorkspacePageContent() {
 
     if (selectedIds.length === 0 || bulkEvaluating) return;
     if (selectedEvaluableIds.length === 0) {
-      setErrorMessage('Select at least one non-approved, non-processing row to run AI evaluation.');
+      setErrorMessage('Chọn ít nhất một dòng chưa duyệt và không đang xử lý để chấm điểm AI.');
       return;
     }
 
@@ -4567,13 +4567,13 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Queued ${result.queuedCount} AI evaluation jobs out of ${result.eligibleCount} eligible selections. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
+          ? `Đã xếp hàng ${result.queuedCount} tác vụ chấm điểm AI trên ${result.eligibleCount} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ trước.` : ''}`.trim()
           : result.clearedEvaluationCount
-            ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'}, but no new AI evaluation jobs were queued.`
-            : 'No new AI evaluation jobs were queued for the selected rows.'
+            ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
+            : 'Không có tác vụ chấm điểm AI mới nào được xếp hàng cho các dòng đã chọn.'
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue AI evaluation jobs');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ chấm điểm AI');
     } finally {
       setBulkEvaluating(false);
     }
@@ -4585,9 +4585,9 @@ function WorkspacePageContent() {
       setConfirmDialog({
         action: 'bulk-ai',
         operation: 'evaluate_approve',
-        title: 'Queue bulk evaluation + approval?',
-        description: `This will re-evaluate all ${totalItems} rows matching the current Workspace filters, including approved rows, then approve only options that pass the current quality gates. Work will run in the background across about ${estimatedChunks} chunk${estimatedChunks === 1 ? '' : 's'}.`,
-        confirmLabel: 'Queue Eval + Approve',
+        title: 'Xếp hàng chấm điểm + duyệt hàng loạt?',
+        description: `Toàn bộ ${totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch, kể cả dòng đã duyệt, sẽ được chấm điểm lại, rồi chỉ duyệt các phương án vượt qua ngưỡng chất lượng hiện tại. Việc này chạy ở nền, chia thành khoảng ${estimatedChunks} lô xử lý.`,
+        confirmLabel: 'Xếp hàng chấm điểm + duyệt',
         tone: 'warning',
       });
       return;
@@ -4595,7 +4595,7 @@ function WorkspacePageContent() {
 
     if (selectedIds.length === 0 || bulkEvaluateApproving) return;
     if (selectedReevaluationApprovalIds.length === 0) {
-      setErrorMessage('Select at least one non-processing row to run AI evaluation + approval.');
+      setErrorMessage('Chọn ít nhất một dòng không đang xử lý để chấm điểm AI + duyệt.');
       return;
     }
 
@@ -4614,13 +4614,13 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Queued ${result.queuedCount} AI evaluation + approval job${result.queuedCount === 1 ? '' : 's'} out of ${result.eligibleCount} eligible selection${result.eligibleCount === 1 ? '' : 's'}. ${result.clearedEvaluationCount ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'} first.` : ''}`.trim()
+          ? `Đã xếp hàng ${result.queuedCount} tác vụ chấm điểm AI + duyệt trên ${result.eligibleCount} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ trước.` : ''}`.trim()
           : result.clearedEvaluationCount
-            ? `Cleared ${result.clearedEvaluationCount} old score${result.clearedEvaluationCount === 1 ? '' : 's'}, but no new AI evaluation + approval jobs were queued.`
-            : 'No new AI evaluation + approval jobs were queued for the selected rows.'
+            ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ, nhưng không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng.`
+            : 'Không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng cho các dòng đã chọn.'
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue AI evaluation + approval jobs');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ chấm điểm AI + duyệt');
     } finally {
       setBulkEvaluateApproving(false);
     }
@@ -4666,7 +4666,7 @@ function WorkspacePageContent() {
     });
     const payload = await readJsonResponse<WorkspaceEvaluateResponse>(response, '/api/workspace/evaluate');
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Failed to queue bulk AI evaluation'));
+      throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được việc chấm điểm AI hàng loạt'));
     }
     return payload.data;
   };
@@ -4687,7 +4687,7 @@ function WorkspacePageContent() {
       '/api/workspace/batch-translate'
     );
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Failed to queue bulk batch AI translation'));
+      throw new Error(getErrorMessageFromPayload(payload, 'Không xếp hàng được việc dịch AI hàng loạt'));
     }
     return payload.data;
   };
@@ -4698,9 +4698,9 @@ function WorkspacePageContent() {
       setConfirmDialog({
         action: 'bulk-ai',
         operation: 'batch_translate',
-        title: 'Queue bulk AI translation?',
-        description: `This will translate all ${totalItems} rows matching the current Workspace filters in the background, split into about ${estimatedChunks} chunk${estimatedChunks === 1 ? '' : 's'}. Existing active, waiting, or delayed AI rows will be skipped by the worker.`,
-        confirmLabel: 'Queue Batch AI Translate',
+        title: 'Xếp hàng dịch AI hàng loạt?',
+        description: `Toàn bộ ${totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được dịch ở nền, chia thành khoảng ${estimatedChunks} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
+        confirmLabel: 'Xếp hàng dịch AI hàng loạt',
         tone: 'warning',
       });
       return;
@@ -4708,7 +4708,7 @@ function WorkspacePageContent() {
 
     if (selectedIds.length === 0 || bulkBatchTranslating) return;
     if (selectedBatchTranslatableIds.length === 0) {
-      setErrorMessage('Selected rows are currently processing and cannot be queued again yet.');
+      setErrorMessage('Các dòng đã chọn đang được xử lý, chưa thể xếp hàng lại.');
       return;
     }
 
@@ -4721,11 +4721,11 @@ function WorkspacePageContent() {
       clearSelection();
       setSuccessMessage(
         result.acceptedCount > 0
-          ? `Queued ${result.acceptedCount} rows for batch AI translation across ${result.chunkCount} chunk${result.chunkCount === 1 ? '' : 's'}.`
-          : 'No new batch AI translation jobs were queued for the selected rows.'
+          ? `Đã xếp hàng ${result.acceptedCount} dòng để dịch AI hàng loạt, chia thành ${result.chunkCount} lô xử lý.`
+          : 'Không có tác vụ dịch AI hàng loạt mới nào được xếp hàng cho các dòng đã chọn.'
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to queue batch AI translation jobs');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ dịch AI hàng loạt');
     } finally {
       setBulkBatchTranslating(false);
     }
@@ -4762,7 +4762,7 @@ function WorkspacePageContent() {
       );
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to generate AI suggestion'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không tạo được gợi ý AI'));
       }
 
       const queuedSuggestion = normalizeWorkspaceOption(payload.data.suggestion);
@@ -4810,12 +4810,12 @@ function WorkspacePageContent() {
 
       setSuccessMessage(
         payload.data.created
-          ? `Initiated AI suggestion for ${detail.stringKey || detail.instanceId}.`
-          : 'This AI suggestion is already in progress or exists.'
+          ? `Đã bắt đầu tạo gợi ý AI cho ${detail.stringKey || detail.instanceId}.`
+          : 'Gợi ý AI này đang được tạo hoặc đã có.'
       );
     } catch (error) {
       clearProcessing([originalSelectedId]);
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to generate AI suggestion');
+      setErrorMessage(error instanceof Error ? error.message : 'Không tạo được gợi ý AI');
     } finally {
       setSingleEvaluating(false);
     }
@@ -4823,13 +4823,13 @@ function WorkspacePageContent() {
 
   const handleBulkApprove = async () => {
     if (allWorkspaceSelected) {
-      setErrorMessage('Select-all across workspace currently supports bulk delete only.');
+      setErrorMessage('Chọn tất cả trên toàn Không gian dịch hiện chỉ hỗ trợ xóa hàng loạt.');
       return;
     }
 
     if (selectedIds.length === 0 || bulkApproving) return;
     if (selectedApprovableIds.length === 0) {
-      setErrorMessage('Select at least one non-approved, non-processing row to auto approve.');
+      setErrorMessage('Chọn ít nhất một dòng chưa duyệt và không đang xử lý để tự động duyệt.');
       return;
     }
 
@@ -4852,7 +4852,7 @@ function WorkspacePageContent() {
         '/api/workspace/strings/bulk-approve'
       );
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to bulk approve translations'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không duyệt hàng loạt được các bản dịch'));
       }
 
       clearSelection();
@@ -4865,7 +4865,7 @@ function WorkspacePageContent() {
       const undoEntries = toBulkApprovalUndoEntries(payload.data);
       setBulkApproveUndo(undoEntries.length > 0 ? { entries: undoEntries, message } : null);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve translations');
+      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được các bản dịch');
     } finally {
       setBulkApproving(false);
     }
@@ -4873,13 +4873,13 @@ function WorkspacePageContent() {
 
   const handleBulkApproveBest = async () => {
     if (allWorkspaceSelected) {
-      setErrorMessage('Select-all across workspace currently supports queued AI work and bulk delete only.');
+      setErrorMessage('Chọn tất cả trên toàn Không gian dịch hiện chỉ hỗ trợ xếp hàng tác vụ AI và xóa hàng loạt.');
       return;
     }
 
     if (selectedIds.length === 0 || bulkApprovingBest) return;
     if (selectedApprovableIds.length === 0) {
-      setErrorMessage('Select at least one non-approved, non-processing row with evaluated options.');
+      setErrorMessage('Chọn ít nhất một dòng chưa duyệt, không đang xử lý và có phương án đã chấm điểm.');
       return;
     }
 
@@ -4902,18 +4902,18 @@ function WorkspacePageContent() {
         '/api/workspace/strings/bulk-approve-best'
       );
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to bulk approve best options'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không duyệt hàng loạt được phương án tốt nhất'));
       }
 
       clearSelection();
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       setSuccessMessage(
         payload.data.skippedCount > 0
-          ? `Approved ${payload.data.approvedCount} best options. ${payload.data.skippedCount} skipped.`
-          : `Approved ${payload.data.approvedCount} best options successfully.`
+          ? `Đã duyệt ${payload.data.approvedCount} phương án tốt nhất. Bỏ qua ${payload.data.skippedCount}.`
+          : `Đã duyệt thành công ${payload.data.approvedCount} phương án tốt nhất.`
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve best options');
+      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được phương án tốt nhất');
     } finally {
       setBulkApprovingBest(false);
     }
@@ -4960,13 +4960,13 @@ function WorkspacePageContent() {
 
   const handleBulkUnapprove = async () => {
     if (allWorkspaceSelected) {
-      setErrorMessage('Select-all across workspace currently supports bulk delete only.');
+      setErrorMessage('Chọn tất cả trên toàn Không gian dịch hiện chỉ hỗ trợ xóa hàng loạt.');
       return;
     }
 
     if (selectedIds.length === 0 || bulkUnapproving) return;
     if (selectedUnapprovableIds.length === 0) {
-      setErrorMessage('Select at least one approved, non-processing row to unapprove.');
+      setErrorMessage('Chọn ít nhất một dòng đã duyệt và không đang xử lý để bỏ duyệt.');
       return;
     }
 
@@ -4989,18 +4989,18 @@ function WorkspacePageContent() {
         '/api/workspace/strings/bulk-unapprove'
       );
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to bulk unapprove translations'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không bỏ duyệt hàng loạt được các bản dịch'));
       }
 
       clearSelection();
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       setSuccessMessage(
         payload.data.skippedCount > 0
-          ? `Moved ${payload.data.unapprovedCount} strings back to Needs Review. ${payload.data.skippedCount} skipped.`
-          : `Moved ${payload.data.unapprovedCount} strings back to Needs Review.`
+          ? `Đã chuyển ${payload.data.unapprovedCount} chuỗi về Cần soát. Bỏ qua ${payload.data.skippedCount}.`
+          : `Đã chuyển ${payload.data.unapprovedCount} chuỗi về Cần soát.`
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk unapprove translations');
+      setErrorMessage(error instanceof Error ? error.message : 'Không bỏ duyệt hàng loạt được các bản dịch');
     } finally {
       setBulkUnapproving(false);
     }
@@ -5012,8 +5012,8 @@ function WorkspacePageContent() {
     if (queueSnapshot.queuedCount <= 0) {
       setSuccessMessage(
         queueSnapshot.processingCount > 0
-          ? `${queueSnapshot.processingCount} AI task${queueSnapshot.processingCount === 1 ? '' : 's'} already running. Stop queued is only available for pending jobs.`
-          : 'No queued AI tasks were found.'
+          ? `${queueSnapshot.processingCount} tác vụ AI đang chạy. Dừng hàng đợi chỉ áp dụng cho tác vụ đang chờ.`
+          : 'Không có tác vụ AI nào đang chờ.'
       );
       resumeQueuePolling();
       return;
@@ -5021,9 +5021,9 @@ function WorkspacePageContent() {
 
     setConfirmDialog({
       action: 'cancel-remaining',
-      title: 'Stop queued AI tasks?',
-      description: 'This removes waiting or delayed AI jobs only. Running jobs are left untouched.',
-      confirmLabel: 'Stop Queued',
+      title: 'Dừng các tác vụ AI đang chờ?',
+      description: 'Chỉ gỡ các tác vụ AI đang chờ hoặc bị hoãn. Tác vụ đang chạy vẫn giữ nguyên.',
+      confirmLabel: 'Dừng hàng đợi',
       tone: 'warning',
     });
   };
@@ -5039,7 +5039,7 @@ function WorkspacePageContent() {
           .filter((row) => row.translationId !== null && !processingIdSet.has(row.id))
           .map((row) => row.translationId as number);
     if (!deleteEntireScope && deletableIds.length === 0) {
-      setErrorMessage('Selected rows are currently processing and cannot be deleted right now.');
+      setErrorMessage('Các dòng đã chọn đang được xử lý, hiện chưa thể xóa.');
       return;
     }
 
@@ -5047,11 +5047,11 @@ function WorkspacePageContent() {
       action: 'bulk-delete',
       deleteEntireScope,
       deletableIds,
-      title: deleteEntireScope ? 'Delete all strings in scope?' : 'Delete selected strings?',
+      title: deleteEntireScope ? 'Xóa tất cả chuỗi trong phạm vi?' : 'Xóa các chuỗi đã chọn?',
       description: deleteEntireScope
-        ? `This will permanently remove all ${totalItems} strings in the current workspace scope and their version history.`
-        : `This will permanently remove ${deletableIds.length} selected strings and their version history.`,
-      confirmLabel: deleteEntireScope ? 'Delete All in Scope' : 'Delete Selected Strings',
+        ? `Toàn bộ ${totalItems} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn.`
+        : `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn.`,
+      confirmLabel: deleteEntireScope ? 'Xóa tất cả trong phạm vi' : 'Xóa các chuỗi đã chọn',
       tone: 'danger',
     });
   };
@@ -5067,11 +5067,11 @@ function WorkspacePageContent() {
       refreshSuggestions();
       setSuccessMessage(
         result.created
-          ? `Added translation memory suggestion from ${sourceLabel}.`
-          : `Translation memory suggestion from ${sourceLabel} already exists.`
+          ? `Đã thêm gợi ý từ bộ nhớ dịch (${sourceLabel}).`
+          : `Gợi ý từ bộ nhớ dịch (${sourceLabel}) đã có.`
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to add translation memory suggestion');
+      setErrorMessage(error instanceof Error ? error.message : 'Không thêm được gợi ý từ bộ nhớ dịch');
     }
   };
 
@@ -5079,13 +5079,13 @@ function WorkspacePageContent() {
   const handleApproveExactMemoryMatch = async (text: string, sourceLabel: string, matchKey: string) => {
     if (!detail || detailMutationLocked || approvingSuggestionId !== null || approvingExactMatchRef.current) return;
     if (!selectedId || suggestionsLoadedFor !== selectedId) {
-      setErrorMessage('Vietnamese Options for this row are still loading. Try again once they appear.');
+      setErrorMessage('Phương án tiếng Việt của dòng này vẫn đang tải. Hãy thử lại khi chúng hiện ra.');
       return;
     }
 
     // Evaluation blockers live on the loaded options (deduplicated by text), so match by text before creating.
     const blockedMessage =
-      'This translation already has evaluation blockers or could not be checked. Review it in Vietnamese Options before approving.';
+      'Bản dịch này đã có lỗi chặn khi chấm điểm hoặc không kiểm tra được. Hãy soát lại trong Phương án tiếng Việt trước khi duyệt.';
     const sameText = (suggestion: WorkspaceSuggestion) =>
       getWorkspaceOptionTextKey(suggestion.suggestedText ?? suggestion.text ?? '') === getWorkspaceOptionTextKey(text);
     if (suggestionsRef.current.some((suggestion) => sameText(suggestion) && hasBlockingEvaluationRisk(suggestion))) {
@@ -5110,12 +5110,12 @@ function WorkspacePageContent() {
       }
 
       if (await handleApproveSuggestion(option)) {
-        setSuccessMessage(`Approved the exact translation memory match from ${sourceLabel}.`);
+        setSuccessMessage(`Đã duyệt kết quả khớp chính xác từ bộ nhớ dịch (${sourceLabel}).`);
       } else {
         refreshSuggestions();
       }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to approve translation memory match');
+      setErrorMessage(error instanceof Error ? error.message : 'Không duyệt được kết quả khớp từ bộ nhớ dịch');
     } finally {
       approvingExactMatchRef.current = false;
       setApprovingExactMatchKey(null);
@@ -5145,7 +5145,7 @@ function WorkspacePageContent() {
       );
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to delete vector memory record.'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được bản ghi bộ nhớ vector.'));
       }
 
       setDetail((current) =>
@@ -5162,9 +5162,9 @@ function WorkspacePageContent() {
         vectorContext: current.vectorContext.filter((entry) => entry.memoryId !== memoryId),
         translationMemory: current.translationMemory.filter((entry) => entry.memoryId !== memoryId),
       }));
-      setSuccessMessage('Vector memory record deleted.');
+      setSuccessMessage('Đã xóa bản ghi bộ nhớ vector.');
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to delete vector memory record.');
+      setErrorMessage(error instanceof Error ? error.message : 'Không xóa được bản ghi bộ nhớ vector.');
     } finally {
       setDeletingMemoryId(null);
     }
@@ -5192,7 +5192,7 @@ function WorkspacePageContent() {
         );
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Failed to delete suggestion'));
+          throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được gợi ý'));
         }
 
         if (payload.data.workspaceRow) {
@@ -5201,10 +5201,10 @@ function WorkspacePageContent() {
           setSuggestions((current) => current.filter((suggestion) => suggestion.id !== payload.data!.deletedId));
         }
         setEditingSuggestionId((current) => (current === payload.data!.deletedId ? null : current));
-        setSuccessMessage('Suggestion deleted.');
+        setSuccessMessage('Đã xóa gợi ý.');
         setConfirmDialog(null);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to delete suggestion');
+        setErrorMessage(error instanceof Error ? error.message : 'Không xóa được gợi ý');
       } finally {
         setDeletingSuggestionId(null);
       }
@@ -5213,7 +5213,7 @@ function WorkspacePageContent() {
 
     if (confirmDialog.action === 'delete-translation') {
       if (!confirmDialog.translationId) {
-        setErrorMessage('This source row has no target translation to delete.');
+        setErrorMessage('Dòng này chưa có bản dịch để xóa.');
         setConfirmDialog(null);
         return;
       }
@@ -5232,7 +5232,7 @@ function WorkspacePageContent() {
         );
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Failed to delete translation'));
+          throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được bản dịch'));
         }
 
         const deletedRowId = `target:${payload.data.id}`;
@@ -5249,10 +5249,10 @@ function WorkspacePageContent() {
           removeItemAndAdvance(deletedRowId);
           setSelectedIds((current) => current.filter((id) => id !== deletedRowId));
         }
-        setSuccessMessage('String deleted successfully.');
+        setSuccessMessage('Đã xóa chuỗi.');
         setConfirmDialog(null);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to delete translation');
+        setErrorMessage(error instanceof Error ? error.message : 'Không xóa được bản dịch');
       } finally {
         setDeleting(false);
       }
@@ -5272,32 +5272,32 @@ function WorkspacePageContent() {
         );
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Failed to cancel pending jobs'));
+          throw new Error(getErrorMessageFromPayload(payload, 'Không hủy được các tác vụ đang chờ'));
         }
 
         const cancelledQueuedCount = payload.data.cancelledQueuedCount ?? payload.data.cancelledCount;
         const activeUntouchedCount = payload.data.activeUntouchedCount ?? 0;
         const failedSuggestionCount = payload.data.failedSuggestionCount ?? 0;
         const resultParts = [
-          cancelledQueuedCount > 0 ? `${cancelledQueuedCount} queued jobs` : null,
-          failedSuggestionCount > 0 ? `${failedSuggestionCount} AI placeholders` : null,
+          cancelledQueuedCount > 0 ? `${cancelledQueuedCount} tác vụ đang chờ` : null,
+          failedSuggestionCount > 0 ? `${failedSuggestionCount} gợi ý AI tạm` : null,
         ].filter((part): part is string => Boolean(part));
 
         const activeMessage =
           activeUntouchedCount > 0
-            ? ` ${activeUntouchedCount} running task${activeUntouchedCount === 1 ? ' was' : 's were'} left running.`
+            ? ` ${activeUntouchedCount} tác vụ đang chạy vẫn được giữ nguyên.`
             : '';
         setSuccessMessage(
           resultParts.length > 0
-            ? `Stopped ${resultParts.join(', ')}.${activeMessage}`
-            : `No queued AI tasks were found.${activeMessage}`
+            ? `Đã dừng ${resultParts.join(', ')}.${activeMessage}`
+            : `Không có tác vụ AI nào đang chờ.${activeMessage}`
         );
         resumeQueuePolling();
         refreshSuggestions();
         refreshDetail();
         setConfirmDialog(null);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to cancel pending jobs');
+        setErrorMessage(error instanceof Error ? error.message : 'Không hủy được các tác vụ đang chờ');
       } finally {
         setCancellingQueue(false);
       }
@@ -5320,8 +5320,8 @@ function WorkspacePageContent() {
           clearSelection();
           setSuccessMessage(
             result.bulkJobId
-              ? `Queued bulk batch AI translation for ${totalItems} matching rows. Track job ${result.bulkJobId} in AI Tasks.`
-              : 'Queued bulk batch AI translation. Open AI Tasks to monitor progress.'
+              ? `Đã xếp hàng dịch AI hàng loạt cho ${totalItems} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
+              : 'Đã xếp hàng dịch AI hàng loạt. Mở Tác vụ AI để theo dõi tiến độ.'
           );
         } else {
           const result = await queueEvaluationFilterScope({
@@ -5331,14 +5331,14 @@ function WorkspacePageContent() {
           clearSelection();
           setSuccessMessage(
             result.bulkJobId
-              ? `Queued bulk ${operation === 'evaluate_approve' ? 'evaluation + approval' : 'AI evaluation'} for ${totalItems} matching rows. Track job ${result.bulkJobId} in AI Tasks.`
-              : `Queued bulk ${operation === 'evaluate_approve' ? 'evaluation + approval' : 'AI evaluation'}. Open AI Tasks to monitor progress.`
+              ? `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt cho ${totalItems} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
+              : `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt. Mở Tác vụ AI để theo dõi tiến độ.`
           );
         }
         resumeQueuePolling();
         setConfirmDialog(null);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to queue bulk AI work');
+        setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ AI hàng loạt');
       } finally {
         setBulkBatchTranslating(false);
         setBulkEvaluateApproving(false);
@@ -5376,7 +5376,7 @@ function WorkspacePageContent() {
           '/api/workspace/strings/bulk-delete'
         );
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Failed to bulk delete translations'));
+          throw new Error(getErrorMessageFromPayload(payload, 'Không xóa hàng loạt được các bản dịch'));
         }
 
         if (confirmDialog.deleteEntireScope) {
@@ -5387,15 +5387,15 @@ function WorkspacePageContent() {
           setHistoryStack([]);
           setFutureStack([]);
           refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-          setSuccessMessage(`Deleted ${payload.data.deletedCount} strings across the entire workspace scope.`);
+          setSuccessMessage(`Đã xóa ${payload.data.deletedCount} chuỗi trên toàn bộ phạm vi Không gian dịch.`);
         } else {
           applyBulkRemoval((payload.data.deletedIds ?? []).map((id) => `target:${id}`));
-          setSuccessMessage(`Deleted ${payload.data.deletedCount} selected strings successfully.`);
+          setSuccessMessage(`Đã xóa ${payload.data.deletedCount} chuỗi đã chọn.`);
         }
 
         setConfirmDialog(null);
       } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk delete translations');
+        setErrorMessage(error instanceof Error ? error.message : 'Không xóa hàng loạt được các bản dịch');
       } finally {
         setBulkDeleting(false);
       }
@@ -5421,7 +5421,7 @@ function WorkspacePageContent() {
     const safeSuggestions = suggestionsRef.current;
     const recommended = safeSuggestions.find(isSafeRecommendedWorkspaceOption);
     if (!recommended) {
-      setErrorMessage('No safe recommended/best option is available for Ctrl+Enter. Run Evaluate or resolve blocking warnings first.');
+      setErrorMessage('Chưa có phương án đề xuất/tốt nhất an toàn cho Ctrl+Enter. Hãy chạy Chấm điểm hoặc xử lý các cảnh báo chặn trước.');
       return;
     }
 
@@ -5437,18 +5437,18 @@ function WorkspacePageContent() {
   const handleCopyInstanceId = useCallback(async (instanceId: string) => {
     try {
       await navigator.clipboard.writeText(instanceId);
-      setSuccessMessage(`Copied ${instanceId} to clipboard.`);
+      setSuccessMessage(`Đã sao chép ${instanceId} vào bộ nhớ tạm.`);
     } catch {
-      setErrorMessage('Failed to copy Instance ID.');
+      setErrorMessage('Không sao chép được Instance ID.');
     }
   }, []);
 
   const handleCopySourceText = useCallback(async (englishText: string) => {
     try {
       await navigator.clipboard.writeText(englishText);
-      setSuccessMessage('Copied source text to clipboard.');
+      setSuccessMessage('Đã sao chép bản tiếng Anh vào bộ nhớ tạm.');
     } catch {
-      setErrorMessage('Failed to copy source text.');
+      setErrorMessage('Không sao chép được bản tiếng Anh.');
     }
   }, []);
 
@@ -5464,7 +5464,7 @@ function WorkspacePageContent() {
     }
 
     if (!selectedFileId) {
-      setErrorMessage('Cannot sync workspace because no workspace file is selected.');
+      setErrorMessage('Không thể đồng bộ vì chưa chọn tệp nào trong Không gian dịch.');
       return;
     }
 
@@ -5682,9 +5682,9 @@ function WorkspacePageContent() {
     }
 
     const projectName =
-      projectOptions.find((option) => option.id === selectedProjectId)?.name ?? selectedProjectId ?? 'Unknown';
+      projectOptions.find((option) => option.id === selectedProjectId)?.name ?? selectedProjectId ?? 'Không rõ';
     const fileTitle =
-      fileOptions.find((option) => option.id === selectedFileId)?.title ?? selectedFileId ?? 'Unknown';
+      fileOptions.find((option) => option.id === selectedFileId)?.title ?? selectedFileId ?? 'Không rõ';
     const scopedSyncSummary =
       lastWorkspaceSyncSummary && lastWorkspaceSyncSummary.scopeKey === scopeKey
         ? lastWorkspaceSyncSummary.data
@@ -5694,16 +5694,16 @@ function WorkspacePageContent() {
 
     const headline =
       isVanillaWithNoSelectedPacks
-        ? 'No pack scopes are selected. Use Select All or choose at least one pack to query Dictionary source rows.'
+        ? 'Chưa chọn pack nào. Dùng Chọn tất cả hoặc chọn ít nhất một pack để truy vấn các dòng bản tiếng Anh trong Từ điển.'
         : workspaceScreenState === 'empty_filtered'
-        ? 'Rows exist in this workspace scope, but the current filters or search query hide them.'
+        ? 'Phạm vi Không gian dịch này có dòng, nhưng bộ lọc hoặc từ khóa tìm kiếm hiện tại đang ẩn chúng.'
         : workspaceScreenState === 'empty_unsynced'
           ? sourceRows === 0
-            ? 'No English Dictionary source rows exist for this selected pack scope yet. Upload a Dictionary CSV first.'
+            ? 'Pack đã chọn chưa có dòng bản tiếng Anh nào trong Từ điển. Hãy tải lên CSV Từ điển trước.'
             : projectedRows === 0
-              ? 'Source strings were found, but no target translations match the selected filters.'
+              ? 'Đã tìm thấy chuỗi bản tiếng Anh, nhưng không có bản dịch nào khớp bộ lọc đã chọn.'
               : null
-          : 'This selected workspace scope does not have any English Dictionary source rows yet.';
+          : 'Phạm vi Không gian dịch đã chọn chưa có dòng bản tiếng Anh nào trong Từ điển.';
 
     return {
       headline,
@@ -5804,12 +5804,12 @@ function WorkspacePageContent() {
       if (latestScopeKeyRef.current !== startedFor) return;
       const keys = fileOptions.filter((option) => (counts[option.id] ?? 0) > 0).map((option) => option.sourceScopeKey);
       if (keys.length === 0) {
-        setErrorMessage('No packs have approved translations yet.');
+        setErrorMessage('Chưa có pack nào có bản dịch đã duyệt.');
         return;
       }
       changePackSelection(keys);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to load approved counts.');
+      setErrorMessage(error instanceof Error ? error.message : 'Không tải được số chuỗi đã duyệt.');
     } finally {
       setSelectingApprovedPacks(false);
     }
@@ -5835,7 +5835,7 @@ function WorkspacePageContent() {
 
       if (!response.ok) {
         const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
-        throw new Error(getErrorMessageFromPayload(payload, 'Export failed.'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Xuất thất bại.'));
       }
 
       const blob = await response.blob();
@@ -5857,18 +5857,18 @@ function WorkspacePageContent() {
       // The slug list header is capped, so the count header is authoritative for the total.
       const skippedCount = Number(response.headers.get('x-export-skipped-count') ?? skippedPacks.length);
       setSuccessMessage(
-        `Exported ${response.headers.get('x-export-record-count') ?? '0'} records` +
-          (packCount ? ` from ${packCount} packs` : '') +
-          ` to ${filename}.` +
-          (warningCount > 0 ? ` ${warningCount} preflight warning(s).` : '') +
+        `Đã xuất ${response.headers.get('x-export-record-count') ?? '0'} bản ghi` +
+          (packCount ? ` từ ${packCount} pack` : '') +
+          ` vào ${filename}.` +
+          (warningCount > 0 ? ` ${warningCount} cảnh báo kiểm tra trước khi xuất.` : '') +
           (skippedCount > 5
-            ? ` Skipped ${skippedCount} packs with no approved strings.`
+            ? ` Bỏ qua ${skippedCount} pack không có chuỗi đã duyệt.`
             : skippedPacks.length > 0
-              ? ` Skipped (no approved strings): ${skippedPacks.join(', ')}.`
+              ? ` Bỏ qua (không có chuỗi đã duyệt): ${skippedPacks.join(', ')}.`
               : '')
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Export failed.');
+      setErrorMessage(error instanceof Error ? error.message : 'Xuất thất bại.');
     } finally {
       setExportingFormat(null);
     }
@@ -5882,14 +5882,14 @@ function WorkspacePageContent() {
             <div>
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                 <CheckSquare className="h-4 w-4 text-blue-700" />
-                Translator Workspace
+                Không gian dịch
               </div>
               <h1
                 ref={workspaceHeadingRef}
                 tabIndex={-1}
                 className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                Sims 4 Localization Workspace
+                Không gian Việt hóa The Sims 4
               </h1>
             </div>
 
@@ -5897,7 +5897,7 @@ function WorkspacePageContent() {
               <WorkspaceScopeSelect
                 value={workspaceKind}
                 options={workspaceKindOptions}
-                placeholder="Select workspace kind"
+                placeholder="Chọn loại Không gian dịch"
                 leadingIcon={<BookOpen className="h-4 w-4" />}
                   className="min-w-[220px] lg:min-w-[300px]"
                 onChange={(nextValue) => {
@@ -5915,7 +5915,7 @@ function WorkspacePageContent() {
                 <WorkspacePackMultiSelect
                   values={selectedPackKeys}
                   options={vanillaPackOptions}
-                  placeholder={optionsLoading ? 'Loading packs...' : 'Select packs'}
+                  placeholder={optionsLoading ? 'Đang tải pack…' : 'Chọn pack'}
                   leadingIcon={<Gamepad2 className="h-4 w-4" />}
                   disabled={optionsLoading || vanillaPackOptions.length === 0}
                   className="min-w-[260px] lg:min-w-[330px]"
@@ -5927,7 +5927,7 @@ function WorkspacePageContent() {
                   <WorkspaceScopeSelect
                     value={selectedProjectId}
                     options={modProjectOptions}
-                    placeholder={optionsLoading ? 'Loading projects...' : 'Select project'}
+                    placeholder={optionsLoading ? 'Đang tải dự án…' : 'Chọn dự án'}
                     leadingIcon={<Puzzle className="h-4 w-4" />}
                     disabled={optionsLoading || modProjectOptions.length === 0}
                     className="min-w-[220px]"
@@ -5944,7 +5944,7 @@ function WorkspacePageContent() {
                   <WorkspaceScopeSelect
                     value={selectedFileId}
                     options={modFileOptions}
-                    placeholder="Select file"
+                    placeholder="Chọn tệp"
                     leadingIcon={<FolderOpen className="h-4 w-4" />}
                     disabled={optionsLoading || modFileOptions.length === 0}
                     className="min-w-[200px]"
@@ -5961,21 +5961,21 @@ function WorkspacePageContent() {
               )}
 
               {workspaceKind === 'vanilla' || selectedFileId ? (
-                <div role="group" aria-label="Export" className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Export</span>
+                <div role="group" aria-label="Xuất" className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Xuất</span>
                   {exportFileId ? null : bundleFileIds.length > 1 ? (
                     <span className="text-xs text-muted-foreground">
-                      {bundleFileIds.length} packs in one .package; STBL needs a single pack
+                      {bundleFileIds.length} pack trong một .package; STBL chỉ xuất được một pack
                     </span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">Select packs to export</span>
+                    <span className="text-xs text-muted-foreground">Chọn pack để xuất</span>
                   )}
                   {workspaceKind === 'vanilla' ? (
                     <button
                       type="button"
                       disabled={optionsLoading || exportingFormat !== null || selectingApprovedPacks}
                       onClick={() => void selectApprovedPacks()}
-                      title="Select only the packs that have approved translations"
+                      title="Chỉ chọn các pack có bản dịch đã duyệt"
                       className={cn(
                         compactActionButtonBase,
                         actionButtonVariants.outline,
@@ -5983,13 +5983,13 @@ function WorkspacePageContent() {
                       )}
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      Approved packs ({approvedPackCount})
+                      Pack đã duyệt ({approvedPackCount})
                     </button>
                   ) : null}
                   {(
                     [
-                      { format: 'package', label: 'Download .package', variant: actionButtonVariants.primary },
-                      { format: 'stbl', label: 'Download STBL', variant: actionButtonVariants.outline },
+                      { format: 'package', label: 'Tải xuống .package', variant: actionButtonVariants.primary },
+                      { format: 'stbl', label: 'Tải xuống STBL', variant: actionButtonVariants.outline },
                     ] as const
                   ).map(({ format, label, variant }) => (
                     <button
@@ -6018,7 +6018,7 @@ function WorkspacePageContent() {
                     type="button"
                     disabled={(!exportFileId && bundleFileIds.length <= 1) || exportingFormat !== null}
                     onClick={() => void downloadWorkspaceExport('package', true)}
-                    title="Prefixes each string with [key] to check in-game which strings are translated. Do not distribute."
+                    title="Thêm [key] vào đầu mỗi chuỗi để kiểm tra trong game chuỗi nào đã dịch. Không phát hành bản này."
                     className={cn(
                       compactActionButtonBase,
                       actionButtonVariants.outline,
@@ -6030,7 +6030,7 @@ function WorkspacePageContent() {
                     ) : (
                       <Download className="h-4 w-4" />
                     )}
-                    Test .package
+                    .package thử nghiệm
                   </button>
                 </div>
               ) : null}
@@ -6048,7 +6048,7 @@ function WorkspacePageContent() {
                     label: getAiScoreFilterLabel(f),
                     icon: <Sparkles className="h-4 w-4" />,
                   }))}
-                  placeholder="AI Score"
+                  placeholder="Điểm AI"
                   leadingIcon={<Sparkles className="h-4 w-4" />}
                   className="h-9 border-none bg-transparent shadow-none"
                   compact
@@ -6062,14 +6062,14 @@ function WorkspacePageContent() {
                   key={`content-${contentFilter}`}
                   value={contentFilter}
                   options={[
-                    { id: 'all', label: 'All Rows', icon: <CheckCircle2 className="h-4 w-4" /> },
-                    { id: 'empty', label: 'Empty Rows', icon: <X className="h-4 w-4" /> },
-                    { id: 'has_content', label: 'Translated Rows', icon: <FileText className="h-4 w-4" /> },
+                    { id: 'all', label: 'Tất cả dòng', icon: <CheckCircle2 className="h-4 w-4" /> },
+                    { id: 'empty', label: 'Dòng trống', icon: <X className="h-4 w-4" /> },
+                    { id: 'has_content', label: 'Dòng đã dịch', icon: <FileText className="h-4 w-4" /> },
                     // Filtered on the server with the same rules as the row badges (components/workspace/review-signals.ts).
                     { id: 'long_target', label: 'Dài bất thường so với EN', icon: <MoveHorizontal className="h-4 w-4" /> },
                     { id: 'same_as_source', label: 'VI trùng EN', icon: <Languages className="h-4 w-4" /> },
                   ]}
-                  placeholder="Content Filter"
+                  placeholder="Bộ lọc nội dung"
                   leadingIcon={<FileText className="h-4 w-4" />}
                   className="h-9 border-none bg-transparent shadow-none"
                   compact
@@ -6097,24 +6097,24 @@ function WorkspacePageContent() {
                 onClick={openFindReplaceModal}
                 disabled={initialListLoading || items.length === 0}
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-                title="Find & Replace (Ctrl+H or Ctrl+F)"
+                title="Tìm và thay thế (Ctrl+H hoặc Ctrl+F)"
               >
                 <Search className="h-4 w-4" />
-                Find & Replace
+                Tìm và thay thế
               </button>
 
               {showReplaceHistoryControls ? (
                 <div
                   className="flex items-center gap-1 rounded-xl border border-border bg-card/30 p-1"
-                  aria-label="Find and Replace history controls"
+                  aria-label="Điều khiển lịch sử Tìm và thay thế"
                 >
                   <button
                     type="button"
                     onClick={handleUndo}
                     disabled={!canUndo}
                     className="flex h-8 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
-                    title="Undo the last Find & Replace change"
-                    aria-label="Undo Find and Replace change"
+                    title="Hoàn tác thay đổi Tìm và thay thế gần nhất"
+                    aria-label="Hoàn tác thay đổi Tìm và thay thế"
                   >
                     <Undo2 className="h-4 w-4" />
                   </button>
@@ -6124,8 +6124,8 @@ function WorkspacePageContent() {
                     onClick={handleRedo}
                     disabled={!canRedo}
                     className="flex h-8 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-30"
-                    title="Redo the last Find & Replace change"
-                    aria-label="Redo Find and Replace change"
+                    title="Làm lại thay đổi Tìm và thay thế gần nhất"
+                    aria-label="Làm lại thay đổi Tìm và thay thế"
                   >
                     <Redo2 className="h-4 w-4" />
                   </button>
@@ -6160,7 +6160,7 @@ function WorkspacePageContent() {
           isOpen={Boolean(confirmDialog)}
           title={confirmDialog?.title ?? ''}
           description={confirmDialog?.description ?? ''}
-          confirmLabel={confirmDialog?.confirmLabel ?? 'Confirm'}
+          confirmLabel={confirmDialog?.confirmLabel ?? 'Xác nhận'}
           confirming={Boolean(
             (confirmDialog?.action === 'delete-suggestion' && deletingSuggestionId !== null) ||
             (confirmDialog?.action === 'delete-translation' && deleting) ||
@@ -6179,9 +6179,9 @@ function WorkspacePageContent() {
 
         <WorkspaceConfirmDialog
           isOpen={warningApproval !== null}
-          title="Approve despite warnings?"
-          description="This translation has audit warnings. Give a short reason to approve it anyway; the reason is recorded with the approval."
-          confirmLabel="Approve Anyway"
+          title="Vẫn duyệt dù có cảnh báo?"
+          description="Bản dịch này có cảnh báo kiểm tra. Hãy ghi ngắn gọn lý do vẫn duyệt; lý do sẽ được lưu cùng lần duyệt."
+          confirmLabel="Vẫn duyệt"
           confirming={approvingSuggestionId !== null}
           confirmDisabled={!warningReason.trim()}
           tone="warning"
@@ -6206,13 +6206,13 @@ function WorkspacePageContent() {
             ))}
           </ul>
           <label className="mt-4 block text-sm font-semibold text-foreground">
-            Reason <span className="font-normal text-muted-foreground">(required)</span>
+            Lý do <span className="font-normal text-muted-foreground">(bắt buộc)</span>
             <textarea
               value={warningReason}
               onChange={(event) => setWarningReason(event.target.value)}
               maxLength={500}
               rows={3}
-              placeholder="Why this warning is acceptable"
+              placeholder="Vì sao cảnh báo này chấp nhận được"
               className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
@@ -6273,10 +6273,10 @@ function WorkspacePageContent() {
         </AnimatePresence>
 
         <AppErrorBoundary
-          title="Error loading workspace"
-          description="This workspace section hit a rendering error. Sidebar navigation and the rest of the app should remain usable."
+          title="Lỗi khi tải Không gian dịch"
+          description="Phần này của Không gian dịch gặp lỗi hiển thị. Thanh điều hướng bên và phần còn lại của ứng dụng vẫn dùng được."
           resetKey={`${scopeKey ?? 'no-scope'}:${selectedId ?? 'none'}:${workspaceQueueBoundaryResetKey}`}
-          retryLabel="Retry Workspace"
+          retryLabel="Tải lại Không gian dịch"
           onRetry={() => {
             refreshList();
             retryDetail();
@@ -6285,12 +6285,12 @@ function WorkspacePageContent() {
         >
         {workspaceScreenState === 'empty_mod_scope' ? (
           <WorkspaceEmptyState
-            title="No Custom Mod Projects Yet"
-            description="The Workspace is ready for mod translations, but there are no custom mod projects to open yet. Create one in the Projects page, then come back here to translate its strings."
+            title="Chưa có dự án mod tùy chỉnh"
+            description="Không gian dịch đã sẵn sàng dịch mod, nhưng chưa có dự án mod tùy chỉnh nào để mở. Hãy tạo một dự án ở trang Dự án, rồi quay lại đây để dịch các chuỗi của nó."
             icon={<BookOpen className="h-10 w-10 text-muted-foreground" />}
             actions={[
               {
-                label: 'Go to Projects',
+                label: 'Đến trang Dự án',
                 href: '/projects',
                 icon: <CheckSquare className="h-4 w-4" />,
               },
@@ -6300,26 +6300,26 @@ function WorkspacePageContent() {
 
         {(workspaceScreenState === 'loading' || workspaceScreenState === 'scope_unresolved') && !hasLoadedList ? (
           <WorkspaceProgressOverlay
-            title="Preparing Workspace"
-            description="Resolving the selected scope and loading the current translation rows for this project file."
+            title="Đang chuẩn bị Không gian dịch"
+            description="Đang xác định phạm vi đã chọn và tải các dòng dịch hiện tại của tệp dự án này."
           />
         ) : null}
 
         {workspaceScreenState === 'syncing' ? (
           <WorkspaceProgressOverlay
-            title="Syncing Workspace"
-            description="Pulling source strings into the selected workspace scope and refreshing the visible list once the sync completes."
+            title="Đang đồng bộ Không gian dịch"
+            description="Đang đưa chuỗi bản tiếng Anh vào phạm vi đã chọn; danh sách sẽ làm mới khi đồng bộ xong."
           />
         ) : null}
 
         {workspaceScreenState === 'error' ? (
           <WorkspaceEmptyState
-            title="Workspace Failed to Load"
-            description={activeErrorMessage || 'The workspace could not be loaded for the selected scope.'}
+            title="Không tải được Không gian dịch"
+            description={activeErrorMessage || 'Không tải được Không gian dịch cho phạm vi đã chọn.'}
             icon={<AlertCircle className="h-10 w-10 text-rose-700" />}
             actions={[
               {
-                label: 'Retry Workspace',
+                label: 'Tải lại Không gian dịch',
                 onClick: handleRetryWorkspaceSync,
                 icon: <RefreshCcw className="h-4 w-4" />,
                 tone: 'secondary',
@@ -6332,21 +6332,21 @@ function WorkspacePageContent() {
           <WorkspaceEmptyState
             title={
               isVanillaWithNoSelectedPacks
-                ? 'No Packs Selected'
+                ? 'Chưa chọn pack nào'
                 : workspaceScreenState === 'empty_filtered'
-                ? 'No Rows Match Current Filters'
+                ? 'Không có dòng nào khớp bộ lọc hiện tại'
                 : workspaceScreenState === 'empty_unsynced'
-                  ? 'Dictionary Source Rows Needed'
-                  : 'No Dictionary Source Rows Found'
+                  ? 'Cần dòng bản tiếng Anh từ Từ điển'
+                  : 'Không tìm thấy dòng bản tiếng Anh nào trong Từ điển'
             }
             description={
               isVanillaWithNoSelectedPacks
-                ? 'The Workspace is set to query Dictionary source rows, but every pack scope is currently disabled. Select all packs or choose a focused subset to continue.'
+                ? 'Không gian dịch đang lấy dòng bản tiếng Anh từ Từ điển, nhưng hiện không có pack nào được chọn. Hãy chọn tất cả pack hoặc chọn một vài pack để tiếp tục.'
                 : workspaceScreenState === 'empty_filtered'
-                ? 'Rows exist in this workspace scope, but the current pack, status, or search filters hide them. Clear the filters to reveal the source-backed rows.'
+                ? 'Phạm vi Không gian dịch này có dòng, nhưng bộ lọc pack, trạng thái hoặc tìm kiếm hiện tại đang ẩn chúng. Xóa bộ lọc để hiện lại các dòng.'
                 : workspaceScreenState === 'empty_unsynced'
-                  ? 'No English Dictionary source rows are visible for this vanilla scope. Upload the Desktop Extractor CSV, then return here to translate targets.'
-                  : 'This workspace scope has no English Dictionary source rows yet. Import source rows before creating Vietnamese target translations.'
+                  ? 'Phạm vi game gốc này chưa có dòng bản tiếng Anh nào từ Từ điển. Hãy tải lên CSV của Desktop Extractor, rồi quay lại đây để dịch.'
+                  : 'Phạm vi Không gian dịch này chưa có dòng bản tiếng Anh nào từ Từ điển. Hãy nhập các dòng bản tiếng Anh trước khi tạo bản dịch tiếng Việt.'
             }
             detailCard={
               workspaceScopeDebug ? (
@@ -6356,24 +6356,24 @@ function WorkspacePageContent() {
                   ) : null}
                   <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
                     <div>
-                      <span className="text-muted-foreground">Project:</span> {workspaceScopeDebug.projectName}
+                      <span className="text-muted-foreground">Dự án:</span> {workspaceScopeDebug.projectName}
                     </div>
                     <div>
-                      <span className="text-muted-foreground">File:</span> {workspaceScopeDebug.fileTitle}
+                      <span className="text-muted-foreground">Tệp:</span> {workspaceScopeDebug.fileTitle}
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Scope rows:</span> {workspaceScopeDebug.projectedRows}
+                      <span className="text-muted-foreground">Dòng trong phạm vi:</span> {workspaceScopeDebug.projectedRows}
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Visible rows:</span> {workspaceScopeDebug.filteredRows}
+                      <span className="text-muted-foreground">Dòng đang hiện:</span> {workspaceScopeDebug.filteredRows}
                     </div>
                     {workspaceKind === 'vanilla' ? (
                       <div>
-                        <span className="text-muted-foreground">Source rows:</span> {workspaceScopeDebug.sourceRows}
+                        <span className="text-muted-foreground">Dòng bản tiếng Anh:</span> {workspaceScopeDebug.sourceRows}
                       </div>
                     ) : null}
                     <div>
-                      <span className="text-muted-foreground">Scope key:</span> {workspaceScopeDebug.resolvedScope?.sourceScopeKey ?? 'Unknown'}
+                      <span className="text-muted-foreground">Khóa phạm vi:</span> {workspaceScopeDebug.resolvedScope?.sourceScopeKey ?? 'Không rõ'}
                     </div>
                   </div>
                 </div>
@@ -6383,7 +6383,7 @@ function WorkspacePageContent() {
               workspaceScreenState === 'empty_filtered' || isVanillaWithNoSelectedPacks
                 ? [
                     {
-                      label: isVanillaWithNoSelectedPacks ? 'Select All Packs' : 'Clear Filters',
+                      label: isVanillaWithNoSelectedPacks ? 'Chọn tất cả pack' : 'Xóa bộ lọc',
                       onClick: () => {
                         setAllWorkspaceSelected(false);
                         setSelectedIds([]);
@@ -6396,7 +6396,7 @@ function WorkspacePageContent() {
                       icon: <X className="h-4 w-4" />,
                     },
                     {
-                      label: workspaceKind === 'vanilla' ? 'Go to Dictionary' : 'Go to Projects',
+                      label: workspaceKind === 'vanilla' ? 'Đến Từ điển' : 'Đến trang Dự án',
                       href: workspaceKind === 'vanilla' ? '/dictionary' : '/projects',
                       icon: <CheckSquare className="h-4 w-4" />,
                       tone: 'secondary',
@@ -6405,12 +6405,12 @@ function WorkspacePageContent() {
                 : workspaceKind === 'vanilla'
                   ? [
                       {
-                        label: 'Upload Dictionary CSV',
+                        label: 'Tải lên CSV Từ điển',
                         href: '/upload',
                         icon: <Download className="h-4 w-4" />,
                       },
                       {
-                        label: 'Go to Dictionary',
+                        label: 'Đến Từ điển',
                         href: '/dictionary',
                         icon: <CheckSquare className="h-4 w-4" />,
                         tone: 'secondary',
@@ -6418,12 +6418,12 @@ function WorkspacePageContent() {
                     ]
                 : [
                     {
-                      label: 'Go to Upload',
+                      label: 'Đến trang Tải lên',
                       href: '/upload',
                       icon: <RefreshCcw className="h-4 w-4" />,
                     },
                     {
-                      label: 'Go to Projects',
+                      label: 'Đến trang Dự án',
                       href: '/projects',
                       icon: <CheckSquare className="h-4 w-4" />,
                       tone: 'secondary',
@@ -6446,19 +6446,19 @@ function WorkspacePageContent() {
                       onChange={toggleSelectAllVisible}
                       className="h-3.5 w-3.5 rounded border-border bg-card text-blue-700 focus:ring-blue-400"
                     />
-                    Select page
+                    Chọn trang
                   </label>
                   {workspaceRefreshing ? (
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-700">
                       <Loader2 className="h-3 w-3 animate-spin" />
-                      Refreshing
+                      Đang làm mới
                     </div>
                   ) : null}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
                     <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.16em] text-muted-foreground">
-                      Status
+                      Trạng thái
                     </span>
                     <select
                       value={statusFilter}
@@ -6478,7 +6478,7 @@ function WorkspacePageContent() {
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.16em] text-muted-foreground">
-                      Source
+                      Nguồn
                     </span>
                     <select
                       value={sourceFilter}
@@ -6506,7 +6506,7 @@ function WorkspacePageContent() {
                       setSelectedIds([]);
                       setSearchQuery(event.target.value);
                     }}
-                    placeholder="Search key, source text, Vietnamese text, or AI options across selected packs..."
+                    placeholder="Tìm theo key, bản tiếng Anh, bản tiếng Việt hoặc phương án AI trong các pack đã chọn…"
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-blue-500/50 focus:outline-none"
                   />
                 </div>
@@ -6514,13 +6514,13 @@ function WorkspacePageContent() {
                   <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-[11px] font-semibold text-amber-950 shadow-sm">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-black">
-                        Approved audit: {approvedAudit ? `${approvedAudit.auditedCount} checked` : 'not scanned'}
+                        Kiểm tra dòng đã duyệt: {approvedAudit ? `${approvedAudit.auditedCount} đã kiểm tra` : 'chưa quét'}
                       </span>
                       <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-black text-emerald-800">
-                        {approvedAudit ? `${approvedAudit.severeCount} severe` : '0 severe'}
+                        {approvedAudit ? `${approvedAudit.severeCount} nghiêm trọng` : '0 nghiêm trọng'}
                       </span>
                       <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-black">
-                        {approvedAudit ? `${approvedAudit.warningCount} warnings` : 'warnings unknown'}
+                        {approvedAudit ? `${approvedAudit.warningCount} cảnh báo` : 'chưa rõ số cảnh báo'}
                       </span>
                       <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-black text-blue-800">
                         {approvedWarningProgressText}
@@ -6531,7 +6531,7 @@ function WorkspacePageContent() {
                         className="ml-auto inline-flex items-center rounded-md border border-amber-300 bg-white px-2 py-0.5 font-black uppercase tracking-[0.1em] text-amber-900 transition hover:bg-amber-100"
                         aria-expanded={approvedQualityActionsOpen}
                       >
-                        Quality actions
+                        Thao tác chất lượng
                       </button>
                     </div>
                     {approvedAuditError ? (
@@ -6549,7 +6549,7 @@ function WorkspacePageContent() {
                             className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {approvedAuditLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
-                            Scan
+                            Quét
                           </button>
                           <button
                             type="button"
@@ -6558,7 +6558,7 @@ function WorkspacePageContent() {
                             className="inline-flex items-center gap-1 rounded-md border border-amber-600 bg-amber-600 px-2.5 py-1 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {approvedAuditEvaluating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-                            Evaluate warnings
+                            Chấm điểm dòng có cảnh báo
                           </button>
                         </div>
                         {approvedAudit ? (
@@ -6571,7 +6571,7 @@ function WorkspacePageContent() {
                           </div>
                         ) : (
                           <div className="mt-2 text-amber-900/80">
-                            Scan approved rows to find deterministic warnings before re-evaluating them.
+                            Quét các dòng đã duyệt để tìm cảnh báo theo quy tắc trước khi chấm điểm lại.
                           </div>
                         )}
                         <ApprovedConsistencyPanel
@@ -6583,27 +6583,27 @@ function WorkspacePageContent() {
                 ) : null}
                 {canSelectAcrossWorkspace ? (
                   <div className="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-950 shadow-sm">
-                    All {selectableVisibleItemIds.length} rows on this page are selected.
+                    Đã chọn tất cả {selectableVisibleItemIds.length} dòng trên trang này.
                     <button
                       type="button"
                       onClick={selectAllAcrossWorkspace}
                       className="ml-2 inline-flex items-center rounded-md border border-blue-600 bg-blue-600 px-2.5 py-1 font-bold text-white transition hover:bg-blue-700"
                     >
-                      Select all {totalItems} rows in current filters
+                      Chọn tất cả {totalItems} dòng khớp bộ lọc hiện tại
                     </button>
                   </div>
                 ) : null}
                 {!countsExact && allVisibleSelected ? (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900">
-                    All {selectableVisibleItemIds.length} rows on this page are selected.{' '}
+                    Đã chọn tất cả {selectableVisibleItemIds.length} dòng trên trang này.{' '}
                     {countsPending
-                      ? 'Counting the full filtered total...'
-                      : 'Exact total is unavailable; list selection is limited to visible rows for now.'}
+                      ? 'Đang đếm tổng số dòng khớp bộ lọc…'
+                      : 'Chưa có tổng chính xác; tạm thời chỉ chọn được các dòng đang hiện.'}
                   </div>
                 ) : null}
                 {allWorkspaceSelected ? (
                   <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
-                    All {totalItems} rows in the current filtered workspace are selected.
+                    Đã chọn tất cả {totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch.
                   </div>
                 ) : null}
               </div>
@@ -6619,12 +6619,12 @@ function WorkspacePageContent() {
               {initialListLoading ? (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Loading strings...
+                  Đang tải chuỗi…
                 </div>
               ) : visibleItems.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-muted-foreground">
                   <FileText className="h-8 w-8 text-muted-foreground" />
-                  No strings match the current file/status filter.
+                  Không có chuỗi nào khớp bộ lọc tệp/trạng thái hiện tại.
                 </div>
               ) : (
                 <Virtuoso
@@ -6665,7 +6665,7 @@ function WorkspacePageContent() {
                           transition={{ duration: 0.22, ease: 'easeOut' }}
                           className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground whitespace-nowrap"
                         >
-                          {allWorkspaceSelected ? `All ${selectedCount} matching rows selected` : `${selectedCount} selected`}
+                          {allWorkspaceSelected ? `Đã chọn tất cả ${selectedCount} dòng khớp bộ lọc` : `Đã chọn ${selectedCount}`}
                         </motion.div>
                         <motion.div
                           className="flex flex-wrap items-center justify-end gap-2"
@@ -6678,10 +6678,10 @@ function WorkspacePageContent() {
 	                            type="button"
 	                            onClick={clearSelection}
 	                            className={cn(compactActionButtonBase, actionButtonVariants.outline, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-	                            title="Clear current selection"
+	                            title="Bỏ chọn hiện tại"
 	                          >
                             <X className="h-4 w-4" />
-                            Clear Selection
+                            Bỏ chọn
                           </button>
                           <motion.button
                             layout
@@ -6689,10 +6689,10 @@ function WorkspacePageContent() {
 	                            onClick={() => void handleBulkApproveBest()}
 	                            disabled={allWorkspaceSelected || bulkApprovingBest || selectedApprovableIds.length === 0}
 	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-	                            title="Approve the best evaluated/recommended option for selected rows. Unsafe or stale options are skipped server-side."
+	                            title="Duyệt phương án tốt nhất đã chấm điểm/đề xuất cho các dòng đã chọn. Máy chủ sẽ bỏ qua phương án không an toàn hoặc có điểm cũ."
 	                          >
                             {bulkApprovingBest ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                            <span>{bulkApprovingBest ? 'Approving...' : 'Approve Best'}</span>
+                            <span>{bulkApprovingBest ? 'Đang duyệt…' : 'Duyệt phương án tốt nhất'}</span>
                           </motion.button>
                           <motion.button
                             layout
@@ -6700,10 +6700,10 @@ function WorkspacePageContent() {
 	                            onClick={() => void handleBulkApprove()}
 	                            disabled={allWorkspaceSelected || bulkApproving || selectedApprovableIds.length === 0}
 	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-	                            title="Auto Approve"
+	                            title="Tự động duyệt"
 	                          >
                             {bulkApproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                            <span>{bulkApproving ? 'Approving...' : 'Auto Approve'}</span>
+                            <span>{bulkApproving ? 'Đang duyệt…' : 'Tự động duyệt'}</span>
                           </motion.button>
                           {selectedUnapprovableIds.length > 0 ? (
                             <motion.button
@@ -6712,10 +6712,10 @@ function WorkspacePageContent() {
 	                              onClick={() => void handleBulkUnapprove()}
 	                              disabled={allWorkspaceSelected || bulkUnapproving}
 	                              className={cn(compactActionButtonBase, actionButtonVariants.warning, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-	                              title="Unapprove selected strings"
+	                              title="Bỏ duyệt các chuỗi đã chọn"
 	                            >
                               {bulkUnapproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />}
-                              <span>{bulkUnapproving ? 'Reverting...' : 'Unapprove'}</span>
+                              <span>{bulkUnapproving ? 'Đang hoàn lại…' : 'Bỏ duyệt'}</span>
                             </motion.button>
                           ) : null}
                           <motion.button
@@ -6724,10 +6724,10 @@ function WorkspacePageContent() {
 		                            onClick={() => void handleRunAiEvaluation()}
 		                            disabled={bulkEvaluating || (!allWorkspaceSelected && selectedEvaluableIds.length === 0)}
 		                            className={cn(compactActionButtonBase, actionButtonVariants.secondary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-		                            title="Run AI Evaluation"
+		                            title="Chạy chấm điểm AI"
 		                          >
                             {bulkEvaluating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                            <span>{bulkEvaluating ? 'Queueing...' : 'Run AI Evaluation'}</span>
+                            <span>{bulkEvaluating ? 'Đang xếp hàng…' : 'Chạy chấm điểm AI'}</span>
                           </motion.button>
                           <motion.button
                             layout
@@ -6735,10 +6735,10 @@ function WorkspacePageContent() {
 		                            onClick={() => void handleRunAiEvaluationAndApprove()}
 		                            disabled={bulkEvaluateApproving || (!allWorkspaceSelected && selectedReevaluationApprovalIds.length === 0)}
 		                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-		                            title="Re-evaluate selected rows and approve the best safe option, including rows that are already approved"
+		                            title="Chấm điểm lại các dòng đã chọn và duyệt phương án an toàn tốt nhất, kể cả các dòng đã duyệt"
 		                          >
                             {bulkEvaluateApproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                            <span>{bulkEvaluateApproving ? 'Queueing...' : 'Eval + Approve'}</span>
+                            <span>{bulkEvaluateApproving ? 'Đang xếp hàng…' : 'Chấm điểm + duyệt'}</span>
                           </motion.button>
                           <motion.button
                             layout
@@ -6746,10 +6746,10 @@ function WorkspacePageContent() {
 		                            onClick={() => void handleBatchAiTranslate()}
 		                            disabled={bulkBatchTranslating || (!allWorkspaceSelected && selectedBatchTranslatableIds.length === 0)}
 		                            className={cn(compactActionButtonBase, actionButtonVariants.ai, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-		                            title="Batch AI Translate"
+		                            title="Dịch AI hàng loạt"
 		                          >
                             {bulkBatchTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                            <span>{bulkBatchTranslating ? 'Queueing...' : 'Batch AI Translate'}</span>
+                            <span>{bulkBatchTranslating ? 'Đang xếp hàng…' : 'Dịch AI hàng loạt'}</span>
                           </motion.button>
                           <motion.button
                             layout
@@ -6757,10 +6757,10 @@ function WorkspacePageContent() {
 	                            onClick={() => void handleBulkDelete()}
 	                            disabled={bulkDeleting}
 	                            className={cn(compactActionButtonBase, actionButtonVariants.destructive, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
-	                            title="Delete selected strings"
+	                            title="Xóa các chuỗi đã chọn"
 	                          >
                             {bulkDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                            <span>Delete</span>
+                            <span>Xóa</span>
                           </motion.button>
                         </motion.div>
                       </div>
@@ -6773,25 +6773,25 @@ function WorkspacePageContent() {
             <div className="order-4 shrink-0 border-t border-border bg-card px-3 py-2 text-sm text-muted-foreground">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs text-muted-foreground">
-                  Showing <span className="font-semibold text-foreground">{visibleStart}</span> to{' '}
+                  Hiển thị <span className="font-semibold text-foreground">{visibleStart}</span> đến{' '}
                   <span className="font-semibold text-foreground">{visibleEnd}</span>{' '}
                   {countsExact ? (
                     <>
-                      of <span className="font-semibold text-foreground">{totalItems}</span> results
+                      trên tổng <span className="font-semibold text-foreground">{totalItems}</span> kết quả
                     </>
                   ) : countsPending ? (
                     <>
-                      counting total<span className="ml-1 text-blue-600">...</span>
+                      đang đếm tổng<span className="ml-1 text-blue-600">...</span>
                     </>
                   ) : (
                     <span
                       title={
                         countsUnavailable
-                          ? 'Exact total count is temporarily unavailable; the current page is still usable.'
-                          : 'Exact total count is not available for this page yet; the current page is still usable.'
+                          ? 'Tạm thời chưa có tổng số chính xác; trang hiện tại vẫn dùng được.'
+                          : 'Trang này chưa có tổng số chính xác; trang hiện tại vẫn dùng được.'
                       }
                     >
-                      total unavailable
+                      chưa có tổng
                     </span>
                   )}
                 </div>
@@ -6801,8 +6801,8 @@ function WorkspacePageContent() {
                     onClick={() => goToWorkspacePage(1)}
                     disabled={workspacePage <= 1 || workspaceRefreshing}
                     className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Go to first page"
-                    title="First page"
+                    aria-label="Đến trang đầu"
+                    title="Trang đầu"
                   >
                     <ChevronsLeft className="h-4 w-4" />
                   </button>
@@ -6811,8 +6811,8 @@ function WorkspacePageContent() {
                     onClick={() => goToWorkspacePage(workspacePage - 1)}
                     disabled={workspacePage <= 1 || workspaceRefreshing}
                     className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Go to previous page"
-                    title="Previous page"
+                    aria-label="Đến trang trước"
+                    title="Trang trước"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -6837,8 +6837,8 @@ function WorkspacePageContent() {
                     onClick={() => goToWorkspacePage(workspacePage + 1)}
                     disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
                     className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Go to next page"
-                    title="Next page"
+                    aria-label="Đến trang tiếp"
+                    title="Trang tiếp"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -6847,15 +6847,15 @@ function WorkspacePageContent() {
                     onClick={() => goToWorkspacePage(workspaceTotalPages)}
                     disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
                     className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Go to last page"
-                    title="Last page"
+                    aria-label="Đến trang cuối"
+                    title="Trang cuối"
                   >
                     <ChevronsRight className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <label className="flex items-center gap-2 font-semibold text-muted-foreground">
-                    Go to
+                    Đến trang
                     <input
                       type="number"
                       min={1}
@@ -6871,9 +6871,9 @@ function WorkspacePageContent() {
                       className="h-9 w-16 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
                     />
                   </label>
-                  <span className="text-muted-foreground">of {workspaceTotalPages}</span>
+                  <span className="text-muted-foreground">/ {workspaceTotalPages}</span>
                   <label className="flex items-center gap-2 font-semibold text-muted-foreground">
-                    Rows
+                    Số dòng
                     <input
                       type="number"
                       min={WORKSPACE_MIN_PAGE_SIZE}
@@ -6896,9 +6896,9 @@ function WorkspacePageContent() {
 
           <section className="hidden">
             <div className="border-b border-border px-5 py-4">
-              <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Context</div>
+              <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Ngữ cảnh</div>
               <div className="mt-1 text-sm font-semibold text-foreground">
-                {detail ? `${detail.projectName || 'Workspace'} / ${detail.fileTitle || detail.fileSlug || 'File'}` : 'Select a string'}
+                {detail ? `${detail.projectName || 'Không gian dịch'} / ${detail.fileTitle || detail.fileSlug || 'Tệp'}` : 'Chọn một chuỗi'}
               </div>
             </div>
 
@@ -6927,7 +6927,7 @@ function WorkspacePageContent() {
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10">
                       <AlertCircle className="h-6 w-6 text-rose-700" />
                     </div>
-                    <h3 className="mt-4 text-lg font-bold text-foreground">Couldn&apos;t load this string</h3>
+                    <h3 className="mt-4 text-lg font-bold text-foreground">Không tải được chuỗi này</h3>
                     <p className="mt-2 text-sm leading-relaxed text-rose-700/90">{detailErrorMessage}</p>
                     <button
                       type="button"
@@ -6935,7 +6935,7 @@ function WorkspacePageContent() {
                       className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-400/30 bg-card/90 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-rose-300/50 hover:bg-card"
                     >
                       <RefreshCcw className="h-4 w-4" />
-                      Retry
+                      Thử lại
                     </button>
                   </div>
                 </div>
@@ -6945,16 +6945,16 @@ function WorkspacePageContent() {
                     <ArrowLeft className="h-10 w-10 text-muted-foreground" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-xl font-bold text-foreground">No String Selected</h3>
+                    <h3 className="text-xl font-bold text-foreground">Chưa chọn chuỗi</h3>
                     <p className="max-w-sm leading-relaxed">
-                      Select a string from the list to start translating.
+                      Chọn một chuỗi trong danh sách để bắt đầu dịch.
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-5">
                   <div className="rounded-2xl border border-border bg-card p-4">
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">English Source</div>
+                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bản tiếng Anh</div>
                     <div className="mt-3 whitespace-pre-wrap text-xl font-semibold leading-relaxed text-foreground">
                       {detail.sourceText}
                     </div>
@@ -6965,7 +6965,7 @@ function WorkspacePageContent() {
                           type="button"
                           onClick={() => void handleCopyInstanceId(detail.instanceId)}
                           className="opacity-0 transition-opacity group-hover/detail-instance:opacity-100 text-muted-foreground hover:text-foreground"
-                          aria-label={`Copy instance id ${detail.instanceId}`}
+                          aria-label={`Sao chép Instance ID ${detail.instanceId}`}
                         >
                           <Clipboard className="h-3.5 w-3.5" />
                         </button>
@@ -6979,19 +6979,19 @@ function WorkspacePageContent() {
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                       <Sparkles className="h-4 w-4 text-blue-700" />
-                      Vector Context
+                      Ngữ cảnh vector
                     </div>
                     <div className="mt-4 space-y-3">
                       {semanticContextLoading ? (
                         <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-5 text-sm text-blue-700">
                           <div className="inline-flex items-center gap-2">
                             <Loader2 className="h-4 w-4 animate-spin" />
-                            Loading AI Analysis...
+                            Đang tải phân tích AI…
                           </div>
                         </div>
                       ) : vectorContext.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                          No high-confidence semantic matches were found for this source text.
+                          Không tìm thấy kết quả ngữ nghĩa có độ tin cậy cao cho bản tiếng Anh này.
                         </div>
                       ) : (
                         vectorContext.map((context, index) => (
@@ -7001,14 +7001,14 @@ function WorkspacePageContent() {
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                Similarity {(1 - context.distance).toFixed(2)}
+                                Độ tương đồng {(1 - context.distance).toFixed(2)}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteSemanticMemory(context.memoryId)}
                                 disabled={deletingMemoryId === context.memoryId}
                                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-                                title="Delete vector memory"
+                                title="Xóa bộ nhớ vector"
                               >
                                 {deletingMemoryId === context.memoryId ? (
                                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -7037,12 +7037,12 @@ function WorkspacePageContent() {
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                       <BookOpen className="h-4 w-4 text-emerald-700" />
-                      Matched Glossary
+                      Thuật ngữ khớp
                     </div>
                     <div className="mt-4 space-y-3">
                       {activeGlossaryMatches.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                          No glossary terms matched this string.
+                          Không có thuật ngữ nào khớp với chuỗi này.
                         </div>
                       ) : (
                         activeGlossaryMatches.map((entry) => (
@@ -7058,7 +7058,7 @@ function WorkspacePageContent() {
                                   ? 'border-blue-500/30 bg-blue-500/10 text-blue-700'
                                   : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
                               )}>
-                                {entry.isLocked === false ? 'Reference' : 'Locked'}
+                                {entry.isLocked === false ? 'Tham khảo' : 'Khóa'}
                               </span>
                             </div>
                             <div className="mt-2 text-sm text-emerald-700">{entry.vietnameseTerm}</div>
@@ -7077,7 +7077,7 @@ function WorkspacePageContent() {
                     <div className="rounded-2xl border border-border bg-card/90 p-4">
                       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
                         <Languages className="h-4 w-4 text-amber-800" />
-                        Detected Pronoun Token Rewrites
+                        Token đại từ được viết lại
                       </div>
                       <div className="mt-4 space-y-3">
                         {pronounPreview.changes.slice(0, 5).map((change, index) => (
@@ -7104,7 +7104,7 @@ function WorkspacePageContent() {
             <div className="border-b border-border px-5 py-4">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Editor</div>
+                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Trình soạn thảo</div>
                   {detail ? (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <span
@@ -7118,25 +7118,25 @@ function WorkspacePageContent() {
                       {detailQueueItem?.state === 'queued' ? (
                         <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-800">
                           <Clock3 className="h-3.5 w-3.5" />
-                          {detailQueueLabel ?? 'Queued'}
+                          {detailQueueLabel ?? 'Đang chờ'}
                         </span>
                       ) : detailQueueItem?.state === 'generating' ? (
                         <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          {detailQueueLabel ?? 'Generating'}
+                          {detailQueueLabel ?? 'Đang tạo gợi ý'}
                         </span>
                       ) : detailQueueItem?.state === 'failed' ? (
                         <span
                           className="inline-flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700"
-                          title={detailQueueItem.errorMessage ?? 'AI generation failed'}
+                          title={detailQueueItem.errorMessage ?? 'AI tạo gợi ý thất bại'}
                         >
                           <AlertCircle className="h-3.5 w-3.5" />
-                          Failed
+                          Thất bại
                         </span>
                       ) : null}
                     </div>
                   ) : (
-                    <div className="mt-1 text-sm font-semibold text-foreground">No string selected</div>
+                    <div className="mt-1 text-sm font-semibold text-foreground">Chưa chọn chuỗi</div>
                   )}
                 </div>
 
@@ -7148,25 +7148,25 @@ function WorkspacePageContent() {
                       transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
                     >
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      AI Processing
+                      AI đang xử lý
                     </motion.span>
                   ) : null}
                   {saveState === 'saving' ? (
                     <span className="inline-flex items-center gap-2 text-blue-700">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Saving...
+                      Đang lưu…
                     </span>
                   ) : null}
                   {saveState === 'saved' ? (
                     <span className="inline-flex items-center gap-2 text-emerald-700">
                       <CheckCircle2 className="h-4 w-4" />
-                      Saved
+                      Đã lưu
                     </span>
                   ) : null}
                   {saveState === 'error' ? (
                     <span className="inline-flex items-center gap-2 text-rose-700">
                       <AlertCircle className="h-4 w-4" />
-                      Save failed
+                      Lưu thất bại
                     </span>
                   ) : null}
                   <div className="flex flex-wrap items-center justify-end gap-2">
@@ -7175,37 +7175,37 @@ function WorkspacePageContent() {
 	                    onClick={() => void handleEvaluateActiveOptions()}
 	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
 	                    className={cn(actionButtonBase, actionButtonVariants.secondary)}
-	                    title="Evaluate all Vietnamese options for this row"
+	                    title="Chấm điểm tất cả phương án tiếng Việt của dòng này"
 	                  >
                     {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                    {evaluatingSuggestionId === -1 ? 'Queueing...' : evaluateOptionsLabel}
+                    {evaluatingSuggestionId === -1 ? 'Đang xếp hàng…' : evaluateOptionsLabel}
                   </button>
                   <button
 	                    type="button"
 	                    onClick={() => void handleEvaluateActiveOptions({ evaluationMode: 'deep', rowTimeoutMs: 600_000 })}
 	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
 	                    className={cn(actionButtonBase, actionButtonVariants.secondary)}
-	                    title="Manual evaluate-only pass with thinking enabled and longer timeout for difficult rows"
+	                    title="Chấm điểm thủ công (chỉ chấm, không duyệt) có bật suy luận và thời gian chờ dài hơn cho các dòng khó"
 	                  >
                     {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}
-                    Deep Evaluate
+                    Chấm điểm sâu
                   </button>
                   <button
 	                    type="button"
 	                    onClick={() => void handleEvaluateActiveOptions({ autoApprove: true, forceApprove: true })}
 	                    disabled={!detail || evaluatingSuggestionId !== null || detailMutationLocked || (!detail.translationId && !draftText.trim())}
 	                    className={cn(actionButtonBase, actionButtonVariants.primary)}
-	                    title="Re-evaluate options and approve the best safe result, replacing the current approval if needed"
+	                    title="Chấm điểm lại các phương án và duyệt kết quả an toàn tốt nhất, thay bản đã duyệt hiện tại nếu cần"
 	                  >
                     {evaluatingSuggestionId === -1 || detailEvaluationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                    {evaluatingSuggestionId === -1 ? 'Queueing...' : 'Eval + Approve'}
+                    {evaluatingSuggestionId === -1 ? 'Đang xếp hàng…' : 'Chấm điểm + duyệt'}
                   </button>
                   <button
 	                    type="button"
 	                    onClick={() => void handleRunSingleAiEvaluation()}
 	                    disabled={!detail || singleEvaluating || detailMutationLocked}
 	                    className={cn(actionButtonBase, actionButtonVariants.ai)}
-	                    title="Generate an AI suggestion for this string"
+	                    title="Tạo gợi ý AI cho chuỗi này"
 	                  >
                     {singleEvaluating || detailGenerationBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                     {generateAiLabel}
@@ -7231,7 +7231,7 @@ function WorkspacePageContent() {
                         actionButtonBase,
                         editingOptionIsApproved ? actionButtonVariants.warning : actionButtonVariants.primary
                       )}
-                      title={editingOptionIsApproved ? 'Unapprove this selected option' : 'Approve the option currently loaded in the editor'}
+                      title={editingOptionIsApproved ? 'Bỏ duyệt phương án đang chọn' : 'Duyệt phương án đang mở trong trình soạn thảo'}
                     >
                       {approvingSuggestionId === editingSuggestionId || (editingOptionIsApproved && unapproving) ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -7240,7 +7240,7 @@ function WorkspacePageContent() {
                       ) : (
                         <CheckCircle2 className="h-4 w-4" />
                       )}
-                      {editingOptionIsApproved ? 'Unapprove Selected' : 'Approve Selected'}
+                      {editingOptionIsApproved ? 'Bỏ duyệt phương án đang chọn' : 'Duyệt phương án đang chọn'}
                     </button>
                   ) : null}
                   </div>
@@ -7250,10 +7250,10 @@ function WorkspacePageContent() {
 	                    onClick={() => void handleDelete()}
 	                    disabled={!detail || deleting || detailMutationLocked}
 	                    className={cn(actionButtonBase, actionButtonVariants.destructive)}
-	                    title="Delete this string"
+	                    title="Xóa chuỗi này"
 	                  >
                     {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                    Delete
+                    Xóa
                   </button>
                   {detail && normalizeDisplayStatus(detail.displayStatus) === 'approved' ? (
                     <button
@@ -7261,10 +7261,10 @@ function WorkspacePageContent() {
 	                      onClick={() => void handleUnapprove()}
 	                      disabled={!detail || unapproving || detailMutationLocked}
 	                      className={cn(actionButtonBase, actionButtonVariants.warning)}
-	                      title="Unapprove this string"
+	                      title="Bỏ duyệt chuỗi này"
 	                    >
                       {unapproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />}
-                      Unapprove
+                      Bỏ duyệt
                     </button>
                   ) : null}
                   </div>
@@ -7283,9 +7283,9 @@ function WorkspacePageContent() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <h3 className="text-2xl font-black tracking-tight text-foreground">Ready to Translate</h3>
+                      <h3 className="text-2xl font-black tracking-tight text-foreground">Sẵn sàng dịch</h3>
                       <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
-                        Select a string from the panel on the left to begin AI-assisted localization.
+                        Chọn một chuỗi ở khung bên trái để bắt đầu dịch với sự hỗ trợ của AI.
                       </p>
                     </div>
                   </div>
@@ -7294,7 +7294,7 @@ function WorkspacePageContent() {
                 <div className="space-y-4">
                   {detailErrorMessage ? (
                     <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800">
-                      Couldn&apos;t refresh the latest detail snapshot. Showing the last loaded content instead.
+                      Không làm mới được chi tiết mới nhất. Đang hiện nội dung tải gần nhất.
                       <span className="ml-2 text-amber-800/90">{detailErrorMessage}</span>
                     </div>
                   ) : null}
@@ -7302,7 +7302,7 @@ function WorkspacePageContent() {
                   <div className="sticky top-0 z-20 rounded-xl border border-border bg-card/95 p-4 shadow-lg shadow-black/10 backdrop-blur-xl">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Source Text</div>
+                        <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bản tiếng Anh</div>
                         <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono text-xs text-muted-foreground">
                           {detail.instanceId}
                         </span>
@@ -7314,8 +7314,8 @@ function WorkspacePageContent() {
                         type="button"
                         onClick={() => void handleCopySourceText(detail.sourceText ?? '')}
                         className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:border-blue-400/50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label="Copy source text"
-                        title="Copy Source Text"
+                        aria-label="Sao chép bản tiếng Anh"
+                        title="Sao chép bản tiếng Anh"
                       >
                         <Copy className="h-4 w-4" />
                       </button>
@@ -7327,9 +7327,9 @@ function WorkspacePageContent() {
                           <div className="flex items-start gap-2">
                             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                             <div>
-                              <div className="font-bold">Source changed since last review</div>
+                              <div className="font-bold">Bản tiếng Anh đã đổi từ lần soát trước</div>
                               <div className="mt-1 text-amber-900/90">
-                                Compare the old English source against the current upload before approving or exporting.
+                                So sánh bản tiếng Anh cũ với bản vừa tải lên trước khi duyệt hoặc xuất.
                               </div>
                             </div>
                           </div>
@@ -7338,7 +7338,7 @@ function WorkspacePageContent() {
                         <div className="grid gap-3 xl:grid-cols-2">
                           <div className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4">
                             <div className="mb-2 text-[0.68rem] font-black uppercase tracking-[0.22em] text-rose-700">
-                              Previous source
+                              Bản tiếng Anh trước
                             </div>
                             <div className="whitespace-pre-wrap text-base font-semibold leading-7 text-slate-900">
                               {renderDiffText(sourceDiff.previous, activeGlossaryMatches, insertIntoDraft)}
@@ -7346,7 +7346,7 @@ function WorkspacePageContent() {
                           </div>
                           <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-4">
                             <div className="mb-2 text-[0.68rem] font-black uppercase tracking-[0.22em] text-emerald-700">
-                              Current source
+                              Bản tiếng Anh hiện tại
                             </div>
                             <div className="whitespace-pre-wrap text-base font-semibold leading-7 text-slate-950">
                               {renderDiffText(sourceDiff.current, activeGlossaryMatches, insertIntoDraft)}
@@ -7364,9 +7364,9 @@ function WorkspacePageContent() {
 
                     {sourceMissing ? (
                       <div className="mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700">
-                        <div className="font-bold text-rose-800">Source missing from latest upload</div>
+                        <div className="font-bold text-rose-800">Bản tiếng Anh không có trong lần tải lên mới nhất</div>
                         <div className="mt-1">
-                          This row is retained for history and review, but it is excluded from default export until the source appears again.
+                          Dòng này được giữ lại để tra lịch sử và soát, nhưng bị loại khỏi bản xuất mặc định cho đến khi bản tiếng Anh xuất hiện lại.
                         </div>
                       </div>
                     ) : null}
@@ -7374,7 +7374,7 @@ function WorkspacePageContent() {
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Official Translation</div>
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bản dịch chính thức</div>
                       <motion.span
                         layout
                         className={cn(
@@ -7390,33 +7390,33 @@ function WorkspacePageContent() {
                       {detail.status === 'approved' && (detail.vietnameseText ?? '').trim().length > 0 ? (
                         <div className="whitespace-pre-wrap">{detail.vietnameseText}</div>
                       ) : (
-                        <div className="text-muted-foreground">No approved translation yet.</div>
+                        <div className="text-muted-foreground">Chưa có bản dịch đã duyệt.</div>
                       )}
                     </div>
-                    {renderReviewAuditPanel(approvedReviewAudit, 'Approved Text Audit')}
+                    {renderReviewAuditPanel(approvedReviewAudit, 'Kiểm tra bản đã duyệt')}
 
                     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
                         <Clock3 className="h-3.5 w-3.5" />
-                        Last edited by {detail.lastEditedBy}
+                        Sửa lần cuối bởi {detail.lastEditedBy}
                       </span>
                       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
-                        Updated {formatUpdatedAt(detail.updatedAt)}
+                        Cập nhật {formatUpdatedAt(detail.updatedAt)}
                       </span>
                       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
-                        Save suggestions first, then approve the best one below
+                        Lưu gợi ý trước, rồi duyệt phương án tốt nhất bên dưới
                       </span>
                     </div>
                   </div>
 
                   <div className="rounded-2xl border border-border bg-card/90 p-3">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Drafting Area</div>
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Khung soạn thảo</div>
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         {saveState === 'saving' ? (
                           <span className="inline-flex items-center gap-2 text-xs text-blue-700">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Saving suggestion...
+                            Đang lưu gợi ý…
                           </span>
                         ) : null}
                         <button
@@ -7424,8 +7424,8 @@ function WorkspacePageContent() {
                           onClick={handleDraftUndo}
                           disabled={detailMutationLocked || draftUndoStack.length === 0}
                           className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                          title="Undo draft edit (Ctrl+Z)"
-                          aria-label="Undo draft edit"
+                          title="Hoàn tác thay đổi bản nháp (Ctrl+Z)"
+                          aria-label="Hoàn tác thay đổi bản nháp"
                         >
                           <Undo2 className="h-4 w-4" />
                         </button>
@@ -7434,8 +7434,8 @@ function WorkspacePageContent() {
                           onClick={handleDraftRedo}
                           disabled={detailMutationLocked || draftRedoStack.length === 0}
                           className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                          title="Redo draft edit (Ctrl+Y or Ctrl+Shift+Z)"
-                          aria-label="Redo draft edit"
+                          title="Làm lại thay đổi bản nháp (Ctrl+Y hoặc Ctrl+Shift+Z)"
+                          aria-label="Làm lại thay đổi bản nháp"
                         >
                           <Redo2 className="h-4 w-4" />
                         </button>
@@ -7444,10 +7444,10 @@ function WorkspacePageContent() {
                           onClick={handleResetDraftToInitial}
                           disabled={!canResetDraftToInitial}
                           className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                          title="Restore the draft to the text first loaded for this row or edited option"
+                          title="Đưa bản nháp về nội dung tải lần đầu của dòng này hoặc của phương án đang sửa"
                         >
                           <RefreshCcw className="h-4 w-4" />
-                          Reset
+                          Đặt lại
                         </button>
                         <button
                           type="button"
@@ -7458,7 +7458,7 @@ function WorkspacePageContent() {
                           disabled={savingSuggestion || detailMutationLocked || draftText.trim().length === 0}
                           className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                          Clear
+                          Xóa
                         </button>
                         <button
                           type="button"
@@ -7467,7 +7467,7 @@ function WorkspacePageContent() {
                           className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/90 px-3 text-xs font-bold text-white shadow-sm shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {savingSuggestion ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                          {savingSuggestion ? 'Saving' : 'Save'}
+                          {savingSuggestion ? 'Đang lưu' : 'Lưu'}
                         </button>
                       </div>
                     </div>
@@ -7495,11 +7495,11 @@ function WorkspacePageContent() {
                         onSelect={(event) => rememberDraftSelection(event.currentTarget)}
                         spellCheck={false}
                         disabled={savingSuggestion || detailMutationLocked}
-                        placeholder="Draft a new translation suggestion here..."
+                        placeholder="Soạn gợi ý bản dịch mới tại đây…"
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
                     </div>
-                    {renderReviewAuditPanel(draftReviewAudit, 'Draft Audit', detail
+                    {renderReviewAuditPanel(draftReviewAudit, 'Kiểm tra bản nháp', detail
                       ? {
                           sourceText: detail.sourceText ?? detail.englishText ?? '',
                           targetText: draftText,
@@ -7511,11 +7511,11 @@ function WorkspacePageContent() {
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Reference Panel</div>
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Khung tham khảo</div>
                       {semanticContextLoading ? (
                         <span className="inline-flex items-center gap-2 text-xs text-blue-700">
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Loading AI Analysis...
+                          Đang tải phân tích AI…
                         </span>
                       ) : null}
                     </div>
@@ -7531,7 +7531,7 @@ function WorkspacePageContent() {
                             : 'border-border bg-card text-muted-foreground hover:border-border hover:text-foreground'
                         )}
                       >
-                        Glossary / Context
+                        Thuật ngữ / Ngữ cảnh
                       </button>
                       <button
                         type="button"
@@ -7543,7 +7543,7 @@ function WorkspacePageContent() {
                             : 'border-border bg-card text-muted-foreground hover:border-border hover:text-foreground'
                         )}
                       >
-                        Translation Memory
+                        Bộ nhớ dịch
                       </button>
                     </div>
 
@@ -7557,17 +7557,17 @@ function WorkspacePageContent() {
 
                         <div className="mt-4 grid gap-4 xl:grid-cols-2">
                           <div className="space-y-3">
-                            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Glossary Terms</div>
+                            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Thuật ngữ</div>
                             {semanticContextLoading ? (
                               <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-4 text-sm text-blue-700">
                                 <div className="inline-flex items-center gap-2">
                                   <Loader2 className="h-4 w-4 animate-spin" />
-                                  Loading AI Analysis...
+                                  Đang tải phân tích AI…
                                 </div>
                               </div>
                             ) : (glossarySuggestions ?? []).length === 0 ? (
                               <div className="rounded-xl border border-dashed border-border px-4 py-4 text-sm text-muted-foreground">
-                                No glossary matches were detected for this English source.
+                                Không phát hiện thuật ngữ nào khớp với bản tiếng Anh này.
                               </div>
                             ) : (
                               (glossarySuggestions ?? []).map((entry) => (
@@ -7577,7 +7577,7 @@ function WorkspacePageContent() {
                                     <div className="flex shrink-0 items-center gap-2">
                                       {entry.isLocked ? (
                                         <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                                          Locked
+                                          Khóa
                                         </span>
                                       ) : null}
                                       <button
@@ -7585,11 +7585,11 @@ function WorkspacePageContent() {
                                         onClick={() => insertIntoDraft(entry.vietnameseTerm ?? '')}
                                         disabled={detailMutationLocked}
                                         className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-40"
-                                        aria-label={`Insert glossary term ${entry.englishTerm ?? ''}`}
-                                        title={`Insert ${entry.vietnameseTerm ?? ''} into Drafting Area`}
+                                        aria-label={`Chèn thuật ngữ ${entry.englishTerm ?? ''}`}
+                                        title={`Chèn ${entry.vietnameseTerm ?? ''} vào khung soạn thảo`}
                                       >
                                         <Plus className="h-3.5 w-3.5" />
-                                        Insert
+                                        Chèn
                                       </button>
                                     </div>
                                   </div>
@@ -7603,17 +7603,17 @@ function WorkspacePageContent() {
                           </div>
 
                           <div className="space-y-3">
-                            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Vector Context</div>
+                            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Ngữ cảnh vector</div>
                             {semanticContextLoading ? (
                               <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-4 text-sm text-blue-700">
                                 <div className="inline-flex items-center gap-2">
                                   <Loader2 className="h-4 w-4 animate-spin" />
-                                  Loading AI Analysis...
+                                  Đang tải phân tích AI…
                                 </div>
                               </div>
                             ) : vectorContext.length === 0 ? (
                               <div className="rounded-xl border border-dashed border-border px-4 py-4 text-sm text-muted-foreground">
-                                No high-confidence semantic matches were found for this string.
+                                Không tìm thấy kết quả ngữ nghĩa có độ tin cậy cao cho chuỗi này.
                               </div>
                             ) : (
                               vectorContext.slice(0, 4).map((context, index) => (
@@ -7623,14 +7623,14 @@ function WorkspacePageContent() {
                                 >
                                   <div className="flex items-start justify-between gap-3">
                                     <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                      Similarity {(1 - (context.distance ?? 1)).toFixed(2)}
+                                      Độ tương đồng {(1 - (context.distance ?? 1)).toFixed(2)}
                                     </div>
                                     <button
                                       type="button"
                                       onClick={() => void handleDeleteSemanticMemory(context.memoryId)}
                                       disabled={deletingMemoryId === context.memoryId}
                                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-                                      title="Delete vector memory"
+                                      title="Xóa bộ nhớ vector"
                                     >
                                       {deletingMemoryId === context.memoryId ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -7664,12 +7664,12 @@ function WorkspacePageContent() {
                             <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-4 text-sm text-blue-700">
                               <div className="inline-flex items-center gap-2">
                                 <Loader2 className="h-4 w-4 animate-spin" />
-                                Loading AI Analysis...
+                                Đang tải phân tích AI…
                               </div>
                             </div>
                           ) : translationMemory.length === 0 ? (
                             <div className="rounded-xl border border-dashed border-border px-4 py-4 text-sm text-muted-foreground">
-                              No approved semantic matches were found for this string.
+                              Không tìm thấy kết quả ngữ nghĩa đã duyệt nào cho chuỗi này.
                             </div>
                         ) : (
                           translationMemory.map((match, index) => (
@@ -7679,7 +7679,7 @@ function WorkspacePageContent() {
                             >
                               <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                  {formatPackLabel(match.dlcTag)} | Similarity {(1 - (match.distance ?? 1)).toFixed(2)}
+                                  {formatPackLabel(match.dlcTag)} | Độ tương đồng {(1 - (match.distance ?? 1)).toFixed(2)}
                                 </div>
                                 <div className="flex items-center gap-2">
                                   {/* Exact source text only: the % pill ignores case and spacing, which is too loose to approve on. */}
@@ -7689,7 +7689,7 @@ function WorkspacePageContent() {
                                       onClick={() =>
                                         void handleApproveExactMemoryMatch(
                                           match.vietnameseText ?? '',
-                                          `${formatPackLabel(match.dlcTag)} reference`,
+                                          `bản tham khảo ${formatPackLabel(match.dlcTag)}`,
                                           `${match.translationId}-${index}`
                                         )
                                       }
@@ -7700,14 +7700,14 @@ function WorkspacePageContent() {
                                         suggestionsLoadedFor !== selectedId
                                       }
                                       className={cn(compactActionButtonBase, actionButtonVariants.primary)}
-                                      title="Same English source: add this translation as a suggestion and approve it"
+                                      title="Cùng bản tiếng Anh: thêm bản dịch này làm gợi ý và duyệt luôn"
                                     >
                                       {approvingExactMatchKey === `${match.translationId}-${index}` ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
                                       ) : (
                                         <CheckCircle2 className="h-4 w-4" />
                                       )}
-                                      Approve exact match
+                                      Duyệt kết quả khớp chính xác
                                     </button>
                                   ) : null}
                                   <button
@@ -7715,7 +7715,7 @@ function WorkspacePageContent() {
 	                                    onClick={() =>
 	                                      void handleApplyTranslationMemory(
 	                                        match.vietnameseText ?? '',
-	                                        `${formatPackLabel(match.dlcTag)} reference`
+	                                        `bản tham khảo ${formatPackLabel(match.dlcTag)}`
 	                                      )
 	                                    }
 	                                    disabled={detailMutationLocked}
@@ -7726,14 +7726,14 @@ function WorkspacePageContent() {
 	                                        : actionButtonVariants.primary
 	                                    )}
 	                                  >
-	                                    Apply as Suggestion
+	                                    Dùng làm gợi ý
 	                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => void handleDeleteSemanticMemory(match.memoryId)}
                                     disabled={deletingMemoryId === match.memoryId}
                                     className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-                                    title="Delete vector memory"
+                                    title="Xóa bộ nhớ vector"
                                   >
                                     {deletingMemoryId === match.memoryId ? (
                                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -7756,7 +7756,7 @@ function WorkspacePageContent() {
                         {!semanticContextLoading && communityReference.length > 0 ? (
                           <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
                             <div className="text-xs font-bold uppercase tracking-wide text-amber-700">
-                              Community reference — not reviewed
+                              Bản dịch cộng đồng — chưa soát
                             </div>
                             {communityReference.map((match) => (
                               <div key={`community-reference-${match.id}`} className="mt-3 rounded-xl border border-border bg-card p-4">
@@ -7768,7 +7768,7 @@ function WorkspacePageContent() {
                                     disabled={detailMutationLocked}
                                     className={cn(compactActionButtonBase, actionButtonVariants.outline)}
                                   >
-                                    Apply as Suggestion
+                                    Dùng làm gợi ý
                                   </button>
                                 </div>
                                 <FuzzyMatchSource source={currentSourceText} candidate={match.englishText} className="mt-3 text-sm font-medium text-foreground" />
@@ -7785,10 +7785,10 @@ function WorkspacePageContent() {
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-	                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Vietnamese Options</div>
+	                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Phương án tiếng Việt</div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted-foreground">
-                          Ctrl+1–9 apply option · Ctrl+Shift+S copy source · Alt+↑/↓ next unapproved row
+                          Ctrl+1–9 áp dụng phương án · Ctrl+Shift+S sao chép bản tiếng Anh · Alt+↑/↓ dòng chưa duyệt kế tiếp
                         </span>
                         {(suggestions ?? []).some((suggestion) => getSuggestionScorePercent(suggestion) !== null) ? (
                           <button
@@ -7796,20 +7796,20 @@ function WorkspacePageContent() {
                             onClick={() => void handleClearEvaluationScores()}
                             disabled={clearingEvaluationKey !== null || evaluatingSuggestionId !== null || detailMutationLocked}
                             className={cn(compactActionButtonBase, actionButtonVariants.outline)}
-                            title="Clear stored AI scores for this row"
+                            title="Xóa điểm AI đã lưu của dòng này"
                           >
                             {clearingEvaluationKey === 'all' ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <RefreshCcw className="h-3.5 w-3.5" />
                             )}
-                            Reset Scores
+                            Đặt lại điểm
                           </button>
                         ) : null}
                         {suggestionsLoading ? (
                           <span className="inline-flex items-center gap-2 text-xs text-blue-700">
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Loading suggestions...
+                            Đang tải gợi ý…
                           </span>
                         ) : null}
                       </div>
@@ -7824,33 +7824,33 @@ function WorkspacePageContent() {
                     <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
                       {[
                         {
-                          label: 'Glossary',
-                          value: `${activeGlossaryMatches.length} locked`,
-                          description: 'Hard prompt constraints',
+                          label: 'Thuật ngữ',
+                          value: `${activeGlossaryMatches.length} khóa`,
+                          description: 'Ràng buộc cứng trong prompt',
                           className: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700',
                         },
                         {
-                          label: 'Approved memory',
-                          value: `${translationMemory.length} matches`,
-                          description: 'Trusted Vietnamese reuse',
+                          label: 'Bộ nhớ đã duyệt',
+                          value: `${translationMemory.length} kết quả khớp`,
+                          description: 'Dùng lại bản tiếng Việt tin cậy',
                           className: 'border-fuchsia-500/25 bg-fuchsia-500/10 text-fuchsia-700',
                         },
                         {
-                          label: 'Dictionary vectors',
-                          value: semanticContextLoading ? 'Loading' : `${vectorContext.length} matches`,
-                          description: 'Semantic source references',
+                          label: 'Vector Từ điển',
+                          value: semanticContextLoading ? 'Đang tải' : `${vectorContext.length} kết quả khớp`,
+                          description: 'Tham khảo bản tiếng Anh theo ngữ nghĩa',
                           className: 'border-blue-500/25 bg-blue-500/10 text-blue-700',
                         },
                         {
-                          label: 'Exact references',
-                          value: 'Context pack',
-                          description: 'Same-instance reference tone',
+                          label: 'Tham khảo chính xác',
+                          value: 'Gói ngữ cảnh',
+                          description: 'Giọng điệu tham khảo cùng instance',
                           className: 'border-cyan-500/25 bg-cyan-500/10 text-cyan-800',
                         },
                         {
-                          label: 'Options',
-                          value: `${displaySuggestions.length} candidates`,
-                          description: 'Evaluate before approval',
+                          label: 'Phương án',
+                          value: `${displaySuggestions.length} phương án`,
+                          description: 'Chấm điểm trước khi duyệt',
                           className: 'border-amber-500/25 bg-amber-500/10 text-amber-800',
                         },
                       ].map((item) => (
@@ -7863,8 +7863,8 @@ function WorkspacePageContent() {
                     </div>
 
                     <div className="mt-3 rounded-lg border border-border bg-card/90 px-3 py-2 text-xs leading-5 text-muted-foreground">
-                      Recommended and auto-approve trust only current evaluation scores. Stale Score means the option should be re-evaluated before approving or using it for auto-approve decisions.
-                      Dictionary and cross-locale references are reference-only; approved memory or evaluated candidate evidence is required before auto-approve can be trusted.
+                      Đề xuất và tự động duyệt chỉ tin điểm chấm hiện hành. Điểm cũ nghĩa là phương án cần được chấm lại trước khi duyệt hoặc dùng để quyết định tự động duyệt.
+                      Tham khảo từ Từ điển và từ ngôn ngữ khác chỉ để tham khảo; cần có bộ nhớ đã duyệt hoặc bằng chứng từ phương án đã chấm điểm thì tự động duyệt mới đáng tin.
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-black uppercase tracking-wide">
@@ -7874,7 +7874,7 @@ function WorkspacePageContent() {
                           ? 'border-rose-400/35 bg-rose-500/12 text-rose-700'
                           : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700'
                       )}>
-                        Format Issues {reviewIssueSummary.formatIssues}
+                        Lỗi định dạng {reviewIssueSummary.formatIssues}
                       </span>
                       <span className={cn(
                         'rounded-full border px-2.5 py-1',
@@ -7882,20 +7882,20 @@ function WorkspacePageContent() {
                           ? 'border-amber-400/35 bg-amber-500/12 text-amber-800'
                           : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700'
                       )}>
-                        Glossary Issues {reviewIssueSummary.glossaryIssues}
+                        Lỗi thuật ngữ {reviewIssueSummary.glossaryIssues}
                       </span>
                       <span className="rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-blue-700">
-                        RAG Warnings {reviewIssueSummary.ragWarnings}
+                        Cảnh báo RAG {reviewIssueSummary.ragWarnings}
                       </span>
                       <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-700">
-                        Safe Recommended {reviewIssueSummary.safeRecommended}
+                        Đề xuất an toàn {reviewIssueSummary.safeRecommended}
                       </span>
                     </div>
 
                     <div className="mt-4 space-y-3">
 	                      {displaySuggestions.length === 0 ? (
 	                        <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-	                          No Vietnamese options yet. Save a draft, run AI, or apply Translation Memory to start building options.
+	                          Chưa có phương án tiếng Việt. Hãy lưu bản nháp, chạy AI hoặc dùng bộ nhớ dịch để bắt đầu tạo phương án.
 	                        </div>
 	                      ) : (
 	                        <>
@@ -7969,7 +7969,7 @@ function WorkspacePageContent() {
                                       className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-700"
                                       title={getSuggestionScoreTitle(suggestion)}
                                     >
-                                      Not scored
+                                      Chưa chấm điểm
                                     </span>
                                   ) : scorePercent !== null ? (
 	                                    <span
@@ -7979,16 +7979,16 @@ function WorkspacePageContent() {
 	                                      )}
 	                                      title={getSuggestionScoreTitle(suggestion)}
 	                                    >
-	                                      AI Score {Math.round(scorePercent)}/100
+	                                      Điểm AI {Math.round(scorePercent)}/100
 	                                    </span>
 	                                  ) : null}
                                   {suggestion.isScoreStale ? (
                                     <span
                                       className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/12 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-800"
-                                      title="This score was produced by an older evaluator prompt/model/version. Run Evaluate again before trusting it."
+                                      title="Điểm này do prompt/mô hình/phiên bản chấm điểm cũ tạo ra. Hãy chạy Chấm điểm lại trước khi tin dùng."
                                     >
                                       <RefreshCcw className="h-3 w-3" />
-                                      Stale Score
+                                      Điểm cũ
                                     </span>
                                   ) : null}
                                   {suggestion.ragTrustLevel ? (
@@ -8001,7 +8001,7 @@ function WorkspacePageContent() {
                                             ? 'border-blue-400/35 bg-blue-500/12 text-blue-700'
                                             : 'border-border bg-card text-muted-foreground'
                                       )}
-                                      title={suggestion.ragEvidenceSummary ?? 'RAG evidence trust for this evaluation.'}
+                                      title={suggestion.ragEvidenceSummary ?? 'Độ tin cậy của bằng chứng RAG cho lần chấm điểm này.'}
                                     >
                                       <BookOpen className="h-3 w-3" />
                                       RAG {suggestion.ragTrustLevel}
@@ -8010,9 +8010,9 @@ function WorkspacePageContent() {
                                   {suggestion.rerankUsed ? (
                                     <span
                                       className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-purple-500/12 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-purple-700"
-                                      title="Local LLM rerank was used to prioritize selected RAG evidence."
+                                      title="Đã dùng LLM cục bộ để rerank, ưu tiên các bằng chứng RAG được chọn."
                                     >
-                                      Reranked
+                                      Đã rerank
                                     </span>
                                   ) : null}
                                   {riskFlags.map((flag) => (
@@ -8035,45 +8035,45 @@ function WorkspacePageContent() {
                                         getSuggestionReviewStateBadgeClass(reviewStateLabel)
                                       )}
                                       title={
-                                        reviewStateLabel === 'Fix candidate first'
-                                          ? 'Deep Evaluate will not fix deterministic candidate problems such as source-copy, English-dominant text, or protected syntax mismatch.'
-                                          : reviewStateLabel === 'Deep Evaluate available'
-                                            ? 'This row has review/operational uncertainty; run Deep Evaluate for a slower thinking-enabled score.'
+                                        reviewStateLabel === 'Sửa phương án trước'
+                                          ? 'Chấm điểm sâu không sửa được lỗi cố định của phương án như chép nguyên bản tiếng Anh, phần lớn là tiếng Anh hoặc sai cú pháp được bảo vệ.'
+                                          : reviewStateLabel === 'Có thể chấm điểm sâu'
+                                            ? 'Dòng này còn điểm chưa chắc chắn về soát hoặc vận hành; hãy chạy Chấm điểm sâu để có điểm chậm hơn, có bật suy luận.'
                                             : undefined
                                       }
                                     >
-                                      {reviewStateLabel === 'Deep Evaluate available' ? <BookOpen className="h-3 w-3" /> : null}
+                                      {reviewStateLabel === 'Có thể chấm điểm sâu' ? <BookOpen className="h-3 w-3" /> : null}
                                       {reviewStateLabel}
                                     </span>
                                   ) : null}
                                   {suggestion.version ? (
                                     <span className="rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                                      Version {suggestion.version}
+                                      Phiên bản {suggestion.version}
                                     </span>
                                   ) : null}
 	                                  {isRecommendedSuggestion ? (
 	                                    <span className="rounded-full border border-amber-300/45 bg-amber-400/15 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-amber-800 shadow-sm shadow-amber-950/30">
-	                                      Recommended
+	                                      Đề xuất
 	                                    </span>
 	                                  ) : null}
 	                                  {isApprovedSuggestion ? (
 	                                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
-	                                      Approved
+	                                      Đã duyệt
                                     </span>
                                   ) : null}
 	                                  {isProcessingOption ? (
 	                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/35 bg-blue-500/12 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-blue-700">
 	                                      <Loader2 className="h-3 w-3 animate-spin" />
-	                                      AI Processing
+	                                      AI đang xử lý
 	                                    </span>
 	                                  ) : null}
 	                                  {isFailedOption ? (
 	                                    <span
 	                                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/12 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-rose-700"
-	                                      title={suggestion.errorMessage ?? 'AI suggestion failed.'}
+	                                      title={suggestion.errorMessage ?? 'Tạo gợi ý AI thất bại.'}
 	                                    >
 	                                      <AlertCircle className="h-3 w-3" />
-	                                      Failed
+	                                      Thất bại
 	                                    </span>
 	                                  ) : null}
                                   <span className="text-xs text-muted-foreground">
@@ -8088,7 +8088,7 @@ function WorkspacePageContent() {
 	                                    className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
 	                                  >
 	                                    <Edit2 className="h-4 w-4" />
-	                                    {editingSuggestionId === suggestion.id ? 'Editing' : 'Edit'}
+	                                    {editingSuggestionId === suggestion.id ? 'Đang sửa' : 'Sửa'}
 	                                  </button>
                                   <button
 		                                    type="button"
@@ -8101,7 +8101,7 @@ function WorkspacePageContent() {
                                     ) : (
                                       <Sparkles className="h-4 w-4" />
                                     )}
-                                    {evaluatingSuggestionId === suggestion.id ? 'Evaluating...' : 'Evaluate'}
+                                    {evaluatingSuggestionId === suggestion.id ? 'Đang chấm điểm…' : 'Chấm điểm'}
                                   </button>
                                   {offerDeepEvaluate ? (
                                     <button
@@ -8109,10 +8109,10 @@ function WorkspacePageContent() {
 		                                    onClick={() => void handleEvaluateActiveOptions({ evaluationMode: 'deep', rowTimeoutMs: 600_000 })}
 		                                    disabled={optionMutationLocked || detailEvaluationBusy || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
 		                                    className={cn(compactActionButtonBase, actionButtonVariants.secondary)}
-                                      title="Queue a thinking-enabled evaluate-only pass for this row. It cannot approve automatically."
+                                      title="Xếp hàng một lượt chấm điểm có bật suy luận (chỉ chấm) cho dòng này. Lượt này không thể tự động duyệt."
 		                                  >
                                       <BookOpen className="h-4 w-4" />
-                                      Deep
+                                      Chấm sâu
                                     </button>
                                   ) : null}
                                   {scorePercent !== null ? (
@@ -8121,14 +8121,14 @@ function WorkspacePageContent() {
                                       onClick={() => void handleClearEvaluationScores(suggestion)}
                                       disabled={optionMutationLocked || evaluatingSuggestionId !== null || clearingEvaluationKey !== null}
                                       className={cn(compactActionButtonBase, actionButtonVariants.outline)}
-                                      title="Clear this stored AI score"
+                                      title="Xóa điểm AI đã lưu này"
                                     >
                                       {clearingEvaluationKey === workspaceOptionKey ? (
                                         <Loader2 className="h-4 w-4 animate-spin" />
                                       ) : (
                                         <RefreshCcw className="h-4 w-4" />
                                       )}
-                                      {clearingEvaluationKey === workspaceOptionKey ? 'Clearing...' : 'Clear Score'}
+                                      {clearingEvaluationKey === workspaceOptionKey ? 'Đang xóa…' : 'Xóa điểm'}
                                     </button>
                                   ) : null}
                                   <button
@@ -8148,7 +8148,7 @@ function WorkspacePageContent() {
 	                                    }
                                       title={
                                         approvalBlocked
-                                          ? suggestion.autoApproveBlockedReason ?? 'Resolve blocking evaluation risks before approval.'
+                                          ? suggestion.autoApproveBlockedReason ?? 'Hãy xử lý các rủi ro chặn khi chấm điểm trước khi duyệt.'
                                           : undefined
                                       }
 	                                    className={cn(
@@ -8165,37 +8165,37 @@ function WorkspacePageContent() {
 	                                      <CheckCircle2 className="h-4 w-4" />
 	                                    )}
 	                                    {isApprovedSuggestion
-	                                      ? 'Unapprove'
+	                                      ? 'Bỏ duyệt'
 	                                      : isRecommendedSuggestion
-	                                        ? 'Approve Recommended'
-	                                        : 'Approve'}
+	                                        ? 'Duyệt phương án đề xuất'
+	                                        : 'Duyệt'}
 	                                  </button>
 	                                  <button
 	                                    type="button"
 	                                    onClick={() => void handleDeleteSuggestion(suggestion.id)}
 	                                    disabled={isHistoryOption || optionMutationLocked || clearingEvaluationKey !== null || approvingSuggestionId !== null || deletingSuggestionId !== null}
 	                                    className={cn(compactActionButtonBase, actionButtonVariants.destructive)}
-                                      title={isHistoryOption ? 'History-backed options are kept for audit and cannot be deleted here.' : 'Delete this option'}
+                                      title={isHistoryOption ? 'Phương án lấy từ lịch sử được giữ để đối chiếu, không xóa ở đây được.' : 'Xóa phương án này'}
 	                                  >
                                     {deletingSuggestionId === suggestion.id ? (
                                       <Loader2 className="h-4 w-4 animate-spin" />
                                     ) : (
                                       <Trash2 className="h-4 w-4" />
                                     )}
-                                    Delete
+                                    Xóa
                                   </button>
                                 </div>
                               </div>
                               {scoreCardBlockers.length > 0 ? (
                                 <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold leading-5 text-amber-900">
-                                  <span className="font-black">Blocked / review reason:</span>{' '}
+                                  <span className="font-black">Lý do chặn / cần soát:</span>{' '}
                                   {scoreCardBlockers.slice(0, 3).join('; ')}
-                                  {scoreCardBlockers.length > 3 ? ` +${scoreCardBlockers.length - 3} more` : ''}
+                                  {scoreCardBlockers.length > 3 ? ` +${scoreCardBlockers.length - 3} lý do khác` : ''}
                                 </div>
                               ) : null}
 	                              <div className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-foreground">
 	                                {isProcessingOption
-	                                  ? 'AI suggestion is queued or generating. You can continue editing other rows while this finishes.'
+	                                  ? 'Gợi ý AI đang chờ hoặc đang được tạo. Bạn có thể tiếp tục sửa các dòng khác trong lúc chờ.'
 	                                  : renderSourceText(suggestion.suggestedText ?? '', activeGlossaryMatches, insertIntoDraft, {
                                       glossarySide: 'target',
                                       keyPrefix: `vietnamese-option-${workspaceOptionKey}`,
@@ -8203,11 +8203,11 @@ function WorkspacePageContent() {
 	                              </div>
                                 {suggestion.warningOverrideReason ? (
                                   <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-900">
-                                    <span className="font-black">Approved despite warnings:</span>{' '}
+                                    <span className="font-black">Đã duyệt dù có cảnh báo:</span>{' '}
                                     <span className="whitespace-pre-wrap break-words">{suggestion.warningOverrideReason}</span>
                                   </div>
                                 ) : null}
-                                {renderReviewAuditPanel(suggestionReviewAudit, 'Format / Glossary Audit')}
+                                {renderReviewAuditPanel(suggestionReviewAudit, 'Kiểm tra định dạng / thuật ngữ')}
 	                              {scorePercent !== null || isSuggestionNotScored(suggestion) ? renderWhyThisScore(suggestion, splitWarnings) : null}
                                 {suggestion.ragEvidenceSummary ||
                                 contextCompletenessLabel ||
@@ -8216,29 +8216,29 @@ function WorkspacePageContent() {
                                   <div className="mt-3 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-xs leading-relaxed text-blue-700">
                                     {suggestion.ragEvidenceSummary ? (
                                       <div>
-                                        <span className="font-bold">RAG evidence:</span> {suggestion.ragEvidenceSummary}
+                                        <span className="font-bold">Bằng chứng RAG:</span> {suggestion.ragEvidenceSummary}
                                       </div>
                                     ) : null}
                                     {contextCompletenessLabel ? (
                                       <div className="mt-1">
-                                        <span className="font-bold">Context:</span> {contextCompletenessLabel}
+                                        <span className="font-bold">Ngữ cảnh:</span> {contextCompletenessLabel}
                                       </div>
                                     ) : null}
                                     {splitWarnings.qualityWarnings.length > 0 ? (
                                       <div
                                         className="mt-1 text-amber-800"
-                                        title="Quality warnings affect trust and can block auto-approve. Exact references and candidate history can help scoring, but approved memory is required for trusted auto-approve."
+                                        title="Cảnh báo chất lượng ảnh hưởng tới độ tin cậy và có thể chặn tự động duyệt. Tham khảo chính xác và lịch sử phương án giúp chấm điểm, nhưng cần bộ nhớ đã duyệt thì tự động duyệt mới đáng tin."
                                       >
-                                        <span className="font-bold">Quality warnings:</span>{' '}
+                                        <span className="font-bold">Cảnh báo chất lượng:</span>{' '}
                                         {splitWarnings.qualityWarnings.map(formatEvidenceWarning).join(' ')}
                                       </div>
                                     ) : null}
                                     {splitWarnings.operationalWarnings.length > 0 ? (
                                       <div
                                         className="mt-1 text-slate-600"
-                                        title="Operational warnings explain slow or unavailable optional RAG sources. They are diagnostics and do not block trust by themselves."
+                                        title="Cảnh báo vận hành cho biết nguồn RAG tùy chọn bị chậm hoặc không dùng được. Đây chỉ là thông tin chẩn đoán, tự chúng không làm giảm độ tin cậy."
                                       >
-                                        <span className="font-bold">Operational warnings:</span>{' '}
+                                        <span className="font-bold">Cảnh báo vận hành:</span>{' '}
                                         {splitWarnings.operationalWarnings.map(formatEvidenceWarning).join(' ')}
                                       </div>
                                     ) : null}
@@ -8260,10 +8260,10 @@ function WorkspacePageContent() {
         ) : null}
         </AppErrorBoundary>
         <AppErrorBoundary
-          title="AI task panel failed"
-          description="The AI task manager hit a rendering error, but the Workspace editor remains usable."
+          title="Khung tác vụ AI bị lỗi"
+          description="Trình quản lý tác vụ AI gặp lỗi hiển thị, nhưng trình soạn thảo của Không gian dịch vẫn dùng được."
           resetKey={`${queueSnapshot.processingCount}:${queueSnapshot.queuedCount}:${queueSnapshot.failedCount}:${queueSnapshot.completedCount}:${queueSnapshot.longRunningCount ?? 0}`}
-          retryLabel="Retry AI Tasks"
+          retryLabel="Tải lại Tác vụ AI"
           onRetry={resumeQueuePolling}
         >
           <WorkspaceQueueTracker
@@ -8292,10 +8292,10 @@ function WorkspacePageBoundary() {
 
   return (
     <AppErrorBoundary
-      title="Workspace page failed"
-      description="A page-level Workspace component hit a rendering error. Sidebar navigation and the rest of the app should remain usable."
+      title="Trang Không gian dịch bị lỗi"
+      description="Một thành phần của trang Không gian dịch gặp lỗi hiển thị. Thanh điều hướng bên và phần còn lại của ứng dụng vẫn dùng được."
       resetKey={resetKey}
-      retryLabel="Retry Workspace"
+      retryLabel="Tải lại Không gian dịch"
     >
       <WorkspacePageContent />
     </AppErrorBoundary>
@@ -8309,8 +8309,8 @@ export default function WorkspacePage() {
         <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">
           <div className="mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-3">
             <WorkspaceProgressOverlay
-              title="Preparing Workspace"
-              description="Resolving the workspace scope and loading the initial translation surface."
+              title="Đang chuẩn bị Không gian dịch"
+              description="Đang xác định phạm vi Không gian dịch và tải giao diện dịch ban đầu."
             />
           </div>
         </div>

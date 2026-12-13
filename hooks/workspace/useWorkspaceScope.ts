@@ -174,7 +174,7 @@ export function useWorkspaceScope() {
         const payload = (await response.json()) as WorkspaceOptionsResponse;
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to load workspace options.');
+          throw new Error(payload.error?.message || 'Không tải được các lựa chọn phạm vi.');
         }
 
         if (cancelled) return;
@@ -184,7 +184,7 @@ export function useWorkspaceScope() {
         setFilesByProject(payload.data.filesByProject);
       } catch (error) {
         if (!cancelled) {
-          setOptionsError(error instanceof Error ? error.message : 'Failed to load workspace options.');
+          setOptionsError(error instanceof Error ? error.message : 'Không tải được các lựa chọn phạm vi.');
         }
       } finally {
         if (!cancelled) {

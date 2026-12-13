@@ -20,7 +20,7 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
     return {
       icon: CheckCircle2,
       className: 'text-emerald-700',
-      label: 'Approved',
+      label: 'Đã duyệt',
     };
   }
 
@@ -28,7 +28,7 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
     return {
       icon: PencilLine,
       className: 'text-amber-800',
-      label: 'Draft',
+      label: 'Nháp',
     };
   }
 
@@ -36,7 +36,7 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
     return {
       icon: Sparkles,
       className: 'text-indigo-300',
-      label: 'AI Suggested',
+      label: 'AI gợi ý',
     };
   }
 
@@ -44,7 +44,7 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
     return {
       icon: XCircle,
       className: 'text-rose-700',
-      label: 'Rejected',
+      label: 'Từ chối',
     };
   }
 
@@ -52,14 +52,14 @@ function getStatusMeta(status: WorkspaceLikeStatus): {
     return {
       icon: AlertCircle,
       className: 'text-amber-800',
-      label: 'Needs Review',
+      label: 'Cần soát',
     };
   }
 
   return {
     icon: Clock3,
     className: 'text-muted-foreground',
-    label: 'Pending',
+    label: status === 'not_translated' ? 'Chưa dịch' : 'Chờ xử lý',
   };
 }
 

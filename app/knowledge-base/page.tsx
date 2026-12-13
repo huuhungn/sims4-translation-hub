@@ -351,55 +351,55 @@ const ACTION_META: Record<KnowledgeSyncAction, {
   group: 'primary' | 'secondary' | 'advanced';
 }> = {
   dry_run: {
-    label: 'Dry Run',
-    shortLabel: 'Dry Run',
-    description: 'Parse local wiki dump and tuning XML without writing rows or embeddings.',
+    label: 'Chạy thử',
+    shortLabel: 'Chạy thử',
+    description: 'Đọc bản dump wiki cục bộ và tuning XML mà không ghi dòng hay embedding nào.',
     group: 'secondary',
   },
   upsert_all: {
-    label: 'Upsert Local Sources',
-    shortLabel: 'Upsert',
-    description: 'Merge local wiki dump and tuning XML into the knowledge base without embedding.',
+    label: 'Nạp nguồn cục bộ',
+    shortLabel: 'Nạp',
+    description: 'Gộp bản dump wiki cục bộ và tuning XML vào kho tri thức, không tạo embedding.',
     group: 'advanced',
   },
   embed_changed: {
-    label: 'Embed Pending',
+    label: 'Embed dòng chờ',
     shortLabel: 'Embed',
-    description: 'Generate vectors for active rows that do not have embeddings yet.',
+    description: 'Tạo vector cho các dòng đang dùng chưa có embedding.',
     group: 'secondary',
   },
   upsert_and_embed: {
-    label: 'Full Sync',
-    shortLabel: 'Full Sync',
-    description: 'Baseline from local wiki dump and tuning XML, then embed pending rows.',
+    label: 'Đồng bộ toàn bộ',
+    shortLabel: 'Đồng bộ toàn bộ',
+    description: 'Lấy nền từ bản dump wiki cục bộ và tuning XML, rồi embed các dòng đang chờ.',
     group: 'primary',
   },
   sync_wiki_delta: {
-    label: 'Wiki Delta Only',
-    shortLabel: 'Wiki Delta',
-    description: 'Fetch recent Fandom wiki changes as merge-only rows without embedding.',
+    label: 'Chỉ delta wiki',
+    shortLabel: 'Delta wiki',
+    description: 'Lấy các thay đổi gần đây trên wiki Fandom, chỉ gộp dòng, không tạo embedding.',
     group: 'advanced',
   },
   sync_wiki_full: {
-    label: 'Wiki Full Snapshot',
-    shortLabel: 'Wiki Full',
-    description: 'Advanced full API crawl. May mark old wiki rows missing.',
+    label: 'Ảnh chụp wiki toàn bộ',
+    shortLabel: 'Wiki toàn bộ',
+    description: 'Quét toàn bộ qua API (nâng cao). Có thể đánh dấu dòng wiki cũ là bị thiếu.',
     group: 'advanced',
   },
   sync_wiki_delta_and_embed: {
     label: 'Delta + Embed',
     shortLabel: 'Delta + Embed',
-    description: 'Recommended routine update: fetch recent wiki changes, then embed pending rows.',
+    description: 'Cập nhật định kỳ đề xuất: lấy thay đổi wiki gần đây, rồi embed các dòng đang chờ.',
     group: 'primary',
   },
 };
 
 const PHASE_STEPS: Array<{ phase: KnowledgeSyncPhase; label: string }> = [
-  { phase: 'queued', label: 'Queued' },
-  { phase: 'parsing_wiki', label: 'Parsing' },
-  { phase: 'upserting', label: 'Upserting' },
-  { phase: 'embedding', label: 'Embedding' },
-  { phase: 'completed', label: 'Done' },
+  { phase: 'queued', label: 'Đang chờ' },
+  { phase: 'parsing_wiki', label: 'Đang đọc' },
+  { phase: 'upserting', label: 'Đang nạp' },
+  { phase: 'embedding', label: 'Đang embed' },
+  { phase: 'completed', label: 'Hoàn tất' },
 ];
 
 function formatElapsed(ms: number): string {
@@ -436,7 +436,7 @@ async function fetchKnowledgeStatus(): Promise<KnowledgeSyncStatus> {
   const response = await fetch('/api/etl/knowledge-sync', { cache: 'no-store' });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? 'Failed to load Knowledge sync status.');
+    throw new Error(payload?.error?.message ?? 'Không tải được trạng thái đồng bộ kho tri thức.');
   }
   return payload.data as KnowledgeSyncStatus;
 }
@@ -447,7 +447,7 @@ async function fetchWikiRuns(limit = 8, includeSuperseded = false): Promise<Wiki
   const response = await fetch(`/api/knowledge/wiki-runs?${params.toString()}`, { cache: 'no-store' });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? 'Failed to load Wiki import audit.');
+    throw new Error(payload?.error?.message ?? 'Không tải được kiểm tra nhập wiki.');
   }
   return {
     runs: payload.data.runs as WikiRunSummary[],
@@ -469,7 +469,7 @@ async function pruneArchivedWikiRuns(input: {
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? 'Failed to prune archived wiki runs.');
+    throw new Error(payload?.error?.message ?? 'Không dọn được các lượt chạy wiki đã lưu trữ.');
   }
   return payload.data as WikiRunPruneResult;
 }
@@ -483,7 +483,7 @@ async function fetchWikiRunDetail(runId: string, title?: string): Promise<WikiRu
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? 'Failed to load Wiki import run detail.');
+    throw new Error(payload?.error?.message ?? 'Không tải được chi tiết lượt nhập wiki.');
   }
   return payload.data as WikiRunDetail;
 }
@@ -621,15 +621,15 @@ export default function KnowledgeBasePage() {
           lastEmbeddingLogAt = Date.now();
           lastHeartbeatAt = lastEmbeddingLogAt;
           const etaText = Number(nextProgress.etaSeconds) > 0
-            ? ` ETA ${formatElapsed(Number(nextProgress.etaSeconds) * 1000)}.`
+            ? ` Còn khoảng ${formatElapsed(Number(nextProgress.etaSeconds) * 1000)}.`
             : '';
           addLog(
-            `${label}: embedded ${formatKnowledgeCount(nextProgress.processed)}/${formatKnowledgeCount(nextProgress.total)}, ${formatKnowledgeCount(nextProgress.remaining)} remaining, failed ${formatKnowledgeCount(nextProgress.failed)}, skipped ${formatKnowledgeCount(nextProgress.skippedThisRun)}.${etaText}`,
+            `${label}: đã embed ${formatKnowledgeCount(nextProgress.processed)}/${formatKnowledgeCount(nextProgress.total)}, còn ${formatKnowledgeCount(nextProgress.remaining)}, thất bại ${formatKnowledgeCount(nextProgress.failed)}, bỏ qua ${formatKnowledgeCount(nextProgress.skippedThisRun)}.${etaText}`,
             'progress'
           );
         } else if (stage && Date.now() - lastHeartbeatAt > 30000) {
           lastHeartbeatAt = Date.now();
-          addLog(`${label}: still ${getKnowledgeSyncPhaseLabel(nextProgress.phase)} (${formatElapsed(Date.now() - startedAt)} elapsed)`, 'progress');
+          addLog(`${label}: vẫn ${getKnowledgeSyncPhaseLabel(nextProgress.phase)} (đã chạy ${formatElapsed(Date.now() - startedAt)})`, 'progress');
         }
 
         if (status === 'completed') {
@@ -639,7 +639,7 @@ export default function KnowledgeBasePage() {
           setStats(statusPayload.stats);
           setProgress(buildKnowledgeSyncUiProgress({ jobId, status: 'completed', progress: rawProgress }));
           setAuditRefreshNonce((value) => value + 1);
-          addLog(`${label} completed.`, 'success');
+          addLog(`${label}: hoàn tất.`, 'success');
           return;
         }
 
@@ -650,11 +650,11 @@ export default function KnowledgeBasePage() {
           setStats(statusPayload.stats);
           setProgress(buildKnowledgeSyncUiProgress({ jobId, status: 'failed', progress: rawProgress }));
           setAuditRefreshNonce((value) => value + 1);
-          addLog(`${label} failed. Check AI Tasks Details for the debug bundle.`, 'error');
+          addLog(`${label}: thất bại. Xem chi tiết trong Tác vụ AI để lấy gói gỡ lỗi.`, 'error');
           return;
         }
       } catch {
-        addLog(`Could not poll ${label} status. AI Tasks still has the authoritative state.`, 'warning');
+        addLog(`Không kiểm tra được trạng thái ${label}. Tác vụ AI vẫn giữ trạng thái chính xác.`, 'warning');
       }
     }
   }, [addLog]);
@@ -674,14 +674,14 @@ export default function KnowledgeBasePage() {
         }));
         void pollQueuedJobStatus(
           latestJob.id,
-          latestJob.action ? ACTION_META[latestJob.action].label : 'Knowledge Sync'
+          latestJob.action ? ACTION_META[latestJob.action].label : 'Đồng bộ kho tri thức'
         );
       } else if (!queuedJobIdRef.current) {
         setIsRunning(false);
         setProgress(buildIdleProgress(status.stats));
       }
     } catch {
-      addLog('Failed to load Knowledge sync status.', 'warning');
+      addLog('Không tải được trạng thái đồng bộ kho tri thức.', 'warning');
     }
   }, [addLog, pollQueuedJobStatus]);
 
@@ -704,15 +704,15 @@ export default function KnowledgeBasePage() {
 
     setLogs([]);
     const meta = ACTION_META[action];
-    addLog(`Queueing Knowledge Base ${meta.label}...`, 'info');
+    addLog(`Đang đưa ${meta.label} của kho tri thức vào hàng đợi…`, 'info');
     addLog(meta.description, action === 'sync_wiki_full' ? 'warning' : 'info');
     if (action.startsWith('sync_wiki_')) {
       addLog(
-        `${options.wikiNamespaceScope === 'fanon' ? 'Fanon namespace sync' : 'Main namespace sync'} uses sims.fandom.com/api.php. Delta mode is merge-only.`,
+        `${options.wikiNamespaceScope === 'fanon' ? 'Đồng bộ namespace Fanon' : 'Đồng bộ namespace chính'} dùng sims.fandom.com/api.php. Chế độ delta chỉ gộp dòng.`,
         'info'
       );
     } else {
-      addLog('Default wiki dump: Sims4_XML/ALL XML/sims_pages_current.xml', 'info');
+      addLog('Bản dump wiki mặc định: Sims4_XML/ALL XML/sims_pages_current.xml', 'info');
     }
 
     try {
@@ -728,7 +728,7 @@ export default function KnowledgeBasePage() {
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || payload?.success === false) {
-        throw new Error(payload?.error?.message ?? 'Failed to queue Knowledge sync.');
+        throw new Error(payload?.error?.message ?? 'Không đưa được đồng bộ kho tri thức vào hàng đợi.');
       }
 
       const jobId = String(payload?.data?.jobId ?? '');
@@ -739,17 +739,17 @@ export default function KnowledgeBasePage() {
         status: 'waiting',
         progress: { stage: 'starting', action },
       }));
-      addLog(`${meta.label} queued as job ${jobId || '(unknown)'}. Track details in AI Tasks.`, 'success');
+      addLog(`${meta.label} đã vào hàng đợi với tác vụ ${jobId || '(không rõ)'}. Theo dõi chi tiết trong Tác vụ AI.`, 'success');
       if (jobId) {
         void pollQueuedJobStatus(jobId, meta.label);
       }
     } catch (error) {
-      addLog(error instanceof Error ? error.message : 'Failed to queue Knowledge sync.', 'error');
+      addLog(error instanceof Error ? error.message : 'Không đưa được đồng bộ kho tri thức vào hàng đợi.', 'error');
     }
   };
 
   const stopEmbedding = async () => {
-    addLog('Stop requested for the current Knowledge sync job.', 'warning');
+    addLog('Đã yêu cầu dừng tác vụ đồng bộ kho tri thức hiện tại.', 'warning');
     try {
       if (queuedJobIdRef.current) {
         await fetch(`/api/ops/jobs/${encodeURIComponent(queuedJobIdRef.current)}/cancel`, { method: 'POST' });
@@ -758,7 +758,7 @@ export default function KnowledgeBasePage() {
       setIsRunning(false);
       await refreshKnowledgeStatus();
     } catch {
-      addLog('Failed to dispatch stop command.', 'error');
+      addLog('Không gửi được lệnh dừng.', 'error');
     }
   };
 
@@ -782,10 +782,10 @@ export default function KnowledgeBasePage() {
     <AdminPageShell className="bg-[#F4F7F9]">
       <div className="mb-8 rounded-3xl bg-white p-8 shadow-[0_8px_30px_rgb(0,134,206,0.08)] border border-[#E5F0F6]">
         <div className="flex flex-col gap-2">
-          <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0086CE]">System Module</div>
-          <h1 className="text-4xl font-black tracking-tight text-[#0F445B]">Knowledge Base Sync</h1>
+          <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0086CE]">Mô-đun hệ thống</div>
+          <h1 className="text-4xl font-black tracking-tight text-[#0F445B]">Đồng bộ kho tri thức</h1>
           <p className="max-w-2xl text-base font-medium text-[#4A6B7C]">
-            Sync local tuning, wiki knowledge, and vector embeddings for RAG context.
+            Đồng bộ tuning cục bộ, tri thức wiki và embedding vector cho ngữ cảnh RAG.
           </p>
         </div>
       </div>
@@ -798,8 +798,8 @@ export default function KnowledgeBasePage() {
                 <Database className="h-8 w-8 text-white" />
               </div>
               <div>
-                <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Vector Core</h2>
-                <p className="text-sm font-bold text-[#648496]">RAG Ingestion Engine</p>
+                <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Lõi vector</h2>
+                <p className="text-sm font-bold text-[#648496]">Bộ nạp dữ liệu RAG</p>
               </div>
             </div>
 
@@ -808,7 +808,7 @@ export default function KnowledgeBasePage() {
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2">
                     <Layers className="h-5 w-5 text-[#0086CE]" />
-                    <span className="text-sm font-black text-[#4A6B7C]">Pending Embeddings</span>
+                    <span className="text-sm font-black text-[#4A6B7C]">Embedding đang chờ</span>
                   </div>
                   <span className="text-4xl font-black tracking-tighter text-[#0F445B]">
                     {formatKnowledgeCount(pendingEmbeddings)}
@@ -827,7 +827,7 @@ export default function KnowledgeBasePage() {
                 </div>
 
                 <div className="mt-4 flex justify-between text-sm font-black uppercase tracking-wider">
-                  <span className="text-[#648496]">{formatKnowledgeCount(activeProgress.processed)} Embedded</span>
+                  <span className="text-[#648496]">{formatKnowledgeCount(activeProgress.processed)} đã embed</span>
                   <span className="text-[#7DCC3B] drop-shadow-sm">
                     {activeProgress.isDeterminate ? `${percentage}%` : getKnowledgeSyncPhaseLabel(activeProgress.phase)}
                   </span>
@@ -835,24 +835,24 @@ export default function KnowledgeBasePage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <MetricTile label="Active Rows" value={formatKnowledgeCount(stats.total)} />
-                <MetricTile label="Embedded" value={formatKnowledgeCount(stats.embedded)} />
+                <MetricTile label="Dòng đang dùng" value={formatKnowledgeCount(stats.total)} />
+                <MetricTile label="Đã embed" value={formatKnowledgeCount(stats.embedded)} />
                 <MetricTile label="Tuning" value={formatKnowledgeCount(stats.tuning)} />
                 <MetricTile label="Wiki" value={formatKnowledgeCount(stats.wiki)} />
               </div>
 
               <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
-                <MetricTile icon={<Activity className="h-4 w-4 text-[#0086CE]" />} label="Rows/min" value={activeProgress.rate} />
-                <MetricTile icon={<RefreshCcw className="h-4 w-4 text-[#0086CE]" />} label="ETA" value={Number(activeProgress.etaSeconds) > 0 ? formatElapsed(Number(activeProgress.etaSeconds) * 1000) : '0s'} />
+                <MetricTile icon={<Activity className="h-4 w-4 text-[#0086CE]" />} label="Dòng/phút" value={activeProgress.rate} />
+                <MetricTile icon={<RefreshCcw className="h-4 w-4 text-[#0086CE]" />} label="Thời gian còn lại" value={Number(activeProgress.etaSeconds) > 0 ? formatElapsed(Number(activeProgress.etaSeconds) * 1000) : '0s'} />
               </div>
 
               <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
-                <MetricTile label="Batch" value={activeProgress.currentBatchSize ? String(activeProgress.currentBatchSize) : 'auto'} />
-                <MetricTile label="Timeouts" value={formatKnowledgeCount(activeProgress.timeoutCount)} />
+                <MetricTile label="Lô xử lý" value={activeProgress.currentBatchSize ? String(activeProgress.currentBatchSize) : 'tự động'} />
+                <MetricTile label="Quá thời gian" value={formatKnowledgeCount(activeProgress.timeoutCount)} />
               </div>
 
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Current Phase</div>
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Giai đoạn hiện tại</div>
                 <div className="grid grid-cols-5 gap-2">
                   {PHASE_STEPS.map((step, index) => {
                     const isCurrent = currentPhaseIndex === index;
@@ -885,26 +885,26 @@ export default function KnowledgeBasePage() {
                     <button
                       type="button"
                       onClick={() => void queueKnowledgeSync('embed_changed')}
-                      title="Resume embedding only for active knowledge rows that still lack vectors."
+                      title="Tiếp tục embed chỉ cho các dòng tri thức đang dùng còn thiếu vector."
                       className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-[#F0F9FF] px-4 py-3 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-white"
                     >
                       <Cpu className="h-4 w-4 text-[#0086CE]" />
-                      Resume Embed ({formatKnowledgeCount(stats.unembedded)})
+                      Tiếp tục embed ({formatKnowledgeCount(stats.unembedded)})
                     </button>
                   )}
                   <ActionGroup
-                    title="Recommended"
+                    title="Đề xuất"
                     actions={groupedActions.primary}
                     onAction={queueKnowledgeSync}
                   />
                   <ActionGroup
-                    title="Utilities"
+                    title="Tiện ích"
                     actions={groupedActions.secondary}
                     onAction={queueKnowledgeSync}
                     compact
                   />
                   <ActionGroup
-                    title="Advanced"
+                    title="Nâng cao"
                     actions={groupedActions.advanced}
                     onAction={queueKnowledgeSync}
                     compact
@@ -912,19 +912,19 @@ export default function KnowledgeBasePage() {
                   />
                   <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-3">
                     <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">
-                      Advanced optional source
+                      Nguồn tùy chọn nâng cao
                     </div>
                     <button
                       type="button"
                       onClick={() => void queueKnowledgeSync('sync_wiki_delta_and_embed', { wikiNamespaceScope: 'fanon' })}
-                      title="Fetch Fanon namespace 112 as clearly labeled reference context. It does not replace main wiki canon."
+                      title="Lấy namespace Fanon 112 làm ngữ cảnh tham khảo có gắn nhãn rõ ràng. Không thay thế nội dung chính thức của wiki chính."
                       className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#DDD6FE] bg-white px-3 py-3 text-sm font-black text-[#5B21B6] transition hover:border-[#8B5CF6] hover:bg-[#F5F3FF]"
                     >
                       <RefreshCcw className="h-4 w-4 text-[#7C3AED]" />
-                      Fanon Delta + Embed
+                      Delta Fanon + Embed
                     </button>
                     <p className="mt-2 text-[11px] font-semibold leading-4 text-[#64748B]">
-                      Optional namespace 112. Imported rows are labeled Fanon reference and do not increase approval trust.
+                      Namespace 112 tùy chọn. Dòng nhập vào được gắn nhãn tham khảo Fanon và không làm tăng độ tin cậy khi duyệt.
                     </p>
                   </div>
                 </div>
@@ -934,7 +934,7 @@ export default function KnowledgeBasePage() {
                   className="group relative flex w-full items-center justify-center gap-3 rounded-2xl bg-[#EF4444] px-6 py-5 text-xl font-black text-white shadow-[0_6px_0_#B91C1C] transition-all hover:-translate-y-1 hover:bg-[#F87171] active:translate-y-[4px] active:shadow-[0_2px_0_#B91C1C]"
                 >
                   <Square className="h-6 w-6 fill-current" />
-                  <span>Stop Job</span>
+                  <span>Dừng tác vụ</span>
                 </button>
               )}
             </div>
@@ -942,10 +942,10 @@ export default function KnowledgeBasePage() {
 
           <div className="rounded-3xl border border-[#BDE0F5] bg-[#EAF5FC] p-6 shadow-sm">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#0086CE]">
-              <Server className="h-5 w-5" /> System Note
+              <Server className="h-5 w-5" /> Ghi chú hệ thống
             </h3>
             <p className="text-sm font-medium leading-relaxed text-[#0F445B]">
-              Queue status is authoritative. Embedding uses the local Ollama model and may continue running if the browser disconnects.
+              Trạng thái hàng đợi là nguồn chính xác. Việc embed dùng mô hình Ollama cục bộ và có thể vẫn chạy nếu trình duyệt mất kết nối.
             </p>
           </div>
         </div>
@@ -960,7 +960,7 @@ export default function KnowledgeBasePage() {
               </div>
               <div className="ml-4 flex items-center gap-2 rounded-xl bg-white border border-[#E2E8F0] px-4 py-1.5 shadow-sm">
                 <TerminalSquare className="h-4 w-4 text-[#0086CE]" />
-                <span className="font-mono text-xs font-black tracking-wider text-[#0F445B] uppercase">Knowledge Sync Log</span>
+                <span className="font-mono text-xs font-black tracking-wider text-[#0F445B] uppercase">Nhật ký đồng bộ kho tri thức</span>
               </div>
             </div>
 
@@ -984,8 +984,8 @@ export default function KnowledgeBasePage() {
             {logs.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-[#0086CE] opacity-40">
                 <TerminalSquare className="mb-4 h-16 w-16" />
-                <p className="font-black text-lg tracking-tight">System standing by.</p>
-                <p className="font-medium mt-2">Choose a sync action to start.</p>
+                <p className="font-black text-lg tracking-tight">Hệ thống đang chờ.</p>
+                <p className="font-medium mt-2">Chọn một thao tác đồng bộ để bắt đầu.</p>
               </div>
             ) : (
               <div className="space-y-3 pb-4">
@@ -1018,17 +1018,17 @@ export default function KnowledgeBasePage() {
           <div className="w-full max-w-lg rounded-3xl border border-[#FDE68A] bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center gap-3 text-[#92400E]">
               <ShieldAlert className="h-7 w-7" />
-              <h2 className="text-xl font-black">Confirm Wiki Full Snapshot</h2>
+              <h2 className="text-xl font-black">Xác nhận ảnh chụp wiki toàn bộ</h2>
             </div>
             <p className="mb-5 text-sm font-medium leading-relaxed text-[#4A6B7C]">
-              Wiki Full crawls all main-namespace pages from the Fandom API and may mark old wiki rows missing. Use it for a deliberate full rebuild, not for routine updates.
+              Wiki toàn bộ quét mọi trang thuộc namespace chính qua Fandom API và có thể đánh dấu dòng wiki cũ là bị thiếu. Chỉ dùng khi chủ động dựng lại toàn bộ, không dùng cho cập nhật định kỳ.
             </p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setConfirmWikiFullOpen(false)}
                 className="rounded-xl border border-[#CBD5E1] px-4 py-2 text-sm font-black text-[#334155] transition hover:bg-[#F8FAFC]"
               >
-                Cancel
+                Hủy
               </button>
               <button
                 onClick={() => {
@@ -1037,7 +1037,7 @@ export default function KnowledgeBasePage() {
                 }}
                 className="rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-black text-white transition hover:bg-[#D97706]"
               >
-                Run Wiki Full Snapshot
+                Chạy ảnh chụp wiki toàn bộ
               </button>
             </div>
           </div>
@@ -1070,7 +1070,7 @@ function readSiteStatisticNumber(
 }
 
 function formatAuditDate(value: string | null | undefined): string {
-  if (!value) return 'unknown';
+  if (!value) return 'không rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString('en-US', {
@@ -1084,7 +1084,7 @@ function formatAuditDate(value: string | null | undefined): string {
 }
 
 function formatWikiTimestamp(value: string | null | undefined): string {
-  if (!value) return 'unknown';
+  if (!value) return 'không rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return `${date.toLocaleString('en-US', {
@@ -1155,11 +1155,11 @@ function dedupeWikiObservationsByPage(observations: WikiSourceObservation[]): Wi
 }
 
 function formatChunkCountLabel(totalChunks: number): string | null {
-  return totalChunks > 1 ? `${totalChunks.toLocaleString()} RAG chunks indexed` : null;
+  return totalChunks > 1 ? `Đã lập chỉ mục ${totalChunks.toLocaleString()} đoạn RAG` : null;
 }
 
 function formatFreshnessLag(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined) return 'unknown';
+  if (seconds === null || seconds === undefined) return 'không rõ';
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m`;
@@ -1171,13 +1171,13 @@ function formatFreshnessLag(seconds: number | null | undefined): string {
 function getFreshnessLabel(status: WikiFreshness['status']): string {
   switch (status) {
     case 'up_to_date':
-      return 'Up to date';
+      return 'Đã cập nhật';
     case 'behind':
-      return 'Behind';
+      return 'Bị chậm';
     case 'needs_delta':
-      return 'Needs Delta';
+      return 'Cần delta';
     default:
-      return 'Unknown';
+      return 'Không rõ';
   }
 }
 
@@ -1213,35 +1213,45 @@ function getBadgeClassName(badge: WikiRunBadge): string {
   }
 }
 
+const WIKI_RUN_BADGE_LABELS: Record<WikiRunBadge, string> = {
+  Complete: 'Hoàn chỉnh',
+  Delta: 'Delta',
+  Limited: 'Giới hạn',
+  Incomplete: 'Chưa đủ',
+  'Needs Embed': 'Cần embed',
+  Legacy: 'Cũ',
+  Superseded: 'Bị thay thế',
+};
+
 function getWikiRunLabel(summary: Record<string, unknown>): string {
   const sourceLabel = readSummaryString(summary, 'sourceLabel');
   const apiMode = readSummaryString(summary, 'apiMode');
-  if (sourceLabel === 'local_xml_dump') return 'Local Wiki Dump';
-  if (sourceLabel === 'sims_fandom_api_fanon' && apiMode === 'full') return 'Fanon Full Snapshot';
-  if (sourceLabel === 'sims_fandom_api_fanon' && apiMode === 'delta') return 'Fanon Wiki Delta';
-  if (apiMode === 'full') return 'Wiki Full Snapshot';
-  if (apiMode === 'delta') return 'Wiki Delta';
-  return 'Wiki Import';
+  if (sourceLabel === 'local_xml_dump') return 'Bản dump wiki cục bộ';
+  if (sourceLabel === 'sims_fandom_api_fanon' && apiMode === 'full') return 'Ảnh chụp Fanon toàn bộ';
+  if (sourceLabel === 'sims_fandom_api_fanon' && apiMode === 'delta') return 'Delta wiki Fanon';
+  if (apiMode === 'full') return 'Ảnh chụp wiki toàn bộ';
+  if (apiMode === 'delta') return 'Delta wiki';
+  return 'Nhập wiki';
 }
 
 function formatSourceConfidence(value: string | null | undefined): string {
   switch (value) {
     case 'api_current':
-      return 'API current';
+      return 'API hiện hành';
     case 'fanon_reference':
-      return 'Fanon reference';
+      return 'Tham khảo Fanon';
     case 'dump_fallback':
-      return 'Dump fallback';
+      return 'Dự phòng từ dump';
     case 'api_missing_preserved':
-      return 'API missing, dump preserved';
+      return 'API thiếu, giữ bản dump';
     case 'local_xml_dump':
-      return 'Local Wiki Dump';
+      return 'Bản dump wiki cục bộ';
     case 'sims_fandom_api':
       return 'Sims Fandom API';
     case 'sims_fandom_api_fanon':
       return 'Sims Fandom Fanon';
     default:
-      return value ? value.replace(/_/g, ' ') : 'Unknown';
+      return value ? value.replace(/_/g, ' ') : 'Không rõ';
   }
 }
 
@@ -1255,7 +1265,7 @@ async function readApiData<T>(response: Response, fallback: string): Promise<T> 
 
 function firstLines(value: string | null | undefined, maxLength = 900): string {
   const text = value?.trim();
-  if (!text) return 'None available.';
+  if (!text) return 'Không có.';
   return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text;
 }
 
@@ -1278,25 +1288,25 @@ function parseGlossaryTextForAudit(value: string | null | undefined): ReviewGlos
 }
 
 function renderAuditSummary(audit: TranslationReviewAudit | null): string {
-  if (!audit) return 'No target text available for audit.';
-  const blockers = audit.reviewBlockers.length > 0 ? audit.reviewBlockers.join(', ') : 'none';
+  if (!audit) return 'Không có bản dịch để kiểm tra.';
+  const blockers = audit.reviewBlockers.length > 0 ? audit.reviewBlockers.join(', ') : 'không có';
   const lockedMissing =
     audit.glossaryAudit.lockedMissing.length > 0
       ? audit.glossaryAudit.lockedMissing.map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`).join('; ')
-      : 'none';
+      : 'không có';
   return [
-    `Protected syntax: ${audit.protectedSyntax.status}`,
-    `Missing syntax: ${audit.protectedSyntax.missing.length > 0 ? audit.protectedSyntax.missing.join(', ') : 'none'}`,
-    `Unexpected syntax: ${audit.protectedSyntax.unexpected.length > 0 ? audit.protectedSyntax.unexpected.join(', ') : 'none'}`,
-    `Locked glossary missing: ${lockedMissing}`,
-    `Review blockers: ${blockers}`,
+    `Cú pháp được bảo vệ: ${audit.protectedSyntax.status}`,
+    `Cú pháp bị thiếu: ${audit.protectedSyntax.missing.length > 0 ? audit.protectedSyntax.missing.join(', ') : 'không có'}`,
+    `Cú pháp thừa: ${audit.protectedSyntax.unexpected.length > 0 ? audit.protectedSyntax.unexpected.join(', ') : 'không có'}`,
+    `Thiếu thuật ngữ khóa: ${lockedMissing}`,
+    `Lý do chặn duyệt: ${blockers}`,
   ].join('\n');
 }
 
 function formatMetricPercent(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value)
     ? `${Math.round(value * 100)}%`
-    : 'n/a';
+    : '—';
 }
 
 function readMetricNumber(metrics: Record<string, unknown>, key: string): number | null {
@@ -1310,11 +1320,11 @@ function readMetricNumber(metrics: Record<string, unknown>, key: string): number
 }
 
 function formatMetricThreshold(value: number | null | undefined): string {
-  return typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : 'n/a';
+  return typeof value === 'number' && Number.isFinite(value) ? `${Math.round(value * 100)}%` : '—';
 }
 
 function metricPassLabel(ok: boolean): string {
-  return ok ? 'Pass' : 'Needs work';
+  return ok ? 'Đạt' : 'Cần cải thiện';
 }
 
 function MetricStatusPill({ ok, label }: { ok: boolean; label: string }) {
@@ -1359,10 +1369,10 @@ function RagMaintenancePanel() {
     try {
       setStatus(await readApiData<RagMaintenanceStatus>(
         await fetch('/api/ai/rag-health', { cache: 'no-store' }),
-        'Failed to load RAG maintenance status.'
+        'Không tải được trạng thái bảo trì RAG.'
       ));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to load RAG maintenance status.');
+      setError(loadError instanceof Error ? loadError.message : 'Không tải được trạng thái bảo trì RAG.');
     } finally {
       setIsLoading(false);
     }
@@ -1387,12 +1397,12 @@ function RagMaintenancePanel() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ limit }),
         }),
-        'Failed to queue approved memory backfill.'
+        'Không đưa được việc bổ sung bộ nhớ đã duyệt vào hàng đợi.'
       );
-      setNotice(`Backfill Approved Memory queued for up to ${limit.toLocaleString()} approved translation(s).`);
+      setNotice(`Đã đưa việc bổ sung bộ nhớ đã duyệt vào hàng đợi cho tối đa ${limit.toLocaleString()} bản dịch đã duyệt.`);
       await loadStatus();
     } catch (backfillError) {
-      setError(backfillError instanceof Error ? backfillError.message : 'Failed to queue approved memory backfill.');
+      setError(backfillError instanceof Error ? backfillError.message : 'Không đưa được việc bổ sung bộ nhớ đã duyệt vào hàng đợi.');
     } finally {
       setIsBackfilling(false);
     }
@@ -1409,12 +1419,12 @@ function RagMaintenancePanel() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ limit: 50, persist: true }),
         }),
-        'Failed to run RAG quality evaluation.'
+        'Không chạy được chấm điểm chất lượng RAG.'
       );
-      setNotice('RAG Quality run completed and persisted.');
+      setNotice('Lượt chấm chất lượng RAG đã hoàn tất và được lưu.');
       await loadStatus();
     } catch (qualityError) {
-      setError(qualityError instanceof Error ? qualityError.message : 'Failed to run RAG quality evaluation.');
+      setError(qualityError instanceof Error ? qualityError.message : 'Không chạy được chấm điểm chất lượng RAG.');
     } finally {
       setIsRunningQuality(false);
     }
@@ -1442,8 +1452,8 @@ function RagMaintenancePanel() {
   };
   const latestMetrics = status?.ragQuality?.latestMetrics ?? null;
   const latestRunLabel = latestMetrics
-    ? `Run #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString()} case(s) | ${formatAuditDate(latestMetrics.createdAt)}`
-    : 'No persisted run';
+    ? `Lượt chạy #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString()} ca | ${formatAuditDate(latestMetrics.createdAt)}`
+    : 'Chưa có lượt chạy được lưu';
   const evaluationCaseCount =
     latestMetrics?.evaluatedCases ?? status?.ragQuality?.evaluationCases?.total ?? 0;
   const missingApprovedMemory =
@@ -1452,31 +1462,31 @@ function RagMaintenancePanel() {
     0;
   const thresholdChecks = [
     {
-      label: `Missing memory ${missingApprovedMemory.toLocaleString()}`,
+      label: `Thiếu bộ nhớ ${missingApprovedMemory.toLocaleString()}`,
       ok: missingApprovedMemory <= 0,
-      detail: '0 required',
+      detail: 'yêu cầu 0',
     },
     {
-      label: `Recall ${recallAtSelected}`,
+      label: `Độ phủ (recall) ${recallAtSelected}`,
       ok: recallAtSelectedValue !== null && recallAtSelectedValue >= thresholds.minRecallAtSelected,
-      detail: `min ${formatMetricThreshold(thresholds.minRecallAtSelected)}`,
+      detail: `tối thiểu ${formatMetricThreshold(thresholds.minRecallAtSelected)}`,
     },
     {
-      label: `Approved evidence ${approvedEvidenceCoverage}`,
+      label: `Bằng chứng đã duyệt ${approvedEvidenceCoverage}`,
       ok:
         approvedEvidenceCoverageValue !== null &&
         approvedEvidenceCoverageValue >= thresholds.minApprovedEvidenceCoverage,
-      detail: `min ${formatMetricThreshold(thresholds.minApprovedEvidenceCoverage)}`,
+      detail: `tối thiểu ${formatMetricThreshold(thresholds.minApprovedEvidenceCoverage)}`,
     },
     {
-      label: `Quality warnings ${qualityWarningRate}`,
+      label: `Cảnh báo chất lượng ${qualityWarningRate}`,
       ok: qualityWarningRateValue !== null && qualityWarningRateValue <= thresholds.maxWarningRate,
-      detail: `max ${formatMetricThreshold(thresholds.maxWarningRate)}`,
+      detail: `tối đa ${formatMetricThreshold(thresholds.maxWarningRate)}`,
     },
     {
-      label: `Eval cases ${evaluationCaseCount.toLocaleString()}`,
+      label: `Ca chấm điểm ${evaluationCaseCount.toLocaleString()}`,
       ok: evaluationCaseCount >= thresholds.minEvalCases,
-      detail: `min ${thresholds.minEvalCases.toLocaleString()}`,
+      detail: `tối thiểu ${thresholds.minEvalCases.toLocaleString()}`,
     },
   ];
   const topIssues = [
@@ -1490,10 +1500,10 @@ function RagMaintenancePanel() {
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">RAG Maintenance</div>
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Memory and Quality Health</h2>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Bảo trì RAG</div>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Tình trạng bộ nhớ và chất lượng</h2>
           <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[#4A6B7C]">
-            Run existing maintenance actions from one place: approved memory backfill and persisted RAG quality checks.
+            Chạy các thao tác bảo trì sẵn có ở một chỗ: bổ sung bộ nhớ đã duyệt và kiểm tra chất lượng RAG có lưu kết quả.
           </p>
         </div>
         <button
@@ -1503,7 +1513,7 @@ function RagMaintenancePanel() {
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
-          Refresh
+          Làm mới
         </button>
       </div>
 
@@ -1519,24 +1529,24 @@ function RagMaintenancePanel() {
       )}
 
       <div className="grid gap-3 md:grid-cols-5">
-        <MetricTile label="Missing Memory" value={formatKnowledgeCount(missingApprovedMemory)} />
-        <MetricTile label="Quality Warnings" value={qualityWarningRate} />
-        <MetricTile label="Operational Warnings" value={operationalWarningRate} />
-        <MetricTile label="Recall@Selected" value={recallAtSelected} />
-        <MetricTile label="Approved Evidence" value={approvedEvidenceCoverage} />
+        <MetricTile label="Thiếu bộ nhớ" value={formatKnowledgeCount(missingApprovedMemory)} />
+        <MetricTile label="Cảnh báo chất lượng" value={qualityWarningRate} />
+        <MetricTile label="Cảnh báo vận hành" value={operationalWarningRate} />
+        <MetricTile label="Recall@Đã chọn" value={recallAtSelected} />
+        <MetricTile label="Bằng chứng đã duyệt" value={approvedEvidenceCoverage} />
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">
-              Latest persisted RAG quality run
+              Lượt chấm chất lượng RAG gần nhất đã lưu
             </div>
             <div className="mt-1 text-sm font-black text-[#0F445B]">{latestRunLabel}</div>
           </div>
           <MetricStatusPill
             ok={thresholdChecks.every((item) => item.ok)}
-            label={thresholdChecks.every((item) => item.ok) ? 'Health pass' : 'Needs review'}
+            label={thresholdChecks.every((item) => item.ok) ? 'Đạt yêu cầu' : 'Cần soát'}
           />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -1561,26 +1571,26 @@ function RagMaintenancePanel() {
           type="button"
           onClick={() => void backfillMemory()}
           disabled={isBackfilling || missingApprovedMemory <= 0}
-          title={missingApprovedMemory > 0 ? 'Queue approved translation semantic memory backfill.' : 'Approved semantic memory is current.'}
+          title={missingApprovedMemory > 0 ? 'Đưa việc bổ sung bộ nhớ ngữ nghĩa từ bản dịch đã duyệt vào hàng đợi.' : 'Bộ nhớ ngữ nghĩa đã duyệt đang đầy đủ.'}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-[#F0F9FF] px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Database className={`h-4 w-4 text-[#0086CE] ${isBackfilling ? 'animate-pulse' : ''}`} />
-          Backfill Approved Memory
+          Bổ sung bộ nhớ đã duyệt
         </button>
         <button
           type="button"
           onClick={() => void runRagQuality()}
           disabled={isRunningQuality}
-          title="Run and persist a bounded RAG quality evaluation using existing approved cases."
+          title="Chạy và lưu một lượt chấm chất lượng RAG có giới hạn, dùng các ca đã duyệt sẵn có."
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Activity className={`h-4 w-4 text-[#0086CE] ${isRunningQuality ? 'animate-pulse' : ''}`} />
-          Run RAG Quality
+          Chấm chất lượng RAG
         </button>
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#E5F0F6] bg-white p-4">
-        <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">Top Issues</div>
+        <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">Vấn đề chính</div>
         {topIssues.length > 0 ? (
           <div className="mt-2 space-y-1 text-xs font-bold leading-5 text-[#92400E]">
             {topIssues.slice(0, 4).map((issue) => (
@@ -1591,7 +1601,7 @@ function RagMaintenancePanel() {
           </div>
         ) : (
           <div className="mt-2 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-2 text-xs font-bold text-[#047857]">
-            No RAG maintenance issues reported by the latest health check.
+            Lần kiểm tra gần nhất không báo vấn đề bảo trì RAG nào.
           </div>
         )}
       </div>
@@ -1620,7 +1630,7 @@ function RagQualityLabPanel() {
     const trimmedPack = pack.trim();
 
     if (!trimmedTranslationId && !trimmedInstanceId) {
-      setError('Enter a translation id or an instance id.');
+      setError('Nhập ID bản dịch hoặc Instance ID.');
       return;
     }
 
@@ -1638,7 +1648,7 @@ function RagQualityLabPanel() {
 
       const debugBundle = await readApiData<RagQualityLabResult>(
         await fetch(`/api/ai/debug-bundle?${debugParams.toString()}`, { cache: 'no-store' }),
-        'Failed to load RAG debug bundle.'
+        'Không tải được gói gỡ lỗi RAG.'
       );
       const resolvedTranslationId = debugBundle.translation?.id;
 
@@ -1648,13 +1658,13 @@ function RagQualityLabPanel() {
           await fetch(`/api/ai/context-preview?translationId=${encodeURIComponent(String(resolvedTranslationId))}`, {
             cache: 'no-store',
           }),
-          'Failed to load context preview.'
+          'Không tải được xem trước ngữ cảnh.'
         ).catch(() => null);
       }
 
       const ragQuality = await readApiData<Record<string, unknown>>(
         await fetch('/api/ai/rag-quality?limit=20', { cache: 'no-store' }),
-        'Failed to load RAG quality report.'
+        'Không tải được báo cáo chất lượng RAG.'
       ).catch(() => null);
 
       setResult({
@@ -1664,7 +1674,7 @@ function RagQualityLabPanel() {
         ragQuality,
       });
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to run RAG Quality Lab.');
+      setError(loadError instanceof Error ? loadError.message : 'Không chạy được phòng thử chất lượng RAG.');
     } finally {
       setIsLoading(false);
     }
@@ -1692,10 +1702,10 @@ function RagQualityLabPanel() {
   return (
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-2">
-        <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">RAG Quality Lab</div>
-        <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Context Trace</h2>
+        <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Phòng thử chất lượng RAG</div>
+        <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Truy vết ngữ cảnh</h2>
         <p className="max-w-3xl text-sm font-medium leading-6 text-[#4A6B7C]">
-          Check one translation against the existing context preview, debug bundle, glossary, and RAG quality telemetry.
+          Kiểm tra một bản dịch với xem trước ngữ cảnh, gói gỡ lỗi, bảng thuật ngữ và số liệu chất lượng RAG hiện có.
         </p>
       </div>
 
@@ -1703,13 +1713,13 @@ function RagQualityLabPanel() {
         <input
           value={translationId}
           onChange={(event) => setTranslationId(event.target.value)}
-          placeholder="Translation ID"
+          placeholder="ID bản dịch"
           className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
         />
         <input
           value={instanceId}
           onChange={(event) => setInstanceId(event.target.value)}
-          placeholder="Instance ID, if no translation ID"
+          placeholder="Instance ID, nếu không có ID bản dịch"
           className="rounded-xl border border-[#CBD5E1] px-3 py-2 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
         />
         <input
@@ -1724,7 +1734,7 @@ function RagQualityLabPanel() {
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0086CE] px-4 py-2 text-sm font-black text-white transition hover:bg-[#0075B4] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Search className="h-4 w-4" />
-          {isLoading ? 'Tracing...' : 'Trace RAG'}
+          {isLoading ? 'Đang truy vết…' : 'Truy vết RAG'}
         </button>
       </form>
 
@@ -1737,62 +1747,62 @@ function RagQualityLabPanel() {
       {result && (
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Source Text</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Bản tiếng Anh</div>
             <div className="text-sm font-semibold leading-6 text-[#0F445B]">
-              {result.translation?.englishText ?? 'Unknown source text'}
+              {result.translation?.englishText ?? 'Không rõ bản tiếng Anh'}
             </div>
             <div className="mt-3 text-xs font-bold text-[#648496]">
-              Translation #{result.translation?.id ?? 'unknown'} · {result.translation?.instanceId ?? 'unknown'} · {result.translation?.dlcTag ?? 'no pack'}
+              Bản dịch #{result.translation?.id ?? 'không rõ'} · {result.translation?.instanceId ?? 'không rõ'} · {result.translation?.dlcTag ?? 'không có pack'}
             </div>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Review Audit Summary</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Tóm tắt kiểm tra trước khi duyệt</div>
             <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
               {renderAuditSummary(reviewAudit)}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Candidates / Scores</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Phương án / điểm</div>
             <div className="space-y-2">
               {options.slice(0, 4).map((option) => (
                 <div key={option.id} className="rounded-xl border border-[#E5F0F6] bg-white p-3 text-xs font-semibold text-[#4A6B7C]">
                   <div className="font-black text-[#0F445B]">
-                    Option {option.id}
-                    {option.isRecommended ? ' · recommended' : ''}
-                    {option.autoApproveEligible ? ' · auto-approve eligible' : ''}
+                    Phương án {option.id}
+                    {option.isRecommended ? ' · đề xuất' : ''}
+                    {option.autoApproveEligible ? ' · đủ điều kiện tự động duyệt' : ''}
                   </div>
-                  <div className="mt-1">{option.suggestedText ?? '(empty)'}</div>
+                  <div className="mt-1">{option.suggestedText ?? '(trống)'}</div>
                 </div>
               ))}
               {options.length === 0 && candidateScores.length === 0 && (
-                <div className="text-sm font-bold text-[#648496]">No options or candidate scores found.</div>
+                <div className="text-sm font-bold text-[#648496]">Không tìm thấy phương án hay điểm ứng viên nào.</div>
               )}
               {candidateScores.slice(0, 4).map((score, index) => (
                 <div key={`${score.id ?? 'score'}-${index}`} className="text-xs font-bold text-[#648496]">
-                  Rank {score.rank ?? index + 1}: {score.score ?? 'n/a'} · {score.id ?? 'candidate'}
+                  Hạng {score.rank ?? index + 1}: {score.score ?? '—'} · {score.id ?? 'ứng viên'}
                 </div>
               ))}
             </div>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Retrieved Wiki / Tuning Context</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Ngữ cảnh wiki / tuning đã truy xuất</div>
             <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
               {firstLines(result.contextPack?.gameKnowledgeContext ?? result.contextPack?.dictionaryContext, 1600)}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Glossary / Locked Terms</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Bảng thuật ngữ / thuật ngữ khóa</div>
             <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
               {firstLines(result.contextPack?.glossaryText, 1600)}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4 lg:col-span-2">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Selected Evidence / Trace</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Bằng chứng đã chọn / truy vết</div>
             <div className="grid gap-3 md:grid-cols-2">
               {evidence.slice(0, 6).map((item) => (
                 <div key={item.id} className="rounded-xl border border-[#E5F0F6] bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#4A6B7C]">
@@ -1803,7 +1813,7 @@ function RagQualityLabPanel() {
                 </div>
               ))}
               {evidence.length === 0 && (
-                <div className="text-sm font-bold text-[#648496]">No selected evidence in the debug bundle.</div>
+                <div className="text-sm font-bold text-[#648496]">Gói gỡ lỗi không có bằng chứng nào được chọn.</div>
               )}
             </div>
             {warnings.length > 0 && (
@@ -1839,7 +1849,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     try {
       setDetail(await fetchWikiRunDetail(runId, title));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to load Wiki import run detail.');
+      setError(loadError instanceof Error ? loadError.message : 'Không tải được chi tiết lượt nhập wiki.');
     } finally {
       setIsLoading(false);
     }
@@ -1865,7 +1875,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
         setDetail(null);
       }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to load Wiki import audit.');
+      setError(loadError instanceof Error ? loadError.message : 'Không tải được kiểm tra nhập wiki.');
     } finally {
       setIsLoading(false);
     }
@@ -1931,11 +1941,11 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
   const chunkCount = readSummaryNumber(summary, 'chunkCount');
   const coverageStatus =
     readSummaryString(summary, 'coverageStatus') ??
-    (selectedRun?.badge === 'Legacy' ? 'legacy/unknown' : 'unknown');
-  const wikiArticlesValue = siteArticles === null ? 'n/a' : formatKnowledgeCount(siteArticles);
+    (selectedRun?.badge === 'Legacy' ? 'cũ/không rõ' : 'không rõ');
+  const wikiArticlesValue = siteArticles === null ? '—' : formatKnowledgeCount(siteArticles);
   const sampleSourceLabel = detail?.samples.sampleSource === 'summary'
-    ? 'Historical Sample'
-    : 'Current DB Sample';
+    ? 'Mẫu lịch sử'
+    : 'Mẫu từ DB hiện tại';
   const sourceMix = databaseSummary?.activeWikiSourceMix ?? [];
   const currentCoverage = databaseSummary?.currentCoverage ?? [];
   const observationCoverage = databaseSummary?.sourceObservationCoverage ?? [];
@@ -1971,13 +1981,13 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok || payload?.success === false) {
-        throw new Error(payload?.error?.message ?? 'Failed to archive superseded wiki runs.');
+        throw new Error(payload?.error?.message ?? 'Không lưu trữ được các lượt chạy wiki đã bị thay thế.');
       }
       const archived = Number(payload.data?.archived ?? 0);
-      setAuditNotice(archived > 0 ? `Archived ${archived.toLocaleString()} superseded wiki run(s).` : 'No superseded wiki runs needed archiving.');
+      setAuditNotice(archived > 0 ? `Đã lưu trữ ${archived.toLocaleString()} lượt chạy wiki bị thay thế.` : 'Không có lượt chạy wiki bị thay thế nào cần lưu trữ.');
       await loadRuns();
     } catch (archiveError) {
-      setError(archiveError instanceof Error ? archiveError.message : 'Failed to archive superseded wiki runs.');
+      setError(archiveError instanceof Error ? archiveError.message : 'Không lưu trữ được các lượt chạy wiki đã bị thay thế.');
     } finally {
       setIsArchiving(false);
     }
@@ -1992,20 +2002,20 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       setPrunePreview(result);
       setAuditNotice(
         result.pruned && result.pruned > 0
-          ? `${result.pruned.toLocaleString()} archived wiki run(s) are eligible for pruning.`
-          : 'No archived wiki runs are old enough to prune.'
+          ? `${result.pruned.toLocaleString()} lượt chạy wiki đã lưu trữ đủ điều kiện để dọn.`
+          : 'Chưa có lượt chạy wiki đã lưu trữ nào đủ cũ để dọn.'
       );
     } catch (pruneError) {
-      setError(pruneError instanceof Error ? pruneError.message : 'Failed to preview archived wiki run pruning.');
+      setError(pruneError instanceof Error ? pruneError.message : 'Không xem trước được việc dọn lượt chạy wiki đã lưu trữ.');
     } finally {
       setIsPruning(false);
     }
   };
 
   const pruneArchivedRuns = async () => {
-    const typed = window.prompt('Type PRUNE_ARCHIVED_WIKI_RUNS to delete old archived wiki run history. Canonical RAG rows and source observations are not deleted.');
+    const typed = window.prompt('Gõ PRUNE_ARCHIVED_WIKI_RUNS để xóa lịch sử lượt chạy wiki cũ đã lưu trữ. Các dòng RAG chuẩn và quan sát nguồn không bị xóa.');
     if (typed !== 'PRUNE_ARCHIVED_WIKI_RUNS') {
-      setAuditNotice('Prune cancelled; confirmation text did not match.');
+      setAuditNotice('Đã hủy dọn; chuỗi xác nhận không khớp.');
       return;
     }
 
@@ -2020,10 +2030,10 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
         keepRecentDeltas: 5,
       });
       setPrunePreview(result);
-      setAuditNotice(`Pruned ${Number(result.pruned ?? 0).toLocaleString()} archived wiki run(s).`);
+      setAuditNotice(`Đã dọn ${Number(result.pruned ?? 0).toLocaleString()} lượt chạy wiki đã lưu trữ.`);
       await loadRuns();
     } catch (pruneError) {
-      setError(pruneError instanceof Error ? pruneError.message : 'Failed to prune archived wiki run history.');
+      setError(pruneError instanceof Error ? pruneError.message : 'Không dọn được lịch sử lượt chạy wiki đã lưu trữ.');
     } finally {
       setIsPruning(false);
     }
@@ -2033,28 +2043,28 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Wiki Import Runs</div>
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Fandom Coverage Audit</h2>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Các lượt nhập wiki</div>
+          <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Kiểm tra độ phủ Fandom</h2>
           <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[#4A6B7C]">
-            These cards are import-run history inside one active Postgres database, not separate databases.
+            Các thẻ này là lịch sử lượt nhập trong một cơ sở dữ liệu Postgres đang dùng, không phải các cơ sở dữ liệu riêng.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => void archiveSupersededRuns()}
             disabled={isArchiving || isLoading}
-            title="Hide older duplicate/policy-superseded wiki import runs. This does not delete RAG rows, source ledger, embeddings, or the database volume."
+            title="Ẩn các lượt nhập wiki cũ bị trùng hoặc bị thay thế theo chính sách. Không xóa dòng RAG, sổ nguồn, embedding hay volume cơ sở dữ liệu."
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Database className={`h-4 w-4 text-[#0086CE] ${isArchiving ? 'animate-pulse' : ''}`} />
-            Archive Superseded Runs
+            Lưu trữ lượt chạy bị thay thế
           </button>
           <button
             onClick={() => void loadRuns()}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
           >
             <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
-            Refresh
+            Làm mới
           </button>
         </div>
       </div>
@@ -2072,7 +2082,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
       {runs.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#BDE0F5] bg-[#F8FAFC] p-6 text-sm font-bold text-[#648496]">
-          No wiki import runs have been recorded yet.
+          Chưa ghi nhận lượt nhập wiki nào.
         </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-12">
@@ -2081,12 +2091,12 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               <div className="rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-4">
                 <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0369A1]">
                   <Database className="h-4 w-4" />
-                  Active Database
+                  Cơ sở dữ liệu đang dùng
                 </div>
                 <div className="text-sm font-black text-[#0F445B]">{databaseSummary.name}</div>
                 <div className="mt-2 text-xs font-bold leading-5 text-[#4A6B7C]">
-                  One physical DB. Active wiki rows: {formatKnowledgeCount(databaseSummary.activeWikiRows)}.
-                  Pending wiki embeddings: {formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)}.
+                  Một DB vật lý. Dòng wiki đang dùng: {formatKnowledgeCount(databaseSummary.activeWikiRows)}.
+                  Embedding wiki đang chờ: {formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)}.
                 </div>
                 {sourceMix.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -2103,9 +2113,9 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-black uppercase tracking-wider text-[#648496]">Wiki Freshness</div>
+                    <div className="text-xs font-black uppercase tracking-wider text-[#648496]">Độ mới của wiki</div>
                     <div className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-[#94A3B8]">
-                      Main namespace only
+                      Chỉ namespace chính
                     </div>
                   </div>
                   <span className={`rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${getFreshnessClassName(databaseSummary.wikiFreshness.status)}`}>
@@ -2113,19 +2123,19 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                   </span>
                 </div>
                 <div className="text-xs font-bold leading-5 text-[#4A6B7C]">
-                  DB latest: {formatWikiTimestamp(databaseSummary.wikiFreshness.latestDbRevisionTimestamp)}
+                  Mới nhất trong DB: {formatWikiTimestamp(databaseSummary.wikiFreshness.latestDbRevisionTimestamp)}
                   <br />
                   RecentChanges: {formatWikiTimestamp(databaseSummary.wikiFreshness.latestRecentChangeTimestamp)}
                   {databaseSummary.wikiFreshness.latestRecentChangeTitle
                     ? ` (${databaseSummary.wikiFreshness.latestRecentChangeTitle})`
                     : ''}
                   <br />
-                  Lag: {formatFreshnessLag(databaseSummary.wikiFreshness.behindSeconds)}
+                  Độ trễ: {formatFreshnessLag(databaseSummary.wikiFreshness.behindSeconds)}
                 </div>
                 {(databaseSummary.wikiFreshness.excludedRecentChanges?.length ?? 0) > 0 && (
                   <div className="mt-3 space-y-1">
                     <div className="text-[11px] font-black uppercase tracking-wider text-[#7C3AED]">
-                      Excluded non-main changes
+                      Thay đổi ngoài namespace chính bị loại
                     </div>
                     {databaseSummary.wikiFreshness.excludedRecentChanges?.slice(0, 3).map((change) => (
                       <a
@@ -2135,19 +2145,19 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                         rel="noreferrer"
                         className="block rounded-lg border border-[#DDD6FE] bg-[#F5F3FF] px-2 py-1 text-[11px] font-bold leading-5 text-[#5B21B6] hover:underline"
                       >
-                        {change.title}: ns {change.namespaceId ?? 'unknown'} / rev {change.revisionId ?? 'unknown'} / {formatWikiTimestamp(change.timestamp)}
+                        {change.title}: ns {change.namespaceId ?? 'không rõ'} / rev {change.revisionId ?? 'không rõ'} / {formatWikiTimestamp(change.timestamp)}
                       </a>
                     ))}
                   </div>
                 )}
                 {databaseSummary.wikiFreshness.error && (
                   <div className="mt-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-2 py-1 text-[11px] font-bold text-[#92400E]">
-                    Freshness check failed: {databaseSummary.wikiFreshness.error}
+                    Kiểm tra độ mới thất bại: {databaseSummary.wikiFreshness.error}
                   </div>
                 )}
                 {databaseSummary.wikiFreshness.stalePages.length > 0 && (
                   <div className="mt-3 space-y-1">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-[#B91C1C]">Stale vs RecentChanges</div>
+                    <div className="text-[11px] font-black uppercase tracking-wider text-[#B91C1C]">Cũ hơn so với RecentChanges</div>
                     {databaseSummary.wikiFreshness.stalePages.slice(0, 3).map((page) => (
                       <a
                         key={`${page.title}:${page.apiRevisionId ?? page.apiTimestamp}`}
@@ -2156,7 +2166,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                         rel="noreferrer"
                         className="block rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 py-1 text-[11px] font-bold leading-5 text-[#B91C1C] hover:underline"
                       >
-                        {page.title}: API rev {page.apiRevisionId ?? 'unknown'} / DB rev {page.dbRevisionId ?? 'missing'}
+                        {page.title}: API rev {page.apiRevisionId ?? 'không rõ'} / DB rev {page.dbRevisionId ?? 'thiếu'}
                       </a>
                     ))}
                   </div>
@@ -2171,17 +2181,17 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 }}
                 className="w-full rounded-xl border border-[#BDE0F5] bg-[#F8FAFC] px-3 py-2 text-xs font-black uppercase tracking-wider text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
               >
-                {showRunHistory ? 'Hide archived history' : 'Show archived history'}
+                {showRunHistory ? 'Ẩn lịch sử đã lưu trữ' : 'Xem lịch sử đã lưu trữ'}
               </button>
             )}
             {runs.length > 0 && (
               <details className="rounded-2xl border border-[#E5F0F6] bg-white p-3">
                 <summary className="cursor-pointer text-xs font-black uppercase tracking-wider text-[#0F445B]">
-                  Advanced run cleanup
+                  Dọn lượt chạy nâng cao
                 </summary>
                 <p className="mt-2 text-xs font-semibold leading-5 text-[#648496]">
-                  Prune deletes only old archived rows from import-run history. It does not delete canonical RAG rows,
-                  source observations, embeddings, or Docker volumes.
+                  Dọn chỉ xóa các dòng cũ đã lưu trữ trong lịch sử lượt nhập. Không xóa dòng RAG chuẩn,
+                  quan sát nguồn, embedding hay volume Docker.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -2190,7 +2200,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                     disabled={isPruning || isLoading}
                     className="rounded-xl border border-[#BDE0F5] bg-[#F8FAFC] px-3 py-2 text-xs font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Preview prune
+                    Xem trước việc dọn
                   </button>
                   <button
                     type="button"
@@ -2198,13 +2208,13 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                     disabled={isPruning || isLoading || !(prunePreview?.pruned && prunePreview.pruned > 0)}
                     className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-black text-[#B91C1C] transition hover:border-[#EF4444] hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Prune archived run history
+                    Dọn lịch sử lượt chạy đã lưu trữ
                   </button>
                 </div>
                 {prunePreview ? (
                   <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] font-bold leading-5 text-[#4A6B7C]">
-                    Eligible: {Number(prunePreview.pruned ?? 0).toLocaleString()} / scanned {Number(prunePreview.scanned ?? 0).toLocaleString()}.
-                    Cutoff: {formatAuditDate(prunePreview.cutoff ?? null)}. Keeps latest Full API, latest Dump, and latest 5 Delta groups.
+                    Đủ điều kiện: {Number(prunePreview.pruned ?? 0).toLocaleString()} / đã quét {Number(prunePreview.scanned ?? 0).toLocaleString()}.
+                    Mốc cắt: {formatAuditDate(prunePreview.cutoff ?? null)}. Giữ lại lượt Full API mới nhất, Dump mới nhất và 5 nhóm Delta mới nhất.
                   </div>
                 ) : null}
               </details>
@@ -2221,7 +2231,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className={`rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${getBadgeClassName(run.badge)}`}>
-                    {run.badge}
+                    {WIKI_RUN_BADGE_LABELS[run.badge] ?? run.badge}
                   </span>
                   <span className="text-[11px] font-bold text-[#648496]">{formatAuditDate(run.createdAt)}</span>
                 </div>
@@ -2229,7 +2239,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                   {getWikiRunLabel(run.summary)}
                 </div>
                 <div className="mt-1 text-xs font-bold text-[#648496]">
-                  {formatKnowledgeCount(run.processedCount)} chunks, {formatKnowledgeCount(run.missingCount)} missing
+                  {formatKnowledgeCount(run.processedCount)} đoạn, {formatKnowledgeCount(run.missingCount)} bị thiếu
                 </div>
                 {readSummaryString(run.summary, 'namespaceScope') && (
                   <div className="mt-2 inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[11px] font-bold text-[#64748B]">
@@ -2238,12 +2248,12 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 )}
                 {run.supersededBy && (
                   <div className="mt-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[11px] font-bold text-[#64748B]">
-                    Superseded by {run.supersededBy.slice(0, 8)}
+                    Bị thay thế bởi {run.supersededBy.slice(0, 8)}
                   </div>
                 )}
                 {!isHistoryCard && historyCount > 1 && (
                   <div className="mt-2 rounded-lg border border-[#BDE0F5] bg-white px-2 py-1 text-[11px] font-bold text-[#4A6B7C]">
-                    Latest of {historyCount} similar runs
+                    Mới nhất trong {historyCount} lượt chạy tương tự
                   </div>
                 )}
               </button>
@@ -2252,29 +2262,29 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
           <div className="space-y-5 lg:col-span-8">
             <div className="grid gap-3 sm:grid-cols-4">
-              <MetricTile label="Coverage" value={coverageStatus} />
-              <MetricTile label="Pages" value={formatKnowledgeCount(pageCount)} />
-              <MetricTile label="Chunks" value={formatKnowledgeCount(chunkCount ?? selectedRun?.processedCount ?? 0)} />
-              <MetricTile label="Wiki Articles" value={wikiArticlesValue} />
+              <MetricTile label="Độ phủ" value={coverageStatus} />
+              <MetricTile label="Trang" value={formatKnowledgeCount(pageCount)} />
+              <MetricTile label="Đoạn" value={formatKnowledgeCount(chunkCount ?? selectedRun?.processedCount ?? 0)} />
+              <MetricTile label="Bài viết wiki" value={wikiArticlesValue} />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <MetricTile label="Latest Revision" value={maxRevisionId ? String(maxRevisionId) : 'unknown'} />
-              <MetricTile label="Latest Wiki Time" value={formatWikiTimestamp(maxRevisionTimestamp)} />
-              <MetricTile label="Marked Missing" value={formatKnowledgeCount(selectedRun?.missingCount ?? 0)} />
+              <MetricTile label="Bản sửa mới nhất" value={maxRevisionId ? String(maxRevisionId) : 'không rõ'} />
+              <MetricTile label="Thời điểm wiki mới nhất" value={formatWikiTimestamp(maxRevisionTimestamp)} />
+              <MetricTile label="Đánh dấu bị thiếu" value={formatKnowledgeCount(selectedRun?.missingCount ?? 0)} />
             </div>
 
             {databaseSummary && (
               <div className="grid gap-3 sm:grid-cols-3">
-                <MetricTile label="Current DB Wiki Time" value={formatWikiTimestamp(databaseSummary.latestWikiRevisionTimestamp)} />
-                <MetricTile label="Local Dump Time" value={formatAuditDate(databaseSummary.latestLocalDumpTimestamp)} />
-                <MetricTile label="Pending by Source" value={`wiki ${formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)} / tuning ${formatKnowledgeCount(databaseSummary.pendingTuningEmbeddings)}`} />
+                <MetricTile label="Thời điểm wiki trong DB hiện tại" value={formatWikiTimestamp(databaseSummary.latestWikiRevisionTimestamp)} />
+                <MetricTile label="Thời điểm bản dump cục bộ" value={formatAuditDate(databaseSummary.latestLocalDumpTimestamp)} />
+                <MetricTile label="Đang chờ theo nguồn" value={`wiki ${formatKnowledgeCount(databaseSummary.pendingWikiEmbeddings)} / tuning ${formatKnowledgeCount(databaseSummary.pendingTuningEmbeddings)}`} />
               </div>
             )}
 
             {databaseSummary && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Current Coverage</div>
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Độ phủ hiện tại</div>
                 <div className="flex flex-wrap gap-2">
                   {currentCoverage.length > 0 ? (
                     currentCoverage.map((item) => (
@@ -2283,7 +2293,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                       </span>
                     ))
                   ) : (
-                    <span className="text-sm font-bold text-[#648496]">Coverage ledger has not been populated yet.</span>
+                    <span className="text-sm font-bold text-[#648496]">Sổ độ phủ chưa có dữ liệu.</span>
                   )}
                 </div>
                 {observationCoverage.length > 0 && (
@@ -2300,7 +2310,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
             {detail && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Context Kind Distribution</div>
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Phân bố loại ngữ cảnh</div>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(detail.counters.byContextKind).length > 0 ? (
                     Object.entries(detail.counters.byContextKind).map(([kind, count]) => (
@@ -2309,7 +2319,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                       </span>
                     ))
                   ) : (
-                    <span className="text-sm font-bold text-[#648496]">No context-kind counters for this run.</span>
+                    <span className="text-sm font-bold text-[#648496]">Lượt chạy này không có số đếm loại ngữ cảnh.</span>
                   )}
                 </div>
               </div>
@@ -2321,7 +2331,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 <input
                   value={titleQuery}
                   onChange={(event) => setTitleQuery(event.target.value)}
-                  placeholder="Check title, e.g. The Sims 4: Growing Together"
+                  placeholder="Kiểm tra tiêu đề, ví dụ The Sims 4: Growing Together"
                   className="w-full rounded-xl border border-[#CBD5E1] py-2 pl-9 pr-3 text-sm font-bold text-[#0F445B] outline-none transition focus:border-[#0086CE]"
                 />
               </div>
@@ -2330,14 +2340,14 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 disabled={!selectedRunId || isLoading}
                 className="rounded-xl bg-[#0086CE] px-4 py-2 text-sm font-black text-white transition hover:bg-[#0075B4] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Check Title
+                Kiểm tra tiêu đề
               </button>
             </form>
 
             {detail?.titleLookup && (
               <div className="rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-4">
                 <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#0369A1]">
-                  Title Lookup: {detail.titleLookup.query}
+                  Tra tiêu đề: {detail.titleLookup.query}
                 </div>
                 {titleLookupMatches.length > 0 ? (
                   <div className="space-y-2">
@@ -2346,11 +2356,11 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-sm font-bold text-[#0369A1]">No active wiki chunks matched that title.</div>
+                  <div className="text-sm font-bold text-[#0369A1]">Không có đoạn wiki đang dùng nào khớp tiêu đề đó.</div>
                 )}
                 {titleLookupObservations.length > 0 && (
                   <div className="mt-4 rounded-xl border border-[#BDE0F5] bg-white p-3">
-                    <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[#0369A1]">Source Observations</div>
+                    <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-[#0369A1]">Quan sát nguồn</div>
                     <div className="space-y-2">
                       {titleLookupObservations.slice(0, 6).map((observation) => (
                         <div key={`${observation.sourceLabel}:${observation.sourceKey}:${observation.chunkIndex}`} className="rounded-lg border border-[#E5F0F6] bg-[#F8FAFC] p-2">
@@ -2364,7 +2374,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                               <span>{formatChunkCountLabel(observation.totalChunks)}</span>
                             )}
                             <span>
-                              rev {observation.wikiRevisionId ?? 'unknown'} - {formatWikiTimestamp(observation.wikiRevisionTimestamp)}
+                              rev {observation.wikiRevisionId ?? 'không rõ'} - {formatWikiTimestamp(observation.wikiRevisionTimestamp)}
                             </span>
                           </div>
                           <div className="mt-1 text-xs font-medium leading-5 text-[#4A6B7C]">{observation.summaryPreview}</div>
@@ -2382,7 +2392,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                   <div className="text-xs font-black uppercase tracking-wider text-[#648496]">{sampleSourceLabel}</div>
                   {detail.samples.sampleSource === 'current_db' && (
                     <div className="text-[11px] font-bold text-[#92400E]">
-                      Legacy run has no durable summary sample; showing current row ownership.
+                      Lượt chạy cũ không lưu mẫu tóm tắt; đang hiện quyền sở hữu dòng hiện tại.
                     </div>
                   )}
                 </div>
@@ -2391,7 +2401,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                     <WikiSampleRow key={sample.id} sample={sample} />
                   ))}
                   {importedPageSamples.length === 0 && (
-                    <div className="text-sm font-bold text-[#648496]">No imported sample rows for this run.</div>
+                    <div className="text-sm font-bold text-[#648496]">Lượt chạy này không có dòng mẫu đã nhập.</div>
                   )}
                 </div>
               </div>
@@ -2409,7 +2419,7 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <span className="font-black text-[#0F445B]">{sample.title}</span>
         <span className="rounded-full bg-[#EEF6FB] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#0086CE]">
-          {sample.contextKind ?? 'unknown'}
+          {sample.contextKind ?? 'không rõ'}
         </span>
         {sample.sourceConfidence && (
           <span className="rounded-full bg-[#F8FAFC] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#4A6B7C]">
@@ -2422,7 +2432,7 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
           </span>
         )}
         <span className="text-xs font-bold text-[#648496]">
-          rev {sample.wikiRevisionId ?? 'unknown'} - {formatWikiTimestamp(sample.wikiRevisionTimestamp)}
+          rev {sample.wikiRevisionId ?? 'không rõ'} - {formatWikiTimestamp(sample.wikiRevisionTimestamp)}
         </span>
         {sample.sourceUrl && (
           <a
@@ -2431,7 +2441,7 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
             rel="noreferrer"
             className="inline-flex items-center gap-1 text-xs font-black text-[#0086CE] hover:underline"
           >
-            Source <ExternalLink className="h-3 w-3" />
+            Nguồn <ExternalLink className="h-3 w-3" />
           </a>
         )}
       </div>

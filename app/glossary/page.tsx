@@ -105,7 +105,7 @@ export default function GlossaryPage() {
       const response = await fetch(`/api/glossary?${params.toString()}`, { cache: 'no-store' });
       const payload = (await response.json()) as GlossaryResponse;
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error?.message || 'Failed to load glossary');
+        throw new Error(payload.error?.message || 'Không tải được bảng thuật ngữ.');
       }
 
       setEntries(payload.data ?? []);
@@ -117,7 +117,7 @@ export default function GlossaryPage() {
       setTotalPages(1);
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to load glossary',
+        text: error instanceof Error ? error.message : 'Không tải được bảng thuật ngữ.',
       });
     } finally {
       setLoading(false);
@@ -180,7 +180,7 @@ export default function GlossaryPage() {
 
       const payload = (await response.json()) as GlossaryMutationResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Failed to save glossary entry');
+        throw new Error(payload.error?.message || 'Không lưu được thuật ngữ.');
       }
 
       setModalOpen(false);
@@ -188,13 +188,13 @@ export default function GlossaryPage() {
       setEditingId(null);
       setMessage({
         type: 'success',
-        text: editingId ? 'Glossary term updated.' : 'Glossary term created.',
+        text: editingId ? 'Đã cập nhật thuật ngữ.' : 'Đã tạo thuật ngữ.',
       });
       await loadEntries();
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to save glossary entry',
+        text: error instanceof Error ? error.message : 'Không lưu được thuật ngữ.',
       });
     } finally {
       setSaving(false);
@@ -219,19 +219,19 @@ export default function GlossaryPage() {
       });
       const payload = (await response.json()) as GlossaryMutationResponse;
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error?.message || 'Failed to update glossary status');
+        throw new Error(payload.error?.message || 'Không cập nhật được trạng thái thuật ngữ.');
       }
 
       setMessage({
         type: 'success',
-        text: nextStatus === 'excluded' ? 'Glossary term excluded.' : 'Glossary term accepted.',
+        text: nextStatus === 'excluded' ? 'Đã loại thuật ngữ.' : 'Đã chấp nhận thuật ngữ.',
       });
       await loadEntries();
       return true;
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to update glossary status',
+        text: error instanceof Error ? error.message : 'Không cập nhật được trạng thái thuật ngữ.',
       });
       return false;
     } finally {
@@ -248,16 +248,16 @@ export default function GlossaryPage() {
       });
       const payload = (await response.json()) as { success: boolean; error?: { message?: string } };
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error?.message || 'Failed to delete glossary entry');
+        throw new Error(payload.error?.message || 'Không xóa được thuật ngữ.');
       }
 
       setDeletingId(null);
-      setMessage({ type: 'success', text: 'Glossary term deleted.' });
+      setMessage({ type: 'success', text: 'Đã xóa thuật ngữ.' });
       await loadEntries();
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to delete glossary entry',
+        text: error instanceof Error ? error.message : 'Không xóa được thuật ngữ.',
       });
     }
   };
@@ -265,23 +265,23 @@ export default function GlossaryPage() {
   const columns: AdminDataTableColumn<GlossaryEntry>[] = [
     {
       key: 'english',
-      header: 'English',
+      header: 'Tiếng Anh',
       render: (entry) => <span className="font-semibold text-foreground">{entry.englishTerm}</span>,
     },
     {
       key: 'vietnamese',
-      header: 'Vietnamese',
+      header: 'Tiếng Việt',
       render: (entry) => <span className="text-emerald-700">{entry.vietnameseTerm}</span>,
     },
     {
       key: 'rules',
-      header: 'Rules',
+      header: 'Quy tắc',
       className: 'max-w-[320px] px-5 py-4',
-      render: (entry) => entry.rulesContext || <span className="text-muted-foreground">No extra rules</span>,
+      render: (entry) => entry.rulesContext || <span className="text-muted-foreground">Không có quy tắc thêm</span>,
     },
     {
       key: 'lock',
-      header: 'Lock',
+      header: 'Khóa',
       render: (entry) => (
         <span
           className={cn(
@@ -292,23 +292,23 @@ export default function GlossaryPage() {
           )}
         >
           {entry.isLocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
-          {entry.isLocked ? 'Locked' : 'Unlocked'}
+          {entry.isLocked ? 'Đã khóa' : 'Không khóa'}
         </span>
       ),
     },
     {
       key: 'ambiguous',
-      header: 'Matching',
+      header: 'Khớp',
       render: (entry) =>
         entry.ambiguous ? (
           <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-700">
-            Ambiguous
+            Mơ hồ
           </span>
         ) : null,
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Trạng thái',
       render: (entry) => (
         <div className="max-w-[240px]">
           <span
@@ -320,7 +320,7 @@ export default function GlossaryPage() {
             )}
           >
             {entry.status === 'excluded' ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-            {entry.status === 'excluded' ? 'Excluded' : 'Accepted'}
+            {entry.status === 'excluded' ? 'Đã loại' : 'Đã chấp nhận'}
           </span>
           {entry.status === 'excluded' && entry.excludedReason ? (
             <p className="mt-1.5 break-words text-xs text-muted-foreground">{entry.excludedReason}</p>
@@ -330,12 +330,12 @@ export default function GlossaryPage() {
     },
     {
       key: 'updated',
-      header: 'Updated',
+      header: 'Cập nhật',
       render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString()}</span>,
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: 'Thao tác',
       render: (entry) => (
         <div className="flex flex-wrap gap-2">
           <button
@@ -358,7 +358,7 @@ export default function GlossaryPage() {
             ) : (
               <Ban className="h-3.5 w-3.5" />
             )}
-            {entry.status === 'excluded' ? 'Accept' : 'Exclude'}
+            {entry.status === 'excluded' ? 'Chấp nhận' : 'Loại'}
           </button>
           <button
             type="button"
@@ -366,7 +366,7 @@ export default function GlossaryPage() {
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground/80 transition hover:bg-background"
           >
             <PencilLine className="h-3.5 w-3.5" />
-            Edit
+            Sửa
           </button>
           <button
             type="button"
@@ -374,7 +374,7 @@ export default function GlossaryPage() {
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/10"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Delete
+            Xóa
           </button>
         </div>
       ),
@@ -384,9 +384,9 @@ export default function GlossaryPage() {
   return (
     <AdminPageShell>
         <AdminToolbar
-          eyebrow="Glossary"
-          title="Terminology Management"
-          description="Curate locked Sims terms, edit terminology rules, and search canonical translations quickly."
+          eyebrow="Bảng thuật ngữ"
+          title="Quản lý thuật ngữ"
+          description="Quản lý thuật ngữ khóa của Sims, sửa quy tắc thuật ngữ và tìm nhanh bản dịch chuẩn."
           searchSlot={
             <AdminSearchInput
               value={query}
@@ -394,7 +394,7 @@ export default function GlossaryPage() {
                 setQuery(value);
                 setPage(1);
               }}
-              placeholder="Search English or Vietnamese terms..."
+              placeholder="Tìm thuật ngữ tiếng Anh hoặc tiếng Việt…"
             />
           }
           actionsSlot={
@@ -407,12 +407,12 @@ export default function GlossaryPage() {
                 }}
                 className="min-h-12 rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground"
               >
-                <option value="all">All terms</option>
-                <option value="locked">Locked only</option>
-                <option value="unlocked">Unlocked only</option>
+                <option value="all">Tất cả thuật ngữ</option>
+                <option value="locked">Chỉ thuật ngữ khóa</option>
+                <option value="unlocked">Chỉ thuật ngữ không khóa</option>
               </select>
               <select
-                aria-label="Filter by status"
+                aria-label="Lọc theo trạng thái"
                 value={statusFilter}
                 onChange={(event) => {
                   setStatusFilter(event.target.value as typeof statusFilter);
@@ -420,9 +420,9 @@ export default function GlossaryPage() {
                 }}
                 className="min-h-12 rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <option value="all">All statuses</option>
-                <option value="accepted">Accepted</option>
-                <option value="excluded">Excluded</option>
+                <option value="all">Tất cả trạng thái</option>
+                <option value="accepted">Đã chấp nhận</option>
+                <option value="excluded">Đã loại</option>
               </select>
               <button
                 type="button"
@@ -430,18 +430,18 @@ export default function GlossaryPage() {
                 className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-700"
               >
                 <Plus className="h-4 w-4" />
-                Quick Add
+                Thêm nhanh
               </button>
             </>
           }
         />
 
         <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-5 py-4 text-sm leading-6 text-emerald-700">
-          Locked terms are prompt constraints: they are injected into evaluation and generation prompts, so locked glossary edits can change recommendations and auto-approve behavior.
+          Thuật ngữ khóa là ràng buộc của prompt: chúng được chèn vào prompt chấm điểm và prompt dịch, nên sửa thuật ngữ khóa có thể đổi phương án đề xuất và cách tự động duyệt.
         </div>
 
-        <AdminInfoCallout title="Lock states and bulk seeding" tone="slate">
-          Locked terms are treated as canonical terminology. Use Prompt Settings to seed the recommended Sims baseline in bulk; this table is for precise search, edit, lock/unlock, and delete review of individual terms. Excluded terms stay listed as a record but are ignored by prompts, matching, and audits.
+        <AdminInfoCallout title="Trạng thái khóa và nạp hàng loạt" tone="slate">
+          Thuật ngữ khóa được coi là thuật ngữ chuẩn. Dùng trang cài đặt Prompt để nạp hàng loạt bộ thuật ngữ Sims đề xuất; bảng này dùng để tìm chính xác, sửa, khóa/mở khóa và xóa từng thuật ngữ. Thuật ngữ đã loại vẫn được giữ trong danh sách làm hồ sơ nhưng prompt, việc khớp và kiểm tra sẽ bỏ qua chúng.
         </AdminInfoCallout>
 
         {message ? (
@@ -459,9 +459,9 @@ export default function GlossaryPage() {
 
         <WorkspaceConfirmDialog
           isOpen={excludingEntry !== null}
-          title={`Exclude "${excludingEntry?.englishTerm ?? ''}"?`}
-          description="Excluded terms stay listed as a record but are ignored by prompts, matching, and audits. You can accept the term again later."
-          confirmLabel="Exclude Term"
+          title={`Loại "${excludingEntry?.englishTerm ?? ''}"?`}
+          description="Thuật ngữ đã loại vẫn được giữ trong danh sách làm hồ sơ nhưng prompt, việc khớp và kiểm tra sẽ bỏ qua chúng. Bạn có thể chấp nhận lại thuật ngữ sau."
+          confirmLabel="Loại thuật ngữ"
           confirming={excludingEntry !== null && statusUpdatingId === excludingEntry.id}
           tone="warning"
           onCancel={() => setExcludingEntry(null)}
@@ -472,13 +472,13 @@ export default function GlossaryPage() {
           }}
         >
           <label className="block text-sm font-semibold text-foreground">
-            Reason <span className="font-normal text-muted-foreground">(optional)</span>
+            Lý do <span className="font-normal text-muted-foreground">(không bắt buộc)</span>
             <textarea
               value={excludeReason}
               onChange={(event) => setExcludeReason(event.target.value)}
               maxLength={500}
               rows={3}
-              placeholder="Why this term should not be enforced"
+              placeholder="Vì sao không áp dụng thuật ngữ này"
               className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
@@ -486,9 +486,9 @@ export default function GlossaryPage() {
 
         <WorkspaceConfirmDialog
           isOpen={deletingId !== null}
-          title="Delete glossary term?"
-          description="This will permanently remove the selected glossary term. If it is locked, future AI prompts will no longer receive that terminology constraint."
-          confirmLabel="Delete Term"
+          title="Xóa thuật ngữ?"
+          description="Thao tác này xóa vĩnh viễn thuật ngữ đã chọn. Nếu thuật ngữ đang khóa, các prompt AI sau này sẽ không còn nhận ràng buộc thuật ngữ đó."
+          confirmLabel="Xóa thuật ngữ"
           confirming={false}
           tone="danger"
           onCancel={() => setDeletingId(null)}
@@ -500,16 +500,16 @@ export default function GlossaryPage() {
             <div className="w-full max-w-2xl rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
               <div className="border-b border-border px-5 py-4">
                 <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                  {editingId ? 'Edit Term' : 'New Term'}
+                  {editingId ? 'Sửa thuật ngữ' : 'Thuật ngữ mới'}
                 </div>
                 <div className="mt-1 text-lg font-bold text-foreground">
-                  {editingId ? 'Update terminology guidance' : 'Create a new glossary term'}
+                  {editingId ? 'Cập nhật hướng dẫn thuật ngữ' : 'Tạo thuật ngữ mới'}
                 </div>
               </div>
               <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4 px-5 py-5">
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">English Term</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Thuật ngữ tiếng Anh</span>
                     <input
                       value={form.englishTerm}
                       onChange={(event) => setForm((current) => ({ ...current, englishTerm: event.target.value }))}
@@ -517,7 +517,7 @@ export default function GlossaryPage() {
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Vietnamese Term</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Thuật ngữ tiếng Việt</span>
                     <input
                       value={form.vietnameseTerm}
                       onChange={(event) => setForm((current) => ({ ...current, vietnameseTerm: event.target.value }))}
@@ -526,7 +526,7 @@ export default function GlossaryPage() {
                   </label>
                 </div>
                 <label className="space-y-2 block">
-                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Rules / Context</span>
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Quy tắc / ngữ cảnh</span>
                   <textarea
                     value={form.rulesContext}
                     onChange={(event) => setForm((current) => ({ ...current, rulesContext: event.target.value }))}
@@ -540,11 +540,11 @@ export default function GlossaryPage() {
                     onChange={(event) => setForm((current) => ({ ...current, isLocked: event.target.checked }))}
                     className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
                   />
-                  Lock this term for prompt injection
+                  Khóa thuật ngữ này để chèn vào prompt
                 </label>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Accept Variants (comma-separated)</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Biến thể chấp nhận (cách nhau bằng dấu phẩy)</span>
                     <input
                       value={form.acceptVariants}
                       onChange={(event) => setForm((current) => ({ ...current, acceptVariants: event.target.value }))}
@@ -552,7 +552,7 @@ export default function GlossaryPage() {
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Source Variants (comma-separated)</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Biến thể bản tiếng Anh (cách nhau bằng dấu phẩy)</span>
                     <input
                       value={form.sourceVariants}
                       onChange={(event) => setForm((current) => ({ ...current, sourceVariants: event.target.value }))}
@@ -561,7 +561,7 @@ export default function GlossaryPage() {
                   </label>
                 </div>
                 <label className="space-y-2 block">
-                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Exclude phrases (separate with |)</span>
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Cụm từ loại trừ (cách nhau bằng |)</span>
                   <input
                     value={form.excludePattern}
                     placeholder="a lot|lots of"
@@ -576,7 +576,7 @@ export default function GlossaryPage() {
                     onChange={(event) => setForm((current) => ({ ...current, caseSensitive: event.target.checked }))}
                     className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
                   />
-                  Case sensitive
+                  Phân biệt hoa thường
                 </label>
                 <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
                   <input
@@ -585,12 +585,12 @@ export default function GlossaryPage() {
                     onChange={(event) => setForm((current) => ({ ...current, ambiguous: event.target.checked }))}
                     className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
                   />
-                  Ambiguous (reference only)
+                  Mơ hồ (chỉ để tham khảo)
                 </label>
                 <div className="flex justify-end gap-3">
                   <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70">
                     <X className="mr-2 inline h-4 w-4" />
-                    Cancel
+                    Hủy
                   </button>
                   <button
                     type="submit"
@@ -598,7 +598,7 @@ export default function GlossaryPage() {
                     className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-emerald-950 disabled:opacity-50"
                   >
                     {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <PencilLine className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                    {editingId ? 'Update Term' : 'Create Term'}
+                    {editingId ? 'Cập nhật thuật ngữ' : 'Tạo thuật ngữ'}
                   </button>
                 </div>
               </form>
@@ -607,21 +607,21 @@ export default function GlossaryPage() {
         ) : null}
 
         <AppErrorBoundary
-          title="Error loading glossary"
-          description="This terminology manager section hit a rendering error. The app shell and navigation should remain usable."
+          title="Lỗi khi tải bảng thuật ngữ"
+          description="Phần quản lý thuật ngữ gặp lỗi hiển thị. Khung ứng dụng và thanh điều hướng vẫn dùng được."
         >
           <AdminTableShell
-            title="Glossary Table"
-            subtitle="Locked terms are injected into prompts and used for consistency across exports."
-            countLabel="visible"
+            title="Bảng thuật ngữ"
+            subtitle="Thuật ngữ khóa được chèn vào prompt và dùng để giữ thống nhất khi xuất."
+            countLabel="đang hiển thị"
             countValue={total}
             loading={loading}
             empty={!loading && entries.length === 0}
             emptyState={
               <AdminEmptyState
                 icon={<BookOpen className="h-8 w-8" />}
-                title="No glossary entries"
-                description="No glossary terms match the current filters."
+                title="Chưa có thuật ngữ"
+                description="Không có thuật ngữ nào khớp bộ lọc hiện tại."
               />
             }
             footer={

@@ -48,7 +48,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: 'no-store', ...init });
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
   if (!response.ok || !payload?.success || payload.data === undefined) {
-    throw Object.assign(new Error(payload?.error?.message ?? `Request failed (${response.status}).`), {
+    throw Object.assign(new Error(payload?.error?.message ?? `Yêu cầu thất bại (${response.status}).`), {
       status: response.status,
     });
   }
@@ -92,7 +92,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
         })
       );
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Failed to check consistency.');
+      setError(loadError instanceof Error ? loadError.message : 'Không kiểm tra được độ nhất quán.');
     } finally {
       setLoading(false);
     }
@@ -124,7 +124,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ key: pending.group.key, vietnameseText: pending.vietnameseText }),
       });
-      setNotice(`Updated ${result.changedCount} approved row${result.changedCount === 1 ? '' : 's'}.`);
+      setNotice(`Đã cập nhật ${result.changedCount} dòng đã duyệt.`);
       setPending(null);
       if (result.changedCount > 0) onApplied?.();
       await load();
@@ -133,7 +133,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
       // Rows are applied one by one, so a failure can leave earlier rows already changed.
       onApplied?.();
       await load();
-      setError(applyError instanceof Error ? applyError.message : 'Failed to apply the chosen text.');
+      setError(applyError instanceof Error ? applyError.message : 'Không áp dụng được bản dịch đã chọn.');
     } finally {
       setApplying(false);
     }
@@ -149,13 +149,13 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
           className="inline-flex items-center gap-1 rounded-md border border-amber-500 bg-white px-2.5 py-1 font-bold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
-          Check cross-pack consistency
+          Kiểm tra nhất quán giữa các pack
         </button>
         {result ? (
           <span className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold">
             {result.visibleTotal > result.groups.length
-              ? `Showing ${result.groups.length} of ${result.visibleTotal}`
-              : `${result.visibleTotal} conflicting English text${result.visibleTotal === 1 ? '' : 's'}`}
+              ? `Đang hiện ${result.groups.length} / ${result.visibleTotal}`
+              : `${result.visibleTotal} bản tiếng Anh bị xung đột`}
           </span>
         ) : null}
         {result && result.dismissedTotal > 0 ? (
@@ -163,10 +163,10 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
             type="button"
             onClick={() => setShowDismissed((value) => !value)}
             aria-pressed={showDismissed}
-            aria-label={`${showDismissed ? 'Hide' : 'Show'} ${result.dismissedTotal} dismissed conflicting English text${result.dismissedTotal === 1 ? '' : 's'}`}
+            aria-label={`${showDismissed ? 'Ẩn' : 'Hiện'} ${result.dismissedTotal} bản tiếng Anh xung đột đã bỏ qua`}
             className={`rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
           >
-            {result.dismissedTotal} dismissed · {showDismissed ? 'Hide' : 'Show'}
+            {result.dismissedTotal} đã bỏ qua · {showDismissed ? 'Ẩn' : 'Hiện'}
           </button>
         ) : null}
         {notice ? <span className="font-bold text-emerald-800">{notice}</span> : null}
@@ -176,11 +176,11 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
       ) : null}
       {result && result.visibleTotal === 0 && result.dismissedTotal === 0 ? (
         <div className="mt-2 text-amber-900/80">
-          No conflicts: every English text has a single approved Vietnamese translation.
+          Không có xung đột: mỗi bản tiếng Anh chỉ có một bản dịch tiếng Việt đã duyệt.
         </div>
       ) : null}
       {result && result.visibleTotal === 0 && result.dismissedTotal > 0 && !showDismissed ? (
-        <div className="mt-2 text-amber-900/80">All conflicts are dismissed.</div>
+        <div className="mt-2 text-amber-900/80">Mọi xung đột đã được bỏ qua.</div>
       ) : null}
       {listed.length > 0 ? (
         <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto pr-1">
@@ -198,20 +198,20 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                     type="button"
                     onClick={() => restore(group)}
                     disabled={applying || loading}
-                    aria-label={`Restore dismissed conflict for ${group.englishText}`}
+                    aria-label={`Khôi phục xung đột đã bỏ qua cho ${group.englishText}`}
                     className={`shrink-0 rounded-md border border-amber-500 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
                   >
-                    Restore
+                    Khôi phục
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => dismiss(group)}
                     disabled={applying || loading}
-                    aria-label={`Dismiss conflict for ${group.englishText}`}
+                    aria-label={`Bỏ qua xung đột cho ${group.englishText}`}
                     className={`shrink-0 rounded-md border border-amber-500 bg-white px-2 py-0.5 font-bold text-amber-900 transition hover:bg-amber-100 ${FOCUS_RING}`}
                   >
-                    Dismiss
+                    Bỏ qua
                   </button>
                 )}
               </div>
@@ -221,7 +221,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                     <div className="min-w-0 flex-1">
                       <div className="break-words text-foreground">{variant.vietnameseText}</div>
                       <div className="text-[10px] text-muted-foreground">
-                        {variant.count} row{variant.count === 1 ? '' : 's'} · {formatPacks(variant.packs)}
+                        {variant.count} dòng · {formatPacks(variant.packs)}
                       </div>
                     </div>
                     <button
@@ -232,7 +232,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
                       disabled={applying || loading}
                       className="shrink-0 rounded-md border border-amber-600 bg-amber-600 px-2 py-0.5 font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Use for all
+                      Dùng cho tất cả
                     </button>
                   </li>
                 ))}
@@ -243,13 +243,13 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
       ) : null}
       <WorkspaceConfirmDialog
         isOpen={pending !== null}
-        title="Use this translation for all?"
+        title="Dùng bản dịch này cho tất cả?"
         description={
           pending
-            ? `${pending.count} approved row${pending.count === 1 ? '' : 's'} with the same English text will be changed to "${pending.vietnameseText}". Each change is recorded in the version history.`
+            ? `${pending.count} dòng đã duyệt có cùng bản tiếng Anh sẽ được đổi thành "${pending.vietnameseText}". Mỗi thay đổi đều được ghi vào lịch sử phiên bản.`
             : ''
         }
-        confirmLabel="Use for all"
+        confirmLabel="Dùng cho tất cả"
         confirming={applying}
         tone="warning"
         onCancel={() => setPending(null)}

@@ -33,11 +33,11 @@ export function AdminTableShell(props: {
         <div className="px-5 py-10 text-center text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Loading...
+            Đang tải…
           </span>
         </div>
       ) : props.empty ? (
-        <div className="p-5">{props.emptyState ?? <AdminEmptyState title="No results" description="No records match the current filters." />}</div>
+        <div className="p-5">{props.emptyState ?? <AdminEmptyState title="Không có kết quả" description="Không có mục nào khớp bộ lọc hiện tại." />}</div>
       ) : (
         <>
           {props.children}

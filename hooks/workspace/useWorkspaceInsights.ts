@@ -112,7 +112,7 @@ export function useWorkspaceInsights(input: {
         const payload = (await response.json()) as GlossarySuggestionResponse;
 
         if (!response.ok || !payload.success) {
-          throw new Error(payload.error?.message || 'Failed to load glossary suggestions.');
+          throw new Error(payload.error?.message || 'Không tải được gợi ý từ bảng thuật ngữ.');
         }
 
         if (!cancelled) {
@@ -123,7 +123,7 @@ export function useWorkspaceInsights(input: {
       } catch (error) {
         if (!cancelled) {
           setGlossarySuggestionsError(
-            error instanceof Error ? error.message : 'Failed to load glossary suggestions.'
+            error instanceof Error ? error.message : 'Không tải được gợi ý từ bảng thuật ngữ.'
           );
         }
       } finally {

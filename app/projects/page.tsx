@@ -125,13 +125,13 @@ function formatFileFormat(value: ProjectSourceFormat): string {
     case 'stbl':
       return 'STBL';
     default:
-      return 'Package Export';
+      return 'Xuất từ package';
   }
 }
 
 function formatImportedAt(value: string | null): string {
   if (!value) {
-    return 'Imported date unavailable';
+    return 'Không rõ ngày nhập';
   }
 
   return new Date(value).toLocaleString();
@@ -199,23 +199,23 @@ export default function ProjectsPage() {
   const confirmProjectFileCount = confirmDialog ? filesByProject[confirmDialog.projectId]?.length ?? 0 : 0;
   const projectWorkflowSteps: AdminWorkflowStep[] = [
     {
-      label: 'Select',
-      description: selectedProject ? selectedProject.name : 'Choose or create a mod',
+      label: 'Chọn',
+      description: selectedProject ? selectedProject.name : 'Chọn hoặc tạo một mod',
       state: selectedProject || mode === 'create' ? 'done' : 'current',
     },
     {
-      label: 'Import',
-      description: selectedProjectFiles.length > 0 ? `${selectedProjectFiles.length} source file${selectedProjectFiles.length === 1 ? '' : 's'}` : 'Upload source strings',
+      label: 'Nhập',
+      description: selectedProjectFiles.length > 0 ? `${selectedProjectFiles.length} tệp nguồn` : 'Tải lên chuỗi nguồn',
       state: !selectedProject ? 'pending' : importing ? 'current' : selectedProjectFiles.length > 0 ? 'done' : 'current',
     },
     {
-      label: 'Translate',
-      description: 'Work rows in Workspace',
+      label: 'Dịch',
+      description: 'Xử lý các dòng trong Không gian dịch',
       state: selectedProjectFiles.length > 0 ? 'current' : 'pending',
     },
     {
-      label: 'Maintain',
-      description: 'Edit metadata or delete scope',
+      label: 'Bảo trì',
+      description: 'Sửa metadata hoặc xóa phạm vi',
       state: selectedProject ? 'current' : 'pending',
     },
   ];
@@ -234,7 +234,7 @@ export default function ProjectsPage() {
       const projectResponse = await fetch('/api/projects?kind=mod', { cache: 'no-store' });
       const projectPayload = (await projectResponse.json()) as ProjectResponse;
       if (!projectResponse.ok || !projectPayload.success || !projectPayload.data) {
-        throw new Error(projectPayload.error?.message || 'Failed to load mod projects.');
+        throw new Error(projectPayload.error?.message || 'Không tải được các dự án mod.');
       }
 
       const nextProjects = projectPayload.data;
@@ -259,7 +259,7 @@ export default function ProjectsPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to load mod projects.',
+        text: error instanceof Error ? error.message : 'Không tải được các dự án mod.',
       });
     } finally {
       setLoading(false);
@@ -293,13 +293,13 @@ export default function ProjectsPage() {
       const payload = (await response.json()) as GenerateIdentifiersResponse;
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Failed to suggest a Mod ID and Mod Prefix.');
+        throw new Error(payload.error?.message || 'Không gợi ý được Mod ID và tiền tố mod.');
       }
 
       return payload.data;
     } catch (error) {
       setIdentifierRequestError(
-        error instanceof Error ? error.message : 'Failed to suggest a Mod ID and Mod Prefix.'
+        error instanceof Error ? error.message : 'Không gợi ý được Mod ID và tiền tố mod.'
       );
       return null;
     }
@@ -311,7 +311,7 @@ export default function ProjectsPage() {
     if (!projectForm.name.trim()) {
       setMessage({
         type: 'error',
-        text: 'Mod Name is required before creating a project.',
+        text: 'Cần nhập tên mod trước khi tạo dự án.',
       });
       return;
     }
@@ -329,7 +329,7 @@ export default function ProjectsPage() {
         const generated = await requestGeneratedIdentifiers();
 
         if (!generated) {
-          throw new Error('Failed to generate a unique Mod ID and Mod Prefix.');
+          throw new Error('Không tạo được Mod ID và tiền tố mod không trùng lặp.');
         }
 
         nextKey = nextKey || generated.modId;
@@ -357,7 +357,7 @@ export default function ProjectsPage() {
       const payload = (await response.json()) as CreateProjectResponse;
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Failed to create the mod project.');
+        throw new Error(payload.error?.message || 'Không tạo được dự án mod.');
       }
 
       setProjectForm({
@@ -372,12 +372,12 @@ export default function ProjectsPage() {
       setSelectedProjectId(payload.data.id);
       setMessage({
         type: 'success',
-        text: `Created "${payload.data.name}". You can upload source strings for it now.`,
+        text: `Đã tạo "${payload.data.name}". Giờ bạn có thể tải lên chuỗi nguồn cho dự án này.`,
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to create the mod project.',
+        text: error instanceof Error ? error.message : 'Không tạo được dự án mod.',
       });
     } finally {
       setCreateSubmitPhase('idle');
@@ -390,7 +390,7 @@ export default function ProjectsPage() {
     if (!effectiveSelectedProjectId) {
       setMessage({
         type: 'error',
-        text: 'Choose a mod project before uploading source strings.',
+        text: 'Hãy chọn một dự án mod trước khi tải lên chuỗi nguồn.',
       });
       return;
     }
@@ -402,7 +402,7 @@ export default function ProjectsPage() {
     if (!file) {
       setMessage({
         type: 'error',
-        text: 'Choose a source file to import.',
+        text: 'Hãy chọn tệp nguồn để nhập.',
       });
       return;
     }
@@ -424,7 +424,7 @@ export default function ProjectsPage() {
       const payload = (await response.json()) as ImportProjectFileResponse;
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Failed to import source strings.');
+        throw new Error(payload.error?.message || 'Không nhập được chuỗi nguồn.');
       }
 
       await loadProjects();
@@ -433,14 +433,14 @@ export default function ProjectsPage() {
       setMessage({
         type: 'success',
         text: payload.data.fileCreated
-          ? `Imported ${payload.data.projectedCount} strings from "${payload.data.file.title}" and created a new source file record automatically. The strings are now available in Workspace.`
-          : `Imported ${payload.data.projectedCount} strings into "${payload.data.file.title}". The strings are now available in Workspace.`,
+          ? `Đã nhập ${payload.data.projectedCount} chuỗi từ "${payload.data.file.title}" và tự tạo bản ghi tệp nguồn mới. Các chuỗi đã có trong Không gian dịch.`
+          : `Đã nhập ${payload.data.projectedCount} chuỗi vào "${payload.data.file.title}". Các chuỗi đã có trong Không gian dịch.`,
       });
       form.reset();
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to import source strings.',
+        text: error instanceof Error ? error.message : 'Không nhập được chuỗi nguồn.',
       });
     } finally {
       setImporting(false);
@@ -465,7 +465,7 @@ export default function ProjectsPage() {
       const payload = (await response.json()) as DeleteProjectResponse;
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Failed to delete the mod project.');
+        throw new Error(payload.error?.message || 'Không xóa được dự án mod.');
       }
 
       setProjects((current) => current.filter((project) => project.id !== confirmDialog.projectId));
@@ -478,12 +478,12 @@ export default function ProjectsPage() {
       setConfirmDialog(null);
       setMessage({
         type: 'success',
-        text: `Deleted "${payload.data.projectName}" and removed ${payload.data.deletedFiles} files, ${payload.data.deletedSourceStrings} source strings, and ${payload.data.deletedTranslations} translations.`,
+        text: `Đã xóa "${payload.data.projectName}" cùng ${payload.data.deletedFiles} tệp, ${payload.data.deletedSourceStrings} chuỗi nguồn và ${payload.data.deletedTranslations} bản dịch.`,
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to delete the mod project.',
+        text: error instanceof Error ? error.message : 'Không xóa được dự án mod.',
       });
     } finally {
       setDeletingProjectId(null);
@@ -517,7 +517,7 @@ export default function ProjectsPage() {
       });
       const payload = (await response.json()) as UpdateProjectResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Failed to update the mod project.');
+        throw new Error(payload.error?.message || 'Không cập nhật được dự án mod.');
       }
 
       setProjects((current) =>
@@ -526,12 +526,12 @@ export default function ProjectsPage() {
       setEditingProjectId(null);
       setMessage({
         type: 'success',
-        text: `Updated "${payload.data.name}".`,
+        text: `Đã cập nhật "${payload.data.name}".`,
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to update the mod project.',
+        text: error instanceof Error ? error.message : 'Không cập nhật được dự án mod.',
       });
     }
   };
@@ -539,14 +539,14 @@ export default function ProjectsPage() {
   return (
     <AdminPageShell>
         <AdminToolbar
-          eyebrow="Projects"
-          title="Manage Third-Party Mod Translations"
-          description="Create, edit, import, and maintain mod translation projects without disturbing project-scoped relations."
+          eyebrow="Dự án"
+          title="Quản lý bản dịch mod bên thứ ba"
+          description="Tạo, sửa, nhập và bảo trì các dự án dịch mod mà không ảnh hưởng đến dữ liệu thuộc phạm vi dự án."
           searchSlot={
             <AdminSearchInput
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Search mods by name, ID, or creator..."
+              placeholder="Tìm mod theo tên, ID hoặc tác giả…"
             />
           }
           actionsSlot={
@@ -560,7 +560,7 @@ export default function ProjectsPage() {
               className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-blue-border bg-badge-blue px-4 py-3 text-sm font-bold text-badge-blue-foreground transition-colors duration-200 hover:bg-badge-blue/20"
             >
               <Plus className="h-4 w-4" />
-              Add New Mod
+              Thêm mod mới
             </button>
           }
         />
@@ -580,15 +580,15 @@ export default function ProjectsPage() {
 
         <AdminWorkflowSteps steps={projectWorkflowSteps} />
 
-        <AdminInfoCallout title="Project lifecycle and delete scope" tone="slate">
-          Projects own imported mod files, source strings, and project translations. Deleting a project removes only that project-owned data; global Dictionary Explorer rows, glossary terms, semantic memory from other scopes, and dictionary vector index operations remain on their own pages.
+        <AdminInfoCallout title="Vòng đời dự án và phạm vi xóa" tone="slate">
+          Mỗi dự án sở hữu các tệp mod đã nhập, chuỗi nguồn và bản dịch của dự án. Xóa dự án chỉ gỡ dữ liệu thuộc dự án đó; các dòng Từ điển chung, thuật ngữ trong bảng thuật ngữ, bộ nhớ ngữ nghĩa của phạm vi khác và thao tác chỉ mục vector của từ điển vẫn nằm ở trang riêng.
         </AdminInfoCallout>
 
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
-          title="Delete this mod project?"
-          description={`Deleting ${confirmDialog?.projectName ?? 'this project'} will permanently remove ${confirmProjectFileCount.toLocaleString()} imported source file${confirmProjectFileCount === 1 ? '' : 's'}, plus all source strings and translations owned by the project. This cannot be undone.`}
-          confirmLabel="Delete Project"
+          title="Xóa dự án mod này?"
+          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString()} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
+          confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
           tone="danger"
           onCancel={() => {
@@ -603,13 +603,13 @@ export default function ProjectsPage() {
           <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/45 px-4">
             <div className="w-full max-w-2xl rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
               <div className="border-b border-border px-5 py-4">
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Edit Project</div>
-                <div className="mt-1 text-lg font-bold text-foreground">Update mod metadata safely</div>
+                <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Sửa dự án</div>
+                <div className="mt-1 text-lg font-bold text-foreground">Cập nhật metadata của mod an toàn</div>
               </div>
               <form onSubmit={(event) => void handleUpdateProject(event)} className="space-y-4 px-5 py-5">
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod Name</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tên mod</span>
                     <input
                       value={editForm.name}
                       onChange={(event) => setEditForm((current) => ({ ...current, name: event.target.value }))}
@@ -617,7 +617,7 @@ export default function ProjectsPage() {
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Creator / Author</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Người tạo / tác giả</span>
                     <input
                       value={editForm.author}
                       onChange={(event) => setEditForm((current) => ({ ...current, author: event.target.value }))}
@@ -633,7 +633,7 @@ export default function ProjectsPage() {
                     />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod Prefix</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tiền tố mod</span>
                     <input
                       value={editForm.namespace}
                       onChange={(event) => setEditForm((current) => ({ ...current, namespace: event.target.value }))}
@@ -647,14 +647,14 @@ export default function ProjectsPage() {
                     onClick={() => setEditingProjectId(null)}
                     className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70"
                   >
-                    Cancel
+                    Hủy
                   </button>
                   <button
                     type="submit"
                     className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground"
                   >
                     <PencilLine className="h-4 w-4" />
-                    Save Changes
+                    Lưu thay đổi
                   </button>
                 </div>
               </form>
@@ -663,17 +663,17 @@ export default function ProjectsPage() {
         ) : null}
 
         <AppErrorBoundary
-          title="Error loading projects"
-          description="This project manager section hit a rendering error. The app shell and navigation should remain usable."
+          title="Lỗi khi tải dự án"
+          description="Phần quản lý dự án gặp lỗi hiển thị. Khung ứng dụng và menu điều hướng vẫn dùng được."
         >
         <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
           <aside className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
             <div className="border-b border-border px-5 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Your Mods</div>
+                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Mod của bạn</div>
                   <div className="mt-1 text-sm font-semibold text-foreground/80">
-                    {projects.length} {projects.length === 1 ? 'project' : 'projects'}
+                    {projects.length} dự án
                   </div>
                 </div>
                 <div />
@@ -684,17 +684,17 @@ export default function ProjectsPage() {
               {loading ? (
                 <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Loading your mod projects...
+                  Đang tải các dự án mod…
                 </div>
               ) : filteredProjects.length === 0 ? (
                 <div className="p-4">
                   <AdminEmptyState
                     icon={<FolderKanban className="h-8 w-8" />}
-                    title={projects.length === 0 ? 'No mods yet' : 'No matching mods'}
+                    title={projects.length === 0 ? 'Chưa có mod nào' : 'Không có mod nào khớp'}
                     description={
                       projects.length === 0
-                        ? 'Create your first Mod Translation project to start importing source strings.'
-                        : 'Try a different search term or clear the search box.'
+                        ? 'Tạo dự án dịch mod đầu tiên để bắt đầu nhập chuỗi nguồn.'
+                        : 'Hãy thử từ khóa khác hoặc xóa ô tìm kiếm.'
                     }
                   />
                 </div>
@@ -731,7 +731,7 @@ export default function ProjectsPage() {
                               </div>
                               {isActive ? (
                                 <span className="rounded-full border border-badge-blue-border bg-badge-blue px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-badge-blue-foreground">
-                                  Selected
+                                  Đã chọn
                                 </span>
                               ) : null}
                             </div>
@@ -743,7 +743,7 @@ export default function ProjectsPage() {
                                 </span>
                               ) : null}
                               <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
-                                {fileCount} {fileCount === 1 ? 'source file' : 'source files'}
+                                {fileCount} tệp nguồn
                               </span>
                             </div>
                           </button>
@@ -756,8 +756,8 @@ export default function ProjectsPage() {
                                 openEditProject(project);
                               }}
                               className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-secondary text-foreground/80 transition-all duration-200 hover:bg-accent"
-                              aria-label={`Edit ${project.name}`}
-                              title="Edit project"
+                              aria-label={`Sửa ${project.name}`}
+                              title="Sửa dự án"
                             >
                               <PencilLine className="h-4 w-4" />
                             </button>
@@ -771,8 +771,8 @@ export default function ProjectsPage() {
                                 });
                               }}
                               className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-badge-rose-border bg-badge-rose text-badge-rose-foreground transition-all duration-200 hover:bg-badge-rose/20"
-                              aria-label={`Delete ${project.name}`}
-                              title="Delete project"
+                              aria-label={`Xóa ${project.name}`}
+                              title="Xóa dự án"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -791,11 +791,11 @@ export default function ProjectsPage() {
               <form className="p-6" onSubmit={(event) => void handleCreateProjectSubmit(event)}>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Step 1</div>
-                    <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">Create a New Mod Project</h2>
+                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bước 1</div>
+                    <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">Tạo dự án mod mới</h2>
                     <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-                      Start by naming the mod. We&apos;ll automatically suggest a unique Mod ID and Mod Prefix so you
-                      don&apos;t collide with existing projects.
+                      Bắt đầu bằng việc đặt tên mod. Hệ thống sẽ tự gợi ý Mod ID và tiền tố mod không trùng lặp để bạn
+                      không bị trùng với các dự án hiện có.
                     </p>
                   </div>
                   <button
@@ -803,13 +803,13 @@ export default function ProjectsPage() {
                     onClick={() => setMode('browse')}
                       className="rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground/80 transition-all duration-200 hover:border-ring/30 hover:bg-secondary"
                   >
-                    Back to Mods
+                    Quay lại danh sách mod
                   </button>
                 </div>
 
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod Name</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tên mod</span>
                     <input
                       value={projectForm.name}
                       onChange={(event) =>
@@ -821,7 +821,7 @@ export default function ProjectsPage() {
                   </label>
 
                   <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Creator / Author</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Người tạo / tác giả</span>
                     <input
                       value={projectForm.author}
                       onChange={(event) =>
@@ -841,9 +841,9 @@ export default function ProjectsPage() {
                   >
                     <div>
                       <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                        ⚙️ Advanced Settings
+                        ⚙️ Cài đặt nâng cao
                       </div>
-                      <div className="mt-1 text-sm font-semibold text-foreground/80">Translation Memory Scoping</div>
+                      <div className="mt-1 text-sm font-semibold text-foreground/80">Phạm vi bộ nhớ dịch</div>
                     </div>
                     <ChevronDown
                       className={cn(
@@ -869,7 +869,7 @@ export default function ProjectsPage() {
 
                       <label className="block space-y-2">
                         <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                          Mod Prefix / Namespace
+                          Tiền tố mod / namespace
                         </span>
                         <input
                           value={projectForm.namespace}
@@ -882,7 +882,7 @@ export default function ProjectsPage() {
                       </label>
 
                       <div className="text-xs text-muted-foreground">
-                        Leave these blank to let AI auto-generate them.
+                        Để trống để AI tự tạo.
                       </div>
                     </div>
                   ) : null}
@@ -900,7 +900,7 @@ export default function ProjectsPage() {
                     onClick={() => setMode('browse')}
                     className="rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground/70 transition-all duration-200 hover:border-ring/30 hover:text-foreground"
                   >
-                    Cancel
+                    Hủy
                   </button>
                   <button
                     type="submit"
@@ -913,20 +913,20 @@ export default function ProjectsPage() {
                       <Plus className="h-4 w-4" />
                     )}
                     {createSubmitPhase === 'generating'
-                      ? 'Generating & Saving...'
+                      ? 'Đang tạo và lưu…'
                       : createSubmitPhase === 'creating'
-                        ? 'Saving...'
-                        : 'Create Mod Project'}
+                        ? 'Đang lưu…'
+                        : 'Tạo dự án mod'}
                   </button>
                 </div>
               </form>
             ) : !selectedProject ? (
               <div className="flex min-h-[560px] flex-col items-center justify-center gap-4 px-6 text-center">
                 <FolderKanban className="h-12 w-12 text-foreground/70" />
-                <div className="text-2xl font-black tracking-tight text-foreground">Select a Mod to Continue</div>
+                <div className="text-2xl font-black tracking-tight text-foreground">Chọn một mod để tiếp tục</div>
                 <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-                  Choose an existing mod from the left, or create a new one. Once a mod is selected, you can upload a
-                  source file and send its strings into the translation Workspace.
+                  Chọn một mod có sẵn ở bên trái hoặc tạo mod mới. Khi đã chọn mod, bạn có thể tải lên
+                  tệp nguồn và đưa các chuỗi của nó vào Không gian dịch.
                 </p>
                 <button
                   type="button"
@@ -934,7 +934,7 @@ export default function ProjectsPage() {
                   className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-blue-border bg-badge-blue px-5 py-3 text-sm font-bold text-badge-blue-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-badge-blue/20"
                 >
                   <Plus className="h-4 w-4" />
-                  Add New Mod
+                  Thêm mod mới
                 </button>
               </div>
             ) : (
@@ -942,7 +942,7 @@ export default function ProjectsPage() {
                 <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                   <div className="space-y-6">
                     <div className="rounded-2xl border border-border bg-background/70 p-5">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Step 1</div>
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bước 1</div>
                       <h2 className="mt-1 text-2xl font-black tracking-tight text-foreground">{selectedProject.name}</h2>
                       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="rounded-full border border-border bg-secondary px-2.5 py-1 font-mono">
@@ -955,39 +955,39 @@ export default function ProjectsPage() {
                         ) : null}
                         {selectedProject.author ? (
                           <span className="rounded-full border border-border bg-secondary px-2.5 py-1">
-                            Creator: {selectedProject.author}
+                            Tác giả: {selectedProject.author}
                           </span>
                         ) : null}
                       </div>
                       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-                        This is the active mod project. Upload a new source file below, or choose an existing imported
-                        file if you want to replace/update its source strings.
+                        Đây là dự án mod đang chọn. Tải lên tệp nguồn mới bên dưới, hoặc chọn một tệp đã nhập
+                        nếu bạn muốn thay thế/cập nhật chuỗi nguồn của tệp đó.
                       </p>
                     </div>
 
                     <div className="rounded-2xl border border-border bg-background/70 p-5">
-                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Step 2</div>
-                      <h3 className="mt-1 text-xl font-black tracking-tight text-foreground">Upload Source Strings</h3>
+                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bước 2</div>
+                      <h3 className="mt-1 text-xl font-black tracking-tight text-foreground">Tải lên chuỗi nguồn</h3>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        Upload a JSON, CSV, or Excel file. If you leave the selector below on “Create a new imported
-                        source file”, we’ll automatically create the internal file record for you using the uploaded
-                        file’s name.
+                        Tải lên tệp JSON, CSV hoặc Excel. Nếu bạn để ô chọn bên dưới ở “Tự tạo tệp nguồn
+                        mới”, hệ thống sẽ tự tạo bản ghi tệp nội bộ cho bạn theo tên
+                        của tệp đã tải lên.
                       </p>
 
                       <form onSubmit={handleImport} className="mt-5 space-y-4">
                         <label className="space-y-2">
                           <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-                            Import Target
+                            Đích nhập
                           </span>
                           <select
                             value={effectiveImportFileId}
                             onChange={(event) => setSelectedExistingFileId(event.target.value)}
                             className="min-h-12 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition-all duration-200 focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15"
                           >
-                            <option value="">Create a new imported source file automatically</option>
+                            <option value="">Tự tạo tệp nguồn mới</option>
                             {selectedProjectFiles.map((file) => (
                               <option key={file.id} value={file.id}>
-                                Import into existing file: {file.title}
+                                Nhập vào tệp có sẵn: {file.title}
                               </option>
                             ))}
                           </select>
@@ -995,9 +995,9 @@ export default function ProjectsPage() {
 
                         <label className="flex min-h-[148px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-secondary/60 px-6 py-8 text-center transition-all duration-200 hover:border-blue-500/35 hover:bg-blue-500/5">
                           <UploadCloud className="h-8 w-8 text-muted-foreground" />
-                          <span className="mt-3 text-base font-bold text-foreground">Choose a source file</span>
+                          <span className="mt-3 text-base font-bold text-foreground">Chọn tệp nguồn</span>
                           <span className="mt-2 text-sm text-muted-foreground">
-                          JSON, CSV, and XLSX are supported.
+                          Hỗ trợ JSON, CSV và XLSX.
                           </span>
                           <input
                             name="source-file"
@@ -1014,7 +1014,7 @@ export default function ProjectsPage() {
                             className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-badge-emerald/20 disabled:opacity-50"
                           >
                             {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                            {importing ? 'Importing Strings...' : 'Import Into Workspace'}
+                            {importing ? 'Đang nhập chuỗi…' : 'Nhập vào Không gian dịch'}
                           </button>
                         </div>
                       </form>
@@ -1022,15 +1022,15 @@ export default function ProjectsPage() {
                   </div>
 
                   <div className="rounded-2xl border border-border bg-background/70 p-5">
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Imported Source Files</div>
+                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Tệp nguồn đã nhập</div>
                     <div className="mt-1 text-sm font-semibold text-foreground/80">
-                      {selectedProjectFiles.length} {selectedProjectFiles.length === 1 ? 'file' : 'files'}
+                      {selectedProjectFiles.length} tệp
                     </div>
 
                     <div className="mt-4 space-y-3">
                       {selectedProjectFiles.length === 0 ? (
                         <div className="rounded-2xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                          No source files have been imported for this mod yet.
+                          Mod này chưa có tệp nguồn nào được nhập.
                         </div>
                       ) : (
                         selectedProjectFiles.map((file) => (
@@ -1045,7 +1045,7 @@ export default function ProjectsPage() {
                               </div>
                               {effectiveImportFileId === file.id ? (
                                 <span className="rounded-full border border-badge-blue-border bg-badge-blue px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-badge-blue-foreground">
-                                  Selected
+                                  Đã chọn
                                 </span>
                               ) : null}
                             </div>
@@ -1055,7 +1055,7 @@ export default function ProjectsPage() {
                                 {formatFileFormat(file.sourceFormat)}
                               </span>
                               <span className="rounded-full border border-border bg-background px-2.5 py-1">
-                                {file.sourceScopeKind === 'mod_file' ? 'Mod Source File' : file.sourceScopeKind}
+                                {file.sourceScopeKind === 'mod_file' ? 'Tệp nguồn của mod' : file.sourceScopeKind}
                               </span>
                             </div>
                           </div>

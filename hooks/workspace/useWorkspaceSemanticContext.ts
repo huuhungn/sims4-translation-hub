@@ -81,7 +81,7 @@ export function useWorkspaceSemanticContext(input: {
         );
         const payload = (await response.json()) as WorkspaceSemanticContextResponse;
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to load AI context.');
+          throw new Error(payload.error?.message || 'Không tải được ngữ cảnh AI.');
         }
 
         if (!cancelled) {
@@ -93,7 +93,7 @@ export function useWorkspaceSemanticContext(input: {
         }
 
         if (!cancelled) {
-          setSemanticContextError(error instanceof Error ? error.message : 'Failed to load AI context.');
+          setSemanticContextError(error instanceof Error ? error.message : 'Không tải được ngữ cảnh AI.');
         }
       } finally {
         if (!cancelled) {

@@ -34,22 +34,22 @@ function toSafeCount(value: number): number {
 }
 
 function getTaskKindLabel(kind: QueueStatusItem['taskKind']): string {
-  if (kind === 'evaluation') return 'Evaluate options';
-  if (kind === 'batch_translate') return 'Batch translate';
-  return 'AI suggestion';
+  if (kind === 'evaluation') return 'Chấm điểm phương án';
+  if (kind === 'batch_translate') return 'Dịch hàng loạt';
+  return 'Gợi ý AI';
 }
 
 function getTaskStateLabel(state: QueueStatusItem['state']): string {
-  if (state === 'generating') return 'Running';
-  if (state === 'queued') return 'Queued';
-  if (state === 'failed') return 'Failed';
-  return 'Completed';
+  if (state === 'generating') return 'Đang chạy';
+  if (state === 'queued') return 'Đang chờ';
+  if (state === 'failed') return 'Thất bại';
+  return 'Hoàn tất';
 }
 
 function formatUpdatedAt(value: string | null): string {
-  if (!value) return 'No timestamp';
+  if (!value) return 'Không có thời gian';
   const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return 'No timestamp';
+  if (Number.isNaN(parsed.getTime())) return 'Không có thời gian';
   return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
@@ -160,36 +160,36 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
         >
           <span className="inline-flex items-center gap-2 text-sm normal-case tracking-normal">
             <Bot className="h-4 w-4 text-blue-700" />
-            AI Tasks
+            Tác vụ AI
           </span>
           {unavailable ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-500/15 px-2.5 py-1 text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5" />
-              Queue delayed
+              Hàng đợi chậm
             </span>
           ) : null}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-blue-700">
             <Loader2 className={cn('h-3.5 w-3.5', safeProcessingCount > 0 ? 'animate-spin' : '')} />
-            {safeProcessingCount} Running
+            {safeProcessingCount} đang chạy
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-1 text-amber-800">
             <Clock3 className="h-3.5 w-3.5" />
-            {safeQueuedCount} Queued
+            {safeQueuedCount} đang chờ
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-700">
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {safeCompletedCount} Completed
+            {safeCompletedCount} hoàn tất
           </span>
           {safeFailedCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-2.5 py-1 text-rose-700">
               <AlertTriangle className="h-3.5 w-3.5" />
-              {safeFailedCount} Failed
+              {safeFailedCount} thất bại
             </span>
           ) : null}
           {safeLongRunningCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-500/15 px-2.5 py-1 text-amber-800">
               <AlertTriangle className="h-3.5 w-3.5" />
-              {safeLongRunningCount} Slow
+              {safeLongRunningCount} chậm
             </span>
           ) : null}
           {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
@@ -199,8 +199,8 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
           <div className="mt-2 w-full rounded-lg border border-border bg-card/95 p-3 text-foreground shadow-2xl shadow-foreground/10 backdrop-blur-xl">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-sm font-bold">AI Task Manager</div>
-                <div className="text-xs text-muted-foreground">Running tasks stay visible while the Workspace remains editable.</div>
+                <div className="text-sm font-bold">Quản lý tác vụ AI</div>
+                <div className="text-xs text-muted-foreground">Tác vụ đang chạy vẫn hiện ở đây trong khi bạn vẫn sửa được Không gian dịch.</div>
               </div>
               <div className="flex items-center gap-2">
                 {onRefresh ? (
@@ -210,7 +210,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary px-2.5 py-1.5 text-xs font-bold text-secondary-foreground transition hover:border-primary/30 hover:bg-accent"
                   >
                     <RefreshCcw className="h-3.5 w-3.5" />
-                    Refresh
+                    Làm mới
                   </button>
                 ) : null}
                 {shouldShowCancelQueued ? (
@@ -221,7 +221,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/12 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-wait disabled:opacity-70"
                   >
                     {cancelling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
-                    {cancelling ? 'Stopping' : 'Stop queued'}
+                    {cancelling ? 'Đang dừng' : 'Dừng tác vụ đang chờ'}
                   </button>
                 ) : null}
               </div>
@@ -229,24 +229,24 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
 
             {unavailable ? (
               <div className="mt-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
-                Queue status request is delayed. Editing remains available.
+                Yêu cầu trạng thái hàng đợi đang chậm. Bạn vẫn sửa được bình thường.
               </div>
             ) : null}
             {safeProcessingCount > 0 && safeQueuedCount === 0 ? (
               <div className="mt-3 rounded-lg border border-blue-400/20 bg-blue-500/10 px-3 py-2 text-xs text-blue-700">
-                {safeProcessingCount} task{safeProcessingCount === 1 ? '' : 's'} already running. Stop queued appears only when pending jobs exist.
+                {safeProcessingCount} tác vụ đang chạy. Nút dừng tác vụ đang chờ chỉ hiện khi còn tác vụ chờ.
               </div>
             ) : null}
             {safeLongRunningCount > 0 ? (
               <div className="mt-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-800">
-                {safeLongRunningCount} task{safeLongRunningCount === 1 ? '' : 's'} running over {warningMinutes} minutes. This is a warning only; jobs are left running.
+                {safeLongRunningCount} tác vụ đã chạy quá {warningMinutes} phút. Đây chỉ là cảnh báo; các tác vụ vẫn tiếp tục chạy.
               </div>
             ) : null}
 
             <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
               {taskItems.length === 0 ? (
                 <div className="rounded-lg border border-border bg-muted/60 px-3 py-3 text-sm text-muted-foreground">
-                  No active AI task rows returned yet.
+                  Chưa có tác vụ AI nào đang hoạt động.
                 </div>
               ) : (
                 taskItems.map((item) => {
@@ -268,7 +268,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                           {getTaskKindLabel(item.taskKind)} #{item.translationId}
                         </div>
                         <div className="mt-1 truncate text-xs text-muted-foreground">
-                          {item.jobId ? `Job ${item.jobId}` : item.suggestionId ? `Suggestion ${item.suggestionId}` : item.rowId}
+                          {item.jobId ? `Tác vụ ${item.jobId}` : item.suggestionId ? `Gợi ý ${item.suggestionId}` : item.rowId}
                         </div>
                       </div>
                       <span
@@ -283,13 +283,13 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                                 : 'border-emerald-400/30 bg-emerald-500/10 text-emerald-700'
                         )}
                       >
-                        {item.isLongRunning ? 'Slow running' : getTaskStateLabel(item.state)}
+                        {item.isLongRunning ? 'Chạy chậm' : getTaskStateLabel(item.state)}
                       </span>
                     </div>
                     {item.state === 'generating' && (ageLabel || progressLabel) ? (
                       <div className="mt-2 space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <span className="truncate">{progressLabel ?? 'Running'}</span>
+                          <span className="truncate">{progressLabel ?? 'Đang chạy'}</span>
                           {ageLabel ? <span className="shrink-0">{ageLabel}</span> : null}
                         </div>
                         {progressPercent !== null ? (
@@ -311,7 +311,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                       </div>
                     ) : null}
                     <div className="mt-2 text-[11px] uppercase tracking-wide text-muted-foreground">
-                      Updated {formatUpdatedAt(item.updatedAt)}
+                      Cập nhật {formatUpdatedAt(item.updatedAt)}
                     </div>
                   </div>
                   );

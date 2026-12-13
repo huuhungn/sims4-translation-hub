@@ -7,11 +7,11 @@ export default async function DashboardPage() {
   const stats = await getTranslationStats();
 
   const cards = [
-    { title: 'Total Entries', value: stats.total, icon: Database, color: 'text-foreground/70' },
-    { title: 'Approved', value: stats.approved, icon: CheckCircle2, color: 'text-emerald-600' },
-    { title: 'Rejected', value: stats.rejected, icon: XCircle, color: 'text-rose-600' },
-    { title: 'Pending Eval', value: stats.pending, icon: RefreshCw, color: 'text-blue-600' },
-    { title: 'Human Review', value: stats.aiGenerated + stats.needsReview, icon: AlertCircle, color: 'text-amber-600' },
+    { title: 'Tổng số mục', value: stats.total, icon: Database, color: 'text-foreground/70' },
+    { title: 'Đã duyệt', value: stats.approved, icon: CheckCircle2, color: 'text-emerald-600' },
+    { title: 'Từ chối', value: stats.rejected, icon: XCircle, color: 'text-rose-600' },
+    { title: 'Chờ chấm điểm', value: stats.pending, icon: RefreshCw, color: 'text-blue-600' },
+    { title: 'Cần người soát', value: stats.aiGenerated + stats.needsReview, icon: AlertCircle, color: 'text-amber-600' },
   ];
 
   return (
@@ -20,7 +20,7 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Translation Hub</h1>
           <p className="text-muted-foreground mt-2 text-sm max-w-xl leading-relaxed font-medium">
-            Monitor AI evaluation throughput, manage human-in-the-loop review queues, and optimize the localization workflow.
+            Theo dõi tốc độ chấm điểm AI, quản lý hàng đợi soát của người dịch và tối ưu quy trình Việt hóa.
           </p>
         </div>
         <div className="hidden sm:flex items-center gap-2.5 px-4 py-2 bg-card rounded-full border border-border shadow-sm text-sm font-semibold text-foreground">
@@ -28,7 +28,7 @@ export default async function DashboardPage() {
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
           </div>
-          System Operational
+          Hệ thống đang hoạt động
         </div>
       </header>
 
@@ -57,7 +57,7 @@ export default async function DashboardPage() {
         <div className="col-span-2 rounded-2xl border border-border bg-card p-8 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
             <BarChart3 className="w-5 h-5 text-muted-foreground" />
-            <h3 className="text-lg font-bold text-foreground">Pipeline Health</h3>
+            <h3 className="text-lg font-bold text-foreground">Tình trạng quy trình</h3>
           </div>
           <div className="space-y-4">
             <div className="flex justify-between items-center p-5 rounded-xl bg-muted/80 border border-border hover:border-ring/30 transition-colors">
@@ -65,7 +65,7 @@ export default async function DashboardPage() {
                 <div className="p-2 bg-card rounded-lg shadow-sm border border-border">
                   <Layers className="w-5 h-5 text-blue-600" />
                 </div>
-                <span className="text-sm font-semibold text-foreground/80">Duplicate Groups Awaiting Processing</span>
+                <span className="text-sm font-semibold text-foreground/80">Nhóm trùng lặp chờ xử lý</span>
               </div>
               <span className="font-black text-foreground text-xl">{stats.duplicateGroups}</span>
             </div>
@@ -77,15 +77,15 @@ export default async function DashboardPage() {
              <div>
                <div className="flex items-center gap-2.5 mb-5 text-blue-600">
                  <Clock className="w-5 h-5" />
-                 <span className="text-xs font-bold uppercase tracking-widest">Worker Status</span>
+                 <span className="text-xs font-bold uppercase tracking-widest">Trạng thái worker</span>
                </div>
-               <h3 className="text-3xl font-black mb-3 tracking-tight text-foreground">Evaluator is Active</h3>
+               <h3 className="text-3xl font-black mb-3 tracking-tight text-foreground">Bộ chấm điểm đang chạy</h3>
                <p className="text-muted-foreground text-sm font-medium leading-relaxed">
-                 The BullMQ background worker is currently monitoring the Redis queue for pending translation evaluation tasks.
+                 Worker nền BullMQ đang theo dõi hàng đợi Redis để nhận các tác vụ chấm điểm bản dịch đang chờ.
                </p>
              </div>
              <button className="mt-8 bg-primary/10 hover:bg-primary/20 text-foreground border border-primary/10 rounded-xl px-5 py-3 text-sm font-bold transition-all duration-200 w-full text-left flex justify-between items-center group-hover:border-primary/20">
-               View Pipeline Logs
+               Xem log quy trình
                <span className="group-hover:translate-x-1 transition-transform">→</span>
              </button>
           </div>

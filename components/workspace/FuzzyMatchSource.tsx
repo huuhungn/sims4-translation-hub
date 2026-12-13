@@ -11,7 +11,7 @@ export function FuzzyMatchSource({ source, candidate, className }: { source: str
   return (
     <div className={className}>
       <span
-        title="Word match with the current source text; highlighted words differ"
+        title="Mức khớp từ với bản tiếng Anh hiện tại; từ được tô sáng là từ khác"
         className={cn(
           'mr-2 inline-block rounded-md px-1.5 py-0.5 align-[1px] text-[11px] font-semibold tabular-nums',
           result.percent === 100
@@ -21,7 +21,7 @@ export function FuzzyMatchSource({ source, candidate, className }: { source: str
               : 'bg-muted text-muted-foreground'
         )}
       >
-        {result.percent}% match
+        Khớp {result.percent}%
       </span>
       {result.segments.map((segment, index) =>
         segment.changed ? (

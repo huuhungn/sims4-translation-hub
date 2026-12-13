@@ -66,7 +66,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
             onClick={onCancel}
             disabled={confirming}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-foreground/70 transition hover:border-ring/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Close confirmation dialog"
+            aria-label="Đóng hộp thoại xác nhận"
           >
             <X className="h-4 w-4" />
           </button>
@@ -81,7 +81,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
             disabled={confirming}
             className="rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground/80 transition hover:border-ring/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Cancel
+            Hủy
           </button>
           <button
             type="button"
@@ -93,7 +93,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
             )}
           >
             {confirming ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertCircle className="h-4 w-4" />}
-            {confirming ? 'Working...' : confirmLabel}
+            {confirming ? 'Đang xử lý…' : confirmLabel}
           </button>
         </div>
       </div>

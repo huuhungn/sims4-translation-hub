@@ -135,7 +135,7 @@ function MultiSelectDropdown(props: MultiSelectProps) {
   const { label, options, selected, setSelected, open, setOpen, formatOptionLabel } = props;
   const [searchQuery, setSearchQuery] = useState('');
   const renderLabel = useCallback((value: string) => formatOptionLabel?.(value) ?? value, [formatOptionLabel]);
-  const summary = selected.length === 0 ? 'All' : selected.length <= 2 ? selected.map(renderLabel).join(', ') : `${selected.length} selected`;
+  const summary = selected.length === 0 ? 'Tất cả' : selected.length <= 2 ? selected.map(renderLabel).join(', ') : `Đã chọn ${selected.length}`;
 
   const filteredOptions = useMemo(() => {
     if (!searchQuery.trim()) return options;
@@ -164,7 +164,7 @@ function MultiSelectDropdown(props: MultiSelectProps) {
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search ${options.length} options...`}
+              placeholder={`Tìm trong ${options.length} lựa chọn…`}
               className="min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30"
             />
           </div>
@@ -174,11 +174,11 @@ function MultiSelectDropdown(props: MultiSelectProps) {
               onClick={() => setSelected([])}
               className="mb-2 min-h-10 w-full rounded-lg border border-border bg-secondary px-2 py-2 text-left text-xs font-semibold text-secondary-foreground transition hover:bg-accent hover:text-accent-foreground"
             >
-              Clear selection
+              Bỏ chọn
             </button>
             {filteredOptions.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border px-2 py-3 text-xs text-muted-foreground">
-                No options match your search.
+                Không có lựa chọn nào khớp tìm kiếm.
               </div>
             ) : (
               <ul className="space-y-1">
@@ -299,7 +299,7 @@ export default function DictionaryExplorerPage() {
         const payload = await readJson<DictionarySearchResponse>(response);
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to load dictionary rows.');
+          throw new Error(payload.error?.message || 'Không tải được các dòng từ điển.');
         }
 
         if (cancelled) {
@@ -320,7 +320,7 @@ export default function DictionaryExplorerPage() {
         if (!cancelled) {
           setMessage({
             type: 'error',
-            text: error instanceof Error ? error.message : 'Failed to load dictionary rows.',
+            text: error instanceof Error ? error.message : 'Không tải được các dòng từ điển.',
           });
         }
       } finally {
@@ -348,7 +348,7 @@ export default function DictionaryExplorerPage() {
         const payload = await readJson<DictionaryStatsResponse>(response);
 
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to load dictionary stats.');
+          throw new Error(payload.error?.message || 'Không tải được thống kê từ điển.');
         }
 
         if (!cancelled) {
@@ -371,11 +371,11 @@ export default function DictionaryExplorerPage() {
   const handleCopy = async (value: string, label: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopyToast({ text: `${label} copied.` });
+      setCopyToast({ text: `Đã sao chép ${label}.` });
     } catch {
       setMessage({
         type: 'error',
-        text: `Failed to copy ${label.toLowerCase()}.`,
+        text: `Không sao chép được ${label.toLowerCase()}.`,
       });
     }
   };
@@ -404,15 +404,15 @@ export default function DictionaryExplorerPage() {
     if (selectedRows.length === 0) {
       setMessage({
         type: 'error',
-        text: 'Select at least one dictionary row before deleting.',
+        text: 'Hãy chọn ít nhất một dòng từ điển trước khi xóa.',
       });
       return;
     }
 
     setDeleteModal({
       mode: 'selected',
-      title: 'Delete selected dictionary rows?',
-      description: `This permanently removes ${selectedRows.length} selected uploaded source row${selectedRows.length === 1 ? '' : 's'} from Dictionary Explorer. Dictionary vectors are a separate cache and can be rebuilt or reset from Prompt Settings.`,
+      title: 'Xóa các dòng từ điển đã chọn?',
+      description: `Thao tác này xóa vĩnh viễn ${selectedRows.length} dòng bản tiếng Anh đã tải lên khỏi Từ điển. Vector từ điển là bộ nhớ đệm riêng, có thể dựng lại hoặc đặt lại trong Cài đặt prompt.`,
       payload: {
         rows: selectedRows.map((row) => ({
           instanceId: row.instanceId,
@@ -426,8 +426,8 @@ export default function DictionaryExplorerPage() {
   const openDeleteAllModal = () => {
     setDeleteModal({
       mode: 'all',
-      title: 'Clear entire dictionary?',
-      description: 'This permanently removes every uploaded dictionary source row from the database. It does not run a vector reset; use Prompt Settings for dictionary vector cache cleanup, runs, and failure records.',
+      title: 'Xóa toàn bộ từ điển?',
+      description: 'Thao tác này xóa vĩnh viễn mọi dòng bản tiếng Anh đã tải lên khỏi cơ sở dữ liệu. Nó không đặt lại vector; hãy dùng Cài đặt prompt để dọn bộ nhớ đệm vector từ điển, lượt chạy và bản ghi lỗi.',
       payload: {
         deleteAll: true,
       },
@@ -453,14 +453,14 @@ export default function DictionaryExplorerPage() {
       const payload = await readJson<DictionaryDeleteResponse>(response);
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Delete failed.');
+        throw new Error(payload.error?.message || 'Xóa thất bại.');
       }
 
       setMessage({
         type: 'success',
         text: deleteModal.mode === 'all'
-          ? `Cleared the entire dictionary. Deleted ${payload.data.deletedCount} rows.`
-          : `Deleted ${payload.data.deletedCount} dictionary row${payload.data.deletedCount === 1 ? '' : 's'}.`,
+          ? `Đã xóa toàn bộ từ điển. Đã xóa ${payload.data.deletedCount} dòng.`
+          : `Đã xóa ${payload.data.deletedCount} dòng từ điển.`,
       });
       setDeleteModal(null);
       setSelectedSourceIds([]);
@@ -468,7 +468,7 @@ export default function DictionaryExplorerPage() {
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Delete failed.',
+        text: error instanceof Error ? error.message : 'Xóa thất bại.',
       });
     } finally {
       setDeleting(false);
@@ -481,16 +481,16 @@ export default function DictionaryExplorerPage() {
         <section className="rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.24em] text-muted-foreground">Material Warehouse</p>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">Dictionary Explorer</h1>
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-muted-foreground">Kho dữ liệu nguồn</p>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">Từ điển</h1>
               <p className="mt-2 max-w-4xl text-sm text-muted-foreground">
-                Browse manually ingested STBL source rows across Base Game and DLC packs. These rows are raw reference data; dictionary vector embeddings are managed separately in Prompt Settings.
+                Duyệt các dòng STBL tiếng Anh đã nạp thủ công từ Base Game và các pack DLC. Đây là dữ liệu tham khảo thô; embedding vector của từ điển được quản lý riêng trong Cài đặt prompt.
               </p>
               <div className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-3 py-2 text-sm font-semibold text-badge-emerald-foreground">
                 <Database className="h-4 w-4" />
-                Total Dictionary Records:{' '}
+                Tổng số dòng từ điển:{' '}
                 <span className="font-black text-foreground">
-                  {totalDictionaryRecords === null ? 'Loading...' : totalDictionaryRecords.toLocaleString()}
+                  {totalDictionaryRecords === null ? 'Đang tải…' : totalDictionaryRecords.toLocaleString()}
                 </span>
               </div>
             </div>
@@ -500,11 +500,11 @@ export default function DictionaryExplorerPage() {
                 type="button"
                 onClick={openDeleteAllModal}
                 disabled={loading || total === 0}
-                title={total === 0 ? 'No dictionary rows to delete.' : 'Deletes uploaded dictionary source rows. Vector cache cleanup lives in Prompt Settings.'}
+                title={total === 0 ? 'Không có dòng từ điển nào để xóa.' : 'Xóa các dòng bản tiếng Anh đã tải lên. Việc dọn bộ nhớ đệm vector nằm trong Cài đặt prompt.'}
                 className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-badge-rose-border bg-badge-rose px-4 py-2.5 text-sm font-semibold text-badge-rose-foreground transition-all duration-200 hover:border-badge-rose-border/40 hover:bg-badge-rose/18 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 className="h-4 w-4" />
-                Clear Entire Dictionary
+                Xóa toàn bộ từ điển
               </button>
             </div>
           </div>
@@ -525,8 +525,8 @@ export default function DictionaryExplorerPage() {
           </section>
         ) : null}
 
-        <AdminInfoCallout title="Source rows vs vectors" tone="slate">
-          This page manages raw uploaded dictionary source rows. Prompt Settings manages dictionary vector embeddings, reindex runs, quarantines, and resets; deleting source rows here does not automatically rebuild or clear vector cache.
+        <AdminInfoCallout title="Dòng nguồn và vector" tone="slate">
+          Trang này quản lý các dòng bản tiếng Anh thô đã tải lên. Cài đặt prompt quản lý embedding vector của từ điển, lượt lập chỉ mục lại, cách ly và đặt lại; xóa dòng nguồn ở đây không tự dựng lại hay xóa bộ nhớ đệm vector.
         </AdminInfoCallout>
 
         {copyToast ? (
@@ -558,7 +558,7 @@ export default function DictionaryExplorerPage() {
                   disabled={deleting}
                   className="min-h-11 rounded-lg border border-border bg-secondary px-4 py-2 text-sm text-secondary-foreground transition-all duration-200 hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Cancel
+                  Hủy
                 </button>
                 <button
                   type="button"
@@ -567,7 +567,7 @@ export default function DictionaryExplorerPage() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-sm font-semibold text-rose-700 transition-all duration-200 hover:border-rose-400/50 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  {deleting ? 'Deleting...' : 'Confirm Delete'}
+                  {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
                 </button>
               </div>
             </div>
@@ -581,13 +581,13 @@ export default function DictionaryExplorerPage() {
               <input
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search text, hex key, short id..."
+                placeholder="Tìm văn bản, hex key, ID ngắn…"
                 className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             </label>
 
             <MultiSelectDropdown
-              label="Locales"
+              label="Ngôn ngữ"
               options={availableLocales}
               selected={selectedLocales}
               setSelected={(next) => {
@@ -600,7 +600,7 @@ export default function DictionaryExplorerPage() {
             />
 
             <MultiSelectDropdown
-              label="Packs"
+              label="Pack"
               options={availablePacks}
               selected={selectedPacks}
               setSelected={(next) => {
@@ -620,10 +620,10 @@ export default function DictionaryExplorerPage() {
               }}
               className="min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none"
             >
-              <option value="100">100 rows</option>
-              <option value="200">200 rows</option>
-              <option value="500">500 rows</option>
-              <option value="1000">1000 rows</option>
+              <option value="100">100 dòng</option>
+              <option value="200">200 dòng</option>
+              <option value="500">500 dòng</option>
+              <option value="1000">1000 dòng</option>
             </select>
           </div>
         </section>
@@ -632,7 +632,7 @@ export default function DictionaryExplorerPage() {
           {selectedRows.length > 0 ? (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-muted px-4 py-3 shadow-sm">
               <div className="rounded-full border border-border bg-card px-3 py-1 text-sm font-semibold text-foreground">
-                {selectedRows.length} selected
+                Đã chọn {selectedRows.length}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -641,7 +641,7 @@ export default function DictionaryExplorerPage() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-secondary px-3 py-2 text-sm font-semibold text-secondary-foreground transition-all duration-200 hover:bg-accent hover:text-accent-foreground"
                 >
                   <X className="h-4 w-4" />
-                  Clear Selection
+                  Bỏ chọn
                 </button>
                 <button
                   type="button"
@@ -649,7 +649,7 @@ export default function DictionaryExplorerPage() {
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/12 px-3 py-2 text-sm font-semibold text-rose-700 transition-all duration-200 hover:border-rose-400/40 hover:bg-rose-500/18"
                 >
                   <Trash2 className="h-4 w-4" />
-                  Delete Selected
+                  Xóa mục đã chọn
                 </button>
               </div>
             </div>
@@ -658,11 +658,11 @@ export default function DictionaryExplorerPage() {
           {loading ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Loading dictionary rows...
+              Đang tải các dòng từ điển…
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-              No rows match current filters.
+              Không có dòng nào khớp bộ lọc hiện tại.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -675,14 +675,14 @@ export default function DictionaryExplorerPage() {
                         checked={allVisibleSelected}
                         onChange={toggleSelectAllVisible}
                         className="h-4 w-4 rounded border-border bg-background text-blue-700 focus:ring-blue-400"
-                        aria-label="Select all visible dictionary rows"
+                        aria-label="Chọn mọi dòng từ điển đang hiện"
                       />
                     </th>
-                    <th className="px-3 py-2">String Text</th>
+                    <th className="px-3 py-2">Văn bản chuỗi</th>
                     <th className="px-3 py-2">Pack</th>
-                    <th className="px-3 py-2">Locale</th>
-                    <th className="px-3 py-2">Hex InstanceID</th>
-                    <th className="px-3 py-2">Quick Actions</th>
+                    <th className="px-3 py-2">Ngôn ngữ</th>
+                    <th className="px-3 py-2">Instance ID (hex)</th>
+                    <th className="px-3 py-2">Thao tác nhanh</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -700,7 +700,7 @@ export default function DictionaryExplorerPage() {
                           checked={selectedSourceIds.includes(item.sourceId)}
                           onChange={() => toggleRowSelection(item.sourceId)}
                           className="h-4 w-4 rounded border-border bg-background text-blue-700 focus:ring-blue-400"
-                          aria-label={`Select dictionary row ${item.hexKey}`}
+                          aria-label={`Chọn dòng từ điển ${item.hexKey}`}
                         />
                       </td>
                       <td className="max-w-[820px] px-3 py-3 text-sm text-foreground">
@@ -713,36 +713,36 @@ export default function DictionaryExplorerPage() {
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => void handleCopy(item.text, 'Text')}
-                            title="Copy Text"
-                            aria-label={`Copy text for ${item.hexKey}`}
+                            onClick={() => void handleCopy(item.text, 'Văn bản')}
+                            title="Sao chép văn bản"
+                            aria-label={`Sao chép văn bản của ${item.hexKey}`}
                             className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-foreground/80 transition hover:bg-accent hover:text-foreground"
                           >
                             <FileText className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleCopy(item.hexKey, 'Hex Key')}
-                            title="Copy Hex Key"
-                            aria-label={`Copy hex key ${item.hexKey}`}
+                            onClick={() => void handleCopy(item.hexKey, 'Hex key')}
+                            title="Sao chép hex key"
+                            aria-label={`Sao chép hex key ${item.hexKey}`}
                             className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-foreground/80 transition hover:bg-accent hover:text-foreground"
                           >
                             <Hash className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleCopy(item.hexKey, 'String Reference')}
-                            title="Copy String Reference"
-                            aria-label={`Copy string reference for ${item.hexKey}`}
+                            onClick={() => void handleCopy(item.hexKey, 'Tham chiếu chuỗi')}
+                            title="Sao chép tham chiếu chuỗi"
+                            aria-label={`Sao chép tham chiếu chuỗi của ${item.hexKey}`}
                             className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-foreground/80 transition hover:bg-accent hover:text-foreground"
                           >
                             <Copy className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleCopy(JSON.stringify(item, null, 2), 'Row JSON')}
-                            title="Copy Row JSON"
-                            aria-label={`Copy row JSON for ${item.hexKey}`}
+                            onClick={() => void handleCopy(JSON.stringify(item, null, 2), 'JSON của dòng')}
+                            title="Sao chép JSON của dòng"
+                            aria-label={`Sao chép JSON của dòng ${item.hexKey}`}
                             className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-background text-foreground/80 transition hover:bg-accent hover:text-foreground"
                           >
                             <FileJson className="h-4 w-4" />
@@ -758,7 +758,7 @@ export default function DictionaryExplorerPage() {
 
           <div className="mt-4 flex w-full items-center justify-between gap-3 border-t border-border pt-3">
             <div className="text-sm text-muted-foreground">
-              Showing {showingStart} to {showingEnd} of {total.toLocaleString()} results
+              Đang hiện {showingStart}–{showingEnd} trên {total.toLocaleString()} kết quả
             </div>
 
             <div className="flex items-center gap-3 text-sm text-foreground/80">
@@ -768,10 +768,10 @@ export default function DictionaryExplorerPage() {
                 disabled={page <= 1 || loading}
                 className="min-h-11 rounded-lg border border-border px-3 py-2 transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Prev
+                Trước
               </button>
               <span>
-                Page {page} / {totalPages}
+                Trang {page} / {totalPages}
               </span>
               <button
                 type="button"
@@ -779,7 +779,7 @@ export default function DictionaryExplorerPage() {
                 disabled={page >= totalPages || loading}
                 className="min-h-11 rounded-lg border border-border px-3 py-2 transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Next
+                Tiếp
               </button>
             </div>
           </div>

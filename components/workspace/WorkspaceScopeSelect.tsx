@@ -127,7 +127,7 @@ export function WorkspaceScopeSelect(props: {
             </div>
             {!props.compact ? (
               <div className="truncate text-xs text-muted-foreground">
-                {selectedOption?.description ?? 'Select workspace scope'}
+                {selectedOption?.description ?? 'Chọn phạm vi Không gian dịch'}
               </div>
             ) : null}
           </div>
@@ -150,7 +150,7 @@ export function WorkspaceScopeSelect(props: {
           <div className="overflow-y-auto p-2" style={{ maxHeight: menuGeometry.maxHeight }}>
             {props.options.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
-                No options available.
+                Không có lựa chọn nào.
               </div>
             ) : (
               props.options.map((option) => {
@@ -182,7 +182,7 @@ export function WorkspaceScopeSelect(props: {
                       <div className="min-w-0">
                         <div className={cn('truncate font-semibold', props.compact ? 'text-xs' : 'text-sm')}>{option.label}</div>
                         {!props.compact ? (
-                          <div className="truncate text-xs text-muted-foreground">{option.description ?? 'Workspace option'}</div>
+                          <div className="truncate text-xs text-muted-foreground">{option.description ?? 'Lựa chọn Không gian dịch'}</div>
                         ) : null}
                       </div>
                     </div>

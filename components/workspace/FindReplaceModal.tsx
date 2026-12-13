@@ -79,10 +79,10 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <h2 id="workspace-find-replace-title" className="text-xl font-black tracking-tight text-foreground">
-              Find & Replace
+              Tìm và thay thế
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Replace text in {scopeLabel}. Changes stay as local draft overrides and can be undone.
+              Thay thế văn bản trong {scopeLabel}. Thay đổi được giữ dưới dạng nháp cục bộ và có thể hoàn tác.
             </p>
           </div>
           <button
@@ -90,7 +90,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
             onClick={onClose}
             disabled={replacing}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-foreground/70 transition hover:border-ring/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Close find and replace modal"
+            aria-label="Đóng hộp thoại tìm và thay thế"
           >
             <X className="h-4 w-4" />
           </button>
@@ -98,22 +98,22 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
 
         <div className="space-y-4">
           <label className="space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Find what</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Tìm gì</span>
             <input
               ref={findInputRef}
               value={findWhat}
               onChange={(event) => onFindWhatChange(event.target.value)}
-              placeholder="Enter text to find"
+              placeholder="Nhập nội dung cần tìm"
               className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-blue-500/50"
             />
           </label>
 
           <label className="space-y-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Replace with</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Thay bằng</span>
             <input
               value={replaceWith}
               onChange={(event) => onReplaceWithChange(event.target.value)}
-              placeholder="Replacement text"
+              placeholder="Nội dung thay thế"
               className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-blue-500/50"
             />
           </label>
@@ -126,7 +126,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
                 onChange={(event) => onMatchCaseChange(event.target.checked)}
                 className="h-4 w-4 rounded border-border bg-secondary text-blue-700 focus:ring-blue-400"
               />
-              Match case
+              Phân biệt hoa thường
             </label>
             <label className="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-sm text-foreground/70">
               <input
@@ -135,7 +135,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
                 onChange={(event) => onIncludeProtectedSyntaxChange(event.target.checked)}
                 className="h-4 w-4 rounded border-border bg-secondary text-blue-700 focus:ring-blue-400"
               />
-              Include protected syntax
+              Gồm cả cú pháp được bảo vệ
             </label>
           </div>
 
@@ -146,18 +146,18 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
               </span>
               <span>
                 {previewMatches > 0
-                  ? `${previewMatches} match${previewMatches === 1 ? '' : 'es'} in ${previewRows} row${previewRows === 1 ? '' : 's'} will be replaced.`
-                  : `No matches found in ${scopeLabel}.`}
+                  ? `${previewMatches} kết quả khớp trong ${previewRows} dòng sẽ được thay thế.`
+                  : `Không tìm thấy kết quả nào trong ${scopeLabel}.`}
               </span>
             </div>
             {skippedProtectedMatches > 0 && !includeProtectedSyntax ? (
               <div className="inline-flex items-start gap-2 text-amber-800">
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {skippedProtectedMatches} protected match{skippedProtectedMatches === 1 ? '' : 'es'} skipped.
+                Đã bỏ qua {skippedProtectedMatches} kết quả khớp thuộc cú pháp được bảo vệ.
               </div>
             ) : null}
             <div>
-              Protected syntax includes Sims placeholders, tags, URLs, and § literals. Keep it skipped unless you are deliberately fixing syntax.
+              Cú pháp được bảo vệ gồm placeholder của Sims, thẻ, URL và ký tự §. Hãy để bỏ qua, trừ khi bạn chủ ý sửa cú pháp.
             </div>
           </div>
 
@@ -170,7 +170,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
                 className="mr-auto inline-flex items-center gap-2 rounded-lg border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-500/15 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <RefreshCcw className="h-4 w-4" />
-                Clear unsaved replacements
+                Xóa các thay thế chưa lưu
               </button>
             ) : null}
             <button
@@ -179,7 +179,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
               disabled={replacing}
               className="rounded-lg border border-border bg-background px-4 py-2 text-sm text-foreground/80 transition hover:border-ring/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="button"
@@ -188,7 +188,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
               className="inline-flex items-center gap-2 rounded-lg border border-blue-500/40 bg-blue-500/15 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:border-blue-400/50 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               {replacing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              {replacing ? 'Replacing...' : `Replace in ${scopeLabel}`}
+              {replacing ? 'Đang thay thế…' : `Thay thế trong ${scopeLabel}`}
             </button>
           </div>
         </div>

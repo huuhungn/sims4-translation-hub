@@ -31,9 +31,12 @@ What the checks mean:
 - **Restore check** (`-VerifyRestore`): restores into `sims4_restore_check_<stamp>` in the same container, compares
   row counts of `translations` (all and approved), `project_files`, `lot51_string_sources`, `glossary`,
   `translation_versions` with the live database, then drops the scratch database even when the check fails.
-  It needs free space in the Docker disk for a second copy of the database (about 11 GB in December 2026) and
-  takes longer than the dump. Stop `web` and `worker` first, or a count can differ because the hub wrote rows
+  It needs free space in the Docker disk for a second copy of the database (about 11 GB in December 2026). Stop `web` and `worker` first, or a count can differ because the hub wrote rows
   after the dump started.
+
+Reference run, 2026-12-14 (11 GB database): `Sims4Hub_DbBackup_2026-12-14_v1.dump`, 7.08 GB, dump 22 min, table of
+contents 381 entries (30 with table data), restore check 13 min with every counted table equal (translations
+167,228, approved 167,228, project_files 113, lot51_string_sources 3,408,906, translation_versions 1,233,430).
 
 ## Schedule it (by hand, not done by the repo)
 

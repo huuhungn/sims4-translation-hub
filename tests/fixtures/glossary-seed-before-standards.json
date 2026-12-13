@@ -1,0 +1,285 @@
+[
+  {
+    "englishTerm": "WooHoo",
+    "vietnameseTerm": "WooHoo",
+    "rulesContext": "Simlish/game-specific interaction. Keep unchanged."
+  },
+  {
+    "englishTerm": "Sim",
+    "vietnameseTerm": "Sim",
+    "rulesContext": "Core The Sims identity term. Keep unchanged."
+  },
+  {
+    "englishTerm": "Sims",
+    "vietnameseTerm": "Sims",
+    "rulesContext": "Plural core The Sims identity term. Keep unchanged."
+  },
+  {
+    "englishTerm": "Simoleon",
+    "vietnameseTerm": "Simoleon",
+    "rulesContext": "The Sims currency. Keep unchanged."
+  },
+  {
+    "englishTerm": "Simoleons",
+    "vietnameseTerm": "Simoleons",
+    "rulesContext": "The Sims currency. Keep unchanged."
+  },
+  {
+    "englishTerm": "Hot Sauce",
+    "vietnameseTerm": "Tương Ớt",
+    "rulesContext": "Food condiment. Use the Vietnamese culinary term, not a literal temperature-hot sauce translation."
+  },
+  {
+    "englishTerm": "Plumbob",
+    "vietnameseTerm": "Plumbob",
+    "rulesContext": "The Sims icon/object name. Keep unchanged."
+  },
+  {
+    "englishTerm": "The Sims 4",
+    "vietnameseTerm": "The Sims 4",
+    "rulesContext": "Game title. Keep unchanged."
+  },
+  {
+    "englishTerm": "The Sims™ 4",
+    "vietnameseTerm": "The Sims™ 4",
+    "rulesContext": "Official game title with trademark symbol. Keep unchanged."
+  },
+  {
+    "englishTerm": "Willow Creek",
+    "vietnameseTerm": "Willow Creek",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Oasis Springs",
+    "vietnameseTerm": "Oasis Springs",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Newcrest",
+    "vietnameseTerm": "Newcrest",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Create a Sim",
+    "vietnameseTerm": "Tạo Sim",
+    "rulesContext": "Core Sims 4 mode. Use the established Vietnamese UI phrase."
+  },
+  {
+    "englishTerm": "Build Mode",
+    "vietnameseTerm": "Chế Độ Xây Dựng",
+    "rulesContext": "Core Sims 4 mode. Use Title Case for UI/menu labels."
+  },
+  {
+    "englishTerm": "Live Mode",
+    "vietnameseTerm": "Chế Độ Sống",
+    "rulesContext": "Core Sims 4 mode. Use Title Case for UI/menu labels."
+  },
+  {
+    "englishTerm": "Gallery",
+    "vietnameseTerm": "Thư Viện",
+    "rulesContext": "The Sims 4 online/library feature. Use the common Vietnamese UI term."
+  },
+  {
+    "englishTerm": "Household",
+    "vietnameseTerm": "Hộ Gia Đình",
+    "rulesContext": "Sims household unit. Prefer this term over literal family-only wording."
+  },
+  {
+    "englishTerm": "Lot",
+    "vietnameseTerm": "Lô Đất",
+    "rulesContext": "Build/world parcel term. Use only when the source refers to a playable place/parcel, not the idiom \"a lot\".",
+    "sourceVariants": [
+      "Lots"
+    ],
+    "excludePattern": "a lot|a lots|lot of|lots of"
+  },
+  {
+    "englishTerm": "Trait",
+    "vietnameseTerm": "Đặc Điểm",
+    "rulesContext": "Sim trait/gameplay attribute. Use Đặc Điểm in UI labels; sentence-case usage is acceptable in prose."
+  },
+  {
+    "englishTerm": "Aspiration",
+    "vietnameseTerm": "Khát Vọng",
+    "rulesContext": "Sim aspiration/long-term goal category. Use Khát Vọng in UI labels; sentence-case usage is acceptable in prose."
+  },
+  {
+    "englishTerm": "Career",
+    "vietnameseTerm": "Sự Nghiệp",
+    "rulesContext": "Career/profession gameplay label. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "Moodlet",
+    "vietnameseTerm": "Moodlet",
+    "rulesContext": "Sims-specific temporary mood/buff UI concept. Keep the gameplay term Moodlet unchanged."
+  },
+  {
+    "englishTerm": "Sulani",
+    "vietnameseTerm": "Sulani",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "San Myshuno",
+    "vietnameseTerm": "San Myshuno",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Windenburg",
+    "vietnameseTerm": "Windenburg",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Forgotten Hollow",
+    "vietnameseTerm": "Forgotten Hollow",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Henford-on-Bagley",
+    "vietnameseTerm": "Henford-on-Bagley",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Chestnut Ridge",
+    "vietnameseTerm": "Chestnut Ridge",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Ciudad Enamorada",
+    "vietnameseTerm": "Ciudad Enamorada",
+    "rulesContext": "World/proper noun. Keep unchanged."
+  },
+  {
+    "englishTerm": "Manage Worlds",
+    "vietnameseTerm": "Quản Lý Thế Giới",
+    "rulesContext": "Core Sims 4 menu action. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "Build/Buy",
+    "vietnameseTerm": "Xây Dựng/Mua Sắm",
+    "rulesContext": "Combined build and buy mode label. Use for UI/menu labels."
+  },
+  {
+    "englishTerm": "CAS",
+    "vietnameseTerm": "CAS",
+    "rulesContext": "Create a Sim acronym. Keep unchanged."
+  },
+  {
+    "englishTerm": "Needs",
+    "vietnameseTerm": "Nhu Cầu",
+    "rulesContext": "Core Sim motives panel label. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "Skill",
+    "vietnameseTerm": "Kỹ Năng",
+    "rulesContext": "Gameplay skill label. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "Milestone",
+    "vietnameseTerm": "Cột Mốc",
+    "rulesContext": "Life-event/gameplay milestone label."
+  },
+  {
+    "englishTerm": "Werewolf",
+    "vietnameseTerm": "Người Sói",
+    "rulesContext": "Occult Sim type. Use the Vietnamese supernatural noun.",
+    "isLocked": false
+  },
+  {
+    "englishTerm": "Vampire",
+    "vietnameseTerm": "Ma Cà Rồng",
+    "rulesContext": "Occult Sim type. Use the Vietnamese supernatural noun.",
+    "isLocked": false
+  },
+  {
+    "englishTerm": "Mermaid",
+    "vietnameseTerm": "Người Cá",
+    "rulesContext": "Occult Sim type. Use the Vietnamese supernatural noun.",
+    "isLocked": false
+  },
+  {
+    "englishTerm": "Spellcaster",
+    "vietnameseTerm": "Pháp Sư",
+    "rulesContext": "Occult Sim type in Realm of Magic. Use a concise Vietnamese fantasy term.",
+    "isLocked": false
+  },
+  {
+    "englishTerm": "Practical Magic",
+    "vietnameseTerm": "Ma Thuật Thực Dụng",
+    "rulesContext": "Realm of Magic school label. Use this concise UI term for the Practical magic category."
+  },
+  {
+    "englishTerm": "Mischief Magic",
+    "vietnameseTerm": "Ma Thuật Tinh Quái",
+    "rulesContext": "Realm of Magic school label. Keep the playful mischief meaning; do not translate as evil/violent magic."
+  },
+  {
+    "englishTerm": "Untamed Magic",
+    "vietnameseTerm": "Ma Thuật Hoang Dã",
+    "rulesContext": "Realm of Magic school label. Preserve the untamed/uncontrolled meaning."
+  },
+  {
+    "englishTerm": "Practical Spellcaster",
+    "vietnameseTerm": "Pháp Sư Thực Dụng",
+    "rulesContext": "Realm of Magic spellcaster specialization. Use in prose and aspiration descriptions."
+  },
+  {
+    "englishTerm": "Mischief Spellcaster",
+    "vietnameseTerm": "Pháp Sư Tinh Quái",
+    "rulesContext": "Realm of Magic spellcaster specialization. Keep the playful mischief meaning."
+  },
+  {
+    "englishTerm": "Untamed Spellcaster",
+    "vietnameseTerm": "Pháp Sư Hoang Dã",
+    "rulesContext": "Realm of Magic spellcaster specialization. Preserve the untamed/uncontrolled meaning."
+  },
+  {
+    "englishTerm": "Alchemy",
+    "vietnameseTerm": "Giả Kim Thuật",
+    "rulesContext": "Realm of Magic potions/alchemy school label. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "Spell Book",
+    "vietnameseTerm": "Sách Phép",
+    "rulesContext": "Realm of Magic UI object/book label. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "The Schools of Magic",
+    "vietnameseTerm": "Các Trường Phái Ma Thuật",
+    "rulesContext": "Realm of Magic category heading for magic schools. Use Title Case for UI labels."
+  },
+  {
+    "englishTerm": "Sugar Skull",
+    "vietnameseTerm": "Đầu Lâu Đường",
+    "rulesContext": "Day of the Dead collectible/item label. Prefer this over candy/box wording."
+  },
+  {
+    "englishTerm": "Sugar Skulls",
+    "vietnameseTerm": "Đầu Lâu Đường",
+    "rulesContext": "Day of the Dead collectible/item label. Prefer this over candy/box wording."
+  },
+  {
+    "englishTerm": "PlantSim",
+    "vietnameseTerm": "Sim Thực Vật",
+    "rulesContext": "Occult/event Sim type used by the PlantSim Challenge. Prefer this established Vietnamese event term over Sim Cây, Sim Người Cây, or untranslated PlantSim."
+  },
+  {
+    "englishTerm": "PlantSims",
+    "vietnameseTerm": "Sim Thực Vật",
+    "rulesContext": "Plural PlantSim reference. Vietnamese does not need plural marking; keep the established event term."
+  },
+  {
+    "englishTerm": "PlantSim Challenge",
+    "vietnameseTerm": "Thử Thách Sim Thực Vật",
+    "rulesContext": "Base Game limited-time event label. Match approved memory and Magic Beans references."
+  },
+  {
+    "englishTerm": "Magic Beans",
+    "vietnameseTerm": "Đậu Thần",
+    "rulesContext": "PlantSim Challenge collectible item label. Prefer the concise established event term over Đậu Ma Thuật."
+  },
+  {
+    "englishTerm": "Magic PlantSim Stump",
+    "vietnameseTerm": "Gốc Cây Sim Thực Vật Thần Bí",
+    "rulesContext": "PlantSim Challenge object label used with Magic Beans. Preserve the established object wording."
+  }
+]

@@ -24,6 +24,7 @@ throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', lockd: true }] }, 
 throwsWith({ ...valid, terms: [{ en: 'Lot', vi: '' }] }, /vi must be a non-empty string/);
 throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô', forbidden: 'khu đất' }] }, /forbidden must be a list/);
 throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', acceptVariants: ['Lô'], forbidden: ['lô'] }] }, /both accepted and forbidden/);
+throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', forbidden: ['lô'] }] }, /both accepted and forbidden/);
 throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', excludePattern: 'x'.repeat(300) }] }, /excludePattern/);
 throwsWith({ ...valid, terms: [{ en: 'Mortimer Goth', vi: 'Mortimer Goth' }], keepEnglish: { sim_name: ['mortimer goth'] } }, /listed twice/);
 throwsWith({ ...valid, keepEnglish: { sim_name: 'Mortimer Goth' } }, /keepEnglish.sim_name must be a list/);
@@ -50,6 +51,11 @@ assert.match(finding('Open your Inventory', 'Mở Inventory của bạn', 'engli
 assert.deepEqual(codes('Buy a lot of food', 'Mua a lot of đồ ăn'), []);
 // English allowed by the standards does not count: the term's own spelling and kept-English names.
 assert.deepEqual(codes("The Reaper's Rewards", 'Phần Thưởng Của Grim Reaper'), []);
+// A kept-English name only hides English the source also has: the short pack name "Toddler" does not hide a lone Toddler.
+assert.deepEqual(codes('Your Toddler is sad', 'Toddler của bạn đang buồn'), ['english_term_left']);
+assert.deepEqual(codes('Lead Artist - Toddler Stuff', 'Họa Sĩ Chính - Toddler Stuff'), []);
+// Decomposed accents match like composed ones.
+assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'.normalize('NFD')), ['forbidden_term', 'proper_name_translated']);
 assert.deepEqual(codes('Give your toddlers toys with The Sims 4 Toddler Stuff', 'Cho trẻ nhỏ đồ chơi với The Sims 4 Toddler Stuff'), []);
 
 // forbidden_term: a spelling the standard replaced came back.
@@ -57,6 +63,8 @@ assert.deepEqual(codes('Open your Inventory', 'Mở hành trang của bạn'), [
 assert.match(finding('Club Perks', 'Phúc Lợi Câu Lạc Bộ', 'forbidden_term')?.message ?? '', /"phúc lợi" for "Perk" \(use "Đặc Quyền"\)/);
 assert.deepEqual(codes('Club Perks', 'Đặc Quyền Câu Lạc Bộ'), []);
 assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'), ['forbidden_term', 'proper_name_translated']);
+// One finding per replaced spelling: the Grim Reaper entry no longer repeats the Reaper one.
+assert.deepEqual(finding('The Grim Reaper is here', 'Thần Chết ở đây', 'forbidden_term')?.terms, ['Reaper']);
 // Only when the source has the term: "khu đất" is fine for other words.
 assert.deepEqual(codes('Wide field', 'Khu đất rộng'), []);
 
@@ -83,5 +91,20 @@ assert.ok(audit.lint.some((issue) => issue.code === 'proper_name_translated'));
 assert.deepEqual(getApprovalWarnings(audit), ['Locked glossary term missing: Willow Creek -> Willow Creek']);
 const withoutGlossary = buildTranslationReviewAudit({ sourceText: 'Visit Willow Creek', targetText: 'Đến Lạch Liễu' });
 assert.deepEqual(getApprovalWarnings(withoutGlossary), ['Name should stay in English: "Willow Creek".']);
+
+// English left for a term the glossary audit already reports is not repeated either.
+const inventoryAudit = buildTranslationReviewAudit({
+  sourceText: 'Open your Inventory',
+  targetText: 'Mở Inventory',
+  glossaryEntries: [{ englishTerm: 'Inventory', vietnameseTerm: 'Kho Đồ', isLocked: true }],
+});
+assert.ok(inventoryAudit.lint.some((issue) => issue.code === 'english_term_left'));
+assert.deepEqual(getApprovalWarnings(inventoryAudit), ['Locked glossary term missing: Inventory -> Kho Đồ']);
+// Partial overlap: only the names the glossary audit does not list stay in the lint message.
+const twoNames = buildTranslationReviewAudit({ sourceText: 'Willow Creek or Oasis Springs', targetText: 'Lạch Liễu hoặc Suối Ốc Đảo', glossaryEntries });
+assert.deepEqual(getApprovalWarnings(twoNames), [
+  'Locked glossary term missing: Willow Creek -> Willow Creek',
+  'Name should stay in English: "Oasis Springs".',
+]);
 
 console.log('translation standards tests passed');

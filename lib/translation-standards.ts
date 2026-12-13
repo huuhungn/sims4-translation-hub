@@ -50,8 +50,9 @@ export function packNameTerms(labels: readonly string[]): StandardTerm[] {
     .map((name) => ({
       ...keptName(`The Sims 4 ${name}`, 'pack_name'),
       sourceVariants: [`The Sims™ 4 ${name}`],
-      // Translations may move the pack kind out of the name ("Bộ Kit The Sims™ 4 Pastel Pop").
-      acceptVariants: [...new Set([name, name.replace(/ (?:Kit|Stuff Pack|Stuff|Game Pack|Pack)$/, '')])],
+      // Translations may move the pack kind out of the name ("Bộ Kit The Sims™ 4 Pastel Pop"); a one-word rest such
+      // as "Toddler" is an everyday word, not the pack.
+      acceptVariants: [...new Set([name, name.replace(/ (?:Kit|Stuff Pack|Stuff|Game Pack|Pack)$/, '')])].filter((variant) => variant.includes(' ')),
     }));
 }
 
@@ -103,9 +104,10 @@ export function compileTranslationStandards(raw: unknown, packLabels: readonly s
     const key = term.en.toLocaleLowerCase('en-US');
     if (seen.has(key)) problems.push(`"${term.en}" is listed twice (${seen.get(key)} and ${term.category ?? 'terms'})`);
     seen.set(key, term.category ?? 'terms');
-    const accepted = [term.vi, ...(term.acceptVariants ?? [])].map((value) => value.toLocaleLowerCase('vi-VN'));
+    // A forbidden spelling inside an accepted one ("lô" in "lô đất") would flag every correct translation.
+    const accepted = [term.vi, ...(term.acceptVariants ?? [])];
     for (const spelling of term.forbidden) {
-      if (accepted.includes(spelling.toLocaleLowerCase('vi-VN'))) problems.push(`"${term.en}": "${spelling}" is both accepted and forbidden`);
+      if (accepted.some((value) => targetHasTerm(value, spelling))) problems.push(`"${term.en}": "${spelling}" is both accepted and forbidden`);
     }
   }
 
@@ -151,7 +153,10 @@ const shortList = (items: string[]) => `${items.slice(0, 4).join(', ')}${items.l
  * Lint findings derived from the standards, one per code. Pass text with protected syntax already blanked out, so
  * token names such as {0.SimFirstName} never count as the word "Sim".
  */
-export function findStandardsIssues(source: string, target: string, standards: TranslationStandards = TRANSLATION_STANDARDS): StandardsFinding[] {
+export function findStandardsIssues(sourceText: string, targetText: string, standards: TranslationStandards = TRANSLATION_STANDARDS): StandardsFinding[] {
+  // Decomposed accents ("lạc đà" typed as NFD) must match the stored NFC spellings.
+  const source = sourceText.normalize('NFC');
+  const target = targetText.normalize('NFC');
   const lowerSource = source.toLocaleLowerCase('vi-VN');
   const lowerTarget = target.toLocaleLowerCase('vi-VN');
   const translatedNames: StandardTerm[] = [];
@@ -168,7 +173,7 @@ export function findStandardsIssues(source: string, target: string, standards: T
     } else if (mentions(lowerTarget, spellings.english)) {
       // English allowed by the standards is blanked first: the term's own spelling ("Reaper" inside "Grim Reaper") and
       // kept-English names ("The Sims 4 Toddler Stuff" for "Toddler").
-      withoutKeptEnglish ??= blankKeptEnglish(target, lowerTarget, standards);
+      withoutKeptEnglish ??= blankKeptEnglish(source, lowerSource, target, lowerTarget, standards);
       const rest = blankRanges(withoutKeptEnglish, findTargetTermRanges(withoutKeptEnglish, term.vi, spellings.accepted));
       if (sourceHasTerm(term.en, rest, term)) englishLeft.push(term);
     }
@@ -182,7 +187,7 @@ export function findStandardsIssues(source: string, target: string, standards: T
   if (englishLeft.length > 0) {
     findings.push({
       code: 'english_term_left',
-      message: `Still in English: ${shortList(englishLeft.map((term) => `"${term.en}" (use "${term.vi}")`))}.`,
+      message: englishLeftMessage(englishLeft),
       terms: englishLeft.map((term) => term.en),
     });
   }
@@ -196,15 +201,40 @@ export function findStandardsIssues(source: string, target: string, standards: T
   if (translatedNames.length > 0) {
     findings.push({
       code: 'proper_name_translated',
-      message: `Name should stay in English: ${shortList(translatedNames.map((term) => `"${term.en}"`))}.`,
+      message: keptNamesMessage(translatedNames),
       terms: translatedNames.map((term) => term.en),
     });
   }
   return findings;
 }
 
-function blankKeptEnglish(target: string, lowerTarget: string, standards: TranslationStandards): string {
+const englishLeftMessage = (terms: StandardTerm[]) => `Still in English: ${shortList(terms.map((term) => `"${term.en}" (use "${term.vi}")`))}.`;
+const keptNamesMessage = (terms: StandardTerm[]) => `Name should stay in English: ${shortList(terms.map((term) => `"${term.en}"`))}.`;
+
+/**
+ * Rebuilds an english_term_left or proper_name_translated message for a subset of its terms, so the review audit can
+ * drop the terms the glossary audit already reports. Returns null when none of the terms is left.
+ */
+export function restateStandardsFinding(
+  code: 'english_term_left' | 'proper_name_translated',
+  enTerms: readonly string[],
+  standards: TranslationStandards = TRANSLATION_STANDARDS
+): string | null {
+  const terms = enTerms.flatMap((en) => standards.terms.filter((term) => term.en === en).slice(0, 1));
+  if (terms.length === 0) return null;
+  return code === 'english_term_left' ? englishLeftMessage(terms) : keptNamesMessage(terms);
+}
+
+// Only names the source also has, in any accepted spelling ("Toddler Stuff" in a credits line), so a kept name in the
+// target cannot hide a lone untranslated word.
+function blankKeptEnglish(source: string, lowerSource: string, target: string, lowerTarget: string, standards: TranslationStandards): string {
   return standards.terms
-    .filter((term) => keptEnglish(term) && mentions(lowerTarget, spellingsOf(term).standard))
+    .filter(
+      (term) =>
+        keptEnglish(term) &&
+        mentions(lowerTarget, spellingsOf(term).standard) &&
+        mentions(lowerSource, spellingsOf(term).standard) &&
+        targetHasTerm(source, term.vi, spellingsOf(term).accepted)
+    )
     .reduce((text, term) => blankRanges(text, findTargetTermRanges(text, term.vi, spellingsOf(term).accepted)), target);
 }

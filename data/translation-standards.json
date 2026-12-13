@@ -102,10 +102,7 @@
     {
       "en": "Grim Reaper",
       "vi": "Grim Reaper",
-      "forbidden": [
-        "thần chết"
-      ],
-      "note": "Kept English."
+      "note": "Kept English; the Reaper entry flags \"thần chết\"."
     },
     {
       "en": "Llama",

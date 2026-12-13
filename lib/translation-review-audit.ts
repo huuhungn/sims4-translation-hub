@@ -2,6 +2,7 @@ import { sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from './glossary
 import { compareProtectedSyntax } from './protected-syntax';
 import { decodeSimsText } from './textUtils';
 import { lintTranslation, type TranslationLintIssue } from './translation-lint';
+import { restateStandardsFinding } from './translation-standards';
 
 export type ReviewGlossaryEntry = {
   id?: number;
@@ -119,10 +120,16 @@ export function buildGlossaryAudit(
   };
 }
 
-function restatesGlossary(issue: TranslationLintIssue, glossaryAudit: GlossaryAudit): boolean {
-  if (issue.code !== 'proper_name_translated') return false;
+/**
+ * A kept-English name or an English-left term that the glossary audit already lists as missing is not repeated: the
+ * lint message is rebuilt from its other terms, or dropped when none is left.
+ */
+function withoutGlossaryRepeats(issue: TranslationLintIssue, glossaryAudit: GlossaryAudit): string | null {
+  if ((issue.code !== 'proper_name_translated' && issue.code !== 'english_term_left') || !issue.terms) return issue.message;
   const missing = new Set(glossaryAudit.lockedMissing.map((entry) => entry.englishTerm.toLocaleLowerCase('en-US')));
-  return (issue.terms ?? []).length > 0 && (issue.terms ?? []).every((term) => missing.has(term.toLocaleLowerCase('en-US')));
+  const rest = issue.terms.filter((term) => !missing.has(term.toLocaleLowerCase('en-US')));
+  if (rest.length === issue.terms.length) return issue.message;
+  return restateStandardsFinding(issue.code, rest);
 }
 
 /** Audit findings a reviewer may approve past only by giving a reason; evaluation risk flags remain hard blockers. */
@@ -130,9 +137,10 @@ export function getApprovalWarnings(audit: TranslationReviewAudit): string[] {
   return [
     ...(audit.protectedSyntax.status === 'mismatch' ? ['Protected syntax does not match the source.'] : []),
     ...audit.glossaryAudit.lockedMissing.map((entry) => `Locked glossary term missing: ${entry.englishTerm} -> ${entry.vietnameseTerm}`),
-    // The syntax_mismatch lint restates the protected-syntax line above, so it is listed once; so is a kept-English name the
-    // glossary audit already lists as missing.
-    ...audit.lint.filter((issue) => issue.code !== 'syntax_mismatch' && !restatesGlossary(issue, audit.glossaryAudit)).map((issue) => issue.message),
+    // The syntax_mismatch lint restates the protected-syntax line above, so it is listed once.
+    ...audit.lint
+      .filter((issue) => issue.code !== 'syntax_mismatch')
+      .flatMap((issue) => withoutGlossaryRepeats(issue, audit.glossaryAudit) ?? []),
   ];
 }
 

@@ -89,10 +89,12 @@ function SourceDiff({ previous, current }: { previous: string | null; current: s
           <span key={index}>{part.text}</span>
         ) : part.kind === 'removed' ? (
           <del key={index} className="rounded bg-rose-100 px-0.5 text-rose-800 line-through decoration-rose-500/70">
+            <span className="sr-only">cũ: </span>
             {part.text}
           </del>
         ) : (
           <ins key={index} className="rounded bg-emerald-100 px-0.5 font-semibold text-emerald-800 no-underline">
+            <span className="sr-only">mới: </span>
             {part.text}
           </ins>
         )
@@ -217,7 +219,16 @@ function SourceChangesContent() {
     return () => controller.abort();
   }, [requestUrl, requestKey]);
 
-  const retry = useCallback(() => setReloadToken((token) => token + 1), []);
+  const retry = useCallback(() => {
+    setOptionsError(null);
+    setReloadToken((token) => token + 1);
+  }, []);
+
+  // A stale or hand-edited ?page= past the end lands on the last page instead of an empty list.
+  const lastPage = result && result.key === requestKey ? result.totalPages : null;
+  useEffect(() => {
+    if (lastPage !== null && page > lastPage) updateQuery({ page: lastPage });
+  }, [lastPage, page, updateQuery]);
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 md:p-8" lang="vi">
@@ -271,7 +282,7 @@ function SourceChangesContent() {
             }}
           >
             <option value="approved">Chỉ dòng đã duyệt</option>
-            <option value="all">Mọi trạng thái</option>
+            <option value="all">Mọi trạng thái (cả dòng chưa dịch)</option>
           </select>
         </label>
         <p className="ml-auto text-sm text-muted-foreground" aria-live="polite">

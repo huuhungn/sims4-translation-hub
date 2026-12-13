@@ -154,11 +154,11 @@ const RECOMMENDED_SIMS_GLOSSARY_SEED_RULES: readonly RecommendedSimsGlossarySeed
   },
   {
     englishTerm: 'Trait',
-    rulesContext: 'Sim trait/gameplay attribute. Use Đặc Điểm in UI labels; sentence-case usage is acceptable in prose.',
+    rulesContext: 'Sim trait/gameplay attribute. Use the standard term in Title Case in UI labels; sentence-case usage is acceptable in prose.',
   },
   {
     englishTerm: 'Aspiration',
-    rulesContext: 'Sim aspiration/long-term goal category. Use Khát Vọng in UI labels; sentence-case usage is acceptable in prose.',
+    rulesContext: 'Sim aspiration/long-term goal category. Use the standard term in Title Case in UI labels; sentence-case usage is acceptable in prose.',
   },
   {
     englishTerm: 'Career',
@@ -318,9 +318,13 @@ function standardVietnameseTerm(englishTerm: string): string {
   return term.vi;
 }
 
-export const RECOMMENDED_SIMS_GLOSSARY_SEED: readonly RecommendedSimsGlossarySeedEntry[] = RECOMMENDED_SIMS_GLOSSARY_SEED_RULES.map(
-  (rule) => ({ ...rule, vietnameseTerm: standardVietnameseTerm(rule.englishTerm) })
-);
+/**
+ * Built when seeding, not at import: a term missing from the standards fails the seed call only, never every route or the
+ * worker that imports this service.
+ */
+export function recommendedSimsGlossarySeed(): RecommendedSimsGlossarySeedEntry[] {
+  return RECOMMENDED_SIMS_GLOSSARY_SEED_RULES.map((rule) => ({ ...rule, vietnameseTerm: standardVietnameseTerm(rule.englishTerm) }));
+}
 
 const AMBIGUOUS_SIMS_GLOSSARY_SEED: readonly AmbiguousSimsGlossarySeedEntry[] = [
   {
@@ -560,8 +564,9 @@ export async function seedRecommendedSimsGlossary(
     totalCount: number;
   }>;
 }> {
+  const seed = recommendedSimsGlossarySeed();
   const projectId = await resolveProjectId(projectIdInput);
-  const englishTerms = RECOMMENDED_SIMS_GLOSSARY_SEED.map((entry) => entry.englishTerm);
+  const englishTerms = seed.map((entry) => entry.englishTerm);
   const dryRun = options.dryRun === true;
 
   try {
@@ -577,8 +582,8 @@ export async function seedRecommendedSimsGlossary(
       .from(glossary)
       .where(and(eq(glossary.projectId, projectId), inArray(glossary.englishTerm, englishTerms)));
     const existingByTerm = new Map(existing.map((row) => [row.englishTerm, row]));
-    const missing = RECOMMENDED_SIMS_GLOSSARY_SEED.filter((entry) => !existingByTerm.has(entry.englishTerm));
-    const updateCandidates = RECOMMENDED_SIMS_GLOSSARY_SEED.flatMap((entry) => {
+    const missing = seed.filter((entry) => !existingByTerm.has(entry.englishTerm));
+    const updateCandidates = seed.flatMap((entry) => {
       const current = existingByTerm.get(entry.englishTerm);
       if (!current || seedEntryMatchesExisting(current, entry)) return [];
       const update: RecommendedSimsGlossarySeedUpdate = {
@@ -609,7 +614,7 @@ export async function seedRecommendedSimsGlossary(
       }));
     const alreadyPresent = existing
       .filter((row) => {
-        const recommended = RECOMMENDED_SIMS_GLOSSARY_SEED.find((entry) => entry.englishTerm === row.englishTerm);
+        const recommended = seed.find((entry) => entry.englishTerm === row.englishTerm);
         return recommended ? seedEntryMatchesExisting(row, recommended) : false;
       })
       .map((row) => row.englishTerm)

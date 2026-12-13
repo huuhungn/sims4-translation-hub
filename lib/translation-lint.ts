@@ -1,4 +1,5 @@
 import { compareProtectedSyntax, extractProtectedSyntax } from './protected-syntax';
+import { findStandardsIssues, type StandardsLintCode } from './translation-standards';
 import { findWorkspaceProtectedRanges } from './workspace-text-utils';
 
 // Non-blocking style checks for a Vietnamese target against its English source.
@@ -21,13 +22,16 @@ export type TranslationLintCode =
   | 'untranslated_english'
   | 'encoding_damage'
   | 'syntax_mismatch'
-  | 'stray_angle_bracket';
+  | 'stray_angle_bracket'
+  | StandardsLintCode;
 
 export type TranslationLintIssue = {
   code: TranslationLintCode;
   message: string;
   /** Full target text with only this issue fixed; absent when the fix needs a human. */
   fixed?: string;
+  /** English terms from data/translation-standards.json that the issue is about. */
+  terms?: string[];
 };
 
 type Segment = { text: string; isProtected: boolean };
@@ -560,6 +564,9 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     const shown = leftEnglish.slice(0, 2).map((run) => `"${run.length > 60 ? `${run.slice(0, 57)}...` : run}"`).join(', ');
     issues.push({ code: 'untranslated_english', message: `Looks untranslated: ${shown} ${leftEnglish.length > 1 ? 'are' : 'is'} still English.` });
   }
+
+  // Rules generated from data/translation-standards.json; warnings only, with no automatic fix.
+  issues.push(...findStandardsIssues(visibleText(source), visibleText(target)));
 
   // Safety net: a style fix must never add, drop or reshape protected syntax.
   const tokensBefore = protectedTokens(target);

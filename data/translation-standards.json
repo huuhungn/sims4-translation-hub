@@ -1,0 +1,712 @@
+{
+  "version": 1,
+  "about": "Single source of the Vietnamese translation standards. lib/translation-standards.ts loads it and lib/translation-lint.ts turns it into lint rules: english_term_left (a translated term is still in English), forbidden_term (a spelling the standard replaced) and proper_name_translated (a kept-English name is missing). terms with vi equal to en, every keepEnglish name and every pack name in lib/sims-reference.ts stay in English. Seeded from the hub glossary snapshot of 2026-12-06 plus the owner's term decisions of 2026-12-06 to 2026-12-13. Matching follows lib/glossary-matching.ts: whole words, case-insensitive unless caseSensitive is true (keepEnglish names always are); excludePattern is '|'-separated literal phrases.",
+  "terms": [
+    {
+      "en": "Lot",
+      "vi": "Lô Đất",
+      "acceptVariants": [
+        "Lô"
+      ],
+      "sourceVariants": [
+        "Lots"
+      ],
+      "excludePattern": "a lot|a lots|lot of|lots of|lots and lots",
+      "forbidden": [
+        "khu đất",
+        "mảnh đất"
+      ],
+      "note": "Owner decision 2026-12-06: the parcel is lô đất; short lô in compounds."
+    },
+    {
+      "en": "Inventory",
+      "vi": "Kho Đồ",
+      "forbidden": [
+        "hành trang"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Career",
+      "vi": "Sự Nghiệp",
+      "sourceVariants": [
+        "Careers"
+      ],
+      "forbidden": [
+        "nghề nghiệp"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Aspiration",
+      "vi": "Khát Vọng",
+      "sourceVariants": [
+        "Aspirations"
+      ],
+      "forbidden": [
+        "nguyện vọng"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Perk",
+      "vi": "Đặc Quyền",
+      "sourceVariants": [
+        "Perks"
+      ],
+      "forbidden": [
+        "phúc lợi",
+        "ưu đãi"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Toddler",
+      "vi": "Trẻ Nhỏ",
+      "sourceVariants": [
+        "Toddlers"
+      ],
+      "forbidden": [
+        "trẻ mới biết đi"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Handiness",
+      "vi": "Khéo Tay",
+      "forbidden": [
+        "kỹ năng sửa chữa"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Gnome",
+      "vi": "Thần Lùn",
+      "sourceVariants": [
+        "Gnomes"
+      ],
+      "forbidden": [
+        "yêu tinh"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Reaper",
+      "vi": "Grim Reaper",
+      "caseSensitive": true,
+      "forbidden": [
+        "thần chết"
+      ],
+      "note": "R3 standard 2026-12: the Grim Reaper keeps its English name."
+    },
+    {
+      "en": "Grim Reaper",
+      "vi": "Grim Reaper",
+      "note": "Kept English; the Reaper entry flags \"thần chết\"."
+    },
+    {
+      "en": "Llama",
+      "vi": "Llama",
+      "sourceVariants": [
+        "Llamas"
+      ],
+      "forbidden": [
+        "lạc đà"
+      ],
+      "note": "R3 standard 2026-12: the Sims llama keeps its English name."
+    },
+    {
+      "en": "Netherworld",
+      "vi": "Netherworld",
+      "forbidden": [
+        "thế giới bên kia",
+        "cõi âm"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Magic Realm",
+      "vi": "Magic Realm",
+      "forbidden": [
+        "vương quốc ma thuật"
+      ],
+      "note": "R3 standard 2026-12."
+    },
+    {
+      "en": "Sims",
+      "vi": "Sims",
+      "acceptVariants": [
+        "Sim"
+      ],
+      "caseSensitive": true,
+      "note": "Plural kept English; approved rows often write the plural as Sim."
+    },
+    {
+      "en": "Simoleons",
+      "vi": "Simoleons",
+      "acceptVariants": [
+        "Simoleon"
+      ],
+      "note": "Currency kept English; approved rows often write Simoleon."
+    },
+    {
+      "en": "Mother Nature",
+      "vi": "Mother Nature",
+      "acceptVariants": [
+        "Mẹ Thiên Nhiên"
+      ],
+      "note": "Glossary keeps it English but approved rows use Mẹ Thiên Nhiên; both pass until the owner picks one."
+    },
+    {
+      "en": "Live Mode",
+      "vi": "Chế Độ Sống",
+      "forbidden": [
+        "chế độ trực tiếp"
+      ]
+    },
+    {
+      "en": "Spellcaster",
+      "vi": "Pháp Sư",
+      "forbidden": [
+        "phù thủy"
+      ]
+    },
+    {
+      "en": "Needs",
+      "vi": "Nhu Cầu",
+      "excludePattern": "needs to|needs a|needs an|needs some|needs more|needs help|needs you|needs it|needs him|needs her|needs them|needs your|needs his|needs their"
+    },
+    {
+      "en": "Hot Sauce",
+      "vi": "Tương Ớt"
+    },
+    {
+      "en": "Create a Sim",
+      "vi": "Tạo Sim"
+    },
+    {
+      "en": "Build Mode",
+      "vi": "Chế Độ Xây Dựng"
+    },
+    {
+      "en": "Gallery",
+      "vi": "Thư Viện"
+    },
+    {
+      "en": "Household",
+      "vi": "Hộ Gia Đình"
+    },
+    {
+      "en": "Trait",
+      "vi": "Đặc Điểm"
+    },
+    {
+      "en": "Manage Worlds",
+      "vi": "Quản Lý Thế Giới"
+    },
+    {
+      "en": "Build/Buy",
+      "vi": "Xây Dựng/Mua Sắm"
+    },
+    {
+      "en": "Skill",
+      "vi": "Kỹ Năng"
+    },
+    {
+      "en": "Milestone",
+      "vi": "Cột Mốc"
+    },
+    {
+      "en": "Werewolf",
+      "vi": "Người Sói"
+    },
+    {
+      "en": "Vampire",
+      "vi": "Ma Cà Rồng"
+    },
+    {
+      "en": "Mermaid",
+      "vi": "Người Cá"
+    },
+    {
+      "en": "Practical Magic",
+      "vi": "Ma Thuật Thực Dụng"
+    },
+    {
+      "en": "Mischief Magic",
+      "vi": "Ma Thuật Tinh Quái"
+    },
+    {
+      "en": "Untamed Magic",
+      "vi": "Ma Thuật Hoang Dã"
+    },
+    {
+      "en": "Practical Spellcaster",
+      "vi": "Pháp Sư Thực Dụng"
+    },
+    {
+      "en": "Mischief Spellcaster",
+      "vi": "Pháp Sư Tinh Quái"
+    },
+    {
+      "en": "Untamed Spellcaster",
+      "vi": "Pháp Sư Hoang Dã"
+    },
+    {
+      "en": "Alchemy",
+      "vi": "Giả Kim Thuật"
+    },
+    {
+      "en": "Spell Book",
+      "vi": "Sách Phép"
+    },
+    {
+      "en": "The Schools of Magic",
+      "vi": "Các Trường Phái Ma Thuật"
+    },
+    {
+      "en": "Sugar Skull",
+      "vi": "Đầu Lâu Đường",
+      "sourceVariants": [
+        "Sugar Skulls"
+      ]
+    },
+    {
+      "en": "PlantSim",
+      "vi": "Sim Thực Vật",
+      "sourceVariants": [
+        "PlantSims"
+      ]
+    },
+    {
+      "en": "PlantSim Challenge",
+      "vi": "Thử Thách Sim Thực Vật"
+    },
+    {
+      "en": "Magic Beans",
+      "vi": "Đậu Thần"
+    },
+    {
+      "en": "Magic PlantSim Stump",
+      "vi": "Gốc Cây Sim Thực Vật Thần Bí"
+    },
+    {
+      "en": "Mischief",
+      "vi": "Tinh Quái",
+      "note": "Owner decision 2026-12-06."
+    },
+    {
+      "en": "Trait Earned",
+      "vi": "Đặc Điểm Nhận Được",
+      "note": "Owner decision 2026-12-06."
+    },
+    {
+      "en": "Flea Market",
+      "vi": "Chợ Trời"
+    },
+    {
+      "en": "Space Madness",
+      "vi": "Chứng Điên Vũ Trụ"
+    },
+    {
+      "en": "Lush Planet",
+      "vi": "Hành Tinh Xanh Mướt"
+    },
+    {
+      "en": "Foul Boy",
+      "vi": "Cậu Bốc Mùi"
+    },
+    {
+      "en": "Charisma",
+      "vi": "Thần Thái"
+    },
+    {
+      "en": "Romantic Satisfaction",
+      "vi": "Hài Lòng Lãng Mạn"
+    },
+    {
+      "en": "Lovebug",
+      "vi": "Người Si Tình"
+    },
+    {
+      "en": "Affection Aficionado",
+      "vi": "Người Sành Sỏi Tình Cảm"
+    },
+    {
+      "en": "Romantic Sage",
+      "vi": "Hiền Triết Tình Cảm"
+    },
+    {
+      "en": "Noncommittal",
+      "vi": "Không Ràng Buộc"
+    },
+    {
+      "en": "Romantically Reserved",
+      "vi": "Lãng Mạn Thận Trọng"
+    }
+  ],
+  "keepEnglish": {
+    "game_identity": [
+      "CAS",
+      "Moodlet",
+      "Plumbob",
+      "Sim",
+      "Simoleon"
+    ],
+    "game_title": [
+      "The Sims 4",
+      "The Sims™ 4"
+    ],
+    "lore_term": [
+      "Foxbury Institute",
+      "Landgraab Industries",
+      "Selvadoradian lore",
+      "University of Britechester"
+    ],
+    "named_lot": [
+      "Espiritu Estate"
+    ],
+    "neighborhood": [
+      "Acquisition Butte",
+      "Bellacorde",
+      "Black Spire Outpost",
+      "Coast of Adhmor",
+      "Courtyard Lane",
+      "Crawdad Quarter",
+      "Crow's Crossing",
+      "Dambele",
+      "First Order District",
+      "Gibbs Hill",
+      "Jellyfish Junction",
+      "Jungle District",
+      "Mirage Canyon",
+      "Old New Henford",
+      "Resistance Encampment",
+      "Senbamachi",
+      "The Crumbling Isle",
+      "Verdemar",
+      "Wakaba"
+    ],
+    "secret_lot": [
+      "Deep Woods",
+      "Forgotten Grotto",
+      "Mt. Komorebi Base Camp",
+      "Sixam",
+      "Sylvan Glade",
+      "The Magic Realm"
+    ],
+    "sim_name": [
+      "Adekoya Darong",
+      "Agnes Crumplebottom",
+      "Agora Tchotchke",
+      "Akira Kibo",
+      "Alexander Goth",
+      "Alice",
+      "Alice Martin",
+      "Aloisio Romualdo",
+      "Alon Sadya",
+      "Angelika Dragoste",
+      "Aqua Song",
+      "Armand DiAggro",
+      "Arturo Linh",
+      "Ash Harjo",
+      "Aurelio Robles",
+      "Ava Harjo",
+      "Ayo Ladipo",
+      "Aziz Nadir",
+      "Babs L'Amour",
+      "Bailey Swain",
+      "Beatrice Capp",
+      "Becca Clarke",
+      "Bernice Robles",
+      "Bess Sterling",
+      "Bob Pancakes",
+      "Bob The Butler",
+      "Bonehilda",
+      "Brandi Broke",
+      "Bua Bun Ma",
+      "Callia Maebey",
+      "Cameron Fletcher",
+      "Candy Behr",
+      "Cannonball Coleman",
+      "Carlos López",
+      "Carmen Ortega",
+      "Catarina Lynx",
+      "Cecilia Kang",
+      "Celeste Capp",
+      "Celeste Michaelson",
+      "Checo Ramirez",
+      "Christopher Michaelson",
+      "Chánh Linh",
+      "Circe Beaker",
+      "Collin Robertson",
+      "Consort Capp",
+      "Cordelia Thebe",
+      "Cordelia Thebe V",
+      "Cornelia Goth",
+      "Crispin Black",
+      "Dahlia Loden",
+      "Dani Davila",
+      "Daniel Pleasant",
+      "Dara Kham",
+      "Darren Dreamer",
+      "Denzel Reevera",
+      "Diego Lobo",
+      "Dillin Derito",
+      "Dina Caliente",
+      "Doli Ruano",
+      "Dominic Fyres",
+      "Don Gooseman",
+      "Don Lothario",
+      "Ekade Aether",
+      "Ekene Ananou",
+      "Eleanor Sullivan",
+      "Elia Cruz",
+      "Emit Relevart",
+      "Enzo Alto",
+      "Ermelinda Abrantes",
+      "Eva Capricciosa",
+      "Fiona Fortuna",
+      "Flora Ladipo",
+      "Flower Bunny",
+      "General Buzz Grunt",
+      "Geoffrey Landgraab",
+      "Gert Koopman",
+      "Glen Nhoam",
+      "Goneril Capp",
+      "Granny Gibbi Morrell",
+      "Gretchen Wolf",
+      "Gunther Goth",
+      "Gunther Munch",
+      "Haru Matsuda",
+      "Hina Matsumoto",
+      "Ignacio Robles",
+      "Iris Ladipo",
+      "Jacques Villareal",
+      "Jade Rosa",
+      "Janae Price",
+      "Jawara Darong",
+      "Jay Robles",
+      "Jazz McFierce",
+      "Jennifer Martinez",
+      "Jenny Smith",
+      "Jesse Cragg",
+      "Jessica Peterson",
+      "Jilliana Sage",
+      "Joaquin Le Chien",
+      "Johnny Zest",
+      "Jolanda Koopman",
+      "Jon Smith Tricou",
+      "Jordan Mayer",
+      "Josh Ervin",
+      "Judith Ward",
+      "Jules Rico",
+      "Julia Wright",
+      "Juliette Capp",
+      "Juniper Grove",
+      "Kanoa Parrott",
+      "Kara Carter",
+      "Kasem Bun Ma",
+      "Kaylynn Langerak",
+      "Keiko Green",
+      "Kennith Houston",
+      "Kevin Puri",
+      "Kitty Lu",
+      "Knox Greenburg",
+      "Lance Chun",
+      "Layne Coffin",
+      "Leila Anh",
+      "Liberty Lee",
+      "Lilith Pleasant",
+      "Liên Sadya",
+      "Loki Beaker",
+      "Lucha Harjo",
+      "Luna Shadows",
+      "Maaike Haas",
+      "Malcolm Landgraab",
+      "Manuel Aguilar",
+      "Mara Nix",
+      "Marcel Price",
+      "Marcus Flex",
+      "Marina Corsair",
+      "Marissa Tracey",
+      "Mary-Sue Pleasant",
+      "Megumi Ito",
+      "Mei Prescott",
+      "Merrilyn Ralston",
+      "Mickie Yarmellino",
+      "Miko Ojo",
+      "Mila Munch",
+      "Minsung Lee",
+      "Mortimer Goth",
+      "Mrs. CrumpleBottom",
+      "Mónica López",
+      "Nancy Brock",
+      "Nancy Landgraab",
+      "Naoki Ito",
+      "Nervous Subject",
+      "Nia Sarpong",
+      "Night Wraith",
+      "Nin Bun Ma",
+      "Nora Loden",
+      "Octavia Moon",
+      "Ollie Purdue",
+      "Owen Sage",
+      "Pablo Martinez",
+      "Paolo Rocca",
+      "Patina Wainscot",
+      "Patrizio Monty",
+      "Phineas Bledsoe",
+      "Radwan Gomes",
+      "Rainflower Ivy",
+      "Raj Rasoya",
+      "Riley Harlow",
+      "Romeo Monty",
+      "Salim Benali",
+      "Samira Feline",
+      "Savannah Price",
+      "Sebastian Michaelson",
+      "Sidney Price",
+      "Sienna Grove",
+      "Sierra Moss",
+      "Skip Broke",
+      "Sofia Bjergsen",
+      "Spruce Almighty",
+      "Stephen Tinker",
+      "Steven Pawn",
+      "Sunja Lee",
+      "Tank Grunt",
+      "Teruna Zaki",
+      "Thi Linh",
+      "Thiago Abrantes",
+      "Thorne Bailey",
+      "Tia Bailey",
+      "Titania Summerdream",
+      "Travis Dragoste",
+      "Tybalt Capp",
+      "Tziporah Gomes",
+      "Ulrike Faust",
+      "Umber Grove",
+      "Valentina Nadir",
+      "Venessa Jeong",
+      "Virgilio Capp",
+      "Wanda Tinker",
+      "Wayne The Boulder",
+      "Wren Grove",
+      "Xochitl Luna",
+      "Yamachan",
+      "Yena Azad",
+      "Yoltic Xicoténcatl"
+    ],
+    "simlish": [
+      "Simlish",
+      "SimNation",
+      "WooHoo"
+    ],
+    "special_lot": [
+      "Ancient Ruins",
+      "Copperdale High School",
+      "The Bluffs",
+      "Von Haunt Estate"
+    ],
+    "world_name": [
+      "Anchorpoint Wharf",
+      "Arts Quarter",
+      "Batuu",
+      "Belomisia Jungle",
+      "Bridgeview",
+      "Brindleton Bay",
+      "Britechester",
+      "Campground",
+      "Cavalier Cove",
+      "Chestnut Ridge",
+      "Ciudad Enamorada",
+      "Conifer Station",
+      "Copperdale",
+      "Crystal Valley",
+      "Deadgrass Isle",
+      "Del Sol Valley",
+      "Desert Bloom Park",
+      "Everdew",
+      "Evergreen Harbor",
+      "Fashion District",
+      "Finchwick",
+      "Forgotten Hollow",
+      "Foundry Cove",
+      "Galloping Gulch",
+      "Gammelvik",
+      "Gibbi Point",
+      "Gilbert Gardens",
+      "Glimmerbrook",
+      "Granite Falls",
+      "Granite Falls Forest",
+      "Grims Quarry",
+      "Henford-on-Bagley",
+      "Hopewell Hills",
+      "Innisgreen",
+      "Iverstad",
+      "Koh Sahpa",
+      "Lani St. Taz",
+      "Llama Lagoon",
+      "Lykke Centre",
+      "Magnolia Promenade",
+      "Mirage Park",
+      "Moonwood Mill",
+      "Morensong",
+      "Mourningvale",
+      "Mt. Komorebi",
+      "Mua Pel'am",
+      "Myshuno Meadows",
+      "Netherworld Department",
+      "New Appaloosa",
+      "Newcrest",
+      "Nordhaven",
+      "Nuevo Corazón",
+      "Oasis Springs",
+      "Ohan'ali Town",
+      "Olde Platz",
+      "Ondarion",
+      "Parched Prospect",
+      "Pendula View",
+      "Plaza Mariposa",
+      "Plumbite Cove",
+      "Plumbob Pictures",
+      "Port Promise",
+      "Porto Luminoso",
+      "Prescott Square",
+      "Puerto Llamante Marketplace",
+      "Ravenwood",
+      "Riders' Glen",
+      "Ridgeline Drive",
+      "Rockridge Heights",
+      "Sable Square",
+      "Sage Estates",
+      "San Myshuno",
+      "San Sequoia",
+      "Selvadorada",
+      "Shady Acres",
+      "Skyward Palms",
+      "Spice Market",
+      "Sprucederry Grove",
+      "Starlight Boulevard",
+      "StrangerVille",
+      "StrangerVille Plaza",
+      "Sulani",
+      "Tartosa",
+      "Terra Amorosa",
+      "The Bramblewood",
+      "The Pinnacles",
+      "The ██████ Lab",
+      "Tomarang",
+      "Uptown",
+      "Vista Hermosa",
+      "Wanderwood Wilds",
+      "Whiskerman's Wharf",
+      "Whispering Glen",
+      "Willow Creek",
+      "Windenburg",
+      "Windslar",
+      "Yukimatsu"
+    ]
+  }
+}

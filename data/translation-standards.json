@@ -133,6 +133,14 @@
       "note": "R3 standard 2026-12."
     },
     {
+      "en": "Grimtern",
+      "vi": "Thực Tập Sinh Thần Chết",
+      "sourceVariants": [
+        "Grimterns"
+      ],
+      "note": "Owner decision 2026-12-14 (data thread T5), matching approved rows. Its standard spelling contains \"thần chết\", which the Reaper entry forbids; a replaced spelling inside another term's standard spelling is not flagged when the source has that term."
+    },
+    {
       "en": "Delicioso",
       "vi": "Delicioso",
       "caseSensitive": true,

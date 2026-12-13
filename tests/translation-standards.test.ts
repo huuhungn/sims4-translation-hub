@@ -66,6 +66,15 @@ assert.deepEqual(codes('Club Perks', 'Đặc Quyền Câu Lạc Bộ'), []);
 assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'), ['forbidden_term', 'proper_name_translated']);
 // One finding per replaced spelling: the Grim Reaper entry no longer repeats the Reaper one.
 assert.deepEqual(finding('The Grim Reaper is here', 'Thần Chết ở đây', 'forbidden_term')?.terms, ['Reaper']);
+// A replaced spelling inside another source term's standard spelling is that term's wording: the Grimtern (owner
+// decision 2026-12-14) is "Thực Tập Sinh Thần Chết", so its "thần chết" is not the forbidden spelling for "Reaper".
+assert.deepEqual(codes('Play with a Grimtern', 'Chơi với một Thực Tập Sinh Thần Chết'), []);
+assert.deepEqual(codes('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), []);
+assert.deepEqual(codes('Ask the Grimterns about the Reaper', 'Hỏi các Thực Tập Sinh Thần Chết về Grim Reaper'), []);
+// ...but a lone "Thần Chết" next to it is still flagged, and so is the wording when the source has no Grimtern.
+assert.deepEqual(codes('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Thần Chết'), ['forbidden_term']);
+assert.deepEqual(codes('An intern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), ['forbidden_term']);
+assert.deepEqual(codes('Meet the Grimtern', 'Gặp Grimtern'), ['english_term_left']);
 // Only when the source has the term: "khu đất" is fine for other words.
 assert.deepEqual(codes('Wide field', 'Khu đất rộng'), []);
 

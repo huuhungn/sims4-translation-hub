@@ -5,6 +5,7 @@ import {
   listWorkspaceStrings,
   type WorkspaceAiScoreFilter,
   type WorkspaceContentFilter,
+  WORKSPACE_CONTENT_FILTERS,
 } from '@/services/workspace.service';
 import { DatabaseError, formatErrorResponse } from '@/lib/errors';
 
@@ -125,7 +126,7 @@ const searchSchema = z.object({
   status: z.enum(WORKSPACE_STATUS_FILTERS).optional(),
   sourceState: z.enum(WORKSPACE_SOURCE_STATE_FILTERS).optional(),
   aiScore: z.enum(['all', 'evaluated', 'pending', 'high_confidence', 'low_confidence']).optional(),
-  content: z.enum(['all', 'empty', 'has_content']).optional(),
+  content: z.enum(WORKSPACE_CONTENT_FILTERS).optional(),
   search: z.string().trim().max(300).optional(),
   cursor: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional(),

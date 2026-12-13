@@ -24,6 +24,8 @@
     "test:workspace-source-changed-filter": "tsx scripts/test-workspace-source-changed-filter.ts",
     "test:workspace-shortcuts": "tsx scripts/test-workspace-shortcuts.ts",
     "test:review-signals": "tsx --test components/workspace/review-signals.test.ts",
+    "test:review-signal-filters": "tsx tests/review-signal-filters.test.ts",
+    "check:review-signal-sql-parity": "tsx tests/review-signal-sql-parity.ts",
     "test:bulk-approval-undo": "tsx tests/bulk-approval-undo.test.ts",
     "test:semantic-context-fallback": "tsx tests/semantic-context-fallback.test.ts",
     "test:focus-handoff": "tsx tests/focus-handoff.test.ts",

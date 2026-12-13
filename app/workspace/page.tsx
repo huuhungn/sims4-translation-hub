@@ -2339,6 +2339,9 @@ function WorkspacePageContent() {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  // Undo for the last bulk approve, shown only while its own success message is on screen.
+  const [bulkApproveUndo, setBulkApproveUndo] = useState<{ ids: number[]; message: string } | null>(null);
+  const [undoingBulkApprove, setUndoingBulkApprove] = useState(false);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
   const [progressToast, setProgressToast] = useState<ProgressToastState | null>(null);
   const [syncingWorkspaceFromDictionary, setSyncingWorkspaceFromDictionary] = useState(false);
@@ -4826,11 +4829,13 @@ function WorkspacePageContent() {
 
       clearSelection();
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-      setSuccessMessage(
+      const message =
         payload.data.skippedCount > 0
           ? `Approved ${payload.data.approvedCount} strings. ${payload.data.skippedCount} skipped.`
-          : `Approved ${payload.data.approvedCount} strings successfully.`
-      );
+          : `Approved ${payload.data.approvedCount} strings successfully.`;
+      setSuccessMessage(message);
+      const approvedIds = payload.data.approvedIds ?? [];
+      setBulkApproveUndo(approvedIds.length > 0 ? { ids: approvedIds, message } : null);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve translations');
     } finally {
@@ -4883,6 +4888,43 @@ function WorkspacePageContent() {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve best options');
     } finally {
       setBulkApprovingBest(false);
+    }
+  };
+
+  const handleUndoBulkApprove = async () => {
+    if (!bulkApproveUndo || undoingBulkApprove) return;
+    const { ids } = bulkApproveUndo;
+    setUndoingBulkApprove(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch('/api/workspace/strings/bulk-unapprove', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-editor-id': EDITOR_ID,
+        },
+        body: JSON.stringify({ ids }),
+      });
+      const payload = await readJsonResponse<WorkspaceBulkUnapproveResponse>(
+        response,
+        '/api/workspace/strings/bulk-unapprove'
+      );
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessageFromPayload(payload, 'Failed to undo the bulk approval'));
+      }
+
+      setBulkApproveUndo(null);
+      refreshWorkspaceData({ list: true, detail: true, suggestions: true });
+      setSuccessMessage(
+        payload.data.skippedCount > 0
+          ? `Đã hoàn tác ${payload.data.unapprovedCount} dòng về Needs Review; ${payload.data.skippedCount} dòng đã đổi trạng thái từ trước nên giữ nguyên.`
+          : `Đã hoàn tác ${payload.data.unapprovedCount} dòng về Needs Review.`
+      );
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to undo the bulk approval');
+    } finally {
+      setUndoingBulkApprove(false);
     }
   };
 
@@ -6164,9 +6206,27 @@ function WorkspacePageContent() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700"
+              role="status"
+              className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700"
             >
-              {successMessage}
+              <span className="min-w-0 flex-1">{successMessage}</span>
+              {bulkApproveUndo?.message === successMessage ? (
+                <button
+                  type="button"
+                  lang="vi"
+                  onClick={() => void handleUndoBulkApprove()}
+                  disabled={undoingBulkApprove}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-card px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-500/10 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+                  title="Đưa đúng các dòng vừa duyệt về Needs Review"
+                >
+                  {undoingBulkApprove ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  Hoàn tác ({bulkApproveUndo.ids.length})
+                </button>
+              ) : null}
             </motion.div>
           ) : null}
         </AnimatePresence>

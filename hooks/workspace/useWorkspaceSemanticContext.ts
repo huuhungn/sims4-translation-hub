@@ -15,16 +15,28 @@ export type WorkspaceSemanticContextHook = Pick<
 
 type WorkspaceSemanticContextResponse = {
   success: boolean;
-  data?: WorkspaceSemanticContextHook;
+  data?: Partial<WorkspaceSemanticContextHook> | null;
   error?: { message?: string };
 };
 
-const EMPTY_CONTEXT: WorkspaceSemanticContextHook = {
+export const EMPTY_CONTEXT: WorkspaceSemanticContextHook = {
   vectorContext: [],
   glossaryMatches: [],
   translationMemory: [],
   communityReference: [],
 };
+
+// The one fallback for the panel: a field the server left out or sent as null reads as an empty list.
+export function withEmptySemanticContext(
+  data: Partial<WorkspaceSemanticContextHook> | null | undefined
+): WorkspaceSemanticContextHook {
+  return {
+    vectorContext: data?.vectorContext ?? EMPTY_CONTEXT.vectorContext,
+    glossaryMatches: data?.glossaryMatches ?? EMPTY_CONTEXT.glossaryMatches,
+    translationMemory: data?.translationMemory ?? EMPTY_CONTEXT.translationMemory,
+    communityReference: data?.communityReference ?? EMPTY_CONTEXT.communityReference,
+  };
+}
 
 export function useWorkspaceSemanticContext(input: {
   selectedId: string | null;
@@ -73,7 +85,7 @@ export function useWorkspaceSemanticContext(input: {
         }
 
         if (!cancelled) {
-          setSemanticContext(payload.data);
+          setSemanticContext(withEmptySemanticContext(payload.data));
         }
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') {

@@ -57,8 +57,9 @@ npm run export:package -- --out D:\dev-cold\sims4-export-<YYYYMMDD>-s4cl --files
 - The game keeps the first copy of a resource it loads and loads packages in name order, so the leading `!` makes the
   override win. Put it in the same folder as the mod. This is the convention of PlumbBuddy's Parlay
   (`!<mod>.<locale>.l10n.package`, `PlumbBuddy/Services/Translation/Parlay.cs`).
-- The report checks every key against the hub (translated keys) or the mod (other keys), and lists hub keys that the
-  mod no longer has (`unusedHubKeys`, which fails the run: re-import the mod's strings first).
+- The report checks every key against the hub (translated keys) or the mod, byte for byte (other keys), and fails on
+  keys the mod's table does not have (`extra`) and on approved keys the mod no longer has (`notInMod`,
+  `unusedHubKeys`: re-import the mod's strings first). The TEST variant fails when no translated key has the marker.
 - The text itself comes from the hub's normal exporter (preflight, normalization, test markers).
 
 ## Typical round

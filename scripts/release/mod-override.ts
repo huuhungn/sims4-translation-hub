@@ -1,14 +1,15 @@
 import path from 'node:path';
 import { writeStblPackage } from '../../lib/package-writer';
-import { normalizeStblText, writeStbl } from '../../lib/stbl-writer';
+import { writeStbl } from '../../lib/stbl-writer';
 import { readPackageStbls, stripTestMarker, type StblResource } from './package-readback';
 
 /**
  * Translation override for a mod's own string tables. The game keeps the first copy of a resource it loads and
  * loads packages in name order, so the override reuses the mod's exact type, group and instance and its file name
  * starts with "!" to sort before the mod (the convention of PlumbBuddy's Parlay `.l10n.package` files).
- * Every key of the mod's table is kept: keys the hub has approved text for take it, the rest keep the mod's text,
- * because the override replaces the whole table.
+ * Every key of the mod's table is kept: keys the hub has approved text for take it, the rest keep the mod's text
+ * byte for byte, because the override replaces the whole table.
+ * shortcut: per-string flags are written as 0 (the reader drops them; game and mod tables use 0); keep them if a mod sets any.
  */
 
 const LOCALE_SHIFT = BigInt(56);
@@ -34,7 +35,8 @@ export function buildModOverride(tables: StblResource[], hub: Map<number, string
       [...table.strings].map(([key, text]) => {
         const translated = hub.get(key);
         if (translated !== undefined) replaced += 1;
-        return { instance_id: `0x${key.toString(16)}`, text: translated ?? text };
+        // Both texts were read from an STBL (the exporter's package or the mod), so neither is normalized again.
+        return { instance_id: `0x${key.toString(16)}`, text: translated ?? text, raw: true };
       })
     ),
   }));
@@ -52,6 +54,12 @@ export interface OverrideCheck {
   missing: string[];
   /** "0xKEY": translated key whose text differs from the hub, or kept key whose text differs from the mod */
   mismatch: string[];
+  /** "0xKEY": key in the override that the mod's table does not have */
+  extra: string[];
+  /** "0xKEY": approved hub key that no table of the mod has, so its text is lost */
+  notInMod: string[];
+  /** test variant only: translated keys written without the marker */
+  unmarked: number;
   ok: boolean;
 }
 
@@ -63,24 +71,51 @@ export function checkModOverride(
   testVariant: boolean
 ): OverrideCheck {
   const written = new Map(readPackageStbls(overrideBytes).map((table) => [`${table.group}:${table.instance}`, table]));
-  const check: OverrideCheck = { tables: written.size, keys: 0, translated: 0, missing: [], mismatch: [], ok: false };
+  const check: OverrideCheck = {
+    tables: written.size,
+    keys: 0,
+    translated: 0,
+    missing: [],
+    mismatch: [],
+    extra: [],
+    notInMod: [],
+    unmarked: 0,
+    ok: false,
+  };
+  const hex = (key: number) => `0x${key.toString(16).toUpperCase().padStart(8, '0')}`;
+  const modKeys = new Set<number>();
   for (const table of tables) {
     const copy = written.get(`${table.group}:${table.instance}`);
+    for (const key of copy?.strings.keys() ?? []) {
+      if (!table.strings.has(key)) check.extra.push(hex(key));
+    }
     for (const [key, modText] of table.strings) {
-      const hex = `0x${key.toString(16).toUpperCase().padStart(8, '0')}`;
+      modKeys.add(key);
       const raw = copy?.strings.get(key);
       if (raw === undefined) {
-        check.missing.push(hex);
+        check.missing.push(hex(key));
         continue;
       }
       check.keys += 1;
       const want = expected.get(key);
       const text = want !== undefined && testVariant ? stripTestMarker(key, raw) : raw;
-      if (want !== undefined) check.translated += 1;
-      // The writer stores line breaks as a literal \n, so the mod's own text is compared in that form.
-      if (text !== (want ?? normalizeStblText(modText))) check.mismatch.push(hex);
+      if (want !== undefined) {
+        check.translated += 1;
+        if (testVariant && text === raw) check.unmarked += 1;
+      }
+      if (text !== (want ?? modText)) check.mismatch.push(hex(key));
     }
   }
-  check.ok = check.tables === tables.length && check.missing.length === 0 && check.mismatch.length === 0;
+  for (const key of expected.keys()) {
+    if (!modKeys.has(key)) check.notInMod.push(hex(key));
+  }
+  check.ok =
+    check.tables === tables.length &&
+    check.missing.length === 0 &&
+    check.mismatch.length === 0 &&
+    check.extra.length === 0 &&
+    check.notInMod.length === 0 &&
+    // The marker is skipped only when it would overflow the STBL limit; a test package with no marker at all is wrong.
+    !(testVariant && check.translated > 0 && check.unmarked === check.translated);
   return check;
 }

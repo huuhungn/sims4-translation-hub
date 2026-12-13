@@ -1,6 +1,8 @@
 export interface StblExportEntry {
   instance_id: string;
   text: string;
+  /** Text read from an existing STBL: written byte for byte, without normalizeStblText. */
+  raw?: boolean;
 }
 
 export const STBL_MAX_STRING_BYTES = 0xffff;
@@ -49,7 +51,7 @@ export function writeStbl(entries: StblExportEntry[]): Uint8Array {
 
   for (const entry of entries) {
     const key = parseStblKey(entry.instance_id);
-    dedupedEntries.set(key, encoder.encode(normalizeStblText(entry.text)));
+    dedupedEntries.set(key, encoder.encode(entry.raw ? entry.text : normalizeStblText(entry.text)));
   }
 
   const normalizedEntries = [...dedupedEntries.entries()].sort(([leftKey], [rightKey]) => leftKey - rightKey);

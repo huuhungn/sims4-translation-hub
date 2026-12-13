@@ -57,6 +57,33 @@ assert.equal(checkModOverride(otherGroup, tables, expected, false).ok, false);
 const marked = buildModOverride(tables, new Map([[0x0a, '[000A] Hủy'], [0x0b, '[000B] Đi đến: {0.String}']])).binary;
 assert.equal(checkModOverride(marked, tables, expected, true).ok, true);
 
+// The test variant fails when the exporter wrote no marker at all.
+assert.equal(checkModOverride(built.binary, tables, expected, true).ok, false);
+assert.equal(checkModOverride(built.binary, tables, expected, true).unmarked, 2);
+
+// An approved key the mod no longer has fails the check (its text would be lost).
+const stale = checkModOverride(built.binary, tables, new Map([...expected, [0x0f, 'Không còn trong mod']]), false);
+assert.deepEqual(stale.notInMod, ['0x0000000F']);
+assert.equal(stale.ok, false);
+
+// A key the mod's table does not have fails the check.
+const extraKey = writeStblPackage([
+  { stbl: writeStbl([...entries, { instance_id: '0x0d', text: 'Thừa' }]), instance: englishInstance, group: 0 },
+]);
+assert.deepEqual(checkModOverride(extraKey, tables, new Map(), false).extra, ['0x0000000D']);
+
+// Kept text is copied byte for byte: a real line break and a CR stay as the mod has them.
+const rawMod = writeStblPackage([
+  { stbl: writeStbl([{ instance_id: '0x0a', text: 'Line one\r\nLine two', raw: true }]), instance: englishInstance, group: 0 },
+]);
+const rawTables = englishTables(rawMod);
+const rawOverride = buildModOverride(rawTables, new Map()).binary;
+assert.equal(readPackageStbls(rawOverride)[0].strings.get(0x0a), 'Line one\r\nLine two');
+assert.equal(checkModOverride(rawOverride, rawTables, new Map(), false).ok, true);
+// A normalized copy of that text is a mismatch.
+const normalized = writeStblPackage([{ stbl: writeStbl([{ instance_id: '0x0a', text: 'Line one\r\nLine two' }]), instance: englishInstance, group: 0 }]);
+assert.deepEqual(checkModOverride(normalized, rawTables, new Map(), false).mismatch, ['0x0000000A']);
+
 assert.throws(() => buildModOverride([], hub), /no English string table/);
 assert.equal(overrideFilename('C:/mods/sims4communitylib.package', false), '!sims4communitylib.vi-VN.l10n.package');
 assert.equal(overrideFilename('sims4communitylib.package', true), '!sims4communitylib.vi-VN.l10n-TEST.package');

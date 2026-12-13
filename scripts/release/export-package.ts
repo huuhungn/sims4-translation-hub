@@ -227,14 +227,20 @@ async function exportModOverride(
       ...check,
       missing: check.missing.length,
       mismatch: check.mismatch.length,
-      samples: { missing: check.missing.slice(0, 5), mismatch: check.mismatch.slice(0, 5) },
+      extra: check.extra.length,
+      samples: {
+        missing: check.missing.slice(0, 5),
+        mismatch: check.mismatch.slice(0, 5),
+        extra: check.extra.slice(0, 5),
+        notInMod: check.notInMod.slice(0, 5),
+      },
       ok,
     };
     writeFileSync(`${target}.report.json`, `${JSON.stringify(report, null, 2)}\n`);
     console.log(`${LOG} ${path.basename(target)}`);
     console.log(`  size ${report.bytes} B  sha256 ${report.sha256}`);
     console.log(`  tables ${check.tables}/${tables.length}  keys ${check.keys}  translated ${check.translated}/${expected.size}  records ${report.records}  warnings ${report.warnings}`);
-    console.log(`  missing ${report.missing}  mismatch ${report.mismatch}  hub keys not in the mod ${report.unusedHubKeys.length}`);
+    console.log(`  missing ${report.missing}  mismatch ${report.mismatch}  extra ${report.extra}  approved keys not in the mod ${check.notInMod.length}  exported keys not in the mod ${report.unusedHubKeys.length}${testMode ? `  unmarked ${check.unmarked}` : ''}`);
     console.log(`  ${ok ? 'OK' : 'FAILED'}  report ${target}.report.json`);
   }
   return allOk;

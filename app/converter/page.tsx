@@ -1,8 +1,8 @@
 import { ConverterPage } from '@/components/converter/ConverterPage';
 
 export const metadata = {
-  title: 'File Converter — Sims 4 Translation Hub',
-  description: 'Convert between Excel/CSV and Deaderpool STBL XML formats.',
+  title: 'Chuyển đổi tệp — Sims 4 Translation Hub',
+  description: 'Chuyển đổi qua lại giữa Excel/CSV và định dạng STBL XML của Deaderpool.',
 };
 
 export default function Page() {

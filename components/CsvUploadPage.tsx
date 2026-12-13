@@ -88,23 +88,23 @@ function getPhaseLabel(
 ): string {
   switch (phase) {
     case 'parsing':
-      return 'Parsing file...';
+      return 'Đang đọc tệp…';
     case 'mapping':
-      return 'Map columns';
+      return 'Ghép cột';
     case 'grouping':
-      return 'Grouping data...';
+      return 'Đang gom nhóm dữ liệu…';
     case 'lookup':
       if (!lookupProgress) {
-        return 'Looking up existing data...';
+        return 'Đang tra dữ liệu có sẵn…';
       }
-      return `Looking up existing data: Batch ${lookupProgress.currentBatch} of ${lookupProgress.totalBatches} (${lookupProgress.percentage}%)`;
+      return `Đang tra dữ liệu có sẵn: lô ${lookupProgress.currentBatch}/${lookupProgress.totalBatches} (${lookupProgress.percentage}%)`;
     case 'uploading':
       if (!uploadProgress) {
-        return 'Uploading data...';
+        return 'Đang tải dữ liệu lên…';
       }
-      return `Uploading data: Chunk ${uploadProgress.currentBatch} of ${uploadProgress.totalBatches} (${uploadProgress.percentage}%)`;
+      return `Đang tải dữ liệu lên: phần ${uploadProgress.currentBatch}/${uploadProgress.totalBatches} (${uploadProgress.percentage}%)`;
     default:
-      return 'Ready';
+      return 'Sẵn sàng';
   }
 }
 
@@ -132,23 +132,23 @@ export default function CsvUploadPage({
   const isBusy = phase === 'parsing' || phase === 'grouping' || phase === 'lookup' || phase === 'uploading';
   const uploadWorkflowSteps: AdminWorkflowStep[] = [
     {
-      label: 'Parse',
-      description: selectedFileName ?? 'Choose CSV or XLSX',
+      label: 'Đọc tệp',
+      description: selectedFileName ?? 'Chọn CSV hoặc XLSX',
       state: sheet ? 'done' : phase === 'parsing' ? 'current' : 'current',
     },
     {
-      label: 'Map',
-      description: preview ? 'Columns detected' : 'Match required fields',
+      label: 'Ghép cột',
+      description: preview ? 'Đã nhận diện cột' : 'Ghép các trường bắt buộc',
       state: !sheet ? 'pending' : preview?.missingColumns.length ? 'current' : 'done',
     },
     {
-      label: 'Validate',
-      description: preview?.missingColumns.length ? 'Missing required mapping' : 'Deduplicate and group',
+      label: 'Kiểm tra',
+      description: preview?.missingColumns.length ? 'Thiếu cột bắt buộc' : 'Lọc trùng và gom nhóm',
       state: !preview ? 'pending' : preview.missingColumns.length ? 'blocked' : phase === 'lookup' ? 'current' : 'done',
     },
     {
-      label: 'Upload',
-      description: uploadSummary ? 'Workspace updated' : 'Write grouped strings',
+      label: 'Tải lên',
+      description: uploadSummary ? 'Đã cập nhật Không gian dịch' : 'Ghi các chuỗi đã gom nhóm',
       state: uploadSummary ? 'done' : phase === 'uploading' || phase === 'lookup' ? 'current' : 'pending',
     },
   ];
@@ -192,7 +192,7 @@ export default function CsvUploadPage({
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to parse file.',
+        text: error instanceof Error ? error.message : 'Không đọc được tệp.',
       });
       setPhase('idle');
     }
@@ -202,7 +202,7 @@ export default function CsvUploadPage({
     if (!preview || preview.payload.length === 0 || preview.missingColumns.length > 0) {
       setMessage({
         type: 'error',
-        text: 'Please provide a valid file and complete the column mapping before uploading.',
+        text: 'Hãy chọn tệp hợp lệ và ghép đủ cột trước khi tải lên.',
       });
       return;
     }
@@ -245,7 +245,7 @@ export default function CsvUploadPage({
 
         const payload = (await response.json()) as IngestLookupResponse;
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to lookup existing candidate counts.');
+          throw new Error(payload.error?.message || 'Không tra được số phương án đã có.');
         }
 
         Object.assign(lookupCounts, payload.data.candidateCounts);
@@ -257,10 +257,10 @@ export default function CsvUploadPage({
           totalItems,
         });
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown lookup error.';
+        const errorMessage = error instanceof Error ? error.message : 'Lỗi tra cứu không rõ.';
         setMessage({
           type: 'error',
-          text: `Failed during lookup batch ${currentBatch} of ${lookupBatchCount}. ${errorMessage} Please try again.`,
+          text: `Lỗi ở lô tra cứu ${currentBatch}/${lookupBatchCount}. ${errorMessage} Hãy thử lại.`,
         });
         setLookupProgress(null);
         setPhase('mapping');
@@ -283,7 +283,7 @@ export default function CsvUploadPage({
     if (filteredPayload.length === 0) {
       setMessage({
         type: 'success',
-        text: `Processed ${totalItems} grouped strings. Kept: 0, Skipped: ${skippedCount}. Everything is already up to date.`,
+        text: `Đã xử lý ${totalItems} chuỗi đã gom nhóm. Giữ: 0, bỏ qua: ${skippedCount}. Mọi thứ đã được cập nhật.`,
       });
       setUploadSummary({
         parsedRows: sheet?.rowCount ?? 0,
@@ -326,7 +326,7 @@ export default function CsvUploadPage({
 
         const payload = (await response.json()) as IngestResponse;
         if (!response.ok || !payload.success) {
-          throw new Error(payload.error?.message || 'Failed to upload grouped payload.');
+          throw new Error(payload.error?.message || 'Không tải lên được dữ liệu đã gom nhóm.');
         }
 
         insertedCount += payload.data?.insertedCount ?? 0;
@@ -340,10 +340,10 @@ export default function CsvUploadPage({
           totalItems: filteredPayload.length,
         });
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown upload error.';
+        const errorMessage = error instanceof Error ? error.message : 'Lỗi tải lên không rõ.';
         setMessage({
           type: 'error',
-          text: `Failed at chunk ${currentChunk} of ${totalChunks}. ${errorMessage} Please try again.`,
+          text: `Lỗi ở phần ${currentChunk}/${totalChunks}. ${errorMessage} Hãy thử lại.`,
         });
         setUploadProgress(null);
         setPhase('mapping');
@@ -354,7 +354,7 @@ export default function CsvUploadPage({
     try {
       setMessage({
         type: 'success',
-        text: `Processed ${totalItems} grouped strings. Kept: ${filteredPayload.length}, Skipped: ${skippedCount}. Inserted: ${insertedCount}, Updated: ${updatedCount}.`,
+        text: `Đã xử lý ${totalItems} chuỗi đã gom nhóm. Giữ: ${filteredPayload.length}, bỏ qua: ${skippedCount}. Thêm mới: ${insertedCount}, cập nhật: ${updatedCount}.`,
       });
       setUploadSummary({
         parsedRows: sheet?.rowCount ?? 0,
@@ -367,7 +367,7 @@ export default function CsvUploadPage({
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to upload grouped payload.',
+        text: error instanceof Error ? error.message : 'Không tải lên được dữ liệu đã gom nhóm.',
       });
       setPhase('mapping');
     } finally {
@@ -378,15 +378,15 @@ export default function CsvUploadPage({
   return (
     <div className="p-10 max-w-6xl mx-auto space-y-8 relative z-10">
       <AdminToolbar
-        eyebrow="Upload"
-        title="CSV / XLSX Upload"
-        description="Upload community translation spreadsheets, map columns, validate payloads, and ship clean grouped strings into the ingestion pipeline."
+        eyebrow="Tải lên"
+        title="Tải lên CSV / XLSX"
+        description="Tải lên bảng tính bản dịch cộng đồng, ghép cột, kiểm tra dữ liệu và đưa các chuỗi đã gom nhóm sạch vào quy trình nhập."
       />
 
       <AdminWorkflowSteps steps={uploadWorkflowSteps} />
 
-      <AdminInfoCallout title="Sims-safe text handling" tone="slate">
-        Upload stores normalized source rows and candidate text for the Workspace. HTML entities are decoded for review; STBL XML escaping is handled later by export/converter tools, so Sims tags and placeholders should remain visible in previews.
+      <AdminInfoCallout title="Xử lý văn bản an toàn cho Sims" tone="slate">
+        Tải lên lưu các dòng bản tiếng Anh đã chuẩn hóa và văn bản phương án cho Không gian dịch. Thực thể HTML được giải mã để soát; việc escape STBL XML do công cụ xuất/chuyển đổi xử lý sau, nên thẻ Sims và placeholder vẫn hiện trong phần xem trước.
       </AdminInfoCallout>
 
       <div className="bg-card p-8 rounded-3xl border border-border shadow-sm space-y-8">
@@ -417,15 +417,15 @@ export default function CsvUploadPage({
               )}
             >
               <FileSpreadsheet className="h-10 w-10 text-muted-foreground" />
-              <span className="mt-4 text-lg font-bold text-foreground">Select a CSV or XLSX file</span>
+              <span className="mt-4 text-lg font-bold text-foreground">Chọn tệp CSV hoặc XLSX</span>
               <span className="mt-2 text-sm text-muted-foreground">
-                UTF-8 CSV and XLSX are supported. HTML entities like <code>&amp;quot;</code> will be decoded automatically.
+                Hỗ trợ CSV UTF-8 và XLSX. Thực thể HTML như <code>&amp;quot;</code> sẽ được giải mã tự động.
               </span>
               <span className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                {dragActive ? 'Drop file to parse now' : 'Drag and drop a file here'}
+                {dragActive ? 'Thả tệp để đọc ngay' : 'Kéo và thả tệp vào đây'}
               </span>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
-                <span className="font-semibold uppercase tracking-[0.12em] text-muted-foreground">Dictionary Explorer Template</span>
+                <span className="font-semibold uppercase tracking-[0.12em] text-muted-foreground">Mẫu Từ điển</span>
                 <a
                   href="/api/dictionary/template?format=csv"
                   className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground/70 transition hover:border-border hover:text-foreground"
@@ -451,7 +451,7 @@ export default function CsvUploadPage({
 
             <div className="rounded-2xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
               <label className="space-y-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Fallback Pack</span>
+                <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Pack mặc định</span>
                 <select
                   value={fallbackPackTag}
                   onChange={(event) => setFallbackPackTag(event.target.value)}
@@ -464,13 +464,13 @@ export default function CsvUploadPage({
                   ))}
                 </select>
                 <div className="text-xs text-muted-foreground">
-                  Used whenever the spreadsheet does not provide a Pack/DLC column.
+                  Dùng khi bảng tính không có cột Pack/DLC.
                 </div>
               </label>
             </div>
 
             <div className="rounded-2xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground/90">Status:</span>{' '}
+              <span className="font-semibold text-foreground/90">Trạng thái:</span>{' '}
               {getPhaseLabel(phase, lookupProgress, uploadProgress)}
               {selectedFileName ? <span className="ml-2 text-muted-foreground">({selectedFileName})</span> : null}
               {sheet ? <span className="ml-2 text-muted-foreground">[{sheet.sourceType.toUpperCase()} / {sheet.sheetName}]</span> : null}
@@ -479,32 +479,32 @@ export default function CsvUploadPage({
 
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <AdminStatCard title="Rows Parsed" value={sheet?.rowCount ?? 0} icon={FileSpreadsheet} />
-              <AdminStatCard title="Unique Strings" value={preview?.groupedCount ?? 0} icon={TableProperties} />
+              <AdminStatCard title="Dòng đã đọc" value={sheet?.rowCount ?? 0} icon={FileSpreadsheet} />
+              <AdminStatCard title="Chuỗi không trùng" value={preview?.groupedCount ?? 0} icon={TableProperties} />
             </div>
             <div className="rounded-2xl border border-border bg-muted p-5">
-              <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Upload Summary</h2>
+              <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Tóm tắt tải lên</h2>
               <div className="mt-4 space-y-3 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Total candidates</span>
+                  <span className="text-muted-foreground">Tổng số phương án</span>
                   <span className="font-semibold text-foreground">{preview?.dedupedCandidateCount ?? 0}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Current phase</span>
+                  <span className="text-muted-foreground">Giai đoạn hiện tại</span>
                   <span className="font-semibold text-foreground">{getPhaseLabel(phase, lookupProgress, uploadProgress)}</span>
                 </div>
                 {uploadSummary ? (
                   <>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Skipped</span>
+                      <span className="text-muted-foreground">Bỏ qua</span>
                       <span className="font-semibold text-foreground">{uploadSummary.skippedCount}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Inserted</span>
+                      <span className="text-muted-foreground">Thêm mới</span>
                       <span className="font-semibold text-foreground">{uploadSummary.insertedCount}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Updated</span>
+                      <span className="text-muted-foreground">Cập nhật</span>
                       <span className="font-semibold text-foreground">{uploadSummary.updatedCount}</span>
                     </div>
                   </>
@@ -514,15 +514,15 @@ export default function CsvUploadPage({
               {preview ? (
                 <div className="mt-6 space-y-2 text-xs text-muted-foreground">
                   <div>
-                    <span className="font-bold uppercase tracking-wide text-muted-foreground">Mapping:</span>{' '}
-                    <span>instanceId={preview.mapping.instanceId ?? 'unset'}</span>,{' '}
-                    <span>englishText={preview.mapping.englishText ?? 'unset'}</span>,{' '}
-                    <span>translation={preview.mapping.translation ?? 'unset'}</span>,{' '}
+                    <span className="font-bold uppercase tracking-wide text-muted-foreground">Ghép cột:</span>{' '}
+                    <span>instanceId={preview.mapping.instanceId ?? 'chưa chọn'}</span>,{' '}
+                    <span>englishText={preview.mapping.englishText ?? 'chưa chọn'}</span>,{' '}
+                    <span>translation={preview.mapping.translation ?? 'chưa chọn'}</span>,{' '}
                     <span>pack={preview.mapping.pack ?? `fallback:${fallbackPackTag}`}</span>
                   </div>
                   {preview.missingColumns.length > 0 ? (
                     <div className="text-rose-600">
-                      Missing required mappings: {preview.missingColumns.join(', ')}
+                      Thiếu cột bắt buộc: {preview.missingColumns.join(', ')}
                     </div>
                   ) : null}
                 </div>
@@ -550,13 +550,13 @@ export default function CsvUploadPage({
             <div className="rounded-2xl border border-border bg-card shadow-sm">
               <div className="border-b border-border px-5 py-4 flex items-center gap-2">
                 <TableProperties className="h-4 w-4 text-muted-foreground" />
-                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Column Mapping</h2>
+                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Ghép cột</h2>
               </div>
               <div className="grid gap-4 px-5 py-5 md:grid-cols-3">
                 {([
                   ['instanceId', 'Instance ID'],
-                  ['englishText', 'English Text'],
-                  ['translation', 'Translation'],
+                  ['englishText', 'Bản tiếng Anh'],
+                  ['translation', 'Bản dịch'],
                   ['pack', 'Pack / DLC'],
                 ] as const).map(([key, label]) => (
                   <label key={key} className="space-y-2">
@@ -571,7 +571,7 @@ export default function CsvUploadPage({
                       }
                       className="w-full rounded-xl border border-border bg-muted px-3 py-3 text-sm font-medium text-foreground"
                     >
-                      <option value="">Select column</option>
+                      <option value="">Chọn cột</option>
                       {sheet.headers.map((header) => (
                         <option key={header} value={header}>
                           {header}
@@ -585,7 +585,7 @@ export default function CsvUploadPage({
 
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
               <div className="border-b border-border px-5 py-4">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">First 5 Rows Preview</h2>
+                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Xem trước 5 dòng đầu</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
@@ -615,7 +615,7 @@ export default function CsvUploadPage({
 
             <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
               <div className="border-b border-border px-5 py-4">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Grouped Payload Preview</h2>
+                <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Xem trước dữ liệu đã gom nhóm</h2>
               </div>
               <div className="max-h-[360px] overflow-y-auto divide-y divide-border">
                 {preview?.payload.length ? (
@@ -623,7 +623,7 @@ export default function CsvUploadPage({
                     <div key={item.instanceId} className="px-5 py-4">
                       <div className="flex items-center justify-between gap-4">
                         <span className="font-mono text-xs text-muted-foreground">{item.instanceId}</span>
-                        <span className="text-xs font-semibold text-muted-foreground">{item.options.length} candidates</span>
+                        <span className="text-xs font-semibold text-muted-foreground">{item.options.length} phương án</span>
                       </div>
                       <p className="mt-2 text-sm font-medium text-foreground">{item.englishText}</p>
                       <div className="mt-3 flex flex-wrap gap-2">
@@ -640,7 +640,7 @@ export default function CsvUploadPage({
                   ))
                 ) : (
                   <div className="px-5 py-12 text-center text-sm text-muted-foreground">
-                    Complete the column mapping to preview the grouped ingestion payload.
+                    Ghép đủ cột để xem trước dữ liệu nhập đã gom nhóm.
                   </div>
                 )}
               </div>
@@ -651,8 +651,8 @@ export default function CsvUploadPage({
         <div className="flex items-center justify-between pt-2">
           <div className="text-sm text-muted-foreground">
             {preview?.payload.length
-              ? `Ready to upload ${preview.payload.length} grouped strings.`
-              : 'No grouped payload ready yet.'}
+              ? `Sẵn sàng tải lên ${preview.payload.length} chuỗi đã gom nhóm.`
+              : 'Chưa có dữ liệu gom nhóm nào sẵn sàng.'}
           </div>
           <button
             onClick={handleUpload}
@@ -662,13 +662,13 @@ export default function CsvUploadPage({
             {isBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <UploadCloud className="h-5 w-5" />}
             {phase === 'lookup'
               ? lookupProgress
-                ? `Lookup ${lookupProgress.currentBatch}/${lookupProgress.totalBatches}`
-                : 'Looking up...'
+                ? `Đang tra ${lookupProgress.currentBatch}/${lookupProgress.totalBatches}`
+                : 'Đang tra…'
               : phase === 'uploading'
               ? uploadProgress
-                ? `Uploading ${uploadProgress.currentBatch}/${uploadProgress.totalBatches}`
-                : 'Uploading...'
-              : 'Upload Grouped Payload'}
+                ? `Đang tải lên ${uploadProgress.currentBatch}/${uploadProgress.totalBatches}`
+                : 'Đang tải lên…'
+              : 'Tải lên dữ liệu đã gom nhóm'}
           </button>
         </div>
       </div>

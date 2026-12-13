@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-inter'
 
 export const metadata: Metadata = {
   title: 'Sims 4 Translation Hub',
-  description: 'AI-assisted collaborative translation management.',
+  description: 'Quản lý dịch thuật cộng tác có AI hỗ trợ.',
 };
 
 export default function RootLayout({
@@ -17,7 +17,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="vi" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

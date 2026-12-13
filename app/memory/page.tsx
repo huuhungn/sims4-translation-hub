@@ -140,7 +140,7 @@ export default function MemoryPage() {
         const response = await fetch(`/api/memory?${params.toString()}`, { cache: 'no-store' });
         const payload = (await response.json()) as MemoryResponse;
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to load semantic memories.');
+          throw new Error(payload.error?.message || 'Không tải được bộ nhớ ngữ nghĩa.');
         }
 
         if (!cancelled) {
@@ -156,7 +156,7 @@ export default function MemoryPage() {
           setTotalPages(1);
           setMessage({
             type: 'error',
-            text: error instanceof Error ? error.message : 'Failed to load semantic memories.',
+            text: error instanceof Error ? error.message : 'Không tải được bộ nhớ ngữ nghĩa.',
           });
         }
       } finally {
@@ -193,7 +193,7 @@ export default function MemoryPage() {
 
       const payload = (await response.json()) as BulkDeleteResponse;
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error?.message || 'Failed to delete vector memory.');
+        throw new Error(payload.error?.message || 'Không xóa được bộ nhớ vector.');
       }
 
       setRows((current) => current.filter((row) => !ids.includes(row.id)));
@@ -202,13 +202,13 @@ export default function MemoryPage() {
       void loadE2eMemoryCount();
       setMessage({
         type: 'success',
-        text: `Deleted ${ids.length} vector memor${ids.length === 1 ? 'y record' : 'ies'}.`,
+        text: `Đã xóa ${ids.length} bản ghi bộ nhớ vector.`,
       });
       setConfirmState(null);
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to delete vector memory.',
+        text: error instanceof Error ? error.message : 'Không xóa được bộ nhớ vector.',
       });
     } finally {
       setDeletingIds([]);
@@ -234,7 +234,7 @@ export default function MemoryPage() {
 
       const payload = (await response.json()) as BulkDeleteResponse;
       if (!response.ok || !payload.success) {
-        throw new Error(payload.error?.message || 'Failed to delete E2E test memory.');
+        throw new Error(payload.error?.message || 'Không xóa được bộ nhớ kiểm thử E2E.');
       }
 
       const deletedIds = payload.data?.deletedIds ?? [];
@@ -245,12 +245,12 @@ export default function MemoryPage() {
       setConfirmState(null);
       setMessage({
         type: 'success',
-        text: `Deleted ${Number(payload.data?.deletedCount ?? 0).toLocaleString()} E2E test memory record(s).`,
+        text: `Đã xóa ${Number(payload.data?.deletedCount ?? 0).toLocaleString()} bản ghi bộ nhớ kiểm thử E2E.`,
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to delete E2E test memory.',
+        text: error instanceof Error ? error.message : 'Không xóa được bộ nhớ kiểm thử E2E.',
       });
     } finally {
       setDeletingTestScope(false);
@@ -261,9 +261,9 @@ export default function MemoryPage() {
     <div className="min-h-screen bg-background px-4 py-4 text-foreground md:px-6">
       <div className="mx-auto flex max-w-[1800px] flex-col gap-4">
         <AdminToolbar
-          eyebrow="Memory"
-          title="Global Vector Memory Manager"
-          description="Inspect approved semantic translation memory. This is separate from the dictionary vector index used for source-reference retrieval."
+          eyebrow="Bộ nhớ"
+          title="Quản lý bộ nhớ vector chung"
+          description="Xem bộ nhớ dịch ngữ nghĩa đã duyệt. Phần này tách biệt với chỉ mục vector của từ điển dùng để truy xuất tham khảo bản tiếng Anh."
           searchSlot={
             <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70">
               <Search className="h-4 w-4 text-muted-foreground" />
@@ -273,7 +273,7 @@ export default function MemoryPage() {
                   setQuery(event.target.value);
                   setPage(1);
                 }}
-                placeholder="Search English or Vietnamese text..."
+                placeholder="Tìm bản tiếng Anh hoặc tiếng Việt…"
                 className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             </label>
@@ -289,9 +289,9 @@ export default function MemoryPage() {
                 }}
                 className="min-h-12 rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground"
               >
-                <option value="all">All scopes</option>
-                <option value="vanilla">Vanilla</option>
-                <option value="mod">Mods</option>
+                <option value="all">Tất cả phạm vi</option>
+                <option value="vanilla">Game gốc</option>
+                <option value="mod">Mod</option>
               </select>
               <select
                 value={projectId}
@@ -301,7 +301,7 @@ export default function MemoryPage() {
                 }}
                 className="min-h-12 min-w-[220px] rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground"
               >
-                <option value="">All projects</option>
+                <option value="">Tất cả dự án</option>
                 {filteredProjectOptions.map((project) => (
                   <option key={project.id} value={project.id}>
                     {project.name}
@@ -315,8 +315,8 @@ export default function MemoryPage() {
                     setScopePrefix(event.target.value);
                     setPage(1);
                   }}
-                  aria-label="Filter semantic memory by project or scope prefix"
-                  placeholder="Scope prefix, e.g. E2E_"
+                  aria-label="Lọc bộ nhớ ngữ nghĩa theo tiền tố dự án hoặc phạm vi"
+                  placeholder="Tiền tố phạm vi, ví dụ E2E_"
                   className="w-full bg-transparent text-sm font-semibold text-foreground outline-none placeholder:text-muted-foreground"
                 />
               </label>
@@ -328,23 +328,23 @@ export default function MemoryPage() {
           <div className="flex gap-3">
             <BrainCircuit className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
             <div>
-              <div className="font-bold text-foreground">Approved semantic memory</div>
-              <p className="mt-1 leading-6">Rows here come from approved translations and help the AI reuse trusted Vietnamese wording.</p>
+              <div className="font-bold text-foreground">Bộ nhớ ngữ nghĩa đã duyệt</div>
+              <p className="mt-1 leading-6">Các dòng ở đây lấy từ bản dịch đã duyệt, giúp AI dùng lại cách diễn đạt tiếng Việt đáng tin cậy.</p>
             </div>
           </div>
           <div className="flex gap-3">
             <Database className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" />
             <div>
-              <div className="font-bold text-foreground">Dictionary vectors are elsewhere</div>
-              <p className="mt-1 leading-6">Dictionary source rows and embedding coverage are managed in Prompt Settings, not on this page.</p>
+              <div className="font-bold text-foreground">Vector từ điển nằm ở chỗ khác</div>
+              <p className="mt-1 leading-6">Các dòng nguồn của từ điển và độ phủ embedding được quản lý trong cài đặt Prompt, không phải ở trang này.</p>
             </div>
           </div>
           <div className="flex gap-3">
             <Cpu className="mt-0.5 h-5 w-5 shrink-0 text-amber-800" />
             <div>
-              <div className="font-bold text-foreground">Active embedding config</div>
+              <div className="font-bold text-foreground">Cấu hình embedding đang dùng</div>
               <p className="mt-1 leading-6">
-                The model set in OLLAMA_EMBED_MODEL, {EMBEDDING_VECTOR_DIMENSIONS.toLocaleString()} dimensions. Version and coverage diagnostics live in Prompt Settings.
+                Mô hình đặt trong OLLAMA_EMBED_MODEL, {EMBEDDING_VECTOR_DIMENSIONS.toLocaleString()} chiều. Chẩn đoán phiên bản và độ phủ nằm trong cài đặt Prompt.
               </p>
             </div>
           </div>
@@ -353,12 +353,12 @@ export default function MemoryPage() {
         <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-800">Test Memory Cleanup</div>
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-800">Dọn bộ nhớ kiểm thử</div>
               <div className="mt-1 text-sm font-bold text-foreground">
-                {e2eMemoryCount.toLocaleString()} E2E semantic memory record(s)
+                {e2eMemoryCount.toLocaleString()} bản ghi bộ nhớ ngữ nghĩa E2E
               </div>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
-                Use this for local fixture data only. It removes semantic memory records whose project or scope starts with E2E_, without deleting dictionary vectors or source translations.
+                Chỉ dùng cho dữ liệu mẫu cục bộ. Thao tác này gỡ các bản ghi bộ nhớ ngữ nghĩa có dự án hoặc phạm vi bắt đầu bằng E2E_, không xóa vector từ điển hay bản dịch gốc.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -370,7 +370,7 @@ export default function MemoryPage() {
                 }}
                 className="inline-flex min-h-11 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-amber-800 hover:bg-amber-500/15"
               >
-                Show E2E
+                Xem E2E
               </button>
               {scopePrefix ? (
                 <button
@@ -381,7 +381,7 @@ export default function MemoryPage() {
                   }}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-secondary px-3 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-foreground/70 hover:bg-muted"
                 >
-                  Clear Scope
+                  Bỏ lọc phạm vi
                 </button>
               ) : null}
               <button
@@ -391,15 +391,15 @@ export default function MemoryPage() {
                     mode: 'testScope',
                     prefix: 'E2E_',
                     count: e2eMemoryCount,
-                    label: `${e2eMemoryCount.toLocaleString()} E2E semantic memory record(s)`,
+                    label: `${e2eMemoryCount.toLocaleString()} bản ghi bộ nhớ ngữ nghĩa E2E`,
                   })
                 }
                 disabled={deletingTestScope || e2eMemoryCount === 0}
-                title={e2eMemoryCount === 0 ? 'No E2E semantic memory records to delete.' : 'Delete E2E test semantic memory after confirmation.'}
+                title={e2eMemoryCount === 0 ? 'Không có bản ghi bộ nhớ ngữ nghĩa E2E nào để xóa.' : 'Xóa bộ nhớ ngữ nghĩa kiểm thử E2E sau khi xác nhận.'}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-xs font-black uppercase tracking-[0.12em] text-rose-700 hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {deletingTestScope ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                Delete E2E
+                Xóa E2E
               </button>
             </div>
           </div>
@@ -420,13 +420,13 @@ export default function MemoryPage() {
 
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmState)}
-          title={confirmState?.mode === 'testScope' ? 'Delete E2E test memory?' : 'Delete vector memory?'}
+          title={confirmState?.mode === 'testScope' ? 'Xóa bộ nhớ kiểm thử E2E?' : 'Xóa bộ nhớ vector?'}
           description={
             confirmState?.mode === 'testScope'
-              ? `This will permanently remove ${confirmState.count.toLocaleString()} semantic memory record(s) whose project or scope starts with ${confirmState.prefix}. It does not delete dictionary vectors or source translations.`
-              : `This will permanently remove ${confirmState?.label ?? 'the selected vector memory records'}.`
+              ? `Thao tác này xóa vĩnh viễn ${confirmState.count.toLocaleString()} bản ghi bộ nhớ ngữ nghĩa có dự án hoặc phạm vi bắt đầu bằng ${confirmState.prefix}. Vector từ điển và bản dịch gốc không bị xóa.`
+              : `Thao tác này xóa vĩnh viễn ${confirmState?.label ?? 'các bản ghi bộ nhớ vector đã chọn'}.`
           }
-          confirmLabel={confirmState?.mode === 'testScope' ? 'Delete E2E Memory' : 'Delete Memory'}
+          confirmLabel={confirmState?.mode === 'testScope' ? 'Xóa bộ nhớ E2E' : 'Xóa bộ nhớ'}
           confirming={deletingIds.length > 0 || deletingTestScope}
           tone="danger"
           onCancel={() => {
@@ -442,21 +442,21 @@ export default function MemoryPage() {
         />
 
         <AppErrorBoundary
-          title="Error loading memory manager"
-          description="This memory management section hit a rendering error. The rest of the app shell should remain usable."
+          title="Lỗi khi tải trang quản lý bộ nhớ"
+          description="Phần quản lý bộ nhớ gặp lỗi hiển thị. Phần còn lại của ứng dụng vẫn dùng được."
         >
           <AdminTableShell
-            title="Semantic Memory Table"
-            subtitle="Only approved translation memories are shown here. Dictionary source vectors are managed separately."
-            countLabel="rows"
+            title="Bảng bộ nhớ ngữ nghĩa"
+            subtitle="Chỉ hiện bộ nhớ dịch đã duyệt. Vector nguồn của từ điển được quản lý riêng."
+            countLabel="dòng"
             countValue={total}
             loading={loading}
             empty={!loading && rows.length === 0}
             emptyState={
               <AdminEmptyState
                 icon={<BrainCircuit className="h-10 w-10" />}
-                title="No vector memories found"
-                description="There are no semantic memory records matching the current filters."
+                title="Không tìm thấy bộ nhớ vector"
+                description="Không có bản ghi bộ nhớ ngữ nghĩa nào khớp bộ lọc hiện tại."
               />
             }
             footer={
@@ -467,10 +467,10 @@ export default function MemoryPage() {
                   disabled={page <= 1}
                   className="min-h-10 rounded-lg border border-border px-3 py-2 disabled:opacity-40"
                 >
-                  Prev
+                  Trước
                 </button>
                 <span>
-                  Page {page} / {totalPages}
+                  Trang {page} / {totalPages}
                 </span>
                 <button
                   type="button"
@@ -478,7 +478,7 @@ export default function MemoryPage() {
                   disabled={page >= totalPages}
                   className="min-h-10 rounded-lg border border-border px-3 py-2 disabled:opacity-40"
                 >
-                  Next
+                  Tiếp
                 </button>
               </div>
             }
@@ -492,7 +492,7 @@ export default function MemoryPage() {
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-secondary px-3 py-2.5 text-sm font-semibold text-foreground/70"
                   >
                     <X className="h-4 w-4" />
-                    Clear Selection
+                    Bỏ chọn
                   </button>
                   <button
                     type="button"
@@ -500,13 +500,13 @@ export default function MemoryPage() {
                       setConfirmState({
                         mode: 'ids',
                         ids: selectedIds,
-                        label: `${selectedIds.length} selected vector memor${selectedIds.length === 1 ? 'y record' : 'ies'}`,
+                        label: `${selectedIds.length} bản ghi bộ nhớ vector đã chọn`,
                       })
                     }
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-sm font-semibold text-rose-700"
                   >
                     <Trash2 className="h-4 w-4" />
-                    Delete Selected
+                    Xóa mục đã chọn
                   </button>
                 </AdminBulkActionBar>
               ) : null}
@@ -527,11 +527,11 @@ export default function MemoryPage() {
                           className="h-4 w-4 rounded border-border bg-secondary text-blue-700"
                         />
                       </th>
-                      <th className="px-4 py-3">English</th>
-                      <th className="px-4 py-3">Vietnamese</th>
-                      <th className="px-4 py-3">Scope</th>
-                      <th className="px-4 py-3">Updated</th>
-                      <th className="px-4 py-3">Actions</th>
+                      <th className="px-4 py-3">Tiếng Anh</th>
+                      <th className="px-4 py-3">Tiếng Việt</th>
+                      <th className="px-4 py-3">Phạm vi</th>
+                      <th className="px-4 py-3">Cập nhật</th>
+                      <th className="px-4 py-3">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -567,13 +567,13 @@ export default function MemoryPage() {
                               setConfirmState({
                                 mode: 'ids',
                                 ids: [row.id],
-                                label: 'this vector memory record',
+                                label: 'bản ghi bộ nhớ vector này',
                               })
                             }
                             className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/10"
                           >
                             {deletingIds.includes(row.id) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                            Delete
+                            Xóa
                           </button>
                         </td>
                       </tr>

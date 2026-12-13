@@ -91,7 +91,7 @@ export function useWorkspaceSuggestions(input: {
         });
         const payload = (await response.json()) as WorkspaceSuggestionListResponse;
         if (!response.ok || !payload.success) {
-          throw new Error(payload.error?.message || 'Failed to load translation suggestions.');
+          throw new Error(payload.error?.message || 'Không tải được gợi ý bản dịch.');
         }
 
         if (!cancelled) {
@@ -101,7 +101,7 @@ export function useWorkspaceSuggestions(input: {
       } catch (error) {
         if (!cancelled) {
           setSuggestionsError(
-            error instanceof Error ? error.message : 'Failed to load translation suggestions.'
+            error instanceof Error ? error.message : 'Không tải được gợi ý bản dịch.'
           );
         }
       } finally {

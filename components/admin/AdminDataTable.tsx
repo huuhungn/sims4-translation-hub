@@ -19,8 +19,8 @@ export function AdminDataTable<T>(props: {
     return (
       <div className="p-5">
         <AdminEmptyState
-          title={props.emptyTitle ?? 'No results'}
-          description={props.emptyDescription ?? 'No records match the current filters.'}
+          title={props.emptyTitle ?? 'Không có kết quả'}
+          description={props.emptyDescription ?? 'Không có mục nào khớp bộ lọc hiện tại.'}
         />
       </div>
     );

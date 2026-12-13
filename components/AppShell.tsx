@@ -66,7 +66,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       {mobileNavOpen ? (
         <button
           type="button"
-          aria-label="Close navigation"
+          aria-label="Đóng menu điều hướng"
           onClick={() => setMobileNavOpen(false)}
           className="fixed inset-0 z-30 bg-slate-950/45 backdrop-blur-[2px] md:hidden"
         />
@@ -77,7 +77,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
             ref={menuButtonRef}
             type="button"
             onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation"
+            aria-label="Mở menu điều hướng"
             aria-expanded={mobileNavOpen}
             aria-controls="app-sidebar"
             className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-lg transition-colors hover:bg-white/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70"

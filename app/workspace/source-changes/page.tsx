@@ -238,7 +238,7 @@ function SourceChangesContent() {
           className="inline-flex w-fit items-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Workspace
+          Không gian dịch
         </Link>
         <div className="flex items-start gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-secondary text-primary">
@@ -248,7 +248,7 @@ function SourceChangesContent() {
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Bản tiếng Anh đã đổi</h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
               Những dòng mà bản tiếng Anh thay đổi sau khi bản dịch được lưu. So phần gạch đỏ (cũ) với phần tô xanh
-              (mới), rồi mở dòng trong Workspace nếu bản dịch cần sửa.
+              (mới), rồi mở dòng trong Không gian dịch nếu bản dịch cần sửa.
             </p>
           </div>
         </div>
@@ -350,7 +350,7 @@ function SourceChangesContent() {
                     })}
                     className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 font-semibold text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    Mở trong Workspace
+                    Mở trong Không gian dịch
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </div>
@@ -389,7 +389,7 @@ function SourceChangesContent() {
             disabled={page >= totalPages || loading}
             onClick={() => updateQuery({ page: page + 1 })}
           >
-            Sau
+            Tiếp
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
           {loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" aria-label="Đang tải" /> : null}

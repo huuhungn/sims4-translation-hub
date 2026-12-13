@@ -13,12 +13,12 @@ export type WorkspaceAiQueueState = 'idle' | 'queued' | 'generating' | 'evaluati
 type WorkspaceAiTaskKind = 'generation' | 'evaluation' | 'batch_translate';
 
 const displayStatusLabels: Record<WorkspaceDisplayStatus, string> = {
-  not_translated: 'Not Translated',
-  draft: 'Draft',
-  ai_suggested: 'AI Suggested',
-  needs_review: 'Needs Review',
-  approved: 'Approved',
-  rejected: 'Rejected',
+  not_translated: 'Chưa dịch',
+  draft: 'Nháp',
+  ai_suggested: 'AI gợi ý',
+  needs_review: 'Cần soát',
+  approved: 'Đã duyệt',
+  rejected: 'Từ chối',
 };
 
 const displayStatusPillClassNames: Record<WorkspaceDisplayStatus, string> = {
@@ -104,10 +104,10 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
   const isQueueBusy = isQueued || isGenerating || isProcessing;
   const busyLabel =
     aiQueueState === 'evaluating' || aiTaskKind === 'evaluation'
-      ? 'Evaluating'
+      ? 'Đang chấm điểm'
       : aiTaskKind === 'batch_translate'
-        ? 'Translating'
-        : 'Generating';
+        ? 'Đang dịch'
+        : 'Đang tạo';
   const accentClassName =
     displayStatus === 'approved'
       ? 'bg-emerald-300'
@@ -138,7 +138,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
           type="button"
           onClick={(event) => onRowSelect(event, item.id, index)}
           className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          aria-label={`Open workspace row ${item.stringKey || item.instanceId}`}
+          aria-label={`Mở dòng ${item.stringKey || item.instanceId}`}
         />
         <span
           className={cn(
@@ -190,8 +190,8 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                     onCopyInstanceId(item.instanceId);
                   }}
                   className="copy-trigger pointer-events-auto opacity-0 transition-opacity group-hover/instance:opacity-100 text-muted-foreground hover:text-foreground focus-visible:opacity-100"
-                  aria-label={`Copy instance id ${item.instanceId}`}
-                  title="Copy Instance ID"
+                  aria-label={`Sao chép Instance ID ${item.instanceId}`}
+                  title="Sao chép Instance ID"
                 >
                   <Copy className="h-3.5 w-3.5" />
                 </button>
@@ -213,10 +213,10 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
             {isQueued ? (
               <span
                 className="inline-flex animate-pulse items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800"
-                title="AI job is waiting in the queue."
+                title="Tác vụ AI đang chờ trong hàng đợi."
               >
                 <Hourglass className="h-3 w-3" />
-                Queued
+                Đang chờ
               </span>
             ) : null}
             {isGenerating || (isProcessing && aiQueueState === 'idle') ? (
@@ -230,35 +230,35 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
             {isFailed ? (
               <span
                 className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-300/15 px-2 py-0.5 text-[10px] text-rose-700"
-                title={aiQueueError || 'AI generation failed.'}
+                title={aiQueueError || 'AI tạo bản dịch thất bại.'}
               >
                 <AlertTriangle className="h-3 w-3" />
-                Failed
+                Thất bại
               </span>
             ) : null}
             {!isQueueBusy && !isFailed && hasSuggestions ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-300/15 px-2 py-0.5 text-[10px] text-sky-700">
-                Has Suggestions
+                Có gợi ý
               </span>
             ) : null}
             {isUnsaved ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800">
-                Unsaved
+                Chưa lưu
               </span>
             ) : null}
             {item.sourceLifecycle === 'missing' ? (
               <span
                 className="inline-flex items-center gap-1.5 rounded-full border border-rose-300/45 bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800"
-                title="This source key was not present in the latest source upload for this scope."
+                title="Khóa nguồn này không có trong lần tải lên bản tiếng Anh mới nhất của phạm vi này."
               >
-                Source Missing
+                Mất nguồn
               </span>
             ) : item.sourceContentChanged ? (
               <span
                 className="inline-flex items-center gap-1.5 rounded-full border border-orange-300/50 bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800"
-                title="The English source changed after the last saved translation score."
+                title="Bản tiếng Anh đã đổi sau lần lưu điểm bản dịch gần nhất."
               >
-                Source Changed
+                Nguồn đã đổi
               </span>
             ) : null}
             {reviewSignals.map((signal) =>
@@ -292,16 +292,16 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                     ? 'border-emerald-300/40 bg-emerald-300/15 text-emerald-700'
                     : 'border-fuchsia-300/40 bg-fuchsia-300/15 text-fuchsia-700'
                 )}
-                title={`AI Confidence Score: ${item.confidenceScore}/10`}
+                title={`Điểm tin cậy AI: ${item.confidenceScore}/10`}
               >
-                AI Score: {item.confidenceScore}
+                Điểm AI: {item.confidenceScore}
               </span>
             ) : null}
           </span>
         </div>
 
         <div className="pointer-events-none relative z-20 mt-3 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="truncate">{item.translatedText || item.vietnameseText || item.aiSuggestion || 'No translation yet'}</span>
+          <span className="truncate">{item.translatedText || item.vietnameseText || item.aiSuggestion || 'Chưa có bản dịch'}</span>
         </div>
       </div>
     </div>

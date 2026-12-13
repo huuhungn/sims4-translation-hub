@@ -121,13 +121,13 @@ type PackFormState = {
 
 const PACK_TYPE_LABELS: Record<SimsPackType, string> = {
   base_game: 'Base Game',
-  expansion: 'Expansion',
-  game_pack: 'Game Pack',
-  stuff_pack: 'Stuff Pack',
+  expansion: 'Gói mở rộng',
+  game_pack: 'Gói trò chơi',
+  stuff_pack: 'Gói đồ',
   kit: 'Kit',
   creator_kit: 'Creator Kit',
-  extra_content: 'Extra Content',
-  unknown: 'Unknown',
+  extra_content: 'Nội dung thêm',
+  unknown: 'Không rõ',
 };
 
 const PACK_TYPE_CLASSES: Record<SimsPackType, string> = {
@@ -164,40 +164,40 @@ const GROUPED_PACK_TYPE_ORDER: SimsPackType[] = [
 ];
 
 const PACK_SYNC_FIELD_LABELS: Record<string, string> = {
-  packType: 'type',
-  name: 'name',
+  packType: 'loại',
+  name: 'tên',
   slug: 'slug',
-  steamAppId: 'Steam app',
-  releaseDate: 'release date',
-  headerImage: 'header image',
-  customStoreUrl: 'store URL',
-  capsuleImage: 'capsule image',
-  description: 'description',
-  priceFinal: 'price',
-  priceCurrency: 'currency',
-  themeColor: 'theme color',
-  isActive: 'active flag',
-  syncSource: 'sync source',
+  steamAppId: 'ứng dụng Steam',
+  releaseDate: 'ngày phát hành',
+  headerImage: 'ảnh bìa',
+  customStoreUrl: 'URL cửa hàng',
+  capsuleImage: 'ảnh capsule',
+  description: 'mô tả',
+  priceFinal: 'giá',
+  priceCurrency: 'tiền tệ',
+  themeColor: 'màu chủ đề',
+  isActive: 'cờ kích hoạt',
+  syncSource: 'nguồn đồng bộ',
 };
 
 const PACK_SYNC_SOURCE_LABELS: Record<string, string> = {
-  registry: 'Registry',
-  seed: 'Registry',
-  override: 'Override',
+  registry: 'Danh mục mã pack',
+  seed: 'Danh mục mã pack',
+  override: 'Ghi đè',
   steam: 'Steam',
   modders_reference: 'Modders Ref',
   ea_store: 'EA Store',
-  manual: 'Manual',
+  manual: 'Thủ công',
   ea_dlc_unlocker: 'EA DLC Unlocker',
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ['thg 1', 'thg 2', 'thg 3', 'thg 4', 'thg 5', 'thg 6', 'thg 7', 'thg 8', 'thg 9', 'thg 10', 'thg 11', 'thg 12'];
 
 function formatDate(value: string | null): string {
-  if (!value) return 'Release date unknown';
+  if (!value) return 'Chưa rõ ngày phát hành';
   const [year, month, day] = value.split('-').map(Number);
   if (!year || !month || !day) return value;
-  return `${MONTHS[month - 1]} ${day}, ${year}`;
+  return `${day} ${MONTHS[month - 1]}, ${year}`;
 }
 
 function compareNullableDate(a: string | null, b: string | null): number {
@@ -242,13 +242,13 @@ function formatPackSyncChanges(
   });
 
   const overflow = changes.length > visibleChanges.length
-    ? `, +${changes.length - visibleChanges.length} more`
+    ? `, +${changes.length - visibleChanges.length} mục khác`
     : '';
   return `${label}: ${visibleChanges.join('; ')}${overflow}.`;
 }
 
 function formatSourceLabel(value: string | null | undefined): string {
-  if (!value) return 'Registry';
+  if (!value) return 'Danh mục mã pack';
   return PACK_SYNC_SOURCE_LABELS[value] ?? value.replace(/_/g, ' ');
 }
 
@@ -256,8 +256,8 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
   if (!result) return null;
 
   const changedGroups = [
-    { label: 'Updated', rows: result.updatedPacks ?? [] },
-    { label: 'Inserted', rows: result.insertedPacks ?? [] },
+    { label: 'đã cập nhật', rows: result.updatedPacks ?? [] },
+    { label: 'đã thêm', rows: result.insertedPacks ?? [] },
   ].filter((group) => group.rows.length > 0);
 
   const sourceCoverage = result.sourceCoverage ?? [];
@@ -274,12 +274,12 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
 
   return (
     <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-sm">
-      <div className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Sync Details</div>
+      <div className="mb-3 text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Chi tiết đồng bộ</div>
       <div className="grid gap-3 md:grid-cols-2">
         {sourceCoverage.length > 0 ? (
           <div className="rounded-xl border border-border bg-background/70 p-3 md:col-span-2">
             <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-foreground/70">
-              Source Coverage
+              Độ phủ nguồn
             </div>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {sourceCoverage.map((source) => (
@@ -298,7 +298,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
                     </span>
                   </div>
                   <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                    {source.matchedCount.toLocaleString()} matched / {source.fetchedCount.toLocaleString()} fetched
+                    {source.matchedCount.toLocaleString()} khớp / {source.fetchedCount.toLocaleString()} đã lấy
                   </div>
                   {source.message ? <div className="mt-1 line-clamp-2 text-[11px] text-muted-foreground/80">{source.message}</div> : null}
                 </div>
@@ -309,7 +309,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
         {changedGroups.map((group) => (
           <div key={group.label} className="rounded-xl border border-border bg-background/70 p-3">
             <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-foreground/70">
-              {group.label} Packs
+              Pack {group.label}
             </div>
             <div className="space-y-2">
               {group.rows.slice(0, 8).map((change) => (
@@ -336,7 +336,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
                 </div>
               ))}
               {group.rows.length > 8 ? (
-                <div className="text-xs font-bold text-muted-foreground">+{group.rows.length - 8} more</div>
+                <div className="text-xs font-bold text-muted-foreground">+{group.rows.length - 8} mục khác</div>
               ) : null}
             </div>
           </div>
@@ -344,7 +344,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
         {result.failedFetches.length > 0 ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
             <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-amber-900">
-              Steam Fetch Warnings
+              Cảnh báo khi lấy dữ liệu Steam
             </div>
             <div className="space-y-2">
               {result.failedFetches.slice(0, 6).map((failure) => (
@@ -358,16 +358,16 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
         {preservedFields.length > 0 ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
             <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-emerald-900">
-              Preserved Manual Fields
+              Trường thủ công được giữ
             </div>
             <div className="space-y-2">
               {preservedFields.slice(0, 8).map((field, index) => (
                 <div key={`${field.packCode}-${field.field}-${index}`} className="text-xs font-semibold leading-5 text-emerald-900">
-                  <span className="font-black">{field.packCode}</span>: kept {PACK_SYNC_FIELD_LABELS[field.field] ?? field.field} from {field.reason === 'manual_row' ? 'manual row' : 'existing DB'} instead of {formatSourceLabel(field.source)}.
+                  <span className="font-black">{field.packCode}</span>: giữ {PACK_SYNC_FIELD_LABELS[field.field] ?? field.field} từ {field.reason === 'manual_row' ? 'dòng thủ công' : 'CSDL hiện có'} thay vì {formatSourceLabel(field.source)}.
                 </div>
               ))}
               {preservedFields.length > 8 ? (
-                <div className="text-xs font-bold text-emerald-900">+{preservedFields.length - 8} more preserved field(s)</div>
+                <div className="text-xs font-bold text-emerald-900">+{preservedFields.length - 8} trường được giữ khác</div>
               ) : null}
             </div>
           </div>
@@ -375,7 +375,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
         {sourceConflicts.length > 0 ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
             <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-amber-900">
-              Source Conflicts
+              Xung đột nguồn
             </div>
             <div className="space-y-2">
               {sourceConflicts.slice(0, 8).map((conflict, index) => (
@@ -384,7 +384,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
                 </div>
               ))}
               {sourceConflicts.length > 8 ? (
-                <div className="text-xs font-bold text-amber-900">+{sourceConflicts.length - 8} more conflict(s)</div>
+                <div className="text-xs font-bold text-amber-900">+{sourceConflicts.length - 8} xung đột khác</div>
               ) : null}
             </div>
           </div>
@@ -427,11 +427,11 @@ function StatsStrip({ packs }: { packs: SimsPackDto[] }) {
   return (
     <section className="grid gap-3 md:grid-cols-[minmax(180px,0.7fr)_1.3fr]">
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Total Packs</div>
+        <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Tổng số pack</div>
         <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{packs.length.toLocaleString()}</div>
       </div>
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Pack Breakdown</div>
+        <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Phân loại pack</div>
         <div className="mt-3 flex flex-wrap gap-2">
           {visibleCounts.map((type) => (
             <span key={type} className={cn('rounded-full border px-3 py-1.5 text-xs font-black', PACK_TYPE_CLASSES[type])}>
@@ -489,11 +489,11 @@ function EditPackModalForm({
       const response = await fetch('/api/packs/upload-image', { method: 'POST', body });
       const payload = await response.json().catch(() => null) as { success: boolean; data?: { url: string }; error?: { message: string } } | null;
       if (!response.ok || !payload?.success || !payload.data?.url) {
-        throw new Error(payload?.error?.message ?? `Upload failed (HTTP ${response.status})`);
+        throw new Error(payload?.error?.message ?? `Tải lên thất bại (HTTP ${response.status})`);
       }
       updateField('headerImage', payload.data.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Image upload failed.');
+      setError(err instanceof Error ? err.message : 'Tải ảnh lên thất bại.');
     } finally {
       setIsUploading(false);
     }
@@ -522,13 +522,13 @@ function EditPackModalForm({
       });
       const payload = (await response.json().catch(() => null)) as PackUpdateApiResponse | null;
       if (!response.ok || !payload?.success || !payload.data) {
-        throw new Error(extractApiError(payload, `Failed to update pack (HTTP ${response.status}).`));
+        throw new Error(extractApiError(payload, `Không cập nhật được pack (HTTP ${response.status}).`));
       }
 
       onSaved(payload.data);
       onClose();
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Failed to update pack.');
+      setError(error instanceof Error ? error.message : 'Không cập nhật được pack.');
     } finally {
       setIsSaving(false);
     }
@@ -550,13 +550,13 @@ function EditPackModalForm({
       });
       const payload = (await response.json().catch(() => null)) as PackDeleteApiResponse | null;
       if (!response.ok || !payload?.success) {
-        throw new Error(extractApiError(payload, `Failed to delete pack (HTTP ${response.status}).`));
+        throw new Error(extractApiError(payload, `Không xóa được pack (HTTP ${response.status}).`));
       }
 
       onDeleted(pack);
       onClose();
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Failed to delete pack.');
+      setError(error instanceof Error ? error.message : 'Không xóa được pack.');
     } finally {
       setIsDeleting(false);
     }
@@ -567,21 +567,21 @@ function EditPackModalForm({
       <form onSubmit={(event) => void handleSubmit(event)} className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-border p-6">
           <div>
-            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Edit Pack</div>
+            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Sửa pack</div>
             <h2 className="mt-2 text-2xl font-black tracking-tight text-foreground">{pack.packCode}</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Close edit modal">
+          <button type="button" onClick={onClose} className="rounded-full border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Đóng hộp thoại sửa">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="grid gap-4 p-6 md:grid-cols-2">
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Pack Code</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Mã pack</span>
             <input value={form.packCode} onChange={(event) => updateField('packCode', event.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" required />
           </label>
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Pack Type</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Loại pack</span>
             <select value={form.packType} onChange={(event) => updateField('packType', event.target.value as SimsPackType)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30">
               {PACK_TYPE_ORDER.map((type) => (
                 <option key={type} value={type}>{PACK_TYPE_LABELS[type]}</option>
@@ -589,11 +589,11 @@ function EditPackModalForm({
             </select>
           </label>
           <label className="space-y-2 md:col-span-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Name</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Tên</span>
             <input value={form.name} onChange={(event) => updateField('name', event.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" required />
           </label>
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Release Date</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Ngày phát hành</span>
             <input type="date" value={form.releaseDate} onChange={(event) => updateField('releaseDate', event.target.value)} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" />
           </label>
           <label className="space-y-2">
@@ -601,14 +601,14 @@ function EditPackModalForm({
             <input inputMode="numeric" value={form.steamAppId} onChange={(event) => updateField('steamAppId', event.target.value.replace(/[^0-9]/g, ''))} className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30" />
           </label>
           <div className="space-y-2 md:col-span-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Header Image</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Ảnh bìa</span>
 
             {/* Preview */}
             {form.headerImage && (
               <div className="relative aspect-[460/215] overflow-hidden rounded-xl border border-border bg-muted">
                 <Image
                   src={form.headerImage}
-                  alt="Header preview"
+                  alt="Xem trước ảnh bìa"
                   fill
                   sizes="(max-width: 768px) 100vw, 672px"
                   className="object-fill"
@@ -618,7 +618,7 @@ function EditPackModalForm({
                   type="button"
                   onClick={() => updateField('headerImage', '')}
                   className="absolute right-2 top-2 rounded-full border border-slate-900/10 bg-white/90 p-1.5 text-slate-800 shadow-sm backdrop-blur transition hover:bg-white"
-                  aria-label="Remove image"
+                  aria-label="Gỡ ảnh"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -657,9 +657,9 @@ function EditPackModalForm({
                   <Upload className="h-6 w-6 text-muted-foreground" />
                 )}
                 <span className="text-sm font-bold text-muted-foreground">
-                  {isUploading ? 'Uploading...' : 'Click or drag an image here'}
+                  {isUploading ? 'Đang tải lên…' : 'Bấm hoặc kéo ảnh vào đây'}
                 </span>
-                <span className="text-[11px] font-semibold text-muted-foreground/60">JPEG, PNG, WebP, GIF, AVIF - max 10 MB</span>
+                <span className="text-[11px] font-semibold text-muted-foreground/60">JPEG, PNG, WebP, GIF, AVIF - tối đa 10 MB</span>
               </label>
             )}
 
@@ -669,20 +669,20 @@ function EditPackModalForm({
               <input
                 value={form.headerImage}
                 onChange={(event) => updateField('headerImage', event.target.value)}
-                placeholder="Or paste an image URL..."
+                placeholder="Hoặc dán URL ảnh…"
                 className="h-9 w-full rounded-lg border border-border bg-transparent px-3 text-xs font-bold text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-ring focus:ring-2 focus:ring-ring/20"
               />
             </div>
           </div>
           <label className="space-y-2 md:col-span-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Custom Store URL</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">URL cửa hàng tùy chỉnh</span>
             <input
               value={form.customStoreUrl}
               onChange={(event) => updateField('customStoreUrl', event.target.value)}
               placeholder="https://store.steampowered.com/app/1222670/The_Sims_4/"
               className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30"
             />
-            <p className="text-xs font-semibold text-muted-foreground">Overrides the generated Steam URL. Useful for free or promo packs with bad Steam metadata.</p>
+            <p className="text-xs font-semibold text-muted-foreground">Ghi đè URL Steam tự tạo. Hữu ích cho pack miễn phí hoặc khuyến mãi có metadata Steam sai.</p>
           </label>
           {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 md:col-span-2">{error}</div> : null}
         </div>
@@ -690,7 +690,7 @@ function EditPackModalForm({
         <div className="flex flex-col gap-3 border-t border-border bg-muted p-5 sm:flex-row sm:items-center sm:justify-between">
           {deleteArmed ? (
             <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-xs font-semibold leading-5 text-rose-700 sm:max-w-sm">
-              Confirming will delete the local catalog row for {pack.packCode}. A future sync can restore registry metadata if it still exists.
+              Xác nhận sẽ xóa dòng danh mục cục bộ của {pack.packCode}. Lần đồng bộ sau có thể khôi phục metadata từ danh mục mã pack nếu mã này vẫn còn.
             </div>
           ) : null}
           <button
@@ -700,12 +700,12 @@ function EditPackModalForm({
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-black text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isDeleting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-            {deleteArmed ? 'Confirm Delete' : 'Delete Pack'}
+            {deleteArmed ? 'Xác nhận xóa' : 'Xóa pack'}
           </button>
           <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Cancel</button>
+          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Hủy</button>
           <button type="submit" disabled={isSaving || isDeleting} className="min-h-11 rounded-xl bg-primary px-5 py-2.5 text-sm font-black text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">
-            {isSaving ? 'Saving...' : 'Save Changes'}
+            {isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}
           </button>
           </div>
         </div>
@@ -731,7 +731,7 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
         {artworkUrl ? (
           <Image
             src={artworkUrl}
-            alt={`${pack.name} artwork`}
+            alt={`Ảnh minh họa ${pack.name}`}
             fill
             priority={priority}
             unoptimized
@@ -757,8 +757,8 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
               target="_blank"
               rel="noreferrer"
               className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white/90 text-slate-800 shadow-sm backdrop-blur transition hover:border-slate-900/20 hover:bg-white"
-              aria-label={`Open ${pack.name} on Steam`}
-              title={pack.customStoreUrl ? 'Open custom store link' : 'Open Steam store page'}
+              aria-label={`Mở ${pack.name} trên Steam`}
+              title={pack.customStoreUrl ? 'Mở liên kết cửa hàng tùy chỉnh' : 'Mở trang cửa hàng Steam'}
             >
               <ExternalLink className="h-4 w-4" />
             </a>
@@ -767,8 +767,8 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
             type="button"
             onClick={() => onEdit(pack)}
             className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white/90 text-slate-800 shadow-sm backdrop-blur transition hover:border-slate-900/20 hover:bg-white"
-            aria-label={`Edit ${pack.name}`}
-            title="Edit pack metadata and artwork"
+            aria-label={`Sửa ${pack.name}`}
+            title="Sửa metadata và ảnh của pack"
           >
             <Edit3 className="h-4 w-4" />
           </button>
@@ -787,17 +787,17 @@ function PackCard({ pack, onEdit, priority = false }: { pack: SimsPackDto; onEdi
         <div>
           <h2 className="text-lg font-black tracking-tight text-foreground">{pack.name}</h2>
           <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-muted-foreground">
-            {pack.description || 'Metadata will appear here after the next source enrichment sync. The local pack-code registry still keeps this pack available for filtering and workspace mapping.'}
+            {pack.description || 'Metadata sẽ hiện ở đây sau lần đồng bộ bổ sung nguồn tiếp theo. Danh mục mã pack cục bộ vẫn giữ pack này để lọc và ánh xạ trong Không gian dịch.'}
           </p>
         </div>
         <div className="flex items-center justify-between border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
-          <span>{pack.syncSource === 'manual' ? 'Manual edit' : pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference') || pack.syncSource.includes('steam') ? 'Source enriched' : 'Seed registry'}</span>
+          <span>{pack.syncSource === 'manual' ? 'Sửa thủ công' : pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference') || pack.syncSource.includes('steam') ? 'Đã bổ sung nguồn' : 'Danh mục gốc'}</span>
           {storeHref ? (
             <a href={storeHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sky-600 hover:text-sky-700">
-              {pack.customStoreUrl ? 'Custom store' : 'Store'} <ExternalLink className="h-3.5 w-3.5" />
+              {pack.customStoreUrl ? 'Cửa hàng tùy chỉnh' : 'Cửa hàng'} <ExternalLink className="h-3.5 w-3.5" />
             </a>
           ) : (
-            <span>No store link</span>
+            <span>Không có liên kết cửa hàng</span>
           )}
         </div>
       </div>
@@ -857,7 +857,7 @@ export function PacksExplorer({
     const response = await fetch(`/api/packs?${params.toString()}`, { cache: 'no-store' });
     const payload = (await response.json().catch(() => null)) as PacksApiResponse | null;
     if (!response.ok || !payload?.success || !payload.data) {
-      throw new Error(extractApiError(payload, `Failed to load packs (HTTP ${response.status}).`));
+      throw new Error(extractApiError(payload, `Không tải được danh sách pack (HTTP ${response.status}).`));
     }
     setPacks(payload.data.packs);
     setAvailableTypes(payload.data.availableTypes);
@@ -868,14 +868,14 @@ export function PacksExplorer({
     setAvailableTypes((current) => [...new Set([...current, updatedPack.packType])]);
     setLastSyncResult(null);
     setSyncPreviewReady(false);
-    setNotice({ tone: 'success', text: `${updatedPack.packCode} was updated.` });
+    setNotice({ tone: 'success', text: `Đã cập nhật ${updatedPack.packCode}.` });
   };
 
   const handlePackDeleted = (deletedPack: SimsPackDto) => {
     setPacks((current) => current.filter((pack) => pack.id !== deletedPack.id));
     setLastSyncResult(null);
     setSyncPreviewReady(false);
-    setNotice({ tone: 'success', text: `${deletedPack.packCode} was deleted from the catalog.` });
+    setNotice({ tone: 'success', text: `Đã xóa ${deletedPack.packCode} khỏi danh mục.` });
   };
 
   const handleSync = async (mode: 'preview' | 'apply' = 'preview') => {
@@ -886,8 +886,8 @@ export function PacksExplorer({
     setNotice({
       tone: 'info',
       text: isPreview
-        ? 'Previewing multi-source pack sync from registry, Steam, EA Store, and Modders Reference...'
-        : 'Applying multi-source pack sync...',
+        ? 'Đang xem trước đồng bộ pack đa nguồn từ danh mục mã pack, Steam, EA Store và Modders Reference…'
+        : 'Đang áp dụng đồng bộ pack đa nguồn…',
     });
 
     try {
@@ -904,7 +904,7 @@ export function PacksExplorer({
       });
       const payload = (await response.json().catch(() => null)) as SyncApiResponse | null;
       if (!response.ok || !payload?.success || !payload.data) {
-        throw new Error(extractApiError(payload, `Pack sync failed (HTTP ${response.status}).`));
+        throw new Error(extractApiError(payload, `Đồng bộ pack thất bại (HTTP ${response.status}).`));
       }
 
       if (!isPreview) {
@@ -912,20 +912,20 @@ export function PacksExplorer({
       }
       setLastSyncResult(payload.data);
       setSyncPreviewReady(isPreview);
-      const updatedDetails = formatPackSyncChanges(payload.data.updatedPacks, 'Updated');
-      const insertedDetails = formatPackSyncChanges(payload.data.insertedPacks, 'Inserted');
+      const updatedDetails = formatPackSyncChanges(payload.data.updatedPacks, 'Đã cập nhật');
+      const insertedDetails = formatPackSyncChanges(payload.data.insertedPacks, 'Đã thêm');
       setNotice({
         tone: isPreview ? 'info' : 'success',
         text: [
           isPreview
-            ? `Preview ready: ${payload.data.insertedCount} would insert, ${payload.data.updatedCount} would update, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs. Review details, then apply if the changes look right.`
-            : `Pack sync complete: ${payload.data.insertedCount} inserted, ${payload.data.updatedCount} updated, ${payload.data.unchangedCount} unchanged, ${payload.data.unmappedSteamDlc.length} unmapped Steam DLCs.`,
+            ? `Đã có bản xem trước: ${payload.data.insertedCount} sẽ thêm, ${payload.data.updatedCount} sẽ cập nhật, ${payload.data.unchangedCount} không đổi, ${payload.data.unmappedSteamDlc.length} DLC Steam chưa ánh xạ. Xem chi tiết rồi áp dụng nếu thay đổi hợp lý.`
+            : `Đồng bộ pack hoàn tất: ${payload.data.insertedCount} đã thêm, ${payload.data.updatedCount} đã cập nhật, ${payload.data.unchangedCount} không đổi, ${payload.data.unmappedSteamDlc.length} DLC Steam chưa ánh xạ.`,
           updatedDetails,
           insertedDetails,
         ].filter(Boolean).join(' '),
       });
     } catch (error) {
-      setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Pack sync failed.' });
+      setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Đồng bộ pack thất bại.' });
     } finally {
       setIsSyncing(false);
     }
@@ -941,29 +941,29 @@ export function PacksExplorer({
       setClearArmed(true);
       setNotice({
         tone: 'error',
-        text: `Press Reset Synced Packs again to delete ${syncedCount.toLocaleString()} sync-managed rows. ${manualCount.toLocaleString()} manual row(s), including uploaded artwork, will be preserved.`,
+        text: `Bấm lại nút đặt lại pack đã đồng bộ để xóa ${syncedCount.toLocaleString()} dòng do đồng bộ quản lý. ${manualCount.toLocaleString()} dòng thủ công, gồm cả ảnh đã tải lên, sẽ được giữ lại.`,
       });
       return;
     }
 
     setIsClearing(true);
     setClearArmed(false);
-    setNotice({ tone: 'info', text: 'Resetting sync-managed pack catalog...' });
+    setNotice({ tone: 'info', text: 'Đang đặt lại danh mục pack do đồng bộ quản lý…' });
 
     try {
       const response = await fetch('/api/packs/all', { method: 'DELETE' });
       const payload = (await response.json().catch(() => null)) as PackDeleteApiResponse | null;
       if (!response.ok || !payload?.success) {
-        throw new Error(extractApiError(payload, `Failed to clear packs (HTTP ${response.status}).`));
+        throw new Error(extractApiError(payload, `Không xóa được danh sách pack (HTTP ${response.status}).`));
       }
 
       await reloadPacks();
       setNotice({
         tone: 'success',
-        text: `Reset ${payload.data?.deletedCount ?? 0} sync-managed pack rows. Preserved ${payload.data?.preservedManualCount ?? 0} manual row(s), including uploaded artwork. Run sync to repopulate the encyclopedia.`,
+        text: `Đã đặt lại ${payload.data?.deletedCount ?? 0} dòng pack do đồng bộ quản lý. Đã giữ ${payload.data?.preservedManualCount ?? 0} dòng thủ công, gồm cả ảnh đã tải lên. Chạy đồng bộ để nạp lại bách khoa pack.`,
       });
     } catch (error) {
-      setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Failed to clear packs.' });
+      setNotice({ tone: 'error', text: error instanceof Error ? error.message : 'Không xóa được danh sách pack.' });
     } finally {
       setIsClearing(false);
     }
@@ -985,13 +985,13 @@ export function PacksExplorer({
             <div className="p-6 md:p-8 lg:p-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-sky-700">
                 <Sparkles className="h-4 w-4" />
-                Sims 4 DLC Encyclopedia
+                Bách khoa DLC Sims 4
               </div>
               <h1 className="mt-5 max-w-4xl text-3xl font-black tracking-tight text-foreground md:text-4xl">
-                Pack codes, release metadata, and artwork in one catalog.
+                Mã pack, metadata phát hành và ảnh minh họa trong một danh mục.
               </h1>
               <p className="mt-5 max-w-3xl text-base leading-8 text-muted-foreground">
-                Browse the local EA pack-code registry enriched with Steam, EA Store, and Modders Reference metadata. The registry remains the identity source, so Workspace filtering stays stable even when store metadata changes.
+                Duyệt danh mục mã pack EA cục bộ, được bổ sung metadata từ Steam, EA Store và Modders Reference. Danh mục mã pack vẫn là nguồn định danh, nên bộ lọc trong Không gian dịch luôn ổn định kể cả khi metadata cửa hàng thay đổi.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <button
@@ -1001,7 +1001,7 @@ export function PacksExplorer({
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <RefreshCw className={cn('h-4 w-4', isSyncing && 'animate-spin')} />
-                  {isSyncing ? 'Checking...' : 'Preview Sync'}
+                  {isSyncing ? 'Đang kiểm tra…' : 'Xem trước đồng bộ'}
                 </button>
                 {syncPreviewReady ? (
                   <button
@@ -1011,7 +1011,7 @@ export function PacksExplorer({
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-black text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <RefreshCw className={cn('h-4 w-4', isSyncing && 'animate-spin')} />
-                    Apply Previewed Sync
+                    Áp dụng đồng bộ đã xem trước
                   </button>
                 ) : null}
                 <Link
@@ -1019,7 +1019,7 @@ export function PacksExplorer({
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 transition hover:border-border hover:bg-muted"
                 >
                   <PackageOpen className="h-4 w-4" />
-                  View Unmapped DLCs
+                  Xem DLC chưa ánh xạ
                 </Link>
                 <button
                   type="button"
@@ -1027,7 +1027,7 @@ export function PacksExplorer({
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 transition hover:border-border hover:bg-muted"
                 >
                   <X className="h-4 w-4" />
-                  Reset View
+                  Đặt lại chế độ xem
                 </button>
                 <button
                   type="button"
@@ -1036,7 +1036,7 @@ export function PacksExplorer({
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-black text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isClearing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  {clearArmed ? 'Confirm Reset Synced' : 'Reset Synced Packs'}
+                  {clearArmed ? 'Xác nhận đặt lại' : 'Đặt lại pack đã đồng bộ'}
                 </button>
               </div>
             </div>
@@ -1044,15 +1044,15 @@ export function PacksExplorer({
               <div className="grid h-full content-center gap-4 sm:grid-cols-3 lg:grid-cols-1">
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
                   <div className="text-3xl font-black">{packs.length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Known Packs</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Pack đã biết</div>
                 </div>
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
                   <div className="text-3xl font-black">{typeOptions.length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Pack Types</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Loại pack</div>
                 </div>
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
                   <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam') || pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference')).length.toLocaleString()}</div>
-                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Source Enriched</div>
+                  <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Đã bổ sung nguồn</div>
                 </div>
               </div>
             </div>
@@ -1083,7 +1083,7 @@ export function PacksExplorer({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search pack name, code, or description..."
+                placeholder="Tìm tên pack, mã hoặc mô tả…"
                 className="h-12 w-full rounded-xl border border-border bg-card pl-12 pr-4 text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30"
               />
             </label>
@@ -1092,10 +1092,10 @@ export function PacksExplorer({
               onChange={(event) => setSortKey(event.target.value as SortKey)}
               className="h-12 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground/70 outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30"
             >
-              <option value="releaseDate">Sort by release date</option>
-              <option value="packType">Grouped by pack type</option>
-              <option value="name">Sort by name</option>
-              <option value="packCode">Sort by pack code</option>
+              <option value="releaseDate">Sắp theo ngày phát hành</option>
+              <option value="packType">Nhóm theo loại pack</option>
+              <option value="name">Sắp theo tên</option>
+              <option value="packCode">Sắp theo mã pack</option>
             </select>
             <select
               value={sortDirection}
@@ -1103,8 +1103,8 @@ export function PacksExplorer({
               disabled={sortKey === 'packType'}
               className="h-12 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground/70 outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
             >
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
+              <option value="desc">Giảm dần</option>
+              <option value="asc">Tăng dần</option>
             </select>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -1116,7 +1116,7 @@ export function PacksExplorer({
                 selectedType === 'all' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-border'
               )}
             >
-              All
+              Tất cả
             </button>
             {typeOptions.map((type) => (
               <button
@@ -1135,8 +1135,8 @@ export function PacksExplorer({
         </section>
 
         <div className="flex items-center justify-between gap-3 text-sm font-bold text-muted-foreground">
-          <span>Showing {visiblePacks.length.toLocaleString()} of {packs.length.toLocaleString()} packs</span>
-          <span>{selectedType === 'all' ? 'All pack types' : PACK_TYPE_LABELS[selectedType]}</span>
+          <span>Đang hiện {visiblePacks.length.toLocaleString()} / {packs.length.toLocaleString()} pack</span>
+          <span>{selectedType === 'all' ? 'Mọi loại pack' : PACK_TYPE_LABELS[selectedType]}</span>
         </div>
 
         {visiblePacks.length === 0 ? (
@@ -1144,16 +1144,16 @@ export function PacksExplorer({
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
               <PackageOpen className="h-8 w-8" />
             </div>
-            <h2 className="mt-5 text-2xl font-black tracking-tight text-foreground">No packs match these filters</h2>
+            <h2 className="mt-5 text-2xl font-black tracking-tight text-foreground">Không có pack nào khớp bộ lọc</h2>
             <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Clear the search and pack-type filters, or run a metadata sync if the catalog has not been seeded yet.
+              Xóa tìm kiếm và bộ lọc loại pack, hoặc chạy đồng bộ metadata nếu danh mục chưa có dữ liệu.
             </p>
             <div className="mt-6 flex justify-center gap-3">
               <button type="button" onClick={resetFilters} className="min-h-11 rounded-xl border border-border bg-card px-5 py-3 text-sm font-black text-foreground/70 hover:bg-muted">
-                Clear filters
+                Xóa bộ lọc
               </button>
               <button type="button" onClick={() => void handleSync('preview')} className="min-h-11 rounded-xl bg-primary px-5 py-3 text-sm font-black text-primary-foreground hover:bg-primary/90">
-                Preview sync
+                Xem trước đồng bộ
               </button>
             </div>
           </section>

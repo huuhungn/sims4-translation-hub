@@ -198,7 +198,7 @@ async function fetchWorkspaceListWithRetry(input: {
       const payload = (await response.json()) as WorkspaceListResponse;
 
       if (!response.ok || !payload.success || !payload.data || !payload.resolvedScope) {
-        const error = new Error(payload.error?.message || 'Failed to load workspace strings.') as Error & {
+        const error = new Error(payload.error?.message || 'Không tải được danh sách chuỗi.') as Error & {
           status?: number;
         };
         error.status = response.status;
@@ -211,7 +211,7 @@ async function fetchWorkspaceListWithRetry(input: {
         throw createWorkspaceListAbortError();
       }
 
-      lastError = timedOut ? new Error('Workspace strings request timed out.') : error;
+      lastError = timedOut ? new Error('Yêu cầu tải danh sách chuỗi bị quá thời gian.') : error;
       if (attempt < WORKSPACE_LIST_MAX_RETRIES && isRetryableWorkspaceListError(error)) {
         await waitForWorkspaceListRetry(WORKSPACE_LIST_RETRY_DELAY_MS * (attempt + 1));
         continue;
@@ -224,7 +224,7 @@ async function fetchWorkspaceListWithRetry(input: {
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Failed to load workspace strings.');
+  throw lastError instanceof Error ? lastError : new Error('Không tải được danh sách chuỗi.');
 }
 
 async function fetchWorkspaceCountsWithRetry(input: {
@@ -257,7 +257,7 @@ async function fetchWorkspaceCountsWithRetry(input: {
 
       if (!countResponse.ok || !countPayload.success) {
         const error = new Error(
-          countPayload.error?.message || `Workspace count request failed with HTTP ${countResponse.status}.`
+          countPayload.error?.message || `Không đếm được số dòng (HTTP ${countResponse.status}).`
         ) as Error & { status?: number };
         error.status = countResponse.status;
         throw error;
@@ -269,7 +269,7 @@ async function fetchWorkspaceCountsWithRetry(input: {
         throw createWorkspaceCountAbortError();
       }
 
-      lastError = timedOut ? new Error('Workspace count request timed out.') : error;
+      lastError = timedOut ? new Error('Yêu cầu đếm số dòng bị quá thời gian.') : error;
       if (attempt < WORKSPACE_COUNTS_MAX_RETRIES && isRetryableWorkspaceCountError(error)) {
         await waitForWorkspaceCountRetry(WORKSPACE_COUNTS_RETRY_DELAY_MS * (attempt + 1));
         continue;
@@ -282,7 +282,7 @@ async function fetchWorkspaceCountsWithRetry(input: {
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Workspace count request failed.');
+  throw lastError instanceof Error ? lastError : new Error('Không đếm được số dòng.');
 }
 
 export function useWorkspaceList(input: {
@@ -626,11 +626,11 @@ export function useWorkspaceList(input: {
         const message =
           timedOut
             ? itemsRef.current.length > 0
-              ? 'Workspace strings request timed out. Keeping the last loaded page; retry when ready.'
-              : 'Workspace strings request timed out. The page is still usable; retry the workspace load.'
+              ? 'Yêu cầu tải danh sách chuỗi bị quá thời gian. Đang giữ trang đã tải gần nhất; hãy thử lại khi sẵn sàng.'
+              : 'Yêu cầu tải danh sách chuỗi bị quá thời gian. Trang vẫn dùng được; hãy tải lại Không gian dịch.'
             : error instanceof Error
               ? error.message
-              : 'Failed to load workspace strings.';
+              : 'Không tải được danh sách chuỗi.';
         setListState(itemsRef.current.length > 0 ? { kind: 'ready' } : { kind: 'error', message });
       } finally {
         if (requestAbortRef.current === controller) {

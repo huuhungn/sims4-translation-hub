@@ -18,7 +18,7 @@ export function TokenMenu({ items, selectedIndex, onSelect }: TokenMenuProps) {
   return (
     <div className="absolute left-0 right-0 top-full z-30 mt-3 max-h-72 overflow-y-auto rounded-2xl border border-border bg-background/95 p-2 shadow-2xl shadow-foreground/10 backdrop-blur">
       <div className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.22em] text-muted-foreground">
-        Sims 4 Token Assistant
+        Trợ lý token Sims 4
       </div>
       <div className="space-y-1">
         {items.map((item, index) => (

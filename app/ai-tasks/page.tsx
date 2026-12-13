@@ -192,17 +192,17 @@ function isOpsScoreNotScored(score: OpsJobScoreDetail): boolean {
 }
 
 function formatNotScoredCategory(category: OpsJobScoreDetail['notScoredReasonCategory']): string {
-  if (category === 'llm_stream_error') return 'Not scored: LLM stream error';
-  if (category === 'llm_timeout') return 'Not scored: LLM timeout';
-  if (category === 'parse_error') return 'Not scored: parse error';
-  if (category === 'row_timeout') return 'Not scored: row timeout';
-  return 'Not scored';
+  if (category === 'llm_stream_error') return 'Chưa chấm điểm: lỗi luồng LLM';
+  if (category === 'llm_timeout') return 'Chưa chấm điểm: LLM quá thời gian';
+  if (category === 'parse_error') return 'Chưa chấm điểm: lỗi phân tích kết quả';
+  if (category === 'row_timeout') return 'Chưa chấm điểm: dòng quá thời gian';
+  return 'Chưa chấm điểm';
 }
 
 function formatOpsScoreLabel(score: OpsJobScoreDetail): string {
   return isOpsScoreNotScored(score)
-    ? 'Not scored'
-    : `AI Score ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`;
+    ? 'Chưa chấm điểm'
+    : `Điểm AI ${score.absoluteScore ?? score.scorePercent ?? score.score * 10}/100`;
 }
 
 type EvaluationApprovalResult = {
@@ -641,44 +641,44 @@ const POLL_INTERVAL_MS = 3000;
 const HEALTH_POLL_INTERVAL_MS = 30000;
 
 const KIND_OPTIONS: Array<{ value: 'all' | OpsJobKind; label: string }> = [
-  { value: 'all', label: 'All AI queues' },
-  { value: 'evaluation', label: 'Evaluate options' },
-  { value: 'single_ai_generation', label: 'AI suggestions' },
-  { value: 'batch_translate', label: 'Batch translate' },
-  { value: 'bulk_ai', label: 'Bulk AI' },
-  { value: 'semantic_index', label: 'Semantic index' },
-  { value: 'dictionary_reference_index', label: 'Dictionary index' },
-  { value: 'knowledge_sync', label: 'Knowledge sync' },
+  { value: 'all', label: 'Tất cả hàng đợi AI' },
+  { value: 'evaluation', label: 'Chấm điểm phương án' },
+  { value: 'single_ai_generation', label: 'Gợi ý AI' },
+  { value: 'batch_translate', label: 'Dịch theo lô' },
+  { value: 'bulk_ai', label: 'AI hàng loạt' },
+  { value: 'semantic_index', label: 'Chỉ mục ngữ nghĩa' },
+  { value: 'dictionary_reference_index', label: 'Chỉ mục từ điển' },
+  { value: 'knowledge_sync', label: 'Đồng bộ tri thức' },
 ];
 
 const TABS: Array<{ value: JobTab; label: string; icon: typeof Activity }> = [
-  { value: 'all', label: 'All', icon: Bot },
-  { value: 'active', label: 'Running', icon: Activity },
-  { value: 'queued', label: 'Queued', icon: Clock3 },
-  { value: 'completed', label: 'Completed', icon: CheckCircle2 },
-  { value: 'stopped', label: 'Stopped', icon: PauseCircle },
-  { value: 'failed', label: 'Failed', icon: AlertTriangle },
+  { value: 'all', label: 'Tất cả', icon: Bot },
+  { value: 'active', label: 'Đang chạy', icon: Activity },
+  { value: 'queued', label: 'Đang chờ', icon: Clock3 },
+  { value: 'completed', label: 'Hoàn tất', icon: CheckCircle2 },
+  { value: 'stopped', label: 'Đã dừng', icon: PauseCircle },
+  { value: 'failed', label: 'Thất bại', icon: AlertTriangle },
 ];
 
 function getKindLabel(kind: string): string {
-  if (kind === 'evaluation') return 'Evaluate options';
-  if (kind === 'single_ai_generation') return 'AI suggestion';
-  if (kind === 'batch_translate') return 'Batch translate';
-  if (kind === 'bulk_ai') return 'Bulk AI';
-  if (kind === 'semantic_index') return 'Semantic index';
-  if (kind === 'dictionary_reference_index') return 'Dictionary index';
-  if (kind === 'knowledge_sync') return 'Knowledge sync';
+  if (kind === 'evaluation') return 'Chấm điểm phương án';
+  if (kind === 'single_ai_generation') return 'Gợi ý AI';
+  if (kind === 'batch_translate') return 'Dịch theo lô';
+  if (kind === 'bulk_ai') return 'AI hàng loạt';
+  if (kind === 'semantic_index') return 'Chỉ mục ngữ nghĩa';
+  if (kind === 'dictionary_reference_index') return 'Chỉ mục từ điển';
+  if (kind === 'knowledge_sync') return 'Đồng bộ tri thức';
   return kind;
 }
 
 function getStatusLabel(status: string): string {
-  if (status === 'active') return 'Running';
-  if (status === 'waiting') return 'Queued';
-  if (status === 'delayed') return 'Delayed';
-  if (status === 'completed') return 'Completed';
-  if (status === 'failed') return 'Failed';
-  if (status === 'paused') return 'Paused';
-  return status || 'Unknown';
+  if (status === 'active') return 'Đang chạy';
+  if (status === 'waiting') return 'Đang chờ';
+  if (status === 'delayed') return 'Bị hoãn';
+  if (status === 'completed') return 'Hoàn tất';
+  if (status === 'failed') return 'Thất bại';
+  if (status === 'paused') return 'Tạm dừng';
+  return status || 'Không rõ';
 }
 
 function formatDate(value: string | null): string {
@@ -737,7 +737,7 @@ function JobRowOpenMenu(props: { translationIds: number[] }) {
         className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ExternalLink className="h-3.5 w-3.5" />
-        Workspace
+        Không gian dịch
       </Link>
     );
   }
@@ -758,7 +758,7 @@ function JobRowOpenMenu(props: { translationIds: number[] }) {
         className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ExternalLink className="h-3.5 w-3.5" />
-        Open row...
+        Mở dòng…
         <span className="rounded-full border border-border bg-background px-1.5 py-0.5 text-[10px] font-black text-muted-foreground">
           {uniqueIds.length.toLocaleString()}
         </span>
@@ -770,7 +770,7 @@ function JobRowOpenMenu(props: { translationIds: number[] }) {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search translation ID"
+              placeholder="Tìm ID bản dịch"
               className="min-w-0 flex-1 bg-transparent py-2 text-foreground outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -789,13 +789,13 @@ function JobRowOpenMenu(props: { translationIds: number[] }) {
               ))
             ) : (
               <div className="rounded-lg border border-border bg-muted px-3 py-3 text-xs font-semibold text-muted-foreground">
-                No row ID matched.
+                Không có ID dòng nào khớp.
               </div>
             )}
           </div>
           {uniqueIds.length > 50 && !query.trim() ? (
             <div className="mt-2 text-[11px] font-semibold text-muted-foreground">
-              Showing first 50 rows. Search by ID to narrow the batch.
+              Đang hiện 50 dòng đầu. Tìm theo ID để thu hẹp lô.
             </div>
           ) : null}
         </div>
@@ -840,22 +840,22 @@ function formatProviderName(provider: string | null | undefined): string {
   if (provider === '9router') return '9Router';
   if (provider === 'openmodel') return 'OpenModel';
   if (provider === 'ollama') return 'Ollama';
-  return 'Unknown';
+  return 'Không rõ';
 }
 
 function formatProviderOrder(providers: Array<string | null | undefined> | undefined): string {
-  const ordered = (providers ?? []).map(formatProviderName).filter((provider) => provider !== 'Unknown');
-  return ordered.length > 0 ? ordered.join(' -> ') : 'Not configured';
+  const ordered = (providers ?? []).map(formatProviderName).filter((provider) => provider !== 'Không rõ');
+  return ordered.length > 0 ? ordered.join(' -> ') : 'Chưa cấu hình';
 }
 
 function getFullTranslateHealthBlocker(health: RagOllamaHealthReport | null): string | null {
   if (!health) return null;
   if (!health.ollama.ok) {
-    return `Ollama embedding unavailable: ${health.ollama.error ?? 'health check failed'}`;
+    return `Không dùng được Ollama embedding: ${health.ollama.error ?? 'kiểm tra tình trạng thất bại'}`;
   }
   if (!health.ollamaChat?.ok) {
     const providerName = formatProviderName(health.ollamaChat?.activeProvider ?? health.ollamaChat?.providerOrder?.[0]);
-    return `${providerName} chat unavailable: ${health.ollamaChat?.error ?? health.ollamaChat?.skippedReason ?? 'health check failed'}`;
+    return `Không dùng được chat ${providerName}: ${health.ollamaChat?.error ?? health.ollamaChat?.skippedReason ?? 'kiểm tra tình trạng thất bại'}`;
   }
   return null;
 }
@@ -873,10 +873,10 @@ function getHighestP95Entry(record: Record<string, RagHealthSourceStats> | undef
 }
 
 function formatSourceName(source: string): string {
-  if (source === 'approved_memory') return 'Approved memory';
-  if (source === 'dictionary_vector_lexical') return 'Dictionary vector';
+  if (source === 'approved_memory') return 'Bộ nhớ đã duyệt';
+  if (source === 'dictionary_vector_lexical') return 'Vector từ điển';
   if (source === 'cross_encoder_rerank') return 'Cross-encoder';
-  if (source === 'game_knowledge') return 'Game knowledge';
+  if (source === 'game_knowledge') return 'Tri thức game';
   return source.replace(/_/g, ' ');
 }
 
@@ -1057,19 +1057,19 @@ function buildRagSourceHealthDetail(detail: OpsJobDetail | null): Record<string,
   return {
     contextCompleteness,
     contextProfile,
-    sourceCircuitSummary: sourceCircuitSummary ?? 'No evaluation circuit summary recorded.',
+    sourceCircuitSummary: sourceCircuitSummary ?? 'Chưa ghi nhận tóm tắt mạch chấm điểm.',
     timeoutCounts: sourceCircuitSummary?.timeoutCounts ?? {},
     openCircuits: sourceCircuitSummary?.openSources ?? [],
     lastWarningPerSource: sourceCircuitSummary?.lastWarnings ?? {},
     skippedOptionalSources,
     timedOutSources,
-    budgetProfile: budgetProfile ?? 'No evaluation budget profile recorded on this context pack.',
-    latencyBreakdown: latencyBreakdown ?? 'No latency breakdown recorded.',
+    budgetProfile: budgetProfile ?? 'Gói ngữ cảnh này chưa ghi nhận hồ sơ ngân sách chấm điểm.',
+    latencyBreakdown: latencyBreakdown ?? 'Chưa ghi nhận phân tích độ trễ.',
     qualityWarnings,
     operationalWarnings,
     evidenceWarnings,
-    sourceCacheStats: Object.keys(scoreSourceCacheStats).length > 0 ? scoreSourceCacheStats : 'No persisted source cache stats recorded.',
-    degradedContextReason: degradedSignals.join('; ') || 'No degraded RAG reason recorded.',
+    sourceCacheStats: Object.keys(scoreSourceCacheStats).length > 0 ? scoreSourceCacheStats : 'Chưa lưu thống kê cache nguồn.',
+    degradedContextReason: degradedSignals.join('; ') || 'Chưa ghi nhận lý do RAG suy giảm.',
   };
 }
 
@@ -1140,19 +1140,19 @@ function getEvaluationSummaryDisplay(
   if (evaluateOnly) {
     const scored = summary.approved + summary.blocked + summary.skipped;
     return {
-      progressText: `Scored ${scored}, approval not requested`,
-      approvedLabel: 'Approved 0',
-      blockedLabel: 'Blocked 0',
-      skippedLabel: `Scored ${scored}`,
+      progressText: `Đã chấm điểm ${scored}, không yêu cầu duyệt`,
+      approvedLabel: 'Đã duyệt 0',
+      blockedLabel: 'Bị chặn 0',
+      skippedLabel: `Đã chấm điểm ${scored}`,
       skippedTone: 'scored',
     };
   }
 
   return {
-    progressText: `Approved ${summary.approved}, blocked ${summary.blocked}, skipped ${summary.skipped}`,
-    approvedLabel: `Approved ${summary.approved}`,
-    blockedLabel: `Blocked ${summary.blocked}`,
-    skippedLabel: `Skipped ${summary.skipped}`,
+    progressText: `Đã duyệt ${summary.approved}, bị chặn ${summary.blocked}, bỏ qua ${summary.skipped}`,
+    approvedLabel: `Đã duyệt ${summary.approved}`,
+    blockedLabel: `Bị chặn ${summary.blocked}`,
+    skippedLabel: `Bỏ qua ${summary.skipped}`,
     skippedTone: 'neutral',
   };
 }
@@ -1293,7 +1293,7 @@ function getEvaluationTimingWorkspaceHref(detail: OpsJobDetail | null, translati
 }
 
 function formatTimingSourceList(values: string[] | undefined): string {
-  return values && values.length > 0 ? values.join(', ') : 'none';
+  return values && values.length > 0 ? values.join(', ') : 'không có';
 }
 
 function formatApprovalSummary(summary: EvaluationApprovalSummary | null, evaluateOnly = false): string | null {
@@ -1305,9 +1305,9 @@ function formatStoppedJobProgress(job: OpsJobRow): string {
   const completed = readProgressNumber(job.progress, 'completed');
   const total = readProgressNumber(job.progress, 'total');
   if (completed !== null && total !== null && total > 0) {
-    return `Stopped after ${completed}/${total} rows`;
+    return `Đã dừng sau ${completed}/${total} dòng`;
   }
-  return 'Stopped by user';
+  return 'Người dùng đã dừng';
 }
 
 function formatJobProgress(job: OpsJobRow): string {
@@ -1316,7 +1316,7 @@ function formatJobProgress(job: OpsJobRow): string {
   }
 
   if (job.cancelRequested) {
-    return 'Stop requested. Waiting for the worker checkpoint.';
+    return 'Đã yêu cầu dừng. Đang chờ worker tới điểm dừng an toàn.';
   }
 
   if (job.status === 'completed') {
@@ -1324,11 +1324,11 @@ function formatJobProgress(job: OpsJobRow): string {
       job.kind === 'evaluation'
         ? formatApprovalSummary(readApprovalSummary(job.progress), isEvaluateOnlyJob(job))
         : null;
-    return approvalSummary ?? 'Done';
+    return approvalSummary ?? 'Hoàn tất';
   }
 
   if (job.status === 'failed') {
-    return job.failedReason ? 'Failed' : 'Stopped with error';
+    return job.failedReason ? 'Thất bại' : 'Dừng do lỗi';
   }
 
   if (typeof job.progress === 'number' && Number.isFinite(job.progress)) {
@@ -1354,7 +1354,7 @@ function formatJobProgress(job: OpsJobRow): string {
     record.stage === 'building_context' &&
     completed === 0
   ) {
-    return total && total > 0 ? `Building RAG context (0/${total})` : 'Building RAG context';
+    return total && total > 0 ? `Đang dựng ngữ cảnh RAG (0/${total})` : 'Đang dựng ngữ cảnh RAG';
   }
 
   if (
@@ -1364,8 +1364,8 @@ function formatJobProgress(job: OpsJobRow): string {
     completed === 0
   ) {
     const timeoutMs = readProgressNumber(job.progress, 'expectedTimeoutMs');
-    const timeoutText = timeoutMs ? `; timeout ${formatDuration(timeoutMs)}` : '';
-    return `Waiting for chat provider slot${timeoutText}`;
+    const timeoutText = timeoutMs ? `; giới hạn ${formatDuration(timeoutMs)}` : '';
+    return `Đang chờ lượt từ nhà cung cấp chat${timeoutText}`;
   }
 
   if (
@@ -1375,8 +1375,8 @@ function formatJobProgress(job: OpsJobRow): string {
     completed === 0
   ) {
     const timeoutMs = readProgressNumber(job.progress, 'expectedTimeoutMs');
-    const timeoutText = timeoutMs ? `; timeout ${formatDuration(timeoutMs)}` : '';
-    return `LLM batch running${timeoutText}`;
+    const timeoutText = timeoutMs ? `; giới hạn ${formatDuration(timeoutMs)}` : '';
+    return `Lô LLM đang chạy${timeoutText}`;
   }
 
   if (completed !== null && total !== null && total > 0) {
@@ -1442,10 +1442,10 @@ function isStoppedJob(job: OpsJobRow): boolean {
 }
 
 function getJobStatusLabel(job: OpsJobRow): string {
-  if (isStoppedJob(job)) return 'Stopped';
-  if (job.cancelRequested) return 'Stop requested';
-  if (job.isStaleActive) return 'Stalled / Stop & Retry';
-  if (job.isLongRunning) return 'Slow running';
+  if (isStoppedJob(job)) return 'Đã dừng';
+  if (job.cancelRequested) return 'Đã yêu cầu dừng';
+  if (job.isStaleActive) return 'Bị treo / Dừng và thử lại';
+  if (job.isLongRunning) return 'Chạy chậm';
   return getStatusLabel(job.status);
 }
 
@@ -1538,7 +1538,7 @@ async function writeClipboardText(text: string): Promise<void> {
   try {
     const copied = document.execCommand('copy');
     if (!copied) {
-      throw new Error('Browser clipboard fallback failed.');
+      throw new Error('Cách sao chép dự phòng của trình duyệt không chạy được.');
     }
   } finally {
     document.body.removeChild(textarea);
@@ -1546,10 +1546,10 @@ async function writeClipboardText(text: string): Promise<void> {
 }
 
 const DETAIL_TABS: Array<{ value: DetailTab; label: string; icon: typeof Info }> = [
-  { value: 'summary', label: 'Summary', icon: Info },
-  { value: 'scores', label: 'Scores', icon: Layers },
-  { value: 'rag', label: 'RAG Context', icon: Database },
-  { value: 'raw', label: 'Raw JSON', icon: FileJson },
+  { value: 'summary', label: 'Tóm tắt', icon: Info },
+  { value: 'scores', label: 'Điểm', icon: Layers },
+  { value: 'rag', label: 'Ngữ cảnh RAG', icon: Database },
+  { value: 'raw', label: 'JSON thô', icon: FileJson },
 ];
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -1585,8 +1585,8 @@ function formatFullTranslateProgress(state: FullTranslateRunStateSummary | null,
   const selected = state?.selectedCount ?? report?.selectedCount ?? 0;
   const processed = state?.processedCount ?? report?.processedCount ?? 0;
   const pending = state?.pendingCount ?? report?.pendingFutureCount ?? Math.max(0, selected - processed);
-  if (selected <= 0) return 'No run selected yet';
-  return `${processed.toLocaleString()} / ${selected.toLocaleString()} processed, ${pending.toLocaleString()} pending`;
+  if (selected <= 0) return 'Chưa chọn lượt chạy nào';
+  return `Đã xử lý ${processed.toLocaleString()} / ${selected.toLocaleString()}, còn chờ ${pending.toLocaleString()}`;
 }
 
 function formatFullTranslateActionCounts(report: FullTranslateReportSummary | null): string {
@@ -1594,7 +1594,7 @@ function formatFullTranslateActionCounts(report: FullTranslateReportSummary | nu
     .filter(([, value]) => Number.isFinite(value) && value > 0)
     .sort((left, right) => right[1] - left[1])
     .slice(0, 4);
-  if (entries.length === 0) return 'No action summary yet';
+  if (entries.length === 0) return 'Chưa có tóm tắt thao tác';
   return entries.map(([key, value]) => `${key.replace(/_/g, ' ')}: ${value.toLocaleString()}`).join(' | ');
 }
 
@@ -1957,7 +1957,7 @@ export default function AiTasksPage() {
       const response = await fetch('/api/ops/jobs?limit=200', { cache: 'no-store', signal });
       const payload = (await response.json()) as OpsJobsResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to load AI task jobs.'));
+        throw new Error(getErrorMessage(payload, 'Không tải được danh sách tác vụ AI.'));
       }
 
       setJobs(payload.data.jobs);
@@ -1967,7 +1967,7 @@ export default function AiTasksPage() {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to load AI task jobs.',
+        text: error instanceof Error ? error.message : 'Không tải được danh sách tác vụ AI.',
       });
     } finally {
       setLoading(false);
@@ -1981,12 +1981,12 @@ export default function AiTasksPage() {
       const response = await fetch('/api/ai/rag-health', { cache: 'no-store', signal });
       const payload = (await response.json()) as RagHealthResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to load RAG/Ollama health.'));
+        throw new Error(getErrorMessage(payload, 'Không tải được tình trạng RAG/Ollama.'));
       }
       setRagHealth(payload.data);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setRagHealthError(error instanceof Error ? error.message : 'Failed to load RAG/Ollama health.');
+      setRagHealthError(error instanceof Error ? error.message : 'Không tải được tình trạng RAG/Ollama.');
     } finally {
       setRagHealthLoading(false);
     }
@@ -1999,12 +1999,12 @@ export default function AiTasksPage() {
       const response = await fetch('/api/workspace/full-translate', { cache: 'no-store', signal });
       const payload = (await response.json()) as FullTranslateStatusResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to load Full Translate status.'));
+        throw new Error(getErrorMessage(payload, 'Không tải được trạng thái Dịch toàn bộ.'));
       }
       setFullTranslateStatus(payload.data);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setFullTranslateError(error instanceof Error ? error.message : 'Failed to load Full Translate status.');
+      setFullTranslateError(error instanceof Error ? error.message : 'Không tải được trạng thái Dịch toàn bộ.');
     } finally {
       setFullTranslateLoading(false);
     }
@@ -2024,12 +2024,12 @@ export default function AiTasksPage() {
       });
       const payload = (await response.json()) as RagOllamaWarmupResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to warm up Ollama models.'));
+        throw new Error(getErrorMessage(payload, 'Không làm nóng được mô hình Ollama.'));
       }
       setLastRagWarmup({ before, after: payload.data });
       await loadRagHealth();
     } catch (error) {
-      setRagHealthError(error instanceof Error ? error.message : 'Failed to warm up Ollama models.');
+      setRagHealthError(error instanceof Error ? error.message : 'Không làm nóng được mô hình Ollama.');
     } finally {
       setRagWarmupLoading(false);
     }
@@ -2047,16 +2047,16 @@ export default function AiTasksPage() {
       });
       const payload = (await response.json()) as { success: boolean; error?: { message?: string } };
       if (!response.ok || !payload.success) {
-        throw new Error(getErrorMessage(payload, 'Failed to update chat provider.'));
+        throw new Error(getErrorMessage(payload, 'Không cập nhật được nhà cung cấp chat.'));
       }
 
       await loadRagHealth();
       setMessage({
         type: 'success',
-        text: `Chat provider set to ${formatProviderName(provider)}.`,
+        text: `Đã chuyển nhà cung cấp chat sang ${formatProviderName(provider)}.`,
       });
     } catch (error) {
-      const text = error instanceof Error ? error.message : 'Failed to update chat provider.';
+      const text = error instanceof Error ? error.message : 'Không cập nhật được nhà cung cấp chat.';
       setRagHealthError(text);
       setMessage({ type: 'error', text });
     } finally {
@@ -2104,13 +2104,13 @@ export default function AiTasksPage() {
       });
       const payload = (await response.json()) as OpsJobDetailResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to load AI task detail.'));
+        throw new Error(getErrorMessage(payload, 'Không tải được chi tiết tác vụ AI.'));
       }
 
       setJobDetail(payload.data);
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setDetailError(error instanceof Error ? error.message : 'Failed to load AI task detail.');
+      setDetailError(error instanceof Error ? error.message : 'Không tải được chi tiết tác vụ AI.');
     } finally {
       setDetailLoading(false);
     }
@@ -2152,11 +2152,11 @@ export default function AiTasksPage() {
     try {
       const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
       await writeClipboardText(text);
-      setMessage({ type: 'success', text: `${label} copied to clipboard.` });
+      setMessage({ type: 'success', text: `Đã sao chép ${label} vào bộ nhớ tạm.` });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : `Failed to copy ${label}.`,
+        text: error instanceof Error ? error.message : `Không sao chép được ${label}.`,
       });
     }
   }, []);
@@ -2218,23 +2218,23 @@ export default function AiTasksPage() {
         error?: { message?: string };
       };
       if (!response.ok || !payload.success) {
-        throw new Error(getErrorMessage(payload, `Failed to ${action} job.`));
+        throw new Error(getErrorMessage(payload, action === 'retry' ? 'Không thử lại được tác vụ.' : 'Không hủy được tác vụ.'));
       }
 
       await loadJobs();
       const text =
         action === 'retry'
-          ? 'Failed job was queued for retry.'
+          ? 'Đã đưa tác vụ thất bại vào hàng đợi để thử lại.'
           : payload.data?.cancellationRequested
-            ? 'Stop requested. The worker will stop before the next safe write.'
+            ? 'Đã yêu cầu dừng. Worker sẽ dừng trước lần ghi an toàn tiếp theo.'
             : payload.data?.canceled
-              ? 'Queued job was canceled.'
-              : `No direct change was needed for this ${payload.data?.status ?? 'job'} job.`;
+              ? 'Đã hủy tác vụ đang chờ.'
+              : `Tác vụ này không cần thay đổi gì (trạng thái: ${payload.data?.status ?? 'không rõ'}).`;
       setMessage({ type: 'success', text });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : `Failed to ${action} job.`,
+        text: error instanceof Error ? error.message : action === 'retry' ? 'Không thử lại được tác vụ.' : 'Không hủy được tác vụ.',
       });
     } finally {
       setBusyAction(null);
@@ -2260,7 +2260,7 @@ export default function AiTasksPage() {
       });
       const payload = (await response.json()) as FullTranslateStartResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to start Full Translate.'));
+        throw new Error(getErrorMessage(payload, 'Không bắt đầu được Dịch toàn bộ.'));
       }
 
       setFullTranslateStatus(payload.data.status);
@@ -2270,11 +2270,11 @@ export default function AiTasksPage() {
         type: 'success',
         text:
           payload.data.queued
-            ? `Full Translate ${payload.data.resumed ? 'resume' : 'run'} queued for ${payload.data.runId ?? payload.data.jobId}.`
-            : `Full Translate is already running as ${payload.data.existingJobId ?? payload.data.jobId}.`,
+            ? `Đã đưa ${payload.data.resumed ? 'lượt tiếp tục' : 'lượt chạy'} Dịch toàn bộ vào hàng đợi: ${payload.data.runId ?? payload.data.jobId}.`
+            : `Dịch toàn bộ đang chạy với mã ${payload.data.existingJobId ?? payload.data.jobId}.`,
       });
     } catch (error) {
-      const text = error instanceof Error ? error.message : 'Failed to start Full Translate.';
+      const text = error instanceof Error ? error.message : 'Không bắt đầu được Dịch toàn bộ.';
       setFullTranslateError(text);
       setMessage({ type: 'error', text });
     } finally {
@@ -2294,7 +2294,7 @@ export default function AiTasksPage() {
       });
       const payload = (await response.json()) as FullTranslateStopResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to request Full Translate safe stop.'));
+        throw new Error(getErrorMessage(payload, 'Không gửi được yêu cầu dừng an toàn Dịch toàn bộ.'));
       }
 
       setFullTranslateStatus(payload.data.status);
@@ -2302,10 +2302,10 @@ export default function AiTasksPage() {
       await loadFullTranslateStatus();
       setMessage({
         type: 'success',
-        text: payload.message ?? 'Full Translate safe stop requested.',
+        text: payload.message ?? 'Đã yêu cầu dừng an toàn Dịch toàn bộ.',
       });
     } catch (error) {
-      const text = error instanceof Error ? error.message : 'Failed to request Full Translate safe stop.';
+      const text = error instanceof Error ? error.message : 'Không gửi được yêu cầu dừng an toàn Dịch toàn bộ.';
       setFullTranslateError(text);
       setMessage({ type: 'error', text });
     } finally {
@@ -2326,7 +2326,7 @@ export default function AiTasksPage() {
         error?: { message?: string };
       };
       if (!response.ok || !payload.success) {
-        throw new Error(getErrorMessage(payload, 'Failed to stop dictionary reindex run.'));
+        throw new Error(getErrorMessage(payload, 'Không dừng được lượt lập lại chỉ mục từ điển.'));
       }
 
       await loadJobs();
@@ -2335,12 +2335,12 @@ export default function AiTasksPage() {
       }
       setMessage({
         type: 'success',
-        text: `Dictionary reindex run stop requested: ${payload.data?.activeJobsSignaled ?? 0} active batch(es) signaled, ${payload.data?.queuedJobsRemoved ?? 0} queued batch(es) removed.`,
+        text: `Đã yêu cầu dừng lượt lập lại chỉ mục từ điển: đã báo dừng ${payload.data?.activeJobsSignaled ?? 0} lô đang chạy, đã gỡ ${payload.data?.queuedJobsRemoved ?? 0} lô đang chờ.`,
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to stop dictionary reindex run.',
+        text: error instanceof Error ? error.message : 'Không dừng được lượt lập lại chỉ mục từ điển.',
       });
     } finally {
       setBusyAction(null);
@@ -2354,7 +2354,7 @@ export default function AiTasksPage() {
       const response = await fetch('/api/workspace/queue-cancel', { method: 'POST' });
       const payload = (await response.json()) as QueueCancelResponse;
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessage(payload, 'Failed to stop queued jobs.'));
+        throw new Error(getErrorMessage(payload, 'Không dừng được các tác vụ đang chờ.'));
       }
 
       await loadJobs();
@@ -2364,13 +2364,13 @@ export default function AiTasksPage() {
         type: 'success',
         text:
           stopped > 0
-            ? `Stopped ${stopped} queued job${stopped === 1 ? '' : 's'}. ${active} running job${active === 1 ? ' was' : 's were'} left running.`
-            : `No queued jobs were found. ${active} running job${active === 1 ? ' was' : 's were'} left running.`,
+            ? `Đã dừng ${stopped} tác vụ đang chờ. ${active} tác vụ đang chạy vẫn được giữ nguyên.`
+            : `Không có tác vụ nào đang chờ. ${active} tác vụ đang chạy vẫn được giữ nguyên.`,
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to stop queued jobs.',
+        text: error instanceof Error ? error.message : 'Không dừng được các tác vụ đang chờ.',
       });
     } finally {
       setBusyAction(null);
@@ -2382,7 +2382,7 @@ export default function AiTasksPage() {
       setClearMaintenanceArmed(true);
       setMessage({
         type: 'error',
-        text: 'Press Clear AI task metadata again to remove completed/failed history and queued dictionary index jobs. Running jobs stay untouched.',
+        text: 'Bấm "Xác nhận xóa dữ liệu" để xóa lịch sử hoàn tất/thất bại và các tác vụ chỉ mục từ điển đang chờ. Tác vụ đang chạy được giữ nguyên.',
       });
       return;
     }
@@ -2398,7 +2398,7 @@ export default function AiTasksPage() {
       });
       const historyPayload = (await historyResponse.json()) as ClearJobsResponse;
       if (!historyResponse.ok || !historyPayload.success || !historyPayload.data) {
-        throw new Error(getErrorMessage(historyPayload, 'Failed to clear AI task history.'));
+        throw new Error(getErrorMessage(historyPayload, 'Không xóa được lịch sử tác vụ AI.'));
       }
 
       const indexResponse = await fetch('/api/ops/jobs/clear', {
@@ -2411,7 +2411,7 @@ export default function AiTasksPage() {
       });
       const indexPayload = (await indexResponse.json()) as ClearJobsResponse;
       if (!indexResponse.ok || !indexPayload.success || !indexPayload.data) {
-        throw new Error(getErrorMessage(indexPayload, 'Failed to clear dictionary index queue.'));
+        throw new Error(getErrorMessage(indexPayload, 'Không xóa được hàng đợi chỉ mục từ điển.'));
       }
 
       await loadJobs();
@@ -2420,13 +2420,13 @@ export default function AiTasksPage() {
         type: 'success',
         text:
           totalRemoved > 0
-            ? `Cleared ${totalRemoved.toLocaleString()} AI task metadata item(s): ${historyPayload.data.totalRemoved.toLocaleString()} completed/failed history row(s), ${indexPayload.data.totalRemoved.toLocaleString()} queued dictionary index job(s).`
-            : 'No completed/failed history or queued dictionary index jobs needed cleanup.',
+            ? `Đã xóa ${totalRemoved.toLocaleString()} mục dữ liệu tác vụ AI: ${historyPayload.data.totalRemoved.toLocaleString()} dòng lịch sử hoàn tất/thất bại, ${indexPayload.data.totalRemoved.toLocaleString()} tác vụ chỉ mục từ điển đang chờ.`
+            : 'Không có lịch sử hoàn tất/thất bại hay tác vụ chỉ mục từ điển đang chờ nào cần dọn.',
       });
     } catch (error) {
       setMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Failed to clear AI task metadata.',
+        text: error instanceof Error ? error.message : 'Không xóa được dữ liệu tác vụ AI.',
       });
     } finally {
       setBusyAction(null);
@@ -2444,14 +2444,14 @@ export default function AiTasksPage() {
             <div>
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.24em] text-blue-700">
                 <Bot className="h-4 w-4" />
-                AI Operations
+                Vận hành AI
               </div>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">AI Task Manager</h1>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">Quản lý tác vụ AI</h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                Monitor queued, running, completed, stopped, and failed AI jobs without covering the Workspace editor.
+                Theo dõi tác vụ AI đang chờ, đang chạy, hoàn tất, đã dừng và thất bại mà không che khung soạn thảo của Không gian dịch.
               </p>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
-                Stop actions are only shown for active, waiting, or delayed work. Stopped and failed history rows keep Details, debug actions, and Retry only when the backend marks them retryable.
+                Nút dừng chỉ hiện với tác vụ đang chạy, đang chờ hoặc bị hoãn. Dòng lịch sử đã dừng và thất bại vẫn có Chi tiết, thao tác gỡ lỗi, và chỉ có Thử lại khi backend đánh dấu là thử lại được.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2466,7 +2466,7 @@ export default function AiTasksPage() {
                 )}
               >
                 {autoRefresh ? <Activity className="h-4 w-4" /> : <PauseCircle className="h-4 w-4" />}
-                {autoRefresh ? 'Live polling' : 'Polling paused'}
+                {autoRefresh ? 'Đang tự cập nhật' : 'Đã tạm dừng tự cập nhật'}
               </button>
               <button
                 type="button"
@@ -2479,7 +2479,7 @@ export default function AiTasksPage() {
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <RefreshCcw className={cn('h-4 w-4', loading ? 'animate-spin' : '')} />
-                Refresh
+                Làm mới
               </button>
               <button
                 type="button"
@@ -2488,7 +2488,7 @@ export default function AiTasksPage() {
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {busyAction === 'stop-queued' ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
-                Stop queued
+                Dừng tác vụ đang chờ
               </button>
               <button
                 type="button"
@@ -2497,19 +2497,19 @@ export default function AiTasksPage() {
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-bold text-amber-800 transition hover:bg-amber-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {busyAction === 'clear-maintenance' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-                {clearMaintenanceArmed ? 'Confirm clear metadata' : 'Clear AI task metadata'}
+                {clearMaintenanceArmed ? 'Xác nhận xóa dữ liệu' : 'Xóa dữ liệu tác vụ AI'}
               </button>
             </div>
           </div>
         </section>
 
         <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
-          <SummaryTile title="Running" value={queueHealth.active} icon={Activity} tone="blue" />
-          <SummaryTile title="Queued" value={queueHealth.waiting} icon={Clock3} tone="amber" />
-          <SummaryTile title="Completed" value={queueHealth.completed} icon={CheckCircle2} tone="emerald" />
-          <SummaryTile title="Stopped" value={counts.stopped} icon={PauseCircle} tone="slate" />
-          <SummaryTile title="Failed" value={Math.max(0, queueHealth.failed - counts.stopped)} icon={AlertTriangle} tone="rose" />
-          <SummaryTile title="Slow warnings" value={counts.longRunning} icon={TimerReset} tone="orange" />
+          <SummaryTile title="Đang chạy" value={queueHealth.active} icon={Activity} tone="blue" />
+          <SummaryTile title="Đang chờ" value={queueHealth.waiting} icon={Clock3} tone="amber" />
+          <SummaryTile title="Hoàn tất" value={queueHealth.completed} icon={CheckCircle2} tone="emerald" />
+          <SummaryTile title="Đã dừng" value={counts.stopped} icon={PauseCircle} tone="slate" />
+          <SummaryTile title="Thất bại" value={Math.max(0, queueHealth.failed - counts.stopped)} icon={AlertTriangle} tone="rose" />
+          <SummaryTile title="Cảnh báo chạy chậm" value={counts.longRunning} icon={TimerReset} tone="orange" />
         </section>
 
         <FullTranslatePanel
@@ -2553,12 +2553,12 @@ export default function AiTasksPage() {
 
         {counts.longRunning > 0 ? (
           <div className="rounded-lg border border-orange-500/30 bg-orange-500/10 px-4 py-3 text-sm text-orange-800">
-            {counts.longRunning} running task{counts.longRunning === 1 ? '' : 's'} over {warningMinutes} minutes. This is a warning only; active jobs are not killed automatically.
+            {counts.longRunning} tác vụ đang chạy quá {warningMinutes} phút. Đây chỉ là cảnh báo; tác vụ đang chạy không bị tự động dừng.
           </div>
         ) : null}
 
-        <AdminInfoCallout title="Queue action policy" tone="slate">
-          Stop and cancel controls are shown only for active, waiting, or delayed queue work. Completed, stopped, and failed history rows keep Details, debug copy, and Retry when the backend marks the job retryable.
+        <AdminInfoCallout title="Quy tắc thao tác hàng đợi" tone="slate">
+          Nút dừng và hủy chỉ hiện với tác vụ đang chạy, đang chờ hoặc bị hoãn. Dòng lịch sử hoàn tất, đã dừng và thất bại vẫn có Chi tiết, sao chép gỡ lỗi, và Thử lại khi backend đánh dấu tác vụ thử lại được.
         </AdminInfoCallout>
 
         <section className="rounded-xl border border-border bg-card shadow-sm">
@@ -2592,16 +2592,16 @@ export default function AiTasksPage() {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label className="relative block min-w-0 sm:w-80">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <span className="sr-only">Search jobs</span>
+                  <span className="sr-only">Tìm tác vụ</span>
                   <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search job, translation, suggestion..."
+                    placeholder="Tìm tác vụ, bản dịch, gợi ý…"
                     className="min-h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/20"
                   />
                 </label>
                 <label className="sr-only" htmlFor="ai-task-kind-filter">
-                  Queue kind
+                  Loại hàng đợi
                 </label>
                 <select
                   id="ai-task-kind-filter"
@@ -2623,13 +2623,13 @@ export default function AiTasksPage() {
             <table className="min-w-[1120px] w-full divide-y divide-border text-sm">
               <thead className="bg-muted/40 text-left text-xs uppercase tracking-[0.16em] text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Job</th>
-                  <th className="px-4 py-3">Kind</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Progress</th>
-                  <th className="px-4 py-3">Runtime</th>
-                  <th className="px-4 py-3">Timestamps</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">Tác vụ</th>
+                  <th className="px-4 py-3">Loại</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3">Tiến độ</th>
+                  <th className="px-4 py-3">Thời gian chạy</th>
+                  <th className="px-4 py-3">Mốc thời gian</th>
+                  <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -2637,13 +2637,13 @@ export default function AiTasksPage() {
                   <tr>
                     <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                       <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-blue-700" />
-                      Loading AI task history...
+                      Đang tải lịch sử tác vụ AI…
                     </td>
                   </tr>
                 ) : filteredJobs.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                      No jobs match this tab or filter.
+                      Không có tác vụ nào khớp với thẻ hoặc bộ lọc này.
                     </td>
                   </tr>
                 ) : (
@@ -2679,29 +2679,29 @@ export default function AiTasksPage() {
                               ) : null}
                               {job.suggestionId ? (
                                 <span className="rounded-full border border-purple-500/25 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-700">
-                                  Suggestion #{job.suggestionId}
+                                  Gợi ý #{job.suggestionId}
                                 </span>
                               ) : null}
                             </div>
                             {job.failedReason ? (
                               <div className={cn('mt-2 line-clamp-2 text-xs', isStoppedJob(job) ? 'text-muted-foreground' : 'text-rose-700')}>
-                                {isStoppedJob(job) ? 'Stop reason: ' : ''}
+                                {isStoppedJob(job) ? 'Lý do dừng: ' : ''}
                                 {job.failedReason}
                               </div>
                             ) : null}
                             {job.previousAttemptError ? (
                               <div className="mt-2 line-clamp-2 text-xs text-amber-800">
-                                Previous attempt warning: {job.previousAttemptError}
+                                Cảnh báo lần chạy trước: {job.previousAttemptError}
                               </div>
                             ) : null}
                             {job.cancelRequest ? (
                               <div className="mt-2 line-clamp-2 text-xs text-orange-700">
-                                Stop requested {formatDate(job.cancelRequest.requestedAt)}
+                                Đã yêu cầu dừng {formatDate(job.cancelRequest.requestedAt)}
                               </div>
                             ) : null}
                             {job.kind === 'dictionary_reference_index' && job.cancelRequested ? (
                               <div className="mt-1 line-clamp-2 text-xs text-amber-800">
-                                If the durable run is already stopped, Prompt Settings can resume/reindex while this stale active row clears.
+                                Nếu lượt chạy bền vững đã dừng, Cài đặt prompt có thể tiếp tục/lập lại chỉ mục trong lúc dòng đang chạy cũ này được dọn.
                               </div>
                             ) : null}
                           </td>
@@ -2752,13 +2752,13 @@ export default function AiTasksPage() {
                           <td className="px-4 py-3 text-muted-foreground">
                             <div className="font-semibold text-foreground/80">{formatDuration(runtimeMs)}</div>
                             {job.status === 'completed' && job.durationMs !== null && job.durationMs !== undefined ? (
-                              <div className="mt-1 text-xs text-muted-foreground">Completed duration</div>
+                              <div className="mt-1 text-xs text-muted-foreground">Thời lượng hoàn tất</div>
                             ) : null}
                           </td>
                           <td className="px-4 py-3 text-xs text-muted-foreground">
-                            <div>Created {formatDate(job.createdAt)}</div>
-                            <div>Started {formatDate(job.processedAt)}</div>
-                            <div>Finished {formatDate(job.finishedAt)}</div>
+                            <div>Tạo {formatDate(job.createdAt)}</div>
+                            <div>Bắt đầu {formatDate(job.processedAt)}</div>
+                            <div>Kết thúc {formatDate(job.finishedAt)}</div>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap justify-end gap-2">
@@ -2771,7 +2771,7 @@ export default function AiTasksPage() {
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {busyAction === `retry:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                                  Retry
+                                  Thử lại
                                 </button>
                               ) : null}
                               {canCancelJob ? (
@@ -2782,7 +2782,7 @@ export default function AiTasksPage() {
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {busyAction === `cancel:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
-                                  {job.kind === 'evaluation' ? 'Request Stop' : 'Cancel queued job'}
+                                  {job.kind === 'evaluation' ? 'Yêu cầu dừng' : 'Hủy tác vụ đang chờ'}
                                 </button>
                               ) : null}
                               {canShowSoftStop ? (
@@ -2790,17 +2790,17 @@ export default function AiTasksPage() {
                                   type="button"
                                   disabled={busyAction === `cancel:${job.id}`}
                                   onClick={() => void actOnJob(job, 'cancel')}
-                                  aria-label={`Request stop for ${job.id}`}
+                                  aria-label={`Yêu cầu dừng ${job.id}`}
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {busyAction === `cancel:${job.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
-                                  Request Stop
+                                  Yêu cầu dừng
                                 </button>
                               ) : null}
                               {canShowStopRequested ? (
                                 <span className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700">
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  Stop requested
+                                  Đã yêu cầu dừng
                                 </span>
                               ) : null}
                               {canShowDictionaryStop ? (
@@ -2808,12 +2808,12 @@ export default function AiTasksPage() {
                                   type="button"
                                   disabled={busyAction === `stop-run:${job.dictionaryReindexRunId}`}
                                   onClick={() => void stopDictionaryRun(job.dictionaryReindexRunId as string)}
-                                  aria-label={`Stop active dictionary reindex run ${job.dictionaryReindexRunId}`}
-                                  title="Stops the active durable dictionary reindex run, not a completed history row."
+                                  aria-label={`Dừng lượt lập lại chỉ mục từ điển đang chạy ${job.dictionaryReindexRunId}`}
+                                  title="Dừng lượt lập lại chỉ mục từ điển bền vững đang chạy, không phải dòng lịch sử đã hoàn tất."
                                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {busyAction === `stop-run:${job.dictionaryReindexRunId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
-                                  Stop current run
+                                  Dừng lượt chạy hiện tại
                                 </button>
                               ) : null}
                               <button
@@ -2822,7 +2822,7 @@ export default function AiTasksPage() {
                                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <Eye className="h-3.5 w-3.5" />
-                                {job.isStaleActive ? 'Open Debug Bundle' : 'Details'}
+                                {job.isStaleActive ? 'Mở gói gỡ lỗi' : 'Chi tiết'}
                               </button>
                             </div>
                           </td>
@@ -2901,7 +2901,7 @@ function JobDetailDrawer(props: {
     <div className="fixed inset-0 z-50 flex justify-end">
       <button
         type="button"
-        aria-label="Close AI task details"
+        aria-label="Đóng chi tiết tác vụ AI"
         className="absolute inset-0 cursor-default bg-black/55"
         onClick={props.onClose}
       />
@@ -2911,11 +2911,11 @@ function JobDetailDrawer(props: {
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-blue-700">
                 <Code2 className="h-4 w-4" />
-                AI Task Details
+                Chi tiết tác vụ AI
               </div>
               <h2 className="mt-2 truncate font-mono text-lg font-black text-foreground">{props.jobId}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Copyable debug bundle for LLM analysis, evaluation scoring, RAG context, and raw queue state.
+                Gói gỡ lỗi có thể sao chép để phân tích bằng LLM: điểm chấm, ngữ cảnh RAG và trạng thái hàng đợi thô.
               </p>
             </div>
             <button
@@ -2935,34 +2935,34 @@ function JobDetailDrawer(props: {
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <RefreshCcw className={cn('h-3.5 w-3.5', props.loading ? 'animate-spin' : '')} />
-              Refresh
+              Làm mới
             </button>
             <button
               type="button"
-              onClick={() => props.onCopy('Selected tab JSON', selectedTabPayload)}
+              onClick={() => props.onCopy('JSON của thẻ đang chọn', selectedTabPayload)}
               disabled={!props.detail}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700 transition hover:bg-blue-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Clipboard className="h-3.5 w-3.5" />
-              Copy tab JSON
+              Sao chép JSON của thẻ
             </button>
             <button
               type="button"
-              onClick={() => props.onCopy('LLM debug bundle', buildLlmDebugBundle(props.detail))}
+              onClick={() => props.onCopy('gói gỡ lỗi LLM', buildLlmDebugBundle(props.detail))}
               disabled={!props.detail}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Clipboard className="h-3.5 w-3.5" />
-              Copy LLM bundle
+              Sao chép gói LLM
             </button>
             <button
               type="button"
-              onClick={() => props.onCopy('Source and options', sourceOptionsBundle)}
+              onClick={() => props.onCopy('bản tiếng Anh và phương án', sourceOptionsBundle)}
               disabled={!props.detail}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs font-bold text-purple-700 transition hover:bg-purple-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Clipboard className="h-3.5 w-3.5" />
-              Copy source/options
+              Sao chép bản tiếng Anh/phương án
             </button>
             {dictionaryRunId ? (
               <>
@@ -2971,31 +2971,31 @@ function JobDetailDrawer(props: {
                     type="button"
                     onClick={() => props.onStopDictionaryRun(dictionaryRunId)}
                     disabled={props.busyAction === `stop-run:${dictionaryRunId}`}
-                    aria-label={`Stop active dictionary reindex run ${dictionaryRunId}`}
-                    title="Stops the active durable dictionary reindex run, not a completed history row."
+                    aria-label={`Dừng lượt lập lại chỉ mục từ điển đang chạy ${dictionaryRunId}`}
+                    title="Dừng lượt lập lại chỉ mục từ điển bền vững đang chạy, không phải dòng lịch sử đã hoàn tất."
                     className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-700 transition hover:bg-orange-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {props.busyAction === `stop-run:${dictionaryRunId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
-                    Stop current run
+                    Dừng lượt chạy hiện tại
                   </button>
                 ) : null}
                 <button
                   type="button"
-                  onClick={() => props.onCopy('Dictionary failure summary', failureSummary)}
+                  onClick={() => props.onCopy('tóm tắt lỗi từ điển', failureSummary)}
                   disabled={!failureSummary}
                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Clipboard className="h-3.5 w-3.5" />
-                  Copy failures
+                  Sao chép lỗi
                 </button>
                 <button
                   type="button"
-                  onClick={() => props.onCopy('Dictionary failure source IDs', failureSourceIds.join('\n'))}
+                  onClick={() => props.onCopy('ID nguồn bị lỗi của từ điển', failureSourceIds.join('\n'))}
                   disabled={failureSourceIds.length === 0}
                   className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/15 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Clipboard className="h-3.5 w-3.5" />
-                  Copy failure IDs
+                  Sao chép ID lỗi
                 </button>
               </>
             ) : null}
@@ -3031,7 +3031,7 @@ function JobDetailDrawer(props: {
           {props.loading && !props.detail ? (
             <div className="flex min-h-60 flex-col items-center justify-center text-muted-foreground">
               <Loader2 className="mb-3 h-6 w-6 animate-spin text-blue-700" />
-              Loading detailed AI task data...
+              Đang tải dữ liệu chi tiết tác vụ AI…
             </div>
           ) : props.error ? (
             <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700">
@@ -3039,22 +3039,22 @@ function JobDetailDrawer(props: {
             </div>
           ) : !props.detail ? (
             <div className="rounded-lg border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-              No job detail loaded.
+              Chưa tải chi tiết tác vụ.
             </div>
           ) : props.activeTab === 'summary' ? (
             <div className="grid gap-3 lg:grid-cols-2">
-              <DetailField label="Status" value={getJobStatusLabel(props.detail.job)} />
-              <DetailField label="Kind" value={getKindLabel(props.detail.job.kind)} />
-              <DetailField label="Runtime" value={formatDuration(props.detail.job.status === 'waiting' || props.detail.job.status === 'delayed' ? 0 : (props.detail.job.durationMs ?? props.detail.job.ageMs ?? 0))} />
-              <DetailField label="Attempts" value={String(props.detail.job.attemptsMade)} />
-              {dictionaryRunId ? <DetailField label="Dictionary run" value={dictionaryRunId} /> : null}
-              <DetailField label="Created" value={formatDate(props.detail.job.createdAt)} />
-              <DetailField label="Finished" value={formatDate(props.detail.job.finishedAt)} />
+              <DetailField label="Trạng thái" value={getJobStatusLabel(props.detail.job)} />
+              <DetailField label="Loại" value={getKindLabel(props.detail.job.kind)} />
+              <DetailField label="Thời gian chạy" value={formatDuration(props.detail.job.status === 'waiting' || props.detail.job.status === 'delayed' ? 0 : (props.detail.job.durationMs ?? props.detail.job.ageMs ?? 0))} />
+              <DetailField label="Số lần thử" value={String(props.detail.job.attemptsMade)} />
+              {dictionaryRunId ? <DetailField label="Lượt chạy từ điển" value={dictionaryRunId} /> : null}
+              <DetailField label="Tạo lúc" value={formatDate(props.detail.job.createdAt)} />
+              <DetailField label="Kết thúc lúc" value={formatDate(props.detail.job.finishedAt)} />
               <DetailField
-                label="Translation"
+                label="Bản dịch"
                 value={
                   props.detail.batchTranslations.length > 0
-                    ? `${props.detail.batchTranslations.length} batch rows`
+                    ? `${props.detail.batchTranslations.length} dòng trong lô`
                     : props.detail.translation
                       ? `#${props.detail.translation.id} ${props.detail.translation.instanceId}`
                       : '-'
@@ -3062,44 +3062,44 @@ function JobDetailDrawer(props: {
               />
               {approvalSummary ? (
                 <DetailField
-                  label={detailEvaluateOnly ? 'Evaluation result' : 'Approval result'}
+                  label={detailEvaluateOnly ? 'Kết quả chấm điểm' : 'Kết quả duyệt'}
                   value={formatApprovalSummary(approvalSummary, detailEvaluateOnly) ?? '-'}
                 />
               ) : null}
               {isStoppedJob(props.detail.job) ? (
                 <DetailField
-                  label="Stopped progress"
+                  label="Tiến độ khi dừng"
                   value={formatStoppedJobProgress(props.detail.job)}
                 />
               ) : null}
               <DetailField
-                label="Dictionary vector index"
+                label="Chỉ mục vector từ điển"
                 value={
                   dictionaryIndex
                     ? dictionaryEffectiveProgress
-                      ? `${dictionaryEffectiveProgress.effectiveProcessedPercent.toFixed(2)}% effective (${dictionaryEffectiveProgress.pendingSources.toLocaleString()} pending, ${dictionaryIndex.missingSources.toLocaleString()} raw missing) ${dictionaryIndex.embeddingModel}`
-                      : `${dictionaryIndex.coveragePercent.toFixed(2)}% raw coverage (${dictionaryIndex.indexedSources}/${dictionaryIndex.dictionaryRows}) ${dictionaryIndex.embeddingModel}`
+                      ? `${dictionaryEffectiveProgress.effectiveProcessedPercent.toFixed(2)}% thực tế (${dictionaryEffectiveProgress.pendingSources.toLocaleString()} đang chờ, ${dictionaryIndex.missingSources.toLocaleString()} còn thiếu thô) ${dictionaryIndex.embeddingModel}`
+                      : `${dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ thô (${dictionaryIndex.indexedSources}/${dictionaryIndex.dictionaryRows}) ${dictionaryIndex.embeddingModel}`
                     : '-'
                 }
               />
               {props.detail.job.previousAttemptError ? (
                 <div className="lg:col-span-2">
-                  <JobDetailPanel title="Previous Attempt Warning" value={props.detail.job.previousAttemptError} />
+                  <JobDetailPanel title="Cảnh báo lần chạy trước" value={props.detail.job.previousAttemptError} />
                 </div>
               ) : null}
               {props.detail.job.staleReason ? (
                 <div className="lg:col-span-2">
-                  <JobDetailPanel title="Stale Active Warning" value={props.detail.job.staleReason} />
+                  <JobDetailPanel title="Cảnh báo tác vụ treo" value={props.detail.job.staleReason} />
                 </div>
               ) : null}
               {ragSourceHealth ? (
                 <div className="lg:col-span-2">
-                  <JobDetailPanel title="RAG Source Health" value={ragSourceHealth} />
+                  <JobDetailPanel title="Tình trạng nguồn RAG" value={ragSourceHealth} />
                 </div>
               ) : null}
               {evaluationTiming ? (
                 <div className="lg:col-span-2">
-                  <JobDetailPanel title="Evaluation Timing" value={evaluationTiming} />
+                  <JobDetailPanel title="Thời gian chấm điểm" value={evaluationTiming} />
                 </div>
               ) : null}
               {evaluationRowTimingReports.length > 0 ? (
@@ -3113,7 +3113,7 @@ function JobDetailDrawer(props: {
                 </div>
               ) : (
                 <div className="lg:col-span-2">
-                  <JobDetailPanel title="English Source" value={props.detail.translation?.englishText ?? 'No translation source was found for this job.'} />
+                  <JobDetailPanel title="Bản tiếng Anh" value={props.detail.translation?.englishText ?? 'Không tìm thấy bản tiếng Anh cho tác vụ này.'} />
                 </div>
               )}
               {approvalResults.length > 0 ? (
@@ -3131,31 +3131,31 @@ function JobDetailDrawer(props: {
           ) : props.activeTab === 'rag' ? (
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="lg:col-span-2">
-                <JobDetailPanel title="RAG Source Health" value={ragSourceHealth ?? 'No RAG source health recorded.'} />
+                <JobDetailPanel title="Tình trạng nguồn RAG" value={ragSourceHealth ?? 'Chưa ghi nhận tình trạng nguồn RAG.'} />
               </div>
               <div className="lg:col-span-2">
-                <JobDetailPanel title="Evaluation Timing" value={evaluationTiming ?? 'No evaluation timing recorded.'} />
+                <JobDetailPanel title="Thời gian chấm điểm" value={evaluationTiming ?? 'Chưa ghi nhận thời gian chấm điểm.'} />
               </div>
               <div className="lg:col-span-2">
                 <EvaluationSourceTimingPanel detail={props.detail} reports={evaluationRowTimingReports} />
               </div>
-              <JobDetailPanel title="Dictionary Index" value={dictionaryIndex ?? 'Dictionary index status unavailable.'} />
-              <JobDetailPanel title="Source Meta" value={contextPack?.sourceMeta ?? 'None'} />
-              <JobDetailPanel title="Format Rules" value={contextPack?.formatRules ?? 'None'} />
-              <JobDetailPanel title="Locked Glossary" value={contextPack?.glossaryText ?? 'None'} />
-              <JobDetailPanel title="Approved Memory" value={contextPack?.approvedMemory ?? 'None'} />
-              <JobDetailPanel title="Dictionary Context" value={contextPack?.dictionaryContext ?? 'None'} />
-              <JobDetailPanel title="Candidate Memory" value={contextPack?.candidateMemory ?? 'None'} />
-              <JobDetailPanel title="Pronoun Context" value={contextPack?.pronounContext ?? 'None'} />
+              <JobDetailPanel title="Chỉ mục từ điển" value={dictionaryIndex ?? 'Không có trạng thái chỉ mục từ điển.'} />
+              <JobDetailPanel title="Thông tin nguồn" value={contextPack?.sourceMeta ?? 'Không có'} />
+              <JobDetailPanel title="Quy tắc định dạng" value={contextPack?.formatRules ?? 'Không có'} />
+              <JobDetailPanel title="Thuật ngữ khóa" value={contextPack?.glossaryText ?? 'Không có'} />
+              <JobDetailPanel title="Bộ nhớ đã duyệt" value={contextPack?.approvedMemory ?? 'Không có'} />
+              <JobDetailPanel title="Ngữ cảnh từ điển" value={contextPack?.dictionaryContext ?? 'Không có'} />
+              <JobDetailPanel title="Bộ nhớ ứng viên" value={contextPack?.candidateMemory ?? 'Không có'} />
+              <JobDetailPanel title="Ngữ cảnh đại từ" value={contextPack?.pronounContext ?? 'Không có'} />
             </div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-2">
-              <JobDetailPanel title="Job" value={props.detail.job} />
-              <JobDetailPanel title="Payload" value={props.detail.job.data} />
-              <JobDetailPanel title="Progress" value={props.detail.job.progress} />
-              <JobDetailPanel title="Return Value" value={props.detail.job.returnValue} />
+              <JobDetailPanel title="Tác vụ" value={props.detail.job} />
+              <JobDetailPanel title="Dữ liệu đầu vào" value={props.detail.job.data} />
+              <JobDetailPanel title="Tiến độ" value={props.detail.job.progress} />
+              <JobDetailPanel title="Giá trị trả về" value={props.detail.job.returnValue} />
               <div className="lg:col-span-2">
-                <JobDetailPanel title="Full Detail JSON" value={props.detail} />
+                <JobDetailPanel title="JSON chi tiết đầy đủ" value={props.detail} />
               </div>
             </div>
           )}
@@ -3172,9 +3172,9 @@ function BatchTranslationsDetail(props: {
     <div className="rounded-lg border border-border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Batch rows</div>
+          <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Các dòng trong lô</div>
           <div className="mt-1 text-sm font-semibold text-foreground">
-            {props.items.length.toLocaleString()} translation{props.items.length === 1 ? '' : 's'} in this job
+            {props.items.length.toLocaleString()} bản dịch trong tác vụ này
           </div>
         </div>
       </div>
@@ -3185,10 +3185,10 @@ function BatchTranslationsDetail(props: {
               <div className="min-w-0">
                 <div className="font-mono text-xs font-black text-muted-foreground">#{item.translationId}</div>
                 <div className="mt-1 text-sm font-bold text-foreground">
-                  {item.translation?.instanceId ?? 'Unknown instance'}
+                  {item.translation?.instanceId ?? 'Không rõ instance'}
                 </div>
                 <div className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                  {item.translation?.englishText ?? 'No source text found for this batch item.'}
+                  {item.translation?.englishText ?? 'Không tìm thấy bản tiếng Anh cho mục này trong lô.'}
                 </div>
               </div>
               <Link
@@ -3196,7 +3196,7 @@ function BatchTranslationsDetail(props: {
                 className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Open
+                Mở
               </Link>
             </div>
             {item.generatedText ? (
@@ -3232,7 +3232,7 @@ function ApprovalResultsDetail(props: {
   return (
     <div className="rounded-lg border border-border bg-card p-3">
       <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">
-        {props.approveRequested ? 'Evaluation approvals' : 'Evaluate-only results'}
+        {props.approveRequested ? 'Kết quả duyệt sau chấm điểm' : 'Kết quả chỉ chấm điểm'}
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {props.items.map((item) => {
@@ -3241,8 +3241,8 @@ function ApprovalResultsDetail(props: {
             buildWorkspaceFocusHref({ translationId: item.translationId });
           const displayStatus =
             !props.approveRequested && item.approvalStatus === 'skipped'
-              ? 'scored'
-              : item.approvalStatus;
+              ? 'Đã chấm điểm'
+              : { approved: 'Đã duyệt', blocked: 'Bị chặn', skipped: 'Bỏ qua' }[item.approvalStatus];
           return (
             <Link
               key={`${item.translationId}:${item.approvalStatus}`}
@@ -3276,13 +3276,13 @@ function ApprovalResultsDetail(props: {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900"
               >
                 <span>
-                  #{item.translationId}: {item.blockedReason ?? (item.approvalStatus === 'blocked' ? 'Blocked by evaluation guard.' : props.approveRequested ? 'Skipped by evaluation worker.' : 'Scored only; approval was not requested for this run.')}
+                  #{item.translationId}: {item.blockedReason ?? (item.approvalStatus === 'blocked' ? 'Bị chặn bởi bộ kiểm tra chấm điểm.' : props.approveRequested ? 'Worker chấm điểm đã bỏ qua.' : 'Chỉ chấm điểm; lượt chạy này không yêu cầu duyệt.')}
                 </span>
                 <Link
                   href={workspaceHref}
                   className="inline-flex min-h-9 items-center gap-1 rounded-md border border-amber-700/20 bg-background/70 px-2 py-1 font-black text-amber-900 transition hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Open
+                  Mở
                   <ExternalLink className="h-3 w-3" />
                 </Link>
               </div>
@@ -3302,7 +3302,7 @@ function ScoresDetail(props: {
     return (
       <div className="grid gap-3">
         <div className="rounded-lg border border-border bg-card px-4 py-4 text-sm text-muted-foreground">
-          No stored AI scores were found for this job. The options below can still be copied as source context.
+          Tác vụ này chưa có điểm AI nào được lưu. Vẫn có thể sao chép các phương án bên dưới làm ngữ cảnh nguồn.
         </div>
         {props.options.map((option) => (
           <JobDetailPanel
@@ -3321,14 +3321,14 @@ function ScoresDetail(props: {
   return (
     <div className="space-y-3">
       <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs font-bold text-muted-foreground">
-        Scored {scoredCount}, Not scored {notScoredCount}
+        Đã chấm điểm {scoredCount}, chưa chấm điểm {notScoredCount}
       </div>
       {props.scores.map((score) => (
         <div key={`${score.optionKey ?? score.text}:${score.rank}`} className="rounded-lg border border-border bg-card p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-black text-muted-foreground">
-                Rank #{score.rank}
+                Hạng #{score.rank}
               </span>
               <span className={cn(
                 'rounded-full border px-2 py-0.5 text-xs font-black',
@@ -3340,7 +3340,7 @@ function ScoresDetail(props: {
               </span>
               {score.isRecommended ? (
                 <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-black text-amber-800">
-                  Recommended
+                  Đề xuất
                 </span>
               ) : null}
               {score.optionKey ? (
@@ -3349,7 +3349,7 @@ function ScoresDetail(props: {
                 </span>
               ) : null}
             </div>
-            <div className="text-xs font-semibold text-muted-foreground">{score.sourceLabel ?? score.source ?? 'Unknown source'}</div>
+            <div className="text-xs font-semibold text-muted-foreground">{score.sourceLabel ?? score.source ?? 'Không rõ nguồn'}</div>
           </div>
 
           <div className="mt-3 whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-sm font-semibold text-foreground">
@@ -3358,7 +3358,7 @@ function ScoresDetail(props: {
           {isOpsScoreNotScored(score) ? (
             <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
               <span className="font-black">{formatNotScoredCategory(score.notScoredReasonCategory)}:</span>{' '}
-              {score.notScoredReason ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'The evaluator did not return a usable score.'}
+              {score.notScoredReason ?? score.qualityFallbackReason ?? score.llmFallbackReason ?? 'Bộ chấm điểm không trả về điểm dùng được.'}
             </div>
           ) : null}
 
@@ -3367,7 +3367,7 @@ function ScoresDetail(props: {
               (score.riskFlags ?? []).map((flag) => <RiskBadge key={flag} label={flag} />)
             ) : (
               <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-bold text-emerald-700">
-                no risk flags
+                không có cờ rủi ro
               </span>
             )}
             {score.languageStatus ? <RiskBadge label={`language:${score.languageStatus}`} /> : null}
@@ -3376,7 +3376,7 @@ function ScoresDetail(props: {
 
           {(score.groundingWarnings ?? []).length > 0 ? (
             <div className="mt-3 rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-800">
-              Grounding warning: {(score.groundingWarnings ?? []).join(', ')}
+              Cảnh báo đối chiếu nguồn: {(score.groundingWarnings ?? []).join(', ')}
             </div>
           ) : null}
 
@@ -3388,7 +3388,7 @@ function ScoresDetail(props: {
 
           <div className="mt-3">
             <JobDetailPanel
-              title="Evaluation Timing"
+              title="Thời gian chấm điểm"
               value={{
                 contextBuild: formatDuration(score.contextBuildMs),
                 ollamaQueueWait: formatDuration(score.ollamaQueueWaitMs),
@@ -3414,8 +3414,8 @@ function ScoresDetail(props: {
           </div>
 
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
-            <JobDetailPanel title="Reasoning" value={score.reasoning} />
-            <JobDetailPanel title="Rubric" value={score.rubric ?? 'No rubric recorded.'} />
+            <JobDetailPanel title="Lập luận" value={score.reasoning} />
+            <JobDetailPanel title="Tiêu chí chấm" value={score.rubric ?? 'Chưa ghi nhận tiêu chí chấm.'} />
           </div>
         </div>
       ))}
@@ -3479,18 +3479,18 @@ function FullTranslatePanel(props: {
   const stopRequested = Boolean(stopRequest);
   const canStart = !props.busy && !isRunning && !healthBlocker;
   const canSafeStop = isRunning && !stopRequested && !props.stopBusy;
-  const startLabel = isRunning ? 'Running' : state?.canResume ? 'Resume Full Translate' : 'Full Translate';
+  const startLabel = isRunning ? 'Đang chạy' : state?.canResume ? 'Tiếp tục Dịch toàn bộ' : 'Dịch toàn bộ';
   const runStatus = isRunning
     ? stopRequested
-      ? 'Stopping after current window'
+      ? 'Sẽ dừng sau cửa sổ hiện tại'
       : getStatusLabel(liveJob?.status ?? 'active')
     : state?.stopReason
-      ? 'Stopped'
+      ? 'Đã dừng'
       : state?.done
-        ? 'Done'
+        ? 'Hoàn tất'
         : state?.canResume
-          ? 'Ready to resume'
-          : 'Ready';
+          ? 'Sẵn sàng tiếp tục'
+          : 'Sẵn sàng';
   const approvedCount = report?.approvedCount ?? state?.approvedCount ?? 0;
   const skippedCount = report?.skippedApprovalCount ?? state?.skippedApprovalCount ?? 0;
   const failedCount = report?.failedJobCount ?? state?.failedJobCount ?? 0;
@@ -3502,14 +3502,14 @@ function FullTranslatePanel(props: {
         <div>
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-blue-700">
             <Bot className="h-4 w-4" />
-            Full Translate
+            Dịch toàn bộ
           </div>
           <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            Guarded full-game automation: translate, evaluate, deep review, then approve only eligible best candidates.
+            Tự động hóa toàn bộ game có kiểm soát: dịch, chấm điểm, soát sâu, rồi chỉ duyệt phương án tốt nhất đủ điều kiện.
           </p>
           <p className="mt-1 text-xs font-semibold text-muted-foreground">
-            {runId ? `Run ${runId}` : 'No UI run has been created yet'}
-            {runtimeMs ? ` | runtime ${formatDuration(runtimeMs)}` : ''}
+            {runId ? `Lượt chạy ${runId}` : 'Chưa có lượt chạy nào được tạo từ giao diện'}
+            {runtimeMs ? ` | thời gian chạy ${formatDuration(runtimeMs)}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -3543,7 +3543,7 @@ function FullTranslatePanel(props: {
               )}
             >
               {props.stopBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PauseCircle className="h-4 w-4" />}
-              {stopRequested ? 'Stop requested' : 'Safe Stop'}
+              {stopRequested ? 'Đã yêu cầu dừng' : 'Dừng an toàn'}
             </button>
           ) : null}
           <button
@@ -3553,7 +3553,7 @@ function FullTranslatePanel(props: {
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCcw className={cn('h-4 w-4', props.loading ? 'animate-spin' : '')} />
-            Refresh run
+            Làm mới lượt chạy
           </button>
           {jobToOpen ? (
             <button
@@ -3562,7 +3562,7 @@ function FullTranslatePanel(props: {
               className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-blue-500/25 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Eye className="h-4 w-4" />
-              Open job
+              Mở tác vụ
             </button>
           ) : null}
         </div>
@@ -3576,66 +3576,66 @@ function FullTranslatePanel(props: {
 
       {healthBlocker ? (
         <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-800">
-          Full Translate is blocked until provider health recovers. {healthBlocker}
+          Dịch toàn bộ bị chặn cho đến khi nhà cung cấp hoạt động lại bình thường. {healthBlocker}
         </div>
       ) : null}
 
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <div className={cn('rounded-lg border px-3 py-3', isRunning ? 'border-blue-500/25 bg-blue-500/10 text-blue-800' : 'border-border bg-muted/30 text-foreground')}>
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Run status</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Trạng thái lượt chạy</div>
           <div className="mt-1 truncate text-sm font-black">{runStatus}</div>
           <div className="mt-1 text-xs font-semibold opacity-85">
-            {stage ? stage.replace(/_/g, ' ') : state?.done ? 'completed state' : 'idle'}
+            {stage ? stage.replace(/_/g, ' ') : state?.done ? 'đã hoàn tất' : 'rảnh'}
           </div>
           {message ? <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{message}</div> : null}
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Progress</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Tiến độ</div>
           <div className="mt-1 text-sm font-black text-foreground">{formatFullTranslateProgress(state, report)}</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            Next index {state?.nextIndex ?? 0} | window {state?.windowSize ?? defaults?.windowSize ?? '-'}
+            Vị trí tiếp theo {state?.nextIndex ?? 0} | cửa sổ {state?.windowSize ?? defaults?.windowSize ?? '-'}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Guarded approvals</div>
-          <div className="mt-1 text-sm font-black text-foreground">{approvedCount.toLocaleString()} approved</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Duyệt có kiểm soát</div>
+          <div className="mt-1 text-sm font-black text-foreground">Đã duyệt {approvedCount.toLocaleString()}</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {skippedCount.toLocaleString()} skipped by guard/trust
+            {skippedCount.toLocaleString()} bị bỏ qua do bộ kiểm tra/độ tin cậy
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Review queue</div>
-          <div className="mt-1 text-sm font-black text-foreground">{manualReviewCount.toLocaleString()} manual review</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Hàng đợi soát</div>
+          <div className="mt-1 text-sm font-black text-foreground">{manualReviewCount.toLocaleString()} cần soát thủ công</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {failedCount.toLocaleString()} failed job records
+            {failedCount.toLocaleString()} bản ghi tác vụ thất bại
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Run defaults</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Mặc định của lượt chạy</div>
           <div className="mt-1 text-sm font-black text-foreground">
-            {defaults ? `${defaults.evaluationMode}, ${defaults.maxLlmOptions} LLM option${defaults.maxLlmOptions === 1 ? '' : 's'}` : '-'}
+            {defaults ? `${defaults.evaluationMode}, ${defaults.maxLlmOptions} phương án LLM` : '-'}
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {defaults ? `translate ${defaults.translateChunkSize}, evaluate ${defaults.evaluateChunkSize}, row ${formatDuration(defaults.rowTimeoutMs)}` : 'Loading'}
+            {defaults ? `dịch ${defaults.translateChunkSize}, chấm điểm ${defaults.evaluateChunkSize}, mỗi dòng ${formatDuration(defaults.rowTimeoutMs)}` : 'Đang tải'}
           </div>
         </div>
       </div>
 
       {(state?.stopReason || report?.stopReason) ? (
         <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
-          Stop reason: {state?.stopReason ?? report?.stopReason}
+          Lý do dừng: {state?.stopReason ?? report?.stopReason}
         </div>
       ) : null}
 
       {stopRequest ? (
         <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-900">
-          Safe stop requested {formatDate(stopRequest.requestedAt)}. The current window/checkpoint will finish before the run pauses.
+          Đã yêu cầu dừng an toàn lúc {formatDate(stopRequest.requestedAt)}. Cửa sổ/điểm lưu hiện tại sẽ chạy xong trước khi lượt chạy tạm dừng.
         </div>
       ) : null}
 
       {report ? (
         <div className="mt-3 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs font-semibold text-muted-foreground">
-          Latest report {report.generatedAt ? `generated ${formatDate(report.generatedAt)}` : 'loaded'} | {formatFullTranslateActionCounts(report)}
+          Báo cáo mới nhất {report.generatedAt ? `tạo lúc ${formatDate(report.generatedAt)}` : 'đã tải'} | {formatFullTranslateActionCounts(report)}
         </div>
       ) : null}
     </section>
@@ -3678,7 +3678,7 @@ function RagOllamaHealthPanel(props: {
   const canUseNineRouter = chat?.nineRouter?.configured === true;
   const activeChatModel = chat?.chatModel;
   const providerOrderText = formatProviderOrder(chat?.providerOrder);
-  const rerankModel = props.health?.ragQuality?.rerank.modelName ?? 'Not reported';
+  const rerankModel = props.health?.ragQuality?.rerank.modelName ?? 'Chưa báo cáo';
   const rerankFallbacks = retrievalTraceDiagnostics?.rerankFallbacks ?? 0;
   const ragProviderStatus: RagHealthStatus = embed?.ok
     ? rerankFallbacks > 0
@@ -3688,10 +3688,10 @@ function RagOllamaHealthPanel(props: {
       ? 'degraded'
       : 'unknown';
   const healthSummary = topEvaluationTimeout
-    ? `${formatSourceName(topEvaluationTimeout[0])}: ${topEvaluationTimeout[1]} timeout${topEvaluationTimeout[1] === 1 ? '' : 's'}`
+    ? `${formatSourceName(topEvaluationTimeout[0])}: ${topEvaluationTimeout[1]} lần quá thời gian`
     : topTraceTimeout
-      ? `${formatSourceName(topTraceTimeout[0])}: ${topTraceTimeout[1]} trace timeout${topTraceTimeout[1] === 1 ? '' : 's'}`
-      : 'No recent source timeouts recorded';
+      ? `${formatSourceName(topTraceTimeout[0])}: ${topTraceTimeout[1]} lần trace quá thời gian`
+      : 'Gần đây không có nguồn nào quá thời gian';
 
   return (
     <section className="rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
@@ -3699,14 +3699,14 @@ function RagOllamaHealthPanel(props: {
         <div>
           <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-blue-700">
             <Activity className="h-4 w-4" />
-            AI Provider Health
+            Tình trạng nhà cung cấp AI
           </div>
           <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            Chat provider and local RAG dependency health from `/api/ai/rag-health`; informational only, no auto-approve policy changes.
+            Tình trạng nhà cung cấp chat và các thành phần RAG cục bộ lấy từ `/api/ai/rag-health`; chỉ để tham khảo, không thay đổi quy tắc tự động duyệt.
           </p>
           {props.health?.checkedAt ? (
             <p className="mt-1 text-xs font-semibold text-muted-foreground">
-              Checked {formatDate(props.health.checkedAt)}
+              Kiểm tra lúc {formatDate(props.health.checkedAt)}
             </p>
           ) : null}
         </div>
@@ -3718,7 +3718,7 @@ function RagOllamaHealthPanel(props: {
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/15 disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Bot className={cn('h-4 w-4', props.warmupLoading ? 'animate-pulse' : '')} />
-            Warm up models
+            Làm nóng mô hình
           </button>
           <button
             type="button"
@@ -3727,7 +3727,7 @@ function RagOllamaHealthPanel(props: {
             className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground transition hover:bg-accent disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCcw className={cn('h-4 w-4', props.loading ? 'animate-spin' : '')} />
-            Refresh health
+            Làm mới tình trạng
           </button>
         </div>
       </div>
@@ -3740,13 +3740,13 @@ function RagOllamaHealthPanel(props: {
 
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
         <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(chat?.status, chat?.ok))}>
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Chat provider</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Nhà cung cấp chat</div>
           <div className="mt-1 truncate text-sm font-black">{formatProviderName(activeChatProvider)}</div>
           <div className="mt-1 text-xs font-semibold">
-            {chat ? `${activeChatModel ?? 'Unknown model'} | ${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Not loaded'}
+            {chat ? `${activeChatModel ?? 'Không rõ mô hình'} | ${chat.status.replace(/_/g, ' ')} | ${formatLatency(chat.latencyMs)}` : 'Chưa tải'}
           </div>
           <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
-            Order: {providerOrderText}
+            Thứ tự: {providerOrderText}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {(['9router', 'ollama'] as const).map((provider) => {
@@ -3765,7 +3765,7 @@ function RagOllamaHealthPanel(props: {
                       ? 'border-current bg-white/40 text-current'
                       : 'border-current/25 bg-white/20 hover:bg-white/35'
                   )}
-                  title={provider === '9router' ? 'Use 9Router for chat/evaluate/translate with Ollama fallback' : 'Use local Ollama only for chat/evaluate/translate'}
+                  title={provider === '9router' ? 'Dùng 9Router để chat/chấm điểm/dịch, dự phòng bằng Ollama' : 'Chỉ dùng Ollama cục bộ để chat/chấm điểm/dịch'}
                 >
                   {switching ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
                   {formatProviderName(provider)}
@@ -3776,29 +3776,29 @@ function RagOllamaHealthPanel(props: {
           {chat?.nineRouter ? (
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
               9Router: {chat.nineRouter.configured
-                ? `${chat.nineRouter.modelName} | ${chat.nineRouter.status.replace(/_/g, ' ')} | ${formatLatency(chat.nineRouter.latencyMs)} | slots ${chat.nineRouter.slots?.active ?? 0}/${chat.nineRouter.slots?.maxConcurrent ?? 1}, waiting ${chat.nineRouter.slots?.waiting ?? 0} | rpm ${chat.nineRouter.slots?.requestsPerMinute ?? 30}/${chat.nineRouter.slots?.windowSeconds ?? 60}s`
-                : 'not configured'}
+                ? `${chat.nineRouter.modelName} | ${chat.nineRouter.status.replace(/_/g, ' ')} | ${formatLatency(chat.nineRouter.latencyMs)} | lượt ${chat.nineRouter.slots?.active ?? 0}/${chat.nineRouter.slots?.maxConcurrent ?? 1}, đang chờ ${chat.nineRouter.slots?.waiting ?? 0} | rpm ${chat.nineRouter.slots?.requestsPerMinute ?? 30}/${chat.nineRouter.slots?.windowSeconds ?? 60}s`
+                : 'chưa cấu hình'}
             </div>
           ) : null}
           {chat?.openModel && chat.providerOrder?.includes('openmodel') ? (
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
               OpenModel: {chat.openModel.configured
-                ? `${chat.openModel.modelName} | ${chat.openModel.status.replace(/_/g, ' ')} | ${formatLatency(chat.openModel.latencyMs)} | slots ${chat.openModel.slots?.active ?? 0}/${chat.openModel.slots?.maxConcurrent ?? 1}, waiting ${chat.openModel.slots?.waiting ?? 0} | rpm ${chat.openModel.slots?.requestsPerMinute ?? 9}/${chat.openModel.slots?.windowSeconds ?? 60}s`
-                : 'not configured'}
+                ? `${chat.openModel.modelName} | ${chat.openModel.status.replace(/_/g, ' ')} | ${formatLatency(chat.openModel.latencyMs)} | lượt ${chat.openModel.slots?.active ?? 0}/${chat.openModel.slots?.maxConcurrent ?? 1}, đang chờ ${chat.openModel.slots?.waiting ?? 0} | rpm ${chat.openModel.slots?.requestsPerMinute ?? 9}/${chat.openModel.slots?.windowSeconds ?? 60}s`
+                : 'chưa cấu hình'}
             </div>
           ) : null}
           {chat?.loadedModelStatus ? (
             <div className="mt-1 text-[11px] font-semibold opacity-85">
-              Loaded model: {chat.loadedModelStatus.replace(/_/g, ' ')} | local slots {chat.localChatSlots?.active ?? 0}/{chat.localChatSlots?.maxConcurrent ?? 1}, waiting {chat.localChatSlots?.waiting ?? 0}
+              Mô hình đã nạp: {chat.loadedModelStatus.replace(/_/g, ' ')} | lượt cục bộ {chat.localChatSlots?.active ?? 0}/{chat.localChatSlots?.maxConcurrent ?? 1}, đang chờ {chat.localChatSlots?.waiting ?? 0}
             </div>
           ) : null}
           {chat?.usesDedicatedEvaluationModel ? (
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
-              Dedicated evaluator model; general chat uses {chat.generalChatModel}.
+              Mô hình chấm điểm riêng; chat chung dùng {chat.generalChatModel}.
             </div>
           ) : (
             <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
-              Same as general chat model.
+              Giống mô hình chat chung.
             </div>
           )}
           {chat?.skippedReason || chat?.error ? (
@@ -3806,103 +3806,103 @@ function RagOllamaHealthPanel(props: {
           ) : null}
         </div>
         <div className={cn('rounded-lg border px-3 py-3', getHealthStatusTone(ragProviderStatus))}>
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">RAG provider</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Nhà cung cấp RAG</div>
           <div className="mt-1 truncate text-sm font-black">Ollama</div>
           <div className="mt-1 text-xs font-semibold">
-            Embed: {embed?.embeddingModel ?? 'Checking...'}
+            Embed: {embed?.embeddingModel ?? 'Đang kiểm tra…'}
           </div>
           <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">
             Rerank: {rerankModel}
           </div>
           <div className="mt-1 text-[11px] font-semibold opacity-85">
-            Embedding smoke: {embed ? (embed.embeddingSmokeTest ? 'pass' : 'failed') : 'not loaded'} | rerank fallback {rerankFallbacks.toLocaleString()}
+            Kiểm tra nhanh embedding: {embed ? (embed.embeddingSmokeTest ? 'đạt' : 'thất bại') : 'chưa tải'} | rerank dự phòng {rerankFallbacks.toLocaleString()}
           </div>
           <div className="mt-1 text-[11px] font-semibold opacity-85">
-            RAG slots {embed?.ragSlots?.active ?? 0}/{embed?.ragSlots?.maxConcurrent ?? 1}, waiting {embed?.ragSlots?.waiting ?? 0}
+            Lượt RAG {embed?.ragSlots?.active ?? 0}/{embed?.ragSlots?.maxConcurrent ?? 1}, đang chờ {embed?.ragSlots?.waiting ?? 0}
           </div>
         </div>
         <div className={cn('rounded-lg border px-3 py-3', embed ? getHealthStatusTone(embed.ok ? 'ok' : 'degraded', embed.ok) : getHealthStatusTone('unknown'))}>
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Embed model</div>
-          <div className="mt-1 truncate text-sm font-black">{embed?.embeddingModel ?? 'Checking...'}</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] opacity-80">Mô hình embedding</div>
+          <div className="mt-1 truncate text-sm font-black">{embed?.embeddingModel ?? 'Đang kiểm tra…'}</div>
           <div className="mt-1 text-xs font-semibold">
-            {embed ? `${embed.ok ? 'ok' : 'degraded'} | ${formatLatency(embed.latencyMs)} | dims ${embed.observedEmbeddingDimensions ?? '-'} / ${embed.expectedEmbeddingDimensions}` : 'Not loaded'}
+            {embed ? `${embed.ok ? 'ổn' : 'suy giảm'} | ${formatLatency(embed.latencyMs)} | số chiều ${embed.observedEmbeddingDimensions ?? '-'} / ${embed.expectedEmbeddingDimensions}` : 'Chưa tải'}
           </div>
           {embed?.error ? <div className="mt-1 line-clamp-2 text-[11px] font-semibold opacity-85">{embed.error}</div> : null}
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Recent eval</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Chấm điểm gần đây</div>
           <div className="mt-1 text-sm font-black text-foreground">
-            {(evaluationDiagnostics?.recentJobCount ?? 0).toLocaleString()} jobs
+            {(evaluationDiagnostics?.recentJobCount ?? 0).toLocaleString()} tác vụ
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} fallback rows | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} row timeouts
+            {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} dòng dự phòng | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} dòng quá thời gian
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-            Queue: {evaluationDiagnostics?.evaluationQueue?.active ?? evaluationDiagnostics?.queueHealth.active ?? 0} active, {evaluationDiagnostics?.evaluationQueue?.waiting ?? evaluationDiagnostics?.queueHealth.waiting ?? 0} waiting | local slots {evaluationDiagnostics?.localChatSlots?.active ?? 0}/{evaluationDiagnostics?.localChatSlots?.maxConcurrent ?? 1}
+            Hàng đợi: {evaluationDiagnostics?.evaluationQueue?.active ?? evaluationDiagnostics?.queueHealth.active ?? 0} đang chạy, {evaluationDiagnostics?.evaluationQueue?.waiting ?? evaluationDiagnostics?.queueHealth.waiting ?? 0} đang chờ | lượt cục bộ {evaluationDiagnostics?.localChatSlots?.active ?? 0}/{evaluationDiagnostics?.localChatSlots?.maxConcurrent ?? 1}
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-            Quality fallback: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString()} | Latency fallback: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString()}
+            Dự phòng chất lượng: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString()} | Dự phòng độ trễ: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString()}
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-            Approved memory skipped: {(evaluationDiagnostics?.approvedMemorySkippedRows ?? 0).toLocaleString()}
+            Bỏ qua bộ nhớ đã duyệt: {(evaluationDiagnostics?.approvedMemorySkippedRows ?? 0).toLocaleString()}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Timeout leader</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Nguồn quá thời gian nhiều nhất</div>
           <div className="mt-1 truncate text-sm font-black text-foreground">{healthSummary}</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            Trace rerank fallback: {(retrievalTraceDiagnostics?.rerankFallbacks ?? 0).toLocaleString()}
+            Rerank dự phòng trong trace: {(retrievalTraceDiagnostics?.rerankFallbacks ?? 0).toLocaleString()}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">p95 source latency</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Độ trễ nguồn p95</div>
           <div className="mt-1 truncate text-sm font-black text-foreground">
-            {topLatency ? `${formatSourceName(topLatency[0])}: ${formatLatency(topLatency[1].p95Ms)}` : 'No samples'}
+            {topLatency ? `${formatSourceName(topLatency[0])}: ${formatLatency(topLatency[1].p95Ms)}` : 'Chưa có mẫu'}
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {topLatency ? `${topLatency[1].samples.toLocaleString()} sample${topLatency[1].samples === 1 ? '' : 's'}` : 'Run evaluation to collect samples'}
+            {topLatency ? `${topLatency[1].samples.toLocaleString()} mẫu` : 'Chạy chấm điểm để thu thập mẫu'}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
-          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Cache hit rate</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Tỉ lệ trúng cache</div>
           <div className="mt-1 text-sm font-black text-foreground">
             {formatPercent(cacheHitRate)}
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {cacheTotal > 0 ? `${cacheHits.toLocaleString()} / ${cacheTotal.toLocaleString()} source checks` : 'No cache samples yet'}
+            {cacheTotal > 0 ? `${cacheHits.toLocaleString()} / ${cacheTotal.toLocaleString()} lượt kiểm tra nguồn` : 'Chưa có mẫu cache'}
           </div>
           <div className="mt-1 space-y-0.5 text-[11px] font-semibold text-muted-foreground">
-            <div>Approved memory: {formatPercent(approvedMemoryCache?.hitRate)}</div>
-            <div>Dictionary: {formatPercent(dictionaryCache?.hitRate)}</div>
-            <div>Rerank: {rerankCache?.cacheable === false ? 'not cacheable' : formatPercent(rerankCache?.hitRate)}</div>
+            <div>Bộ nhớ đã duyệt: {formatPercent(approvedMemoryCache?.hitRate)}</div>
+            <div>Từ điển: {formatPercent(dictionaryCache?.hitRate)}</div>
+            <div>Rerank: {rerankCache?.cacheable === false ? 'không cache được' : formatPercent(rerankCache?.hitRate)}</div>
           </div>
         </div>
       </div>
 
       {props.lastWarmup ? (
         <div className="mt-4 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800">
-          <div className="font-black uppercase tracking-[0.16em]">Last Ollama warmup</div>
+          <div className="font-black uppercase tracking-[0.16em]">Lần làm nóng Ollama gần nhất</div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             <span>
               Chat: {formatLatency(props.lastWarmup.before.chatLatencyMs)} -&gt; {formatLatency(props.lastWarmup.after.chat.latencyMs)}
               {props.lastWarmup.after.chat.status === 'skipped_busy'
-                ? ` (skipped: ${props.lastWarmup.after.chat.error ?? 'busy'})`
+                ? ` (bỏ qua: ${props.lastWarmup.after.chat.error ?? 'đang bận'})`
                 : props.lastWarmup.after.chat.ok
                   ? ''
-                  : ` (${props.lastWarmup.after.chat.error ?? 'failed'})`}
+                  : ` (${props.lastWarmup.after.chat.error ?? 'thất bại'})`}
             </span>
             <span>
               Embed: {formatLatency(props.lastWarmup.before.embedLatencyMs)} -&gt; {formatLatency(props.lastWarmup.after.embed.latencyMs)}
-              {props.lastWarmup.after.embed.ok ? '' : ` (${props.lastWarmup.after.embed.error ?? 'failed'})`}
+              {props.lastWarmup.after.embed.ok ? '' : ` (${props.lastWarmup.after.embed.error ?? 'thất bại'})`}
             </span>
-            <span>At {formatDate(props.lastWarmup.after.warmedAt)}</span>
+            <span>Lúc {formatDate(props.lastWarmup.after.warmedAt)}</span>
           </div>
         </div>
       ) : null}
 
       {slowestRows.length > 0 ? (
         <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">Slow recent rows</div>
+          <div className="mb-2 text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">Dòng chạy chậm gần đây</div>
           <div className="grid gap-2 xl:grid-cols-2">
             {slowestRows.slice(0, 4).map((row) => (
               <div key={`${row.jobId}:${row.translationId}`} className="rounded-lg border border-border bg-background px-3 py-2">
@@ -3911,21 +3911,21 @@ function RagOllamaHealthPanel(props: {
                   <div className="text-xs font-bold text-muted-foreground">{formatLatency(row.durationMs)}</div>
                 </div>
                 <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                  Mode: {row.evaluationMode ?? 'unknown'} | Thinking: {row.thinkingEnabled === true ? 'on' : row.thinkingEnabled === false ? 'off' : 'unknown'} | Fallback: {row.qualityFallbackReason ?? row.fallbackReason ?? 'none'} | Timed out: {formatTimingSourceList(row.timedOutSources)}
+                  Chế độ: {row.evaluationMode ?? 'không rõ'} | Suy luận: {row.thinkingEnabled === true ? 'bật' : row.thinkingEnabled === false ? 'tắt' : 'không rõ'} | Dự phòng: {row.qualityFallbackReason ?? row.fallbackReason ?? 'không có'} | Quá thời gian: {formatTimingSourceList(row.timedOutSources)}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Link
                     href={buildWorkspaceFocusHref({ translationId: row.translationId })}
                     className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-secondary px-2 py-1 text-[11px] font-bold text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    Workspace <ExternalLink className="h-3 w-3" />
+                    Không gian dịch <ExternalLink className="h-3 w-3" />
                   </Link>
                   <button
                     type="button"
                     onClick={() => props.onOpenJob(row.jobId)}
                     className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-blue-500/25 bg-blue-500/10 px-2 py-1 text-[11px] font-bold text-blue-700 transition hover:bg-blue-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    Job detail
+                    Chi tiết tác vụ
                   </button>
                 </div>
               </div>
@@ -3989,16 +3989,16 @@ function EvaluationSourceTimingPanel(props: {
   const fallbackCount = reports.filter((report) => report.fallbackReason).length;
 
   if (reports.length === 0) {
-    return <JobDetailPanel title="Slow Rows / Source Timing" value="No per-row source timing recorded." />;
+    return <JobDetailPanel title="Dòng chậm / Thời gian theo nguồn" value="Chưa ghi nhận thời gian theo nguồn cho từng dòng." />;
   }
 
   return (
     <div className="rounded-lg border border-border bg-background p-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Slow Rows / Source Timing</div>
+          <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Dòng chậm / Thời gian theo nguồn</div>
           <p className="mt-1 text-xs font-semibold text-muted-foreground">
-            {reports.length} row{reports.length === 1 ? '' : 's'} recorded. Fallback rows: {fallbackCount}. Timed-out sources: {formatTimingSourceList(timedOutSources)}. Skipped optional source after timeout: {formatTimingSourceList(skippedOptionalSources)}.
+            Đã ghi nhận {reports.length} dòng. Dòng dự phòng: {fallbackCount}. Nguồn quá thời gian: {formatTimingSourceList(timedOutSources)}. Nguồn tùy chọn bị bỏ qua sau khi quá thời gian: {formatTimingSourceList(skippedOptionalSources)}.
           </p>
         </div>
       </div>
@@ -4010,35 +4010,35 @@ function EvaluationSourceTimingPanel(props: {
           return (
             <div key={report.translationId} className="rounded-lg border border-border bg-card px-3 py-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-black text-foreground">Row #{report.translationId}</div>
+                <div className="text-sm font-black text-foreground">Dòng #{report.translationId}</div>
                 <Link
                   href={href}
                   className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-xs font-bold text-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Workspace <ExternalLink className="h-3 w-3" />
+                  Không gian dịch <ExternalLink className="h-3 w-3" />
                 </Link>
               </div>
               <div className="mt-2 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-                <span>Total: {formatDuration(report.durationMs ?? null)}</span>
-                <span>Context: {formatDuration(report.contextBuildMs ?? null)}</span>
+                <span>Tổng: {formatDuration(report.durationMs ?? null)}</span>
+                <span>Ngữ cảnh: {formatDuration(report.contextBuildMs ?? null)}</span>
                 <span>RAG: {formatDuration(report.ragOnlyMs ?? null)}</span>
-                <span>Approved memory: {formatDuration(report.approvedMemoryMs ?? null)}</span>
-                <span>Dictionary vector: {formatDuration(report.dictionaryVectorMs ?? null)}</span>
+                <span>Bộ nhớ đã duyệt: {formatDuration(report.approvedMemoryMs ?? null)}</span>
+                <span>Vector từ điển: {formatDuration(report.dictionaryVectorMs ?? null)}</span>
                 <span>Rerank: {formatDuration(report.rerankMs ?? null)}</span>
-                <span>LLM eval: {formatDuration(report.llmEvalMs ?? null)}</span>
-                <span>Retry: {formatDuration(report.retryMs ?? null)}</span>
-                <span>Mode: {report.evaluationMode ?? 'unknown'}</span>
-                <span>Thinking: {report.thinkingEnabled === undefined ? '-' : report.thinkingEnabled ? 'enabled' : 'disabled'}</span>
-                <span>LLM-scored: {typeof report.llmScoredOptionCount === 'number' ? report.llmScoredOptionCount : '-'}</span>
-                <span>Pronoun advisory: {report.pronounAdvisoryUsed === undefined ? '-' : report.pronounAdvisoryUsed ? 'used' : 'skipped'}</span>
-                <span>Retry: {report.retrySkipped === undefined ? '-' : report.retrySkipped ? 'skipped' : 'allowed'}</span>
+                <span>LLM chấm điểm: {formatDuration(report.llmEvalMs ?? null)}</span>
+                <span>Thử lại: {formatDuration(report.retryMs ?? null)}</span>
+                <span>Chế độ: {report.evaluationMode ?? 'không rõ'}</span>
+                <span>Suy luận: {report.thinkingEnabled === undefined ? '-' : report.thinkingEnabled ? 'bật' : 'tắt'}</span>
+                <span>LLM đã chấm: {typeof report.llmScoredOptionCount === 'number' ? report.llmScoredOptionCount : '-'}</span>
+                <span>Gợi ý đại từ: {report.pronounAdvisoryUsed === undefined ? '-' : report.pronounAdvisoryUsed ? 'đã dùng' : 'bỏ qua'}</span>
+                <span>Thử lại: {report.retrySkipped === undefined ? '-' : report.retrySkipped ? 'bỏ qua' : 'cho phép'}</span>
               </div>
               <div className="mt-2 space-y-1 text-xs leading-5 text-foreground/80">
-                <div><span className="font-bold text-muted-foreground">Fallback reason:</span> {report.fallbackReason ?? 'None'}</div>
-                <div><span className="font-bold text-muted-foreground">Quality fallback:</span> {report.qualityFallbackReason ?? 'None'}</div>
-                <div><span className="font-bold text-muted-foreground">Approved-memory circuit:</span> {report.approvedMemoryCircuitOpen ? 'open' : 'closed'}</div>
-                <div><span className="font-bold text-muted-foreground">Timed-out sources:</span> {timedOut}</div>
-                <div><span className="font-bold text-muted-foreground">Skipped optional source after timeout:</span> {skipped}</div>
+                <div><span className="font-bold text-muted-foreground">Lý do dự phòng:</span> {report.fallbackReason ?? 'Không có'}</div>
+                <div><span className="font-bold text-muted-foreground">Dự phòng chất lượng:</span> {report.qualityFallbackReason ?? 'Không có'}</div>
+                <div><span className="font-bold text-muted-foreground">Mạch bộ nhớ đã duyệt:</span> {report.approvedMemoryCircuitOpen ? 'mở' : 'đóng'}</div>
+                <div><span className="font-bold text-muted-foreground">Nguồn quá thời gian:</span> {timedOut}</div>
+                <div><span className="font-bold text-muted-foreground">Nguồn tùy chọn bị bỏ qua sau khi quá thời gian:</span> {skipped}</div>
               </div>
             </div>
           );

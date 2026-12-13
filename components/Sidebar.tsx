@@ -54,19 +54,19 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
   };
 
   const navItems = [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Workspace', href: '/workspace', icon: CheckSquare },
-    { name: 'AI Tasks', href: '/ai-tasks', icon: ListChecks },
-    { name: 'Projects', href: '/projects', icon: FolderKanban },
-    { name: 'Dictionary', href: '/dictionary', icon: Database },
-    { name: 'Packs', href: '/packs', icon: PackageOpen },
-    { name: 'Memory', href: '/memory', icon: BrainCircuit },
-    { name: 'Glossary', href: '/glossary', icon: Languages },
-    { name: 'Upload CSV', href: '/upload', icon: UploadCloud },
-    { name: 'Converter', href: '/converter', icon: ArrowRightLeft },
-    { name: 'Prompt Settings', href: '/prompts', icon: BotMessageSquare },
-    { name: 'Knowledge Base', href: '/knowledge-base', icon: ServerCog },
-    { name: 'Docs', href: '/docs', icon: BookOpenText },
+    { name: 'Tổng quan', href: '/dashboard', icon: LayoutDashboard },
+    { name: 'Không gian dịch', href: '/workspace', icon: CheckSquare },
+    { name: 'Tác vụ AI', href: '/ai-tasks', icon: ListChecks },
+    { name: 'Dự án', href: '/projects', icon: FolderKanban },
+    { name: 'Từ điển', href: '/dictionary', icon: Database },
+    { name: 'Pack', href: '/packs', icon: PackageOpen },
+    { name: 'Bộ nhớ', href: '/memory', icon: BrainCircuit },
+    { name: 'Bảng thuật ngữ', href: '/glossary', icon: Languages },
+    { name: 'Tải lên CSV', href: '/upload', icon: UploadCloud },
+    { name: 'Chuyển đổi', href: '/converter', icon: ArrowRightLeft },
+    { name: 'Cài đặt prompt', href: '/prompts', icon: BotMessageSquare },
+    { name: 'Kho tri thức', href: '/knowledge-base', icon: ServerCog },
+    { name: 'Tài liệu', href: '/docs', icon: BookOpenText },
   ];
 
   return (
@@ -101,7 +101,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
         </div>
       </div>
 
-      <nav aria-label="Main navigation" className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">
+      <nav aria-label="Điều hướng chính" className="sidebar-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto px-3 pr-2 pb-2">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           return (
@@ -154,10 +154,10 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
               collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
-            <span className="text-sm font-bold text-sidebar-foreground">Administrator</span>
+            <span className="text-sm font-bold text-sidebar-foreground">Quản trị viên</span>
             <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-emerald-200/30 bg-emerald-300/14 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-100">
               <ShieldCheck className="h-3 w-3" />
-              Super Admin
+              Quản trị viên
             </span>
           </div>
         </div>
@@ -171,7 +171,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
             try {
               const response = await fetch('/api/auth/logout', { method: 'POST' });
               if (!response.ok) {
-                throw new Error('Logout request failed');
+                throw new Error('Yêu cầu đăng xuất thất bại');
               }
               router.replace('/login');
               router.refresh();
@@ -184,8 +184,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
             'inline-flex min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/8 px-3 py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/14 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70 disabled:cursor-not-allowed disabled:opacity-60',
             collapsed ? 'justify-center' : 'justify-between'
           )}
-          aria-label="Log out"
-          title={collapsed ? 'Log out' : undefined}
+          aria-label="Đăng xuất"
+          title={collapsed ? 'Đăng xuất' : undefined}
         >
           <LogOut className="h-4 w-4" />
           <span
@@ -194,7 +194,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
               collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
-            {loggingOut ? 'Logging out...' : 'Logout'}
+            {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
           </span>
         </button>
 
@@ -205,7 +205,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
             'hidden min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/12 px-3 md:inline-flex py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/16 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
             collapsed ? 'justify-center' : 'justify-between'
           )}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           <span
@@ -214,7 +214,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
               collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
-            {collapsed ? 'Expand' : 'Collapse'}
+            {collapsed ? 'Mở rộng' : 'Thu gọn'}
           </span>
         </button>
       </div>

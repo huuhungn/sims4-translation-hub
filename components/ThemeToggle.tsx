@@ -9,7 +9,7 @@ type Theme = 'light' | 'dark' | 'system';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
-const LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+const LABEL: Record<Theme, string> = { system: 'Theo hệ thống', light: 'Sáng', dark: 'Tối' };
 const ICON = { system: Monitor, light: Sun, dark: Moon };
 const listeners = new Set<() => void>();
 // Holds the choice when storage is blocked or a write fails, so the toggle keeps cycling.
@@ -72,8 +72,8 @@ export function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
     <button
       type="button"
       onClick={() => setTheme(next)}
-      aria-label={`Theme: ${LABEL[theme]}. Switch to ${LABEL[next]}.`}
-      title={collapsed ? `Theme: ${LABEL[theme]}` : undefined}
+      aria-label={`Giao diện: ${LABEL[theme]}. Chuyển sang ${LABEL[next]}.`}
+      title={collapsed ? `Giao diện: ${LABEL[theme]}` : undefined}
       className={cn(
         'inline-flex min-h-11 w-full items-center rounded-xl border border-white/20 bg-white/8 px-3 py-2 text-xs font-bold text-sidebar-foreground/88 transition-all duration-200 hover:border-white/30 hover:bg-white/14 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sims-plumbob/70',
         collapsed ? 'justify-center' : 'justify-between'
@@ -86,7 +86,7 @@ export function ThemeToggle({ collapsed = false }: { collapsed?: boolean }) {
           collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
         )}
       >
-        Theme: {LABEL[theme]}
+        Giao diện: {LABEL[theme]}
       </span>
     </button>
   );

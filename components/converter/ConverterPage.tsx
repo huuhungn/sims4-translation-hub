@@ -30,13 +30,13 @@ const DIRECTION_META: Record<Direction, { inputLabel: string; outputLabel: strin
 const LS_KEY = 'sims4hub-converter-direction';
 
 const PROCESSING_MESSAGES = [
-  'Reading file contents...',
-  'Parsing data structure...',
-  'Extracting translation strings...',
-  'Normalizing instance IDs...',
-  'Building output file...',
-  'Finalizing conversion...',
-  'Almost there...',
+  'Đang đọc nội dung tệp…',
+  'Đang phân tích cấu trúc dữ liệu…',
+  'Đang trích xuất chuỗi dịch…',
+  'Đang chuẩn hóa Instance ID…',
+  'Đang tạo tệp kết quả…',
+  'Đang hoàn tất chuyển đổi…',
+  'Sắp xong…',
 ];
 
 function formatFileSize(bytes: number): string {
@@ -72,8 +72,8 @@ function xhrPost(
       resolve({ blob: xhr.response as Blob, headers, status: xhr.status });
     };
 
-    xhr.onerror = () => reject(new TypeError('Network error: connection dropped.'));
-    xhr.ontimeout = () => reject(new TypeError('Request timed out.'));
+    xhr.onerror = () => reject(new TypeError('Lỗi mạng: kết nối bị ngắt.'));
+    xhr.ontimeout = () => reject(new TypeError('Yêu cầu quá thời gian chờ.'));
 
     if (signal) {
       signal.addEventListener('abort', () => { xhr.abort(); reject(new DOMException('Aborted', 'AbortError')); });
@@ -173,14 +173,14 @@ export function ConverterPage() {
 
     if (file.size > 100 * 1024 * 1024) {
       const ok = window.confirm(
-        `Large File Warning: This file is ${formatFileSize(file.size)}.\nUploads over 100 MB may fail due to Cloudflare or server timeouts.\nContinue anyway?`
+        `Cảnh báo tệp lớn: tệp này nặng ${formatFileSize(file.size)}.\nTải lên trên 100 MB có thể thất bại do giới hạn của Cloudflare hoặc máy chủ hết thời gian chờ.\nVẫn tiếp tục?`
       );
       if (!ok) return;
     }
 
     revokeBlobUrl(); clearProcessingTimer();
     setPhase('uploading'); setError(null); setProgress(0); setResult(null);
-    setStatusText('Preparing upload...');
+    setStatusText('Đang chuẩn bị tải lên…');
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -198,7 +198,7 @@ export function ConverterPage() {
         body,
         (pct) => {
           setProgress(Math.round(pct * 0.5));
-          setStatusText(`Uploading... ${pct}%`);
+          setStatusText(`Đang tải lên… ${pct}%`);
           if (pct >= 100 && !uploadDone) {
             uploadDone = true;
             setPhase('processing');
@@ -214,7 +214,7 @@ export function ConverterPage() {
 
       if (status >= 400) {
         const text = await blob.text();
-        let msg = `Conversion failed (HTTP ${status})`;
+        let msg = `Chuyển đổi thất bại (HTTP ${status})`;
         try { const j = JSON.parse(text); msg = j?.error?.message ?? msg; } catch { /* use default */ }
         throw new Error(msg);
       }
@@ -234,9 +234,9 @@ export function ConverterPage() {
       clearProcessingTimer();
       if (err instanceof DOMException && err.name === 'AbortError') return;
 
-      let message = 'Conversion failed.';
+      let message = 'Chuyển đổi thất bại.';
       if (err instanceof TypeError || (err instanceof Error && err.message.toLowerCase().includes('network'))) {
-        message = 'Network Error: The connection was dropped. If you are uploading a very large file (>100 MB), it might be blocked by Cloudflare limits or server timeouts. Try using localhost or a smaller file.';
+        message = 'Lỗi mạng: kết nối bị ngắt. Nếu bạn đang tải lên tệp rất lớn (>100 MB), tệp có thể bị chặn bởi giới hạn của Cloudflare hoặc do máy chủ hết thời gian chờ. Hãy thử dùng localhost hoặc tệp nhỏ hơn.';
       } else if (err instanceof Error) {
         message = err.message;
       }
@@ -251,22 +251,22 @@ export function ConverterPage() {
   const isBusy = phase === 'uploading' || phase === 'processing';
   const converterWorkflowSteps: AdminWorkflowStep[] = [
     {
-      label: 'Select',
-      description: file ? file.name : `Choose ${meta.accept.toUpperCase()}`,
+      label: 'Chọn tệp',
+      description: file ? file.name : `Chọn ${meta.accept.toUpperCase()}`,
       state: file ? 'done' : 'current',
     },
     {
-      label: 'Upload',
-      description: phase === 'uploading' ? `${progress}% uploaded` : 'Send file to converter',
+      label: 'Tải lên',
+      description: phase === 'uploading' ? `Đã tải lên ${progress}%` : 'Gửi tệp đến công cụ chuyển đổi',
       state: phase === 'uploading' ? 'current' : phase === 'processing' || phase === 'done' ? 'done' : phase === 'error' ? 'blocked' : 'pending',
     },
     {
-      label: 'Normalize',
-      description: 'IDs, XML, and text rules',
+      label: 'Chuẩn hóa',
+      description: 'ID, XML và quy tắc văn bản',
       state: phase === 'processing' ? 'current' : phase === 'done' ? 'done' : phase === 'error' ? 'blocked' : 'pending',
     },
     {
-      label: 'Export',
+      label: 'Xuất',
       description: result ? result.filename : meta.outputLabel,
       state: phase === 'done' ? 'done' : 'pending',
     },
@@ -279,13 +279,13 @@ export function ConverterPage() {
         {/* Header */}
         <section className="overflow-hidden rounded-2xl border border-border bg-card p-6 shadow-sm md:p-7">
           <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/25 bg-sky-500/10 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-sky-700">
-            <Sparkles className="h-4 w-4" /> STBL File Converter
+            <Sparkles className="h-4 w-4" /> Chuyển đổi tệp STBL
           </div>
           <h1 className="mt-5 text-3xl font-black tracking-tight text-foreground md:text-4xl">
-            Convert between Excel and STBL&nbsp;XML
+            Chuyển đổi giữa Excel và STBL&nbsp;XML
           </h1>
           <p className="mt-3 max-w-xl text-base leading-7 text-muted-foreground">
-            Instantly convert your translation spreadsheets to Deaderpool&apos;s STBL Editor XML format, or extract XML data back into Excel.
+            Chuyển ngay bảng tính bản dịch sang định dạng XML của STBL Editor (Deaderpool), hoặc trích dữ liệu XML ngược về Excel.
           </p>
           <AdminWorkflowSteps steps={converterWorkflowSteps} className="mt-5" />
         </section>
@@ -296,7 +296,7 @@ export function ConverterPage() {
             <div className={cn('flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition', direction === 'excel-to-xml' ? 'border-sky-300 bg-sky-50 text-sky-800' : 'border-border bg-muted/50 text-muted-foreground')}>
               <InputIcon className="h-5 w-5" /><span>{DIRECTION_META['excel-to-xml'].inputLabel}</span>
             </div>
-            <button type="button" onClick={switchDirection} disabled={isBusy} className="group inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border bg-card p-3 text-muted-foreground shadow-sm transition hover:border-sky-400 hover:text-sky-600 hover:shadow-md disabled:opacity-50" aria-label="Switch direction" title="Switch conversion direction">
+            <button type="button" onClick={switchDirection} disabled={isBusy} className="group inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border bg-card p-3 text-muted-foreground shadow-sm transition hover:border-sky-400 hover:text-sky-600 hover:shadow-md disabled:opacity-50" aria-label="Đổi chiều" title="Đổi chiều chuyển đổi">
               <ArrowRightLeft className="h-5 w-5 transition-transform group-hover:rotate-180" />
             </button>
             <div className={cn('flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition', direction === 'xml-to-excel' ? 'border-sky-300 bg-sky-50 text-sky-800' : 'border-border bg-muted/50 text-muted-foreground')}>
@@ -304,12 +304,12 @@ export function ConverterPage() {
             </div>
           </div>
           <p className="mt-3 text-center text-xs font-semibold text-muted-foreground">
-            Converting: <span className="font-black text-foreground">{meta.inputLabel}</span> {'->'} <span className="font-black text-foreground">{meta.outputLabel}</span>
+            Đang chuyển: <span className="font-black text-foreground">{meta.inputLabel}</span> {'->'} <span className="font-black text-foreground">{meta.outputLabel}</span>
           </p>
         </section>
 
-        <AdminInfoCallout title="Encoding and XML rules" tone="slate">
-          Converter keeps Sims tags, placeholders, and instance IDs visible for review. XML export is responsible for STBL-safe escaping; XML import decodes text back into spreadsheet rows without changing the source meaning.
+        <AdminInfoCallout title="Quy tắc mã hóa và XML" tone="slate">
+          Công cụ chuyển đổi giữ nguyên thẻ Sims, placeholder và Instance ID để bạn soát. Khi xuất XML, văn bản được escape an toàn cho STBL; khi nhập XML, văn bản được giải mã lại thành các dòng bảng tính mà không đổi nghĩa bản tiếng Anh.
         </AdminInfoCallout>
 
         {/* Main area */}
@@ -320,18 +320,18 @@ export function ConverterPage() {
               <div className="flex flex-col items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-6 py-8 text-center">
                 <div className="rounded-2xl bg-emerald-100 p-4"><FileCheck className="h-10 w-10 text-emerald-600" /></div>
                 <div>
-                  <h3 className="text-lg font-black text-emerald-800">Conversion Successful!</h3>
+                  <h3 className="text-lg font-black text-emerald-800">Chuyển đổi thành công</h3>
                   <p className="mt-1 text-sm font-semibold text-emerald-600">
-                    {result.rowCount.toLocaleString()} rows | {formatFileSize(result.fileSize)} | {result.filename}
+                    {result.rowCount.toLocaleString()} dòng | {formatFileSize(result.fileSize)} | {result.filename}
                   </p>
                 </div>
                 <button type="button" onClick={triggerDownload} className="inline-flex min-h-11 items-center gap-2.5 rounded-xl bg-emerald-600 px-8 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/30 transition hover:bg-emerald-500 hover:shadow-xl active:scale-[0.98]">
-                  <Download className="h-5 w-5" /> Download File
+                  <Download className="h-5 w-5" /> Tải tệp xuống
                 </button>
               </div>
               <div className="flex justify-center">
                 <button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-muted-foreground transition hover:bg-muted hover:text-foreground">
-                  <RotateCcw className="h-4 w-4" /> Convert Another File
+                  <RotateCcw className="h-4 w-4" /> Chuyển đổi tệp khác
                 </button>
               </div>
             </div>
@@ -354,15 +354,15 @@ export function ConverterPage() {
                     <div className="rounded-xl bg-emerald-100 p-3"><CheckCircle2 className="h-7 w-7 text-emerald-600" /></div>
                     <div>
                       <p className="text-sm font-black text-foreground">{file.name}</p>
-                      <p className="text-xs font-semibold text-muted-foreground">{formatFileSize(file.size)} - click or drop to replace</p>
+                      <p className="text-xs font-semibold text-muted-foreground">{formatFileSize(file.size)} - bấm hoặc thả tệp khác để thay</p>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="rounded-xl bg-muted p-3"><Upload className="h-7 w-7 text-muted-foreground" /></div>
                     <div>
-                      <p className="text-sm font-bold text-foreground">Click or drag a file here</p>
-                      <p className="text-xs font-semibold text-muted-foreground/60">Accepts {meta.accept.replace(/\./g, '').toUpperCase()} files - max 500 MB</p>
+                      <p className="text-sm font-bold text-foreground">Bấm hoặc kéo tệp vào đây</p>
+                      <p className="text-xs font-semibold text-muted-foreground/60">Nhận tệp {meta.accept.replace(/\./g, '').toUpperCase()} - tối đa 500 MB</p>
                     </div>
                   </>
                 )}
@@ -374,14 +374,14 @@ export function ConverterPage() {
                   {/* Phase badges */}
                   <div className="flex items-center justify-center gap-2 text-xs font-bold">
                     <span className={cn('inline-flex items-center gap-1 rounded-full px-3 py-1 transition-all', phase === 'uploading' ? 'bg-sky-100 text-sky-700 ring-2 ring-sky-400/40' : 'bg-emerald-100 text-emerald-700')}>
-                      {phase === 'uploading' ? <RefreshCw className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />} Upload
+                      {phase === 'uploading' ? <RefreshCw className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />} Tải lên
                     </span>
                     <span className="text-muted-foreground">{'->'}</span>
                     <span className={cn('inline-flex items-center gap-1 rounded-full px-3 py-1 transition-all', phase === 'processing' ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-400/40' : 'bg-muted text-muted-foreground')}>
-                      {phase === 'processing' ? <RefreshCw className="h-3 w-3 animate-spin" /> : '2'} Process
+                      {phase === 'processing' ? <RefreshCw className="h-3 w-3 animate-spin" /> : '2'} Xử lý
                     </span>
                     <span className="text-muted-foreground">{'->'}</span>
-                    <span className="inline-flex items-center gap-1 rounded-full px-3 py-1 bg-muted text-muted-foreground">3 Done</span>
+                    <span className="inline-flex items-center gap-1 rounded-full px-3 py-1 bg-muted text-muted-foreground">3 Hoàn tất</span>
                   </div>
 
                   {/* Bar */}
@@ -408,10 +408,10 @@ export function ConverterPage() {
 
               {/* Actions */}
               <div className="flex items-center justify-between">
-                <button type="button" onClick={reset} disabled={phase === 'idle' && !file} className="min-h-11 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-black text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">Reset</button>
+                <button type="button" onClick={reset} disabled={phase === 'idle' && !file} className="min-h-11 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-black text-muted-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40">Đặt lại</button>
                 <button type="button" onClick={() => void convert()} disabled={!file || isBusy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-black text-primary-foreground shadow-lg shadow-primary/20 transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50">
                   {isBusy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ArrowRightLeft className="h-4 w-4" />}
-                  {isBusy ? 'Processing...' : 'Convert Now'}
+                  {isBusy ? 'Đang xử lý…' : 'Chuyển đổi'}
                 </button>
               </div>
             </>
@@ -420,15 +420,15 @@ export function ConverterPage() {
 
         {/* Info card */}
         <section className="space-y-3 rounded-2xl border border-blue-500/20 bg-blue-500/10 p-6">
-          <h4 className="text-xs font-black uppercase tracking-wider text-blue-900">How does it work?</h4>
+          <h4 className="text-xs font-black uppercase tracking-wider text-blue-900">Cách hoạt động</h4>
           <div className="grid gap-3 md:grid-cols-2 text-sm font-medium leading-relaxed text-blue-800">
             <div className="space-y-1.5">
               <p className="font-black text-blue-900">Excel {'->'} XML</p>
-              <p>Reads <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">Key</code> and <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">Translated Text</code> columns. Decimal keys are auto-converted to 8-digit hex.</p>
+              <p>Đọc cột <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">Key</code> và <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">Translated Text</code>. Key dạng thập phân được tự đổi sang hex 8 chữ số.</p>
             </div>
             <div className="space-y-1.5">
               <p className="font-black text-blue-900">XML {'->'} Excel</p>
-              <p>Extracts every <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">InstanceID</code> and <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">TextString</code> into a clean spreadsheet.</p>
+              <p>Trích mọi <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">InstanceID</code> và <code className="rounded bg-blue-200/50 px-1.5 py-0.5 text-xs font-bold">TextString</code> vào một bảng tính gọn gàng.</p>
             </div>
           </div>
         </section>

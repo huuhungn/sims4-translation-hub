@@ -103,12 +103,12 @@ export function WorkspacePackMultiSelect(props: {
   }, [open, updateMenuGeometry]);
 
   const summary = useMemo(() => {
-    if (props.values.length === 0) return 'No packs selected';
-    if (allSelected) return 'All packs selected';
+    if (props.values.length === 0) return 'Chưa chọn pack nào';
+    if (allSelected) return 'Đã chọn mọi pack';
     if (props.values.length === 1) {
       return props.options.find((option) => option.id === props.values[0])?.label ?? props.placeholder;
     }
-    return `${props.values.length} packs selected`;
+    return `Đã chọn ${props.values.length} pack`;
   }, [allSelected, props.options, props.placeholder, props.values]);
 
   const toggleValue = (id: string) => {
@@ -147,7 +147,7 @@ export function WorkspacePackMultiSelect(props: {
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold">{summary}</div>
             <div className="truncate text-xs text-muted-foreground">
-              {allSelected ? 'Source: Dictionary English, all pack scopes' : `${props.values.length}/${props.options.length} active`}
+              {allSelected ? 'Nguồn: bản tiếng Anh trong Từ điển, mọi phạm vi pack' : `${props.values.length}/${props.options.length} đang bật`}
             </div>
           </div>
         </div>
@@ -168,12 +168,12 @@ export function WorkspacePackMultiSelect(props: {
         >
           <div className="border-b border-border p-3">
             <label className="relative block">
-              <span className="sr-only">Search packs</span>
+              <span className="sr-only">Tìm pack</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search packs..."
+                placeholder="Tìm pack…"
                 className="min-h-11 w-full rounded-xl border border-border bg-secondary px-9 py-2 text-sm text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground focus:border-blue-500/50"
                 autoFocus
               />
@@ -182,7 +182,7 @@ export function WorkspacePackMultiSelect(props: {
                   type="button"
                   onClick={() => setQuery('')}
                   className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  aria-label="Clear pack search"
+                  aria-label="Xóa tìm kiếm pack"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -195,14 +195,14 @@ export function WorkspacePackMultiSelect(props: {
                 onClick={() => props.onChange(props.options.map((option) => option.id))}
                 className="min-h-10 flex-1 cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/12 px-3 py-2 text-xs font-bold uppercase tracking-wide text-blue-700 transition-colors hover:bg-blue-500/20"
               >
-                Select All
+                Chọn tất cả
               </button>
               <button
                 type="button"
                 onClick={() => props.onChange([])}
                 className="min-h-10 flex-1 cursor-pointer rounded-xl border border-border bg-secondary px-3 py-2 text-xs font-bold uppercase tracking-wide text-foreground/80 transition-colors hover:bg-accent"
               >
-                Clear All
+                Bỏ chọn tất cả
               </button>
             </div>
           </div>
@@ -210,7 +210,7 @@ export function WorkspacePackMultiSelect(props: {
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {filteredOptions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border px-3 py-5 text-center text-sm text-muted-foreground">
-                No packs match this search.
+                Không có pack nào khớp tìm kiếm.
               </div>
             ) : (
               filteredOptions.map((option) => {

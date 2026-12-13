@@ -39,13 +39,13 @@ type ApiMutationResponse = {
   error?: { message?: string };
 };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ['thg 1', 'thg 2', 'thg 3', 'thg 4', 'thg 5', 'thg 6', 'thg 7', 'thg 8', 'thg 9', 'thg 10', 'thg 11', 'thg 12'];
 
 function formatDate(value: string | null): string {
-  if (!value) return 'Unknown';
+  if (!value) return 'Không rõ';
   const [year, month, day] = value.split('-').map(Number);
   if (!year || !month || !day) return value;
-  return `${MONTHS[month - 1]} ${day}, ${year}`;
+  return `${day} ${MONTHS[month - 1]}, ${year}`;
 }
 
 export function UnmappedDlcsExplorer() {
@@ -63,11 +63,11 @@ export function UnmappedDlcsExplorer() {
       const response = await fetch('/api/packs/unmapped', { cache: 'no-store' });
       const payload = (await response.json().catch(() => null)) as ApiResponse | null;
       if (!response.ok || !payload?.success || !payload.data) {
-        throw new Error(payload?.error?.message || `Failed to fetch (HTTP ${response.status})`);
+        throw new Error(payload?.error?.message || `Không tải được dữ liệu (HTTP ${response.status})`);
       }
       setDlcs(payload.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load unmapped DLCs');
+      setError(err instanceof Error ? err.message : 'Không tải được danh sách DLC chưa ánh xạ');
     } finally {
       setIsLoading(false);
     }
@@ -82,17 +82,17 @@ export function UnmappedDlcsExplorer() {
   }, []);
 
   const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this unmapped DLC record? It will reappear if found in future syncs.')) return;
+    if (!window.confirm('Xóa bản ghi DLC chưa ánh xạ này? Nó sẽ xuất hiện lại nếu các lần đồng bộ sau còn thấy.')) return;
     try {
       setIsProcessing(true);
       const res = await fetch(`/api/packs/unmapped/${id}`, { method: 'DELETE' });
       const payload = (await res.json().catch(() => null)) as ApiMutationResponse | null;
       if (!res.ok || payload?.success === false) {
-        throw new Error(payload?.error?.message || `Failed to delete (HTTP ${res.status})`);
+        throw new Error(payload?.error?.message || `Không xóa được (HTTP ${res.status})`);
       }
       setDlcs((prev) => prev.filter((d) => d.id !== id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed');
+      setError(err instanceof Error ? err.message : 'Xóa thất bại');
     } finally {
       setIsProcessing(false);
     }
@@ -109,13 +109,13 @@ export function UnmappedDlcsExplorer() {
       });
       const payload = (await res.json().catch(() => null)) as ApiMutationResponse | null;
       if (!res.ok || !payload?.success) {
-        throw new Error(payload?.error?.message || `Failed to map DLC (HTTP ${res.status})`);
+        throw new Error(payload?.error?.message || `Không ánh xạ được DLC (HTTP ${res.status})`);
       }
 
       setDlcs((prev) => prev.filter((d) => d.id !== mappingDlc.id));
       setMappingDlc(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Map failed');
+      setError(err instanceof Error ? err.message : 'Ánh xạ thất bại');
     } finally {
       setIsProcessing(false);
     }
@@ -136,14 +136,14 @@ export function UnmappedDlcsExplorer() {
               className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Catalog
+              Quay lại danh mục
             </Link>
             <h1 className="mt-4 text-4xl font-black tracking-tighter text-foreground md:text-5xl">
-              Unmapped Steam DLCs
+              DLC Steam chưa ánh xạ
             </h1>
             <p className="mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">
-              Items found on Steam that don&apos;t match any known pack code in the EA registry.
-              Use this list to identify new Kits or Stuff Packs that need to be added to the reference logic.
+              Các mục tìm thấy trên Steam nhưng không khớp mã pack nào trong danh mục EA.
+              Dùng danh sách này để nhận ra Kit hoặc gói đồ mới cần thêm vào dữ liệu tham chiếu.
             </p>
           </div>
           <button
@@ -152,7 +152,7 @@ export function UnmappedDlcsExplorer() {
             className="inline-flex h-12 items-center gap-2 rounded-2xl bg-primary px-6 text-sm font-black text-primary-foreground shadow-xl shadow-primary/15 transition hover:bg-primary/90 disabled:opacity-50"
           >
             <RefreshCw className={cn('h-4 w-4', isLoading && 'animate-spin')} />
-            Refresh List
+            Làm mới danh sách
           </button>
         </header>
 
@@ -162,7 +162,7 @@ export function UnmappedDlcsExplorer() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by name or Steam App ID..."
+              placeholder="Tìm theo tên hoặc Steam App ID…"
               className="h-16 w-full rounded-[2rem] border-none bg-transparent pl-14 pr-6 text-lg font-bold text-foreground outline-none placeholder:text-muted-foreground focus:ring-0"
             />
           </div>
@@ -177,16 +177,16 @@ export function UnmappedDlcsExplorer() {
         {isLoading ? (
           <div className="flex min-h-[400px] flex-col items-center justify-center gap-4">
             <RefreshCw className="h-10 w-10 animate-spin text-primary" />
-            <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">Loading Steam Data...</p>
+            <p className="text-sm font-black uppercase tracking-widest text-muted-foreground">Đang tải dữ liệu Steam…</p>
           </div>
         ) : filteredDlcs.length === 0 ? (
           <section className="flex min-h-[400px] flex-col items-center justify-center rounded-[3rem] border-2 border-dashed border-border bg-card/40 text-center p-12">
             <div className="rounded-3xl bg-muted p-6 text-muted-foreground">
               <PackageOpen className="h-12 w-12" />
             </div>
-            <h2 className="mt-6 text-2xl font-black tracking-tight text-foreground">No unmapped items found</h2>
+            <h2 className="mt-6 text-2xl font-black tracking-tight text-foreground">Không có mục nào chưa ánh xạ</h2>
             <p className="mt-2 max-w-md text-muted-foreground">
-              {query ? 'Try a different search term.' : 'Everything from Steam is currently matched to a pack code!'}
+              {query ? 'Hãy thử từ khóa khác.' : 'Mọi mục từ Steam hiện đều đã khớp với một mã pack.'}
             </p>
           </section>
         ) : (
@@ -215,11 +215,11 @@ export function UnmappedDlcsExplorer() {
         <div className="rounded-3xl border border-blue-200 bg-blue-50 p-6 flex gap-4 items-start">
           <Info className="h-6 w-6 text-blue-700 shrink-0 mt-0.5" />
           <div className="space-y-2">
-            <h4 className="font-black text-blue-900 uppercase tracking-wider text-xs">Why is this useful?</h4>
+            <h4 className="font-black text-blue-900 uppercase tracking-wider text-xs">Danh sách này dùng để làm gì?</h4>
             <p className="text-sm leading-relaxed text-blue-800 font-medium opacity-90">
-              When EA releases a new Kit or Pack, Steam adds it before we can update the internal registry.
-              This UI helps you see exactly what Steam is sending so you can add the correct name and Steam App ID to
-              <code className="mx-1 rounded bg-blue-700/10 px-1.5 py-0.5 font-bold text-blue-900">data/pack-overrides.json</code> or update the registry in
+              Khi EA phát hành Kit hoặc pack mới, Steam thêm nó trước khi chúng ta kịp cập nhật danh mục nội bộ.
+              Giao diện này cho bạn thấy chính xác dữ liệu Steam gửi về, để bạn thêm đúng tên và Steam App ID vào
+              <code className="mx-1 rounded bg-blue-700/10 px-1.5 py-0.5 font-bold text-blue-900">data/pack-overrides.json</code> hoặc cập nhật danh mục trong
               <code className="mx-1 rounded bg-blue-700/10 px-1.5 py-0.5 font-bold text-blue-900">lib/sims-reference.ts</code>.
             </p>
           </div>
@@ -280,14 +280,14 @@ function DlcCard({
           {dlc.name}
         </h3>
         <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-           <span>Last seen: {new Date(dlc.lastSeenAt).toLocaleDateString()}</span>
+           <span>Thấy lần cuối: {new Date(dlc.lastSeenAt).toLocaleDateString()}</span>
            <div className="flex gap-2">
              <button
                type="button"
                onClick={onDelete}
                disabled={disabled}
                className="rounded border border-badge-rose-border bg-badge-rose px-2 py-1 text-badge-rose-foreground hover:bg-badge-rose/20 disabled:opacity-50"
-               title="Delete"
+               title="Xóa"
              >
                <Trash2 className="h-3.5 w-3.5" />
              </button>
@@ -296,10 +296,10 @@ function DlcCard({
                onClick={onMap}
                disabled={disabled}
                className="rounded border border-badge-blue-border bg-badge-blue px-2 py-1 text-badge-blue-foreground hover:bg-badge-blue/20 disabled:opacity-50 flex items-center gap-1"
-               title="Add to Packs"
+               title="Thêm vào Pack"
              >
                <PlusCircle className="h-3.5 w-3.5" />
-               Map
+               Ánh xạ
              </button>
            </div>
         </div>
@@ -334,7 +334,7 @@ function MapDlcModal({
       <form onSubmit={handleSubmit} className="w-full max-w-md overflow-hidden rounded-[2rem] border border-border bg-card shadow-2xl">
         <div className="flex items-start justify-between gap-4 border-b border-border p-6">
           <div>
-            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Map to Pack Catalog</div>
+            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Ánh xạ vào danh mục pack</div>
             <h2 className="mt-2 text-xl font-black tracking-tight text-foreground line-clamp-1" title={dlc.name}>{dlc.name}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-full border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground">
@@ -343,27 +343,27 @@ function MapDlcModal({
         </div>
         <div className="grid gap-4 p-6">
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Pack Code</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Mã pack</span>
             <input
               value={packCode}
               onChange={(e) => setPackCode(e.target.value.toUpperCase())}
-              placeholder="e.g. SP83"
+              placeholder="ví dụ: SP83"
               required
               className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30"
             />
           </label>
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Display Name</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Tên hiển thị</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Wonderland Playroom Kit"
+              placeholder="ví dụ: Wonderland Playroom Kit"
               required
               className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30"
             />
           </label>
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Release Date</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Ngày phát hành</span>
             <input
               type="date"
               value={releaseDate}
@@ -372,25 +372,25 @@ function MapDlcModal({
             />
           </label>
           <label className="space-y-2">
-            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Pack Type</span>
+            <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Loại pack</span>
             <select
               value={packType}
               onChange={(e) => setPackType(e.target.value as SimsPackType)}
               className="h-11 w-full rounded-xl border border-border px-3 text-sm font-bold outline-none focus:border-ring focus:ring-4 focus:ring-ring/30"
             >
-              <option value="expansion">Expansion</option>
-              <option value="game_pack">Game Pack</option>
-              <option value="stuff_pack">Stuff Pack</option>
+              <option value="expansion">Gói mở rộng</option>
+              <option value="game_pack">Gói trò chơi</option>
+              <option value="stuff_pack">Gói đồ</option>
               <option value="kit">Kit</option>
               <option value="creator_kit">Creator Kit</option>
-              <option value="extra_content">Extra Content</option>
+              <option value="extra_content">Nội dung thêm</option>
             </select>
           </label>
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-border bg-muted p-5">
-          <button type="button" onClick={onClose} className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Cancel</button>
+          <button type="button" onClick={onClose} className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Hủy</button>
           <button type="submit" disabled={isSaving || !packCode} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-black text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-            {isSaving ? 'Mapping...' : 'Add to Catalog'}
+            {isSaving ? 'Đang ánh xạ…' : 'Thêm vào danh mục'}
           </button>
         </div>
       </form>

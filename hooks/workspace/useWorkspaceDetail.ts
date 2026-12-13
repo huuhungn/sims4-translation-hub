@@ -248,7 +248,7 @@ export function useWorkspaceDetail(input: {
         );
         const payload = (await response.json()) as WorkspaceDetailResponse;
         if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.error?.message || 'Failed to load workspace detail.');
+          throw new Error(payload.error?.message || 'Không tải được chi tiết dòng.');
         }
 
         if (!cancelled) {
@@ -260,7 +260,7 @@ export function useWorkspaceDetail(input: {
         }
 
         if (!cancelled) {
-          setDetailError(error instanceof Error ? error.message : 'Failed to load workspace detail.');
+          setDetailError(error instanceof Error ? error.message : 'Không tải được chi tiết dòng.');
         }
       } finally {
         if (!cancelled) {

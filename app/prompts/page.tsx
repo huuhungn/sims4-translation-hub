@@ -57,12 +57,12 @@ function formatChatProviderName(provider: ChatProviderName | null | undefined): 
   if (provider === '9router') return '9Router';
   if (provider === 'openmodel') return 'OpenModel';
   if (provider === 'ollama') return 'Ollama';
-  return 'Unknown';
+  return 'Không rõ';
 }
 
 function formatChatProviderOrder(providerOrder: ChatProviderName[] | undefined): string {
-  const labels = (providerOrder ?? []).map(formatChatProviderName).filter((label) => label !== 'Unknown');
-  return labels.length > 0 ? labels.join(' -> ') : 'Unknown';
+  const labels = (providerOrder ?? []).map(formatChatProviderName).filter((label) => label !== 'Không rõ');
+  return labels.length > 0 ? labels.join(' -> ') : 'Không rõ';
 }
 
 type RagEvidencePreview = {
@@ -275,11 +275,11 @@ type DictionaryIndexFailureSummary = {
 };
 
 const GLOSSARY_IMPACT_FILTERS: Array<{ value: GlossaryImpactFilter; label: string }> = [
-  { value: 'all', label: 'All sampled' },
-  { value: 'approved_issues', label: 'Approved issues' },
-  { value: 'needs_canonical', label: 'Needs canonical term' },
-  { value: 'not_scored', label: 'Not scored' },
-  { value: 'operational_timeout', label: 'Operational timeout' },
+  { value: 'all', label: 'Tất cả mẫu' },
+  { value: 'approved_issues', label: 'Đã duyệt có vấn đề' },
+  { value: 'needs_canonical', label: 'Cần thuật ngữ chuẩn' },
+  { value: 'not_scored', label: 'Chưa chấm điểm' },
+  { value: 'operational_timeout', label: 'Quá thời gian vận hành' },
 ];
 const GLOSSARY_IMPACT_QUEUE_STORAGE_PREFIX = 'sims4.glossaryImpactReview.nextIndex';
 const GLOSSARY_IMPACT_BATCH_STORAGE_PREFIX = 'sims4.glossaryImpactReview.batchIndex';
@@ -775,7 +775,7 @@ export default function PromptsPage() {
       const response = await fetch('/api/ai/rag-health');
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load RAG health.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không tải được tình trạng RAG.' });
         return null;
       }
 
@@ -789,13 +789,13 @@ export default function PromptsPage() {
         setMessage({
           type: data.data.canQueueDictionaryReindex ? 'success' : 'error',
           text: data.data.canQueueDictionaryReindex
-            ? 'Preflight passed. Dictionary reindex can be queued safely.'
-            : `Preflight blocked: ${data.data.blockers?.join(' | ') || 'one or more checks failed.'}`,
+            ? 'Kiểm tra trước đã đạt. Có thể xếp hàng lập chỉ mục lại từ điển an toàn.'
+            : `Kiểm tra trước bị chặn: ${data.data.blockers?.join(' | ') || 'một hoặc nhiều mục kiểm tra thất bại.'}`,
         });
       }
       return data.data as RagHealthReport;
     } catch {
-      setMessage({ type: 'error', text: 'Failed to load RAG health.' });
+      setMessage({ type: 'error', text: 'Không tải được tình trạng RAG.' });
       return null;
     } finally {
       if (!options.silent) {
@@ -814,7 +814,7 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to run RAG quality evaluation.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không chạy được chấm điểm chất lượng RAG.' });
         return;
       }
 
@@ -824,12 +824,12 @@ export default function PromptsPage() {
       setMessage({
         type: evaluatedCases > 0 ? 'success' : 'error',
         text: evaluatedCases > 0
-          ? `RAG quality eval completed: ${evaluatedCases.toLocaleString()} case(s), ${seededCases.toLocaleString()} seeded${latestRunId ? `, run #${latestRunId}` : ''}.`
-          : 'RAG quality eval completed, but no eval cases were available. Approve translations and backfill approved memory, then run quality eval again.',
+          ? `Đã chấm điểm chất lượng RAG xong: ${evaluatedCases.toLocaleString()} trường hợp, ${seededCases.toLocaleString()} trường hợp khởi tạo${latestRunId ? `, lượt chạy #${latestRunId}` : ''}.`
+          : 'Đã chấm điểm chất lượng RAG xong nhưng không có trường hợp nào để chấm. Hãy duyệt bản dịch và bổ sung bộ nhớ đã duyệt, rồi chạy lại chấm điểm chất lượng.',
       });
       void loadRagHealth({ silent: true });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to run RAG quality evaluation.' });
+      setMessage({ type: 'error', text: 'Không chạy được chấm điểm chất lượng RAG.' });
     } finally {
       setRunningQualityEval(false);
     }
@@ -890,7 +890,7 @@ export default function PromptsPage() {
 
   const handleSave = async () => {
     if (!selectedModel) {
-      setMessage({ type: 'error', text: 'Model name is required.' });
+      setMessage({ type: 'error', text: 'Cần nhập tên mô hình.' });
       return;
     }
 
@@ -907,14 +907,14 @@ export default function PromptsPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setMessage({ type: 'success', text: 'Prompts saved securely. Pipeline will reflect changes immediately.' });
+        setMessage({ type: 'success', text: 'Đã lưu prompt. Quy trình sẽ áp dụng thay đổi ngay.' });
         void refreshPrompts();
         void loadRagHealth({ silent: true });
       } else {
-        setMessage({ type: 'error', text: data.error || 'Failed to save.' });
+        setMessage({ type: 'error', text: data.error || 'Không lưu được.' });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Network error.' });
+      setMessage({ type: 'error', text: 'Lỗi mạng.' });
     } finally {
       setSaving(false);
       setTimeout(() => setMessage(null), 5000);
@@ -924,17 +924,17 @@ export default function PromptsPage() {
   const resetToRecommendedPrompt = () => {
     setEvalPrompt(DEFAULT_EVALUATION_PROMPT);
     setFallbackPrompt(DEFAULT_FALLBACK_PROMPT);
-    setMessage({ type: 'success', text: `Loaded Recommended ${PROMPT_RECOMMENDED_VERSION}. Save to apply it to this model.` });
+    setMessage({ type: 'success', text: `Đã nạp bản đề xuất ${PROMPT_RECOMMENDED_VERSION}. Bấm Lưu cấu hình để áp dụng cho mô hình này.` });
   };
 
   const applyBalancedToneStyle = () => {
     setFallbackPrompt((current) => applyPromptToneStyle(current, 'balanced'));
-    setMessage({ type: 'success', text: `Added the ${PROMPT_TONE_STYLES.balanced.label} tone style. Save to apply it to this model.` });
+    setMessage({ type: 'success', text: `Đã thêm giọng văn ${PROMPT_TONE_STYLES.balanced.label}. Bấm Lưu cấu hình để áp dụng cho mô hình này.` });
   };
 
   const applyRecommendedPromptVersion = async () => {
     if (!selectedModel) {
-      setMessage({ type: 'error', text: 'Model name is required before applying the recommended prompt.' });
+      setMessage({ type: 'error', text: 'Cần nhập tên mô hình trước khi áp dụng prompt đề xuất.' });
       return;
     }
 
@@ -953,7 +953,7 @@ export default function PromptsPage() {
       });
       const data = await res.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error || `Failed to apply Recommended ${PROMPT_RECOMMENDED_VERSION}.` });
+        setMessage({ type: 'error', text: data.error || `Không áp dụng được bản đề xuất ${PROMPT_RECOMMENDED_VERSION}.` });
         return;
       }
 
@@ -963,10 +963,10 @@ export default function PromptsPage() {
       await loadRagHealth({ silent: true });
       setMessage({
         type: 'success',
-        text: `Applied fallback Recommended ${PROMPT_RECOMMENDED_VERSION} while preserving this model's evaluation prompt. Existing scores may now be stale; re-run Evaluate before trusting Recommended or auto-approve.`,
+        text: `Đã áp dụng bản đề xuất dự phòng ${PROMPT_RECOMMENDED_VERSION} và giữ nguyên prompt chấm điểm của mô hình này. Điểm hiện có có thể đã cũ; hãy chấm điểm lại trước khi tin vào phương án đề xuất hoặc tự động duyệt.`,
       });
     } catch {
-      setMessage({ type: 'error', text: `Failed to apply Recommended ${PROMPT_RECOMMENDED_VERSION}.` });
+      setMessage({ type: 'error', text: `Không áp dụng được bản đề xuất ${PROMPT_RECOMMENDED_VERSION}.` });
     } finally {
       setSaving(false);
       setTimeout(() => setMessage(null), 7000);
@@ -977,7 +977,7 @@ export default function PromptsPage() {
     const runtimeModel = runtimeModelInfo.configuredChatModel;
     const aliasPrompt = findPromptForModel(runtimeModel, prompts);
     if (!runtimeModel || !aliasPrompt || aliasPrompt.modelName === runtimeModel) {
-      setMessage({ type: 'error', text: 'No alias prompt is available to copy into the runtime model.' });
+      setMessage({ type: 'error', text: 'Không có prompt bí danh nào để sao chép sang mô hình đang chạy.' });
       return;
     }
 
@@ -994,7 +994,7 @@ export default function PromptsPage() {
       });
       const data = await res.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error || `Failed to create prompt config for ${runtimeModel}.` });
+        setMessage({ type: 'error', text: data.error || `Không tạo được cấu hình prompt cho ${runtimeModel}.` });
         return;
       }
 
@@ -1004,10 +1004,10 @@ export default function PromptsPage() {
       await loadRagHealth({ silent: true });
       setMessage({
         type: 'success',
-        text: `Created prompt config for ${runtimeModel} from ${aliasPrompt.modelName}. Runtime prompts now have an exact model match.`,
+        text: `Đã tạo cấu hình prompt cho ${runtimeModel} từ ${aliasPrompt.modelName}. Prompt lúc chạy giờ khớp chính xác với mô hình.`,
       });
     } catch {
-      setMessage({ type: 'error', text: `Failed to create prompt config for ${runtimeModel}.` });
+      setMessage({ type: 'error', text: `Không tạo được cấu hình prompt cho ${runtimeModel}.` });
     } finally {
       setCopyingRuntimePrompt(false);
       setTimeout(() => setMessage(null), 7000);
@@ -1020,13 +1020,13 @@ export default function PromptsPage() {
       const response = await fetch('/api/ai/context-preview');
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load context preview.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không tải được bản xem trước ngữ cảnh.' });
         return;
       }
 
       setContextPreview(data.data);
     } catch {
-      setMessage({ type: 'error', text: 'Failed to load context preview.' });
+      setMessage({ type: 'error', text: 'Không tải được bản xem trước ngữ cảnh.' });
     } finally {
       setPreviewLoading(false);
     }
@@ -1040,8 +1040,8 @@ export default function PromptsPage() {
         setMessage({
           type: 'error',
           text: preflight?.blockers?.length
-            ? `Reindex blocked: ${preflight.blockers.join(' | ')}`
-            : 'Reindex blocked: RAG preflight did not pass.',
+            ? `Lập chỉ mục lại bị chặn: ${preflight.blockers.join(' | ')}`
+            : 'Lập chỉ mục lại bị chặn: kiểm tra trước RAG không đạt.',
         });
         return;
       }
@@ -1053,7 +1053,7 @@ export default function PromptsPage() {
       });
       const data = (await response.json()) as DictionaryReindexResponse;
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue dictionary reindex.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không xếp hàng được lập chỉ mục lại từ điển.' });
         return;
       }
 
@@ -1072,12 +1072,12 @@ export default function PromptsPage() {
         type: 'success',
         text:
           mode === 'resume'
-            ? 'Dictionary vector reindex resume queued. This panel will auto-refresh while jobs are running.'
-            : 'Dictionary vector reindex queued. This panel will auto-refresh while jobs are running.',
+            ? 'Đã xếp hàng tiếp tục lập chỉ mục vector từ điển. Bảng này sẽ tự làm mới khi tác vụ đang chạy.'
+            : 'Đã xếp hàng lập chỉ mục lại vector từ điển. Bảng này sẽ tự làm mới khi tác vụ đang chạy.',
       });
       void loadDictionaryIndexStatus({ silent: true });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to queue dictionary reindex.' });
+      setMessage({ type: 'error', text: 'Không xếp hàng được lập chỉ mục lại từ điển.' });
     } finally {
       setReindexing(false);
     }
@@ -1091,18 +1091,18 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to stop dictionary reindex run.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không dừng được lượt lập chỉ mục lại từ điển.' });
         return;
       }
 
       setMessage({
         type: 'success',
-        text: `Dictionary reindex stop requested: ${Number(data.data?.activeJobsSignaled ?? 0).toLocaleString()} active batch(es) signaled, ${Number(data.data?.queuedJobsRemoved ?? 0).toLocaleString()} queued batch(es) removed.`,
+        text: `Đã yêu cầu dừng lập chỉ mục lại từ điển: đã báo dừng ${Number(data.data?.activeJobsSignaled ?? 0).toLocaleString()} lô xử lý đang chạy, đã gỡ ${Number(data.data?.queuedJobsRemoved ?? 0).toLocaleString()} lô xử lý đang chờ.`,
       });
       void loadDictionaryIndexStatus({ silent: true });
       void loadRagHealth({ silent: true });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to stop dictionary reindex run.' });
+      setMessage({ type: 'error', text: 'Không dừng được lượt lập chỉ mục lại từ điển.' });
     } finally {
       setStoppingRun(false);
     }
@@ -1112,9 +1112,9 @@ export default function PromptsPage() {
     const failures = dictionaryOperations?.failureSummary?.recentFailures ?? ragHealth?.failureSummary?.recentFailures ?? [];
     try {
       await navigator.clipboard.writeText(failures.map((failure) => failure.sourceId).join('\n'));
-      setMessage({ type: 'success', text: `Copied ${failures.length.toLocaleString()} recent failure source ID(s).` });
+      setMessage({ type: 'success', text: `Đã sao chép ${failures.length.toLocaleString()} ID nguồn lỗi gần đây.` });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to copy failure source IDs.' });
+      setMessage({ type: 'error', text: 'Không sao chép được ID nguồn lỗi.' });
     }
   };
 
@@ -1122,9 +1122,9 @@ export default function PromptsPage() {
     const failures = dictionaryOperations?.failureSummary?.recentFailures ?? ragHealth?.failureSummary?.recentFailures ?? [];
     try {
       await navigator.clipboard.writeText(JSON.stringify(failures, null, 2));
-      setMessage({ type: 'success', text: `Copied ${failures.length.toLocaleString()} recent failure record(s) as JSON.` });
+      setMessage({ type: 'success', text: `Đã sao chép ${failures.length.toLocaleString()} bản ghi lỗi gần đây dạng JSON.` });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to copy failure JSON.' });
+      setMessage({ type: 'error', text: 'Không sao chép được JSON lỗi.' });
     }
   };
 
@@ -1142,18 +1142,18 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to retry quarantined dictionary sources.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không thử lại được các nguồn từ điển bị cách ly.' });
         return;
       }
 
       setMessage({
         type: 'success',
-        text: `Retry queued for ${Number(data.data?.queuedCount ?? 0).toLocaleString()} quarantined NaN source(s).`,
+        text: `Đã xếp hàng thử lại cho ${Number(data.data?.queuedCount ?? 0).toLocaleString()} nguồn NaN bị cách ly.`,
       });
       void loadDictionaryIndexStatus({ silent: true });
       void loadRagHealth({ silent: true });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to retry quarantined dictionary sources.' });
+      setMessage({ type: 'error', text: 'Không thử lại được các nguồn từ điển bị cách ly.' });
     } finally {
       setRetryingDictionaryFailures(false);
     }
@@ -1190,20 +1190,20 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to reset dictionary vector data.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không đặt lại được dữ liệu vector từ điển.' });
         return;
       }
 
       setMessage({
         type: 'success',
-        text: `Dictionary vector reset complete: ${Number(data.data?.embeddingsDeleted ?? 0).toLocaleString()} embeddings, ${Number(data.data?.failuresDeleted ?? 0).toLocaleString()} failures, ${Number(data.data?.runsDeleted ?? 0).toLocaleString()} runs deleted.`,
+        text: `Đã đặt lại vector từ điển: đã xóa ${Number(data.data?.embeddingsDeleted ?? 0).toLocaleString()} embedding, ${Number(data.data?.failuresDeleted ?? 0).toLocaleString()} lỗi, ${Number(data.data?.runsDeleted ?? 0).toLocaleString()} lượt chạy.`,
       });
       void loadDictionaryIndexStatus({ silent: true });
       void loadRagHealth({ silent: true });
       setResetDialogScope(null);
       setResetConfirmationText('');
     } catch {
-      setMessage({ type: 'error', text: 'Failed to reset dictionary vector data.' });
+      setMessage({ type: 'error', text: 'Không đặt lại được dữ liệu vector từ điển.' });
     } finally {
       setResettingDictionary(false);
     }
@@ -1222,7 +1222,7 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to seed glossary.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không khởi tạo được bảng thuật ngữ.' });
         return;
       }
 
@@ -1230,17 +1230,17 @@ export default function PromptsPage() {
       if (dryRun) {
         setMessage({
           type: 'success',
-          text: `Glossary seed dry-run: ${(data.data.toInsert?.length ?? 0).toLocaleString()} to insert, ${(data.data.toUpdate?.length ?? 0).toLocaleString()} system rows to update, ${(data.data.preservedManual?.length ?? 0).toLocaleString()} manual rows preserved, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.`,
+          text: `Chạy thử khởi tạo bảng thuật ngữ: ${(data.data.toInsert?.length ?? 0).toLocaleString()} mục sẽ thêm, ${(data.data.toUpdate?.length ?? 0).toLocaleString()} dòng hệ thống sẽ cập nhật, ${(data.data.preservedManual?.length ?? 0).toLocaleString()} dòng thủ công được giữ, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString()} mục bỏ qua vì mơ hồ.`,
         });
       } else {
         setMessage({
           type: 'success',
-          text: `Glossary seed finished: ${data.data.createdCount} created, ${data.data.updatedCount} updated, ${data.data.skippedCount} skipped.`,
+          text: `Đã khởi tạo bảng thuật ngữ: tạo ${data.data.createdCount}, cập nhật ${data.data.updatedCount}, bỏ qua ${data.data.skippedCount}.`,
         });
         void loadRagHealth({ silent: true });
       }
     } catch {
-      setMessage({ type: 'error', text: 'Failed to seed glossary.' });
+      setMessage({ type: 'error', text: 'Không khởi tạo được bảng thuật ngữ.' });
     } finally {
       setSeedingGlossary(false);
     }
@@ -1252,7 +1252,7 @@ export default function PromptsPage() {
       const response = await fetch('/api/glossary/impact-audit?sampleLimit=20&includeEvidence=true');
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to load glossary impact audit.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không tải được báo cáo ảnh hưởng của bảng thuật ngữ.' });
         return;
       }
       setGlossaryImpactAudit(data.data);
@@ -1261,10 +1261,10 @@ export default function PromptsPage() {
       const needsReviewRows = Number(data.data?.totals?.needsReview ?? 0);
       setMessage({
         type: 'success',
-        text: `Glossary impact audit loaded: ${approvedRows.toLocaleString()} approved row(s), ${needsReviewRows.toLocaleString()} non-approved row(s) need review.`,
+        text: `Đã tải báo cáo ảnh hưởng của bảng thuật ngữ: ${approvedRows.toLocaleString()} dòng đã duyệt, ${needsReviewRows.toLocaleString()} dòng chưa duyệt cần soát.`,
       });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to load glossary impact audit.' });
+      setMessage({ type: 'error', text: 'Không tải được báo cáo ảnh hưởng của bảng thuật ngữ.' });
     } finally {
       setLoadingGlossaryImpact(false);
     }
@@ -1284,7 +1284,7 @@ export default function PromptsPage() {
 
   const openNextGlossaryImpactIssue = () => {
     if (filteredGlossaryImpactRows.length === 0) {
-      setMessage({ type: 'error', text: 'No visible glossary issue is available for the active filter.' });
+      setMessage({ type: 'error', text: 'Không có vấn đề thuật ngữ nào hiển thị với bộ lọc hiện tại.' });
       return;
     }
 
@@ -1301,7 +1301,7 @@ export default function PromptsPage() {
 
   const copyVisibleGlossaryImpactRowIds = async () => {
     if (filteredGlossaryImpactRows.length === 0) {
-      setMessage({ type: 'error', text: 'No visible glossary row IDs to copy for the active filter.' });
+      setMessage({ type: 'error', text: 'Không có ID dòng thuật ngữ nào hiển thị để sao chép với bộ lọc hiện tại.' });
       return;
     }
 
@@ -1310,17 +1310,17 @@ export default function PromptsPage() {
       await navigator.clipboard.writeText(rowIds);
       setMessage({
         type: 'success',
-        text: `Copied ${filteredGlossaryImpactRows.length.toLocaleString()} visible glossary row ID(s) for ${glossaryImpactFilter.replace(/_/g, ' ')}.`,
+        text: `Đã sao chép ${filteredGlossaryImpactRows.length.toLocaleString()} ID dòng thuật ngữ đang hiển thị cho bộ lọc ${glossaryImpactFilter.replace(/_/g, ' ')}.`,
       });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to copy visible glossary row IDs.' });
+      setMessage({ type: 'error', text: 'Không sao chép được ID dòng thuật ngữ đang hiển thị.' });
     }
   };
 
   const queueGlossaryImpactDeepEvaluate = async (translationIds: number[], label: string) => {
     const uniqueTranslationIds = [...new Set(translationIds)].slice(0, 50);
     if (uniqueTranslationIds.length === 0) {
-      setMessage({ type: 'error', text: 'Select at least one glossary impact row before Deep Evaluate.' });
+      setMessage({ type: 'error', text: 'Chọn ít nhất một dòng thuật ngữ trước khi chấm điểm sâu.' });
       return false;
     }
 
@@ -1340,16 +1340,16 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue Deep Evaluate.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không xếp hàng được chấm điểm sâu.' });
         return false;
       }
       setMessage({
         type: 'success',
-        text: `Deep Evaluate queued for ${uniqueTranslationIds.length.toLocaleString()} ${label} row(s). It is evaluate-only and will not approve rows.`,
+        text: `Đã xếp hàng chấm điểm sâu cho ${uniqueTranslationIds.length.toLocaleString()} dòng (${label}). Tác vụ chỉ chấm điểm, không duyệt dòng nào.`,
       });
       return true;
     } catch {
-      setMessage({ type: 'error', text: 'Failed to queue Deep Evaluate.' });
+      setMessage({ type: 'error', text: 'Không xếp hàng được chấm điểm sâu.' });
       return false;
     } finally {
       setDeepEvaluatingGlossaryRows(false);
@@ -1357,7 +1357,7 @@ export default function PromptsPage() {
   };
 
   const deepEvaluateSelectedGlossaryRows = async () => {
-    const queued = await queueGlossaryImpactDeepEvaluate(selectedGlossaryImpactRows, 'selected glossary');
+    const queued = await queueGlossaryImpactDeepEvaluate(selectedGlossaryImpactRows, 'thuật ngữ đã chọn');
     if (queued) {
       setSelectedGlossaryImpactRows([]);
     }
@@ -1365,7 +1365,7 @@ export default function PromptsPage() {
 
   const deepEvaluateNextGlossaryImpactBatch = async () => {
     if (filteredGlossaryImpactRows.length === 0) {
-      setMessage({ type: 'error', text: 'No visible glossary issue is available for the active filter.' });
+      setMessage({ type: 'error', text: 'Không có vấn đề thuật ngữ nào hiển thị với bộ lọc hiện tại.' });
       return;
     }
 
@@ -1382,7 +1382,7 @@ export default function PromptsPage() {
     );
     const queued = await queueGlossaryImpactDeepEvaluate(
       batchRows.map((row) => row.id),
-      `${getGlossaryImpactFilterLabel(glossaryImpactFilter).toLowerCase()} batch`
+      `lô xử lý ${getGlossaryImpactFilterLabel(glossaryImpactFilter).toLowerCase()}`
     );
     if (queued) {
       const lastBatchRow = batchRows.at(-1);
@@ -1396,7 +1396,7 @@ export default function PromptsPage() {
   const queueGlossaryImpactAiTranslate = async (translationIds: number[], label: string) => {
     const uniqueTranslationIds = [...new Set(translationIds)].slice(0, 50);
     if (uniqueTranslationIds.length === 0) {
-      setMessage({ type: 'error', text: 'No visible glossary row needs AI Translate before review.' });
+      setMessage({ type: 'error', text: 'Không có dòng thuật ngữ nào đang hiển thị cần dịch bằng AI trước khi soát.' });
       return false;
     }
 
@@ -1409,18 +1409,18 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue AI Translate.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không xếp hàng được dịch bằng AI.' });
         return false;
       }
       const acceptedCount = Number(data.data?.acceptedCount ?? uniqueTranslationIds.length);
       const skippedCount = Number(data.data?.skippedCount ?? 0);
       setMessage({
         type: 'success',
-        text: `AI Translate queued for ${acceptedCount.toLocaleString()} ${label} row(s); ${skippedCount.toLocaleString()} already queued/skipped. Deep Evaluate after suggestions finish.`,
+        text: `Đã xếp hàng dịch bằng AI cho ${acceptedCount.toLocaleString()} dòng (${label}); ${skippedCount.toLocaleString()} dòng đã có trong hàng đợi hoặc bị bỏ qua. Hãy chấm điểm sâu sau khi có gợi ý.`,
       });
       return true;
     } catch {
-      setMessage({ type: 'error', text: 'Failed to queue AI Translate.' });
+      setMessage({ type: 'error', text: 'Không xếp hàng được dịch bằng AI.' });
       return false;
     } finally {
       setTranslatingGlossaryRows(false);
@@ -1432,7 +1432,7 @@ export default function PromptsPage() {
     if (translateRows.length === 0) {
       setMessage({
         type: 'error',
-        text: 'No visible glossary row needs AI Translate. Use Deep Evaluate for rows that already have candidates.',
+        text: 'Không có dòng thuật ngữ nào đang hiển thị cần dịch bằng AI. Dùng chấm điểm sâu cho các dòng đã có phương án.',
       });
       return;
     }
@@ -1469,17 +1469,17 @@ export default function PromptsPage() {
       });
       const data = await response.json();
       if (!data.success) {
-        setMessage({ type: 'error', text: data.error?.message ?? 'Failed to queue semantic memory backfill.' });
+        setMessage({ type: 'error', text: data.error?.message ?? 'Không xếp hàng được bổ sung bộ nhớ ngữ nghĩa.' });
         return;
       }
 
       setMessage({
         type: 'success',
-        text: `Semantic memory backfill queued: ${Number(data.data?.queuedCount ?? 0).toLocaleString()} job(s).`,
+        text: `Đã xếp hàng bổ sung bộ nhớ ngữ nghĩa: ${Number(data.data?.queuedCount ?? 0).toLocaleString()} tác vụ.`,
       });
       void loadRagHealth({ silent: true });
     } catch {
-      setMessage({ type: 'error', text: 'Failed to queue semantic memory backfill.' });
+      setMessage({ type: 'error', text: 'Không xếp hàng được bổ sung bộ nhớ ngữ nghĩa.' });
     } finally {
       setBackfillingSemantic(false);
     }
@@ -1548,7 +1548,7 @@ export default function PromptsPage() {
     ragHealth?.dictionaryIndex?.embeddingInputVersion ??
     'dictionary-embedding-text-hygiene-v5';
   const dictionaryVectorLocales = dictionaryIndex?.isAllLocaleVectorIndex
-    ? ['all dictionary locales']
+    ? ['mọi ngôn ngữ trong từ điển']
     : dictionaryIndex?.vectorLocales?.length
       ? dictionaryIndex.vectorLocales
       : ['English'];
@@ -1605,17 +1605,17 @@ export default function PromptsPage() {
   const staleScoreCount = scoreFreshness?.staleCandidateScores ?? 0;
   const scoredCandidateCount = scoreFreshness?.candidateScores ?? 0;
   const scoreFreshnessDetail = staleScoreCount > 0
-    ? `${staleScoreCount.toLocaleString()} scored candidates need re-evaluation`
-    : `${scoredCandidateCount.toLocaleString()} scored candidates are current`;
+    ? `${staleScoreCount.toLocaleString()} phương án đã chấm cần chấm lại`
+    : `${scoredCandidateCount.toLocaleString()} phương án đã chấm còn mới`;
   const scoreFreshnessDescription = staleScoreCount > 0
-    ? 'Scores were created with an older evaluation prompt, version, or model. This does not affect dictionary vectors/RAG, but re-run Evaluate Options before trusting Recommended or auto-approve.'
-    : 'Scores match the current evaluation prompt, evaluator version, and chat model.';
+    ? 'Điểm được tạo bằng prompt chấm điểm, phiên bản hoặc mô hình cũ hơn. Việc này không ảnh hưởng vector từ điển/RAG, nhưng hãy chấm điểm lại phương án trước khi tin vào phương án đề xuất hoặc tự động duyệt.'
+    : 'Điểm khớp với prompt chấm điểm, phiên bản bộ chấm và mô hình chat hiện tại.';
   const ragQuality = preflight?.ragQuality ?? null;
   const ragQualityEvalActionText = ragQuality
     ? ragQuality.evaluationCases.total > 0
-      ? 'Runs bounded evidence quality metrics and persists the latest eval run/traces for RAG Health.'
-      : 'Approve translations and backfill approved memory, then run quality eval.'
-    : 'Run Preflight first to load RAG quality status.';
+      ? 'Chạy các chỉ số chất lượng bằng chứng có giới hạn và lưu lượt chấm/trace mới nhất cho Tình trạng RAG.'
+      : 'Hãy duyệt bản dịch và bổ sung bộ nhớ đã duyệt, rồi chạy chấm điểm chất lượng.'
+    : 'Chạy Kiểm tra trước để tải trạng thái chất lượng RAG.';
   const memoryTrustState = preflight?.memoryTrustState ?? 'bootstrap';
   const memoryTrustReasons = preflight?.memoryTrustReasons ?? [];
   const recommendedNextActions = preflight?.recommendedNextActions ?? [];
@@ -1636,28 +1636,28 @@ export default function PromptsPage() {
   const preflightItems: PreflightChecklistItem[] = preflight
     ? [
         {
-          label: 'Ollama embeddings',
+          label: 'Embedding Ollama',
           ok: preflight.ollama.ok,
           detail: preflight.ollama.ok
-            ? `${preflight.ollama.embeddingModel} available${
+            ? `${preflight.ollama.embeddingModel} sẵn sàng${
                 preflight.ollama.observedEmbeddingDimensions
                   ? ` (${preflight.ollama.observedEmbeddingDimensions.toLocaleString()}d)`
                   : ''
-              }${preflight.ollama.embeddingSmokeTest === false ? (ollamaBusyWarning ? ', smoke skipped while AI Tasks are busy' : ', smoke test failed') : ''}`
-            : preflight.ollama.error ?? 'Embedding model is not ready',
+              }${preflight.ollama.embeddingSmokeTest === false ? (ollamaBusyWarning ? ', bỏ qua kiểm tra nhanh vì Tác vụ AI đang bận' : ', kiểm tra nhanh thất bại') : ''}`
+            : preflight.ollama.error ?? 'Mô hình embedding chưa sẵn sàng',
           description: preflight.ollama.expectedEmbeddingDimensions
-            ? `Expected vector dimension: ${preflight.ollama.expectedEmbeddingDimensions.toLocaleString()}.`
+            ? `Số chiều vector mong đợi: ${preflight.ollama.expectedEmbeddingDimensions.toLocaleString()}.`
             : undefined,
         },
         {
-          label: 'Docker dictionary worker',
+          label: 'Worker từ điển Docker',
           ok: preflight.dictionaryWorker.ok,
           detail: preflight.dictionaryWorker.ok
-            ? `Heartbeat ${formatAge(preflight.dictionaryWorker.ageMs)} ago`
-            : preflight.dictionaryWorker.error ?? 'Worker heartbeat missing',
+            ? `Tín hiệu gần nhất: ${formatAge(preflight.dictionaryWorker.ageMs)}`
+            : preflight.dictionaryWorker.error ?? 'Không có tín hiệu từ worker',
         },
         {
-          label: 'Dictionary queue idle',
+          label: 'Hàng đợi từ điển rảnh',
           ok:
             Math.max(
               0,
@@ -1672,83 +1672,83 @@ export default function PromptsPage() {
               0,
               preflight.dictionaryQueue.queueHealth.active -
                 (preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ?? 0)
-            )} blocking active, ` +
-            `${(preflight.dictionaryQueue.queueHealth.waiting + (preflight.dictionaryQueue.queueHealth.delayed ?? 0)).toLocaleString()} queued` +
-            `${preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ? `, ${preflight.dictionaryIndexRuns.resetAvailability.staleActiveJobs.toLocaleString()} stale stop record(s)` : ''}`,
+            )} đang chạy gây chặn, ` +
+            `${(preflight.dictionaryQueue.queueHealth.waiting + (preflight.dictionaryQueue.queueHealth.delayed ?? 0)).toLocaleString()} đang chờ` +
+            `${preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ? `, ${preflight.dictionaryIndexRuns.resetAvailability.staleActiveJobs.toLocaleString()} bản ghi dừng đã cũ` : ''}`,
           description: preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs
-            ? 'Stop-requested active BullMQ rows with no durable current run are ignored for Resume/Reindex.'
+            ? 'Các dòng BullMQ đang chạy đã được yêu cầu dừng mà không có lượt chạy lưu bền hiện tại sẽ bị bỏ qua khi Tiếp tục/Lập chỉ mục lại.'
             : undefined,
         },
         {
-          label: 'Glossary',
+          label: 'Bảng thuật ngữ',
           ok: preflight.glossary.totalEntries > 0,
           detail:
-            `${preflight.glossary.totalEntries.toLocaleString()} terms, ${preflight.glossary.lockedEntries.toLocaleString()} locked` +
-            `${preflight.glossary.excludedEntries ? `, ${preflight.glossary.excludedEntries.toLocaleString()} excluded` : ''}`,
+            `${preflight.glossary.totalEntries.toLocaleString()} thuật ngữ, ${preflight.glossary.lockedEntries.toLocaleString()} bị khóa` +
+            `${preflight.glossary.excludedEntries ? `, ${preflight.glossary.excludedEntries.toLocaleString()} bị loại trừ` : ''}`,
           description: preflight.glossary.recentExcludedTerms?.length
-            ? `Excluded terms are kept as a record but never enforced. Recently excluded: ${preflight.glossary.recentExcludedTerms.join(', ')}.`
+            ? `Thuật ngữ bị loại trừ vẫn được lưu lại nhưng không bao giờ được áp dụng. Mới loại trừ gần đây: ${preflight.glossary.recentExcludedTerms.join(', ')}.`
             : undefined,
         },
         {
-          label: 'Approved memory',
+          label: 'Bộ nhớ đã duyệt',
           ok: preflight.semanticMemory.semanticMemoryRows > 0 || preflight.semanticMemory.approvedTranslations === 0,
-          detail: `${preflight.semanticMemory.semanticMemoryRows.toLocaleString()} memory rows, ${preflight.semanticMemory.approvedTranslations.toLocaleString()} approved strings`,
+          detail: `${preflight.semanticMemory.semanticMemoryRows.toLocaleString()} dòng bộ nhớ, ${preflight.semanticMemory.approvedTranslations.toLocaleString()} chuỗi đã duyệt`,
         },
         {
-          label: 'Memory trust',
+          label: 'Độ tin cậy bộ nhớ',
           ok: memoryTrustState === 'trusted',
           detail:
             memoryTrustState === 'trusted'
-              ? 'Trusted RAG gate active'
-              : 'Bootstrap mode: score-based auto-approve is audited, strict evidence gate is not active yet',
+              ? 'Cổng RAG tin cậy đang bật'
+              : 'Chế độ khởi động: tự động duyệt theo điểm đang được kiểm tra, cổng bằng chứng nghiêm ngặt chưa bật',
           description:
             memoryTrustState === 'trusted'
-              ? 'Auto-approve requires strong approved-memory evidence.'
-              : memoryTrustReasons[0] ?? 'Evidence quality, approved memory coverage, or persisted quality metrics still need attention.',
+              ? 'Tự động duyệt cần bằng chứng mạnh từ bộ nhớ đã duyệt.'
+              : memoryTrustReasons[0] ?? 'Chất lượng bằng chứng, độ phủ bộ nhớ đã duyệt hoặc chỉ số chất lượng đã lưu vẫn cần xem lại.',
         },
         {
-          label: 'Score freshness',
+          label: 'Độ mới của điểm',
           ok: staleScoreCount === 0,
           detail: scoreFreshnessDetail,
           description: scoreFreshnessDescription,
         },
         {
-          label: 'RAG quality',
+          label: 'Chất lượng RAG',
           ok: (ragQuality?.evaluationCases.total ?? 0) > 0,
           detail: ragQuality
             ? ragQuality.latestMetrics
-              ? `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} traces | ${ragQuality.evaluationCases.total.toLocaleString()} eval cases | latest run #${ragQuality.latestMetrics.runId}`
-              : `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} traces | ${ragQuality.evaluationCases.total.toLocaleString()} eval cases | no persisted eval run`
-            : 'RAG quality telemetry unavailable',
+              ? `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} trace | ${ragQuality.evaluationCases.total.toLocaleString()} trường hợp chấm | lượt chạy mới nhất #${ragQuality.latestMetrics.runId}`
+              : `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} trace | ${ragQuality.evaluationCases.total.toLocaleString()} trường hợp chấm | chưa có lượt chấm được lưu`
+            : 'Không có số liệu chất lượng RAG',
           description: ragQuality
             ? ragQuality.latestMetrics
-              ? `Metrics saved ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}. Quality warnings ${formatMetricPercent(qualityWarningRate)}, operational warnings ${formatMetricPercent(operationalWarningRate)}, rerank fallbacks ${formatMetricPercent(rerankFallbackRate)}.`
-              : `No eval cases/run yet is an action item. Rerank: ${ragQuality.rerank.strategy}, ${ragQuality.rerank.timeoutMs.toLocaleString()}ms timeout.`
+              ? `Đã lưu chỉ số lúc ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}. Cảnh báo chất lượng ${formatMetricPercent(qualityWarningRate)}, cảnh báo vận hành ${formatMetricPercent(operationalWarningRate)}, rerank dự phòng ${formatMetricPercent(rerankFallbackRate)}.`
+              : `Chưa có trường hợp/lượt chấm, cần xử lý. Rerank: ${ragQuality.rerank.strategy}, giới hạn thời gian ${ragQuality.rerank.timeoutMs.toLocaleString()}ms.`
             : undefined,
         },
       ]
     : [];
   const canQueueByPreflight = preflight?.canQueueDictionaryReindex !== false;
   const ollamaUnavailableReason = preflight?.ollama.ok === false
-    ? `Ollama embedding model is not ready: ${preflight.ollama.error ?? 'embedding smoke test failed.'}`
+    ? `Mô hình embedding Ollama chưa sẵn sàng: ${preflight.ollama.error ?? 'kiểm tra nhanh embedding thất bại.'}`
     : null;
   const preflightBlockedReason = preflight?.blockers?.length
-    ? `Preflight blocked: ${preflight.blockers.join(' | ')}`
+    ? `Kiểm tra trước bị chặn: ${preflight.blockers.join(' | ')}`
     : null;
   const promptDiagnosticsBusyReason = ragHealthLoading
-    ? 'Preflight is already running. Wait for it to finish before starting another diagnostics action.'
+    ? 'Kiểm tra trước đang chạy. Chờ xong rồi mới chạy thao tác chẩn đoán khác.'
     : previewLoading
-      ? 'Context Preview is loading. Wait for it to finish before running Preflight or queueing vector work.'
+      ? 'Đang tải Xem trước ngữ cảnh. Chờ xong rồi mới chạy Kiểm tra trước hoặc xếp hàng tác vụ vector.'
       : indexLoading
-        ? 'Refresh Status is loading. Wait for it to finish before running Preflight or queueing vector work.'
+        ? 'Đang làm mới trạng thái. Chờ xong rồi mới chạy Kiểm tra trước hoặc xếp hàng tác vụ vector.'
         : null;
   const dictionaryQueueDisabledReason = promptDiagnosticsBusyReason ?? ollamaUnavailableReason ?? (
     preflight && !preflight.canQueueDictionaryReindex
-      ? preflightBlockedReason ?? 'Preflight is blocking dictionary queue actions.'
+      ? preflightBlockedReason ?? 'Kiểm tra trước đang chặn các thao tác hàng đợi từ điển.'
       : null
   );
   const qualityEvalDisabledReason = !preflight
-    ? 'Run Preflight first to load RAG quality status.'
+    ? 'Chạy Kiểm tra trước để tải trạng thái chất lượng RAG.'
     : promptDiagnosticsBusyReason ?? ollamaUnavailableReason;
   const resetRequiredPhrase = resetDialogScope === 'all'
     ? 'RESET_DICTIONARY_VECTOR_INDEX'
@@ -1757,31 +1757,31 @@ export default function PromptsPage() {
   const resetDialogTone = resetDialogScope === 'all' ? 'rose' : 'orange';
   const resetDialogCopy = resetDialogScope === 'all'
     ? {
-        label: 'Full vector reset',
-        title: 'Full Dictionary Vector Reset',
-        eyebrow: 'Deletes vector data, not source dictionary rows',
+        label: 'Đặt lại toàn bộ vector',
+        title: 'Đặt lại toàn bộ vector từ điển',
+        eyebrow: 'Xóa dữ liệu vector, không xóa các dòng từ điển gốc',
         description:
-          'Use this when the embedding schema, sanitizer version, or queue/run state needs a clean rebuild from zero.',
-        confirmLabel: 'Full Reset',
+          'Dùng khi lược đồ embedding, phiên bản bộ làm sạch hoặc trạng thái hàng đợi/lượt chạy cần dựng lại sạch từ đầu.',
+        confirmLabel: 'Đặt lại toàn bộ',
         scopeRows: [
-          'Deletes all dictionary reference embeddings.',
-          'Deletes durable reindex runs and source-level failure records.',
-          'Cleans waiting, delayed, completed, and failed dictionary reindex jobs.',
-          'Preserves imported dictionary source rows and translation data.',
+          'Xóa mọi embedding tham khảo của từ điển.',
+          'Xóa các lượt lập chỉ mục lại đã lưu và bản ghi lỗi theo từng nguồn.',
+          'Dọn các tác vụ lập chỉ mục lại từ điển đang chờ, bị hoãn, đã hoàn tất và thất bại.',
+          'Giữ nguyên các dòng từ điển gốc đã nhập và dữ liệu bản dịch.',
         ],
       }
     : {
-        label: 'Model scoped reset',
-        title: 'Reset Current Embedding Model',
-        eyebrow: dictionaryIndex?.embeddingModel ?? 'Current model',
+        label: 'Đặt lại theo mô hình',
+        title: 'Đặt lại mô hình embedding hiện tại',
+        eyebrow: dictionaryIndex?.embeddingModel ?? 'Mô hình hiện tại',
         description:
-          'Use this when only the current embedding model output should be rebuilt while keeping run history intact.',
-        confirmLabel: 'Reset Model',
+          'Dùng khi chỉ cần dựng lại kết quả của mô hình embedding hiện tại mà vẫn giữ nguyên lịch sử lượt chạy.',
+        confirmLabel: 'Đặt lại mô hình',
         scopeRows: [
-          `Deletes embeddings for ${dictionaryIndex?.embeddingModel ?? 'the selected model'}.`,
-          'Deletes failure records for that embedding model.',
-          'Preserves durable reindex runs and queue history.',
-          'Preserves imported dictionary source rows and translation data.',
+          `Xóa embedding của ${dictionaryIndex?.embeddingModel ?? 'mô hình đã chọn'}.`,
+          'Xóa bản ghi lỗi của mô hình embedding đó.',
+          'Giữ nguyên các lượt lập chỉ mục lại đã lưu và lịch sử hàng đợi.',
+          'Giữ nguyên các dòng từ điển gốc đã nhập và dữ liệu bản dịch.',
         ],
       };
   const resetDialogBlocked = Boolean(dictionaryResetAvailability && !dictionaryResetAvailability.canReset);
@@ -1791,9 +1791,9 @@ export default function PromptsPage() {
   const semanticBackfillLimit = semanticBackfill?.suggestedLimit ?? 0;
   const semanticBackfillHelper = semanticBackfill
     ? semanticBackfillRecommended
-      ? `${semanticBackfillMissing.toLocaleString()} approved translation(s) need semantic memory. Queues up to ${semanticBackfillLimit.toLocaleString()} at a time.`
-      : 'Approved semantic memory is current; no backfill job is needed right now.'
-    : 'Run Preflight to check approved translation memory gaps.';
+      ? `${semanticBackfillMissing.toLocaleString()} bản dịch đã duyệt cần bộ nhớ ngữ nghĩa. Mỗi lần xếp hàng tối đa ${semanticBackfillLimit.toLocaleString()}.`
+      : 'Bộ nhớ ngữ nghĩa đã duyệt đang cập nhật; hiện chưa cần tác vụ bổ sung.'
+    : 'Chạy Kiểm tra trước để xem bộ nhớ bản dịch đã duyệt còn thiếu gì.';
   const dictionaryRawMissingSources = dictionaryIndex?.missingSources ?? 0;
   const dictionaryPendingSources =
     dictionaryEffectiveProgress?.pendingSources ??
@@ -1817,36 +1817,36 @@ export default function PromptsPage() {
   );
   const dictionaryMissingActionHint = dictionaryMissingDiagnostics
     ? dictionaryMissingDiagnostics.queuedOrRunning && currentDictionaryRunLooksActive
-      ? 'Next step: wait for the active dictionary vector run to finish before starting another reindex.'
+      ? 'Bước tiếp theo: chờ lượt chạy vector từ điển hiện tại xong rồi mới lập chỉ mục lại.'
       : dictionaryMissingDiagnostics.queuedOrRunning && hasStaleQueuedDictionaryRunRecord
-        ? 'No active reindex job was detected. Refresh status; if this stale queued record remains, reconcile or start a new reindex when ready.'
+        ? 'Không thấy tác vụ lập chỉ mục lại nào đang chạy. Hãy làm mới trạng thái; nếu bản ghi chờ đã cũ này vẫn còn, hãy đối soát hoặc bắt đầu lượt lập chỉ mục lại mới khi sẵn sàng.'
       : dictionaryMissingDiagnostics.pendingIndexableSources > 0
-        ? 'Next step: run or resume dictionary reindex when Ollama embeddings are available.'
+        ? 'Bước tiếp theo: chạy hoặc tiếp tục lập chỉ mục lại từ điển khi embedding Ollama sẵn sàng.'
         : dictionaryMissingDiagnostics.retryableFailureSources > 0 || dictionaryMissingDiagnostics.quarantinedSources > 0
-          ? 'Next step: review dictionary failures, then retry the retryable/quarantined rows.'
+          ? 'Bước tiếp theo: xem lại lỗi từ điển, rồi thử lại các dòng có thể thử lại/bị cách ly.'
           : dictionaryMissingDiagnostics.staleVersionSources > 0
-            ? 'Next step: run reindex to refresh stale vector-model rows.'
+            ? 'Bước tiếp theo: lập chỉ mục lại để làm mới các dòng có mô hình vector đã cũ.'
             : dictionaryMissingDiagnostics.lowInformationSources > 0 || dictionaryMissingDiagnostics.skippedRunSources > 0
-              ? 'No immediate action is required for low-info or intentionally skipped rows.'
-              : 'No missing-vector action is required right now.'
+              ? 'Chưa cần xử lý gì với các dòng ít thông tin hoặc được bỏ qua có chủ đích.'
+              : 'Hiện không cần xử lý vector bị thiếu.'
     : null;
   const dictionaryRunSkippedSources = dictionaryEffectiveProgress?.skippedRunSources ?? 0;
   const dictionarySkippedSources = dictionaryLowInformationSources + dictionaryRunSkippedSources;
   const dictionarySkipDescription =
     dictionaryQuarantinedSources > 0
-      ? 'Bad vectors blocked before insert'
+      ? 'Vector lỗi bị chặn trước khi ghi'
       : dictionarySkippedSources > 0
-        ? 'Low-info or already-safe rows'
-        : 'No vector exceptions';
+        ? 'Dòng ít thông tin hoặc đã an toàn'
+        : 'Không có ngoại lệ vector';
   const dictionaryQueueState = blockingActiveDictionaryJobs > 0
-    ? 'running'
+    ? 'Đang chạy'
     : dictionaryQueueHealth.waiting + dictionaryDelayedJobs > 0
-      ? 'queued'
+      ? 'Đang chờ'
       : staleStopRequestedActiveJobs > 0
-        ? 'stop cleanup'
+        ? 'Đang dọn lệnh dừng'
       : dictionaryQueueHealth.failed > 0
-        ? 'needs review'
-        : 'idle';
+        ? 'Cần soát'
+        : 'Rảnh';
   const dictionaryQueueTone: DictionaryMetricTone = blockingActiveDictionaryJobs > 0
     ? 'blue'
     : dictionaryQueueHealth.waiting + dictionaryDelayedJobs > 0
@@ -1904,55 +1904,55 @@ export default function PromptsPage() {
   const chatProviderOrderText = formatChatProviderOrder(runtimeModelInfo.chatProviderOrder);
   const modelRoleCards = [
     {
-      label: 'Chat runtime',
+      label: 'Mô hình chat đang chạy',
       provider: activeChatProviderLabel,
       model: runtimeModelInfo.runtimeChatModel,
-      detail: `Active provider order: ${chatProviderOrderText}. Prompt lookup key remains ${runtimeModelInfo.configuredChatModel}.`,
+      detail: `Thứ tự nhà cung cấp: ${chatProviderOrderText}. Khóa tra cứu prompt vẫn là ${runtimeModelInfo.configuredChatModel}.`,
       tone: 'blue' as const,
     },
     {
-      label: 'Evaluate',
+      label: 'Chấm điểm',
       provider: activeChatProviderLabel,
       model: runtimeModelInfo.evaluationRuntimeModel,
-      detail: `Quality scoring runtime. Evaluation prompt/fallback key: ${runtimeModelInfo.evaluationChatModel}.`,
+      detail: `Mô hình chấm điểm chất lượng. Khóa prompt chấm điểm/dự phòng: ${runtimeModelInfo.evaluationChatModel}.`,
       tone: 'emerald' as const,
     },
     {
-      label: 'Draft default',
+      label: 'Bản nháp mặc định',
       provider: activeChatProviderLabel,
       model: runtimeModelInfo.translationDraftRuntimeModel,
       detail: draftUsesTranslateGemma
-        ? `AI Translate drafts use ${runtimeModelInfo.translationDraftProfile} profile. Draft prompt key: ${runtimeModelInfo.translationDraftModel}.`
-        : `AI Translate drafts use the normal RAG prompt path. Draft prompt/fallback key: ${runtimeModelInfo.translationDraftModel}.`,
+        ? `Bản nháp dịch bằng AI dùng cấu hình ${runtimeModelInfo.translationDraftProfile}. Khóa prompt bản nháp: ${runtimeModelInfo.translationDraftModel}.`
+        : `Bản nháp dịch bằng AI dùng luồng prompt RAG thông thường. Khóa prompt bản nháp/dự phòng: ${runtimeModelInfo.translationDraftModel}.`,
       tone: draftUsesTranslateGemma ? 'amber' as const : 'slate' as const,
     },
     {
-      label: 'Ollama fallback/RAG',
-      provider: runtimeModelInfo.ollamaReachable ? 'Ollama ready' : 'Ollama warning',
+      label: 'Ollama dự phòng/RAG',
+      provider: runtimeModelInfo.ollamaReachable ? 'Ollama sẵn sàng' : 'Ollama có cảnh báo',
       model: runtimeModelInfo.ollamaChatModel,
       detail: runtimeModelInfo.ollamaReachable
-        ? 'Local chat fallback and prompt storage key. RAG embedding/rerank stays on Ollama.'
-        : `Local fallback/RAG tags are not reachable from this route${runtimeModelInfo.ollamaError ? `: ${runtimeModelInfo.ollamaError}` : '.'}`,
+        ? 'Chat dự phòng cục bộ và khóa lưu prompt. Embedding/rerank của RAG vẫn chạy trên Ollama.'
+        : `Không truy cập được tag dự phòng/RAG cục bộ từ route này${runtimeModelInfo.ollamaError ? `: ${runtimeModelInfo.ollamaError}` : '.'}`,
       tone: runtimeModelInfo.ollamaReachable ? 'slate' as const : 'amber' as const,
     },
     {
       label: 'TranslateGemma',
-      provider: draftUsesTranslateGemma ? 'Draft provider' : 'Optional',
-      model: translateGemmaInstalled ? 'translategemma:12b' : 'not installed',
+      provider: draftUsesTranslateGemma ? 'Nhà cung cấp bản nháp' : 'Tùy chọn',
+      model: translateGemmaInstalled ? 'translategemma:12b' : 'chưa cài',
       detail: draftUsesTranslateGemma
-        ? 'Enabled as default draft generator.'
-        : 'Installed/available as opt-in candidate generator only.',
+        ? 'Đang bật làm bộ tạo bản nháp mặc định.'
+        : 'Đã cài/sẵn có, chỉ dùng làm bộ tạo phương án khi bật thủ công.',
       tone: draftUsesTranslateGemma ? 'amber' as const : 'slate' as const,
     },
   ];
   const describeDictionaryFailure = (errorCode: string): string => {
     if (errorCode === 'embedding_non_finite') {
-      return 'Ollama/model returned NaN after all fallback inputs; the source is quarantined and no vector is written.';
+      return 'Ollama/mô hình trả về NaN sau mọi đầu vào dự phòng; nguồn này bị cách ly và không ghi vector nào.';
     }
     if (errorCode === 'skipped_low_information') {
-      return 'This source only contains tags, placeholders, or format tokens, so it is intentionally skipped for vector search.';
+      return 'Nguồn này chỉ chứa tag, placeholder hoặc token định dạng nên được bỏ qua có chủ đích khi tìm kiếm vector.';
     }
-    return 'This source is tracked separately so the reindex run can continue without poisoning vector data.';
+    return 'Nguồn này được theo dõi riêng để lượt lập chỉ mục lại tiếp tục mà không làm hỏng dữ liệu vector.';
   };
   const glossaryImpactRows = glossaryImpactAudit?.terms.flatMap((term) =>
     term.samples.map((sample) => ({ ...sample, englishTerm: term.englishTerm, canonicalVietnamese: term.canonicalVietnamese }))
@@ -2019,7 +2019,7 @@ export default function PromptsPage() {
                   type="button"
                   onClick={closeDictionaryResetDialog}
                   disabled={resettingDictionary}
-                  aria-label="Close dictionary reset confirmation"
+                  aria-label="Đóng hộp xác nhận đặt lại từ điển"
                   className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition hover:border-ring/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <X className="h-4 w-4" />
@@ -2030,17 +2030,17 @@ export default function PromptsPage() {
             <div className="space-y-4 px-5 py-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
-                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Embeddings</div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Embedding</div>
                   <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryIndex?.embeddingRows ?? 0).toLocaleString()}</div>
                 </div>
                 <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
-                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Failures</div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Lỗi</div>
                   <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryFailureSummary?.totalFailures ?? 0).toLocaleString()}</div>
                 </div>
                 <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
-                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Queue</div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Hàng đợi</div>
                   <div className="mt-1 text-lg font-black text-foreground">
-                    {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString()} active / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString()} queued
+                    {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString()} đang chạy / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString()} đang chờ
                   </div>
                 </div>
               </div>
@@ -2059,7 +2059,7 @@ export default function PromptsPage() {
 
               {resetDialogBlocked ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
-                  <div className="font-black">Reset is blocked until the dictionary queue is idle.</div>
+                  <div className="font-black">Chưa thể đặt lại cho đến khi hàng đợi từ điển rảnh.</div>
                   <div className="mt-1 space-y-1 text-xs">
                     {(dictionaryResetAvailability?.blockers ?? []).map((blocker) => (
                       <div key={blocker}>{blocker}</div>
@@ -2070,7 +2070,7 @@ export default function PromptsPage() {
 
               <div>
                 <label htmlFor="dictionary-reset-confirmation" className="text-sm font-black text-foreground">
-                  Type this confirmation phrase
+                  Nhập cụm xác nhận này
                 </label>
                 <div className="mt-2 rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm font-bold text-foreground">
                   {resetRequiredPhrase}
@@ -2090,7 +2090,7 @@ export default function PromptsPage() {
                   placeholder={resetDialogScope === 'all' ? 'RESET_DICTIONARY_VECTOR_INDEX' : dictionaryIndex?.embeddingModel}
                 />
                 {resetConfirmationText.length > 0 && !resetConfirmationMatches ? (
-                  <div className="mt-2 text-xs font-semibold text-rose-700">Confirmation does not match exactly.</div>
+                  <div className="mt-2 text-xs font-semibold text-rose-700">Cụm xác nhận chưa khớp chính xác.</div>
                 ) : null}
               </div>
             </div>
@@ -2102,7 +2102,7 @@ export default function PromptsPage() {
                 disabled={resettingDictionary}
                 className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Cancel
+                Hủy
               </button>
               <button
                 type="button"
@@ -2114,7 +2114,7 @@ export default function PromptsPage() {
                 className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-ring/40 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Clipboard className="h-4 w-4" />
-                Fill confirmation
+                Điền cụm xác nhận
               </button>
               <button
                 type="button"
@@ -2128,7 +2128,7 @@ export default function PromptsPage() {
                 )}
               >
                 {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                {resettingDictionary ? 'Resetting...' : resetDialogCopy.confirmLabel}
+                {resettingDictionary ? 'Đang đặt lại…' : resetDialogCopy.confirmLabel}
               </button>
             </div>
           </div>
@@ -2136,8 +2136,8 @@ export default function PromptsPage() {
       ) : null}
       <header className="border-b border-border pb-6 flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Prompt Engineering</h1>
-          <p className="text-muted-foreground mt-2 text-sm max-w-xl font-medium">Fine-tune evaluation logic and fallback constraints dynamically without redeploying the worker.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Thiết kế prompt</h1>
+          <p className="text-muted-foreground mt-2 text-sm max-w-xl font-medium">Tinh chỉnh logic chấm điểm và ràng buộc dự phòng ngay khi đang chạy, không cần triển khai lại worker.</p>
         </div>
         <div
           className="hidden max-w-sm items-center gap-2 rounded-lg border border-badge-blue-border bg-badge-blue px-3 py-1.5 text-sm font-semibold text-badge-blue-foreground shadow-sm sm:flex"
@@ -2151,26 +2151,26 @@ export default function PromptsPage() {
       <details className="rounded-2xl border border-badge-blue-border bg-badge-blue p-5 text-sm text-badge-blue-foreground shadow-sm">
         <summary className="flex cursor-pointer items-center gap-3 font-bold outline-none transition hover:text-badge-blue-foreground/80 focus-visible:ring-4 focus-visible:ring-ring/15">
           <AlertCircle className="h-5 w-5 text-badge-blue-foreground/70" />
-          Prompt Variables Reference
-          <span className="text-xs font-semibold text-badge-blue-foreground/70">Open when editing prompt context tokens</span>
+          Tra cứu biến prompt
+          <span className="text-xs font-semibold text-badge-blue-foreground/70">Mở khi sửa token ngữ cảnh trong prompt</span>
         </summary>
-        <p className="mt-3 pl-8 text-badge-blue-foreground/90 opacity-90">Recommended {PROMPT_RECOMMENDED_VERSION} separates trust levels: <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{approvedMemory}"}</code> is high-confidence approved Vietnamese memory, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{crossLocaleExactReferences}"}</code> is same-instance reference-only tone/context from other locales, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{dictionaryContext}"}</code> is semantic Dictionary Explorer context, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{qualityHintsText}"}</code> carries evaluator/review hints into AI Translate, and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{candidateMemory}"}</code> is unapproved upload/history context. Legacy <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{context}"}</code> and <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{contextText}"}</code> still work.</p>
+        <p className="mt-3 pl-8 text-badge-blue-foreground/90 opacity-90">Bản đề xuất {PROMPT_RECOMMENDED_VERSION} tách các mức tin cậy: <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{approvedMemory}"}</code> là bộ nhớ tiếng Việt đã duyệt, độ tin cậy cao, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{crossLocaleExactReferences}"}</code> là giọng văn/ngữ cảnh chỉ để tham khảo từ các ngôn ngữ khác của cùng instance, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{dictionaryContext}"}</code> là ngữ cảnh ngữ nghĩa từ Dictionary Explorer, <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{qualityHintsText}"}</code> đưa gợi ý của bộ chấm/người soát vào khi dịch bằng AI, và <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{candidateMemory}"}</code> là ngữ cảnh tải lên/lịch sử chưa duyệt. Các biến cũ <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{context}"}</code> và <code className="bg-badge-blue-foreground/10 px-1.5 py-0.5 rounded border border-badge-blue-border/50">{"{contextText}"}</code> vẫn dùng được.</p>
       </details>
 
       <div className="bg-card p-8 rounded-3xl border border-border shadow-sm space-y-8">
         <div className="flex flex-col gap-2 border-b border-border pb-5">
-          <div className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Prompt Configuration</div>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Cấu hình prompt</div>
           <div className="text-sm font-semibold text-muted-foreground">
-            Configure model, prompt variables, and context preview. Dictionary vector operations are grouped separately below.
+            Cấu hình mô hình, biến prompt và xem trước ngữ cảnh. Các thao tác vector từ điển được gom riêng ở bên dưới.
           </div>
         </div>
 
-        <AdminInfoCallout title="AI context order" tone="slate">
-          Workspace and prompts use trust levels in order: locked glossary terms, approved semantic memory, exact references, dictionary vector context, then candidate/history context. Dictionary/cross-locale and unapproved uploads are reference-only; trusted auto-approve requires strong approved-memory evidence.
+        <AdminInfoCallout title="Thứ tự ngữ cảnh AI" tone="slate">
+          Không gian dịch và prompt dùng các mức tin cậy theo thứ tự: thuật ngữ khóa, bộ nhớ ngữ nghĩa đã duyệt, tham khảo khớp chính xác, ngữ cảnh vector từ điển, rồi đến ngữ cảnh phương án/lịch sử. Từ điển/ngôn ngữ khác và bản tải lên chưa duyệt chỉ để tham khảo; tự động duyệt tin cậy cần bằng chứng mạnh từ bộ nhớ đã duyệt.
         </AdminInfoCallout>
 
         <div className="rounded-2xl border border-border bg-muted/80 p-5">
-          <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Interactive Prompt Variables</div>
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Biến prompt có thể chèn</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {promptVariables.map((variable) => (
               <button
@@ -2184,17 +2184,17 @@ export default function PromptsPage() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            Variables are inserted into the currently focused textarea, or appended to the active prompt if no caret is available.
+            Biến được chèn vào ô văn bản đang chọn, hoặc nối vào cuối prompt đang mở nếu không có con trỏ.
           </p>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-foreground">
-              <Cpu className="h-4 w-4 text-muted-foreground" /> Runtime Model Roles
+              <Cpu className="h-4 w-4 text-muted-foreground" /> Vai trò mô hình lúc chạy
             </div>
             <p className="text-xs font-semibold leading-5 text-muted-foreground">
-              These are runtime settings from environment/config. Editing a prompt config does not switch the active model or provider.
+              Đây là cài đặt lúc chạy lấy từ biến môi trường/cấu hình. Sửa cấu hình prompt không đổi mô hình hay nhà cung cấp đang dùng.
             </p>
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
@@ -2219,10 +2219,10 @@ export default function PromptsPage() {
 
         <div>
           <label className="flex items-center gap-2 text-sm font-bold text-foreground mb-3 uppercase tracking-widest">
-            <Cpu className="w-4 h-4 text-muted-foreground" /> Prompt Config Target
+            <Cpu className="w-4 h-4 text-muted-foreground" /> Cấu hình prompt đang sửa
           </label>
           <p className="mb-3 text-xs font-semibold leading-5 text-muted-foreground">
-            Select which model prompt text you are editing. This is prompt storage, not the runtime model switch.
+            Chọn mô hình có prompt bạn muốn sửa. Đây là nơi lưu prompt, không phải chỗ đổi mô hình lúc chạy.
           </p>
           <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
             <select
@@ -2233,7 +2233,7 @@ export default function PromptsPage() {
               className="flex-1 rounded-xl border-border shadow-sm focus:border-blue-500 focus:ring-blue-500 text-base p-3.5 font-mono bg-muted font-semibold text-foreground cursor-pointer appearance-none"
               style={{ backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e")`, backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em', paddingRight: '2.5rem' }}
             >
-              <option value="" disabled>Select a prompt model...</option>
+              <option value="" disabled>Chọn mô hình prompt…</option>
               {selectedModel && !availableModels.includes(selectedModel) ? (
                 <option value={selectedModel}>{selectedModel}</option>
               ) : null}
@@ -2243,7 +2243,7 @@ export default function PromptsPage() {
             </select>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2 xl:max-w-[48%]">
-              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Prompt configs in DB:</span>
+              <span className="mr-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">Cấu hình prompt trong DB:</span>
               {prompts.map(p => (
                 <button
                   key={p.id}
@@ -2255,7 +2255,7 @@ export default function PromptsPage() {
                   <span className="font-mono">{p.modelName}</span>
                   {runtimePromptAlias?.modelName === p.modelName ? (
                     <span className="ml-2 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-800">
-                      alias for {runtimeModelInfo.configuredChatModel}
+                      bí danh của {runtimeModelInfo.configuredChatModel}
                     </span>
                   ) : null}
                 </button>
@@ -2264,14 +2264,14 @@ export default function PromptsPage() {
           </div>
           {selectedPromptAlias ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
-              Editing <span className="font-mono">{selectedModel}</span> with saved prompt alias{' '}
-              <span className="font-mono">{selectedPromptAlias.modelName}</span>. Runtime behavior is already using this alias.
+              Đang sửa <span className="font-mono">{selectedModel}</span> bằng bí danh prompt đã lưu{' '}
+              <span className="font-mono">{selectedPromptAlias.modelName}</span>. Lúc chạy đã dùng bí danh này.
             </div>
           ) : null}
           {runtimePromptAlias ? (
             <div className="mt-3 flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-900 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                Prompt key <span className="font-mono">{runtimeModelInfo.configuredChatModel}</span> currently reads prompt alias{' '}
+                Khóa prompt <span className="font-mono">{runtimeModelInfo.configuredChatModel}</span> đang đọc bí danh prompt{' '}
                 <span className="font-mono">{runtimePromptAlias.modelName}</span>.
               </div>
               <button
@@ -2281,7 +2281,7 @@ export default function PromptsPage() {
                 className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-card px-3 py-1.5 text-xs font-black uppercase tracking-widest text-blue-800 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {copyingRuntimePrompt ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                Create exact {runtimeModelInfo.configuredChatModel} config
+                Tạo cấu hình riêng cho {runtimeModelInfo.configuredChatModel}
               </button>
             </div>
           ) : null}
@@ -2294,17 +2294,17 @@ export default function PromptsPage() {
             className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-foreground shadow-sm transition hover:bg-muted"
           >
             <RotateCcw className="h-4 w-4" />
-            Reset to Recommended {PROMPT_RECOMMENDED_VERSION}
+            Đặt lại về bản đề xuất {PROMPT_RECOMMENDED_VERSION}
           </button>
           <button
             type="button"
             onClick={() => void applyRecommendedPromptVersion()}
             disabled={saving || !selectedModel}
             className={actionButtonClass('emerald')}
-            title={`Save fallback Recommended ${PROMPT_RECOMMENDED_VERSION} to the selected model while preserving its evaluation prompt.`}
+            title={`Lưu bản đề xuất dự phòng ${PROMPT_RECOMMENDED_VERSION} cho mô hình đã chọn và giữ nguyên prompt chấm điểm của nó.`}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Apply Recommended {PROMPT_RECOMMENDED_VERSION}
+            Áp dụng bản đề xuất {PROMPT_RECOMMENDED_VERSION}
           </button>
           <button
             type="button"
@@ -2312,16 +2312,16 @@ export default function PromptsPage() {
             disabled={previewLoading || ragHealthLoading}
             title={
               ragHealthLoading
-                ? 'Preflight is running. Wait for it to finish before loading a context preview.'
-                : 'Load a sample AI context pack preview.'
+                ? 'Kiểm tra trước đang chạy. Chờ xong rồi mới tải bản xem trước ngữ cảnh.'
+                : 'Tải bản xem trước mẫu của gói ngữ cảnh AI.'
             }
             className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-blue-700 shadow-sm transition hover:bg-blue-100 disabled:opacity-60"
           >
             <Eye className="h-4 w-4" />
-            {previewLoading ? 'Loading Preview...' : 'Load Context Preview'}
+            {previewLoading ? 'Đang tải bản xem trước…' : 'Xem trước ngữ cảnh'}
           </button>
           <span className="text-xs font-medium text-muted-foreground">
-            Reset only changes the editor text. It does not overwrite saved prompts until you deploy configuration.
+            Đặt lại chỉ đổi văn bản trong khung soạn thảo. Prompt đã lưu không bị ghi đè cho đến khi bạn lưu cấu hình.
           </span>
         </div>
 
@@ -2332,21 +2332,21 @@ export default function PromptsPage() {
                 {hasDictionaryIndexWork ? <Loader2 className="h-5 w-5 animate-spin" /> : <Database className="h-5 w-5" />}
               </div>
               <div>
-                <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Dictionary Vector Index</div>
+                <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Chỉ mục vector từ điển</div>
                 <div className="mt-1 text-sm font-bold text-foreground">
                   {indexLoading || !dictionaryIndex
-                    ? 'Checking index status...'
-                    : `${currentIndexedSources.toLocaleString()} current embeddings | ${staleIndexedSources.toLocaleString()} stale | ${(dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex.missingSources).toLocaleString()} pending`}
+                    ? 'Đang kiểm tra trạng thái chỉ mục…'
+                    : `${currentIndexedSources.toLocaleString()} embedding hiện hành | ${staleIndexedSources.toLocaleString()} đã cũ | ${(dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex.missingSources).toLocaleString()} đang chờ`}
                 </div>
                 {dictionaryIndex && (
                   <div className="mt-1 text-xs font-medium text-muted-foreground">
-                    {dictionaryIndex.coveragePercent.toFixed(2)}% current vector coverage | {dictionaryIndex.embeddingModel} | {currentSanitizerVersion} | Vector locales: {dictionaryVectorLocaleLabel}
+                    {dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ vector hiện hành | {dictionaryIndex.embeddingModel} | {currentSanitizerVersion} | Ngôn ngữ vector: {dictionaryVectorLocaleLabel}
                   </div>
                 )}
                 <p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">
-                  Reindex builds vector embeddings for selected Dictionary Explorer locales so Generate/Evaluate can retrieve semantic reference context. Exact same-instance dictionary references still use all dictionary rows without needing vector embeddings.
+                  Lập chỉ mục lại sẽ tạo embedding vector cho các ngôn ngữ đã chọn trong Dictionary Explorer để bước tạo bản dịch/chấm điểm lấy được ngữ cảnh tham khảo theo ngữ nghĩa. Tham khảo từ điển khớp chính xác trong cùng instance vẫn dùng mọi dòng từ điển, không cần embedding vector.
                   {dictionaryIndex?.totalDictionaryRows && dictionaryIndex.totalDictionaryRows !== dictionaryIndex.dictionaryRows
-                    ? ` ${dictionaryIndex.dictionaryRows.toLocaleString()} of ${dictionaryIndex.totalDictionaryRows.toLocaleString()} dictionary rows are vector-indexable by the current locale scope.`
+                    ? ` ${dictionaryIndex.dictionaryRows.toLocaleString()}/${dictionaryIndex.totalDictionaryRows.toLocaleString()} dòng từ điển lập chỉ mục vector được theo phạm vi ngôn ngữ hiện tại.`
                     : ''}
                 </p>
               </div>
@@ -2358,23 +2358,23 @@ export default function PromptsPage() {
                 disabled={indexLoading || ragHealthLoading}
                 title={
                   ragHealthLoading
-                    ? 'Preflight is running. Wait for it to finish before refreshing status.'
-                    : 'Refresh dictionary vector index status.'
+                    ? 'Kiểm tra trước đang chạy. Chờ xong rồi mới làm mới trạng thái.'
+                    : 'Làm mới trạng thái chỉ mục vector từ điển.'
                 }
                 className={actionButtonClass('neutral')}
               >
                 <RotateCcw className="h-4 w-4" />
-                Refresh Status
+                Làm mới trạng thái
               </button>
               <button
                 type="button"
                 onClick={() => void loadRagHealth()}
                 disabled={Boolean(promptDiagnosticsBusyReason)}
-                title={promptDiagnosticsBusyReason ?? 'Run a preflight check for Ollama, queues, dictionary vectors, RAG quality, and memory readiness.'}
+                title={promptDiagnosticsBusyReason ?? 'Chạy kiểm tra trước cho Ollama, hàng đợi, vector từ điển, chất lượng RAG và độ sẵn sàng của bộ nhớ.'}
                 className={actionButtonClass('blue')}
               >
                 {ragHealthLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                {ragHealthLoading ? 'Preflight Running...' : 'Preflight'}
+                {ragHealthLoading ? 'Đang kiểm tra trước…' : 'Kiểm tra trước'}
               </button>
               <button
                 type="button"
@@ -2387,22 +2387,22 @@ export default function PromptsPage() {
                   !canQueueByPreflight ||
                   Boolean(dictionaryQueueDisabledReason)
                 }
-                title={dictionaryQueueDisabledReason ?? 'Queue a durable dictionary vector reindex job.'}
+                title={dictionaryQueueDisabledReason ?? 'Xếp hàng một tác vụ lập chỉ mục lại vector từ điển có lưu bền.'}
                 className={actionButtonClass('emerald')}
               >
                 {reindexing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                {hasDictionaryIndexWork ? 'Reindex Running' : reindexing ? 'Queueing...' : 'Queue Dictionary Reindex'}
+                {hasDictionaryIndexWork ? 'Đang lập chỉ mục lại' : reindexing ? 'Đang xếp hàng…' : 'Xếp hàng lập chỉ mục lại từ điển'}
               </button>
               {resumableDictionaryRun ? (
                 <button
                   type="button"
                   onClick={() => void queueDictionaryReindex('resume', resumableDictionaryRun.runId)}
                   disabled={reindexing || hasDictionaryIndexWork || !canQueueByPreflight || Boolean(dictionaryQueueDisabledReason)}
-                  title={dictionaryQueueDisabledReason ?? 'Resume the stopped durable dictionary reindex run.'}
+                  title={dictionaryQueueDisabledReason ?? 'Tiếp tục lượt lập chỉ mục lại từ điển đã dừng.'}
                   className={actionButtonClass('amber')}
                 >
                   {reindexing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
-                  Resume
+                  Tiếp tục
                 </button>
               ) : null}
               {dictionaryIndex && staleIndexedSources > 0 ? (
@@ -2410,11 +2410,11 @@ export default function PromptsPage() {
                   type="button"
                   onClick={() => void queueDictionaryReindex('stale')}
                   disabled={reindexing || hasDictionaryIndexWork || !canQueueByPreflight || Boolean(dictionaryQueueDisabledReason)}
-                  title={dictionaryQueueDisabledReason ?? 'Refresh only stale dictionary vectors.'}
+                  title={dictionaryQueueDisabledReason ?? 'Chỉ làm mới các vector từ điển đã cũ.'}
                   className={actionButtonClass('blue')}
                 >
                   {reindexing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
-                  Refresh Stale Only
+                  Chỉ làm mới phần đã cũ
                 </button>
               ) : null}
               {hasStoppableDictionaryRun && currentDictionaryRun ? (
@@ -2425,7 +2425,7 @@ export default function PromptsPage() {
                   className={actionButtonClass('rose')}
                 >
                   {stoppingRun ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ban className="h-4 w-4" />}
-                  Stop Run
+                  Dừng lượt chạy
                 </button>
               ) : null}
               <a
@@ -2433,16 +2433,16 @@ export default function PromptsPage() {
                 className={actionButtonClass('blue')}
               >
                 <ExternalLink className="h-4 w-4" />
-                AI Tasks
+                Tác vụ AI
               </a>
             </div>
           </div>
           <div className="mt-3 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
-            Use Resume when a durable run was stopped or stalled: it continues from the saved cursor and avoids rebuilding vectors that already exist. Queue Dictionary Reindex starts a fresh durable run for remaining source rows without requiring Full Reset.
+            Dùng Tiếp tục khi một lượt chạy đã dừng hoặc bị treo: lượt chạy tiếp từ vị trí đã lưu và không dựng lại các vector đã có. Xếp hàng lập chỉ mục lại từ điển sẽ bắt đầu một lượt chạy mới cho các dòng nguồn còn lại mà không cần Đặt lại toàn bộ.
           </div>
           {staleStopRequestedActiveJobs > 0 ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
-              {staleStopRequestedActiveJobs.toLocaleString()} stop-requested BullMQ active job record(s) remain, but the durable dictionary run is already stopped. Resume/Reindex is no longer blocked; the old job still carries its cancellation key and should clear after worker recovery or stall reconciliation.
+              {staleStopRequestedActiveJobs.toLocaleString()} bản ghi tác vụ BullMQ đang chạy đã được yêu cầu dừng vẫn còn, nhưng lượt chạy từ điển đã dừng. Tiếp tục/Lập chỉ mục lại không còn bị chặn; tác vụ cũ vẫn giữ khóa hủy và sẽ được dọn sau khi worker phục hồi hoặc đối soát tác vụ treo.
             </div>
           ) : null}
           {dictionaryQueueDisabledReason ? (
@@ -2463,39 +2463,39 @@ export default function PromptsPage() {
           )}
           <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             <DictionaryMetricTile
-              label="Current embeddings"
-              value={indexLoading || !dictionaryIndex ? 'Checking...' : currentIndexedSources.toLocaleString()}
-              description={dictionaryIndex ? `${dictionaryIndex.coveragePercent.toFixed(2)}% coverage` : 'Loading index status'}
+              label="Embedding hiện hành"
+              value={indexLoading || !dictionaryIndex ? 'Đang kiểm tra…' : currentIndexedSources.toLocaleString()}
+              description={dictionaryIndex ? `${dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ` : 'Đang tải trạng thái chỉ mục'}
               tone="emerald"
             />
             <DictionaryMetricTile
-              label="Pending"
+              label="Đang chờ"
               value={dictionaryPendingSources.toLocaleString()}
-              description="Not vector-indexed yet"
+              description="Chưa lập chỉ mục vector"
               tone={dictionaryPendingSources > 0 ? 'amber' : 'emerald'}
             />
             <DictionaryMetricTile
-              label="Queue"
+              label="Hàng đợi"
               value={dictionaryQueueState}
-              description={`${blockingActiveDictionaryJobs.toLocaleString()} blocking active / ${(dictionaryQueueHealth.waiting + dictionaryDelayedJobs).toLocaleString()} queued${staleStopRequestedActiveJobs > 0 ? ` / ${staleStopRequestedActiveJobs.toLocaleString()} stale stop` : ''}`}
+              description={`${blockingActiveDictionaryJobs.toLocaleString()} đang chạy gây chặn / ${(dictionaryQueueHealth.waiting + dictionaryDelayedJobs).toLocaleString()} đang chờ${staleStopRequestedActiveJobs > 0 ? ` / ${staleStopRequestedActiveJobs.toLocaleString()} lệnh dừng đã cũ` : ''}`}
               tone={dictionaryQueueTone}
             />
             <DictionaryMetricTile
-              label="Run"
+              label="Lượt chạy"
               value={dictionaryRunState}
-              description={displayDictionaryRun ? `Updated ${new Date(displayDictionaryRun.updatedAt).toLocaleString()}` : 'No durable run yet'}
+              description={displayDictionaryRun ? `Cập nhật ${new Date(displayDictionaryRun.updatedAt).toLocaleString()}` : 'Chưa có lượt chạy nào được lưu'}
               tone={dictionaryRunTone}
             />
             <DictionaryMetricTile
-              label="Non-vector rows"
-              value={`${dictionaryQuarantinedSources.toLocaleString()} quarantined / ${dictionarySkippedSources.toLocaleString()} skipped`}
+              label="Dòng không có vector"
+              value={`${dictionaryQuarantinedSources.toLocaleString()} bị cách ly / ${dictionarySkippedSources.toLocaleString()} bỏ qua`}
               description={dictionarySkipDescription}
               tone={dictionaryQuarantinedSources > 0 ? 'rose' : 'slate'}
             />
           </div>
           {dictionarySkippedSources > 0 || dictionaryQuarantinedSources > 0 ? (
             <div className="mt-3 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
-              Non-vector rows are tracked outside retrieval vectors. Quarantined rows failed vector validation and are not inserted; skipped rows are intentionally bypassed, usually because they are placeholder/tag-only or already handled by the run.
+              Dòng không có vector được theo dõi riêng, ngoài các vector truy xuất. Dòng bị cách ly là dòng không qua được kiểm tra vector nên không được ghi; dòng bỏ qua là dòng được bỏ qua có chủ đích, thường vì chỉ chứa placeholder/tag hoặc lượt chạy đã xử lý.
             </div>
           ) : null}
 
@@ -2503,8 +2503,8 @@ export default function PromptsPage() {
             <div className="rounded-2xl border border-border bg-muted/30 p-4">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Operations</div>
-                  <div className="mt-1 text-sm font-bold text-foreground">Queue, refresh, and maintenance actions</div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Vận hành</div>
+                  <div className="mt-1 text-sm font-bold text-foreground">Thao tác hàng đợi, làm mới và bảo trì</div>
                 </div>
                 <span className={cn('rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.12em]', metricToneTextClass(dictionaryQueueTone), 'border-border bg-background')}>
                   {dictionaryQueueState}
@@ -2518,7 +2518,7 @@ export default function PromptsPage() {
                   className={actionButtonClass('neutral')}
                 >
                   {seedingGlossary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  Preview Sims Terms
+                  Xem trước thuật ngữ Sims
                 </button>
                 <button
                   type="button"
@@ -2527,7 +2527,7 @@ export default function PromptsPage() {
                   className={actionButtonClass('purple')}
                 >
                   {seedingGlossary ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}
-                  Seed Sims Terms
+                  Khởi tạo thuật ngữ Sims
                 </button>
                 <button
                   type="button"
@@ -2536,59 +2536,59 @@ export default function PromptsPage() {
                   className={actionButtonClass('neutral')}
                 >
                   {loadingGlossaryImpact ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  Review Glossary Impact
+                  Soát ảnh hưởng bảng thuật ngữ
                 </button>
                 <button
                   type="button"
                   onClick={backfillApprovedSemanticMemory}
                   disabled={backfillingSemantic || !semanticBackfillRecommended}
-                  aria-label="Backfill approved semantic translation memory"
+                  aria-label="Bổ sung bộ nhớ dịch ngữ nghĩa đã duyệt"
                   title={semanticBackfillHelper}
                   className={actionButtonClass('cyan')}
                 >
                   {backfillingSemantic ? <Loader2 className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-                  {backfillingSemantic ? 'Queueing Memory...' : 'Backfill Memory'}
+                  {backfillingSemantic ? 'Đang xếp hàng bộ nhớ…' : 'Bổ sung bộ nhớ'}
                 </button>
               </div>
               <p className="mt-3 text-xs font-medium leading-5 text-muted-foreground">
-                These actions prepare context quality. They do not delete vectors or source dictionary rows.
+                Các thao tác này chuẩn bị chất lượng ngữ cảnh. Chúng không xóa vector hay dòng từ điển gốc.
               </p>
               <p className={cn('mt-2 text-xs font-semibold leading-5', semanticBackfillRecommended ? 'text-cyan-700' : 'text-muted-foreground')}>
                 {semanticBackfillHelper}
               </p>
               {glossarySeedPreview ? (
                 <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-xs font-semibold leading-5 text-purple-900">
-                  <div className="font-black uppercase tracking-[0.14em]">Glossary seed report</div>
+                  <div className="font-black uppercase tracking-[0.14em]">Báo cáo khởi tạo bảng thuật ngữ</div>
                   <div className="mt-2">
-                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString()} to insert, {(glossarySeedPreview.toUpdate?.length ?? 0).toLocaleString()} system rows to update, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString()} already present, {(glossarySeedPreview.preservedManual?.length ?? 0).toLocaleString()} manual rows preserved, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString()} skipped as ambiguous.
+                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString()} mục sẽ thêm, {(glossarySeedPreview.toUpdate?.length ?? 0).toLocaleString()} dòng hệ thống sẽ cập nhật, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString()} mục đã có, {(glossarySeedPreview.preservedManual?.length ?? 0).toLocaleString()} dòng thủ công được giữ, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString()} mục bỏ qua vì mơ hồ.
                   </div>
                   {glossarySeedPreview.toInsert?.length ? (
                     <div className="mt-2">
-                      <span className="font-black">Next terms:</span>{' '}
-                      {glossarySeedPreview.toInsert.slice(0, 5).map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}${entry.isLocked === false ? ' (reference)' : ' (locked)'}`).join('; ')}
+                      <span className="font-black">Thuật ngữ sắp thêm:</span>{' '}
+                      {glossarySeedPreview.toInsert.slice(0, 5).map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}${entry.isLocked === false ? ' (tham khảo)' : ' (khóa)'}`).join('; ')}
                     </div>
                   ) : null}
                   {glossarySeedPreview.toUpdate?.length ? (
                     <div className="mt-2">
-                      <span className="font-black">System updates:</span>{' '}
+                      <span className="font-black">Cập nhật hệ thống:</span>{' '}
                       {glossarySeedPreview.toUpdate.slice(0, 5).map((entry) => `${entry.englishTerm}: ${entry.previousVietnameseTerm} -> ${entry.vietnameseTerm}`).join('; ')}
                     </div>
                   ) : null}
                   {glossarySeedPreview.preservedManual?.length ? (
                     <div className="mt-2">
-                      <span className="font-black">Preserved manual:</span>{' '}
-                      {glossarySeedPreview.preservedManual.slice(0, 5).map((entry) => `${entry.englishTerm}: kept ${entry.currentVietnameseTerm}`).join('; ')}
+                      <span className="font-black">Giữ bản thủ công:</span>{' '}
+                      {glossarySeedPreview.preservedManual.slice(0, 5).map((entry) => `${entry.englishTerm}: giữ ${entry.currentVietnameseTerm}`).join('; ')}
                     </div>
                   ) : null}
                   {glossarySeedPreview.affectedRows?.length ? (
                     <div className="mt-2">
-                      <span className="font-black">Would affect:</span>{' '}
-                      {glossarySeedPreview.affectedRows.slice(0, 5).map((row) => `${row.englishTerm}: ${row.totalCount}`).join('; ')} rows
+                      <span className="font-black">Sẽ ảnh hưởng:</span>{' '}
+                      {glossarySeedPreview.affectedRows.slice(0, 5).map((row) => `${row.englishTerm}: ${row.totalCount}`).join('; ')} dòng
                     </div>
                   ) : null}
                   {glossarySeedPreview.skippedAmbiguous?.length ? (
                     <div className="mt-2">
-                      <span className="font-black">Skipped ambiguous:</span>{' '}
+                      <span className="font-black">Bỏ qua vì mơ hồ:</span>{' '}
                       {glossarySeedPreview.skippedAmbiguous.map((entry) => entry.englishTerm).join(', ')}
                     </div>
                   ) : null}
@@ -2598,12 +2598,12 @@ export default function PromptsPage() {
                 <div className="mt-4 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-xs font-semibold leading-5 text-cyan-950">
                   <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                     <div>
-                      <div className="font-black uppercase tracking-[0.14em]">Glossary Impact Review</div>
+                      <div className="font-black uppercase tracking-[0.14em]">Soát ảnh hưởng bảng thuật ngữ</div>
                       <div className="mt-2 text-cyan-900">
-                        {glossaryImpactAudit.totals.approvedReview.toLocaleString()} approved row(s) and {glossaryImpactAudit.totals.needsReview.toLocaleString()} non-approved row(s) need terminology review. Deep Evaluate is evaluate-only.
+                        {glossaryImpactAudit.totals.approvedReview.toLocaleString()} dòng đã duyệt và {glossaryImpactAudit.totals.needsReview.toLocaleString()} dòng chưa duyệt cần soát thuật ngữ. Chấm điểm sâu chỉ chấm điểm, không duyệt.
                       </div>
                       <div className="mt-1 text-[11px] text-cyan-800">
-                        Generated {new Date(glossaryImpactAudit.generatedAt).toLocaleString()} · sample limit {glossaryImpactAudit.sampleLimit.toLocaleString()}
+                        Tạo lúc {new Date(glossaryImpactAudit.generatedAt).toLocaleString()} · giới hạn mẫu {glossaryImpactAudit.sampleLimit.toLocaleString()}
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -2613,7 +2613,7 @@ export default function PromptsPage() {
                         disabled={approvedGlossaryImpactRowIds.length === 0}
                         className={actionButtonClass('neutral')}
                       >
-                        Select approved issues
+                        Chọn các dòng đã duyệt có vấn đề
                       </button>
                       <button
                         type="button"
@@ -2621,7 +2621,7 @@ export default function PromptsPage() {
                         disabled={sampleGlossaryImpactRowIds.length === 0}
                         className={actionButtonClass('neutral')}
                       >
-                        Select 20-row sample
+                        Chọn mẫu 20 dòng
                       </button>
                       <button
                         type="button"
@@ -2630,27 +2630,27 @@ export default function PromptsPage() {
                         className={actionButtonClass('blue')}
                       >
                         {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                        Deep Evaluate selected ({selectedGlossaryImpactCount})
+                        Chấm điểm sâu các dòng đã chọn ({selectedGlossaryImpactCount})
                       </button>
                       <button
                         type="button"
                         onClick={() => void deepEvaluateNextGlossaryImpactBatch()}
                         disabled={deepEvaluatingGlossaryRows || filteredGlossaryImpactRows.length === 0}
-                        title={`Queue the next ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length).toLocaleString()} visible glossary row(s) from the active filter. This is evaluate-only.`}
+                        title={`Xếp hàng ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length).toLocaleString()} dòng thuật ngữ đang hiển thị tiếp theo theo bộ lọc hiện tại. Chỉ chấm điểm, không duyệt.`}
                         className={actionButtonClass('purple')}
                       >
                         {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                        Deep Evaluate next {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length)}
+                        Chấm điểm sâu {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length)} dòng tiếp theo
                       </button>
                       <button
                         type="button"
                         onClick={() => void translateNextGlossaryImpactBatch()}
                         disabled={translatingGlossaryRows || visibleGlossaryTranslateCount === 0}
-                        title={`Queue AI Translate for the next ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount).toLocaleString()} visible row(s) whose evidence recommends AI Translate before review.`}
+                        title={`Xếp hàng dịch bằng AI cho ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount).toLocaleString()} dòng đang hiển thị tiếp theo mà bằng chứng đề xuất dịch bằng AI trước khi soát.`}
                         className={actionButtonClass('emerald')}
                       >
                         {translatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                        AI Translate next {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount)}
+                        Dịch bằng AI {Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount)} dòng tiếp theo
                       </button>
                       <button
                         type="button"
@@ -2659,7 +2659,7 @@ export default function PromptsPage() {
                         className={actionButtonClass('cyan')}
                       >
                         <ExternalLink className="h-4 w-4" />
-                        Open next issue
+                        Mở vấn đề tiếp theo
                       </button>
                       <button
                         type="button"
@@ -2668,7 +2668,7 @@ export default function PromptsPage() {
                         className={actionButtonClass('neutral')}
                       >
                         <Clipboard className="h-4 w-4" />
-                        Copy visible row IDs
+                        Sao chép ID các dòng đang hiển thị
                       </button>
                     </div>
                   </div>
@@ -2677,13 +2677,13 @@ export default function PromptsPage() {
                       <div key={term.englishTerm} className="rounded-lg border border-cyan-200 bg-white/70 px-3 py-2">
                         <div className="font-black text-foreground">{term.englishTerm} -&gt; {term.canonicalVietnamese}</div>
                         <div className="mt-1 text-[11px] text-cyan-800">
-                          {term.canonicalPresent.toLocaleString()} pass / {term.canonicalMissing.toLocaleString()} missing
+                          {term.canonicalPresent.toLocaleString()} đạt / {term.canonicalMissing.toLocaleString()} thiếu
                         </div>
                         <div className="mt-1 text-[11px] text-cyan-800">
-                          Approved {term.approvedReview.toLocaleString()} · review {term.needsReview.toLocaleString()}
+                          Đã duyệt {term.approvedReview.toLocaleString()} · cần soát {term.needsReview.toLocaleString()}
                         </div>
                         <div className="mt-1 text-[11px] text-cyan-700">
-                          {Object.entries(term.variantCounts).slice(0, 3).map(([label, count]) => `${label}: ${count}`).join('; ') || 'No variants detected'}
+                          {Object.entries(term.variantCounts).slice(0, 3).map(([label, count]) => `${label}: ${count}`).join('; ') || 'Không phát hiện biến thể'}
                         </div>
                       </div>
                     ))}
@@ -2727,10 +2727,10 @@ export default function PromptsPage() {
                             <div>
                               <div className="font-black text-foreground">{row.englishTerm}</div>
                               <div className="text-[11px] uppercase tracking-[0.1em] text-cyan-700">{row.severity}</div>
-                              <div className="text-[11px] text-cyan-700">{row.variant ?? 'missing canonical'}</div>
+                              <div className="text-[11px] text-cyan-700">{row.variant ?? 'thiếu thuật ngữ chuẩn'}</div>
                             </div>
                             <div className="min-w-0 text-[11px] leading-5 text-cyan-950">
-                              <div className="truncate"><span className="font-black">Source:</span> {row.sourcePreview}</div>
+                              <div className="truncate"><span className="font-black">Nguồn:</span> {row.sourcePreview}</div>
                               <div className="truncate"><span className="font-black">VI:</span> {row.vietnamesePreview}</div>
                               {evidence ? (
                                 <div className="mt-1 flex flex-wrap gap-1.5 text-[10px]">
@@ -2738,21 +2738,21 @@ export default function PromptsPage() {
                                     {formatGlossaryEvidenceScore(evidence)}
                                   </span>
                                   <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 font-black text-cyan-800">
-                                    mode {evidence.latestMode}
+                                    chế độ {evidence.latestMode}
                                   </span>
                                   {evidence.hardBlockers.length ? (
                                     <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 font-black text-rose-700">
-                                      hard blocker
+                                      lỗi chặn
                                     </span>
                                   ) : null}
                                   {evidence.glossaryLockedMissing.length ? (
                                     <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-black text-amber-800">
-                                      glossary issue
+                                      vấn đề thuật ngữ
                                     </span>
                                   ) : null}
                                   {evidence.timedOutSources.length || evidence.skippedOptionalSources.length ? (
                                     <span className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 font-black text-orange-800">
-                                      operational timeout
+                                      quá thời gian xử lý
                                     </span>
                                   ) : null}
                                   <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-black text-slate-700">
@@ -2760,12 +2760,12 @@ export default function PromptsPage() {
                                   </span>
                                 </div>
                               ) : (
-                                <div className="mt-1 text-[10px] font-bold text-cyan-700">Evidence not loaded for this row.</div>
+                                <div className="mt-1 text-[10px] font-bold text-cyan-700">Chưa tải bằng chứng cho dòng này.</div>
                               )}
                             </div>
                             <a href={row.workspaceHref} className={actionButtonClass('blue')}>
                               <ExternalLink className="h-4 w-4" />
-                              Workspace
+                              Không gian dịch
                             </a>
                           </div>
                         );
@@ -2773,7 +2773,7 @@ export default function PromptsPage() {
                     </div>
                   ) : (
                     <div className="mt-4 rounded-lg border border-cyan-200 bg-white/70 px-3 py-2 text-cyan-800">
-                      No sampled rows match this glossary filter.
+                      Không có dòng mẫu nào khớp bộ lọc thuật ngữ này.
                     </div>
                   )}
                 </div>
@@ -2781,33 +2781,33 @@ export default function PromptsPage() {
             </div>
 
             <div className="rounded-2xl border border-rose-200/70 bg-rose-500/5 p-4">
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-rose-700">Danger Zone</div>
-              <div className="mt-1 text-sm font-bold text-foreground">Vector reset tools</div>
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-rose-700">Vùng nguy hiểm</div>
+              <div className="mt-1 text-sm font-bold text-foreground">Công cụ đặt lại vector</div>
               <p className="mt-2 text-xs font-medium leading-5 text-muted-foreground">
-                Reset actions require exact confirmation and are blocked while the dictionary queue is active.
+                Thao tác đặt lại cần xác nhận chính xác và bị chặn khi hàng đợi từ điển đang chạy.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => openDictionaryResetDialog('model')}
                   disabled={resettingDictionary || !dictionaryIndex || !dictionaryResetAvailability?.canReset}
-                  aria-label="Open reset current embedding model confirmation"
-                  title="Delete vectors for the current embedding model after exact confirmation"
+                  aria-label="Mở hộp xác nhận đặt lại mô hình embedding hiện tại"
+                  title="Xóa vector của mô hình embedding hiện tại sau khi xác nhận chính xác"
                   className={actionButtonClass('orange')}
                 >
                   {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  Reset Model
+                  Đặt lại mô hình
                 </button>
                 <button
                   type="button"
                   onClick={() => openDictionaryResetDialog('all')}
                   disabled={resettingDictionary || !dictionaryResetAvailability?.canReset}
-                  aria-label="Open full dictionary vector reset confirmation"
-                  title="Delete all dictionary vector cache, runs, failures, and queued index jobs after exact confirmation"
+                  aria-label="Mở hộp xác nhận đặt lại toàn bộ vector từ điển"
+                  title="Xóa toàn bộ bộ đệm vector từ điển, lượt chạy, lỗi và tác vụ lập chỉ mục đang chờ sau khi xác nhận chính xác"
                   className={actionButtonClass('rose')}
                 >
                   {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  Full Reset
+                  Đặt lại toàn bộ
                 </button>
               </div>
             </div>
@@ -2816,9 +2816,9 @@ export default function PromptsPage() {
           <div className="mt-5 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-blue-700">RAG Quality</div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-blue-700">Chất lượng RAG</div>
                 <div className="mt-1 text-sm font-bold text-foreground">
-                  Eval metrics are separate from Preflight
+                  Chỉ số chấm điểm tách riêng khỏi Kiểm tra trước
                 </div>
                 <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
                   {ragQualityEvalActionText}
@@ -2828,12 +2828,12 @@ export default function PromptsPage() {
                 type="button"
                 onClick={() => void runRagQualityEval()}
                 disabled={runningQualityEval || Boolean(qualityEvalDisabledReason)}
-                aria-label="Run RAG quality evaluation"
-                title={qualityEvalDisabledReason ?? 'Runs POST /api/ai/rag-quality with limit 50 and persists the eval run plus traces.'}
+                aria-label="Chạy chấm điểm chất lượng RAG"
+                title={qualityEvalDisabledReason ?? 'Gọi POST /api/ai/rag-quality với giới hạn 50 và lưu lượt chấm cùng các trace.'}
                 className={actionButtonClass('blue')}
               >
                 {runningQualityEval ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                {runningQualityEval ? 'Running Eval...' : 'Run Quality Eval'}
+                {runningQualityEval ? 'Đang chấm điểm…' : 'Chấm điểm chất lượng'}
               </button>
             </div>
             {qualityEvalDisabledReason ? (
@@ -2844,7 +2844,7 @@ export default function PromptsPage() {
             {preflight ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
-                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Memory Trust</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Độ tin cậy bộ nhớ</div>
                   <div
                     className={cn(
                       'mt-1 text-sm font-black uppercase tracking-[0.12em]',
@@ -2855,19 +2855,19 @@ export default function PromptsPage() {
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
-                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Approved Memory</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Bộ nhớ đã duyệt</div>
                   <div className="mt-1 text-sm font-bold text-foreground">
                     {preflight.semanticMemory.semanticMemoryRows.toLocaleString()} / {preflight.semanticMemory.approvedTranslations.toLocaleString()}
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
-                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Eval Cases</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Trường hợp chấm</div>
                   <div className="mt-1 text-sm font-bold text-foreground">
                     {(ragQuality?.evaluationCases.total ?? 0).toLocaleString()}
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
-                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Latest Metrics</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Chỉ số mới nhất</div>
                   <div className="mt-1 text-sm font-bold text-foreground">
                     R {formatMetricPercent(recallAtSelected)} / C {formatMetricPercent(approvedEvidenceCoverage)} / QW {formatMetricPercent(qualityWarningRate)} / OW {formatMetricPercent(operationalWarningRate)}
                   </div>
@@ -2876,18 +2876,18 @@ export default function PromptsPage() {
             ) : null}
             {memoryTrustState === 'bootstrap' && (memoryTrustReasons.length > 0 || recommendedNextActions.length > 0) ? (
               <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
-                <div className="font-black uppercase tracking-[0.14em]">Bootstrap readiness</div>
+                <div className="font-black uppercase tracking-[0.14em]">Mức sẵn sàng khởi động</div>
                 {memoryTrustReasons.slice(0, 3).map((reason) => (
                   <div key={reason} className="mt-1">{reason}</div>
                 ))}
                 {recommendedNextActions.slice(0, 3).map((action) => (
-                  <div key={action} className="mt-1 text-amber-800">Next: {action}</div>
+                  <div key={action} className="mt-1 text-amber-800">Tiếp theo: {action}</div>
                 ))}
               </div>
             ) : null}
             {ragQuality?.latestMetrics ? (
               <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-800">
-                Latest run #{ragQuality.latestMetrics.runId}: {ragQuality.latestMetrics.evaluatedCases.toLocaleString()} case(s), saved {new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}.
+                Lượt chạy mới nhất #{ragQuality.latestMetrics.runId}: {ragQuality.latestMetrics.evaluatedCases.toLocaleString()} trường hợp, lưu lúc {new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}.
               </div>
             ) : null}
           </div>
@@ -2897,9 +2897,9 @@ export default function PromptsPage() {
               open={dictionaryDiagnosticsShouldOpen}
             >
               <summary className="cursor-pointer list-none text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground outline-none transition hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/15">
-                Diagnostics
+                Chẩn đoán
                 <span className="ml-3 rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-muted-foreground">
-                  preflight, failures, coverage, versions
+                  kiểm tra trước, lỗi, độ phủ, phiên bản
                 </span>
               </summary>
               <div className="mt-4 space-y-4">
@@ -2921,10 +2921,10 @@ export default function PromptsPage() {
           ) : null}
           <div className="mt-4 grid gap-2 sm:grid-cols-4">
             {[
-              ['Running', dictionaryQueueHealth.active, 'text-blue-700 bg-blue-50 border-blue-200'],
-              ['Queued', dictionaryQueueHealth.waiting + dictionaryDelayedJobs, 'text-amber-700 bg-amber-50 border-amber-200'],
-              ['Completed', dictionaryQueueHealth.completed, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
-              ['Failed', dictionaryQueueHealth.failed, 'text-rose-700 bg-rose-50 border-rose-200'],
+              ['Đang chạy', dictionaryQueueHealth.active, 'text-blue-700 bg-blue-50 border-blue-200'],
+              ['Đang chờ', dictionaryQueueHealth.waiting + dictionaryDelayedJobs, 'text-amber-700 bg-amber-50 border-amber-200'],
+              ['Hoàn tất', dictionaryQueueHealth.completed, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
+              ['Thất bại', dictionaryQueueHealth.failed, 'text-rose-700 bg-rose-50 border-rose-200'],
             ].map(([label, value, className]) => (
               <div key={String(label)} className={cn('rounded-xl border px-3 py-2', String(className))}>
                 <div className="text-[11px] font-black uppercase tracking-[0.14em]">{label}</div>
@@ -2935,12 +2935,12 @@ export default function PromptsPage() {
           {dictionaryEffectiveProgress ? (
             <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
               {[
-                ['Current embeddings', currentIndexedSources, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
-                ['Stale embeddings', staleIndexedSources, 'text-sky-700 bg-sky-50 border-sky-200'],
-                ['Quarantined', dictionaryEffectiveProgress.quarantinedSources, 'text-rose-700 bg-rose-50 border-rose-200'],
-                ['Skipped rows', dictionaryEffectiveProgress.lowInformationSources + dictionaryEffectiveProgress.skippedRunSources, 'text-slate-700 bg-slate-50 border-slate-200'],
-                ['Pending', dictionaryEffectiveProgress.pendingSources, 'text-amber-700 bg-amber-50 border-amber-200'],
-                ['Processed effective', dictionaryEffectiveProgress.processedEffective, 'text-blue-700 bg-blue-50 border-blue-200'],
+                ['Embedding hiện hành', currentIndexedSources, 'text-emerald-700 bg-emerald-50 border-emerald-200'],
+                ['Embedding đã cũ', staleIndexedSources, 'text-sky-700 bg-sky-50 border-sky-200'],
+                ['Bị cách ly', dictionaryEffectiveProgress.quarantinedSources, 'text-rose-700 bg-rose-50 border-rose-200'],
+                ['Dòng bỏ qua', dictionaryEffectiveProgress.lowInformationSources + dictionaryEffectiveProgress.skippedRunSources, 'text-slate-700 bg-slate-50 border-slate-200'],
+                ['Đang chờ lập chỉ mục', dictionaryEffectiveProgress.pendingSources, 'text-amber-700 bg-amber-50 border-amber-200'],
+                ['Đã xử lý thực tế', dictionaryEffectiveProgress.processedEffective, 'text-blue-700 bg-blue-50 border-blue-200'],
               ].map(([label, value, className]) => (
                 <div key={String(label)} className={cn('rounded-xl border px-3 py-2', String(className))}>
                   <div className="text-[11px] font-black uppercase tracking-[0.14em]">{label}</div>
@@ -2954,14 +2954,14 @@ export default function PromptsPage() {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-                    Durable Reindex Run
+                    Lượt lập chỉ mục lại đã lưu
                   </div>
                   <div className="mt-1 text-sm font-black text-foreground">
                     {hasStaleQueuedDictionaryRunRecord
-                      ? 'Stale queued record'
+                      ? 'Bản ghi chờ đã cũ'
                       : currentDictionaryRun
-                        ? 'Current run'
-                        : 'Latest run'}: {displayDictionaryRun.status.toUpperCase()}
+                        ? 'Lượt chạy hiện tại'
+                        : 'Lượt chạy gần nhất'}: {displayDictionaryRun.status.toUpperCase()}
                   </div>
                 </div>
                 <span className="font-mono text-xs font-semibold text-muted-foreground">{displayDictionaryRun.runId}</span>
@@ -2982,16 +2982,16 @@ export default function PromptsPage() {
                 />
               </div>
               <div className="mt-3 grid gap-2 text-xs font-semibold text-muted-foreground sm:grid-cols-3">
-                <div>Locale scope: {displayDictionaryRun.localeScope}</div>
-                <div>Processed: {displayDictionaryRun.processed.toLocaleString()} / {displayDictionaryRun.totalSources.toLocaleString()}</div>
-                <div>Indexed: {displayDictionaryRun.indexed.toLocaleString()} | Skipped: {displayDictionaryRun.skipped.toLocaleString()} | Failed: {displayDictionaryRun.failed.toLocaleString()}</div>
-                <div>Cursor: <span className="font-mono">{displayDictionaryRun.cursor ?? 'none'}</span></div>
-                <div>Updated: {new Date(displayDictionaryRun.updatedAt).toLocaleString()}</div>
-                <div>Batch size: {displayDictionaryRun.batchSize.toLocaleString()}</div>
+                <div>Phạm vi ngôn ngữ: {displayDictionaryRun.localeScope}</div>
+                <div>Đã xử lý: {displayDictionaryRun.processed.toLocaleString()} / {displayDictionaryRun.totalSources.toLocaleString()}</div>
+                <div>Đã lập chỉ mục: {displayDictionaryRun.indexed.toLocaleString()} | Bỏ qua: {displayDictionaryRun.skipped.toLocaleString()} | Thất bại: {displayDictionaryRun.failed.toLocaleString()}</div>
+                <div>Vị trí: <span className="font-mono">{displayDictionaryRun.cursor ?? 'không có'}</span></div>
+                <div>Cập nhật: {new Date(displayDictionaryRun.updatedAt).toLocaleString()}</div>
+                <div>Kích thước lô: {displayDictionaryRun.batchSize.toLocaleString()}</div>
               </div>
               {displayDictionaryRun.skipped > 0 ? (
                 <div className="mt-3 rounded-xl border border-border bg-background px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
-                  Skipped rows are not failed translations. They are tracked separately from vector inserts, commonly because the source is low-information, non-indexable for semantic search, or already safe to bypass in the current run.
+                  Dòng bỏ qua không phải bản dịch lỗi. Chúng được theo dõi riêng với các lần ghi vector, thường vì nguồn ít thông tin, không lập chỉ mục được cho tìm kiếm ngữ nghĩa, hoặc đã an toàn để bỏ qua trong lượt chạy hiện tại.
                 </div>
               ) : null}
               {displayDictionaryRun.stoppedReason ? (
@@ -3005,7 +3005,7 @@ export default function PromptsPage() {
             <div className={cn('mt-4 rounded-2xl border p-4 text-xs font-semibold', dictionaryFailurePanelClass)}>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className={cn('text-[11px] font-black uppercase tracking-[0.18em]', dictionaryFailureHeadingClass)}>
-                  Quarantined Source Samples
+                  Mẫu nguồn bị cách ly
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -3015,7 +3015,7 @@ export default function PromptsPage() {
                     className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50', dictionaryFailureButtonClass)}
                   >
                     {retryingDictionaryFailures ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                    Retry NaN
+                    Thử lại NaN
                   </button>
                   <button
                     type="button"
@@ -3023,7 +3023,7 @@ export default function PromptsPage() {
                     className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] shadow-sm transition', dictionaryFailureButtonClass)}
                   >
                     <Clipboard className="h-3.5 w-3.5" />
-                    Copy source IDs
+                    Sao chép ID nguồn
                   </button>
                   <button
                     type="button"
@@ -3031,35 +3031,35 @@ export default function PromptsPage() {
                     className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] shadow-sm transition', dictionaryFailureButtonClass)}
                   >
                     <Clipboard className="h-3.5 w-3.5" />
-                    Copy failure JSON
+                    Sao chép JSON lỗi
                   </button>
                 </div>
               </div>
               <div className="mt-2 leading-5">
-                {dictionaryFailureSummary.totalFailures.toLocaleString()} tracked source-level failures, {dictionaryFailureSummary.quarantinedFailures.toLocaleString()} quarantined non-retryable sources.
+                {dictionaryFailureSummary.totalFailures.toLocaleString()} lỗi theo nguồn đang theo dõi, {dictionaryFailureSummary.quarantinedFailures.toLocaleString()} nguồn bị cách ly không thể thử lại.
                 {' '}
-                A reindex batch can be completed while these rows are skipped; this keeps the run moving instead of failing the whole queue.
+                Một lô lập chỉ mục lại vẫn có thể hoàn tất khi bỏ qua các dòng này; nhờ vậy lượt chạy tiếp tục thay vì làm hỏng cả hàng đợi.
               </div>
               <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold leading-5 text-amber-900">
-                These samples do not dirty the vector database. Embeddings are written only after a finite vector passes validation, so NaN failures are quarantined and low-information rows are intentionally skipped.
+                Các mẫu này không làm bẩn cơ sở dữ liệu vector. Embedding chỉ được ghi sau khi vector hữu hạn qua được kiểm tra, nên lỗi NaN bị cách ly và các dòng ít thông tin được bỏ qua có chủ đích.
               </div>
               <div className="mt-3 space-y-2">
                 {dictionaryFailureSummary.recentFailures.slice(0, 5).map((failure) => (
                   <div key={`${failure.sourceId}-${failure.lastSeenAt}`} className="rounded-xl border border-rose-200 bg-background px-3 py-2">
                     <div className="font-mono text-[11px] text-foreground">{failure.sourceId}</div>
                     <div className="mt-1">
-                      {failure.errorCode} | {failure.locale} | {failure.pack} | attempts {failure.attempts}
+                      {failure.errorCode} | {failure.locale} | {failure.pack} | số lần thử {failure.attempts}
                     </div>
                     <div className="mt-1 text-muted-foreground">{describeDictionaryFailure(failure.errorCode)}</div>
-                    <div className="mt-1 text-rose-700">Version: {failure.embeddingInputVersion ?? 'legacy/unknown'}</div>
+                    <div className="mt-1 text-rose-700">Phiên bản: {failure.embeddingInputVersion ?? 'cũ/không rõ'}</div>
                     {failure.embeddingTextPreview ? (
-                      <div className="mt-1 text-rose-700">Embedding input: {failure.embeddingTextPreview}</div>
+                      <div className="mt-1 text-rose-700">Đầu vào embedding: {failure.embeddingTextPreview}</div>
                     ) : null}
                     {failure.sourceTextPreview ? (
-                      <div className="mt-1 text-muted-foreground">Raw source: {failure.sourceTextPreview}</div>
+                      <div className="mt-1 text-muted-foreground">Nguồn thô: {failure.sourceTextPreview}</div>
                     ) : null}
                     {failure.sanitizerWarnings?.length ? (
-                      <div className="mt-1 text-muted-foreground">Sanitizer: {failure.sanitizerWarnings.join(', ')}</div>
+                      <div className="mt-1 text-muted-foreground">Bộ làm sạch: {failure.sanitizerWarnings.join(', ')}</div>
                     ) : null}
                     <div className="mt-1 text-rose-700">{failure.errorMessage}</div>
                   </div>
@@ -3070,17 +3070,17 @@ export default function PromptsPage() {
           {dictionaryIndex?.byVersion?.length ? (
             <div className="mt-4 rounded-2xl border border-border bg-muted/50 p-4">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Embedding Input Versions</div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Phiên bản đầu vào embedding</div>
                 <div className="font-mono text-[11px] font-semibold text-muted-foreground">{currentSanitizerVersion}</div>
               </div>
               <div className="mt-3 space-y-2">
                 {dictionaryIndex.byVersion.slice(0, 6).map((row) => (
                   <div key={row.key} className="flex items-center justify-between gap-3 text-xs">
                     <span className={cn('min-w-0 truncate font-bold', row.isCurrent ? 'text-emerald-700' : 'text-sky-700')}>
-                      {row.isCurrent ? 'Current' : 'Stale'}: {row.key}
+                      {row.isCurrent ? 'Hiện hành' : 'Đã cũ'}: {row.key}
                     </span>
                     <span className="shrink-0 font-mono font-semibold text-muted-foreground">
-                      {row.indexedSources.toLocaleString()} sources / {row.embeddingRows.toLocaleString()} rows
+                      {row.indexedSources.toLocaleString()} nguồn / {row.embeddingRows.toLocaleString()} dòng
                     </span>
                   </div>
                 ))}
@@ -3089,19 +3089,19 @@ export default function PromptsPage() {
           ) : null}
           {dictionaryIndex ? (
             <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-semibold leading-5 text-sky-900">
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-sky-700">Dictionary Locale Strategy</div>
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-sky-700">Chiến lược ngôn ngữ từ điển</div>
               <div className="mt-2">
-                Vector index scope: <span className="font-mono font-black">{dictionaryVectorLocaleLabel}</span>. Other dictionary locales stay available as same-instance cross-locale references only.
+                Phạm vi chỉ mục vector: <span className="font-mono font-black">{dictionaryVectorLocaleLabel}</span>. Các ngôn ngữ khác trong từ điển vẫn dùng được, nhưng chỉ làm tham khảo chéo ngôn ngữ trong cùng instance.
               </div>
               <div className="mt-1">
-                Reference-only locale rows: <span className="font-mono font-black">{dictionaryReferenceOnlyLocaleRows.toLocaleString()}</span>. These rows can clarify tone, Simlish, or official localization intent, but cannot raise auto-approve trust without approved Vietnamese memory.
+                Dòng ngôn ngữ chỉ để tham khảo: <span className="font-mono font-black">{dictionaryReferenceOnlyLocaleRows.toLocaleString()}</span>. Các dòng này giúp làm rõ giọng văn, Simlish hoặc ý đồ bản địa hóa chính thức, nhưng không thể tăng độ tin cậy tự động duyệt nếu không có bộ nhớ tiếng Việt đã duyệt.
               </div>
             </div>
           ) : null}
           {dictionaryIndex?.byLocale?.length || dictionaryIndex?.byPack?.length ? (
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <div className="rounded-2xl border border-border bg-muted/50 p-4">
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Vector Coverage by Locale</div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Độ phủ vector theo ngôn ngữ</div>
                 <div className="mt-3 space-y-2">
                   {(dictionaryIndex.byLocale ?? []).slice(0, 8).map((row) => (
                     <CoverageRow key={row.key} row={row} />
@@ -3109,7 +3109,7 @@ export default function PromptsPage() {
                 </div>
               </div>
               <div className="rounded-2xl border border-border bg-muted/50 p-4">
-                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Coverage by Pack</div>
+                <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Độ phủ theo pack</div>
                 <div className="mt-3 space-y-2">
                   {(dictionaryIndex.byPack ?? []).slice(0, 8).map((row) => (
                     <CoverageRow key={row.key} row={row} />
@@ -3123,37 +3123,37 @@ export default function PromptsPage() {
           ) : null}
           {lastReindexJob ? (
             <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
-              Reindex request queued at {new Date(lastReindexJob.queuedAt).toLocaleString()}
-              {lastReindexJob.id ? ` | Job: ${lastReindexJob.id}` : ''}
+              Đã xếp hàng yêu cầu lập chỉ mục lại lúc {new Date(lastReindexJob.queuedAt).toLocaleString()}
+              {lastReindexJob.id ? ` | Tác vụ: ${lastReindexJob.id}` : ''}
               {' | '}
-              Batch size: {lastReindexJob.batchLimit.toLocaleString()}
+              Kích thước lô: {lastReindexJob.batchLimit.toLocaleString()}
             </div>
           ) : null}
           {latestDictionaryJob ? (
             <div className="mt-3 rounded-xl border border-border bg-muted px-4 py-3 text-xs font-semibold text-muted-foreground">
-              Latest index job: <span className="font-mono text-foreground">{latestDictionaryJob.id}</span> | Status: {latestDictionaryJobCompletedWithQuarantines ? 'completed with quarantines' : latestDictionaryJob.status}
-              {latestDictionaryJob.attemptsMade !== undefined ? ` | Attempts: ${latestDictionaryJob.attemptsMade}` : ''}
+              Tác vụ lập chỉ mục gần nhất: <span className="font-mono text-foreground">{latestDictionaryJob.id}</span> | Trạng thái: {latestDictionaryJobCompletedWithQuarantines ? 'hoàn tất, có mục bị cách ly' : latestDictionaryJob.status}
+              {latestDictionaryJob.attemptsMade !== undefined ? ` | Số lần thử: ${latestDictionaryJob.attemptsMade}` : ''}
               {latestDictionaryProgress?.fetched !== undefined
-                ? ` | Batch: ${(latestDictionaryProgress.processed ?? 0).toLocaleString()} / ${latestDictionaryProgress.fetched.toLocaleString()} processed`
+                ? ` | Lô: đã xử lý ${(latestDictionaryProgress.processed ?? 0).toLocaleString()} / ${latestDictionaryProgress.fetched.toLocaleString()}`
                 : ''}
-              {latestDictionaryProgress?.failed ? ` | Failed in batch: ${latestDictionaryProgress.failed.toLocaleString()}` : ''}
-              {latestDictionaryProgress?.stoppedEarly ? ' | Paused early' : ''}
-              {latestDictionaryProgress?.currentSourceId ? ` | Current source: ${latestDictionaryProgress.currentSourceId}` : ''}
+              {latestDictionaryProgress?.failed ? ` | Lỗi trong lô: ${latestDictionaryProgress.failed.toLocaleString()}` : ''}
+              {latestDictionaryProgress?.stoppedEarly ? ' | Tạm dừng sớm' : ''}
+              {latestDictionaryProgress?.currentSourceId ? ` | Nguồn hiện tại: ${latestDictionaryProgress.currentSourceId}` : ''}
             </div>
           ) : null}
           {latestDictionaryJobCompletedWithQuarantines ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">
-              This task is marked completed because the batch finished and quarantined bad source-level embedding rows instead of stopping the whole reindex. Review the quarantined samples below, then clear/retry them only after changing the embedding model or sanitizer.
+              Tác vụ này được đánh dấu hoàn tất vì lô đã chạy xong và cách ly các dòng embedding lỗi theo nguồn thay vì dừng cả lượt lập chỉ mục lại. Hãy xem các mẫu bị cách ly bên dưới, rồi chỉ xóa/thử lại sau khi đã đổi mô hình embedding hoặc bộ làm sạch.
             </div>
           ) : null}
           {latestDictionaryProgress?.stoppedEarly ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-800">
-              Reindex paused: {latestDictionaryProgress.stoppedReason ?? 'A batch hit repeated embedding failures.'}
+              Lập chỉ mục lại tạm dừng: {latestDictionaryProgress.stoppedReason ?? 'Một lô gặp lỗi embedding lặp lại.'}
             </div>
           ) : null}
           {latestDictionaryJob?.status === 'failed' ? (
             <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold leading-5 text-rose-800">
-              Last reindex failed: {latestDictionaryJob.failedReason ?? latestDictionaryJob.previousAttemptError ?? 'No failure detail was reported.'}
+              Lần lập chỉ mục lại gần nhất thất bại: {latestDictionaryJob.failedReason ?? latestDictionaryJob.previousAttemptError ?? 'Không có chi tiết lỗi.'}
             </div>
           ) : null}
           {dictionaryIndex && dictionaryRawMissingSources > 0 && (
@@ -3166,12 +3166,12 @@ export default function PromptsPage() {
               )}
             >
               <div className="font-black uppercase tracking-[0.14em]">
-                {dictionaryPendingSources > 0 ? 'Why Pending' : 'Raw Missing Breakdown'}
+                {dictionaryPendingSources > 0 ? 'Vì sao còn chờ' : 'Phân tích dòng thiếu thô'}
               </div>
               <div className="mt-2">
                 {dictionaryPendingSources > 0
-                  ? `${dictionaryPendingSources.toLocaleString()} dictionary source row(s) still need vector indexing. Raw coverage also reports ${dictionaryRawMissingSources.toLocaleString()} uncovered row(s).`
-                  : `${dictionaryRawMissingSources.toLocaleString()} raw dictionary row(s) are outside current vector coverage, but effective pending is 0. These rows are already skipped, low-information, quarantined, stale-only, or otherwise not actionable for the active reindex path.`}
+                  ? `${dictionaryPendingSources.toLocaleString()} dòng nguồn từ điển vẫn cần lập chỉ mục vector. Độ phủ thô cũng báo ${dictionaryRawMissingSources.toLocaleString()} dòng chưa được phủ.`
+                  : `${dictionaryRawMissingSources.toLocaleString()} dòng từ điển thô nằm ngoài độ phủ vector hiện tại, nhưng số đang chờ thực tế là 0. Các dòng này đã được bỏ qua, ít thông tin, bị cách ly, chỉ đã cũ, hoặc không cần xử lý trong luồng lập chỉ mục lại hiện tại.`}
               </div>
               {dictionaryMissingActionHint ? (
                 <div className="mt-2 rounded-lg border border-current/20 bg-background/70 px-3 py-2 text-[11px] font-black uppercase tracking-[0.1em]">
@@ -3181,21 +3181,21 @@ export default function PromptsPage() {
               {dictionaryMissingDiagnostics ? (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                   {[
-                    ['Pending indexable', dictionaryMissingDiagnostics.pendingIndexableSources],
-                    ['Low-info skipped', dictionaryMissingDiagnostics.lowInformationSources],
-                    ['Quarantined', dictionaryMissingDiagnostics.quarantinedSources],
-                    ['Retryable failures', dictionaryMissingDiagnostics.retryableFailureSources],
-                    ['Stale version', dictionaryMissingDiagnostics.staleVersionSources],
-                    ['Index-bypass skipped', dictionaryMissingDiagnostics.skippedRunSources],
-                    ['Run active', currentDictionaryRunLooksActive ? 1 : 0],
-                    ['Current run', dictionaryMissingDiagnostics.currentRunStatus ? 1 : 0],
-                    ['Stale queued record', hasStaleQueuedDictionaryRunRecord ? 1 : 0],
+                    ['Chờ lập chỉ mục', dictionaryMissingDiagnostics.pendingIndexableSources],
+                    ['Bỏ qua vì ít thông tin', dictionaryMissingDiagnostics.lowInformationSources],
+                    ['Bị cách ly', dictionaryMissingDiagnostics.quarantinedSources],
+                    ['Lỗi có thể thử lại', dictionaryMissingDiagnostics.retryableFailureSources],
+                    ['Phiên bản đã cũ', dictionaryMissingDiagnostics.staleVersionSources],
+                    ['Bỏ qua khi lập chỉ mục', dictionaryMissingDiagnostics.skippedRunSources],
+                    ['Lượt chạy đang hoạt động', currentDictionaryRunLooksActive ? 1 : 0],
+                    ['Lượt chạy hiện tại', dictionaryMissingDiagnostics.currentRunStatus ? 1 : 0],
+                    ['Bản ghi chờ đã cũ', hasStaleQueuedDictionaryRunRecord ? 1 : 0],
                   ].map(([label, value]) => (
                     <div key={String(label)} className="rounded-lg border border-current/20 bg-background/70 px-3 py-2">
                       <div className="text-[10px] font-black uppercase tracking-[0.12em] opacity-80">{label}</div>
                       <div className="mt-1 font-mono text-sm font-black">
-                        {label === 'Current run'
-                          ? (dictionaryMissingDiagnostics.currentRunStatus ?? 'none')
+                        {label === 'Lượt chạy hiện tại'
+                          ? (dictionaryMissingDiagnostics.currentRunStatus ?? 'không có')
                           : Number(value).toLocaleString()}
                       </div>
                     </div>
@@ -3207,9 +3207,9 @@ export default function PromptsPage() {
           )}
           {dictionaryIndex && dictionaryPendingSources === 0 && dictionaryIndex.dictionaryRows > 0 && !hasDictionaryIndexWork ? (
             <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
-              Effective dictionary vector work is up to date. Generate/Evaluate can use available vector dictionary references automatically.
+              Việc lập vector từ điển đã cập nhật đầy đủ. Bước tạo bản dịch/chấm điểm có thể tự dùng các tham khảo vector từ điển hiện có.
               {dictionaryRawMissingSources > 0
-                ? ` Raw coverage still lists ${dictionaryRawMissingSources.toLocaleString()} non-actionable row(s), but no active-source reindex work remains.`
+                ? ` Độ phủ thô vẫn liệt kê ${dictionaryRawMissingSources.toLocaleString()} dòng không cần xử lý, nhưng không còn việc lập chỉ mục lại nào cho các nguồn đang dùng.`
                 : ''}
             </div>
           ) : null}
@@ -3218,14 +3218,14 @@ export default function PromptsPage() {
         <section className="rounded-2xl border border-border bg-card p-5 shadow-sm">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
-              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Prompt Health</div>
+              <div className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Tình trạng prompt</div>
               <h2 className="mt-1 text-lg font-black text-foreground">
                 {promptConfigLoaded && promptDiagnostics
-                  ? `Recommended ${promptDiagnostics.recommendedVersion} safety checklist`
-                  : 'Checking prompt health...'}
+                  ? `Danh sách kiểm tra an toàn của bản đề xuất ${promptDiagnostics.recommendedVersion}`
+                  : 'Đang kiểm tra tình trạng prompt…'}
               </h2>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
-                These checks verify evaluator safety concepts and fallback context inputs. Custom prompts can be safe even when they differ from the recommended text.
+                Các mục này kiểm tra khái niệm an toàn của bộ chấm và đầu vào ngữ cảnh dự phòng. Prompt tùy chỉnh vẫn có thể an toàn dù khác văn bản đề xuất.
               </p>
             </div>
             <span className={cn(
@@ -3244,19 +3244,19 @@ export default function PromptsPage() {
                 <AlertCircle className="h-3.5 w-3.5" />
               )}
               {!promptConfigLoaded
-                ? 'Checking'
+                ? 'Đang kiểm tra'
                 : promptIsCustomSafe
-                  ? 'Custom, safe'
+                  ? 'Tùy chỉnh, an toàn'
                   : promptHealthPass
-                    ? 'Prompt health pass'
-                    : 'Prompt warning'}
+                    ? 'Prompt đạt'
+                    : 'Prompt có cảnh báo'}
             </span>
           </div>
 
           {promptConfigLoaded && promptDiagnostics ? (
             <div className="mt-4 grid gap-3 lg:grid-cols-3">
               <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Evaluation Safety Concepts</div>
+                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Khái niệm an toàn khi chấm điểm</div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {promptDiagnostics.evaluation.requiredConcepts.map((item) => (
                     <span
@@ -3269,13 +3269,13 @@ export default function PromptsPage() {
                           : 'border-amber-200 bg-amber-50 text-amber-800'
                       )}
                     >
-                      {item.ok ? 'OK' : 'Missing'} | {item.label}
+                      {item.ok ? 'Đạt' : 'Thiếu'} | {item.label}
                     </span>
                   ))}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Fallback Inputs</div>
+                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Đầu vào dự phòng</div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {promptDiagnostics.fallback.requiredPlaceholders.map((item) => (
                     <span
@@ -3288,28 +3288,28 @@ export default function PromptsPage() {
                           : 'border-amber-200 bg-amber-50 text-amber-800'
                       )}
                     >
-                      {item.ok ? 'OK' : 'Missing'} {item.label}
+                      {item.ok ? 'Đạt' : 'Thiếu'} {item.label}
                     </span>
                   ))}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Active Prompt Fingerprint</div>
+                <div className="text-[10px] font-black uppercase tracking-[0.14em] text-muted-foreground">Dấu vân tay prompt đang dùng</div>
                 <div className="mt-2 space-y-1 text-xs font-semibold leading-5 text-muted-foreground">
                   <div>
-                    Version:{' '}
+                    Phiên bản:{' '}
                     <span className="font-mono font-black text-foreground">
-                      {scoreFreshness?.evaluationVersion ?? 'Run Preflight'}
+                      {scoreFreshness?.evaluationVersion ?? 'Chạy Kiểm tra trước'}
                     </span>
                   </div>
                   <div>
                     Hash:{' '}
                     <span className="font-mono font-black text-foreground">
-                      {scoreFreshness?.promptHash ? scoreFreshness.promptHash.slice(0, 12) : 'Run Preflight'}
+                      {scoreFreshness?.promptHash ? scoreFreshness.promptHash.slice(0, 12) : 'Chạy Kiểm tra trước'}
                     </span>
                   </div>
                   <div>
-                    Score freshness:{' '}
+                    Độ mới của điểm:{' '}
                     <span className={cn('font-black', staleScoreCount > 0 ? 'text-amber-700' : 'text-emerald-700')}>
                       {scoreFreshnessDetail}
                     </span>
@@ -3319,7 +3319,7 @@ export default function PromptsPage() {
             </div>
           ) : (
             <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
-              Checking prompt health. Missing-concept warnings are hidden until the active prompt configuration finishes loading.
+              Đang kiểm tra tình trạng prompt. Cảnh báo thiếu khái niệm sẽ ẩn cho đến khi cấu hình prompt đang dùng tải xong.
             </div>
           )}
 
@@ -3332,18 +3332,18 @@ export default function PromptsPage() {
           ) : null}
           {promptIsCustomSafe ? (
             <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold leading-5 text-emerald-800">
-              This model uses a custom prompt, but all required safety concepts and fallback inputs are present.
+              Mô hình này dùng prompt tùy chỉnh, nhưng đã có đủ mọi khái niệm an toàn và đầu vào dự phòng bắt buộc.
             </div>
           ) : null}
 
           {promptDiagnostics ? (
             <details className="mt-3 rounded-xl border border-border bg-muted/20 px-4 py-3">
               <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-                Recommended prompt diff preview
+                Xem trước khác biệt so với prompt đề xuất
               </summary>
               <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                <PromptDiffCard label="Evaluation Prompt" diff={promptDiagnostics.recommendedDiff.evaluation} />
-                <PromptDiffCard label="Generative Fallback Prompt" diff={promptDiagnostics.recommendedDiff.fallback} />
+                <PromptDiffCard label="Prompt chấm điểm" diff={promptDiagnostics.recommendedDiff.evaluation} />
+                <PromptDiffCard label="Prompt dịch dự phòng" diff={promptDiagnostics.recommendedDiff.fallback} />
               </div>
             </details>
           ) : null}
@@ -3353,20 +3353,20 @@ export default function PromptsPage() {
           <div>
             <div className="mb-3 flex items-center gap-2">
               <label className="flex items-center gap-2 text-sm font-bold text-indigo-600 uppercase tracking-widest">
-                <FileJson className="w-4 h-4" /> Evaluation Prompt
+                <FileJson className="w-4 h-4" /> Prompt chấm điểm
               </label>
               <div className="group relative">
                 <button
                   type="button"
-                  aria-label="Evaluation prompt info"
+                  aria-label="Thông tin prompt chấm điểm"
                   className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-indigo-600 shadow-sm"
                 >
                   <Info className="h-3.5 w-3.5" />
                 </button>
                 <div className={tooltipClassName}>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-500">Evaluation</div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-500">Chấm điểm</div>
                   <div className="mt-2 leading-relaxed">
-                    Used to score and choose the best translation from multiple existing candidates.
+                    Dùng để chấm điểm và chọn bản dịch tốt nhất trong các phương án đã có.
                   </div>
                 </div>
               </div>
@@ -3385,30 +3385,30 @@ export default function PromptsPage() {
           <div>
             <div className="mb-3 flex items-center gap-2">
               <label className="flex items-center gap-2 text-sm font-bold text-emerald-600 uppercase tracking-widest">
-                <FileJson className="w-4 h-4" /> Generative Fallback Prompt
+                <FileJson className="w-4 h-4" /> Prompt dịch dự phòng
               </label>
               <div className="group relative">
                 <button
                   type="button"
-                  aria-label="Generative fallback prompt info"
+                  aria-label="Thông tin prompt dịch dự phòng"
                   className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-sm"
                 >
                   <Info className="h-3.5 w-3.5" />
                 </button>
                 <div className={tooltipClassName}>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-500">Generative</div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-500">Dịch mới</div>
                   <div className="mt-2 leading-relaxed">
-                    Used to create a brand-new translation when no suitable candidate exists.
+                    Dùng để tạo bản dịch mới khi chưa có phương án phù hợp.
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={applyBalancedToneStyle}
-                title="Adds or refreshes a neutral, friendly tone section in this prompt"
+                title="Thêm hoặc làm mới phần giọng văn trung tính, thân thiện trong prompt này"
                 className="ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
               >
-                {PROMPT_TONE_STYLES.balanced.label} tone
+                Giọng văn {PROMPT_TONE_STYLES.balanced.label}
               </button>
             </div>
             <textarea
@@ -3427,7 +3427,7 @@ export default function PromptsPage() {
           <section className="rounded-2xl border border-border bg-muted/60 p-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">AI Context Pack Preview</div>
+                <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Xem trước gói ngữ cảnh AI</div>
                 <div className="mt-1 text-sm font-bold text-foreground">
                   #{contextPreview.translation?.id} {contextPreview.translation?.instanceId}
                 </div>
@@ -3439,20 +3439,20 @@ export default function PromptsPage() {
             <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-500/10 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="text-[11px] font-black uppercase tracking-[0.16em] text-blue-700">Selected RAG Evidence</div>
+                  <div className="text-[11px] font-black uppercase tracking-[0.16em] text-blue-700">Bằng chứng RAG được chọn</div>
                   <div className="mt-1 text-xs font-semibold text-blue-900">
                     {contextPreview.contextPack.retrievalTrace?.retrievalVersion ?? 'sims4-rag-v1'} |{' '}
                     {contextPreview.contextPack.retrievalTrace?.latencyMs?.toLocaleString() ?? '0'}ms |{' '}
-                    {contextPreview.contextPack.rerankUsed || contextPreview.contextPack.retrievalTrace?.rerank?.used ? 'LLM rerank used' : 'Hybrid fusion'}
+                    {contextPreview.contextPack.rerankUsed || contextPreview.contextPack.retrievalTrace?.rerank?.used ? 'Có dùng LLM rerank' : 'Kết hợp lai'}
                   </div>
                 </div>
                 {contextPreview.contextPack.evidenceWarnings?.length ? (
                   <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-black uppercase tracking-[0.12em] text-amber-800">
-                    {contextPreview.contextPack.evidenceWarnings.length} warning(s)
+                    {contextPreview.contextPack.evidenceWarnings.length} cảnh báo
                   </span>
                 ) : (
                   <span className="rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-[11px] font-black uppercase tracking-[0.12em] text-emerald-800">
-                    Evidence clean
+                    Bằng chứng sạch
                   </span>
                 )}
               </div>
@@ -3473,24 +3473,24 @@ export default function PromptsPage() {
                 </div>
               ) : (
                 <div className="mt-3 rounded-lg border border-dashed border-border bg-background px-3 py-2 text-xs text-muted-foreground">
-                  No structured evidence was selected for this preview.
+                  Không có bằng chứng có cấu trúc nào được chọn cho bản xem trước này.
                 </div>
               )}
               {contextPreview.contextPack.evidenceWarnings?.length ? (
                 <div className="mt-3 text-xs font-semibold text-amber-800">
-                  Warnings: {contextPreview.contextPack.evidenceWarnings.join(', ')}
+                  Cảnh báo: {contextPreview.contextPack.evidenceWarnings.join(', ')}
                 </div>
               ) : null}
             </div>
             <div className="mt-4 grid grid-cols-1 gap-3 xl:grid-cols-2">
               {[
-                ['Source metadata', contextPreview.contextPack.sourceMeta],
-                ['Format rules', contextPreview.contextPack.formatRules],
-                ['Glossary', contextPreview.contextPack.glossaryText],
-                ['Approved memory', contextPreview.contextPack.approvedMemory],
-                ['Cross-locale exact references', contextPreview.contextPack.crossLocaleExactReferences],
-                ['Semantic dictionary context', contextPreview.contextPack.dictionaryContext],
-                ['Candidate memory', contextPreview.contextPack.candidateMemory],
+                ['Siêu dữ liệu nguồn', contextPreview.contextPack.sourceMeta],
+                ['Quy tắc định dạng', contextPreview.contextPack.formatRules],
+                ['Bảng thuật ngữ', contextPreview.contextPack.glossaryText],
+                ['Bộ nhớ đã duyệt', contextPreview.contextPack.approvedMemory],
+                ['Tham khảo khớp chính xác từ ngôn ngữ khác', contextPreview.contextPack.crossLocaleExactReferences],
+                ['Ngữ cảnh từ điển ngữ nghĩa', contextPreview.contextPack.dictionaryContext],
+                ['Bộ nhớ phương án', contextPreview.contextPack.candidateMemory],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl border border-border bg-background p-3">
                   <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
@@ -3516,7 +3516,7 @@ export default function PromptsPage() {
             disabled={saving}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-8 py-3.5 text-sm font-bold text-primary-foreground shadow-[0_2px_15px_rgb(var(--primary)/0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary/90 disabled:opacity-50"
           >
-            <Save className="h-4 w-4" /> {saving ? 'Committing...' : 'Deploy Configuration'}
+            <Save className="h-4 w-4" /> {saving ? 'Đang lưu…' : 'Lưu cấu hình'}
           </button>
         </div>
       </div>
@@ -3605,13 +3605,13 @@ function isGlossaryImpactTranslateCandidate(row: GlossaryImpactSampleRow): boole
 }
 
 function getGlossaryImpactFilterLabel(filter: GlossaryImpactFilter): string {
-  return GLOSSARY_IMPACT_FILTERS.find((item) => item.value === filter)?.label ?? 'Glossary impact';
+  return GLOSSARY_IMPACT_FILTERS.find((item) => item.value === filter)?.label ?? 'Ảnh hưởng thuật ngữ';
 }
 
 function formatGlossaryEvidenceScore(evidence: GlossaryImpactEvaluationEvidence): string {
-  if (evidence.scoreState === 'missing') return 'not scored';
-  if (evidence.scoreState === 'not_scored') return 'retry needed';
-  return typeof evidence.scorePercent === 'number' ? `${Math.round(evidence.scorePercent)}/100` : 'scored';
+  if (evidence.scoreState === 'missing') return 'chưa chấm điểm';
+  if (evidence.scoreState === 'not_scored') return 'cần thử lại';
+  return typeof evidence.scorePercent === 'number' ? `${Math.round(evidence.scorePercent)}/100` : 'đã chấm điểm';
 }
 
 function glossaryEvidenceToneClass(evidence: GlossaryImpactEvaluationEvidence): string {
@@ -3627,15 +3627,15 @@ function glossaryEvidenceToneClass(evidence: GlossaryImpactEvaluationEvidence): 
 function formatGlossaryImpactAction(action: GlossaryImpactRecommendedAction): string {
   switch (action) {
     case 'keep':
-      return 'keep';
+      return 'giữ nguyên';
     case 'edit_candidate':
-      return 'edit candidate';
+      return 'sửa phương án';
     case 'generate_ai_translate':
-      return 'AI Translate';
+      return 'dịch bằng AI';
     case 'deep_evaluate_again':
-      return 'Deep Evaluate again';
+      return 'chấm điểm sâu lại';
     case 'manual_review':
-      return 'manual review';
+      return 'soát thủ công';
   }
 }
 
@@ -3665,11 +3665,11 @@ function DictionaryMissingSampleDrilldown({ samples }: { samples: DictionaryMiss
   if (!samples) return null;
 
   const groups: Array<{ label: string; rows: DictionaryMissingDiagnosticsSample[] | undefined }> = [
-    { label: 'Pending indexable', rows: samples.pendingIndexable },
-    { label: 'Retryable failures', rows: samples.retryableFailures },
-    { label: 'Quarantined failures', rows: samples.quarantinedFailures },
-    { label: 'Stale version', rows: samples.staleVersion },
-    { label: 'Low-info skipped', rows: samples.lowInformationSkipped },
+    { label: 'Chờ lập chỉ mục', rows: samples.pendingIndexable },
+    { label: 'Lỗi có thể thử lại', rows: samples.retryableFailures },
+    { label: 'Lỗi bị cách ly', rows: samples.quarantinedFailures },
+    { label: 'Phiên bản đã cũ', rows: samples.staleVersion },
+    { label: 'Bỏ qua vì ít thông tin', rows: samples.lowInformationSkipped },
   ];
   const visibleGroups = groups.filter((group) => (group.rows?.length ?? 0) > 0);
   if (visibleGroups.length === 0) return null;
@@ -3677,7 +3677,7 @@ function DictionaryMissingSampleDrilldown({ samples }: { samples: DictionaryMiss
   return (
     <details className="mt-3 rounded-lg border border-amber-200 bg-background/70 px-3 py-2">
       <summary className="cursor-pointer text-[11px] font-black uppercase tracking-[0.12em] text-amber-900">
-        Sample rows
+        Dòng mẫu
       </summary>
       <div className="mt-3 space-y-3">
         {visibleGroups.map((group) => (
@@ -3695,7 +3695,7 @@ function DictionaryMissingSampleDrilldown({ samples }: { samples: DictionaryMiss
                       {sample.errorCode}{sample.retryable === null || sample.retryable === undefined ? '' : ` · retryable=${sample.retryable}`}
                     </div>
                   ) : null}
-                  <div className="line-clamp-2 text-amber-800">{sample.sourceTextPreview || '(blank preview)'}</div>
+                  <div className="line-clamp-2 text-amber-800">{sample.sourceTextPreview || '(không có nội dung xem trước)'}</div>
                 </div>
               ))}
             </div>
@@ -3717,22 +3717,22 @@ function PromptDiffCard({ label, diff }: { label: string; diff: PromptDiffPrevie
             ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
             : 'border-amber-200 bg-amber-50 text-amber-800'
         )}>
-          {diff.matchesRecommended ? 'Recommended' : 'Custom'}
+          {diff.matchesRecommended ? 'Đề xuất' : 'Tùy chỉnh'}
         </span>
       </div>
       <div className="mt-2 font-mono text-[11px] font-semibold leading-5 text-muted-foreground">
-        Current {diff.currentLength.toLocaleString()} chars / Recommended {diff.recommendedLength.toLocaleString()} chars
-        {diff.firstDifferenceIndex !== null ? ` / first diff @ ${diff.firstDifferenceIndex.toLocaleString()}` : ''}
+        Hiện tại {diff.currentLength.toLocaleString()} ký tự / Đề xuất {diff.recommendedLength.toLocaleString()} ký tự
+        {diff.firstDifferenceIndex !== null ? ` / khác biệt đầu tiên tại ${diff.firstDifferenceIndex.toLocaleString()}` : ''}
       </div>
       {!diff.matchesRecommended ? (
         <div className="mt-2 grid gap-2">
           <div className="rounded-lg border border-amber-100 bg-amber-50/70 px-2 py-2">
-            <div className="font-black uppercase tracking-[0.12em] text-amber-700">Current excerpt</div>
-            <div className="mt-1 line-clamp-3 text-amber-950">{diff.currentExcerpt || '(empty)'}</div>
+            <div className="font-black uppercase tracking-[0.12em] text-amber-700">Trích đoạn hiện tại</div>
+            <div className="mt-1 line-clamp-3 text-amber-950">{diff.currentExcerpt || '(trống)'}</div>
           </div>
           <div className="rounded-lg border border-blue-100 bg-blue-50/70 px-2 py-2">
-            <div className="font-black uppercase tracking-[0.12em] text-blue-700">Recommended excerpt</div>
-            <div className="mt-1 line-clamp-3 text-blue-950">{diff.recommendedExcerpt || '(empty)'}</div>
+            <div className="font-black uppercase tracking-[0.12em] text-blue-700">Trích đoạn đề xuất</div>
+            <div className="mt-1 line-clamp-3 text-blue-950">{diff.recommendedExcerpt || '(trống)'}</div>
           </div>
         </div>
       ) : null}
@@ -3757,13 +3757,13 @@ function PreflightChecklist({
     <section className="rounded-2xl border border-border bg-background p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Reindex Preflight</div>
+          <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground">Kiểm tra trước khi lập chỉ mục lại</div>
           <div className="mt-1 text-sm font-bold text-foreground">
-            {canQueue ? 'Ready to queue safely' : 'Blocked until prerequisites pass'}
+            {canQueue ? 'Sẵn sàng xếp hàng an toàn' : 'Bị chặn cho đến khi đạt điều kiện tiên quyết'}
           </div>
         </div>
         <span className="text-xs font-semibold text-muted-foreground">
-          Checked {new Date(checkedAt).toLocaleString()}
+          Kiểm tra lúc {new Date(checkedAt).toLocaleString()}
         </span>
       </div>
       <div className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-muted/20">
@@ -3809,16 +3809,16 @@ function getMetricNumber(metrics: Record<string, unknown>, key: string): number 
 }
 
 function formatMetricPercent(value: number | null): string {
-  if (value === null) return 'n/a';
+  if (value === null) return '—';
   return `${Math.round(value * 100)}%`;
 }
 
 function formatAge(ageMs: number | null | undefined): string {
   if (ageMs === null || ageMs === undefined || Number.isNaN(ageMs)) {
-    return 'unknown';
+    return 'không rõ';
   }
 
-  if (ageMs < 1000) return 'just now';
+  if (ageMs < 1000) return 'vừa xong';
   if (ageMs < 60_000) return `${Math.round(ageMs / 1000)}s`;
   if (ageMs < 3_600_000) return `${Math.round(ageMs / 60_000)}m`;
   return `${Math.round(ageMs / 3_600_000)}h`;

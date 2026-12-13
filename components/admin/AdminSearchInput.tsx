@@ -20,7 +20,7 @@ export function AdminSearchInput(props: {
           type="button"
           onClick={() => props.onChange('')}
           className="cursor-pointer rounded-lg p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-          aria-label="Clear search"
+          aria-label="Xóa tìm kiếm"
         >
           <X className="h-4 w-4" />
         </button>

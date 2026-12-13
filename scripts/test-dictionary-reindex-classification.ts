@@ -281,23 +281,23 @@ async function main() {
   assert.match(routeSource, /missingDiagnostics/);
   assert.match(routeSource, /queueHasActiveWork/);
   assert.match(routeSource, /getDictionaryReferenceMissingDiagnosticsSamples\(5\)/);
-  assert.match(promptPageSource, /dictionaryPendingSources > 0 \? 'Why Pending' : 'Raw Missing Breakdown'/);
-  assert.match(promptPageSource, /still need vector indexing/);
-  assert.match(promptPageSource, /outside current vector coverage, but effective pending is 0/);
-  assert.match(promptPageSource, /Next step: run or resume dictionary reindex/);
-  assert.match(promptPageSource, /No active reindex job was detected/);
+  assert.match(promptPageSource, /dictionaryPendingSources > 0 \? 'Vì sao còn chờ' : 'Phân tích dòng thiếu thô'/);
+  assert.match(promptPageSource, /vẫn cần lập chỉ mục vector/);
+  assert.match(promptPageSource, /nằm ngoài độ phủ vector hiện tại, nhưng số đang chờ thực tế là 0/);
+  assert.match(promptPageSource, /Bước tiếp theo: chạy hoặc tiếp tục lập chỉ mục lại từ điển/);
+  assert.match(promptPageSource, /Không thấy tác vụ lập chỉ mục lại nào đang chạy/);
   assert.match(promptPageSource, /staleQueuedRunRecord/);
-  assert.match(promptPageSource, /Dictionary Locale Strategy/);
-  assert.match(promptPageSource, /Vector index scope/);
-  assert.match(promptPageSource, /same-instance cross-locale references only/);
-  assert.match(promptPageSource, /cannot raise auto-approve trust without approved Vietnamese memory/);
-  assert.match(promptPageSource, /Vector Coverage by Locale/);
+  assert.match(promptPageSource, /Chiến lược ngôn ngữ từ điển/);
+  assert.match(promptPageSource, /Phạm vi chỉ mục vector/);
+  assert.match(promptPageSource, /chỉ làm tham khảo chéo ngôn ngữ trong cùng instance/);
+  assert.match(promptPageSource, /không thể tăng độ tin cậy tự động duyệt nếu không có bộ nhớ tiếng Việt đã duyệt/);
+  assert.match(promptPageSource, /Độ phủ vector theo ngôn ngữ/);
   assert.match(promptPageSource, /function DictionaryMissingSampleDrilldown/);
-  assert.match(promptPageSource, /Sample rows/);
-  assert.match(promptPageSource, /Quarantined failures/);
-  assert.match(promptPageSource, /Pending indexable/);
-  assert.match(promptPageSource, /Low-info skipped/);
-  assert.match(promptPageSource, /Retryable failures/);
+  assert.match(promptPageSource, /Dòng mẫu/);
+  assert.match(promptPageSource, /Lỗi bị cách ly/);
+  assert.match(promptPageSource, /Chờ lập chỉ mục/);
+  assert.match(promptPageSource, /Bỏ qua vì ít thông tin/);
+  assert.match(promptPageSource, /Lỗi có thể thử lại/);
 
   console.log('dictionary reindex classification tests passed');
 }

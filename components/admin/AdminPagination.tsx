@@ -11,10 +11,10 @@ export function AdminPagination(props: {
         disabled={props.page <= 1}
         className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
       >
-        Prev
+        Trước
       </button>
       <span>
-        Page {props.page} / {props.totalPages}
+        Trang {props.page} / {props.totalPages}
       </span>
       <button
         type="button"
@@ -22,7 +22,7 @@ export function AdminPagination(props: {
         disabled={props.page >= props.totalPages}
         className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
       >
-        Next
+        Tiếp
       </button>
     </div>
   );

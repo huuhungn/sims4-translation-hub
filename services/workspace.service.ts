@@ -10,6 +10,7 @@ import {
 } from '@/db/schema';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
   CandidateScore,
   ProjectKind,
@@ -210,6 +211,17 @@ interface WorkspaceBulkApproveResult {
   approvedCount: number;
   skippedCount: number;
   approvedIds: number[];
+  updated: WorkspaceStatusMutationResult[];
+  /** Status each approved row had before this approve, so the workspace can undo it exactly. */
+  previousStatuses: Array<{ id: number; status: TranslationStatus }>;
+  semanticMemory?: SemanticBatchScheduleSummary;
+}
+
+interface WorkspaceBulkApprovalRevertResult {
+  requestedCount: number;
+  revertedCount: number;
+  skippedCount: number;
+  revertedIds: number[];
   updated: WorkspaceStatusMutationResult[];
   semanticMemory?: SemanticBatchScheduleSummary;
 }
@@ -3036,6 +3048,7 @@ export async function bulkApproveTranslations(
       skippedCount: 0,
       approvedIds: [],
       updated: [],
+      previousStatuses: [],
     };
   }
 
@@ -3059,6 +3072,7 @@ export async function bulkApproveTranslations(
           skippedCount: uniqueIds.length,
           approvedIds: [],
           updated: [],
+          previousStatuses: [],
         };
       }
 
@@ -3118,6 +3132,7 @@ export async function bulkApproveTranslations(
         skippedCount: uniqueIds.length - updated.length,
         approvedIds: updated.map((row) => row.id),
         updated,
+        previousStatuses: approvable.map((row) => ({ id: row.id, status: row.status })),
       };
     });
 
@@ -3141,6 +3156,83 @@ export async function bulkApproveTranslations(
     return { ...result, semanticMemory };
   } catch (error) {
     throw new DatabaseError('Failed to bulk approve workspace strings', error);
+  }
+}
+
+/**
+ * Undo of a bulk approve: puts each row back to its status before the approve. A row is reverted only while it is
+ * still approved at the version that approve wrote; a row edited, unapproved or re-approved since is left alone.
+ */
+export async function revertBulkApproval(
+  entries: BulkApprovalUndoEntry[],
+  editedBy: string
+): Promise<WorkspaceBulkApprovalRevertResult> {
+  try {
+    const result = await db.transaction(async (tx) => {
+      const now = new Date();
+      const updated: WorkspaceStatusMutationResult[] = [];
+      const versionEntries: Array<typeof translationVersions.$inferInsert> = [];
+      const auditEntries: Array<typeof auditLog.$inferInsert> = [];
+
+      for (const entry of entries) {
+        const nextVersion = entry.approvedVersion + 1;
+        // The version check in the WHERE clause makes the skip rule atomic with the write.
+        const [row] = await tx
+          .update(translations)
+          .set({
+            status: entry.previousStatus,
+            version: nextVersion,
+            lastEditedBy: editedBy,
+            lastEditedAt: now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(translations.id, entry.id),
+              eq(translations.status, 'approved'),
+              eq(translations.version, entry.approvedVersion)
+            )
+          )
+          .returning({ id: translations.id, vietnameseText: translations.vietnameseText });
+        if (!row) continue;
+
+        updated.push({ id: row.id, status: entry.previousStatus, version: nextVersion, updatedAt: now });
+        versionEntries.push({
+          translationId: row.id,
+          version: nextVersion,
+          vietnameseText: row.vietnameseText,
+          editedBy,
+          editSource: 'bulk_approve_undo',
+        });
+        auditEntries.push({
+          action: 'workspace.bulk_approve_undo',
+          entityType: 'translations',
+          entityId: row.id,
+          details: { version: nextVersion, status: entry.previousStatus },
+          performedBy: editedBy,
+        });
+      }
+
+      if (versionEntries.length > 0) {
+        await tx.insert(translationVersions).values(versionEntries);
+        await tx.insert(auditLog).values(auditEntries);
+      }
+
+      return {
+        requestedCount: entries.length,
+        revertedCount: updated.length,
+        skippedCount: entries.length - updated.length,
+        revertedIds: updated.map((row) => row.id),
+        updated,
+      };
+    });
+
+    const semanticMemory = summarizeSemanticScheduleResults(
+      await Promise.all(result.revertedIds.map((translationId) => scheduleSemanticRemoval(translationId)))
+    );
+    return { ...result, semanticMemory };
+  } catch (error) {
+    throw new DatabaseError('Failed to undo the bulk approval', error);
   }
 }
 

@@ -39,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
   CandidateScore,
   ProjectKind,
@@ -229,6 +230,18 @@ type WorkspaceBulkApproveResponse = {
     skippedCount: number;
     approvedIds: number[];
     updated: WorkspaceBatchTransitionItem[];
+    previousStatuses?: Array<{ id: number; status: TranslationStatus }>;
+  };
+  error?: { message?: string };
+};
+
+type WorkspaceBulkApprovalRevertResponse = {
+  success: boolean;
+  data?: {
+    requestedCount: number;
+    revertedCount: number;
+    skippedCount: number;
+    revertedIds: number[];
   };
   error?: { message?: string };
 };
@@ -2340,7 +2353,7 @@ function WorkspacePageContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   // Undo for the last bulk approve, shown only while its own success message is on screen.
-  const [bulkApproveUndo, setBulkApproveUndo] = useState<{ ids: number[]; message: string } | null>(null);
+  const [bulkApproveUndo, setBulkApproveUndo] = useState<{ entries: BulkApprovalUndoEntry[]; message: string } | null>(null);
   const [undoingBulkApprove, setUndoingBulkApprove] = useState(false);
   const bulkApproveUndoRef = useRef(bulkApproveUndo);
   useEffect(() => {
@@ -4835,11 +4848,11 @@ function WorkspacePageContent() {
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       const message =
         payload.data.skippedCount > 0
-          ? `Approved ${payload.data.approvedCount} strings. ${payload.data.skippedCount} skipped.`
-          : `Approved ${payload.data.approvedCount} strings successfully.`;
+          ? `Đã duyệt ${payload.data.approvedCount} dòng; bỏ qua ${payload.data.skippedCount} dòng.`
+          : `Đã duyệt ${payload.data.approvedCount} dòng.`;
       setSuccessMessage(message);
-      const approvedIds = payload.data.approvedIds ?? [];
-      setBulkApproveUndo(approvedIds.length > 0 ? { ids: approvedIds, message } : null);
+      const undoEntries = toBulkApprovalUndoEntries(payload.data);
+      setBulkApproveUndo(undoEntries.length > 0 ? { entries: undoEntries, message } : null);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to bulk approve translations');
     } finally {
@@ -4897,38 +4910,38 @@ function WorkspacePageContent() {
 
   const handleUndoBulkApprove = async () => {
     if (!bulkApproveUndo || undoingBulkApprove) return;
-    const { ids } = bulkApproveUndo;
+    const { entries } = bulkApproveUndo;
     setUndoingBulkApprove(true);
     setErrorMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/strings/bulk-unapprove', {
+      const response = await fetch('/api/workspace/strings/bulk-approve/revert', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-editor-id': EDITOR_ID,
         },
-        body: JSON.stringify({ ids }),
+        body: JSON.stringify({ entries }),
       });
-      const payload = await readJsonResponse<WorkspaceBulkUnapproveResponse>(
+      const payload = await readJsonResponse<WorkspaceBulkApprovalRevertResponse>(
         response,
-        '/api/workspace/strings/bulk-unapprove'
+        '/api/workspace/strings/bulk-approve/revert'
       );
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Failed to undo the bulk approval'));
+        throw new Error(getErrorMessageFromPayload(payload, 'Không hoàn tác được lần duyệt hàng loạt.'));
       }
 
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       // A newer bulk approve may have finished meanwhile; keep its undo button and message.
-      if (bulkApproveUndoRef.current?.ids !== ids) return;
+      if (bulkApproveUndoRef.current?.entries !== entries) return;
       setBulkApproveUndo(null);
       setSuccessMessage(
         payload.data.skippedCount > 0
-          ? `Đã hoàn tác ${payload.data.unapprovedCount} dòng về Needs Review; ${payload.data.skippedCount} dòng đã đổi trạng thái từ trước nên giữ nguyên.`
-          : `Đã hoàn tác ${payload.data.unapprovedCount} dòng về Needs Review.`
+          ? `Đã hoàn tác ${payload.data.revertedCount} dòng về trạng thái trước khi duyệt; ${payload.data.skippedCount} dòng đã bị sửa sau đó nên giữ nguyên.`
+          : `Đã hoàn tác ${payload.data.revertedCount} dòng về trạng thái trước khi duyệt.`
       );
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to undo the bulk approval');
+      setErrorMessage(error instanceof Error ? error.message : 'Không hoàn tác được lần duyệt hàng loạt.');
     } finally {
       setUndoingBulkApprove(false);
     }
@@ -6223,14 +6236,14 @@ function WorkspacePageContent() {
                   onClick={() => void handleUndoBulkApprove()}
                   disabled={undoingBulkApprove}
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-card px-3 text-xs font-bold text-emerald-800 transition-colors hover:bg-emerald-500/10 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
-                  title="Đưa đúng các dòng vừa duyệt về Needs Review"
+                  title="Đưa các dòng vừa duyệt về trạng thái trước đó; dòng đã bị sửa sau lần duyệt được giữ nguyên"
                 >
                   {undoingBulkApprove ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   ) : (
                     <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  Hoàn tác: {bulkApproveUndo.ids.length} dòng về Needs Review
+                  Hoàn tác ({bulkApproveUndo.entries.length} dòng)
                 </button>
               ) : null}
             </motion.div>

@@ -24,6 +24,7 @@
     "test:workspace-source-changed-filter": "tsx scripts/test-workspace-source-changed-filter.ts",
     "test:workspace-shortcuts": "tsx scripts/test-workspace-shortcuts.ts",
     "test:review-signals": "tsx --test components/workspace/review-signals.test.ts",
+    "test:bulk-approval-undo": "tsx tests/bulk-approval-undo.test.ts",
     "test:ai-task-workspace-links": "tsx scripts/test-ai-task-workspace-links.ts",
     "test:rag-quality-lab": "tsx scripts/test-rag-quality-lab.ts",
     "test:wiki-delta-sync": "tsx scripts/test-wiki-delta-sync.ts",

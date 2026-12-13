@@ -335,9 +335,10 @@ function countProtectedSyntax(text: string, lineBreaks: number): SyntaxCounts {
 }
 
 /**
- * Explains a protected-syntax mismatch by kind and count ("placeholders {..} 2 -> 1"), or by the tokens that moved
- * when every count agrees. Uses the review audit's comparison, so allowed variations (a dropped gender pair, a pronoun
- * token written as a gender group) never show up here.
+ * Explains a protected-syntax mismatch by kind and count ("placeholders {..} 2 -> 1"), by the way line breaks are
+ * written, or by the tokens that moved when every count agrees. Whether there is a mismatch at all is decided by the
+ * review audit's comparison, so a text the audit accepts (a dropped gender pair, a pronoun token written as a gender
+ * group) is never reported; once it fails for another reason, the counts cover all syntax, allowed variations included.
  */
 export function describeSyntaxMismatch(source: string, target: string): string | null {
   const comparison = compareProtectedSyntax(source, target);
@@ -348,8 +349,15 @@ export function describeSyntaxMismatch(source: string, target: string): string |
     .filter((kind) => sourceCounts[kind] !== targetCounts[kind])
     .map((kind) => `${SYNTAX_LABELS[kind]} ${sourceCounts[kind]} -> ${targetCounts[kind]}`);
   const listed = (label: string, items: string[]) => (items.length > 0 ? [`${label} ${items.slice(0, 3).map((key) => key.replace(/^[a-z_]+:/, '')).join(' ')}`] : []);
+  const lineBreakStyle = (breaks: string[]) => breaks.map((unit) => (unit.includes('\\') ? unit : JSON.stringify(unit).slice(1, -1) + ' (real)')).join(' ');
+  const sourceBreaks = comparison.lineBreaks.source;
+  const targetBreaks = comparison.lineBreaks.candidate;
+  const breakStyleDiffers =
+    sourceBreaks.length === targetBreaks.length && sourceBreaks.some((unit, index) => unit !== targetBreaks[index]);
   const details = [
     ...counted,
+    // Same number of breaks written another way: a typed backslash-n where the source has a real line break, or CRLF for LF.
+    ...(breakStyleDiffers ? [`line breaks written as ${lineBreakStyle(targetBreaks)} instead of ${lineBreakStyle(sourceBreaks)}`] : []),
     ...listed('missing', comparison.missing),
     ...listed('unexpected', comparison.unexpected),
   ];

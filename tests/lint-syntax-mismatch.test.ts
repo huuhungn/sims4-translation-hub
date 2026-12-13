@@ -23,6 +23,10 @@ assert.equal(describeSyntaxMismatch('<b>Hot</b> tub', 'Bồn <b>nóng'), 'tags <
 assert.equal(describeSyntaxMismatch('Cost §100', 'Giá 100'), '§ literals 1 -> 0; missing §100');
 assert.equal(describeSyntaxMismatch('Use %s now', 'Dùng ngay'), 'format tokens (%s, [..]) 1 -> 0; missing %s');
 assert.equal(describeSyntaxMismatch('Hi', 'Chào {0.SimFirstName}'), 'placeholders {..} 0 -> 1; unexpected {0.SimFirstName}');
+// Same counts, but line breaks written another way, or syntax in another order.
+assert.equal(describeSyntaxMismatch('A\\nB', 'A\nB'), 'line breaks written as \\n (real) instead of \\n');
+assert.equal(describeSyntaxMismatch('A\\r\\nB', 'A\\nB'), 'line breaks written as \\n instead of \\r\\n');
+assert.equal(describeSyntaxMismatch('<b>A</b> %s', '%s <b>A</b>'), 'same syntax in a different order');
 assert.match(syntaxIssue('{0.SimFirstName} is happy', 'đang vui')?.message ?? '', /^Protected syntax differs from the source: placeholders/);
 // A mismatch is never auto-fixed: a lost placeholder needs a human.
 assert.equal(syntaxIssue('{0.SimFirstName} is happy', 'đang vui')?.fixed, undefined);

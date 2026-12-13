@@ -119,13 +119,20 @@ export function buildGlossaryAudit(
   };
 }
 
+function restatesGlossary(issue: TranslationLintIssue, glossaryAudit: GlossaryAudit): boolean {
+  if (issue.code !== 'proper_name_translated') return false;
+  const missing = new Set(glossaryAudit.lockedMissing.map((entry) => entry.englishTerm.toLocaleLowerCase('en-US')));
+  return (issue.terms ?? []).length > 0 && (issue.terms ?? []).every((term) => missing.has(term.toLocaleLowerCase('en-US')));
+}
+
 /** Audit findings a reviewer may approve past only by giving a reason; evaluation risk flags remain hard blockers. */
 export function getApprovalWarnings(audit: TranslationReviewAudit): string[] {
   return [
     ...(audit.protectedSyntax.status === 'mismatch' ? ['Protected syntax does not match the source.'] : []),
     ...audit.glossaryAudit.lockedMissing.map((entry) => `Locked glossary term missing: ${entry.englishTerm} -> ${entry.vietnameseTerm}`),
-    // The syntax_mismatch lint restates the protected-syntax line above, so it is listed once.
-    ...audit.lint.filter((issue) => issue.code !== 'syntax_mismatch').map((issue) => issue.message),
+    // The syntax_mismatch lint restates the protected-syntax line above, so it is listed once; so is a kept-English name the
+    // glossary audit already lists as missing.
+    ...audit.lint.filter((issue) => issue.code !== 'syntax_mismatch' && !restatesGlossary(issue, audit.glossaryAudit)).map((issue) => issue.message),
   ];
 }
 

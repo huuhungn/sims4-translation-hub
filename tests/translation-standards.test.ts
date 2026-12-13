@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import rawStandards from '../data/translation-standards.json';
+import { lintTranslation } from '../lib/translation-lint';
+import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
+import { compileTranslationStandards, findStandardsIssues, packNameTerms, TRANSLATION_STANDARDS } from '../lib/translation-standards';
+
+const codes = (source: string, target: string) => findStandardsIssues(source, target).map((finding) => finding.code);
+const finding = (source: string, target: string, code: string) => findStandardsIssues(source, target).find((item) => item.code === code);
+const throwsWith = (raw: unknown, pattern: RegExp) => assert.throws(() => compileTranslationStandards(raw), pattern);
+
+// The shipped file is valid and expands keepEnglish groups and pack titles into terms.
+const byEn = new Map(TRANSLATION_STANDARDS.terms.map((term) => [term.en, term]));
+assert.ok(TRANSLATION_STANDARDS.terms.length > 400);
+assert.equal(byEn.get('Willow Creek')?.category, 'world_name');
+assert.equal(byEn.get('Mortimer Goth')?.category, 'sim_name');
+assert.equal(byEn.get('The Sims 4 High School Years')?.category, 'pack_name');
+assert.equal(byEn.get('Inventory')?.vi, 'Kho Đồ');
+
+// Loader validation: every problem is reported, nothing is silently dropped.
+const valid = { version: 1, terms: [], keepEnglish: {} };
+assert.deepEqual(compileTranslationStandards(valid).terms, []);
+throwsWith({ ...valid, version: 2 }, /version must be 1/);
+throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', lockd: true }] }, /unknown field lockd/);
+throwsWith({ ...valid, terms: [{ en: 'Lot', vi: '' }] }, /vi must be a non-empty string/);
+throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô', forbidden: 'khu đất' }] }, /forbidden must be a list/);
+throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', acceptVariants: ['Lô'], forbidden: ['lô'] }] }, /both accepted and forbidden/);
+throwsWith({ ...valid, terms: [{ en: 'Lot', vi: 'Lô Đất', excludePattern: 'x'.repeat(300) }] }, /excludePattern/);
+throwsWith({ ...valid, terms: [{ en: 'Mortimer Goth', vi: 'Mortimer Goth' }], keepEnglish: { sim_name: ['mortimer goth'] } }, /listed twice/);
+throwsWith({ ...valid, keepEnglish: { sim_name: 'Mortimer Goth' } }, /keepEnglish.sim_name must be a list/);
+throwsWith({ ...rawStandards, keepEnglish: { ...rawStandards.keepEnglish, extra: ['Willow Creek'] } }, /"Willow Creek" is listed twice/);
+
+// Rules come from the data: a new entry is a new check, with no code change.
+const custom = compileTranslationStandards({
+  version: 1,
+  terms: [{ en: 'Moodlet', vi: 'Cảm Xúc Tạm', forbidden: ['tâm trạng phụ'] }],
+  keepEnglish: { world_name: ['Testville'] },
+}, ['EP99 - Test Pack']);
+assert.deepEqual(findStandardsIssues('A Moodlet', 'Một Moodlet', custom).map((item) => item.code), ['english_term_left']);
+assert.deepEqual(findStandardsIssues('A Moodlet', 'Một tâm trạng phụ', custom).map((item) => item.code), ['forbidden_term']);
+assert.deepEqual(findStandardsIssues('Visit Testville', 'Đến Thị Trấn Thử', custom).map((item) => item.code), ['proper_name_translated']);
+assert.deepEqual(findStandardsIssues('Visit Testville', 'Đến Testville', custom), []);
+assert.deepEqual(packNameTerms(['BASE_GAME - Base Game', 'SP12 - Toddler Stuff']).map((term) => term.en), ['The Sims 4 Toddler Stuff']);
+
+// english_term_left: a translated term came back in English.
+assert.deepEqual(codes('Open your Inventory', 'Mở kho đồ của bạn'), []);
+assert.deepEqual(codes('Open your Inventory', 'Mở Inventory của bạn'), ['english_term_left']);
+assert.deepEqual(finding('Open your Inventory', 'Mở Inventory của bạn', 'english_term_left')?.terms, ['Inventory']);
+assert.match(finding('Open your Inventory', 'Mở Inventory của bạn', 'english_term_left')?.message ?? '', /"Inventory" \(use "Kho Đồ"\)/);
+// The English idiom excluded by the term is not the term ("a lot of" is not a Lot).
+assert.deepEqual(codes('Buy a lot of food', 'Mua a lot of đồ ăn'), []);
+// English allowed by the standards does not count: the term's own spelling and kept-English names.
+assert.deepEqual(codes("The Reaper's Rewards", 'Phần Thưởng Của Grim Reaper'), []);
+assert.deepEqual(codes('Give your toddlers toys with The Sims 4 Toddler Stuff', 'Cho trẻ nhỏ đồ chơi với The Sims 4 Toddler Stuff'), []);
+
+// forbidden_term: a spelling the standard replaced came back.
+assert.deepEqual(codes('Open your Inventory', 'Mở hành trang của bạn'), ['forbidden_term']);
+assert.match(finding('Club Perks', 'Phúc Lợi Câu Lạc Bộ', 'forbidden_term')?.message ?? '', /"phúc lợi" for "Perk" \(use "Đặc Quyền"\)/);
+assert.deepEqual(codes('Club Perks', 'Đặc Quyền Câu Lạc Bộ'), []);
+assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'), ['forbidden_term', 'proper_name_translated']);
+// Only when the source has the term: "khu đất" is fine for other words.
+assert.deepEqual(codes('Wide field', 'Khu đất rộng'), []);
+
+// proper_name_translated: Sim, household, world, place and pack names stay in English.
+assert.deepEqual(codes('Visit Willow Creek', 'Đến Willow Creek'), []);
+assert.deepEqual(codes('Visit Willow Creek', 'Đến Lạch Liễu'), ['proper_name_translated']);
+assert.deepEqual(codes('Mortimer Goth is here', 'Mortimer Goth ở đây'), []);
+assert.deepEqual(codes('Mortimer Goth is here', 'Mortimer nhà Goth ở đây'), ['proper_name_translated']);
+assert.deepEqual(codes('Feed the llamas', 'Cho Llama ăn'), []);
+assert.deepEqual(codes('Ask the Sims', 'Hỏi các Sim'), []);
+assert.deepEqual(codes('Requires The Sims™ 4 Pastel Pop Kit', 'Cần Bộ Kit The Sims™ 4 Pastel Pop'), []);
+assert.deepEqual(codes('Requires The Sims 4 Snowy Escape', 'Cần gói Chốn Tuyết'), ['proper_name_translated']);
+// Names are case-sensitive: lowercase words are not the name.
+assert.deepEqual(codes('a willow creek bed', 'lòng suối liễu'), []);
+
+// Wired into lintTranslation, with protected syntax blanked: {0.SimFirstName} is not the word "Sim".
+assert.deepEqual(lintTranslation('{0.SimFirstName} went out', '{0.SimFirstName} đã ra ngoài').filter((issue) => issue.terms), []);
+assert.ok(lintTranslation('Open your Inventory', 'Mở hành trang của bạn').some((issue) => issue.code === 'forbidden_term'));
+
+// The approval list does not repeat a kept-English name the glossary audit already reports missing.
+const glossaryEntries = [{ englishTerm: 'Willow Creek', vietnameseTerm: 'Willow Creek', isLocked: true }];
+const audit = buildTranslationReviewAudit({ sourceText: 'Visit Willow Creek', targetText: 'Đến Lạch Liễu', glossaryEntries });
+assert.ok(audit.lint.some((issue) => issue.code === 'proper_name_translated'));
+assert.deepEqual(getApprovalWarnings(audit), ['Locked glossary term missing: Willow Creek -> Willow Creek']);
+const withoutGlossary = buildTranslationReviewAudit({ sourceText: 'Visit Willow Creek', targetText: 'Đến Lạch Liễu' });
+assert.deepEqual(getApprovalWarnings(withoutGlossary), ['Name should stay in English: "Willow Creek".']);
+
+console.log('translation standards tests passed');

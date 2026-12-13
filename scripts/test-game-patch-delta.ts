@@ -3,9 +3,9 @@ import { diffTables, layerOrder, packName, readSnapshot, type StringTable } from
 import { decompressRefPack } from './release/package-readback';
 
 // Pack names and layer order follow the game folder layout.
-assert.equal(packName('Data/Client/Strings_ENG_US.package'), 'Base Game');
+assert.equal(packName('Data/Client/Strings_ENG_US.package'), 'BASE_GAME');
 assert.equal(packName('Delta\\EP01\\Strings_ENG_US.package'), 'EP01');
-assert.equal(packName('Delta_LE/Data/Client/Strings_ENG_US.package'), 'Base Game');
+assert.equal(packName('Delta_LE/Data/Client/Strings_ENG_US.package'), 'BASE_GAME');
 assert.equal(packName('gp05/Strings_ENG_US.package'), 'GP05');
 assert.ok(layerOrder('EP01/Strings_ENG_US.package') < layerOrder('Delta_LE/EP01/Strings_ENG_US.package'));
 assert.ok(layerOrder('Delta_LE/EP01/Strings_ENG_US.package') < layerOrder('Delta/EP01/Strings_ENG_US.package'));
@@ -24,6 +24,8 @@ assert.deepEqual(diff.removed, [4]);
 const snapshot = readSnapshot('﻿Key,Pack,Locale,Source Text\n0x0000ABCD,EP01,English,"Hi, ""Sim"""\n0x00000001,EP01,French,Salut\n');
 assert.equal(snapshot.size, 1, 'other locales are ignored');
 assert.deepEqual(snapshot.get(0xabcd), { pack: 'EP01', text: 'Hi, "Sim"' });
+assert.throws(() => readSnapshot('Key,Pack,Locale,Text\n0x1,EP01,English,x\n'), /Source Text/);
+assert.throws(() => readSnapshot('Key,Pack,Locale,Source Text\nnot-hex,EP01,English,x\n'), /not a hex key/);
 
 // RefPack: 3 literals "abc", then a 6-byte back-reference at distance 3, then the end marker.
 const refpack = Uint8Array.from([0x10, 0xfb, 0x00, 0x00, 0x09, 0x0f, 0x02, 0x61, 0x62, 0x63, 0xfc]);

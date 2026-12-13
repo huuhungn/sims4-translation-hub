@@ -26,10 +26,10 @@ const STRINGS_FILE = 'strings_eng_us.package';
 
 export type StringTable = Map<number, { pack: string; text: string }>;
 
-/** "Base Game" for Data/Client (and the base game's Delta layer), else the pack folder name: EP01, GP05, SP79... */
+/** The hub's pack tag: BASE_GAME for Data/Client (and the base game's Delta layers), else the folder: EP01, GP05... */
 export function packName(relativeFile: string): string {
   const parts = relativeFile.split(/[\\/]/).slice(0, -1).filter((p) => !['delta', 'delta_le'].includes(p.toLowerCase()));
-  return parts.length === 0 || ['data', 'bg'].includes(parts[0].toLowerCase()) ? 'Base Game' : parts[0].toUpperCase();
+  return parts.length === 0 || ['data', 'bg'].includes(parts[0].toLowerCase()) ? 'BASE_GAME' : parts[0].toUpperCase();
 }
 
 /** Later layers win: pack files, then Delta_LE (an older patch layer), then Delta (the current patch layer). */
@@ -63,14 +63,19 @@ export function readGameFolder(dir: string): { files: number; strings: StringTab
 export function readSnapshot(csvText: string): StringTable {
   const parsed = Papa.parse<Record<string, string>>(csvText.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true });
   if (parsed.errors.length > 0) throw new Error(`Baseline CSV: ${parsed.errors[0].message} (row ${parsed.errors[0].row}).`);
+  const missing = ['Key', 'Source Text'].filter((field) => !parsed.meta.fields?.includes(field));
+  if (missing.length > 0) throw new Error(`Baseline CSV lacks the ${missing.join(' and ')} column(s).`);
   const strings: StringTable = new Map();
-  for (const row of parsed.data) {
+  for (const [i, row] of parsed.data.entries()) {
     if (row.Locale && row.Locale !== 'English') continue;
-    strings.set(Number.parseInt(row.Key, 16), { pack: row.Pack ?? '', text: row['Source Text'] ?? '' });
+    const key = Number.parseInt(row.Key, 16);
+    if (!Number.isInteger(key)) throw new Error(`Baseline CSV row ${i + 2}: '${row.Key}' is not a hex key.`);
+    strings.set(key, { pack: row.Pack ?? '', text: row['Source Text'] ?? '' });
   }
   return strings;
 }
 
+// Game strings write line breaks as a literal \n, so folding real whitespace never hides a line-break edit.
 const squash = (text: string) => text.split(/\s+/).filter(Boolean).join(' ');
 
 /** New and changed keys hold text to translate; blank strings (the game ships some) have nothing and are only counted. */
@@ -129,10 +134,18 @@ async function main() {
 
   const { added, changed, blank, removed } = diffTables(game.strings, baseline);
   const out = path.resolve(values.out);
+  if (path.resolve(values.baseline) === path.join(out, 'game-english.csv')) {
+    throw new Error('--out would overwrite the baseline snapshot; write this build to its own folder.');
+  }
   mkdirSync(out, { recursive: true });
   writeExtractorCsv(path.join(out, 'game-english.csv'), [...game.strings.keys()].sort((a, b) => a - b), game.strings);
   writeExtractorCsv(path.join(out, 'new.csv'), added, game.strings);
-  writeExtractorCsv(path.join(out, 'changed.csv'), changed, game.strings);
+  // A changed key keeps the baseline's pack: the hub keys sources by (instance, pack, locale), so a different pack
+  // would add a second source row instead of flagging the existing approved row as source-changed.
+  const changedRows: StringTable = new Map(
+    changed.map((key) => [key, { pack: baseline.get(key)!.pack || game.strings.get(key)!.pack, text: game.strings.get(key)!.text }])
+  );
+  writeExtractorCsv(path.join(out, 'changed.csv'), changed, changedRows);
   writeExtractorCsv(path.join(out, 'removed.csv'), removed, baseline);
 
   const byPack: Record<string, number> = {};

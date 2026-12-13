@@ -42,7 +42,7 @@ Output in `--out`:
 | File | Content |
 | --- | --- |
 | `new.csv` | keys this build adds, with text (blank strings left out) |
-| `changed.csv` | keys whose English text changed; whitespace-only changes are ignored |
+| `changed.csv` | keys whose English text changed, under the baseline's pack tag so the import updates the existing source; whitespace-only changes are ignored |
 | `removed.csv` | keys the baseline had and this build does not (no action needed; the hub keeps them) |
 | `game-english.csv` | every English string of this build: keep it, it is the next run's `--baseline` |
 | `summary.json` | counts, `newByPack`, and `blankSkipped` (new or changed keys whose text is blank) |

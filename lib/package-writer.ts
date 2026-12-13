@@ -40,6 +40,8 @@ export function buildStblInstance(stableName: string, localeCode: number = ENGLI
 export interface StblPackageResource {
   stbl: Uint8Array;
   instance: bigint;
+  /** Defaults to STBL_RESOURCE_GROUP; a mod override must reuse the group of the table it replaces. */
+  group?: number;
 }
 
 /** Writes a DBPF 2.1 package holding one zlib-compressed STBL resource per entry, in the given order. */
@@ -87,7 +89,7 @@ export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>):
   view.setUint32(indexOffset, 0, true); // flags
   let resourceOffset = DBPF_HEADER_SIZE;
   let entry = indexOffset + INDEX_FLAGS_SIZE;
-  for (const [i, { stbl, instance }] of resources.entries()) {
+  for (const [i, { stbl, instance, group }] of resources.entries()) {
     const data = stored[i];
     if (stbl.length >= 0x80000000 || data.length >= 0x80000000) {
       throw new Error('STBL resource is too large for a DBPF package.');
@@ -95,7 +97,7 @@ export function writeStblPackage(resources: ReadonlyArray<StblPackageResource>):
 
     output.set(data, resourceOffset);
     view.setUint32(entry, STBL_RESOURCE_TYPE, true);
-    view.setUint32(entry + 4, STBL_RESOURCE_GROUP, true);
+    view.setUint32(entry + 4, group ?? STBL_RESOURCE_GROUP, true);
     view.setUint32(entry + 8, Number(instance >> SHIFT_32), true); // instance high
     view.setUint32(entry + 12, Number(instance & UINT32_MASK), true); // instance low
     view.setUint32(entry + 16, resourceOffset, true); // resource offset

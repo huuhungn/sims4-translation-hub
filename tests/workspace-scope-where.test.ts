@@ -55,6 +55,16 @@ function assertNamesScope(where: SQL | undefined, expected: ResolvedWorkspaceSco
   );
 }
 
+// The display status each translation status filter maps to (normalizeDisplayStatusFilter).
+const DISPLAY_STATUS: Record<(typeof TRANSLATION_STATUSES)[number], string> = {
+  pending: 'not_translated',
+  ai_translated: 'ai_suggested',
+  human_edited: 'draft',
+  approved: 'approved',
+  rejected: 'rejected',
+  needs_review: 'needs_review',
+};
+
 type Statement = { op: 'select' | 'insert' | 'update' | 'delete'; table?: unknown; where?: SQL };
 
 // A chainable, awaitable stand-in for drizzle builders: records the table and WHERE, answers from `answer`.
@@ -131,6 +141,16 @@ test('bulkDeleteTranslations: no usable id sends no query; ids scope both the re
     assert.equal(sql, 'delete from "translations" where "translations"."id" in ($1, $2)');
     assert.deepEqual(params, [7, 9]);
   }
+  mock.restoreAll();
+
+  // The delete uses the ids it read, not the ids it was given.
+  const partial = recordingDb((statement) =>
+    statement.op === 'select' ? [{ id: 7, instanceId: '0x1', fileId: null, projectId: null }] : []
+  );
+  assert.deepEqual(await bulkDeleteTranslations([7, 9], 'tester'), { deletedIds: [7], deletedCount: 1 });
+  const partialDeletes = partial.filter((s) => s.op === 'delete' && s.table === translations);
+  assert.equal(partialDeletes.length, 1);
+  assert.deepEqual(render(partialDeletes[0].where).params, [7]);
 });
 
 test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes inside one file scope', async () => {
@@ -166,12 +186,13 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
         assert.ok(deletes[0].where, `${label}: delete without WHERE`);
         assertNamesScope(deletes[0].where, fileId ? fileScope : defaultScope, label);
 
-        const { sql } = render(deletes[0].where);
+        const { sql, params } = render(deletes[0].where);
         if (status === undefined) {
           // Recorded as today (W1-06 flips it): with no status filter nothing excludes approved or human_edited rows.
           assert.doesNotMatch(sql, /"translations"\."status"/, label);
         } else {
           assert.match(sql, /"translations"\."status"/, label);
+          assert.ok(params.includes(DISPLAY_STATUS[status]), `${label}: status value must reach the params`);
         }
         if (search === undefined) {
           assert.doesNotMatch(sql, / ilike /, label);

@@ -51,6 +51,15 @@ test('a forged or unsigned session cookie does not pass', async () => {
   assert.equal(response.status, 401);
 });
 
+test('a wrong or empty Basic password does not pass', async () => {
+  for (const credentials of ['admin:wrong', 'admin:']) {
+    const response = await proxy(
+      new NextRequest(`${ORIGIN}/api/workspace/probe`, { headers: { authorization: `Basic ${btoa(credentials)}` } })
+    );
+    assert.equal(response.status, 401, credentials);
+  }
+});
+
 test('/api/auth/login passes through without a session', async () => {
   const response = await proxy(request('/api/auth/login'));
   assert.ok(passesThrough(response));

@@ -1,0 +1,4091 @@
+{
+  "capturedAt": "2026-12-14T11:48:41Z",
+  "source": "live sims4_translation_hub, read-only (W0-06); dump Sims4Hub_RefactorBase_2026-12-14_v1.dump; constraint definitions and column defaults from a schema-only restore of that dump (same object names)",
+  "enums": [
+    {
+      "name": "project_kind",
+      "labels": [
+        "vanilla",
+        "mod"
+      ]
+    },
+    {
+      "name": "project_source_format",
+      "labels": [
+        "stbl",
+        "csv",
+        "xlsx",
+        "json",
+        "package_export"
+      ]
+    },
+    {
+      "name": "sims_pack_type",
+      "labels": [
+        "base_game",
+        "expansion",
+        "game_pack",
+        "stuff_pack",
+        "kit",
+        "creator_kit",
+        "extra_content",
+        "unknown"
+      ]
+    },
+    {
+      "name": "source_scope_kind",
+      "labels": [
+        "pack",
+        "mod_file"
+      ]
+    },
+    {
+      "name": "translation_suggestion_source",
+      "labels": [
+        "human",
+        "ai",
+        "tm"
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "name": "__drizzle_migrations",
+      "schema": "drizzle",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "bigint",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('drizzle.__drizzle_migrations_id_seq'::regclass)"
+        }
+      ]
+    },
+    {
+      "name": "audit_log",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "action",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "entity_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "entity_type",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('audit_log_id_seq'::regclass)"
+        },
+        {
+          "name": "performed_by",
+          "type": "text",
+          "notNull": true,
+          "default": "'system'::text"
+        }
+      ]
+    },
+    {
+      "name": "dictionary_reference_embeddings",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "embedding",
+          "type": "vector(4096)",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding_input_version",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding_model",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "embedding_text",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding_text_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('dictionary_reference_embeddings_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "instance_id_short",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "pack",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "sanitizer_warnings",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "source_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "dictionary_reference_index_failures",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "attempts",
+          "type": "integer",
+          "notNull": true,
+          "default": "1"
+        },
+        {
+          "name": "embedding_input_version",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding_model",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "embedding_text_preview",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "error_code",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('dictionary_reference_index_failures_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "instance_id_short",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "pack",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "retryable",
+          "type": "boolean",
+          "notNull": true,
+          "default": "true"
+        },
+        {
+          "name": "run_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "sanitizer_warnings",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "source_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_text_preview",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "dictionary_reference_index_runs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "batch_size",
+          "type": "integer",
+          "notNull": true,
+          "default": "50"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "current_source_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "cursor",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "failed",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "fetched",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('dictionary_reference_index_runs_id_seq'::regclass)"
+        },
+        {
+          "name": "indexed",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "locale_scope",
+          "type": "text",
+          "notNull": true,
+          "default": "'English'::text"
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "notNull": true,
+          "default": "'new'::text"
+        },
+        {
+          "name": "pack_scope",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "processed",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "removed",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "run_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "skipped",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'queued'::text"
+        },
+        {
+          "name": "stopped_reason",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "total_sources",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "dlc_catalog",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('dlc_catalog_id_seq'::regclass)"
+        },
+        {
+          "name": "pack_type",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "tag",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "evaluation_jobs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "attempts",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "batch_id",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "error",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('evaluation_jobs_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'queued'::text"
+        }
+      ]
+    },
+    {
+      "name": "game_knowledge_base",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "attribution",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "canonical_source_label",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "canonical_source_mode",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "chunk_index",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "content_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "context_kind",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "context_tags",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "embedding",
+          "type": "vector(4096)",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding_model",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('game_knowledge_base_id_seq'::regclass)"
+        },
+        {
+          "name": "knowledge_lifecycle",
+          "type": "text",
+          "notNull": true,
+          "default": "'active'::text"
+        },
+        {
+          "name": "last_import_run_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_import_state",
+          "type": "text",
+          "notNull": true,
+          "default": "'unchanged'::text"
+        },
+        {
+          "name": "linked_string_ids",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "linked_strings",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "missing_since",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "pack",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_confidence",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_coverage",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_type",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "total_chunks",
+          "type": "integer",
+          "notNull": true,
+          "default": "1"
+        },
+        {
+          "name": "tuning_class",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "tuning_name",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "tuning_type",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "wiki_categories",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_page_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_revision_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_revision_sha1",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_revision_timestamp",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "game_knowledge_source_observations",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "attribution",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "chunk_index",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "content_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "context_kind",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "context_tags",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "coverage_state",
+          "type": "text",
+          "notNull": true,
+          "default": "'observed'::text"
+        },
+        {
+          "name": "embedding_text_hash",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('game_knowledge_source_observations_id_seq'::regclass)"
+        },
+        {
+          "name": "import_run_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "knowledge_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "source_key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_label",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_mode",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "total_chunks",
+          "type": "integer",
+          "notNull": true,
+          "default": "1"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "wiki_categories",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_page_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_revision_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_revision_sha1",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "wiki_revision_timestamp",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "game_string_contexts",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "contexts",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "game_version",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "gender_locales",
+          "type": "text[]",
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "gender_slots",
+          "type": "integer[]",
+          "notNull": true,
+          "default": "'{}'::integer[]"
+        },
+        {
+          "name": "string_key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "glossary",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "accept_variants",
+          "type": "text[]",
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "ambiguous",
+          "type": "boolean",
+          "notNull": true,
+          "default": "false"
+        },
+        {
+          "name": "case_sensitive",
+          "type": "boolean",
+          "notNull": true,
+          "default": "false"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "created_by",
+          "type": "text",
+          "notNull": true,
+          "default": "'system'::text"
+        },
+        {
+          "name": "english_term",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "exclude_pattern",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "excluded_reason",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('glossary_id_seq'::regclass)"
+        },
+        {
+          "name": "is_locked",
+          "type": "boolean",
+          "notNull": true,
+          "default": "true"
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "rules_context",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_variants",
+          "type": "text[]",
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'accepted'::text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "vietnamese_term",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "lot51_string_sources",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "content_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "instance_id_short",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "lang",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "last_changed_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_import_run_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_import_state",
+          "type": "text",
+          "notNull": true,
+          "default": "'unchanged'::text"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "last_sync_run_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "missing_since",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "pack",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_lifecycle",
+          "type": "text",
+          "notNull": true,
+          "default": "'active'::text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "value",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "lot51_sync_runs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "completed_jobs",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "failed_jobs",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "inserted_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "projected_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "queued_jobs",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "shard_mode",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "skipped_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'queued'::text"
+        },
+        {
+          "name": "total_shards",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "trigger_mode",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "updated_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "name": "project_files",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "checksum",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_format",
+          "type": "project_source_format",
+          "notNull": true,
+          "default": "'stbl'::project_source_format"
+        },
+        {
+          "name": "source_scope_key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_scope_kind",
+          "type": "source_scope_kind",
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "project_source_strings",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "content_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "instance_id_short",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "last_changed_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_import_run_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_import_state",
+          "type": "text",
+          "notNull": true,
+          "default": "'unchanged'::text"
+        },
+        {
+          "name": "missing_since",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_lifecycle",
+          "type": "text",
+          "notNull": true,
+          "default": "'active'::text"
+        },
+        {
+          "name": "source_locale",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_scope_key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_scope_kind",
+          "type": "source_scope_kind",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "projects",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "author",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "is_archived",
+          "type": "boolean",
+          "notNull": true,
+          "default": "false"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "project_kind",
+          "notNull": true,
+          "default": "'vanilla'::project_kind"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "namespace",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_locale",
+          "type": "character varying(10)",
+          "notNull": true,
+          "default": "'en'::character varying"
+        },
+        {
+          "name": "target_locale",
+          "type": "character varying(10)",
+          "notNull": true,
+          "default": "'vi'::character varying"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "upstream_url",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "prompt_templates",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp without time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "evaluation_prompt",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "fallback_prompt",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "model_name",
+          "type": "character varying(255)",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp without time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "rag_evaluation_cases",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "case_type",
+          "type": "text",
+          "notNull": true,
+          "default": "'approved_seed'::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "dlc_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "english_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "expected_evidence_tier",
+          "type": "text",
+          "notNull": true,
+          "default": "'approved_memory'::text"
+        },
+        {
+          "name": "expected_memory_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "expected_translation_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "expected_vietnamese_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('rag_evaluation_cases_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_scope_key",
+          "type": "text",
+          "notNull": true,
+          "default": "'BASE_GAME'::text"
+        },
+        {
+          "name": "source_scope_kind",
+          "type": "source_scope_kind",
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "rag_evaluation_runs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "embedding_model",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "evaluated_cases",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('rag_evaluation_runs_id_seq'::regclass)"
+        },
+        {
+          "name": "metrics",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "model_name",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "persisted_traces",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "requested_limit",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "retrieval_version",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "samples",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "seeded_cases",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "warnings",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      ]
+    },
+    {
+      "name": "rag_retrieval_traces",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "action",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "embedding_model",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('rag_retrieval_traces_id_seq'::regclass)"
+        },
+        {
+          "name": "latency_ms",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "model_name",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "query_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "rerank_result",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "retrieval_version",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "selected_evidence",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "warnings",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        }
+      ]
+    },
+    {
+      "name": "semantic_translation_memory",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "category_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "dlc_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding",
+          "type": "vector(4096)",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "embedding_model",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "english_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('semantic_translation_memory_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "project_kind",
+          "type": "project_kind",
+          "notNull": true,
+          "default": "'vanilla'::project_kind"
+        },
+        {
+          "name": "source_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_label",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_scope_key",
+          "type": "text",
+          "notNull": true,
+          "default": "'BASE_GAME'::text"
+        },
+        {
+          "name": "source_scope_kind",
+          "type": "source_scope_kind",
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "vietnamese_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "sims_packs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "capsule_image",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "custom_store_url",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "header_image",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('sims_packs_id_seq'::regclass)"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean",
+          "notNull": true,
+          "default": "true"
+        },
+        {
+          "name": "last_synced_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "pack_code",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "pack_type",
+          "type": "sims_pack_type",
+          "notNull": true,
+          "default": "'unknown'::sims_pack_type"
+        },
+        {
+          "name": "price_currency",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "price_final",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "raw_metadata",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "release_date",
+          "type": "date",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "steam_app_id",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "sync_source",
+          "type": "text",
+          "notNull": true,
+          "default": "'seed'::text"
+        },
+        {
+          "name": "theme_color",
+          "type": "text",
+          "notNull": true,
+          "default": "'#2563EB'::text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "sims_unmapped_dlcs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "header_image",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('sims_unmapped_dlcs_id_seq'::regclass)"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": "now()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "release_date",
+          "type": "date",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "steam_app_id",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "source_import_runs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "changed_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "inserted_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "missing_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "notNull": true,
+          "default": "'merge'::text"
+        },
+        {
+          "name": "orphan_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "pack",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "pending_vector_refresh",
+          "type": "boolean",
+          "notNull": true,
+          "default": "false"
+        },
+        {
+          "name": "processed_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "received_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "scope_key",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_kind",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "stale_translations_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "summary",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "unchanged_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "translation_context_rules",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "category_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "dlc_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translation_context_rules_id_seq'::regclass)"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean",
+          "notNull": true,
+          "default": "true"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "pattern",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "priority",
+          "type": "integer",
+          "notNull": true,
+          "default": "100"
+        },
+        {
+          "name": "provenance",
+          "type": "text",
+          "notNull": true,
+          "default": "'manual'::text"
+        },
+        {
+          "name": "rule_type",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "source_label",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "translation_contexts",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "embedding",
+          "type": "vector(4096)",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "english_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translation_contexts_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "translation_memory",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "category",
+          "type": "text",
+          "notNull": true,
+          "default": "'general'::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "english_term",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translation_memory_id_seq'::regclass)"
+        },
+        {
+          "name": "is_approved",
+          "type": "boolean",
+          "notNull": true,
+          "default": "false"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "usage_count",
+          "type": "integer",
+          "notNull": true,
+          "default": "0"
+        },
+        {
+          "name": "vietnamese_term",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "translation_suggestions",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "created_by",
+          "type": "text",
+          "notNull": true,
+          "default": "'system'::text"
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translation_suggestions_id_seq'::regclass)"
+        },
+        {
+          "name": "source",
+          "type": "translation_suggestion_source",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'ready'::text"
+        },
+        {
+          "name": "suggested_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "name": "translation_versions",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "edit_source",
+          "type": "text",
+          "notNull": true,
+          "default": "'manual'::text"
+        },
+        {
+          "name": "edited_by",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translation_versions_id_seq'::regclass)"
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "vietnamese_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "translations",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "ai_suggested_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "ai_suggestion",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "candidate_scores",
+          "type": "jsonb",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "candidates",
+          "type": "jsonb",
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "category_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "confidence_score",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "dlc_tag",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "english_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "entry_key",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "entry_pack",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "evaluated_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "evaluation_reason",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "file_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translations_id_seq'::regclass)"
+        },
+        {
+          "name": "instance_id",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "last_edited_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_edited_by",
+          "type": "text",
+          "notNull": true,
+          "default": "'system'::text"
+        },
+        {
+          "name": "last_target_import_run_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_target_import_state",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "last_target_imported_at",
+          "type": "timestamp with time zone",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "original_row",
+          "type": "integer",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_content_hash_at_last_edit",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_label",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "source_scope_key",
+          "type": "text",
+          "notNull": true,
+          "default": "'BASE_GAME'::text"
+        },
+        {
+          "name": "source_scope_kind",
+          "type": "source_scope_kind",
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
+        },
+        {
+          "name": "source_text_at_last_review",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "notNull": true,
+          "default": "'pending'::text"
+        },
+        {
+          "name": "string_key",
+          "type": "text",
+          "notNull": false,
+          "default": null
+        },
+        {
+          "name": "target_locale",
+          "type": "text",
+          "notNull": true,
+          "default": "'Vietnamese'::text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "notNull": true,
+          "default": "1"
+        },
+        {
+          "name": "vietnamese_text",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    }
+  ],
+  "indexes": [
+    {
+      "name": "__drizzle_migrations_pkey",
+      "table": "__drizzle_migrations",
+      "definition": "CREATE UNIQUE INDEX __drizzle_migrations_pkey ON drizzle.__drizzle_migrations USING btree (id)"
+    },
+    {
+      "name": "audit_log_pkey",
+      "table": "audit_log",
+      "definition": "CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (id)"
+    },
+    {
+      "name": "idx_audit_action",
+      "table": "audit_log",
+      "definition": "CREATE INDEX idx_audit_action ON public.audit_log USING btree (action)"
+    },
+    {
+      "name": "idx_audit_created_at",
+      "table": "audit_log",
+      "definition": "CREATE INDEX idx_audit_created_at ON public.audit_log USING btree (created_at)"
+    },
+    {
+      "name": "idx_audit_entity",
+      "table": "audit_log",
+      "definition": "CREATE INDEX idx_audit_entity ON public.audit_log USING btree (entity_type, entity_id)"
+    },
+    {
+      "name": "dictionary_reference_embeddings_pkey",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE UNIQUE INDEX dictionary_reference_embeddings_pkey ON public.dictionary_reference_embeddings USING btree (id)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_input_version",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_input_version ON public.dictionary_reference_embeddings USING btree (embedding_input_version)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_instance",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_instance ON public.dictionary_reference_embeddings USING btree (instance_id)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_locale",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_locale ON public.dictionary_reference_embeddings USING btree (locale)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_model_version",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_model_version ON public.dictionary_reference_embeddings USING btree (embedding_model, embedding_input_version)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_pack_locale",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_pack_locale ON public.dictionary_reference_embeddings USING btree (pack, locale)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_source_hash",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_source_hash ON public.dictionary_reference_embeddings USING btree (source_hash)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_source_id",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_source_id ON public.dictionary_reference_embeddings USING btree (source_id)"
+    },
+    {
+      "name": "idx_dictionary_reference_embeddings_text_hash",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_text_hash ON public.dictionary_reference_embeddings USING btree (embedding_text_hash)"
+    },
+    {
+      "name": "uq_dictionary_reference_embedding_source_model",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE UNIQUE INDEX uq_dictionary_reference_embedding_source_model ON public.dictionary_reference_embeddings USING btree (source_id, embedding_model)"
+    },
+    {
+      "name": "dictionary_reference_index_failures_pkey",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE UNIQUE INDEX dictionary_reference_index_failures_pkey ON public.dictionary_reference_index_failures USING btree (id)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_failures_input_version",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_failures_input_version ON public.dictionary_reference_index_failures USING btree (embedding_input_version)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_failures_last_seen_at",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_failures_last_seen_at ON public.dictionary_reference_index_failures USING btree (last_seen_at)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_failures_locale_pack",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_failures_locale_pack ON public.dictionary_reference_index_failures USING btree (locale, pack)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_failures_retryable",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_failures_retryable ON public.dictionary_reference_index_failures USING btree (retryable)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_failures_run_id",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_failures_run_id ON public.dictionary_reference_index_failures USING btree (run_id)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_failures_source_id",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_failures_source_id ON public.dictionary_reference_index_failures USING btree (source_id)"
+    },
+    {
+      "name": "uq_dictionary_reference_index_failures_source_model_hash",
+      "table": "dictionary_reference_index_failures",
+      "definition": "CREATE UNIQUE INDEX uq_dictionary_reference_index_failures_source_model_hash ON public.dictionary_reference_index_failures USING btree (source_id, embedding_model, source_hash)"
+    },
+    {
+      "name": "dictionary_reference_index_runs_pkey",
+      "table": "dictionary_reference_index_runs",
+      "definition": "CREATE UNIQUE INDEX dictionary_reference_index_runs_pkey ON public.dictionary_reference_index_runs USING btree (id)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_runs_created_at",
+      "table": "dictionary_reference_index_runs",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_runs_created_at ON public.dictionary_reference_index_runs USING btree (created_at)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_runs_cursor",
+      "table": "dictionary_reference_index_runs",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_runs_cursor ON public.dictionary_reference_index_runs USING btree (cursor)"
+    },
+    {
+      "name": "idx_dictionary_reference_index_runs_status",
+      "table": "dictionary_reference_index_runs",
+      "definition": "CREATE INDEX idx_dictionary_reference_index_runs_status ON public.dictionary_reference_index_runs USING btree (status)"
+    },
+    {
+      "name": "uq_dictionary_reference_index_runs_run_id",
+      "table": "dictionary_reference_index_runs",
+      "definition": "CREATE UNIQUE INDEX uq_dictionary_reference_index_runs_run_id ON public.dictionary_reference_index_runs USING btree (run_id)"
+    },
+    {
+      "name": "dlc_catalog_pkey",
+      "table": "dlc_catalog",
+      "definition": "CREATE UNIQUE INDEX dlc_catalog_pkey ON public.dlc_catalog USING btree (id)"
+    },
+    {
+      "name": "uq_dlc_catalog_tag",
+      "table": "dlc_catalog",
+      "definition": "CREATE UNIQUE INDEX uq_dlc_catalog_tag ON public.dlc_catalog USING btree (tag)"
+    },
+    {
+      "name": "evaluation_jobs_pkey",
+      "table": "evaluation_jobs",
+      "definition": "CREATE UNIQUE INDEX evaluation_jobs_pkey ON public.evaluation_jobs USING btree (id)"
+    },
+    {
+      "name": "idx_jobs_batch_id",
+      "table": "evaluation_jobs",
+      "definition": "CREATE INDEX idx_jobs_batch_id ON public.evaluation_jobs USING btree (batch_id)"
+    },
+    {
+      "name": "idx_jobs_instance_id",
+      "table": "evaluation_jobs",
+      "definition": "CREATE INDEX idx_jobs_instance_id ON public.evaluation_jobs USING btree (instance_id)"
+    },
+    {
+      "name": "idx_jobs_status",
+      "table": "evaluation_jobs",
+      "definition": "CREATE INDEX idx_jobs_status ON public.evaluation_jobs USING btree (status)"
+    },
+    {
+      "name": "game_knowledge_base_pkey",
+      "table": "game_knowledge_base",
+      "definition": "CREATE UNIQUE INDEX game_knowledge_base_pkey ON public.game_knowledge_base USING btree (id)"
+    },
+    {
+      "name": "idx_gkb_canonical_source_label",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_canonical_source_label ON public.game_knowledge_base USING btree (canonical_source_label)"
+    },
+    {
+      "name": "idx_gkb_context_kind",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_context_kind ON public.game_knowledge_base USING btree (context_kind)"
+    },
+    {
+      "name": "idx_gkb_knowledge_lifecycle",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_knowledge_lifecycle ON public.game_knowledge_base USING btree (knowledge_lifecycle)"
+    },
+    {
+      "name": "idx_gkb_last_import_run_id",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_last_import_run_id ON public.game_knowledge_base USING btree (last_import_run_id)"
+    },
+    {
+      "name": "idx_gkb_last_import_state",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_last_import_state ON public.game_knowledge_base USING btree (last_import_state)"
+    },
+    {
+      "name": "idx_gkb_pack",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_pack ON public.game_knowledge_base USING btree (pack)"
+    },
+    {
+      "name": "idx_gkb_source_confidence",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_source_confidence ON public.game_knowledge_base USING btree (source_confidence)"
+    },
+    {
+      "name": "idx_gkb_source_type",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_source_type ON public.game_knowledge_base USING btree (source_type)"
+    },
+    {
+      "name": "idx_gkb_tuning_name",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_tuning_name ON public.game_knowledge_base USING btree (tuning_name)"
+    },
+    {
+      "name": "idx_gkb_tuning_type",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_tuning_type ON public.game_knowledge_base USING btree (tuning_type)"
+    },
+    {
+      "name": "idx_gkb_wiki_page_id",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_wiki_page_id ON public.game_knowledge_base USING btree (wiki_page_id)"
+    },
+    {
+      "name": "idx_gkb_wiki_revision_id",
+      "table": "game_knowledge_base",
+      "definition": "CREATE INDEX idx_gkb_wiki_revision_id ON public.game_knowledge_base USING btree (wiki_revision_id)"
+    },
+    {
+      "name": "uq_gkb_source_key_chunk",
+      "table": "game_knowledge_base",
+      "definition": "CREATE UNIQUE INDEX uq_gkb_source_key_chunk ON public.game_knowledge_base USING btree (source_key, chunk_index)"
+    },
+    {
+      "name": "game_knowledge_source_observations_pkey",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE UNIQUE INDEX game_knowledge_source_observations_pkey ON public.game_knowledge_source_observations USING btree (id)"
+    },
+    {
+      "name": "idx_gkso_coverage_state",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE INDEX idx_gkso_coverage_state ON public.game_knowledge_source_observations USING btree (coverage_state)"
+    },
+    {
+      "name": "idx_gkso_import_run_id",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE INDEX idx_gkso_import_run_id ON public.game_knowledge_source_observations USING btree (import_run_id)"
+    },
+    {
+      "name": "idx_gkso_knowledge_id",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE INDEX idx_gkso_knowledge_id ON public.game_knowledge_source_observations USING btree (knowledge_id)"
+    },
+    {
+      "name": "idx_gkso_source_key_chunk",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE INDEX idx_gkso_source_key_chunk ON public.game_knowledge_source_observations USING btree (source_key, chunk_index)"
+    },
+    {
+      "name": "idx_gkso_source_label",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE INDEX idx_gkso_source_label ON public.game_knowledge_source_observations USING btree (source_label)"
+    },
+    {
+      "name": "idx_gkso_wiki_revision_timestamp",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE INDEX idx_gkso_wiki_revision_timestamp ON public.game_knowledge_source_observations USING btree (wiki_revision_timestamp)"
+    },
+    {
+      "name": "uq_gkso_source_key_chunk_label",
+      "table": "game_knowledge_source_observations",
+      "definition": "CREATE UNIQUE INDEX uq_gkso_source_key_chunk_label ON public.game_knowledge_source_observations USING btree (source_key, chunk_index, source_label)"
+    },
+    {
+      "name": "game_string_contexts_pkey",
+      "table": "game_string_contexts",
+      "definition": "CREATE UNIQUE INDEX game_string_contexts_pkey ON public.game_string_contexts USING btree (string_key)"
+    },
+    {
+      "name": "glossary_pkey",
+      "table": "glossary",
+      "definition": "CREATE UNIQUE INDEX glossary_pkey ON public.glossary USING btree (id)"
+    },
+    {
+      "name": "idx_glossary_english_term",
+      "table": "glossary",
+      "definition": "CREATE INDEX idx_glossary_english_term ON public.glossary USING btree (english_term)"
+    },
+    {
+      "name": "idx_glossary_project_id",
+      "table": "glossary",
+      "definition": "CREATE INDEX idx_glossary_project_id ON public.glossary USING btree (project_id)"
+    },
+    {
+      "name": "idx_glossary_vietnamese_term",
+      "table": "glossary",
+      "definition": "CREATE INDEX idx_glossary_vietnamese_term ON public.glossary USING btree (vietnamese_term)"
+    },
+    {
+      "name": "uq_glossary_project_english",
+      "table": "glossary",
+      "definition": "CREATE UNIQUE INDEX uq_glossary_project_english ON public.glossary USING btree (project_id, english_term)"
+    },
+    {
+      "name": "idx_lot51_string_sources_instance_id_short",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_instance_id_short ON public.lot51_string_sources USING btree (instance_id_short)"
+    },
+    {
+      "name": "idx_lot51_string_sources_instance_id_trgm",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_instance_id_trgm ON public.lot51_string_sources USING gin (instance_id gin_trgm_ops)"
+    },
+    {
+      "name": "idx_lot51_string_sources_lang_pack",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_lang_pack ON public.lot51_string_sources USING btree (lang, pack)"
+    },
+    {
+      "name": "idx_lot51_string_sources_lang_pack_instance",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_lang_pack_instance ON public.lot51_string_sources USING btree (lang, pack, instance_id)"
+    },
+    {
+      "name": "idx_lot51_string_sources_last_import_run_id",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_last_import_run_id ON public.lot51_string_sources USING btree (last_import_run_id)"
+    },
+    {
+      "name": "idx_lot51_string_sources_last_import_state",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_last_import_state ON public.lot51_string_sources USING btree (last_import_state)"
+    },
+    {
+      "name": "idx_lot51_string_sources_last_sync_run_id",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_last_sync_run_id ON public.lot51_string_sources USING btree (last_sync_run_id)"
+    },
+    {
+      "name": "idx_lot51_string_sources_lifecycle",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_lifecycle ON public.lot51_string_sources USING btree (source_lifecycle)"
+    },
+    {
+      "name": "idx_lot51_string_sources_pack_lang_instance",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_pack_lang_instance ON public.lot51_string_sources USING btree (pack, lang, instance_id)"
+    },
+    {
+      "name": "idx_lot51_string_sources_value_trgm",
+      "table": "lot51_string_sources",
+      "definition": "CREATE INDEX idx_lot51_string_sources_value_trgm ON public.lot51_string_sources USING gin (value gin_trgm_ops)"
+    },
+    {
+      "name": "lot51_string_sources_pkey",
+      "table": "lot51_string_sources",
+      "definition": "CREATE UNIQUE INDEX lot51_string_sources_pkey ON public.lot51_string_sources USING btree (id)"
+    },
+    {
+      "name": "uq_lot51_string_sources_instance_pack_lang",
+      "table": "lot51_string_sources",
+      "definition": "CREATE UNIQUE INDEX uq_lot51_string_sources_instance_pack_lang ON public.lot51_string_sources USING btree (instance_id, pack, lang)"
+    },
+    {
+      "name": "lot51_sync_runs_pkey",
+      "table": "lot51_sync_runs",
+      "definition": "CREATE UNIQUE INDEX lot51_sync_runs_pkey ON public.lot51_sync_runs USING btree (id)"
+    },
+    {
+      "name": "idx_project_files_project_id",
+      "table": "project_files",
+      "definition": "CREATE INDEX idx_project_files_project_id ON public.project_files USING btree (project_id)"
+    },
+    {
+      "name": "idx_project_files_scope",
+      "table": "project_files",
+      "definition": "CREATE INDEX idx_project_files_scope ON public.project_files USING btree (source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "project_files_pkey",
+      "table": "project_files",
+      "definition": "CREATE UNIQUE INDEX project_files_pkey ON public.project_files USING btree (id)"
+    },
+    {
+      "name": "uq_project_files_project_scope",
+      "table": "project_files",
+      "definition": "CREATE UNIQUE INDEX uq_project_files_project_scope ON public.project_files USING btree (project_id, source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "uq_project_files_project_slug",
+      "table": "project_files",
+      "definition": "CREATE UNIQUE INDEX uq_project_files_project_slug ON public.project_files USING btree (project_id, slug)"
+    },
+    {
+      "name": "idx_project_source_strings_file_id",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_file_id ON public.project_source_strings USING btree (file_id)"
+    },
+    {
+      "name": "idx_project_source_strings_last_import_run_id",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_last_import_run_id ON public.project_source_strings USING btree (last_import_run_id)"
+    },
+    {
+      "name": "idx_project_source_strings_last_import_state",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_last_import_state ON public.project_source_strings USING btree (last_import_state)"
+    },
+    {
+      "name": "idx_project_source_strings_lifecycle",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_lifecycle ON public.project_source_strings USING btree (source_lifecycle)"
+    },
+    {
+      "name": "idx_project_source_strings_locale",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_locale ON public.project_source_strings USING btree (source_locale)"
+    },
+    {
+      "name": "idx_project_source_strings_project_id",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_project_id ON public.project_source_strings USING btree (project_id)"
+    },
+    {
+      "name": "idx_project_source_strings_scope",
+      "table": "project_source_strings",
+      "definition": "CREATE INDEX idx_project_source_strings_scope ON public.project_source_strings USING btree (source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "project_source_strings_pkey",
+      "table": "project_source_strings",
+      "definition": "CREATE UNIQUE INDEX project_source_strings_pkey ON public.project_source_strings USING btree (id)"
+    },
+    {
+      "name": "uq_project_source_strings_file_instance_scope_locale",
+      "table": "project_source_strings",
+      "definition": "CREATE UNIQUE INDEX uq_project_source_strings_file_instance_scope_locale ON public.project_source_strings USING btree (file_id, instance_id, source_scope_key, source_locale)"
+    },
+    {
+      "name": "idx_projects_archived",
+      "table": "projects",
+      "definition": "CREATE INDEX idx_projects_archived ON public.projects USING btree (is_archived)"
+    },
+    {
+      "name": "idx_projects_kind",
+      "table": "projects",
+      "definition": "CREATE INDEX idx_projects_kind ON public.projects USING btree (kind)"
+    },
+    {
+      "name": "projects_pkey",
+      "table": "projects",
+      "definition": "CREATE UNIQUE INDEX projects_pkey ON public.projects USING btree (id)"
+    },
+    {
+      "name": "uq_projects_key",
+      "table": "projects",
+      "definition": "CREATE UNIQUE INDEX uq_projects_key ON public.projects USING btree (key)"
+    },
+    {
+      "name": "uq_projects_mod_namespace",
+      "table": "projects",
+      "definition": "CREATE UNIQUE INDEX uq_projects_mod_namespace ON public.projects USING btree (namespace)"
+    },
+    {
+      "name": "prompt_templates_model_name_unique",
+      "table": "prompt_templates",
+      "definition": "CREATE UNIQUE INDEX prompt_templates_model_name_unique ON public.prompt_templates USING btree (model_name)"
+    },
+    {
+      "name": "prompt_templates_pkey",
+      "table": "prompt_templates",
+      "definition": "CREATE UNIQUE INDEX prompt_templates_pkey ON public.prompt_templates USING btree (id)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_case_type",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_case_type ON public.rag_evaluation_cases USING btree (case_type)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_created_at",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_created_at ON public.rag_evaluation_cases USING btree (created_at)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_expected_memory_id",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_expected_memory_id ON public.rag_evaluation_cases USING btree (expected_memory_id)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_expected_tier",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_expected_tier ON public.rag_evaluation_cases USING btree (expected_evidence_tier)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_expected_translation_id",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_expected_translation_id ON public.rag_evaluation_cases USING btree (expected_translation_id)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_instance_id",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_instance_id ON public.rag_evaluation_cases USING btree (instance_id)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_scope",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_scope ON public.rag_evaluation_cases USING btree (source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_source_id",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_source_id ON public.rag_evaluation_cases USING btree (source_id)"
+    },
+    {
+      "name": "idx_rag_evaluation_cases_translation_id",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE INDEX idx_rag_evaluation_cases_translation_id ON public.rag_evaluation_cases USING btree (translation_id)"
+    },
+    {
+      "name": "rag_evaluation_cases_pkey",
+      "table": "rag_evaluation_cases",
+      "definition": "CREATE UNIQUE INDEX rag_evaluation_cases_pkey ON public.rag_evaluation_cases USING btree (id)"
+    },
+    {
+      "name": "idx_rag_evaluation_runs_created_at",
+      "table": "rag_evaluation_runs",
+      "definition": "CREATE INDEX idx_rag_evaluation_runs_created_at ON public.rag_evaluation_runs USING btree (created_at)"
+    },
+    {
+      "name": "idx_rag_evaluation_runs_version",
+      "table": "rag_evaluation_runs",
+      "definition": "CREATE INDEX idx_rag_evaluation_runs_version ON public.rag_evaluation_runs USING btree (retrieval_version)"
+    },
+    {
+      "name": "rag_evaluation_runs_pkey",
+      "table": "rag_evaluation_runs",
+      "definition": "CREATE UNIQUE INDEX rag_evaluation_runs_pkey ON public.rag_evaluation_runs USING btree (id)"
+    },
+    {
+      "name": "idx_rag_retrieval_traces_action",
+      "table": "rag_retrieval_traces",
+      "definition": "CREATE INDEX idx_rag_retrieval_traces_action ON public.rag_retrieval_traces USING btree (action)"
+    },
+    {
+      "name": "idx_rag_retrieval_traces_created_at",
+      "table": "rag_retrieval_traces",
+      "definition": "CREATE INDEX idx_rag_retrieval_traces_created_at ON public.rag_retrieval_traces USING btree (created_at)"
+    },
+    {
+      "name": "idx_rag_retrieval_traces_translation_id",
+      "table": "rag_retrieval_traces",
+      "definition": "CREATE INDEX idx_rag_retrieval_traces_translation_id ON public.rag_retrieval_traces USING btree (translation_id)"
+    },
+    {
+      "name": "idx_rag_retrieval_traces_version",
+      "table": "rag_retrieval_traces",
+      "definition": "CREATE INDEX idx_rag_retrieval_traces_version ON public.rag_retrieval_traces USING btree (retrieval_version)"
+    },
+    {
+      "name": "rag_retrieval_traces_pkey",
+      "table": "rag_retrieval_traces",
+      "definition": "CREATE UNIQUE INDEX rag_retrieval_traces_pkey ON public.rag_retrieval_traces USING btree (id)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_dlc_tag",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_dlc_tag ON public.semantic_translation_memory USING btree (dlc_tag)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_english_text",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_english_text ON public.semantic_translation_memory USING btree (english_text)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_file_id",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_file_id ON public.semantic_translation_memory USING btree (file_id)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_instance_id",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_instance_id ON public.semantic_translation_memory USING btree (instance_id)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_project_id",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_project_id ON public.semantic_translation_memory USING btree (project_id)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_project_kind",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_project_kind ON public.semantic_translation_memory USING btree (project_kind)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_scope",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_scope ON public.semantic_translation_memory USING btree (source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_vietnamese_text",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_vietnamese_text ON public.semantic_translation_memory USING btree (vietnamese_text)"
+    },
+    {
+      "name": "semantic_translation_memory_pkey",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE UNIQUE INDEX semantic_translation_memory_pkey ON public.semantic_translation_memory USING btree (id)"
+    },
+    {
+      "name": "uq_semantic_translation_memory_translation_id",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE UNIQUE INDEX uq_semantic_translation_memory_translation_id ON public.semantic_translation_memory USING btree (translation_id)"
+    },
+    {
+      "name": "idx_sims_packs_is_active",
+      "table": "sims_packs",
+      "definition": "CREATE INDEX idx_sims_packs_is_active ON public.sims_packs USING btree (is_active)"
+    },
+    {
+      "name": "idx_sims_packs_pack_type",
+      "table": "sims_packs",
+      "definition": "CREATE INDEX idx_sims_packs_pack_type ON public.sims_packs USING btree (pack_type)"
+    },
+    {
+      "name": "idx_sims_packs_release_date",
+      "table": "sims_packs",
+      "definition": "CREATE INDEX idx_sims_packs_release_date ON public.sims_packs USING btree (release_date)"
+    },
+    {
+      "name": "sims_packs_pkey",
+      "table": "sims_packs",
+      "definition": "CREATE UNIQUE INDEX sims_packs_pkey ON public.sims_packs USING btree (id)"
+    },
+    {
+      "name": "uq_sims_packs_pack_code",
+      "table": "sims_packs",
+      "definition": "CREATE UNIQUE INDEX uq_sims_packs_pack_code ON public.sims_packs USING btree (pack_code)"
+    },
+    {
+      "name": "uq_sims_packs_slug",
+      "table": "sims_packs",
+      "definition": "CREATE UNIQUE INDEX uq_sims_packs_slug ON public.sims_packs USING btree (slug)"
+    },
+    {
+      "name": "uq_sims_packs_steam_app_id",
+      "table": "sims_packs",
+      "definition": "CREATE UNIQUE INDEX uq_sims_packs_steam_app_id ON public.sims_packs USING btree (steam_app_id)"
+    },
+    {
+      "name": "sims_unmapped_dlcs_pkey",
+      "table": "sims_unmapped_dlcs",
+      "definition": "CREATE UNIQUE INDEX sims_unmapped_dlcs_pkey ON public.sims_unmapped_dlcs USING btree (id)"
+    },
+    {
+      "name": "uq_sims_unmapped_dlcs_steam_app_id",
+      "table": "sims_unmapped_dlcs",
+      "definition": "CREATE UNIQUE INDEX uq_sims_unmapped_dlcs_steam_app_id ON public.sims_unmapped_dlcs USING btree (steam_app_id)"
+    },
+    {
+      "name": "idx_source_import_runs_created_at",
+      "table": "source_import_runs",
+      "definition": "CREATE INDEX idx_source_import_runs_created_at ON public.source_import_runs USING btree (created_at)"
+    },
+    {
+      "name": "idx_source_import_runs_project_file",
+      "table": "source_import_runs",
+      "definition": "CREATE INDEX idx_source_import_runs_project_file ON public.source_import_runs USING btree (project_id, file_id)"
+    },
+    {
+      "name": "idx_source_import_runs_scope_key",
+      "table": "source_import_runs",
+      "definition": "CREATE INDEX idx_source_import_runs_scope_key ON public.source_import_runs USING btree (scope_key)"
+    },
+    {
+      "name": "idx_source_import_runs_source_kind",
+      "table": "source_import_runs",
+      "definition": "CREATE INDEX idx_source_import_runs_source_kind ON public.source_import_runs USING btree (source_kind)"
+    },
+    {
+      "name": "source_import_runs_pkey",
+      "table": "source_import_runs",
+      "definition": "CREATE UNIQUE INDEX source_import_runs_pkey ON public.source_import_runs USING btree (id)"
+    },
+    {
+      "name": "idx_translation_context_rules_active",
+      "table": "translation_context_rules",
+      "definition": "CREATE INDEX idx_translation_context_rules_active ON public.translation_context_rules USING btree (is_active)"
+    },
+    {
+      "name": "idx_translation_context_rules_dlc_tag",
+      "table": "translation_context_rules",
+      "definition": "CREATE INDEX idx_translation_context_rules_dlc_tag ON public.translation_context_rules USING btree (dlc_tag)"
+    },
+    {
+      "name": "idx_translation_context_rules_type_priority",
+      "table": "translation_context_rules",
+      "definition": "CREATE INDEX idx_translation_context_rules_type_priority ON public.translation_context_rules USING btree (rule_type, priority)"
+    },
+    {
+      "name": "translation_context_rules_pkey",
+      "table": "translation_context_rules",
+      "definition": "CREATE UNIQUE INDEX translation_context_rules_pkey ON public.translation_context_rules USING btree (id)"
+    },
+    {
+      "name": "idx_contexts_instance_id",
+      "table": "translation_contexts",
+      "definition": "CREATE INDEX idx_contexts_instance_id ON public.translation_contexts USING btree (instance_id)"
+    },
+    {
+      "name": "translation_contexts_pkey",
+      "table": "translation_contexts",
+      "definition": "CREATE UNIQUE INDEX translation_contexts_pkey ON public.translation_contexts USING btree (id)"
+    },
+    {
+      "name": "idx_memory_category",
+      "table": "translation_memory",
+      "definition": "CREATE INDEX idx_memory_category ON public.translation_memory USING btree (category)"
+    },
+    {
+      "name": "idx_memory_english_term",
+      "table": "translation_memory",
+      "definition": "CREATE INDEX idx_memory_english_term ON public.translation_memory USING btree (english_term)"
+    },
+    {
+      "name": "idx_memory_unique_pair",
+      "table": "translation_memory",
+      "definition": "CREATE UNIQUE INDEX idx_memory_unique_pair ON public.translation_memory USING btree (english_term, vietnamese_term)"
+    },
+    {
+      "name": "translation_memory_pkey",
+      "table": "translation_memory",
+      "definition": "CREATE UNIQUE INDEX translation_memory_pkey ON public.translation_memory USING btree (id)"
+    },
+    {
+      "name": "idx_translation_suggestions_created_at",
+      "table": "translation_suggestions",
+      "definition": "CREATE INDEX idx_translation_suggestions_created_at ON public.translation_suggestions USING btree (created_at)"
+    },
+    {
+      "name": "idx_translation_suggestions_status_translation",
+      "table": "translation_suggestions",
+      "definition": "CREATE INDEX idx_translation_suggestions_status_translation ON public.translation_suggestions USING btree (status, translation_id)"
+    },
+    {
+      "name": "idx_translation_suggestions_translation_id",
+      "table": "translation_suggestions",
+      "definition": "CREATE INDEX idx_translation_suggestions_translation_id ON public.translation_suggestions USING btree (translation_id)"
+    },
+    {
+      "name": "translation_suggestions_pkey",
+      "table": "translation_suggestions",
+      "definition": "CREATE UNIQUE INDEX translation_suggestions_pkey ON public.translation_suggestions USING btree (id)"
+    },
+    {
+      "name": "uq_translation_suggestions_human_draft_user",
+      "table": "translation_suggestions",
+      "definition": "CREATE UNIQUE INDEX uq_translation_suggestions_human_draft_user ON public.translation_suggestions USING btree (translation_id, source, created_by) WHERE (source = 'human'::translation_suggestion_source)"
+    },
+    {
+      "name": "idx_translation_versions_translation_id",
+      "table": "translation_versions",
+      "definition": "CREATE INDEX idx_translation_versions_translation_id ON public.translation_versions USING btree (translation_id)"
+    },
+    {
+      "name": "translation_versions_pkey",
+      "table": "translation_versions",
+      "definition": "CREATE UNIQUE INDEX translation_versions_pkey ON public.translation_versions USING btree (id)"
+    },
+    {
+      "name": "uq_translation_versions_translation_version",
+      "table": "translation_versions",
+      "definition": "CREATE UNIQUE INDEX uq_translation_versions_translation_version ON public.translation_versions USING btree (translation_id, version)"
+    },
+    {
+      "name": "idx_translations_ai_suggestion_trgm",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_ai_suggestion_trgm ON public.translations USING gin (ai_suggestion gin_trgm_ops)"
+    },
+    {
+      "name": "idx_translations_category_tag",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_category_tag ON public.translations USING btree (category_tag)"
+    },
+    {
+      "name": "idx_translations_dlc_tag",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_dlc_tag ON public.translations USING btree (dlc_tag)"
+    },
+    {
+      "name": "idx_translations_english_text_trgm",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_english_text_trgm ON public.translations USING gin (english_text gin_trgm_ops)"
+    },
+    {
+      "name": "idx_translations_entry_key_pack",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_entry_key_pack ON public.translations USING btree (entry_key, entry_pack)"
+    },
+    {
+      "name": "idx_translations_file_locale_status_id",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_file_locale_status_id ON public.translations USING btree (file_id, target_locale, status, id)"
+    },
+    {
+      "name": "idx_translations_file_source_scope",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_file_source_scope ON public.translations USING btree (file_id, source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "idx_translations_file_status",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_file_status ON public.translations USING btree (file_id, source_scope_kind, source_scope_key, status)"
+    },
+    {
+      "name": "idx_translations_instance_id",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_instance_id ON public.translations USING btree (instance_id)"
+    },
+    {
+      "name": "idx_translations_instance_scope_file",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_instance_scope_file ON public.translations USING btree (instance_id, source_scope_kind, source_scope_key, file_id)"
+    },
+    {
+      "name": "idx_translations_instance_status",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_instance_status ON public.translations USING btree (instance_id, source_scope_kind, source_scope_key, status)"
+    },
+    {
+      "name": "idx_translations_last_target_import_run_id",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_last_target_import_run_id ON public.translations USING btree (last_target_import_run_id)"
+    },
+    {
+      "name": "idx_translations_last_target_import_state",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_last_target_import_state ON public.translations USING btree (last_target_import_state)"
+    },
+    {
+      "name": "idx_translations_source_id",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_source_id ON public.translations USING btree (source_id)"
+    },
+    {
+      "name": "idx_translations_source_scope",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_source_scope ON public.translations USING btree (source_scope_kind, source_scope_key)"
+    },
+    {
+      "name": "idx_translations_status",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_status ON public.translations USING btree (status)"
+    },
+    {
+      "name": "idx_translations_string_key_trgm",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_string_key_trgm ON public.translations USING gin (string_key gin_trgm_ops)"
+    },
+    {
+      "name": "idx_translations_target_locale",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_target_locale ON public.translations USING btree (target_locale)"
+    },
+    {
+      "name": "idx_translations_vietnamese_text_trgm",
+      "table": "translations",
+      "definition": "CREATE INDEX idx_translations_vietnamese_text_trgm ON public.translations USING gin (vietnamese_text gin_trgm_ops)"
+    },
+    {
+      "name": "translations_pkey",
+      "table": "translations",
+      "definition": "CREATE UNIQUE INDEX translations_pkey ON public.translations USING btree (id)"
+    },
+    {
+      "name": "uq_translations_instance_scope_file",
+      "table": "translations",
+      "definition": "CREATE UNIQUE INDEX uq_translations_instance_scope_file ON public.translations USING btree (instance_id, source_scope_kind, source_scope_key, file_id)"
+    },
+    {
+      "name": "uq_translations_source_file_locale",
+      "table": "translations",
+      "definition": "CREATE UNIQUE INDEX uq_translations_source_file_locale ON public.translations USING btree (source_id, file_id, target_locale)"
+    }
+  ],
+  "extensions": [
+    {
+      "name": "pg_trgm",
+      "version": "1.6"
+    },
+    {
+      "name": "pgcrypto",
+      "version": "1.3"
+    },
+    {
+      "name": "plpgsql",
+      "version": "1.0"
+    },
+    {
+      "name": "vector",
+      "version": "0.8.7"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "__drizzle_migrations_pkey",
+      "type": "p",
+      "table": "__drizzle_migrations",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "audit_log_pkey",
+      "type": "p",
+      "table": "audit_log",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "dictionary_reference_embeddings_pkey",
+      "type": "p",
+      "table": "dictionary_reference_embeddings",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "fk_dict_ref_embeddings_source",
+      "type": "f",
+      "table": "dictionary_reference_embeddings",
+      "definition": "FOREIGN KEY (source_id) REFERENCES lot51_string_sources(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "dictionary_reference_index_failures_pkey",
+      "type": "p",
+      "table": "dictionary_reference_index_failures",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "fk_dict_ref_index_failures_source",
+      "type": "f",
+      "table": "dictionary_reference_index_failures",
+      "definition": "FOREIGN KEY (source_id) REFERENCES lot51_string_sources(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "dictionary_reference_index_runs_pkey",
+      "type": "p",
+      "table": "dictionary_reference_index_runs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "dlc_catalog_pkey",
+      "type": "p",
+      "table": "dlc_catalog",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "evaluation_jobs_pkey",
+      "type": "p",
+      "table": "evaluation_jobs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "game_knowledge_base_last_import_run_id_source_import_runs_id_fk",
+      "type": "f",
+      "table": "game_knowledge_base",
+      "definition": "FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "game_knowledge_base_pkey",
+      "type": "p",
+      "table": "game_knowledge_base",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "game_knowledge_source_observations_import_run_id_source_import_",
+      "type": "f",
+      "table": "game_knowledge_source_observations",
+      "definition": "FOREIGN KEY (import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "game_knowledge_source_observations_knowledge_id_game_knowledge_",
+      "type": "f",
+      "table": "game_knowledge_source_observations",
+      "definition": "FOREIGN KEY (knowledge_id) REFERENCES game_knowledge_base(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "game_knowledge_source_observations_pkey",
+      "type": "p",
+      "table": "game_knowledge_source_observations",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "game_string_contexts_pkey",
+      "type": "p",
+      "table": "game_string_contexts",
+      "definition": "PRIMARY KEY (string_key)"
+    },
+    {
+      "name": "glossary_pkey",
+      "type": "p",
+      "table": "glossary",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "glossary_project_id_projects_id_fk",
+      "type": "f",
+      "table": "glossary",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "fk_lot51_sources_last_import_run",
+      "type": "f",
+      "table": "lot51_string_sources",
+      "definition": "FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "lot51_string_sources_last_sync_run_id_lot51_sync_runs_id_fk",
+      "type": "f",
+      "table": "lot51_string_sources",
+      "definition": "FOREIGN KEY (last_sync_run_id) REFERENCES lot51_sync_runs(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "lot51_string_sources_pkey",
+      "type": "p",
+      "table": "lot51_string_sources",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "lot51_sync_runs_pkey",
+      "type": "p",
+      "table": "lot51_sync_runs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "project_files_pkey",
+      "type": "p",
+      "table": "project_files",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "project_files_project_id_projects_id_fk",
+      "type": "f",
+      "table": "project_files",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "fk_proj_source_strings_last_import_run",
+      "type": "f",
+      "table": "project_source_strings",
+      "definition": "FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "project_source_strings_file_id_project_files_id_fk",
+      "type": "f",
+      "table": "project_source_strings",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "project_source_strings_pkey",
+      "type": "p",
+      "table": "project_source_strings",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "project_source_strings_project_id_projects_id_fk",
+      "type": "f",
+      "table": "project_source_strings",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "projects_pkey",
+      "type": "p",
+      "table": "projects",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "prompt_templates_model_name_unique",
+      "type": "u",
+      "table": "prompt_templates",
+      "definition": "UNIQUE (model_name)"
+    },
+    {
+      "name": "prompt_templates_pkey",
+      "type": "p",
+      "table": "prompt_templates",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "fk_rag_eval_cases_expected_memory",
+      "type": "f",
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (expected_memory_id) REFERENCES semantic_translation_memory(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "rag_evaluation_cases_expected_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (expected_translation_id) REFERENCES translations(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "rag_evaluation_cases_pkey",
+      "type": "p",
+      "table": "rag_evaluation_cases",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "rag_evaluation_cases_project_id_projects_id_fk",
+      "type": "f",
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "rag_evaluation_cases_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "rag_evaluation_runs_pkey",
+      "type": "p",
+      "table": "rag_evaluation_runs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "rag_retrieval_traces_pkey",
+      "type": "p",
+      "table": "rag_retrieval_traces",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "rag_retrieval_traces_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "rag_retrieval_traces",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "semantic_translation_memory_file_id_project_files_id_fk",
+      "type": "f",
+      "table": "semantic_translation_memory",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "semantic_translation_memory_pkey",
+      "type": "p",
+      "table": "semantic_translation_memory",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "semantic_translation_memory_project_id_projects_id_fk",
+      "type": "f",
+      "table": "semantic_translation_memory",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "semantic_translation_memory_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "semantic_translation_memory",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "sims_packs_pkey",
+      "type": "p",
+      "table": "sims_packs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "sims_unmapped_dlcs_pkey",
+      "type": "p",
+      "table": "sims_unmapped_dlcs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "source_import_runs_file_id_project_files_id_fk",
+      "type": "f",
+      "table": "source_import_runs",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "source_import_runs_pkey",
+      "type": "p",
+      "table": "source_import_runs",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "source_import_runs_project_id_projects_id_fk",
+      "type": "f",
+      "table": "source_import_runs",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "translation_context_rules_pkey",
+      "type": "p",
+      "table": "translation_context_rules",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translation_contexts_pkey",
+      "type": "p",
+      "table": "translation_contexts",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translation_memory_pkey",
+      "type": "p",
+      "table": "translation_memory",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translation_suggestions_pkey",
+      "type": "p",
+      "table": "translation_suggestions",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translation_suggestions_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "translation_suggestions",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "translation_versions_pkey",
+      "type": "p",
+      "table": "translation_versions",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translation_versions_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "translation_versions",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "translations_file_id_project_files_id_fk",
+      "type": "f",
+      "table": "translations",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id)"
+    },
+    {
+      "name": "translations_last_target_import_run_id_source_import_runs_id_fk",
+      "type": "f",
+      "table": "translations",
+      "definition": "FOREIGN KEY (last_target_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "translations_pkey",
+      "type": "p",
+      "table": "translations",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translations_project_id_projects_id_fk",
+      "type": "f",
+      "table": "translations",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id)"
+    },
+    {
+      "name": "translations_source_id_lot51_string_sources_id_fk",
+      "type": "f",
+      "table": "translations",
+      "definition": "FOREIGN KEY (source_id) REFERENCES lot51_string_sources(id)"
+    }
+  ]
+}

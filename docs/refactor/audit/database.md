@@ -377,3 +377,168 @@ Adversarial pass on 2026-12-14 at the same commit, code and `node_modules` only 
 | M7 | medium | downgraded to low (a `pg_dump` restore keeps the indexes; only fresh DBs lack them) |
 
 Totals: 11 checked, 9 confirmed, 2 downgraded, 0 refuted, 0 unverified at code level. Wave 0 should add 0025 and 0026 to the H1 `__drizzle_migrations` comparison (expected `created_at` 1778266488672 and 1778269517710).
+
+## Wave-0 facts
+
+Recorded by W0-06 on 2026-12-14 (UTC 11:48) against `origin/main` `c85ffa1` (tag `refactor-base`). Every query ran in
+one `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY` session on the live `sims4_translation_hub` with no other session
+connected (`pg_stat_activity` count 0 before the session and again before `sims4-db` was stopped). No row was written.
+The raw output is kept next to the dump (`<dump>.w006-facts.txt`). No other wave edits this section, except additions to
+its "FREEZE task inventory" subsection (W3-06, or a docs PR after `FREEZE` step 2 found a new task).
+
+### Live stack and image
+
+- Compose project name: `sims4-translation-hub` (`docker compose ls -a`; config files `docker-compose.yml` plus
+  `docker-compose.override.yml` in the main checkout).
+- State at the start of W0-06: all five containers (`sims4-db`, `sims4-redis`, `sims4-web`, `sims4-worker`,
+  `sims4-init-db`) were already stopped. W0-06 started only `sims4-db` and stopped it again at the end.
+- `sims4-translation-hub:local` is image `sha256:f60870879a9bff8080d79a2a75ce74f4f3536a05ea28f81bef84838a9ff1a71b`
+  (built 2026-12-14 05:24 UTC, no `org.opencontainers.image.revision` label).
+- The stopped `sims4-web`, `sims4-worker` and `sims4-init-db` containers were created from an older build,
+  `sha256:f2c706cfcf8ff12f77817ed7c4ed712849149621662e5611dfaefbdb7bab7c34`, which is no longer in the image store
+  (containerd snapshotter keeps the containers' layers). So `:local` has never run as web or worker. For D1,
+  `DEPLOY` step 3's `pre-D1` tag captures `f60870879a9b`, not the image the containers last ran; an app rollback to
+  the exact last-run image is only possible by `docker start` of the old containers before D1 recreates them.
+- `sims4-init-db` last started 2026-12-14T03:27:13Z (`DEPLOY` step 1 compares against this).
+
+### FREEZE task inventory
+
+- Scheduled tasks matching `sims4|translation-hub|s4hub` in the action (and in the task name): one,
+  `\Sims4Hub-DbBackup`, action `powershell.exe -NoProfile -ExecutionPolicy Bypass -File
+  "C:\Users\User\dev\lab\sims4-translation-hub\scripts\ops\backup-db.ps1" -Slim -Keep 2 -StartDb -VerifyRestore`
+  (next run 2026-12-21 12:15 local). It reads only, but `-StartDb` starts `sims4-db` with `docker compose up -d
+  db`, so `FREEZE` disables it.
+- Supervisor scripts under `Documents\ops` that name the hub URL or the repo path: none. Searched every
+  `.ps1/.mjs/.js/.ts/.cmd/.bat/.py/.sh/.vbs` outside `Documents\ops\backups` for `sims4-translation-hub`,
+  `SIMS4_HUB_URL`, `localhost:3000`, `127.0.0.1:3000`, `sims4-hub`, `s4hub`. The scripts under
+  `Documents\ops\home-pc\sims4\` (`Pull-GameStrings.ps1`, `compare_game_strings.py`, `s4cl-override-test.ps1`,
+  `Start-WithHome.ps1`, `remote-control\*`) work on the home game install, not the hub. The R3 night supervisor
+  (`r3/night-screen.ps1`, started by hand, never a task) is not on disk any more; the R3 run closed 2026-12-13.
+- Other callers seen running (not tasks): the MCP server `node mcp\sims4-hub-mcp-server\dist\index.js` from the main
+  checkout. It reaches the DB only through web, so `FREEZE` step 4 (web stopped) covers it. No `ops:*` or
+  `tsx scripts/` process was running.
+
+### Pinned baseline dump (RefactorBase)
+
+- `D:\dev-cold\Sims4Hub_RefactorBase_2026-12-14_v1.dump`, 9,720,311,753 bytes, sha256
+  `248c2bfac5d520440d543c65065e0744a9ca8f47fda5373715c3aafca16afade` (`.sha256` present). Full dump, not slim;
+  `-VerifyRestore` passed (TOC 381 entries, 30 with data; restore 447 s; row counts equal for `translations`
+  167,546, `project_files` 114, `lot51_string_sources` 3,408,906, `glossary` 402, `translation_versions` 1,243,111,
+  approved 167,546). Dump time 1,173 s.
+- The step-3 baseline is saved next to it as `<dump>.baseline.txt`. Keep this dump until W10-01 merges, whatever the
+  rotation of other dumps (`-Keep` only rotates its own `<Topic>_<Purpose>_` prefix, so no task touches it).
+- It was the only full-series dump in `D:\dev-cold` when taken, so `scratch-stack.ps1 restore` without `-Dump` picks it
+  until a newer full dump exists. Full dumps are now about 9.7 GB, not the 7 GB `SPACE-CHECK` assumes; at the check
+  `D:` had 141.6 GB free (need at least 3 x 9.7 + 10 = 39 GB).
+
+### Program baseline (`STEP3`)
+
+| Query | Result |
+|---|---|
+| `translations` by status, approved checksum | `approved` 167,546, md5 `e2c17e1b1f2d21ffc087de721268191b` (no other status exists) |
+| `translation_versions` count, max id | 1,243,111, 1,243,249 |
+| `semantic_translation_memory` count | 167,543 |
+| `drizzle.__drizzle_migrations` | 37 rows, ids 1-28 and 33-41 (29-32 are sequence gaps), last `created_at` 1779458400000 |
+
+### H1: `__drizzle_migrations` versus the journal
+
+- 37 rows for 37 journal entries; every journal `when` has exactly one row, including the five backward entries:
+  0014 `1778073507731` (row 15), 0016 `1778097253446` (row 17), 0024 `1778180838548` (row 25), 0025
+  `1778266488672` (row 26), 0026 `1778269517710` (row 27). Rows are in journal order, so each backward entry was
+  applied in the same migrator run as its predecessor. So the migrator skipped no journal entry on live, and the H1
+  journal order itself needs no repair. That does not mean every migration's objects are on live: five indexes from
+  0006 and 0020 are absent (see "Objects from applied migrations that are absent on live"), so W4-03 does have work.
+  The H1 risk stays for a future entry with a `when` below the maximum (W0-07 test).
+- Hash check (sha256 of the file at `c85ffa1`, LF or CRLF line endings): 35 rows match (8 of them the CRLF form). Two
+  do not match either form or any trailing-whitespace/BOM variant: 0028 `upload_upsert_knowledge_hardening` (row 33)
+  and 0031 `game_knowledge_source_observations` (row 36). The SQL applied on live differs from the file in git; the
+  origin is unknown (each file has one commit in the visible history, `ce82514` and `28c18be`, and the live FK names
+  follow drizzle-kit naming, which points to generated SQL or `db:push` rather than an edit after apply). The migrator
+  never rechecks hashes, so nothing fails today, but the applied SQL of those two is not in git:
+  `tests/fixtures/db/live-schema-objects.json` (names, constraint definitions, column types, not-null and defaults) is
+  the reference for what exists, and W0-08b's fresh-replay diff is where a difference would show.
+- The four FKs that 0028 and 0031 create by name are not on live under those names. Live has the same columns covered
+  by drizzle-kit-named FKs (names cut at 63 bytes), each `ON DELETE SET NULL` as the files intend:
+
+  | Migration name (absent on live) | Live name | Live definition |
+  |---|---|---|
+  | `fk_translations_last_target_import_run` (0028) | `translations_last_target_import_run_id_source_import_runs_id_fk` | `FOREIGN KEY (last_target_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL` |
+  | `fk_gkb_last_import_run` (0028) | `game_knowledge_base_last_import_run_id_source_import_runs_id_fk` | `FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL` |
+  | `fk_gkso_knowledge_id` (0031) | `game_knowledge_source_observations_knowledge_id_game_knowledge_` | `FOREIGN KEY (knowledge_id) REFERENCES game_knowledge_base(id) ON DELETE SET NULL` |
+  | `fk_gkso_import_run_id` (0031) | `game_knowledge_source_observations_import_run_id_source_import_` | `FOREIGN KEY (import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL` |
+
+  Both files guard with `pg_constraint WHERE conname = 'fk_...'`, which does not match the live names. Replaying that
+  SQL on a live-shaped database (for example a SCRATCH restore of the pinned dump) adds a second FK on each column.
+  W0-08b and W4-03 treat these names as a known gap. The column defaults 0028 sets (`source_import_runs.mode` `'merge'`,
+  `last_import_state` `'unchanged'`, `knowledge_lifecycle` `'active'`) are on live as written.
+
+### Objects from applied migrations that are absent on live
+
+Every `CREATE INDEX` and `ADD CONSTRAINT` name in the journaled migrations (minus later `DROP INDEX`/`DROP CONSTRAINT`
+and renames) was diffed against the fixture: 145 index names, 5 absent; 17 named constraints, 4 absent (the FKs above).
+The TOC of the pinned dump has none of the 5 indexes either, and no code outside `db/migrations` drops them.
+
+| Index (absent on live) | Source migration | Impact |
+|---|---|---|
+| `idx_glossary_english_term_trgm` | 0006 `search_and_pagination_indexes` | glossary has 402 rows; trigram search there scans, cheap |
+| `idx_glossary_vietnamese_term_trgm` | 0006 | same |
+| `idx_semantic_translation_memory_english_text_trgm` | 0006 | 167,543 rows; `ILIKE`/similarity search scans; build likely tens of MB (the comparable `idx_translations_ai_suggestion_trgm` is 14 MB) |
+| `idx_semantic_translation_memory_vietnamese_text_trgm` | 0006 | same |
+| `idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw` | 0020 `dictionary_reference_subvector512_hnsw` | partial HNSW on `subvector(embedding, 1, 512)`; live has no ANN index on `dictionary_reference_embeddings` at all (only btree), so dictionary ANN queries scan the 4096-d table. Build cost not measured (row count under the predicate unknown) |
+
+The other indexes from 0006 (`idx_lot51_string_sources_*_trgm`, `idx_translations_vietnamese_text_trgm`) exist, so
+the four were removed or never built on live, not skipped with the whole migration. Decisions: W4-03 restores the four
+0006 trigram indexes (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`, cheap) and either rebuilds the HNSW index or records
+an owner decision first, given its build time on the 4096-d table; W4-04 declares the HNSW index in `db/schema` from
+the migration definition, not "the live definition", until live has it. The audit Context line "the only ANN index is
+a partial HNSW index" describes the migrations, not live.
+
+### H2: `sims_pack_type` labels
+
+`base_game, expansion, game_pack, stuff_pack, kit, creator_kit, extra_content, unknown` (sort order 1-8). `free_pack`
+is absent: the live enum was renamed by hand, so W4-01's guarded rename is a no-op on live. Rows by `pack_type`:
+`base_game` 1, `expansion` 21, `extra_content` 7, `game_pack` 12, `kit` 60, `stuff_pack` 19.
+
+### L2, L3: status and NULL counts
+
+- `translations.status`: only `approved` (167,546 rows). A CHECK constraint built from `TRANSLATION_STATUSES` would
+  validate.
+- `project_id` NULL: 0; `file_id` NULL: 0; either NULL: 0. `SET NOT NULL` would succeed on live today.
+
+### M7: trigram indexes from `ensure-workspace-performance.ts`
+
+All six exist with `indisvalid = true` and `indisready = true`: `idx_translations_string_key_trgm`,
+`idx_translations_english_text_trgm`, `idx_translations_ai_suggestion_trgm` (the three in no migration),
+`idx_translations_vietnamese_text_trgm`, `idx_lot51_string_sources_value_trgm`,
+`idx_lot51_string_sources_instance_id_trgm`. No invalid index exists anywhere in `public`. W4-02's `IF NOT EXISTS`
+migration is a no-op on live, and W4-03 has no invalid index to repair. Not every trigram index is present: the four
+from 0006 on `glossary` and `semantic_translation_memory` are absent (see "Objects from applied migrations that are
+absent on live"); live has exactly these six `*_trgm` indexes.
+
+### L1: index usage
+
+`pg_stat_user_indexes` on the three hot tables (counts since the cluster's stats start; `stats_reset` is NULL, never
+reset). `idx_scan = 0`: `idx_translations_instance_scope_file` (the duplicate of the unique index, 10 MB),
+`idx_translations_ai_suggestion_trgm` (14 MB), `idx_translations_category_tag`,
+`idx_translations_last_target_import_run_id`, `idx_translations_last_target_import_state`,
+`translation_versions_pkey`, and six `semantic_translation_memory` indexes including
+`idx_semantic_translation_memory_vietnamese_text` (29 MB). `idx_translations_dlc_tag` has 1. One snapshot is not the
+few-weeks measurement L1 asks for; no index is dropped during the refactor.
+
+### SPEC default 8: `glossary_locked_missing`
+
+No persisted value carries it. Every `json`, `jsonb`, array, `text` and `varchar` column of every base table in `public`
+(222 columns) was scanned with `col::text like '%glossary_locked_missing%'`: 0 rows in each. Risk flags are persisted
+(`translations.candidate_scores` holds `riskFlags` in 9,553 rows), with the values `close_tie, english_dominant,
+format_mismatch, grounding_hallucination, literal_mistranslation, mixed_language, source_copy`. So SPEC default 8
+resolves to: remove `glossary_locked_missing` from the scripts.
+
+### Catalog object list
+
+`tests/fixtures/db/live-schema-objects.json`: 30 base tables in `public` and `drizzle` with columns (name,
+`format_type`, not-null, default from `pg_get_expr`), 178 indexes with `pg_indexes.indexdef`, 5 enums with labels in
+sort order, 59 constraints (name, table, `contype`, `pg_get_constraintdef`), 4 extensions with versions. Names, types
+and index definitions come from the live session. Constraint definitions and column defaults were added later from a
+schema-only restore (`pg_restore -s`) of the pinned dump into a throwaway container, after checking that its
+constraint names, index names and column count equal the live ones; no live session was opened for them. W0-08b
+compares the fresh replay against it.

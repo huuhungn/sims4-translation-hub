@@ -777,6 +777,16 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Acceptance: every "(needs a read-only check)" item in `audit/database.md` has an answer; W4-01..W4-03 can decide
   from it; the pinned dump is listed.
 - Rollback: `REVERT` (docs only).
+- Roadmap correction (W0-06 executor, 2026-12-14): the live stack was already fully stopped when this wave ran, so
+  "the running `:local` image id" and `FREEZE` steps 3, 4 and 7 could not run as written. What it says now, for W0-06
+  only: with `sims4-web` and `sims4-worker` already stopped, `FREEZE` steps 3-4 were no-ops (no consumer can take a
+  job; the queue pause needs the worker container and Redis), only `sims4-db` was started for the live step, and step 7
+  returned the stack to its prior state (`docker stop sims4-db`, tasks re-enabled) instead of starting web and worker.
+  The shared `FREEZE` section is unchanged (a correction may not edit it); a later live step that finds the stack
+  stopped needs that variant added there by an orchestrator docs PR. Step 0 records both the `:local` image id and the
+  image the stopped containers were created from. Evidence: `docker ps -a`
+  showed all five `sims4-*` containers exited before the wave; the container image `f2c706cfcf8f` differs from
+  `:local` `f60870879a9b` (see "Wave-0 facts").
 
 ### W0-07 Migration journal test (no DB)
 - Type: refactor (tests only); Size: ~100; Deps: W0-01; Parallel: yes with W0-02a/b, W0-04, W0-05; OWNER-NOTIFY: no

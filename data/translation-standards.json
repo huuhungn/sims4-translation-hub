@@ -152,6 +152,14 @@
       "note": "Coordinator decision 2026-12-14 (round R12b): the skill is \"Tử Học\", not \"Tử Thần Học\"."
     },
     {
+      "en": "Campground",
+      "vi": "Khu Cắm Trại",
+      "sourceVariants": [
+        "Campgrounds"
+      ],
+      "note": "Owner decision 2026-12-14 (round R14): the Granite Falls campground is \"Khu Cắm Trại\", no longer kept in English."
+    },
+    {
       "en": "Delicioso",
       "vi": "Delicioso",
       "caseSensitive": true,
@@ -667,7 +675,6 @@
       "Bridgeview",
       "Brindleton Bay",
       "Britechester",
-      "Campground",
       "Cavalier Cove",
       "Chestnut Ridge",
       "Ciudad Enamorada",

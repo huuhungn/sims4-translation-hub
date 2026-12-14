@@ -22,7 +22,7 @@ const updateSql = dialect.sqlToQuery(
     set: { sourceTextAtLastReview: currentSourceTextAtReviewSql() },
     where: eq(translations.id, 1),
     withList: undefined,
-  } as Parameters<PgDialect['buildUpdateQuery']>[0])
+  } as unknown as Parameters<PgDialect['buildUpdateQuery']>[0])
 ).sql;
 assert.ok(updateSql.includes('= "translations"."file_id"'), 'update binds file_id to the outer row');
 

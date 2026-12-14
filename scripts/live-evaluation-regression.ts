@@ -677,7 +677,7 @@ function readRecord(value: unknown): Record<string, unknown> | null {
 function readApprovalResults(value: unknown): Array<Record<string, unknown>> {
   const record = readRecord(value);
   const raw = record?.approvalResults;
-  return Array.isArray(raw) ? raw.flatMap((item) => readRecord(item) ?? []) : [];
+  return Array.isArray(raw) ? raw.flatMap<Record<string, unknown>>((item) => readRecord(item) ?? []) : [];
 }
 
 function collectApprovalResults(detail: OpsJobDetail): Array<Record<string, unknown>> {

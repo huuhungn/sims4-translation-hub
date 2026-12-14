@@ -384,7 +384,7 @@ npx tsc --noEmit
 npx tsc -p tsconfig.scripts.json --noEmit                 # from W0-03
 npx eslint .
 npm test                                                  # from W0-01
-npm --prefix mcp/sims4-hub-mcp-server exec tsc -- --noEmit  # from W0-03
+npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.json --noEmit  # from W0-03
 npm --prefix mcp/sims4-hub-mcp-server test                # from W0-13a
 npm run test:db      # from W0-08a; required when services/, workers/, db/ or app/api change (TEST)
 npx madge --circular --extensions ts,tsx services lib workers domain contracts   # from W6-03

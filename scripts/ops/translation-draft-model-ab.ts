@@ -372,7 +372,7 @@ function buildReport(runId: string, args: Args, rows: SelectedRow[], generated: 
   ]));
   const scoreSums = new Map<string, { sum: number; count: number }>();
 
-  const rowReports = rows.map((row) => {
+  const rowReports: RowReport[] = rows.map((row) => {
     const scored = scoredById.get(row.id);
     return {
       translationId: row.id,

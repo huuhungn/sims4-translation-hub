@@ -1731,9 +1731,6 @@ async function main() {
     return {
       kind: 'suggestion',
       translationId: 46780,
-      text: overrides.suggestedText,
-      sourceLabel,
-      originLabels: overrides.originLabels ?? [],
       status: 'ready',
       errorMessage: null,
       completedAt: null,

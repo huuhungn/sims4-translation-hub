@@ -145,6 +145,7 @@ async function markLegacyFallbackScoresNotScored(limit: number | null): Promise<
         scoreStatus: 'not_scored' as const,
         autoApproveEligible: false,
         blockedReason:
+          // @ts-expect-error refactor-baseline(W0-03): stored score JSON may carry a legacy blockedReason; reading autoApproveBlockedReason instead would change the written row.
           score.blockedReason ??
           'The evaluator did not return a usable score; retry evaluation before approval.',
       };

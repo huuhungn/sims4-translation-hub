@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { discoverTests } from '../scripts/run-tests.mjs';
-import { MODULE_SOURCES, readSources } from './_lib/module-source';
+import { MODULE_SOURCES, readModuleSource, readSources } from './_lib/module-source';
 
 const ROOT = path.join(__dirname, '..');
 const HELPER = 'tests/_lib/module-source.ts';
@@ -12,7 +12,7 @@ const SELF = 'tests/text-assert-ratchet.test.ts'; // its own samples would count
 const BASELINE_FILE = 'tests/text-assert-baseline.json';
 
 // A text assert is an `assert.match` or `assert.doesNotMatch` call. They are counted in every collected test file
-// that reads production source (through `readModuleSource` or a production-file read) and in every file listed in
+// and every SCOPE file that reads production source (through `readModuleSource` or a production-file read) and in every file listed in
 // the baseline; a file not in the baseline starts at 0.
 function countTextAsserts(text: string): number {
   return (text.match(/\bassert\.(match|doesNotMatch)\(/g) ?? []).length;
@@ -21,13 +21,17 @@ function countTextAsserts(text: string): number {
 // A production-file read is a `readFileSync` of a source file (.ts, .tsx, .js, .mjs, .cjs) outside `tests/` and
 // `tests/fixtures/`. Reads of data files (JSON such as `db/migrations/meta/_journal.json`, .sql, .md, .yml, fixtures)
 // and directory listings (`readdirSync`) are not, and need no map key.
-// shortcut: only string literals inside the call are seen (joined as path segments, so `join(__dirname, '..', ...)`
-// works); a path held in a variable is not detected. W0-02b turns on the repo-wide no-raw-read check.
+// A read whose call holds no path literal (a path in a variable) and a renamed import of `readFile`/`readFileSync`
+// are '<unresolved>': the detector cannot see their target, so they count as production reads.
+// shortcut: string literals inside the call are joined as path segments (so `join(__dirname, '..', ...)` works); a
+// partial literal such as `join(dir, 'x.json')` is trusted, and `promisify(readFile)`-style indirection is not seen.
+const UNRESOLVED = '<unresolved>';
 function productionReads(text: string): string[] {
-  const reads: string[] = [];
-  for (let start = text.indexOf('readFileSync('); start !== -1; start = text.indexOf('readFileSync(', start + 1)) {
+  const reads: string[] = /\breadFile(Sync)?\s+as\b/.test(text) ? [UNRESOLVED] : [];
+  for (const call of text.matchAll(/\breadFile(?:Sync)?\(/g)) {
+    const start = call.index;
     let depth = 0;
-    let end = start + 'readFileSync'.length;
+    let end = start + call[0].length - 1;
     for (; end < text.length; end++) {
       if (text[end] === '(') depth++;
       else if (text[end] === ')' && --depth === 0) break;
@@ -36,7 +40,8 @@ function productionReads(text: string): string[] {
       .filter((s) => !/^utf-?8$/i.test(s)); // the encoding argument is not a path segment
     const segments = literals.join('/').split('/').filter((s) => s && s !== '.' && s !== '..');
     const file = segments.join('/');
-    if (/\.(ts|tsx|js|mjs|cjs)$/.test(file) && !segments.includes('tests') && !segments.includes('fixtures')) {
+    if (segments.length === 0) reads.push(UNRESOLVED);
+    else if (/\.(ts|tsx|js|mjs|cjs)$/.test(file) && !segments.includes('tests') && !segments.includes('fixtures')) {
       reads.push(file);
     }
   }
@@ -45,10 +50,21 @@ function productionReads(text: string): string[] {
 
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 
+// Files that may call readModuleSource: tests/** source files (minus the helper and this file) and
+// scripts/test-[a-l]*.ts (W0-02b widens it to every scripts/test-*.ts).
+const SCOPE = [
+  ...(readdirSync(path.join(ROOT, 'tests'), { recursive: true }) as string[])
+    .map((f) => `tests/${f.replaceAll('\\', '/')}`)
+    .filter((f) => /\.(ts|tsx|mts|js|mjs|cjs)$/.test(f) && f !== HELPER && f !== SELF),
+  ...readdirSync(path.join(ROOT, 'scripts'))
+    .filter((f) => /^test-[a-l].*\.ts$/.test(f))
+    .map((f) => `scripts/${f}`),
+];
+
 test('no file has more text asserts than tests/text-assert-baseline.json allows', () => {
   const baseline = JSON.parse(read(BASELINE_FILE)) as Record<string, number>;
   const over: string[] = [];
-  for (const file of discoverTests(ROOT) as string[]) {
+  for (const file of new Set([...(discoverTests(ROOT) as string[]), ...SCOPE])) {
     if (file === SELF) continue;
     const text = read(file);
     if (!(file in baseline) && !text.includes('readModuleSource(') && productionReads(text).length === 0) continue;
@@ -59,15 +75,7 @@ test('no file has more text asserts than tests/text-assert-baseline.json allows'
 });
 
 test('tests/** and scripts/test-[a-l]*.ts read production source only through readModuleSource', () => {
-  const files = [
-    ...(readdirSync(path.join(ROOT, 'tests'), { recursive: true }) as string[])
-      .map((f) => `tests/${f.replaceAll('\\', '/')}`)
-      .filter((f) => /\.(ts|mjs)$/.test(f) && f !== HELPER && f !== SELF),
-    ...readdirSync(path.join(ROOT, 'scripts'))
-      .filter((f) => /^test-[a-l].*\.ts$/.test(f))
-      .map((f) => `scripts/${f}`),
-  ];
-  const raw = files.flatMap((file) => productionReads(read(file)).map((p) => `${file}: ${p}`));
+  const raw = SCOPE.flatMap((file) => productionReads(read(file)).map((p) => `${file}: ${p}`));
   assert.deepEqual(raw, []);
 });
 
@@ -89,4 +97,9 @@ test('the counting and production-read definitions', () => {
   assert.deepEqual(productionReads("readFileSync('package.json', 'utf8'); readFileSync('db/x.sql', 'utf8')"), []);
   assert.deepEqual(productionReads("readFileSync(join(__dirname, 'fixtures', 'a.ts'), 'utf8')"), []);
   assert.deepEqual(productionReads("readFileSync('tests/_lib/a.ts', 'utf8')"), []);
+  assert.deepEqual(productionReads("const read = (f) => readFileSync(f, 'utf8')"), ['<unresolved>']);
+  assert.deepEqual(productionReads("await readFile(route, 'utf8')"), ['<unresolved>']);
+  assert.deepEqual(productionReads("import { readFileSync as rf } from 'node:fs'"), ['<unresolved>']);
+  assert.throws(() => readModuleSource('nope.ts'), /unknown key nope\.ts/);
+  assert.throws(() => readModuleSource('constructor'), /unknown key constructor/);
 });

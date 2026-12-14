@@ -77,7 +77,6 @@ export function readSources(paths: string | readonly string[]): string {
 }
 
 export function readModuleSource(key: string): string {
-  const paths = MODULE_SOURCES[key];
-  if (paths === undefined) throw new Error(`readModuleSource: unknown key ${key}; add it to tests/_lib/module-source.ts`);
-  return readSources(paths);
+  if (!Object.hasOwn(MODULE_SOURCES, key)) throw new Error(`readModuleSource: unknown key ${key}; add it to tests/_lib/module-source.ts`);
+  return readSources(MODULE_SOURCES[key]);
 }

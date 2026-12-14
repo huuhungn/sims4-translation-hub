@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
+import { readModuleSource } from '../tests/_lib/module-source';
 import { readFileSync } from 'node:fs';
 import { parseEaStoreCategoryHtml, parseModdersReferencePackDataHtml } from '../services/pack-sync.service';
 
-const packSyncSource = readFileSync('services/pack-sync.service.ts', 'utf8');
-const packsExplorerSource = readFileSync('components/packs/PacksExplorer.tsx', 'utf8');
-const simsReferenceSource = readFileSync('lib/sims-reference.ts', 'utf8');
+const packSyncSource = readModuleSource('services/pack-sync.service.ts');
+const packsExplorerSource = readModuleSource('components/packs/PacksExplorer.tsx');
+const simsReferenceSource = readModuleSource('lib/sims-reference.ts');
 const packOverridesSource = readFileSync('data/pack-overrides.json', 'utf8');
-const unmappedMapRouteSource = readFileSync('app/api/packs/unmapped/[id]/map/route.ts', 'utf8');
-const packSyncRouteSource = readFileSync('app/api/packs/sync/route.ts', 'utf8');
+const unmappedMapRouteSource = readModuleSource('app/api/packs/unmapped/[id]/map/route.ts');
+const packSyncRouteSource = readModuleSource('app/api/packs/sync/route.ts');
 
 const moddersFixture = `
   Pack Group ID Number Name Release Date

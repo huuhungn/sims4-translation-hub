@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 
-const workspaceServiceSource = readFileSync('services/workspace.service.ts', 'utf8');
-const workspacePageSource = readFileSync('app/workspace/page.tsx', 'utf8');
+const workspaceServiceSource = readModuleSource('services/workspace.service.ts');
+const workspacePageSource = readModuleSource('app/workspace/page.tsx');
 
 function extractSourceRange(source: string, startMarker: string, endMarker: string) {
   const start = source.indexOf(startMarker);

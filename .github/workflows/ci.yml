@@ -81,6 +81,7 @@ jobs:
         run: |
           npm --prefix mcp/sims4-hub-mcp-server ci
           npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.json --noEmit
+          npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.test.json
       - name: Lint
         run: npx eslint .
       - name: Tests that need no database or Ollama

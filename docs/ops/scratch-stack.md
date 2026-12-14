@@ -4,7 +4,8 @@ A restored copy of the hub for every smoke, capture and rehearsal step that must
 SPEC hard constraint 2). Live is `docker compose` in the main checkout on `127.0.0.1:3000` (web), `5433` (Postgres)
 and `16379` (Redis). SCRATCH is `docker-compose.scratch.yml`, standalone (it never extends `docker-compose.yml`),
 project `s4hub-scratch`: Postgres `pgvector/pgvector:pg16` on `127.0.0.1:55433` DB `sims4_hub_scratch`, Redis on
-`127.0.0.1:56380`, web on `127.0.0.1:3100`, worker; image `sims4-translation-hub:scratch` built from the calling
+`127.0.0.1:56380` (password `SCRATCH_REDIS_PASSWORD` from `.env.scratch`; an `.env.scratch` written before that key
+existed needs `down`, then `init -Force`), web on `127.0.0.1:3100`, worker; image `sims4-translation-hub:scratch` built from the calling
 checkout; env from the gitignored `.env.scratch` (scratch-only secrets, every LLM URL `http://127.0.0.1:1`). Scratch
 data may be written freely; it is a copy and its checksum is never a gate.
 

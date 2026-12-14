@@ -34,8 +34,9 @@ Create a `.env` file in the root directory based on `.env.example`:
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/sims4_translation_hub
 DB_POOL_SIZE=10
 
-# Redis (for BullMQ queue)
-REDIS_URL=redis://localhost:6379
+# Redis (for BullMQ queue). Required; Redis runs with --requirepass, and REDIS_URL carries the same password.
+REDIS_PASSWORD=
+REDIS_URL=redis://:<REDIS_PASSWORD>@localhost:6379
 
 # Ollama LLM Service
 OLLAMA_BASE_URL=http://host.docker.internal:11434

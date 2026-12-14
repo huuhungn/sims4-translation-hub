@@ -74,7 +74,8 @@ export function buildTestEnv(baseEnv) {
 
 // TEST stack defaults (docker-compose.test.yml); CI sets the same values explicitly.
 export const DEFAULT_TEST_DATABASE_URL = 'postgres://postgres:postgres@127.0.0.1:55432/sims4_hub_test';
-export const DEFAULT_TEST_REDIS_URL = 'redis://127.0.0.1:56379';
+// The TEST Redis password is fixed and non-secret (throwaway loopback Redis, `--requirepass` in docker-compose.test.yml).
+export const DEFAULT_TEST_REDIS_URL = 'redis://:s4hub-test@127.0.0.1:56379';
 export const TEST_REDIS_PORT = '56379';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
 

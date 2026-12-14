@@ -24,11 +24,14 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    # Fixed, non-secret password for this throwaway loopback Redis (TEST_REDIS_URL in scripts/run-tests.mjs and CI).
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "s4hub-test"]
+    environment:
+      REDIS_PASSWORD: s4hub-test
     ports:
       - "127.0.0.1:56379:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 2s
       timeout: 3s
       retries: 30

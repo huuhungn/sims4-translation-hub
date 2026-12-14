@@ -227,10 +227,10 @@ switch ($Command) {
     }
     'init' {
         if ((Test-Path -LiteralPath $envFile) -and -not $Force) { throw "$envFile exists; pass -Force to replace it (new secrets; run down first)." }
-        $dbPassword = New-Secret
+        $dbPassword = New-Secret; $redisPassword = New-Secret
         $set = @{
-            DATABASE_URL = "postgres://postgres:$dbPassword@127.0.0.1:55433/$scratchDb"; REDIS_URL = 'redis://127.0.0.1:56380'
-            REDIS_HOST_PORT = '56380'; ADMIN_PASSWORD = New-Secret; ADMIN_SESSION_SECRET = New-Secret
+            DATABASE_URL = "postgres://postgres:$dbPassword@127.0.0.1:55433/$scratchDb"; REDIS_URL = "redis://:$redisPassword@127.0.0.1:56380"
+            REDIS_PASSWORD = $redisPassword; REDIS_HOST_PORT = '56380'; ADMIN_PASSWORD = New-Secret; ADMIN_SESSION_SECRET = New-Secret
         }
         $lines = foreach ($line in (Get-Content -LiteralPath (Join-Path $repoRoot '.env.example'))) {
             if ($line -match '^([A-Za-z_][A-Za-z0-9_]*)=') {
@@ -242,7 +242,7 @@ switch ($Command) {
             $line
         }
         $lines = @('# SCRATCH stack env, written by scripts/ops/scratch-stack.ps1 init. Scratch-only secrets; never live values.') + $lines +
-            @('', '# Scratch stack only', "SCRATCH_DB_PASSWORD=$dbPassword", 'SIMS4_HUB_URL=http://127.0.0.1:3100')
+            @('', '# Scratch stack only', "SCRATCH_DB_PASSWORD=$dbPassword", "SCRATCH_REDIS_PASSWORD=$redisPassword", 'SIMS4_HUB_URL=http://127.0.0.1:3100')
         Set-Content -LiteralPath $envFile -Value $lines -Encoding ascii
         Write-Host "[scratch-stack] wrote $envFile"
         Invoke-Guard

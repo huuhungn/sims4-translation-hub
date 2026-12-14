@@ -1127,6 +1127,20 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   defines (`get`, `post`, `patch`, `delete`, and `put` if added); a `client.<m>(` call whose method is in neither set
   fails, instead of being skipped. Green on unchanged code; `MCP-CHECK` usable.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, 2026-12-14): the 53 calls are 44 distinct (method, path) pairs (18 GET, 22 POST,
+  2 PATCH, 2 DELETE); every template expression becomes `:id`. The acceptance test is `tests/mcp-route-shapes.test.ts`
+  (new), reading the MCP sources through two new `tests/_lib/module-source.ts` keys. The seeder creates a `mod`
+  project with one `mod_file` file and six `translations` rows: a vanilla pack file lists the restored game sources,
+  where seeded rows never show. A shape replaces every value by its type; object keys that are ids, uuids or dates
+  collapse to `<data-key>`. Besides the LLM-backed routes, these fixtures pin an error shape: `POST
+  /api/ai/rag-traces/prune` (403, the SCRATCH web does not set `SIMS4_MCP_ENABLE_WRITES`), `GET /api/ops/jobs/:id`
+  and its `cancel`/`retry` (404 on a missing job id, because a real job's state races the worker), and the
+  reindex `runs/:id/resume` (412, the embedding preflight). `runs/:id/stop` and the failure `clear`/`retry`/`reset`
+  calls use a run or source id that matches nothing, so they change no restored row. `restore` keeps the scratch Redis volume, so `MCP-CHECK` runs on
+  a fresh stack: `down`, `restore -Dump <RefactorBase>`, `up`, `seed-scratch-project.ts`, then `--check`.
+  Process state also feeds some shapes (`GET /api/ai/rag-health` fills its per-source cache stats after earlier
+  calls). The wave split by the size rule: W0-13b1 (#124) adds the two tools, W0-13b2 the fixture, the test and this
+  note.
 
 ## Phase 1: urgent hardening and gates
 

@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
+import { readFileSync } from 'node:fs';
 import { parseSiteInfoResponse } from './etl/sync-sims-fandom-api';
 
-const syncSource = readFileSync('scripts/etl/sync-sims-fandom-api.ts', 'utf8');
-const upsertSource = readFileSync('scripts/etl/wiki-knowledge-utils.ts', 'utf8');
-const routeSource = readFileSync('app/api/etl/knowledge-sync/route.ts', 'utf8');
-const listRouteSource = readFileSync('app/api/knowledge/wiki-runs/route.ts', 'utf8');
-const detailRouteSource = readFileSync('app/api/knowledge/wiki-runs/[id]/route.ts', 'utf8');
-const pageSource = readFileSync('app/knowledge-base/page.tsx', 'utf8');
-const backfillSource = readFileSync('scripts/backfill-wiki-context-metadata.ts', 'utf8');
-const archiveRunsSource = readFileSync('scripts/archive-superseded-wiki-runs.ts', 'utf8');
-const archiveServiceSource = readFileSync('services/wiki-run-archive.service.ts', 'utf8');
-const archiveRouteSource = readFileSync('app/api/knowledge/wiki-runs/archive-superseded/route.ts', 'utf8');
-const pruneRouteSource = readFileSync('app/api/knowledge/wiki-runs/prune-archived/route.ts', 'utf8');
+const syncSource = readModuleSource('scripts/etl/sync-sims-fandom-api.ts');
+const upsertSource = readModuleSource('scripts/etl/wiki-knowledge-utils.ts');
+const routeSource = readModuleSource('app/api/etl/knowledge-sync/route.ts');
+const listRouteSource = readModuleSource('app/api/knowledge/wiki-runs/route.ts');
+const detailRouteSource = readModuleSource('app/api/knowledge/wiki-runs/[id]/route.ts');
+const pageSource = readModuleSource('app/knowledge-base/page.tsx');
+const backfillSource = readModuleSource('scripts/backfill-wiki-context-metadata.ts');
+const archiveRunsSource = readModuleSource('scripts/archive-superseded-wiki-runs.ts');
+const archiveServiceSource = readModuleSource('services/wiki-run-archive.service.ts');
+const archiveRouteSource = readModuleSource('app/api/knowledge/wiki-runs/archive-superseded/route.ts');
+const pruneRouteSource = readModuleSource('app/api/knowledge/wiki-runs/prune-archived/route.ts');
 const packageSource = readFileSync('package.json', 'utf8');
-const ragKnowledgeAuditSource = readFileSync('scripts/audit-rag-knowledge-quality.ts', 'utf8');
+const ragKnowledgeAuditSource = readModuleSource('scripts/audit-rag-knowledge-quality.ts');
 
 function testSiteInfoParsing() {
   const parsed = parseSiteInfoResponse({
@@ -78,8 +79,6 @@ function testFullSnapshotSafetyGuards() {
 }
 
 function testAuditApiRoutes() {
-  assert.ok(existsSync('app/api/knowledge/wiki-runs/route.ts'));
-  assert.ok(existsSync('app/api/knowledge/wiki-runs/[id]/route.ts'));
   assert.match(listRouteSource, /scopeKey\} = 'knowledge:wiki'/);
   assert.match(listRouteSource, /coverageStatus/);
   assert.match(listRouteSource, /local_xml_dump/);

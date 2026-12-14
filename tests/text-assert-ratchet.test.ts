@@ -54,22 +54,24 @@ function productionReads(text: string): string[] {
 
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 
-// Files that may call readModuleSource: tests/** source files (minus the helper and this file) and
-// scripts/test-[a-l]*.ts (W0-02b widens it to every scripts/test-*.ts).
+// Files that may read production source only through readModuleSource: tests/** source files, every
+// scripts/test-*.ts and every test the runner collects (co-located ones too), minus the helper and this file.
 const SCOPE = [
-  ...(readdirSync(path.join(ROOT, 'tests'), { recursive: true }) as string[])
-    .map((f) => `tests/${f.replaceAll('\\', '/')}`)
-    .filter((f) => /\.(ts|tsx|mts|js|mjs|cjs)$/.test(f) && f !== HELPER && f !== SELF),
-  ...readdirSync(path.join(ROOT, 'scripts'))
-    .filter((f) => /^test-[a-l].*\.ts$/.test(f))
-    .map((f) => `scripts/${f}`),
-];
+  ...new Set([
+    ...(readdirSync(path.join(ROOT, 'tests'), { recursive: true }) as string[])
+      .map((f) => `tests/${f.replaceAll('\\', '/')}`)
+      .filter((f) => /\.(ts|tsx|mts|js|mjs|cjs)$/.test(f)),
+    ...readdirSync(path.join(ROOT, 'scripts'))
+      .filter((f) => /^test-.*\.ts$/.test(f))
+      .map((f) => `scripts/${f}`),
+    ...(discoverTests(ROOT) as string[]),
+  ]),
+].filter((f) => f !== HELPER && f !== SELF);
 
 test('no file has more text asserts than tests/text-assert-baseline.json allows', () => {
   const baseline = JSON.parse(read(BASELINE_FILE)) as Record<string, number>;
   const over: string[] = [];
-  for (const file of new Set([...(discoverTests(ROOT) as string[]), ...SCOPE])) {
-    if (file === SELF) continue;
+  for (const file of SCOPE) {
     const text = read(file);
     if (!(file in baseline) && !text.includes('readModuleSource(') && productionReads(text).length === 0) continue;
     const count = countTextAsserts(text);
@@ -78,7 +80,7 @@ test('no file has more text asserts than tests/text-assert-baseline.json allows'
   assert.deepEqual(over, [], 'text asserts may only fall; replace a new one with a behavioural test');
 });
 
-test('tests/** and scripts/test-[a-l]*.ts read production source only through readModuleSource', () => {
+test('no production-file read outside tests/_lib/module-source.ts', () => {
   const raw = SCOPE.flatMap((file) => {
     const reads = productionReads(read(file));
     const unresolved = reads.filter((p) => p === UNRESOLVED).length;

@@ -608,10 +608,11 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Files: `scripts/run-tests.mjs` (new), `tests/runner-isolation.test.ts` (new), `package.json` (`test`),
   `.github/workflows/ci.yml`.
 - Steps:
-  1. The runner refuses to start when `.env.local` exists in its cwd: `scripts/etl/sync-sims-fandom-api.ts` runs
-     `dotenv.config({ path: '.env.local', override: true })` at import time and is imported by
-     `scripts/test-wiki-audit.ts` and `scripts/test-wiki-delta-sync.ts`, so such a file would replace the forced URLs.
-     (A plain `.env` is harmless: `dotenv.config()` without `override` never replaces a set variable.)
+  1. The runner refuses to start when `.env.local` or `.env` exists in its cwd: `scripts/etl/sync-sims-fandom-api.ts`
+     runs `dotenv.config({ path: '.env.local', override: true })` at import time and is imported by
+     `scripts/test-wiki-audit.ts`, `scripts/test-wiki-delta-sync.ts` and `scripts/test-knowledge-sync-progress.ts`, so
+     `.env.local` would replace the forced URLs; `dotenv.config()` without `override` still sets every variable the
+     runner unset, so `.env` would restore `ADMIN_PASSWORD`.
   2. Runner per tests "Proposal 1": collect `scripts/test-*.ts` and every `**/*.test.ts` except under
      `node_modules/`, `.next/`, `tests/db/**`, `tests/e2e/**` and `mcp/**` (the MCP package runs its own tests, W0-13a);
      glob in JS, so co-located tests anywhere (`components/`, `lib/`, `hooks/`, and `domain/` from W5-00) are collected
@@ -626,17 +627,27 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   4. `tests/runner-isolation.test.ts` asserts the forced URLs are present (including `SIMS4_HUB_URL` equal to
      `http://127.0.0.1:1`) and `ADMIN_PASSWORD` is unset, both still true after it imports
      `scripts/etl/sync-sims-fandom-api.ts`, and that a query through `db` fails with a connection error to port 1.
-     Runner self-tests: the refusal with a temporary `.env.local` in a temp cwd; and discovery over a temp tree holding
-     `domain/sample.test.ts` plus one file under each excluded folder collects the `domain/` file and none of the
-     excluded ones.
+     Runner self-tests: the refusal with a temporary `.env.local`, and with a temporary `.env`, in a temp cwd; and
+     discovery over a temp tree holding `domain/sample.test.ts` plus one file under each excluded folder collects the
+     `domain/` file and none of the excluded ones.
   5. CI: add `push: branches: [main]` to `on:`; on `push` the tier-2 job runs unconditionally (the changed-paths job
      only gates `pull_request`). Replace the `test:*` loop step with `npm test`; extend the changed-path reader check
-     to `scripts/ tests/`. Keep every `test:*` script for targeted runs.
+     to every code file outside `node_modules/`, `.next/`, `docs/` and `mcp/` (tests are co-located, step 2). Keep
+     every `test:*` script for targeted runs.
 - Verify: `npm test` (prints the file list and count); `npx tsc --noEmit`; `npx eslint .`; CI on head.
 - Acceptance: the 48 files the old loop ran plus `components/workspace/source-diff.test.ts` and the isolation test
   pass; `test:rag-quality` and `tests/review-signal-sql-parity.ts` are not picked up; CI test step under 30 s; the
   first merge after this wave shows a `push` run on main.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, at W0-01): step 1 said a plain `.env` is harmless. It is not: `dotenv.config()`
+  without `override` still sets every variable the runner unset, so the main checkout's `.env` (it defines
+  `ADMIN_PASSWORD`) restores `ADMIN_PASSWORD` as soon as a test imports `scripts/etl/sync-sims-fandom-api.ts`, which
+  step 4 forbids. Now: the runner refuses to start when `.env.local` or `.env` exists in its cwd (`npm test` runs in
+  worktrees and CI; targeted `npm run test:<name>` scripts are unchanged), and the self-test covers both files. Also,
+  `scripts/test-knowledge-sync-progress.ts` is a third importer of the sync script besides the two that step 1 named.
+  Step 5 said the changed-path reader check searches `scripts/ tests/`; step 2 collects co-located tests anywhere, so
+  the check now searches every code file (`.ts`, `.tsx`, `.mjs`, `.js`, `.py`) outside `node_modules/`, `.next/`,
+  `docs/` and `mcp/`. Steps 1, 4 and 5 now say this.
 
 ### W0-02a `readModuleSource` helper, ratchet, first half of call sites
 - Type: refactor (tests only); Size: ~220; Deps: W0-01, W0-03 (W0-03 fixes type errors in

@@ -94,10 +94,13 @@
       "en": "Reaper",
       "vi": "Grim Reaper",
       "caseSensitive": true,
+      "acceptVariants": [
+        "Reaper"
+      ],
       "forbidden": [
         "thần chết"
       ],
-      "note": "R3 standard 2026-12: the Grim Reaper keeps its English name."
+      "note": "R3 standard 2026-12: the Grim Reaper keeps its English name. Owner decision 2026-12-14 (round R12): Reaper by meaning, \"Grim Reaper\" for the character and \"Reaper\" for the career and its job holders, so a source with only \"Reaper\" accepts either; a source with \"Grim Reaper\" still needs \"Grim Reaper\" through the Grim Reaper entry."
     },
     {
       "en": "Grim Reaper",

@@ -264,6 +264,10 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
     W1-05, W1-06, W1-07, W3-03, W3-04, W3-08, W3-10, W5-03, W5-09, W6-10a, W7-02a, W7-02b, W7-03, W7-05, W7-06a,
     W7-06b, W8-03a, W8-03b, W8-04, W8-05, W8-10, W9-07a-c, W10-01, and any other wave whose `STD` run includes
     `test:db` (a change under `services/`, `workers/`, `db/` or `app/api`).
+- **Claim race.** After posting a claim (file or `env:` lock), re-read the tracking issue. If an overlapping claim
+  without a matching `release` was posted earlier than yours (by comment timestamp), yours loses: post
+  `release <wave>` for it at once and wait. Re-read the issue again right before every `scratch-stack.ps1 build`,
+  `up` or `restore` and every `test:db` run, not only when claiming.
 - **`Parallel` lines are advisory; claims decide.** A `Parallel` entry says the waves share no file as planned. If the
   claim posted before branching overlaps an open claim anyway, the claim wins and the wave waits.
 - **Gate deploy ownership.** A gate row is executed by exactly one agent: the first that claims `Dn` once all its Deps

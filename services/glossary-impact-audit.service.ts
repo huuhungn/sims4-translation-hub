@@ -4,6 +4,7 @@ import { ilike, inArray, or, sql } from 'drizzle-orm';
 import { getExcludedTermsByProject, normalizeGlossaryTermKey } from '@/lib/glossary-status';
 import { SIMS_LOT_EXCLUDE_PATTERN, sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { buildProtectedSyntaxAudit } from '@/lib/translation-review-audit';
+import { currentSourceTextAtReviewSql } from '@/services/source-snapshot.service';
 import type { CandidateScore, TranslationStatus } from '@/types';
 
 export type GlossaryImpactSeverity = 'ok' | 'needs_review' | 'approved_review';
@@ -310,25 +311,7 @@ async function auditTerm(
         .filter(Boolean)
     ),
   ];
-  const rows = await db
-    .select({
-      id: translations.id,
-      projectId: translations.projectId,
-      instanceId: translations.instanceId,
-      status: translations.status,
-      dlcTag: translations.dlcTag,
-      englishText: translations.englishText,
-      vietnameseText: translations.vietnameseText,
-      aiSuggestion: translations.aiSuggestion,
-      candidates: translations.candidates,
-      candidateScores: translations.candidateScores,
-    })
-    .from(translations)
-    .where(
-      options.statuses?.length
-        ? inArray(translations.status, options.statuses)
-        : or(...prefilterTerms.map((term) => ilike(translations.englishText, `%${term}%`)))
-    );
+  const rows = await glossaryImpactRowsQuery(prefilterTerms, options.statuses);
 
   const maybeTermRows = options.statuses?.length
     ? rows.filter((row) => prefilterTerms.some((term) => row.englishText.toLowerCase().includes(term.toLowerCase())))
@@ -390,6 +373,31 @@ async function auditTerm(
     needsReviewRowIds: needsReviewRows.map((row) => row.id),
     samples: affectedRows.slice(0, options.sampleLimit),
   };
+}
+
+// Impact is measured on the text export checks, so read the game source instead of english_text, which keeps the text
+// from the last edit and goes stale when the source changes.
+export function glossaryImpactRowsQuery(prefilterTerms: string[], statuses: TranslationStatus[] | null) {
+  const sourceText = sql<string>`coalesce(${currentSourceTextAtReviewSql()}, '')`;
+  return db
+    .select({
+      id: translations.id,
+      projectId: translations.projectId,
+      instanceId: translations.instanceId,
+      status: translations.status,
+      dlcTag: translations.dlcTag,
+      englishText: sourceText,
+      vietnameseText: translations.vietnameseText,
+      aiSuggestion: translations.aiSuggestion,
+      candidates: translations.candidates,
+      candidateScores: translations.candidateScores,
+    })
+    .from(translations)
+    .where(
+      statuses?.length
+        ? inArray(translations.status, statuses)
+        : or(...prefilterTerms.map((term) => ilike(sourceText, `%${term}%`)))
+    );
 }
 
 function classifyRow(config: GlossaryImpactTermConfig, row: {

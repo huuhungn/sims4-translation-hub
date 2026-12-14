@@ -1,0 +1,265 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1776795887847,
+      "tag": "0000_skinny_alice",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1776879300000,
+      "tag": "0001_phase4_pack_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1776960600000,
+      "tag": "0002_phase6_translation_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1777000000000,
+      "tag": "0003_phase10_projects_and_source_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1777020000000,
+      "tag": "0004_dictionary_unique_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1777030000000,
+      "tag": "0005_source_target_translation_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1777040000000,
+      "tag": "0006_search_and_pagination_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1777050000000,
+      "tag": "0007_human_draft_suggestions",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1777060000000,
+      "tag": "0008_sims_packs_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1777070000000,
+      "tag": "0009_packs_custom_store_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1777080000000,
+      "tag": "0010_ai_suggestion_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1777112007965,
+      "tag": "0011_add_unmapped_dlcs",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1777295096080,
+      "tag": "0012_outgoing_wildside",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1778084561758,
+      "tag": "0013_dictionary_reference_embeddings",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1778073507731,
+      "tag": "0014_motionless_vance_astro",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1778160000000,
+      "tag": "0015_dictionary_reference_index_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1778097253446,
+      "tag": "0016_colorful_roxanne_simpson",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1778170000000,
+      "tag": "0017_giant_peter_parker",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1778175000000,
+      "tag": "0018_qwen3_embedding_4096",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1778180000000,
+      "tag": "0019_dictionary_reference_subvector_hnsw",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1778185000000,
+      "tag": "0020_dictionary_reference_subvector512_hnsw",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1778190000000,
+      "tag": "0021_stable_dictionary_reference_fk_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1778195000000,
+      "tag": "0022_rag_quality_observability",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1778280000000,
+      "tag": "0023_rag_release_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1778180838548,
+      "tag": "0024_rare_korvac",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1778266488672,
+      "tag": "0025_pink_hex",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1778269517710,
+      "tag": "0026_lowly_venus",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1778427902330,
+      "tag": "0027_add_game_knowledge_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1778910000000,
+      "tag": "0028_upload_upsert_knowledge_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1778913600000,
+      "tag": "0029_wiki_attribution_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1778917200000,
+      "tag": "0030_wiki_context_provider_metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1779026400000,
+      "tag": "0031_game_knowledge_source_observations",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1779112800000,
+      "tag": "0032_glossary_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1779199200000,
+      "tag": "0033_glossary_excluded_reason",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1779285600000,
+      "tag": "0034_glossary_matching_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1779372000000,
+      "tag": "0035_glossary_source_variants",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1779458400000,
+      "tag": "0036_game_string_contexts",
+      "breakpoints": true
+    }
+  ]
+}

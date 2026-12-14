@@ -14,7 +14,6 @@
     "db:seed-prompts": "tsx db/seed-prompt-configs.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
-    "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "test": "node scripts/run-tests.mjs",
     "test:db": "node scripts/run-tests.mjs --db",

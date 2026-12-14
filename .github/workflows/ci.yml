@@ -72,7 +72,7 @@ jobs:
       - name: Typecheck the MCP server
         run: |
           npm --prefix mcp/sims4-hub-mcp-server ci
-          npm --prefix mcp/sims4-hub-mcp-server exec tsc -- --noEmit
+          npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.json --noEmit
       - name: Lint
         run: npx eslint .
       - name: Tests that need no database or Ollama

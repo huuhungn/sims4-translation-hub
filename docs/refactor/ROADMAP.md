@@ -1038,6 +1038,11 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Verify: `STD`; the test fails when one schema default is edited locally (shown in the PR, not committed).
 - Acceptance: 45 tools in each snapshot; CI runs it.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, 2026-12-14): the snapshots hold each tool's whole `tools/list` entry (`name`,
+  `title`, `description`, `inputSchema`, `outputSchema` where set, `annotations`, `execution`), not only name,
+  description and input schema, so the output schemas of SPEC constraint 3 are pinned too. The two snapshots are
+  identical today: `src/index.ts` registers all 45 tools unconditionally and `SIMS4_MCP_ENABLE_WRITES` only gates
+  calls (`runWriteApiTool`), so the writes snapshot guards against a future change that gates registration.
 
 ### W0-13b MCP route response-shape fixtures
 - Type: refactor (tests only); Size: ~280 plus fixtures; Deps: W0-12, W0-13a; Parallel: yes; OWNER-NOTIFY: no

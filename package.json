@@ -36,6 +36,7 @@
     "test:evaluation-guards": "tsx scripts/test-evaluation-guards.ts",
     "test:dictionary-reindex": "tsx scripts/test-dictionary-reindex-classification.ts",
     "test:approved-quality-sweep": "tsx scripts/test-approved-quality-sweep.ts",
+    "test:glossary-impact-source": "tsx scripts/test-glossary-impact-source.ts",
     "test:approved-consistency": "tsx scripts/test-approved-consistency.ts",
     "test:auth-guards": "tsx scripts/test-auth-guards.ts",
     "test:local-ai-optional": "tsx scripts/test-local-ai-optional.ts",

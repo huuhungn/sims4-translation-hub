@@ -61,7 +61,7 @@ WORKER_CONCURRENCY=5
 
 # App
 NODE_ENV=development
-ADMIN_PASSWORD=your_secure_password_here
+ADMIN_PASSWORD=
 
 # Infrastructure (Optional)
 CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token
@@ -69,11 +69,16 @@ CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token
 
 ### 3. Database Initialization
 
-Initialize extensions and apply migrations:
+`ADMIN_PASSWORD` must be set in `.env`; Docker Compose refuses to start `web` and `worker` without it.
+
+On a fresh install, initialize extensions, apply migrations and seed prompts once. `init-db` sits behind the `setup`
+profile, so `docker compose up` never runs it (and never migrates) by side effect:
 
 ```bash
-npm run db:setup
+docker compose --profile setup run --rm init-db
 ```
+
+Without Docker, `npm run db:setup` does the same against `DATABASE_URL`.
 
 
 ### 4. Running the Application
@@ -81,8 +86,11 @@ npm run db:setup
 Spin up the entire stack (Next.js web, Background Worker, Postgres, Redis) using Docker Compose:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
+
+Published ports bind to `127.0.0.1` only (web 3000, Postgres 5433, Redis `REDIS_HOST_PORT`, default 6379). The
+Cloudflare tunnel is opt-in: `docker compose --profile tunnel up -d tunnel`.
 
 
 ### 5. Useful Commands

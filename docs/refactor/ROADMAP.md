@@ -738,7 +738,7 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Type: refactor (tests only); Size: ~200 plus fixtures; Deps: W0-01; Parallel: yes with W0-02a/b, W0-04, W0-07; OWNER-NOTIFY: no
 - Goal: export bytes are pinned before any STBL code moves (SPEC constraint 4, tests F5a, arch A7).
 - Files: `tests/fixtures/stbl/golden-entries.json`, `golden-entries.csv`, `golden.stbl`, `golden.package`,
-  `golden-mod-override.package`, `golden.xml`, `SHA256SUMS` (new); `tests/stbl-golden.test.ts` (new).
+  `golden-mod-override.package`, `golden.xml`, `SHA256SUMS`, `.gitattributes` (new); `tests/stbl-golden.test.ts` (new).
 - Steps:
   1. Entry list with Vietnamese diacritics, `{0.SimFirstName}`, `{M0.}{F0.}` branches, `\n`, a duplicate key (last
      wins), the test marker, and a digit-only key (for example `123`; `parseStblKey` reads it as hex, the converter's
@@ -761,6 +761,12 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Verify: `STD`; run the test twice to prove determinism.
 - Acceptance: fixtures committed and green on unchanged code; any later byte change fails CI.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, at W0-05): the Files line did not stop Git from rewriting the text goldens. The
+  repo has no `.gitattributes` and this PC checks out with `core.autocrlf=true`, so `golden.xml` and
+  `golden-entries.csv` would come back with CRLF and fail the byte check on Windows only. Now: Files also lists
+  `tests/fixtures/stbl/.gitattributes` (`* -text`, scoped to this folder). `buildModOverride` takes a mod's tables
+  as well as the hub text, so `golden-entries.json` also carries a small `mod` table (English text, one mod-only key);
+  the hub text is the golden STBL read back.
 
 ### W0-06 Read-only live facts, pinned baseline dump, live schema object list
 - Type: ops (live DB, read-only, under `FREEZE`); Size: ~120 docs plus one fixture; Deps: W0-00; Parallel: yes with all

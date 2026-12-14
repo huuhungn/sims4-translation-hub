@@ -52,6 +52,13 @@ assert.match(finding('Open your Inventory', 'Mở Inventory của bạn', 'engli
 assert.deepEqual(codes('Buy a lot of food', 'Mua a lot of đồ ăn'), []);
 // English allowed by the standards does not count: the term's own spelling and kept-English names.
 assert.deepEqual(codes("The Reaper's Rewards", 'Phần Thưởng Của Grim Reaper'), []);
+// Reaper by meaning (owner decision 2026-12-14): a source with only "Reaper" accepts the career wording "Reaper" as well
+// as "Grim Reaper", but a source with "Grim Reaper" still needs "Grim Reaper".
+assert.deepEqual(codes('Become a Reaper', 'Trở thành một Reaper'), []);
+assert.deepEqual(codes('The Reaper Career', 'Sự Nghiệp Reaper'), []);
+assert.deepEqual(codes('The Grim Reaper is here', 'Reaper ở đây'), ['proper_name_translated']);
+assert.deepEqual(codes('The Grim Reaper is here', 'Grim Reaper ở đây'), []);
+assert.deepEqual(codes('Become a Reaper', 'Trở thành một Thần Chết'), ['forbidden_term']);
 // A kept-English name only hides English the source also has: the short pack name "Toddler" does not hide a lone Toddler.
 assert.deepEqual(codes('Your Toddler is sad', 'Toddler của bạn đang buồn'), ['english_term_left']);
 assert.deepEqual(codes('Lead Artist - Toddler Stuff', 'Họa Sĩ Chính - Toddler Stuff'), []);

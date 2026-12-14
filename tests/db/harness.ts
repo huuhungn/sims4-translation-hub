@@ -22,12 +22,12 @@ import { resetSeedBudget } from './seed';
 
 export function assertTestTargets(env: NodeJS.ProcessEnv = process.env): void {
   const database = urlEndpoint(env.DATABASE_URL ?? '');
-  if (!database || database.kind !== 'postgres' || !database.database.endsWith('_test')) {
-    throw new Error('DB test harness: DATABASE_URL is not a postgres database whose name ends in _test; refusing.');
+  if (!database || database.kind !== 'postgres' || !database.database.endsWith('_test') || database.query) {
+    throw new Error('DB test harness: DATABASE_URL is not a postgres database whose name ends in _test, without a query string; refusing.');
   }
   const redis = urlEndpoint(env.REDIS_URL ?? '');
-  if (!redis || redis.kind !== 'redis' || redis.port !== TEST_REDIS_PORT) {
-    throw new Error(`DB test harness: REDIS_URL is not the TEST Redis on port ${TEST_REDIS_PORT}; refusing.`);
+  if (!redis || redis.kind !== 'redis' || redis.port !== TEST_REDIS_PORT || redis.host !== '127.0.0.1' || redis.query) {
+    throw new Error(`DB test harness: REDIS_URL is not the loopback TEST Redis on port ${TEST_REDIS_PORT}, without a query string; refusing.`);
   }
 }
 

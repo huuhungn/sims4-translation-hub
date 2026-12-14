@@ -81,6 +81,17 @@ test('a Redis port other than 56379 refuses', () => {
   assert.deepEqual(check({ testRedisUrl: 'redis://127.0.0.1' }), ['TEST_REDIS_URL port is not 56379']);
 });
 
+test('a query string on either TEST URL refuses (drivers let it override the database, host or port)', () => {
+  const liveDbByQuery = 'postgres://postgres:postgres@127.0.0.1:55432/sims4_hub_test?database=sims4_translation_hub';
+  assert.deepEqual(check({ testDatabaseUrl: liveDbByQuery }), ['TEST_DATABASE_URL has a query string']);
+  const socketByQuery = 'redis://127.0.0.1:56379?path=/tmp/live.sock';
+  assert.deepEqual(check({ testRedisUrl: socketByQuery }), ['TEST_REDIS_URL has a query string']);
+});
+
+test('a non-loopback Redis host refuses', () => {
+  assert.deepEqual(check({ testRedisUrl: 'redis://10.0.0.5:56379' }), ['TEST_REDIS_URL host is not loopback']);
+});
+
 test('a target equal to the parent DATABASE_URL or REDIS_URL refuses', () => {
   const problems = check({
     originalEnv: { DATABASE_URL: DEFAULT_TEST_DATABASE_URL, REDIS_URL: 'redis://localhost:56379' },

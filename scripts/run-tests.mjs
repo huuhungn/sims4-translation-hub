@@ -79,7 +79,9 @@ export const TEST_REDIS_PORT = '56379';
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0']);
 
 // Endpoint identity: host, port and database (Postgres DB name or Redis DB index). Credentials are ignored, so a
-// password in either URL changes nothing. Returns null for anything that is not a Postgres or Redis URL.
+// password in either URL changes nothing. `query` is not part of the identity (a `.env` URL may carry `?sslmode`), but
+// the TEST URLs must not have one: postgres.js and ioredis let query parameters (`?database=`, `?host=`, `?path=`)
+// override the path, host and port. Returns null for anything that is not a Postgres or Redis URL.
 export function urlEndpoint(value) {
   let url;
   try {
@@ -90,10 +92,10 @@ export function urlEndpoint(value) {
   const host = LOOPBACK_HOSTS.has(url.hostname.toLowerCase()) ? '127.0.0.1' : url.hostname.toLowerCase();
   const name = decodeURIComponent(url.pathname.replace(/^\//, ''));
   if (url.protocol === 'postgres:' || url.protocol === 'postgresql:') {
-    return { kind: 'postgres', host, port: url.port || '5432', database: name };
+    return { kind: 'postgres', host, port: url.port || '5432', database: name, query: url.search };
   }
   if (url.protocol === 'redis:' || url.protocol === 'rediss:') {
-    return { kind: 'redis', host, port: url.port || '6379', database: name || '0' };
+    return { kind: 'redis', host, port: url.port || '6379', database: name || '0', query: url.search };
   }
   return null;
 }
@@ -134,8 +136,11 @@ export function checkTestTargets({ testDatabaseUrl, testRedisUrl, originalEnv, e
   const testRedis = urlEndpoint(testRedisUrl);
   if (!testDb || testDb.kind !== 'postgres') problems.push('TEST_DATABASE_URL is not a postgres URL');
   else if (!testDb.database.endsWith('_test')) problems.push('TEST_DATABASE_URL database name does not end in _test');
+  else if (testDb.query) problems.push('TEST_DATABASE_URL has a query string');
   if (!testRedis || testRedis.kind !== 'redis') problems.push('TEST_REDIS_URL is not a redis URL');
   else if (testRedis.port !== TEST_REDIS_PORT) problems.push(`TEST_REDIS_URL port is not ${TEST_REDIS_PORT}`);
+  else if (testRedis.host !== '127.0.0.1') problems.push('TEST_REDIS_URL host is not loopback');
+  else if (testRedis.query) problems.push('TEST_REDIS_URL has a query string');
 
   const others = readEnvFileUrls(envFileDirs);
   for (const key of ['DATABASE_URL', 'REDIS_URL']) {

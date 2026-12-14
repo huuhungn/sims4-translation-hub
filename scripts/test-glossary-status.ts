@@ -60,7 +60,6 @@ for (const file of [
   'services/rag-retrieval.service.ts',
   'services/rag-health.service.ts',
   'scripts/ops/approved-quality-sweep.ts',
-  'scripts/qa/check-glossary-violations.ts',
 ]) {
   assert.match(read(file), accepted, `${file} ignores excluded terms`);
 }

@@ -1,0 +1,1253 @@
+{
+  "wave": "W0-09a",
+  "keepsBytesExempt": {
+    "markBatchTranslationFailure": "W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row listTranslationsForBatchTranslation returned, which has no status filter",
+    "overrideTranslation": "explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by design"
+  },
+  "writers": {
+    "upsertIngestedTranslation": {
+      "returns": {
+        "pending": {
+          "id": 1,
+          "created": false,
+          "status": "pending"
+        },
+        "ai_translated": {
+          "id": 2,
+          "created": false,
+          "status": "ai_translated"
+        },
+        "approved": {
+          "id": 3,
+          "created": false,
+          "status": "approved"
+        },
+        "human_edited": {
+          "id": 4,
+          "created": false,
+          "status": "human_edited"
+        }
+      },
+      "translations": {
+        "pending": {
+          "englishText": "Ingested English 1",
+          "originalRow": 7,
+          "sourceLabel": "BASE_GAME - Base Game",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "englishText": "Ingested English 2",
+          "originalRow": 7,
+          "sourceLabel": "BASE_GAME - Base Game",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "englishText": "Ingested English 3",
+          "originalRow": 7,
+          "sourceLabel": "BASE_GAME - Base Game",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "englishText": "Ingested English 4",
+          "originalRow": 7,
+          "sourceLabel": "BASE_GAME - Base Game",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Ingest candidate 1",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Ingest candidate 2",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Ingest candidate 3",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Ingest candidate 4",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "created": true,
+            "translationId": 2
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "created": true,
+            "translationId": 3
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "created": true,
+            "translationId": 4
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
+    "upsertProjectSourceProjection": {
+      "returns": {
+        "pending": {
+          "id": 1,
+          "created": false,
+          "status": "pending",
+          "projected": true
+        },
+        "ai_translated": {
+          "id": 2,
+          "created": false,
+          "status": "ai_translated",
+          "projected": true
+        },
+        "approved": {
+          "id": 3,
+          "created": false,
+          "status": "approved",
+          "projected": true
+        },
+        "human_edited": {
+          "id": 4,
+          "created": false,
+          "status": "human_edited",
+          "projected": true
+        }
+      },
+      "translations": {
+        "pending": {
+          "englishText": "Projected English 1",
+          "sourceLabel": "Base Game",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "englishText": "Projected English 2",
+          "sourceLabel": "Base Game",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "englishText": "Projected English 3",
+          "sourceLabel": "Base Game",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "englishText": "Projected English 4",
+          "sourceLabel": "Base Game",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [],
+      "auditLog": [],
+      "queuedJobs": []
+    },
+    "applyBatchGeneratedSuggestion": {
+      "returns": {
+        "pending": {
+          "id": 1,
+          "status": "ai_translated"
+        },
+        "ai_translated": {
+          "id": 2,
+          "status": "ai_translated"
+        },
+        "approved": {
+          "id": 3,
+          "status": "approved"
+        },
+        "human_edited": {
+          "id": 4,
+          "status": "human_edited"
+        }
+      },
+      "translations": {
+        "pending": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Gợi ý AI 1",
+          "evaluationReason": "batch reason",
+          "status": "ai_translated",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Gợi ý AI 2",
+          "evaluationReason": "batch reason",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Gợi ý AI 3",
+          "evaluationReason": "batch reason",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Gợi ý AI 4",
+          "evaluationReason": "batch reason",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Gợi ý AI 1",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Gợi ý AI 2",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Gợi ý AI 3",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Gợi ý AI 4",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.batch_ai_translated",
+          "entityType": "translations",
+          "entityId": 1,
+          "details": {
+            "status": "ai_translated",
+            "validation": null,
+            "suggestionId": 1
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 2
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.batch_ai_translated",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "status": "ai_translated",
+            "validation": null,
+            "suggestionId": 2
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 5,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 3
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 6,
+          "action": "translation.batch_ai_translated",
+          "entityType": "translations",
+          "entityId": 3,
+          "details": {
+            "status": "approved",
+            "validation": null,
+            "suggestionId": 3
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 7,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 4
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 8,
+          "action": "translation.batch_ai_translated",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "status": "human_edited",
+            "validation": null,
+            "suggestionId": 4
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
+    "markBatchTranslationFailure": {
+      "returns": {
+        "pending": null,
+        "ai_translated": null,
+        "approved": null,
+        "human_edited": null
+      },
+      "translations": {
+        "pending": {
+          "evaluationReason": "batch failed",
+          "status": "needs_review",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "evaluationReason": "batch failed",
+          "status": "needs_review",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "evaluationReason": "batch failed",
+          "status": "needs_review",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "evaluationReason": "batch failed",
+          "status": "needs_review",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.batch_ai_failed",
+          "entityType": "translations",
+          "entityId": 1,
+          "details": {
+            "reason": "batch failed"
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.batch_ai_failed",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "reason": "batch failed"
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.batch_ai_failed",
+          "entityType": "translations",
+          "entityId": 3,
+          "details": {
+            "reason": "batch failed"
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.batch_ai_failed",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "reason": "batch failed"
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": [],
+      "batchSelectionStatuses": [
+        "ai_translated",
+        "approved",
+        "human_edited",
+        "pending"
+      ]
+    },
+    "applyGeneratedFallbackResult": {
+      "returns": {
+        "pending": {
+          "id": 1,
+          "status": "ai_translated",
+          "updatedText": "Bản dịch pending"
+        },
+        "ai_translated": {
+          "id": 2,
+          "status": "ai_translated",
+          "updatedText": "Bản dịch ai_translated"
+        },
+        "approved": {
+          "id": 3,
+          "status": "approved",
+          "updatedText": "Bản dịch approved"
+        },
+        "human_edited": {
+          "id": 4,
+          "status": "human_edited",
+          "updatedText": "Bản dịch human_edited"
+        }
+      },
+      "translations": {
+        "pending": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Dự phòng 1",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Dự phòng 1",
+              "score": 40,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 40,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "Fallback generated after low-confidence evaluation. fallback reason",
+          "status": "ai_translated",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Dự phòng 2",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Dự phòng 2",
+              "score": 40,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 40,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "Fallback generated after low-confidence evaluation. fallback reason",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Dự phòng 3",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Dự phòng 3",
+              "score": 40,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 40,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "Fallback generated after low-confidence evaluation. fallback reason",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Dự phòng 4",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Dự phòng 4",
+              "score": 40,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 40,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "Fallback generated after low-confidence evaluation. fallback reason",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Dự phòng 1",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Dự phòng 2",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Dự phòng 3",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Dự phòng 4",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.fallback_generated",
+          "entityType": "translations",
+          "entityId": 1,
+          "details": {
+            "bestScore": 40,
+            "instanceId": "0x000000000000001b",
+            "suggestionId": 1,
+            "candidateCount": 1,
+            "protectedStatus": false
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 2
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.fallback_generated",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "bestScore": 40,
+            "instanceId": "0x000000000000001c",
+            "suggestionId": 2,
+            "candidateCount": 1,
+            "protectedStatus": false
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 5,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 3
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 6,
+          "action": "translation.fallback_generated",
+          "entityType": "translations",
+          "entityId": 3,
+          "details": {
+            "bestScore": 40,
+            "instanceId": "0x000000000000001d",
+            "suggestionId": 3,
+            "candidateCount": 1,
+            "protectedStatus": true
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 7,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 4
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 8,
+          "action": "translation.fallback_generated",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "bestScore": 40,
+            "instanceId": "0x000000000000001e",
+            "suggestionId": 4,
+            "candidateCount": 1,
+            "protectedStatus": true
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
+    "applyCandidateEvaluationResult": {
+      "returns": {
+        "pending": {
+          "id": 1,
+          "status": "ai_translated",
+          "updatedText": "Bản dịch pending"
+        },
+        "ai_translated": {
+          "id": 2,
+          "status": "ai_translated",
+          "updatedText": "Bản dịch ai_translated"
+        },
+        "approved": {
+          "id": 3,
+          "status": "approved",
+          "updatedText": "Bản dịch approved"
+        },
+        "human_edited": {
+          "id": 4,
+          "status": "human_edited",
+          "updatedText": "Bản dịch human_edited"
+        }
+      },
+      "translations": {
+        "pending": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Ứng viên thắng 1",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Ứng viên thắng 1",
+              "score": 90,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 90,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation reason",
+          "status": "ai_translated",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Ứng viên thắng 2",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Ứng viên thắng 2",
+              "score": 90,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 90,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation reason",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Ứng viên thắng 3",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Ứng viên thắng 3",
+              "score": 90,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 90,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation reason",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "aiSuggestedAt": "<now>",
+          "aiSuggestion": "Ứng viên thắng 4",
+          "candidateScores": [
+            {
+              "id": "A",
+              "rank": 1,
+              "text": "Ứng viên thắng 4",
+              "score": 90,
+              "reasoning": "reason A"
+            }
+          ],
+          "candidates": [],
+          "confidenceScore": 90,
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation reason",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Ứng viên thắng 1",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Ứng viên thắng 2",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Ứng viên thắng 3",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Ứng viên thắng 4",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.candidates_evaluated",
+          "entityType": "translations",
+          "entityId": 1,
+          "details": {
+            "bestScore": 90,
+            "instanceId": "0x0000000000000021",
+            "suggestionId": 1,
+            "candidateCount": 1,
+            "protectedStatus": false,
+            "winningCandidateIndex": 0
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 2
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.candidates_evaluated",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "bestScore": 90,
+            "instanceId": "0x0000000000000022",
+            "suggestionId": 2,
+            "candidateCount": 1,
+            "protectedStatus": false,
+            "winningCandidateIndex": 0
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 5,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 3
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 6,
+          "action": "translation.candidates_evaluated",
+          "entityType": "translations",
+          "entityId": 3,
+          "details": {
+            "bestScore": 90,
+            "instanceId": "0x0000000000000023",
+            "suggestionId": 3,
+            "candidateCount": 1,
+            "protectedStatus": true,
+            "winningCandidateIndex": 0
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 7,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "draft": false,
+            "source": "ai",
+            "created": true,
+            "translationId": 4
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 8,
+          "action": "translation.candidates_evaluated",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "bestScore": 90,
+            "instanceId": "0x0000000000000024",
+            "suggestionId": 4,
+            "candidateCount": 1,
+            "protectedStatus": true,
+            "winningCandidateIndex": 0
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
+    "markCandidateEvaluationFailure": {
+      "returns": {
+        "pending": null,
+        "ai_translated": null,
+        "approved": null,
+        "human_edited": null
+      },
+      "translations": {
+        "pending": {
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation failed",
+          "status": "needs_review",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation failed",
+          "status": "needs_review",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation failed",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "evaluatedAt": "<now>",
+          "evaluationReason": "evaluation failed",
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.candidate_evaluation_failed",
+          "entityType": "translations",
+          "entityId": 1,
+          "details": {
+            "reason": "evaluation failed",
+            "instanceId": "0x0000000000000027",
+            "protectedStatus": false
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.candidate_evaluation_failed",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "reason": "evaluation failed",
+            "instanceId": "0x0000000000000028",
+            "protectedStatus": false
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.candidate_evaluation_failed",
+          "entityType": "translations",
+          "entityId": 3,
+          "details": {
+            "reason": "evaluation failed",
+            "instanceId": "0x0000000000000029",
+            "protectedStatus": true
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.candidate_evaluation_failed",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "reason": "evaluation failed",
+            "instanceId": "0x000000000000002a",
+            "protectedStatus": true
+          },
+          "performedBy": "system",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
+    "overrideTranslation": {
+      "returns": {
+        "pending": null,
+        "ai_translated": null,
+        "approved": null,
+        "human_edited": null
+      },
+      "translations": {
+        "pending": {
+          "status": "needs_review",
+          "updatedAt": "<now>",
+          "vietnameseText": "Ghi đè 1"
+        },
+        "ai_translated": {
+          "status": "needs_review",
+          "updatedAt": "<now>",
+          "vietnameseText": "Ghi đè 2"
+        },
+        "approved": {
+          "status": "needs_review",
+          "updatedAt": "<now>",
+          "vietnameseText": "Ghi đè 3"
+        },
+        "human_edited": {
+          "status": "needs_review",
+          "updatedAt": "<now>",
+          "vietnameseText": "Ghi đè 4"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [],
+      "translationSuggestions": [],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.overridden",
+          "entityType": "translations",
+          "entityId": 1,
+          "details": {
+            "newStatus": "needs_review",
+            "textEdited": true,
+            "previousStatus": "pending"
+          },
+          "performedBy": "admin@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.overridden",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "newStatus": "needs_review",
+            "textEdited": true,
+            "previousStatus": "ai_translated"
+          },
+          "performedBy": "admin@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.overridden",
+          "entityType": "translations",
+          "entityId": 3,
+          "details": {
+            "newStatus": "needs_review",
+            "textEdited": true,
+            "previousStatus": "approved"
+          },
+          "performedBy": "admin@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.overridden",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "newStatus": "needs_review",
+            "textEdited": true,
+            "previousStatus": "human_edited"
+          },
+          "performedBy": "admin@test",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": [
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-remove-3-*",
+          "data": {
+            "translationId": 3,
+            "action": "remove"
+          }
+        }
+      ]
+    }
+  }
+}

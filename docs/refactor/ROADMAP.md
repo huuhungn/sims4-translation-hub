@@ -953,6 +953,14 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   function in `services/translation.service.ts` that runs `.insert`, `.update` or `.delete` on `translations` is
   either in the matrix or named in the PR as dead (a grep table in the PR body proves it).
 - Rollback: `REVERT`.
+- Roadmap correction (W0-09a executor, 2026-12-14): step 3's "keeps bytes" rule cannot hold for `overrideTranslation`:
+  it is the explicit admin override behind the deprecated `POST /api/translations/override` and sets the requested
+  `status` and `vietnamese_text` by design (the matrix records approved and human_edited demoted to `needs_review`
+  with new text, no `translation_versions` row, `last_edited_*` untouched, and a `semantic-remove` job for the approved
+  row). It is excluded from that assertion like `markBatchTranslationFailure`, with its reason in the test's
+  `KEEPS_BYTES_EXEMPT` map; every other outcome is still recorded. The fixture records the worker call path of
+  `markBatchTranslationFailure` as `batchSelectionStatuses` (what `listTranslationsForBatchTranslation` returns for the
+  seeded ids before the write: all four statuses, no status filter).
 
 ### W0-09b Protection matrix: workspace and suggestion approval, `migrate-imports`
 - Type: refactor (tests only); Size: ~280 plus fixtures; Deps: W0-09a, W0-11b; Parallel: yes with W0-10; OWNER-NOTIFY: no

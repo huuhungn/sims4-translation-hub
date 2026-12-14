@@ -14,6 +14,7 @@ import {
   collectTranslationIdsFromJob,
   getBatchTranslateJobId,
   getEvaluationChunkJobId,
+  resolveFullTranslateBaseUrl,
 } from '@/lib/workspace-queue-utils';
 import {
   assertJobNotCancelled,
@@ -89,12 +90,6 @@ function getFullTranslateJsonReportPath(runId: string): string {
   return path.join(FULL_TRANSLATE_REPORT_DIR, `full-game-automation-${runId}.json`);
 }
 
-function getFullTranslateBaseUrl(data: WorkspaceBulkAiJobData): string {
-  const configured = data.baseUrl?.trim() || process.env.SIMS4_HUB_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, '');
-  return process.env.RUNNING_IN_DOCKER === '1' ? 'http://web:3000' : 'http://localhost:3000';
-}
-
 function addNumberArg(args: string[], name: string, value: number | null | undefined): void {
   if (typeof value !== 'number' || !Number.isFinite(value)) return;
   args.push(name, String(Math.floor(value)));
@@ -108,7 +103,7 @@ function buildFullTranslateScriptArgs(data: WorkspaceBulkAiJobData, runId: strin
     shouldResume ? '--resume' : '--run-id',
     runId,
     '--base-url',
-    getFullTranslateBaseUrl(data),
+    resolveFullTranslateBaseUrl(),
     '--poll',
     '--limit',
     String(Math.max(1, Math.min(10000, Math.floor(data.limit ?? 10000)))),
@@ -253,7 +248,7 @@ async function runFullTranslateAutomationJob(
       cwd: process.cwd(),
       env: {
         ...process.env,
-        SIMS4_HUB_URL: getFullTranslateBaseUrl(job.data),
+        SIMS4_HUB_URL: resolveFullTranslateBaseUrl(),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

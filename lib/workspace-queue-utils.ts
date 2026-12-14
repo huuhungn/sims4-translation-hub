@@ -41,6 +41,13 @@ export function getWorkspaceBulkAiJobId(operation: string): string {
   return `workspace-bulk-ai-${operation}-${timestamp}-${suffix}`;
 }
 
+// The full-translate run sends Basic credentials to this URL, so it comes from the worker's own env, never from job data.
+export function resolveFullTranslateBaseUrl(env: Record<string, string | undefined> = process.env): string {
+  const configured = env.SIMS4_HUB_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  return env.RUNNING_IN_DOCKER === '1' ? 'http://web:3000' : 'http://localhost:3000';
+}
+
 export function getWorkspaceQueueTaskKind(job: QueueJobLike): WorkspaceQueueTaskKind | null {
   const rawJobId = typeof job.id === 'string' ? job.id : String(job.id ?? '');
   const payload = job.data && typeof job.data === 'object' ? (job.data as Record<string, unknown>) : null;

@@ -637,6 +637,12 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   pass; `test:rag-quality` and `tests/review-signal-sql-parity.ts` are not picked up; CI test step under 30 s; the
   first merge after this wave shows a `push` run on main.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, at W0-01): step 1 said a plain `.env` is harmless. It is not: `dotenv.config()`
+  without `override` still sets every variable the runner unset, so the main checkout's `.env` (it defines
+  `ADMIN_PASSWORD`) restores `ADMIN_PASSWORD` as soon as a test imports `scripts/etl/sync-sims-fandom-api.ts`, which
+  step 4 forbids. Now: the runner refuses to start when `.env.local` or `.env` exists in its cwd (`npm test` runs in
+  worktrees and CI; targeted `npm run test:<name>` scripts are unchanged), and the self-test covers both files. Also,
+  `scripts/test-knowledge-sync-progress.ts` is a third importer of the sync script besides the two step 1 names.
 
 ### W0-02a `readModuleSource` helper, ratchet, first half of call sites
 - Type: refactor (tests only); Size: ~220; Deps: W0-01, W0-03 (W0-03 fixes type errors in

@@ -1,6 +1,6 @@
 {
   "capturedAt": "2026-12-14T11:48:41Z",
-  "source": "live sims4_translation_hub, read-only (W0-06); dump Sims4Hub_RefactorBase_2026-12-14_v1.dump",
+  "source": "live sims4_translation_hub, read-only (W0-06); dump Sims4Hub_RefactorBase_2026-12-14_v1.dump; constraint definitions and column defaults from a schema-only restore of that dump (same object names)",
   "enums": [
     {
       "name": "project_kind",
@@ -56,17 +56,20 @@
         {
           "name": "created_at",
           "type": "bigint",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('drizzle.__drizzle_migrations_id_seq'::regclass)"
         }
       ]
     },
@@ -77,37 +80,44 @@
         {
           "name": "action",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "details",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "entity_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "entity_type",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('audit_log_id_seq'::regclass)"
         },
         {
           "name": "performed_by",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'system'::text"
         }
       ]
     },
@@ -118,82 +128,98 @@
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "embedding",
           "type": "vector(4096)",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding_input_version",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding_model",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "embedding_text",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding_text_hash",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('dictionary_reference_embeddings_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "instance_id_short",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "locale",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "pack",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "sanitizer_warnings",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         {
           "name": "source_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -204,102 +230,122 @@
         {
           "name": "attempts",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "1"
         },
         {
           "name": "embedding_input_version",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding_model",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "embedding_text_preview",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "error_code",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "error_message",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "first_seen_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('dictionary_reference_index_failures_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "instance_id_short",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "last_seen_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "locale",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "pack",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "retryable",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "true"
         },
         {
           "name": "run_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "sanitizer_warnings",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         {
           "name": "source_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_text_preview",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -310,112 +356,134 @@
         {
           "name": "batch_size",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "50"
         },
         {
           "name": "completed_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "current_source_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "cursor",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "failed",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "fetched",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('dictionary_reference_index_runs_id_seq'::regclass)"
         },
         {
           "name": "indexed",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "last_error",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "locale_scope",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'English'::text"
         },
         {
           "name": "mode",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'new'::text"
         },
         {
           "name": "pack_scope",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "processed",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "removed",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "run_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "skipped",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "started_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "status",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'queued'::text"
         },
         {
           "name": "stopped_reason",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "total_sources",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -426,32 +494,38 @@
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "display_name",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('dlc_catalog_id_seq'::regclass)"
         },
         {
           "name": "pack_type",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "tag",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -462,52 +536,62 @@
         {
           "name": "attempts",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "batch_id",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "completed_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "error",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('evaluation_jobs_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "result",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "started_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "status",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'queued'::text"
         }
       ]
     },
@@ -518,177 +602,212 @@
         {
           "name": "attribution",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "canonical_source_label",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "canonical_source_mode",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "chunk_index",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "content_hash",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "context_kind",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "context_tags",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "embedding",
           "type": "vector(4096)",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding_model",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('game_knowledge_base_id_seq'::regclass)"
         },
         {
           "name": "knowledge_lifecycle",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'active'::text"
         },
         {
           "name": "last_import_run_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_import_state",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'unchanged'::text"
         },
         {
           "name": "linked_string_ids",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "linked_strings",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "missing_since",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "pack",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_confidence",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_coverage",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_type",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_url",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "summary",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "title",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "total_chunks",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "1"
         },
         {
           "name": "tuning_class",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "tuning_name",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "tuning_type",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "wiki_categories",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_page_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_revision_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_revision_sha1",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_revision_timestamp",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         }
       ]
     },
@@ -699,122 +818,146 @@
         {
           "name": "attribution",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "chunk_index",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "content_hash",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "context_kind",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "context_tags",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "coverage_state",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'observed'::text"
         },
         {
           "name": "embedding_text_hash",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('game_knowledge_source_observations_id_seq'::regclass)"
         },
         {
           "name": "import_run_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "knowledge_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "observed_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "source_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_label",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_mode",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_url",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "summary",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "title",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "total_chunks",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "1"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "wiki_categories",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_page_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_revision_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_revision_sha1",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "wiki_revision_timestamp",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         }
       ]
     },
@@ -825,32 +968,38 @@
         {
           "name": "contexts",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         {
           "name": "game_version",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "gender_locales",
           "type": "text[]",
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         {
           "name": "gender_slots",
           "type": "integer[]",
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::integer[]"
         },
         {
           "name": "string_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -861,82 +1010,98 @@
         {
           "name": "accept_variants",
           "type": "text[]",
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         {
           "name": "ambiguous",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "false"
         },
         {
           "name": "case_sensitive",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "false"
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "created_by",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'system'::text"
         },
         {
           "name": "english_term",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "exclude_pattern",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "excluded_reason",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('glossary_id_seq'::regclass)"
         },
         {
           "name": "is_locked",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "true"
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "rules_context",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_variants",
           "type": "text[]",
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::text[]"
         },
         {
           "name": "status",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'accepted'::text"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "vietnamese_term",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         }
       ]
     },
@@ -947,92 +1112,110 @@
         {
           "name": "content_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "first_seen_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "instance_id_short",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "lang",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "last_changed_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_import_run_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_import_state",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'unchanged'::text"
         },
         {
           "name": "last_seen_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "last_sync_run_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "missing_since",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "pack",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_lifecycle",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'active'::text"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "value",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         }
       ]
     },
@@ -1043,87 +1226,104 @@
         {
           "name": "completed_jobs",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "failed_jobs",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "finished_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "inserted_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "last_error",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "metadata",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "projected_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "queued_jobs",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "shard_mode",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "skipped_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "started_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "status",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'queued'::text"
         },
         {
           "name": "total_shards",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "trigger_mode",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "updated_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         }
       ]
     },
@@ -1134,57 +1334,68 @@
         {
           "name": "checksum",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "imported_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "slug",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_format",
           "type": "project_source_format",
-          "notNull": true
+          "notNull": true,
+          "default": "'stbl'::project_source_format"
         },
         {
           "name": "source_scope_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_scope_kind",
           "type": "source_scope_kind",
-          "notNull": true
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
         },
         {
           "name": "title",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1195,87 +1406,104 @@
         {
           "name": "content_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "file_id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "instance_id_short",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "last_changed_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_import_run_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_import_state",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'unchanged'::text"
         },
         {
           "name": "missing_since",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_lifecycle",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'active'::text"
         },
         {
           "name": "source_locale",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_scope_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_scope_kind",
           "type": "source_scope_kind",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1286,67 +1514,80 @@
         {
           "name": "author",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "description",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "is_archived",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "false"
         },
         {
           "name": "key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "kind",
           "type": "project_kind",
-          "notNull": true
+          "notNull": true,
+          "default": "'vanilla'::project_kind"
         },
         {
           "name": "name",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "namespace",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_locale",
           "type": "character varying(10)",
-          "notNull": true
+          "notNull": true,
+          "default": "'en'::character varying"
         },
         {
           "name": "target_locale",
           "type": "character varying(10)",
-          "notNull": true
+          "notNull": true,
+          "default": "'vi'::character varying"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "upstream_url",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         }
       ]
     },
@@ -1357,32 +1598,38 @@
         {
           "name": "created_at",
           "type": "timestamp without time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "evaluation_prompt",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "fallback_prompt",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "model_name",
           "type": "character varying(255)",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp without time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1393,87 +1640,104 @@
         {
           "name": "case_type",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'approved_seed'::text"
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "dlc_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "english_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "expected_evidence_tier",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'approved_memory'::text"
         },
         {
           "name": "expected_memory_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "expected_translation_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "expected_vietnamese_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('rag_evaluation_cases_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "notes",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_scope_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'BASE_GAME'::text"
         },
         {
           "name": "source_scope_kind",
           "type": "source_scope_kind",
-          "notNull": true
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
         },
         {
           "name": "translation_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1484,62 +1748,74 @@
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "embedding_model",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "evaluated_cases",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('rag_evaluation_runs_id_seq'::regclass)"
         },
         {
           "name": "metrics",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         {
           "name": "model_name",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "persisted_traces",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "requested_limit",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "retrieval_version",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "samples",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         {
           "name": "seeded_cases",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "warnings",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       ]
     },
@@ -1550,62 +1826,74 @@
         {
           "name": "action",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "embedding_model",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('rag_retrieval_traces_id_seq'::regclass)"
         },
         {
           "name": "latency_ms",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "model_name",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "query_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "rerank_result",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "retrieval_version",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "selected_evidence",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         {
           "name": "translation_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "warnings",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       ]
     },
@@ -1616,92 +1904,110 @@
         {
           "name": "category_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "dlc_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding",
           "type": "vector(4096)",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "embedding_model",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "english_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "file_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('semantic_translation_memory_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "project_kind",
           "type": "project_kind",
-          "notNull": true
+          "notNull": true,
+          "default": "'vanilla'::project_kind"
         },
         {
           "name": "source_hash",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_label",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_scope_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'BASE_GAME'::text"
         },
         {
           "name": "source_scope_kind",
           "type": "source_scope_kind",
-          "notNull": true
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
         },
         {
           "name": "translation_id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "vietnamese_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         }
       ]
     },
@@ -1712,102 +2018,122 @@
         {
           "name": "capsule_image",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "custom_store_url",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "description",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "header_image",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('sims_packs_id_seq'::regclass)"
         },
         {
           "name": "is_active",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "true"
         },
         {
           "name": "last_synced_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "name",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "pack_code",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "pack_type",
           "type": "sims_pack_type",
-          "notNull": true
+          "notNull": true,
+          "default": "'unknown'::sims_pack_type"
         },
         {
           "name": "price_currency",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "price_final",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "raw_metadata",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "release_date",
           "type": "date",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "slug",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "steam_app_id",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "sync_source",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'seed'::text"
         },
         {
           "name": "theme_color",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'#2563EB'::text"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1818,42 +2144,50 @@
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "header_image",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('sims_unmapped_dlcs_id_seq'::regclass)"
         },
         {
           "name": "last_seen_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": "now()"
         },
         {
           "name": "name",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "release_date",
           "type": "date",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "steam_app_id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1864,102 +2198,122 @@
         {
           "name": "changed_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "file_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "uuid",
-          "notNull": true
+          "notNull": true,
+          "default": "gen_random_uuid()"
         },
         {
           "name": "inserted_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "locale",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "missing_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "mode",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'merge'::text"
         },
         {
           "name": "orphan_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "pack",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "pending_vector_refresh",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "false"
         },
         {
           "name": "processed_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "received_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "scope_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_kind",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "stale_translations_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "summary",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         {
           "name": "unchanged_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -1970,62 +2324,74 @@
         {
           "name": "category_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "dlc_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('translation_context_rules_id_seq'::regclass)"
         },
         {
           "name": "is_active",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "true"
         },
         {
           "name": "notes",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "pattern",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "priority",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "100"
         },
         {
           "name": "provenance",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'manual'::text"
         },
         {
           "name": "rule_type",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "source_label",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -2036,32 +2402,38 @@
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "embedding",
           "type": "vector(4096)",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "english_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('translation_contexts_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "metadata",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         }
       ]
     },
@@ -2072,42 +2444,50 @@
         {
           "name": "category",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'general'::text"
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "english_term",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('translation_memory_id_seq'::regclass)"
         },
         {
           "name": "is_approved",
           "type": "boolean",
-          "notNull": true
+          "notNull": true,
+          "default": "false"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "usage_count",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "0"
         },
         {
           "name": "vietnamese_term",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         }
       ]
     },
@@ -2118,52 +2498,62 @@
         {
           "name": "completed_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "created_by",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'system'::text"
         },
         {
           "name": "error_message",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('translation_suggestions_id_seq'::regclass)"
         },
         {
           "name": "source",
           "type": "translation_suggestion_source",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "status",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'ready'::text"
         },
         {
           "name": "suggested_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "translation_id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       ]
     },
@@ -2174,37 +2564,44 @@
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "edit_source",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'manual'::text"
         },
         {
           "name": "edited_by",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('translation_versions_id_seq'::regclass)"
         },
         {
           "name": "translation_id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "version",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "vietnamese_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         }
       ]
     },
@@ -2215,177 +2612,212 @@
         {
           "name": "ai_suggested_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "ai_suggestion",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "candidate_scores",
           "type": "jsonb",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "candidates",
           "type": "jsonb",
-          "notNull": true
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         {
           "name": "category_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "confidence_score",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "created_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "dlc_tag",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "english_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "entry_key",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "entry_pack",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "evaluated_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "evaluation_reason",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "file_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "id",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "nextval('translations_id_seq'::regclass)"
         },
         {
           "name": "instance_id",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         },
         {
           "name": "last_edited_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_edited_by",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'system'::text"
         },
         {
           "name": "last_target_import_run_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_target_import_state",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "last_target_imported_at",
           "type": "timestamp with time zone",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "original_row",
           "type": "integer",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "project_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_content_hash_at_last_edit",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_id",
           "type": "uuid",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_label",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "source_scope_key",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'BASE_GAME'::text"
         },
         {
           "name": "source_scope_kind",
           "type": "source_scope_kind",
-          "notNull": true
+          "notNull": true,
+          "default": "'pack'::source_scope_kind"
         },
         {
           "name": "source_text_at_last_review",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "status",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'pending'::text"
         },
         {
           "name": "string_key",
           "type": "text",
-          "notNull": false
+          "notNull": false,
+          "default": null
         },
         {
           "name": "target_locale",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": "'Vietnamese'::text"
         },
         {
           "name": "updated_at",
           "type": "timestamp with time zone",
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
         {
           "name": "version",
           "type": "integer",
-          "notNull": true
+          "notNull": true,
+          "default": "1"
         },
         {
           "name": "vietnamese_text",
           "type": "text",
-          "notNull": true
+          "notNull": true,
+          "default": null
         }
       ]
     }
@@ -3304,297 +3736,356 @@
     {
       "name": "__drizzle_migrations_pkey",
       "type": "p",
-      "table": "__drizzle_migrations"
+      "table": "__drizzle_migrations",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "audit_log_pkey",
       "type": "p",
-      "table": "audit_log"
+      "table": "audit_log",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "dictionary_reference_embeddings_pkey",
       "type": "p",
-      "table": "dictionary_reference_embeddings"
+      "table": "dictionary_reference_embeddings",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "fk_dict_ref_embeddings_source",
       "type": "f",
-      "table": "dictionary_reference_embeddings"
+      "table": "dictionary_reference_embeddings",
+      "definition": "FOREIGN KEY (source_id) REFERENCES lot51_string_sources(id) ON DELETE CASCADE"
     },
     {
       "name": "dictionary_reference_index_failures_pkey",
       "type": "p",
-      "table": "dictionary_reference_index_failures"
+      "table": "dictionary_reference_index_failures",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "fk_dict_ref_index_failures_source",
       "type": "f",
-      "table": "dictionary_reference_index_failures"
+      "table": "dictionary_reference_index_failures",
+      "definition": "FOREIGN KEY (source_id) REFERENCES lot51_string_sources(id) ON DELETE CASCADE"
     },
     {
       "name": "dictionary_reference_index_runs_pkey",
       "type": "p",
-      "table": "dictionary_reference_index_runs"
+      "table": "dictionary_reference_index_runs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "dlc_catalog_pkey",
       "type": "p",
-      "table": "dlc_catalog"
+      "table": "dlc_catalog",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "evaluation_jobs_pkey",
       "type": "p",
-      "table": "evaluation_jobs"
+      "table": "evaluation_jobs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "game_knowledge_base_last_import_run_id_source_import_runs_id_fk",
       "type": "f",
-      "table": "game_knowledge_base"
+      "table": "game_knowledge_base",
+      "definition": "FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
     },
     {
       "name": "game_knowledge_base_pkey",
       "type": "p",
-      "table": "game_knowledge_base"
+      "table": "game_knowledge_base",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "game_knowledge_source_observations_import_run_id_source_import_",
       "type": "f",
-      "table": "game_knowledge_source_observations"
+      "table": "game_knowledge_source_observations",
+      "definition": "FOREIGN KEY (import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
     },
     {
       "name": "game_knowledge_source_observations_knowledge_id_game_knowledge_",
       "type": "f",
-      "table": "game_knowledge_source_observations"
+      "table": "game_knowledge_source_observations",
+      "definition": "FOREIGN KEY (knowledge_id) REFERENCES game_knowledge_base(id) ON DELETE SET NULL"
     },
     {
       "name": "game_knowledge_source_observations_pkey",
       "type": "p",
-      "table": "game_knowledge_source_observations"
+      "table": "game_knowledge_source_observations",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "game_string_contexts_pkey",
       "type": "p",
-      "table": "game_string_contexts"
+      "table": "game_string_contexts",
+      "definition": "PRIMARY KEY (string_key)"
     },
     {
       "name": "glossary_pkey",
       "type": "p",
-      "table": "glossary"
+      "table": "glossary",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "glossary_project_id_projects_id_fk",
       "type": "f",
-      "table": "glossary"
+      "table": "glossary",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
     },
     {
       "name": "fk_lot51_sources_last_import_run",
       "type": "f",
-      "table": "lot51_string_sources"
+      "table": "lot51_string_sources",
+      "definition": "FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
     },
     {
       "name": "lot51_string_sources_last_sync_run_id_lot51_sync_runs_id_fk",
       "type": "f",
-      "table": "lot51_string_sources"
+      "table": "lot51_string_sources",
+      "definition": "FOREIGN KEY (last_sync_run_id) REFERENCES lot51_sync_runs(id) ON DELETE SET NULL"
     },
     {
       "name": "lot51_string_sources_pkey",
       "type": "p",
-      "table": "lot51_string_sources"
+      "table": "lot51_string_sources",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "lot51_sync_runs_pkey",
       "type": "p",
-      "table": "lot51_sync_runs"
+      "table": "lot51_sync_runs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "project_files_pkey",
       "type": "p",
-      "table": "project_files"
+      "table": "project_files",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "project_files_project_id_projects_id_fk",
       "type": "f",
-      "table": "project_files"
+      "table": "project_files",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
     },
     {
       "name": "fk_proj_source_strings_last_import_run",
       "type": "f",
-      "table": "project_source_strings"
+      "table": "project_source_strings",
+      "definition": "FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
     },
     {
       "name": "project_source_strings_file_id_project_files_id_fk",
       "type": "f",
-      "table": "project_source_strings"
+      "table": "project_source_strings",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id) ON DELETE CASCADE"
     },
     {
       "name": "project_source_strings_pkey",
       "type": "p",
-      "table": "project_source_strings"
+      "table": "project_source_strings",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "project_source_strings_project_id_projects_id_fk",
       "type": "f",
-      "table": "project_source_strings"
+      "table": "project_source_strings",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
     },
     {
       "name": "projects_pkey",
       "type": "p",
-      "table": "projects"
+      "table": "projects",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "prompt_templates_model_name_unique",
       "type": "u",
-      "table": "prompt_templates"
+      "table": "prompt_templates",
+      "definition": "UNIQUE (model_name)"
     },
     {
       "name": "prompt_templates_pkey",
       "type": "p",
-      "table": "prompt_templates"
+      "table": "prompt_templates",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "fk_rag_eval_cases_expected_memory",
       "type": "f",
-      "table": "rag_evaluation_cases"
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (expected_memory_id) REFERENCES semantic_translation_memory(id) ON DELETE SET NULL"
     },
     {
       "name": "rag_evaluation_cases_expected_translation_id_translations_id_fk",
       "type": "f",
-      "table": "rag_evaluation_cases"
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (expected_translation_id) REFERENCES translations(id) ON DELETE SET NULL"
     },
     {
       "name": "rag_evaluation_cases_pkey",
       "type": "p",
-      "table": "rag_evaluation_cases"
+      "table": "rag_evaluation_cases",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "rag_evaluation_cases_project_id_projects_id_fk",
       "type": "f",
-      "table": "rag_evaluation_cases"
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL"
     },
     {
       "name": "rag_evaluation_cases_translation_id_translations_id_fk",
       "type": "f",
-      "table": "rag_evaluation_cases"
+      "table": "rag_evaluation_cases",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE SET NULL"
     },
     {
       "name": "rag_evaluation_runs_pkey",
       "type": "p",
-      "table": "rag_evaluation_runs"
+      "table": "rag_evaluation_runs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "rag_retrieval_traces_pkey",
       "type": "p",
-      "table": "rag_retrieval_traces"
+      "table": "rag_retrieval_traces",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "rag_retrieval_traces_translation_id_translations_id_fk",
       "type": "f",
-      "table": "rag_retrieval_traces"
+      "table": "rag_retrieval_traces",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
     },
     {
       "name": "semantic_translation_memory_file_id_project_files_id_fk",
       "type": "f",
-      "table": "semantic_translation_memory"
+      "table": "semantic_translation_memory",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id) ON DELETE CASCADE"
     },
     {
       "name": "semantic_translation_memory_pkey",
       "type": "p",
-      "table": "semantic_translation_memory"
+      "table": "semantic_translation_memory",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "semantic_translation_memory_project_id_projects_id_fk",
       "type": "f",
-      "table": "semantic_translation_memory"
+      "table": "semantic_translation_memory",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE"
     },
     {
       "name": "semantic_translation_memory_translation_id_translations_id_fk",
       "type": "f",
-      "table": "semantic_translation_memory"
+      "table": "semantic_translation_memory",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
     },
     {
       "name": "sims_packs_pkey",
       "type": "p",
-      "table": "sims_packs"
+      "table": "sims_packs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "sims_unmapped_dlcs_pkey",
       "type": "p",
-      "table": "sims_unmapped_dlcs"
+      "table": "sims_unmapped_dlcs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "source_import_runs_file_id_project_files_id_fk",
       "type": "f",
-      "table": "source_import_runs"
+      "table": "source_import_runs",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id) ON DELETE SET NULL"
     },
     {
       "name": "source_import_runs_pkey",
       "type": "p",
-      "table": "source_import_runs"
+      "table": "source_import_runs",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "source_import_runs_project_id_projects_id_fk",
       "type": "f",
-      "table": "source_import_runs"
+      "table": "source_import_runs",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL"
     },
     {
       "name": "translation_context_rules_pkey",
       "type": "p",
-      "table": "translation_context_rules"
+      "table": "translation_context_rules",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translation_contexts_pkey",
       "type": "p",
-      "table": "translation_contexts"
+      "table": "translation_contexts",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translation_memory_pkey",
       "type": "p",
-      "table": "translation_memory"
+      "table": "translation_memory",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translation_suggestions_pkey",
       "type": "p",
-      "table": "translation_suggestions"
+      "table": "translation_suggestions",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translation_suggestions_translation_id_translations_id_fk",
       "type": "f",
-      "table": "translation_suggestions"
+      "table": "translation_suggestions",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
     },
     {
       "name": "translation_versions_pkey",
       "type": "p",
-      "table": "translation_versions"
+      "table": "translation_versions",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translation_versions_translation_id_translations_id_fk",
       "type": "f",
-      "table": "translation_versions"
+      "table": "translation_versions",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
     },
     {
       "name": "translations_file_id_project_files_id_fk",
       "type": "f",
-      "table": "translations"
+      "table": "translations",
+      "definition": "FOREIGN KEY (file_id) REFERENCES project_files(id)"
     },
     {
       "name": "translations_last_target_import_run_id_source_import_runs_id_fk",
       "type": "f",
-      "table": "translations"
+      "table": "translations",
+      "definition": "FOREIGN KEY (last_target_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL"
     },
     {
       "name": "translations_pkey",
       "type": "p",
-      "table": "translations"
+      "table": "translations",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translations_project_id_projects_id_fk",
       "type": "f",
-      "table": "translations"
+      "table": "translations",
+      "definition": "FOREIGN KEY (project_id) REFERENCES projects(id)"
     },
     {
       "name": "translations_source_id_lot51_string_sources_id_fk",
       "type": "f",
-      "table": "translations"
+      "table": "translations",
+      "definition": "FOREIGN KEY (source_id) REFERENCES lot51_string_sources(id)"
     }
   ]
 }

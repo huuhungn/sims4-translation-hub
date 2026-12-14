@@ -445,15 +445,53 @@ its "FREEZE task inventory" subsection (W3-06, or a docs PR after `FREEZE` step 
 - 37 rows for 37 journal entries; every journal `when` has exactly one row, including the five backward entries:
   0014 `1778073507731` (row 15), 0016 `1778097253446` (row 17), 0024 `1778180838548` (row 25), 0025
   `1778266488672` (row 26), 0026 `1778269517710` (row 27). Rows are in journal order, so each backward entry was
-  applied in the same migrator run as its predecessor. **No migration was skipped on live**; H1 needs no repair
-  migration (W4-03 has nothing to do from H1). The H1 risk stays for a future entry with a `when` below the maximum
-  (W0-07 test).
+  applied in the same migrator run as its predecessor. So the migrator skipped no journal entry on live, and the H1
+  journal order itself needs no repair. That does not mean every migration's objects are on live: five indexes from
+  0006 and 0020 are absent (see "Objects from applied migrations that are absent on live"), so W4-03 does have work.
+  The H1 risk stays for a future entry with a `when` below the maximum (W0-07 test).
 - Hash check (sha256 of the file at `c85ffa1`, LF or CRLF line endings): 35 rows match (8 of them the CRLF form). Two
   do not match either form or any trailing-whitespace/BOM variant: 0028 `upload_upsert_knowledge_hardening` (row 33)
-  and 0031 `game_knowledge_source_observations` (row 36). Their SQL was edited after it was applied (each file has one
-  commit in the visible history: `ce82514`, `28c18be`). The migrator never rechecks hashes, so nothing fails today, but
-  the applied SQL of those two is not in git: `tests/fixtures/db/live-schema-objects.json` is the reference for what
-  they created, and W0-08b's fresh-replay diff is where a difference would show.
+  and 0031 `game_knowledge_source_observations` (row 36). The SQL applied on live differs from the file in git; the
+  origin is unknown (each file has one commit in the visible history, `ce82514` and `28c18be`, and the live FK names
+  follow drizzle-kit naming, which points to generated SQL or `db:push` rather than an edit after apply). The migrator
+  never rechecks hashes, so nothing fails today, but the applied SQL of those two is not in git:
+  `tests/fixtures/db/live-schema-objects.json` (names, constraint definitions, column types, not-null and defaults) is
+  the reference for what exists, and W0-08b's fresh-replay diff is where a difference would show.
+- The four FKs that 0028 and 0031 create by name are not on live under those names. Live has the same columns covered
+  by drizzle-kit-named FKs (names cut at 63 bytes), each `ON DELETE SET NULL` as the files intend:
+
+  | Migration name (absent on live) | Live name | Live definition |
+  |---|---|---|
+  | `fk_translations_last_target_import_run` (0028) | `translations_last_target_import_run_id_source_import_runs_id_fk` | `FOREIGN KEY (last_target_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL` |
+  | `fk_gkb_last_import_run` (0028) | `game_knowledge_base_last_import_run_id_source_import_runs_id_fk` | `FOREIGN KEY (last_import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL` |
+  | `fk_gkso_knowledge_id` (0031) | `game_knowledge_source_observations_knowledge_id_game_knowledge_` | `FOREIGN KEY (knowledge_id) REFERENCES game_knowledge_base(id) ON DELETE SET NULL` |
+  | `fk_gkso_import_run_id` (0031) | `game_knowledge_source_observations_import_run_id_source_import_` | `FOREIGN KEY (import_run_id) REFERENCES source_import_runs(id) ON DELETE SET NULL` |
+
+  Both files guard with `pg_constraint WHERE conname = 'fk_...'`, which does not match the live names. Replaying that
+  SQL on a live-shaped database (for example a SCRATCH restore of the pinned dump) adds a second FK on each column.
+  W0-08b and W4-03 treat these names as a known gap. The column defaults 0028 sets (`source_import_runs.mode` `'merge'`,
+  `last_import_state` `'unchanged'`, `knowledge_lifecycle` `'active'`) are on live as written.
+
+### Objects from applied migrations that are absent on live
+
+Every `CREATE INDEX` and `ADD CONSTRAINT` name in the journaled migrations (minus later `DROP INDEX`/`DROP CONSTRAINT`
+and renames) was diffed against the fixture: 145 index names, 5 absent; 17 named constraints, 4 absent (the FKs above).
+The TOC of the pinned dump has none of the 5 indexes either, and no code outside `db/migrations` drops them.
+
+| Index (absent on live) | Source migration | Impact |
+|---|---|---|
+| `idx_glossary_english_term_trgm` | 0006 `search_and_pagination_indexes` | glossary has 402 rows; trigram search there scans, cheap |
+| `idx_glossary_vietnamese_term_trgm` | 0006 | same |
+| `idx_semantic_translation_memory_english_text_trgm` | 0006 | 167,543 rows; `ILIKE`/similarity search scans; build likely tens of MB (the comparable `idx_translations_ai_suggestion_trgm` is 14 MB) |
+| `idx_semantic_translation_memory_vietnamese_text_trgm` | 0006 | same |
+| `idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw` | 0020 `dictionary_reference_subvector512_hnsw` | partial HNSW on `subvector(embedding, 1, 512)`; live has no ANN index on `dictionary_reference_embeddings` at all (only btree), so dictionary ANN queries scan the 4096-d table. Build cost not measured (row count under the predicate unknown) |
+
+The other indexes from 0006 (`idx_lot51_string_sources_*_trgm`, `idx_translations_vietnamese_text_trgm`) exist, so
+the four were removed or never built on live, not skipped with the whole migration. Decisions: W4-03 restores the four
+0006 trigram indexes (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`, cheap) and either rebuilds the HNSW index or records
+an owner decision first, given its build time on the 4096-d table; W4-04 declares the HNSW index in `db/schema` from
+the migration definition, not "the live definition", until live has it. The audit Context line "the only ANN index is
+a partial HNSW index" describes the migrations, not live.
 
 ### H2: `sims_pack_type` labels
 
@@ -473,7 +511,9 @@ All six exist with `indisvalid = true` and `indisready = true`: `idx_translation
 `idx_translations_english_text_trgm`, `idx_translations_ai_suggestion_trgm` (the three in no migration),
 `idx_translations_vietnamese_text_trgm`, `idx_lot51_string_sources_value_trgm`,
 `idx_lot51_string_sources_instance_id_trgm`. No invalid index exists anywhere in `public`. W4-02's `IF NOT EXISTS`
-migration is a no-op on live, and W4-03 has no invalid index to repair.
+migration is a no-op on live, and W4-03 has no invalid index to repair. Not every trigram index is present: the four
+from 0006 on `glossary` and `semantic_translation_memory` are absent (see "Objects from applied migrations that are
+absent on live"); live has exactly these six `*_trgm` indexes.
 
 ### L1: index usage
 
@@ -496,5 +536,9 @@ resolves to: remove `glossary_locked_missing` from the scripts.
 ### Catalog object list
 
 `tests/fixtures/db/live-schema-objects.json`: 30 base tables in `public` and `drizzle` with columns (name,
-`format_type`, not-null), 178 indexes with `pg_indexes.indexdef`, 5 enums with labels in sort order, 59 constraints
-(name, table, `contype`), 4 extensions with versions. W0-08b compares the fresh replay against it.
+`format_type`, not-null, default from `pg_get_expr`), 178 indexes with `pg_indexes.indexdef`, 5 enums with labels in
+sort order, 59 constraints (name, table, `contype`, `pg_get_constraintdef`), 4 extensions with versions. Names, types
+and index definitions come from the live session. Constraint definitions and column defaults were added later from a
+schema-only restore (`pg_restore -s`) of the pinned dump into a throwaway container, after checking that its
+constraint names, index names and column count equal the live ones; no live session was opened for them. W0-08b
+compares the fresh replay against it.

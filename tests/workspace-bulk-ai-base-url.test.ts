@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildFullTranslateChildEnv, buildFullTranslateScriptArgs } from '../lib/full-translate-args';
 import type { WorkspaceBulkAiJobData } from '../lib/queue';
 import { resolveFullTranslateBaseUrl } from '../lib/workspace-queue-utils';
 
@@ -43,8 +44,20 @@ test('the full-translate base URL comes from the worker env only, never from job
   }
 });
 
+test('a hostile baseUrl in job data never reaches the full-translate child run', () => {
+  const childEnv = buildFullTranslateChildEnv({ ...process.env, SIMS4_HUB_URL: 'http://hub.internal:3000/' });
+  const args = buildFullTranslateScriptArgs(hostileJob as unknown as WorkspaceBulkAiJobData, hostileJob.runId, false);
+  // The script reads the first --base-url; there must be exactly one.
+  assert.equal(args.filter((arg) => arg === '--base-url').length, 1);
+  assert.equal(args[args.indexOf('--base-url') + 1], resolveFullTranslateBaseUrl());
+  assert.equal(childEnv.SIMS4_HUB_URL, 'http://hub.internal:3000');
+  for (const value of [...args, ...Object.values(childEnv)]) {
+    assert.ok(!String(value).includes('attacker.example'), `hostile URL leaked: ${value}`);
+  }
+});
+
 test('without an argument the resolver reads process.env', () => {
-  // `npm test` forces SIMS4_HUB_URL to a dead URL; set it explicitly so the test also passes under plain `tsx --test`.
+  // `npm test` forces SIMS4_HUB_URL to a dead URL; set it explicitly so the assertion does not depend on the runner.
   const previous = process.env.SIMS4_HUB_URL;
   process.env.SIMS4_HUB_URL = 'http://127.0.0.1:1/';
   try {

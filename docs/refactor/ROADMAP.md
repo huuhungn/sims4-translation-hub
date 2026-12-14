@@ -893,6 +893,16 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Acceptance: CI `db` job green on head; the replay test fails when a known-gaps entry is removed locally (shown in
   the PR, not committed).
 - Rollback: `REVERT`.
+- Roadmap correction (W0-08b executor, 2026-12-14): step 1 expected only differences that W0-06 explains. The replay
+  found 24: the 17 W0-06 explains (W4-01 enum label, W4-02 three `ensure-workspace-performance.ts` trigram indexes,
+  W4-03 five absent 0006/0020 indexes and the four FK name pairs) and 7 it does not: the `source_id` FKs of
+  `dictionary_reference_embeddings` (0013) and `dictionary_reference_index_failures` (0015) are missing on live; the
+  btree indexes `idx_semantic_translation_memory_english_text`/`_vietnamese_text` are on live and in `db/schema` but
+  in no migration; `source_scope_key` of `translations` and `semantic_translation_memory` has `DEFAULT 'BASE_GAME'` on
+  live only; `translations.dlc_tag` has that default on fresh only (0001). They are listed with `removedBy` W4-03,
+  whose goal already covers objects this check records; W4-03 decides per entry which side moves. The test compares
+  extension names, not versions (versions follow the Postgres image, not the migrations). `drizzle-kit check` passes
+  today (journal-order warnings only), so the CI step is blocking and no W4-04 note was needed.
 
 ### W0-08r Fresh-path repair (only if the fresh replay aborts)
 - Type: refactor (migration tooling; no live change); Size: ~150; Deps: W0-06, W0-07 (not W0-08a/b, so no cycle);

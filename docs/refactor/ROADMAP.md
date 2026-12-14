@@ -481,6 +481,14 @@ both equal the committed baseline. Required for W9-01..W9-06 (all lettered sub-w
      that were already paused), re-enable the recorded tasks, post `live-step <id> end` and the "after" message. Step
      7b closes the `DB-ROLLBACK` window of the live step.
 
+8. **Stopped-stack variant.** If step 0 of the live step finds `sims4-web` and `sims4-worker` already exited (the
+   owner stops the stack outside work hours), record that state, then: step 3 is a no-op (no worker can take a job;
+   pausing needs the worker container), step 4 is a no-op, start only `sims4-db` (and `sims4-redis` only if the live
+   step itself needs Redis) with `docker start`, run steps 5-6 as written, and replace step 7 with returning every
+   container to the recorded state (`docker stop` what this step started; never start web or worker). `DEPLOY` and
+   `D-PROC` never use this variant: they need web and worker up for their read-backs, so they start the stack first
+   and follow steps 1-7 as written, then stop it again at the end if it was stopped before.
+
 ### `SPACE-CHECK` (before every full dump and every `DB-ROLLBACK`)
 
 `(Get-PSDrive D).Free` must be at least three times the size of the newest full dump plus 10 GB (a full dump is about

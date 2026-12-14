@@ -73,6 +73,10 @@ test('pending: every entry when the migrations table is absent or empty', () => 
 test('database name is parsed from DATABASE_URL', () => {
   assert.equal(databaseNameFromUrl('postgres://u:p@127.0.0.1:55432/sims4_hub_test'), 'sims4_hub_test');
   assert.equal(databaseNameFromUrl('postgresql://u:p@db:5432/sims4_translation_hub?sslmode=disable'), 'sims4_translation_hub');
+  // postgres.js accepts multi-host URLs; WHATWG URL rejects them (and its error would print the password).
+  assert.equal(databaseNameFromUrl('postgres://u:pw@h1:5432,h2:5432/sims4_translation_hub'), 'sims4_translation_hub');
+  assert.equal(databaseNameFromUrl('postgres://u:pw@h1:5432,h2:5432/sims4_hub_test#x'), 'sims4_hub_test');
+  assert.equal(databaseNameFromUrl('postgres://u:pw@h1:5432'), '');
 });
 
 test('nothing pending: up to date, whatever the target', () => {

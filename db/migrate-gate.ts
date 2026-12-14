@@ -34,8 +34,15 @@ export function pendingMigrations(entries: readonly JournalEntry[], lastCreatedA
   return entries.filter((entry) => entry.when > lastCreatedAt);
 }
 
+// Path after the host part, as postgres.js reads it: works for multi-host URLs (h1:5432,h2:5432), and never throws an
+// error that would carry the URL (and its password) into a log.
 export function databaseNameFromUrl(url: string): string {
-  return decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
+  const path = url.replace(/^[^:]+:\/\/[^/?#]*/, '').split(/[?#]/)[0].replace(/^\//, '');
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
 }
 
 export function findFreshFullDump(dumps: readonly DumpFile[], nowMs: number): DumpFile | undefined {

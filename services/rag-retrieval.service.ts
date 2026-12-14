@@ -398,7 +398,7 @@ function lexicalOverlap(left: string, right: string): number {
 }
 
 function extractProtectedSyntax(value: string): string[] {
-  return decodeSimsText(value).match(/<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]]+\]/g) ?? [];
+  return decodeSimsText(value).match(/<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]\s]+\]/g) ?? [];
 }
 
 function protectedSyntaxScore(source: string, candidate: string): number {

@@ -229,7 +229,7 @@ const VI_DOT_BELOW = String.fromCharCode(0x323);
 const VI_MARKED_LETTER = /[ăâêôơưđ]/;
 const VI_ALPHABET_ONLY = /^[a-zăâêôơưđ]+$/;
 const VI_VOWEL_RUN = /^[aăâeêioôơuưy]*/;
-const VI_FORMAT_TOKEN = /%\w+|\[[^\[\]]+\]/g;
+const VI_FORMAT_TOKEN = /%\w+|\[[^\[\]\s]+\]/g;
 // Longest first, so "ngh" wins over "ng" and "ch" over "c".
 const VI_ONSETS = ['ngh', 'ch', 'gh', 'gi', 'kh', 'ng', 'nh', 'ph', 'qu', 'th', 'tr', 'b', 'c', 'd', 'đ', 'g', 'h', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'x'];
 const VI_CODAS = new Set(['', 'c', 'ch', 'm', 'n', 'ng', 'nh', 'p', 't']);

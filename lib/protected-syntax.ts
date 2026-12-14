@@ -40,8 +40,9 @@ export interface ProtectedSyntaxRepairResult {
   comparison: ProtectedSyntaxComparison;
 }
 
+// [PH], [simFirstName]: a bracket is a token only without spaces; [Insert a joke here] is prose players read.
 const PROTECTED_SYNTAX_PATTERN =
-  /<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]]+\]|§(?:[0-9][0-9,.]*|[A-Za-z!?\-+*_#])?/g;
+  /<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]\s]+\]|§(?:[0-9][0-9,.]*|[A-Za-z!?\-+*_#])?/g;
 
 const LINE_BREAK_UNIT_PATTERN = /\\r\\n|\\n|\\r|\r\n|\n|\r/g;
 const LINE_BREAK_GROUP_PATTERN = /(?:(?:\\r\\n|\\n|\\r|\r\n|\n|\r))+/g;

@@ -1047,6 +1047,11 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Type: refactor (dead code); Size: ~-120; Deps: W0-02b, W0-03; Parallel: yes with W0-11a; OWNER-NOTIFY: no
 - Files: `services/translation-suggestions.service.ts` (`recordSuggestionEvaluationScore` and helpers only it uses).
 - Steps / Verify / Acceptance / Rollback: as W0-11a.
+- Roadmap correction (W0-11b): the Verify grep also matches `docs/refactor/SPEC.md` (the stage-0 row of "Wave
+  order" names the function). It now reads: `git grep -nw recordSuggestionEvaluationScore` returns only
+  `docs/refactor/audit/*`, `docs/refactor/SPEC.md` and this roadmap. Evidence: the grep after the delete lists
+  ROADMAP.md, SPEC.md, audit/deadcode-deps.md and audit/hotspots.md only. No text assert targeted the function, so
+  none was removed and `tests/text-assert-baseline.json` is unchanged.
 
 ### W0-12 SCRATCH stack and DB-rollback rehearsal
 - Type: ops; Size: ~320; Deps: W0-06; Parallel: yes with all Phase 0 waves except W1-02/W1-03 (`.env.example`);

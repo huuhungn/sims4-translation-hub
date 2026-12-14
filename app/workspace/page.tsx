@@ -5819,7 +5819,19 @@ function WorkspacePageContent() {
     workspaceKind === 'vanilla' && selectedPackKeys.length > 1
       ? selectedPackKeys.flatMap((key) => fileOptions.find((option) => option.sourceScopeKey === key)?.id ?? [])
       : [];
-  const downloadWorkspaceExport = async (format: 'package' | 'stbl', test = false) => {
+  // A mod ships as an override of its own string tables, which only the mod's .package names, so ask for that file.
+  const modOverrideExport = workspaceKind === 'mod';
+  const pickModPackageForExport = (test: boolean) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.package';
+    input.onchange = () => {
+      const modPackage = input.files?.[0];
+      if (modPackage) void downloadWorkspaceExport('package', test, modPackage);
+    };
+    input.click();
+  };
+  const downloadWorkspaceExport = async (format: 'package' | 'stbl', test = false, modPackage?: File) => {
     const bundle = format === 'package' && bundleFileIds.length > 1;
     if ((!exportFileId && !bundle) || exportingFormat) return;
 
@@ -5831,7 +5843,16 @@ function WorkspacePageContent() {
       const target = bundle
         ? `file_ids=${bundleFileIds.map(encodeURIComponent).join(',')}`
         : `file_id=${encodeURIComponent(exportFileId ?? '')}`;
-      const response = await fetch(`/api/workspace/export?${target}&format=${format}${test ? '&test=1' : ''}`);
+      let response: Response;
+      if (modPackage) {
+        const form = new FormData();
+        form.set('file_id', exportFileId ?? '');
+        form.set('mod', modPackage);
+        if (test) form.set('test', '1');
+        response = await fetch('/api/workspace/export', { method: 'POST', body: form });
+      } else {
+        response = await fetch(`/api/workspace/export?${target}&format=${format}${test ? '&test=1' : ''}`);
+      }
 
       if (!response.ok) {
         const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
@@ -5999,7 +6020,16 @@ function WorkspacePageContent() {
                         (!exportFileId && !(format === 'package' && bundleFileIds.length > 1)) ||
                         exportingFormat !== null
                       }
-                      onClick={() => void downloadWorkspaceExport(format)}
+                      onClick={() =>
+                        format === 'package' && modOverrideExport
+                          ? pickModPackageForExport(false)
+                          : void downloadWorkspaceExport(format)
+                      }
+                      title={
+                        format === 'package' && modOverrideExport
+                          ? 'Chọn file .package gốc của mod. Bản xuất đè đúng bảng chuỗi tiếng Anh của mod.'
+                          : undefined
+                      }
                       className={cn(
                         compactActionButtonBase,
                         variant,
@@ -6017,8 +6047,13 @@ function WorkspacePageContent() {
                   <button
                     type="button"
                     disabled={(!exportFileId && bundleFileIds.length <= 1) || exportingFormat !== null}
-                    onClick={() => void downloadWorkspaceExport('package', true)}
-                    title="Thêm [key] vào đầu mỗi chuỗi để kiểm tra trong game chuỗi nào đã dịch. Không phát hành bản này."
+                    onClick={() =>
+                      modOverrideExport ? pickModPackageForExport(true) : void downloadWorkspaceExport('package', true)
+                    }
+                    title={
+                      'Thêm [key] vào đầu mỗi chuỗi để kiểm tra trong game chuỗi nào đã dịch. Không phát hành bản này.' +
+                      (modOverrideExport ? ' Chọn file .package gốc của mod.' : '')
+                    }
                     className={cn(
                       compactActionButtonBase,
                       actionButtonVariants.outline,

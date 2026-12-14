@@ -61,6 +61,11 @@ npm run export:package -- --out D:\dev-cold\sims4-export-<YYYYMMDD>-s4cl --files
   keys the mod's table does not have (`extra`) and on approved keys the mod no longer has (`notInMod`,
   `unusedHubKeys`: re-import the mod's strings first). The TEST variant fails when no translated key has the marker.
 - The text itself comes from the hub's normal exporter (preflight, normalization, test markers).
+- The workspace page does the same for a mod project: its ".package" and test ".package" buttons ask for the mod's
+  own `.package` and send it to `POST /api/workspace/export` (multipart `file_id`, `mod`, `test=1`). The download is
+  same override as the CLI's, and the request fails instead of downloading when the readback check fails. That check
+  compares against the exporter's own text, not an independent query as the CLI does, so release builds still go
+  through the CLI and its report. The STBL button still exports the hub's own table.
 
 ## Typical round
 

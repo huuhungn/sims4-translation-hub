@@ -419,7 +419,11 @@ try {
     }
 
     # Only now is the dump verified, so only now does it get its .sha256 (rotation counts dumps that have one).
-    $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    # .NET instead of Get-FileHash: Windows PowerShell started from another shell can miss that cmdlet.
+    $hasher = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($file)
+    try { $sha = -join ($hasher.ComputeHash($stream) | ForEach-Object { $_.ToString('x2') }) }
+    finally { $stream.Dispose(); $hasher.Dispose() }
     Set-Content -LiteralPath "$file.sha256" -Value "$sha  $fileName" -Encoding ascii
     Write-Host "[backup-db] sha256 $sha"
 

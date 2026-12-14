@@ -264,6 +264,10 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
     W1-05, W1-06, W1-07, W3-03, W3-04, W3-08, W3-10, W5-03, W5-09, W6-10a, W7-02a, W7-02b, W7-03, W7-05, W7-06a,
     W7-06b, W8-03a, W8-03b, W8-04, W8-05, W8-10, W9-07a-c, W10-01, and any other wave whose `STD` run includes
     `test:db` (a change under `services/`, `workers/`, `db/` or `app/api`).
+- **Claim race.** After posting a claim (file or `env:` lock), re-read the tracking issue. If an overlapping claim
+  without a matching `release` was posted earlier than yours (by comment timestamp), yours loses: post
+  `release <wave>` for it at once and wait. Re-read the issue again right before every `scratch-stack.ps1 build`,
+  `up` or `restore` and every `test:db` run, not only when claiming.
 - **`Parallel` lines are advisory; claims decide.** A `Parallel` entry says the waves share no file as planned. If the
   claim posted before branching overlaps an open claim anyway, the claim wins and the wave waits.
 - **Gate deploy ownership.** A gate row is executed by exactly one agent: the first that claims `Dn` once all its Deps
@@ -1115,9 +1119,13 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 - Goal: remove the one command that deletes every Vietnamese row (ops F4, deadcode F1, SPEC default 6).
 - Files: `scripts/reset-vietnamese-targets.ts`, its `package.json` script, any docs or `Dockerfile` reference.
 - Steps: grep every reference (scripts, docs, scheduled tasks under `Documents\ops`); delete; git history keeps it.
-- Verify: `STD`; `git grep reset-vietnamese-targets` returns only this roadmap and audit docs.
+- Verify: `STD`; `git grep reset-vietnamese-targets` returns only this roadmap, SPEC and audit docs.
 - Acceptance: file gone from repo and image.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, 2026-12-14): the grep also matches `SPEC.md` (G8 acceptance line) and
+  `AUDIT-SUMMARY.md`, which describe the deletion; the Verify line now reads "this roadmap, SPEC and audit docs".
+  No `package.json` script, `Dockerfile` line or `Documents\ops` task referred to the file; the image drops it through
+  the `COPY /app/scripts` line. Actual size is -70 lines, not ~-200.
 
 ### W1-02 Safe defaults in tracked `docker-compose.yml`
 - Type: security-fix; Size: ~60; Deps: W0-00; Parallel: yes with W1-01, W1-04, W1-05; OWNER-NOTIFY: no
@@ -1292,6 +1300,11 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 - Acceptance: the file and every code reference are gone; the other accepted-status asserts in
   `scripts/test-glossary-status.ts` are unchanged.
 - Rollback: `REVERT`.
+- Roadmap correction (at execution): the Files line missed `tests/_lib/module-source.ts`. W0-02a (#108) added a
+  `scripts/qa/check-glossary-violations.ts` key to `MODULE_SOURCES`, and `git grep -nw check-glossary-violations` lists
+  it, so the wave drops that one key too. `tests/text-assert-baseline.json` stays as it is: the ratchet counts
+  `assert.match` calls in the source, and the loop in `scripts/test-glossary-status.ts` keeps its one call.
+  `tests/architecture/untouched-writers.json` does not exist yet (W0-09d not merged), so there is no entry to drop.
 
 Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-09`...) with the same shape, merged
 before D1.

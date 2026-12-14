@@ -8,7 +8,7 @@ owner overrides one. Finding ids (for example `arch A3`, `db H1`) refer to the d
 
 | Track | Meaning | Rule |
 |---|---|---|
-| R | Behavior-preserving refactor | Same inputs give the same outputs, SQL text, transaction boundaries, HTTP shapes and bytes. A PR either moves code or changes code, never both. |
+| R | Behavior-preserving refactor | Same inputs give the same outputs, SQL text, transaction boundaries, HTTP shapes and bytes. A commit either moves code or changes code, never both (hard constraint 1). |
 | H | Hardening: a deliberate behavior change for safety | One concern per PR, its own test that shows the old and new behavior, title starts with `Harden:`. Never mixed into an R PR. |
 | D | Change applied to the live database | Only through the backup procedure below. Every statement idempotent. |
 
@@ -42,10 +42,14 @@ owner overrides one. Finding ids (for example `arch A3`, `db H1`) refer to the d
 1. **Behavior-preserving.** Track R PRs keep observable behavior identical: HTTP status and JSON shape per route, SQL
    text (checked with `.toSQL()` snapshots where a builder moves), transaction boundaries, queue names and job payloads,
    log lines that ops tooling greps. Moves use `git mv` plus a one-line re-export at the old path; reviewers check
-   `git diff --color-moved=zebra` shows only moved blocks.
+   `git diff --color-moved=zebra` shows only moved blocks. The move/change rule applies per commit: a PR may move and
+   change code only as a move-only commit that passes the roadmap's `MOVE-CHECK`, followed by a separate change
+   commit; no single commit both moves and changes code.
 2. **The 167k approved strings stay untouched.** No PR runs a write against `translations`, `translation_versions`,
    `translation_suggestions` or `semantic_translation_memory` on the live DB. Code that writes those tables gets a
-   characterization test (G1) before it moves, and moves verbatim. The approved-row checksum (procedure step 3) is
+   characterization test (G1) before a wave moves or edits it, and moves verbatim. Writers that no wave touches are
+   listed with a reason in `tests/architecture/untouched-writers.json`; CI fails when a PR adds lines to a listed file
+   whose writer has no characterization yet. The approved-row checksum (procedure step 3) is
    identical before and after every deploy.
 3. **MCP tool contracts unchanged.** Tool names, input schemas, defaults and output shapes of all 45 tools stay the same.
    New tool arguments may only be optional. Gating changes default to today's behavior.
@@ -69,31 +73,41 @@ owner overrides one. Finding ids (for example `arch A3`, `db H1`) refer to the d
 Copied from [database report](audit/database.md#mandatory-backup-and-verify-procedure-before-any-schema-change);
 that section is authoritative.
 
-1. Stop the worker and any `ops:*` run; confirm no bulk job is running.
+1. Stop the worker and any `ops:*` run; confirm no bulk job is running. Pause every BullMQ queue first and keep it
+   paused until the step-6 read-back is done, so no queued job (an evaluation can auto-approve rows) runs in between.
 2. Full dump: `scripts\ops\backup-db.ps1 -VerifyRestore -Purpose PreMigration` (not `-Slim`); accept only with the
    `.sha256` file present.
-3. Baseline queries saved next to the dump: per-status count plus `md5(string_agg(id||':'||version||':'||md5(vietnamese_text)))`
-   over `translations`, `translation_versions` count and max id, `semantic_translation_memory` count,
-   `drizzle.__drizzle_migrations` rows.
+3. Baseline queries saved next to the dump, exactly as in the database report:
+   `select status, count(*), md5(string_agg(id::text||':'||version||':'||md5(vietnamese_text), ',' order by id)) from translations group by status;`
+   (the `order by id` keeps the checksum deterministic), `translation_versions` count and max id,
+   `semantic_translation_memory` count, `drizzle.__drizzle_migrations` rows.
 4. Restore into a scratch DB, run `npm run db:migrate` there, time it, rerun step 3; checksums must match.
 5. Apply to live once with writers stopped.
-6. Rerun step 3 on live and diff; one new `__drizzle_migrations` row per migration; `test:rag-quality`; open the workspace.
+6. Rerun step 3 on live and diff; one new `__drizzle_migrations` row per migration; `test:rag-quality` (run without
+   `--persist` on the step-4 scratch copy before and after its migration, metrics equal; not on live); open the
+   workspace read-only with web started and the worker, queues and scheduled tasks still frozen.
 7. Keep the dump until the next verified full dump; log its path in the PR.
 8. Rollback is `pg_restore` of the step-2 dump into a fresh DB and a `DATABASE_URL` swap. No hand-written down SQL.
 
 ## Acceptance criteria per goal
 
 ### G1 Safety net
-- `npm test` exists (`scripts/run-tests.mjs` over `tsx --test`), forces dead DB, Redis and Ollama URLs, discovers
-  `scripts/test-*.ts`, `tests/**/*.test.ts` (excluding `tests/db/`) and co-located `*.test.ts`; CI runs it instead of the
-  per-script loop; `components/workspace/source-diff.test.ts` runs. (tests F4, F10; ops F12)
+- `npm test` exists (`scripts/run-tests.mjs` over `tsx --test`), forces dead DB, Redis, Ollama and hub
+  (`SIMS4_HUB_URL`) URLs and unsets `ADMIN_PASSWORD`, discovers `scripts/test-*.ts` and every `**/*.test.ts` except
+  under `node_modules`, `.next`, `tests/db/**`, `tests/e2e/**` and `mcp/**` (so co-located tests, including under
+  `domain/`, are collected; a runner self-test proves it); CI runs it instead of the per-script loop;
+  `components/workspace/source-diff.test.ts` runs. (tests F4, F10; ops F12)
 - `tsconfig.scripts.json` (target ES2022, includes `scripts/**`, `tests/**`, `proxy.ts`, `run-worker.ts`) is a blocking CI
-  step with 0 errors; the 13 real errors are fixed in their own PR. `mcp/sims4-hub-mcp-server` gets `tsc --noEmit` in CI.
+  step with 0 errors; the 13 real errors are fixed in the PR that adds the config, with type-only edits; a fix that
+  would change runtime behavior is deferred as `@ts-expect-error refactor-baseline(<wave>)` and listed in
+  `docs/refactor/typecheck-baseline.md`. `mcp/sims4-hub-mcp-server` gets `tsc --noEmit` in CI.
   (arch A2, ops F3, deadcode F2, tests F8)
 - A behavioral `proxy()` test asserts 401 for one path per `app/api` top-level folder, 200 for `/api/auth/login`, a
   page redirect, and that `config.matcher` matches `/api/x`. (security M3)
 - `tests/db/harness.ts` refuses any DB not ending in `_test` or equal to a `.env`/`.env.local` URL, migrates an empty
-  pgvector DB, and wraps each test in a rolled-back transaction; `npm run test:db` runs `tests/db/**`. (tests F3)
+  pgvector DB, and isolates tests by `TRUNCATE` of every app table `RESTART IDENTITY CASCADE` plus `obliterate` of every
+  BullMQ queue on the test Redis before each test (not a rolled-back transaction: service code writes through other
+  pool connections and its own `db.transaction` calls); `npm run test:db` runs `tests/db/**`. (tests F3)
 - The approved-protection matrix (`tests/db/approved-protection.db.test.ts`) covers every `translations` writer in
   `translation.service.ts`, the five workspace approval functions and suggestion approval, with recorded expected JSON,
   and is green against unchanged code. (tests F2)
@@ -105,8 +119,8 @@ that section is authoritative.
 - `buildWorkspaceScopeWhere` never-empty test exists. (security H3)
 
 ### G2 Runtime and dependencies
-- `Dockerfile`, CI and `@types/node` on Node 24; `"engines": {"node": ">=24 <25"}`. Compose build plus a read-only web
-  and worker smoke test against existing volumes pass. (stack S1)
+- `Dockerfile`, CI and `@types/node` on Node 24; `"engines": {"node": ">=24 <25"}`. Compose build plus a web and worker
+  smoke test on the scratch stack (a restored full dump of the live volumes; never the live stack) pass. (stack S1)
 - `langchain`, `@langchain/community`, `@langchain/openai` removed; `getChatModel`, `getRerankModel` and their caches
   deleted with their test assertions moved to `invokeOllamaChatText`; `@langchain/ollama` removed. (stack S2, S3;
   deadcode F3, F4)
@@ -124,19 +138,28 @@ that section is authoritative.
 - A CI job with a `pgvector/pgvector:pg16` service runs `db:migrate` on an empty DB and `drizzle-kit check`, and after
   the rebaseline asserts that `drizzle-kit generate` into a temp folder emits nothing. (db M5, H3)
 - `db:push` removed from `package.json`. `db/migrate.ts` prints the pending list, exits 0 when nothing is pending, and
-  refuses pending migrations unless a verified dump newer than 24 h exists or `MIGRATE_WITHOUT_BACKUP=1`. (db H3, M6)
+  refuses pending migrations unless a verified full dump newer than 24 h exists. No environment variable bypasses it
+  (no `MIGRATE_WITHOUT_BACKUP`); only a DB whose name ends in `_scratch` or `_test`, or one with an empty migrations
+  table, migrates without a dump. (db H3, M6)
 - Track D, idempotent and no-op on live: the `free_pack` to `extra_content` enum repair (orphan file deleted in the same
   PR), the 3 trigram indexes from `ensure-workspace-performance.ts`, a repair migration only for objects the wave-0
   check proves missing, and the 0030-0036 snapshot rebaseline with `SELECT 1;` SQL. GIN and HNSW indexes declared in
   `db/schema`. (db H1, H2, H3, M7; ops F9)
 
 ### G4 Domain core
-- `domain/stbl/` holds writer, reader, refpack, dbpf, xml codec, preflight, mod-override and one instance-key
-  normalizer; nothing in `services/` imports `scripts/release/*`; export fixtures byte-identical. (arch A7)
+- `domain/stbl/` holds writer, reader, refpack, dbpf, xml codec, preflight, mod-override and both instance-key parsers
+  (`toHexInstanceId` and `parseStblKey`, kept separate: they read digit-only keys as decimal and hex respectively, with
+  a test pinning the difference); nothing in `services/` imports `scripts/release/*`; export fixtures byte-identical.
+  (arch A7)
+- `domain/` imports only `domain/`, `zod`, Node built-ins, and `import type` from `types/` and `contracts/`; the pure
+  text helpers (`lib/textUtils.ts`, `lib/protected-syntax.ts`, `lib/evaluation-mode.ts`) move there first. The worker
+  image copies every top-level folder `run-worker.ts` reaches (`domain`, `contracts`), checked by a test.
 - `domain/translation-status.ts` replaces every inline protected-status copy, one call site per commit, each covered by
   the G1 matrix. CI grep: `status: 'approved'` appears only in the approval modules. (arch A3)
 - `domain/evaluation/` holds the pure parts of `evaluation.service.ts` with no `db`, `env`, `ollama` or `queue` import;
-  `test-evaluation-guards` reaches them without env stubs. `freshScoreSql`/`staleScoreSql` sit beside
+  `test-evaluation-guards` reaches them without env stubs. Functions that read `env.AUTO_APPROVE_MIN_SCORE_PERCENT`
+  move only with the threshold as a parameter, passed by a same-name service wrapper; the same holds for the approval
+  policy thresholds. `freshScoreSql`/`staleScoreSql` sit beside
   `isCandidateScoreStale` with a parity test; the 3 SQL copies use them with identical SQL text. (arch A4, A9)
 - `domain/approval-policy/` exports `HARD_BLOCKERS`, `hasHardBlocker`, `scorePercent`, `normalizeCandidateScores` and
   the thresholds; the 5 ops scripts and `app/workspace/page.tsx:645` import them; a parity test runs old and new
@@ -204,7 +227,7 @@ Each wave is several small PRs; a wave starts when the previous wave's exit chec
 
 | Wave | Content | Exit check |
 |---|---|---|
-| 0 | G1 runner, typecheck configs, proxy test, never-empty-where test, `readModuleSource` and ratchet; G2 Node 24; G3 read-only facts, journal test, `db:push` removal, migrate gate; G8 reset script deletion, compose safe defaults, `baseUrl` removal | `npm test` green under 30 s; scripts typecheck 0 errors; facts recorded |
+| 0 | G1 runner, typecheck configs, proxy test, never-empty-where test, `readModuleSource` and ratchet; G2 Node 24; G3 read-only facts, journal test, `db:push` removal, migrate gate; G7 dead `translations` writers and dead `recordSuggestionEvaluationScore` (pulled forward from wave 3: the matrix must not pin dead writers); G8 reset script deletion, compose safe defaults, Redis password, `baseUrl` removal, bulk-delete unscoped throw with protected rows kept, `markBatchTranslationFailure` guard (pulled forward from wave 4: live approved-row wipe paths must not stay open) | `npm test` green under 30 s; scripts typecheck 0 errors; facts recorded |
 | 1 | G1 DB harness, approved-protection matrix, golden fixtures; G3 CI fresh-DB replay; G2 LangChain dead packages and `ChatOllama` | matrix and fixtures committed and green on unchanged code |
 | 2 | G4 domain extractions (stbl, translation-status, evaluation, approval-policy, freshness); G2 prompt layer and `@langchain/core` removal; G3 track D repairs and rebaseline | fixtures byte-identical; `drizzle-kit generate` empty; approved checksum unchanged |
 | 3 | G5 contracts and run-state module, cycle break, boundary lint in warn mode; G7 ops `_lib`, env loader, runtime paths, worker registry, compose anchor, dead code | 0 cycles; lint warnings only on allowlisted files |

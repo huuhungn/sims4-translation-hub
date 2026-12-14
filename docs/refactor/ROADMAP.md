@@ -1,0 +1,2392 @@
+# Refactor roadmap
+
+Revision 5, approved by orchestrator (owner-delegated) on 2026-12-14; living document. Inputs: [`SPEC.md`](SPEC.md) (the contract: tracks, hard constraints, backup procedure,
+defaults), [`AUDIT-SUMMARY.md`](AUDIT-SUMMARY.md), the eight reports in [`audit/`](audit/) and
+[ADR 0001](../adr/0001-stack-decision.md). This file merges the "Suggested refactor waves" sections of all eight reports
+into one execution order. Where a report and SPEC disagree, SPEC wins; finding ids (`arch A3`, `db H1`, `tests F2`...)
+point into the reports.
+
+The owner delegated every decision. Waves are executed by AI agents: **one wave = one PR**, built in its own git
+worktree, verified locally, reviewed by the `code-reviewer` agent, merged only when CI is green on the exact head commit.
+Gate rows `D1`..`D6` are deploys, not PRs (plus one status-sync docs PR each).
+
+**SPEC changes (revision 5, edited in `SPEC.md` in the same docs PR):**
+
+- Hard constraint 1 and track R apply per commit, not per PR: a PR may move and change code only as a move-only
+  commit that passes `MOVE-CHECK`, followed by a separate change commit. Waves that need this split say so (W5-04c,
+  W5-07, W9-07a-c).
+- G1 runner discovery: `scripts/test-*.ts` plus every `**/*.test.ts` except under `node_modules`, `.next`,
+  `tests/db/**`, `tests/e2e/**` and `mcp/**`, so co-located tests under `domain/` are collected (W0-01). G1 also
+  records that the runner forces `SIMS4_HUB_URL` dead and unsets `ADMIN_PASSWORD`.
+
+**SPEC changes (revision 4, edited in `SPEC.md` in the same docs PR):**
+
+- Hard constraint 2: a writer of the four protected tables gets a characterization test before a wave *moves or edits*
+  it; writers no wave touches are listed with a reason in `tests/architecture/untouched-writers.json` (W0-09d), and CI
+  fails when a PR adds lines to a listed file without a characterization.
+- Backup procedure step 3: the checksum query is written out exactly (`',' order by id`, `group by status`), as in
+  `audit/database.md`; the abbreviated form could differ between runs on the same data.
+- G3: the `MIGRATE_WITHOUT_BACKUP=1` bypass is dropped; `_scratch`/`_test` DB names and an empty migrations table are
+  the only exemptions (W1-05).
+- G1 harness: per-test `TRUNCATE ... RESTART IDENTITY CASCADE` plus BullMQ `obliterate` replaces "wraps each test in a
+  rolled-back transaction" (W0-08a step 4: service code writes through other pool connections and its own
+  `db.transaction` calls, so a wrapping transaction would not isolate anything).
+- G1 typecheck: the 13 real errors are fixed in the PR that adds the scripts config (W0-03); a fix that would change
+  runtime behaviour is deferred with `@ts-expect-error refactor-baseline(W0-03)` and listed in
+  `docs/refactor/typecheck-baseline.md`, instead of "fixed in their own PR".
+- G2 smoke: the Node 24 build and web/worker smoke run on SCRATCH (a restored full dump of the live volumes), not
+  against the live volumes themselves (W0-10; SPEC constraint 2 forbids runtime verify on live).
+- G4 STBL: `toHexInstanceId` (converter, digits read as decimal) and `parseStblKey` (writer, digits read as hex) move
+  into `domain/stbl/instance-key.ts` as two named exports with a test pinning their divergence; "one instance-key
+  normalizer" is dropped (W5-02). Unifying them would change bytes for digit-only keys and is a behaviour change, not
+  part of this program.
+- G4 evaluation and approval policy: functions that read `env.AUTO_APPROVE_MIN_SCORE_PERCENT` move into `domain/` only
+  with the threshold as a parameter, passed by a same-name service wrapper (W5-04c, W5-06). `lib/textUtils.ts`,
+  `lib/protected-syntax.ts` and `lib/evaluation-mode.ts` move into `domain/` first (W5-00). `domain/` may `import
+  type` from `types/` and `contracts/`.
+- Procedure step 6 (`test:rag-quality`): run as the `RAG-QUALITY` pair on the step-4 restored copy before and after
+  the migration (`D-PROC` step 4), not on live after the apply (a live run needs live LLM URLs and its `--persist`
+  form writes). The workspace check of step 6 happens with web started and worker, queues and tasks still frozen
+  (`D-PROC` step 7).
+- Wave order: the dead `translations` writers (G7, W0-11a/b) and the two live data-loss paths (G8 bulk-delete
+  unscoped branch W1-06, `markBatchTranslationFailure` guard W1-07) move into stage 0, ahead of the SPEC's stages 3
+  and 4: a dead writer must not be pinned by the matrix, and a live approved-row wipe must not stay open through D1-D4.
+- Constraint 7: route-level characterization for W9-07a-c merges in W3-10, an earlier PR, and the untouched-writers
+  check requires `characterizedBy` tests to exist on the PR's merge base, not only at its head.
+
+## Status
+
+The table is synced by the owner of each gate row (`D1`..`D6`) in one docs PR right after that deploy. Live state
+(claims, open PRs, merges since the last sync) is kept in the tracking issue (see "Program setup"); a `Deps` entry
+counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allowed values here: `todo`, `merged`,
+`skipped: <reason>`, `blocked: <reason>`, and for gate rows `deployed <sha>`.
+
+| Wave | Title | Type | Status | PR |
+|---|---|---|---|---|
+| W0-00 | Program setup: `refactor-base` tag, tracking issue, OWNER-NOTIFY thread | ops | todo | - |
+| W0-01 | One `npm test` runner, forced dead service URLs, CI on push to main | refactor | todo | - |
+| W0-02a | `readModuleSource` helper, ratchet, first half of call sites | refactor | todo | - |
+| W0-02b | `readModuleSource`: remaining call sites, no-raw-read check on | refactor | todo | - |
+| W0-03 | Typecheck scripts, tests, `proxy.ts`, `run-worker.ts`, MCP | refactor | todo | - |
+| W0-04 | Behavioural `proxy()` auth test and never-empty WHERE test | refactor | todo | - |
+| W0-05 | STBL, package and STBL XML golden fixtures | refactor | todo | - |
+| W0-06 | Read-only live facts, pinned baseline dump, live schema object list | ops | todo | - |
+| W0-07 | Migration journal test (no DB) | refactor | todo | - |
+| W0-08a | Test DB harness, guard and `test:db` | ops | todo | - |
+| W0-08b | Fresh-DB replay check and CI `db` job | ops | todo | - |
+| W0-08r | Fresh-path repair (only if the fresh replay aborts) | refactor | todo | - |
+| W0-09a | Protection matrix: `translation.service` writers | refactor | todo | - |
+| W0-09b | Protection matrix: workspace and suggestion approval, `migrate-imports` | refactor | todo | - |
+| W0-09c | Protection matrix: remaining workspace and suggestion writers | refactor | todo | - |
+| W0-09d | Untouched-writers list and CI check | refactor | todo | - |
+| W0-10 | Node 24 everywhere | ops | todo | - |
+| W0-11a | Delete the three dead `translations` writers | refactor | todo | - |
+| W0-11b | Delete dead `recordSuggestionEvaluationScore` | refactor | todo | - |
+| W0-12 | SCRATCH stack and DB-rollback rehearsal | ops | todo | - |
+| W0-13a | MCP `tools/list` contract snapshot | refactor | todo | - |
+| W0-13b | MCP route response-shape fixtures | refactor | todo | - |
+| W1-01 | Delete `reset-vietnamese-targets.ts` | security-fix | todo | - |
+| W1-02 | Safe defaults in tracked `docker-compose.yml` | security-fix | todo | - |
+| W1-03 | Redis password for every consumer | security-fix | todo | - |
+| W1-04 | Remove `baseUrl` from `workspace-bulk-ai` job data | security-fix | todo | - |
+| W1-05 | Migrate gate and `db:push` removal | behavior-change | todo | - |
+| W1-06 | Bulk delete: unscoped branch throws, `scope: "all"` keeps protected rows | security-fix | todo | - |
+| W1-07 | `markBatchTranslationFailure` skips protected rows | security-fix | todo | - |
+| W1-08 | Delete `scripts/qa/check-glossary-violations.ts` | security-fix | todo | - |
+| D1 | Deploy gate 1 (Phases 0-1) | ops | todo | - |
+| W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
+| W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
+| W2-03 | Drop `legacy-peer-deps` or register each conflict | ops | todo | - |
+| W3-01 | Golden fixtures for the 7 prompt templates | refactor | todo | - |
+| W3-02 | Evaluation flow LLM-replay test | refactor | todo | - |
+| W3-03 | Workspace scope and freshness SQL snapshots, list/count DB test | refactor | todo | - |
+| W3-04 | DB-backed STBL export characterization | refactor | todo | - |
+| W3-05 | Dictionary parser and pack-sync characterization (no DB) | refactor | todo | - |
+| W3-06 | Env loader and ops CLI flag characterization | refactor | todo | - |
+| W3-07 | Slot-pool order characterization | refactor | todo | - |
+| W3-08 | Dictionary-reference runs, reset and failures DB characterization | refactor | todo | - |
+| W3-09 | Network capture script and baselines for the page splits | refactor | todo | - |
+| W3-10 | Route-level writer and refusal characterization for W9-07 | refactor | todo | - |
+| D2 | Deploy gate 2 (Phases 2-3) | ops | todo | - |
+| W4-01 | `sims_pack_type` enum repair and orphan `0012` removal | db-schema | todo | - |
+| W4-02 | Trigram indexes as a migration | db-schema | todo | - |
+| W4-03 | Repair migration for objects proven missing (conditional) | db-schema | todo | - |
+| W4-04 | Snapshot rebaseline, schema-declared indexes, generate-empty check | db-schema | todo | - |
+| W4-05 | Live apply of W4-01..W4-04 | db-schema | todo | - |
+| W5-00 | `domain/text/` moves and worker image `domain` folder | pure-move | todo | - |
+| W5-01 | `domain/stbl/` file moves | pure-move | todo | - |
+| W5-02 | STBL codec consolidation and `services` off `scripts/release` | refactor | todo | - |
+| W5-03 | `domain/translation-status.ts` | refactor | todo | - |
+| W5-04a | `domain/evaluation/`: schemas, output parse, known-term data | pure-move | todo | - |
+| W5-04b | `domain/evaluation/`: deterministic checks, safety, candidate policy | pure-move | todo | - |
+| W5-04c | Env threshold as a parameter for the candidate policy | refactor | todo | - |
+| W5-05 | Score freshness TS and SQL in one place | refactor | todo | - |
+| W5-06 | `domain/approval-policy/` shared with ops scripts | refactor | todo | - |
+| W5-07 | `domain/prompts/` local template and parser | refactor | todo | - |
+| W5-08 | Uninstall `@langchain/core` | refactor | todo | - |
+| W5-09 | Dictionary ingest DB characterization (moved from W3-05) | refactor | todo | - |
+| D3 | Deploy gate 3 (Phases 4-5) | ops | todo | - |
+| W6-01 | `contracts/` for workspace DTOs | refactor | todo | - |
+| W6-02 | Full-translate run-state contract and `lib/runtime-paths.ts` | refactor | todo | - |
+| W6-03 | Break service cycles, `madge` in CI | refactor | todo | - |
+| W6-04 | Boundary lint in warn mode with allowlist | ops | todo | - |
+| W6-05a | `scripts/ops/_lib`: cli and hub-client, approval scripts | refactor | todo | - |
+| W6-05b | `scripts/ops/_lib`: run-state and reports, remaining scripts | refactor | todo | - |
+| W6-05c | Strict flag parsing in `scripts/ops/_lib/cli.ts` | behavior-change | todo | - |
+| W6-06 | One env loader and redacted DB banner | refactor | todo | - |
+| W6-07a | Worker registry table | refactor | todo | - |
+| W6-07b | Worker clean shutdown | behavior-change | todo | - |
+| W6-08 | Compose env anchor and env schema parity | ops | todo | - |
+| W6-09a | Delete dead UI files and `data/tokens.json` | refactor | todo | - |
+| W6-09b | Delete `xml-dlc-parser` and orphan ETL scripts | refactor | todo | - |
+| W6-09c | Delete remaining dead files, add `knip.json` | refactor | todo | - |
+| W6-10a | Delete dead exports: translation and suggestion services | refactor | todo | - |
+| W6-10b | Delete dead exports: dictionary, context, rag, lib, schema | refactor | todo | - |
+| W6-10c | Remove `export` from in-file-only names | refactor | todo | - |
+| W6-11a | Wiki run fingerprint: extract both builders verbatim | pure-move | todo | - |
+| W6-11b | Wiki run fingerprint: one function including `namespaceScope` | behavior-change | todo | - |
+| D4 | Deploy gate 4 (Phase 6) | ops | todo | - |
+| W7-01 | Workspace service: pure parts | pure-move | todo | - |
+| W7-02a | Workspace service: dictionary sync, export | pure-move | todo | - |
+| W7-02b | Workspace service: list/count queries, detail and focus | pure-move | todo | - |
+| W7-03 | Workspace service: mutations (verbatim) | pure-move | todo | - |
+| W7-04 | Evaluation service: remaining split and `run-row` | pure-move | todo | - |
+| W7-05 | Suggestions service split | pure-move | todo | - |
+| W7-06a | Dictionary-reference service split: runs and reset | pure-move | todo | - |
+| W7-06b | Dictionary-reference service split: failures and indexer | pure-move | todo | - |
+| W7-07 | Ollama service into `services/llm/` | pure-move | todo | - |
+| W7-08 | `createSlotPool` | refactor | todo | - |
+| W7-09 | `evaluateWorkspaceOptionsBatch` phases | refactor | todo | - |
+| W7-10a | Ops library parts into `services/ops/` | pure-move | todo | - |
+| W7-10b | Worker calls typed ops functions instead of spawning `npm` | behavior-change | todo | - |
+| W8-02 | Bulk delete archive table | db-schema | todo | - |
+| W8-03a | Bulk delete archives rows and versions in the same transaction | security-fix | todo | - |
+| W8-03b | Bulk delete confirmation token, UI sends it | security-fix | todo | - |
+| W8-04 | Move `migrate-imports` logic into `services/workspace/` | pure-move | todo | - |
+| W8-05 | `migrate-imports` protects `human_edited` | security-fix | todo | - |
+| W8-06a | Required session secret and server-side expiry | security-fix | todo | - |
+| W8-06b | Login throttling and constant-time compare | security-fix | todo | - |
+| W8-07 | `runId` validation and dead route removal | security-fix | todo | - |
+| W8-08 | Image optimizer and security headers | security-fix | todo | - |
+| W8-09 | MCP bulk-destructive gate, password from passed env | security-fix | todo | - |
+| W8-10 | Set-based guarded bulk approve and unapprove | behavior-change | todo | - |
+| D5 | Deploy gate 5 (Phases 7-8) | ops | todo | - |
+| W9-01 | Workspace page: pure modules | pure-move | todo | - |
+| W9-01b | Workspace page: hidden duplicate pane removal | refactor | todo | - |
+| W9-02 | Workspace page: typed API client | refactor | todo | - |
+| W9-03a | Workspace page: list pane | pure-move | todo | - |
+| W9-03b | Workspace page: editor pane | pure-move | todo | - |
+| W9-03c | Workspace page: suggestion list, memory matches, export menu | pure-move | todo | - |
+| W9-04a | Workspace page hooks (verbatim): draft editor, edit history, confirm dialog | pure-move | todo | - |
+| W9-04b | Workspace page hooks (verbatim): vanilla sync, bulk actions, suggestion actions | pure-move | todo | - |
+| W9-04c | Confirm dialog: switch to a handler map | refactor | todo | - |
+| W9-05 | Prompts page split | pure-move | todo | - |
+| W9-06 | AI tasks page split | pure-move | todo | - |
+| W9-07a | Thin API routes: `ai`, `workspace` | refactor | todo | - |
+| W9-07b | Thin API routes: `dictionary`, `ingest`, `packs` | refactor | todo | - |
+| W9-07c | Thin API routes: `knowledge`, `prompts`, remainder | refactor | todo | - |
+| W9-08 | Boundary lint to error, approved-literal and ratchet floors | ops | todo | - |
+| W9-09 | MCP password only from the passed env | security-fix | todo | - |
+| D6 | Deploy gate 6 (Phase 9) | ops | todo | - |
+| W10-01 | Final verification | ops | todo | - |
+
+W8-01 of revision 1 is retired: its unscoped-branch throw moved to W1-06. Revision 3 split W0-08, W9-03 and W9-04, and
+added W0-09c and W8-11. Revision 4 added W0-00 and W0-09d, split W0-02 into W0-02a/b and W7-02 into W7-02a/b, and
+moved W8-11 to Phase 1 as W1-07 (a live approved-row demotion path must not stay open through D1-D4). Revision 4
+review fixes added W3-10, W5-00 and W5-04c. Revision 5 added W1-08, the environment locks and the execution-time
+verification rule.
+
+## Program setup
+
+Row W0-00 (no PR; the first wave of the program, and a Dep of every wave whose other Deps are `none`). One agent
+runs it before any other wave branches (no claim is possible before the tracking issue exists; if the issue already
+exists, W0-00 is done and nobody reruns it). It is done when the tracking issue exists, the tag is pushed, and the issue's first comment is `merged W0-00 - <refactor-base sha>`:
+
+1. Tag `refactor-base` on the current `origin/main` commit and push the tag. W10-01 compares against it.
+2. Open the tracking issue "Refactor program tracking" in this repo, linking this file. It holds claims, in-flight
+   status and the list of open live steps. Comment formats: `claim <wave>: <file or glob>, ...`,
+   `release <wave>`, `merged <wave> #<pr> <sha>`, `skipped <wave>: <reason>`, `live-step <wave|Dn> start|end`.
+3. OWNER-NOTIFY channel: one Plannotator Inbox thread named "sims4-translation-hub refactor program" (in a T3 Code
+   session, the T3 chat instead). Template, one message before and one after each live step:
+
+   ```
+   [<wave or Dn>] <before|after> live step
+   What runs: <commands, no secrets>
+   Code: origin/main <sha>; image <tag>
+   Dump: <path> sha256 <first 16 hex>
+   Rollback: <exact command or recipe name>
+   Read-back: approved checksum <equal|DIFFERENT>; per-status count diff <none|table>; new __drizzle_migrations rows <n>
+   ```
+
+## Gating
+
+- **Start condition.** Every entry in the wave's `Deps` line is satisfied (tracking issue shows `merged`/`skipped`;
+  a gate row `Dn` shows `deployed`), and no open claim overlaps the wave's `Files` line.
+- **Gate rows encode SPEC "Wave order".** Each SPEC stage starts only when the previous stage's exit check is green:
+
+  | SPEC stage | Roadmap phases | Gate that closes it (its exit check) |
+  |---|---|---|
+  | 0 and the harness/matrix part of 1 | 0, 1 (W0-08a/b and W0-09a-d start only after W0-01, W0-03, W0-06, the stage-0 exit items) | D1 |
+  | 1 (rest) | 2, 3 | D2 |
+  | 2 | 4, 5 (plus W5-09) | D3 |
+  | 3 | 6 | D4 |
+  | 4 | 7, 8 | D5 |
+  | 5 | 9 | D6, then W10-01 |
+
+  Every wave in a phase lists the previous gate in `Deps`, so no wave starts early.
+- **Claims (hot-file lock).** Before branching, post `claim <wave>: <Files line>` in the tracking issue. If any open
+  claim overlaps (same file, or a glob that covers it), wait. Release after merge or abandonment. `app/workspace/page.tsx`,
+  `db/migrations/**`, `db/schema/**`, `services/workspace.service.ts`, `services/translation.service.ts`,
+  `services/translation-suggestions.service.ts` and `services/evaluation.service.ts` are never claimed by two waves.
+  `package-lock.json` is single-claim too: lockfile edits are never line-disjoint (lockfile waves: W0-10, W2-01, W2-02,
+  W2-03, W3-09, W5-08, W6-03; after merging one, the next rebases and regenerates with a clean `npm ci`).
+  Shared files (`package.json`, `.github/workflows/ci.yml`, `docker-compose.yml`, `Dockerfile`, `tsconfig.json`, `eslint.config.mjs`,
+  `tests/_lib/module-source.ts`, `tests/text-assert-baseline.json`, `tests/architecture/boundary-allowlist.json`,
+  `tests/architecture/untouched-writers.json`) may be claimed by two waves only for disjoint lines (state the lines or
+  the map keys / JSON entries). Every move wave edits `tests/_lib/module-source.ts` for the files it moves and lowers
+  `tests/text-assert-baseline.json` entries it converts, even when its `Files` line does not repeat them.
+- **Environment locks.** SCRATCH and TEST are one stack each on this PC (fixed project names, ports and DB names), so
+  they are single-claim resources: `env:SCRATCH` and `env:TEST`, posted as `claim <wave>: env:SCRATCH` (or
+  `env:TEST`) in the tracking issue and released with `release <wave>: env:SCRATCH`. Claim `env:SCRATCH` before
+  `scratch-stack.ps1 restore`, `up` or `build` (a build retags `:scratch` under any wave using the stack; build-only
+  waves such as W2-01, W2-03 and W5-08 claim it too) and release it after `scratch-stack.ps1 down` (or after the
+  build for build-only waves); claim `env:TEST` before
+  `npm run test:db` (or any `docker compose -p s4hub-test` call) and release it after the run. If the lock is held,
+  wait; never restore, migrate or truncate a stack another wave holds. `D-PROC` (its rehearsal run, and from `FREEZE`
+  step 1 to `FREEZE` step 7b of the after-merge session) and W10-01 (from step 1 to the last `down` of step 3) hold
+  `env:SCRATCH` for their whole live step, and take it before `FREEZE` step 1 so no frozen window waits on a lock.
+  CI's `db` job uses its own service containers and needs no claim. Waves that need the claim:
+  - `env:SCRATCH` (a `restore`/`up`, `MCP-CHECK`, `NET-CHECK` or `D-PROC`): W0-10, W0-12, W0-13b, W1-03, W1-06,
+    W1-07, W3-09, W4-01, W4-02, W4-03, W4-04, W4-05, W5-00, W5-01, W6-01, W6-02, W6-07a, W6-07b, every Phase 7 row
+    (W7-01..W7-10b; the phase header requires `MCP-CHECK`), every Phase 8 row (W8-02..W8-10; the phase header names
+    `MCP-CHECK`, and W8-02 runs `D-PROC`), W9-01, W9-01b, W9-02, W9-03a-c, W9-04a-c, W9-05, W9-06, W9-07a-c, W9-09, D5, D6, W10-01.
+  - `env:TEST` (`npm run test:db` or the TEST compose): W0-08a, W0-08b, W0-08r, W0-09a, W0-09b, W0-09c, W1-03,
+    W1-05, W1-06, W1-07, W3-03, W3-04, W3-08, W3-10, W5-03, W5-09, W6-10a, W7-02a, W7-02b, W7-03, W7-05, W7-06a,
+    W7-06b, W8-03a, W8-03b, W8-04, W8-05, W8-10, W9-07a-c, W10-01, and any other wave whose `STD` run includes
+    `test:db` (a change under `services/`, `workers/`, `db/` or `app/api`).
+- **`Parallel` lines are advisory; claims decide.** A `Parallel` entry says the waves share no file as planned. If the
+  claim posted before branching overlaps an open claim anyway, the claim wins and the wave waits.
+- **Gate deploy ownership.** A gate row is executed by exactly one agent: the first that claims `Dn` once all its Deps
+  are satisfied. It deploys with `DEPLOY`, then opens the status-sync docs PR (this table only) and marks `Dn`
+  `deployed <sha>`.
+
+## Execution-time verification
+
+This file was written against the code of 2026-12-14; earlier waves move and change that code. Before starting, each
+wave executor re-reads its wave section against the current code in its worktree (every named file, symbol, count,
+flag and command). If any step cannot be executed as written, the executor corrects that wave's section of
+`ROADMAP.md` in the same PR, with a short "Roadmap correction" note under the wave (what was wrong, what it says now,
+the evidence) and the same note in the PR body. It stops for orchestrator review (tracking-issue comment, then wait)
+only if the correction changes the wave's scope, data safety (live access, protected tables, backups, rollback) or a
+SPEC constraint; otherwise it proceeds. A correction edits only the wave's own section, never another wave's or the
+Status table.
+
+## How an executor runs a wave
+
+1. **Claim and worktree.** Claim (above), then `git worktree add ../wt/s4hub-<wave-id> -b refactor/<wave-id>-<slug>
+   origin/main`. One agent writes one worktree. Read SPEC hard constraints before the first edit, then apply
+   "Execution-time verification".
+2. **Characterize first.** If the wave moves or changes code that no merged test in its `Deps` covers, stop and add a
+   characterization wave before it (next free id in the same phase, row added in the next status sync, claim posted).
+3. **Verify locally** with the wave's commands. Runtime checks run only against TEST or SCRATCH (see Environments),
+   under the `env:TEST` or `env:SCRATCH` lock (Gating), never against the live stack.
+4. **Open the PR.** Title: one imperative English sentence; `security-fix` titles start with `Harden:` (SPEC track H).
+   PR body checklist:
+   - wave id, type, Deps (links to their PRs);
+   - changed-line count per the size rule, and moved-line count;
+   - verify output summary; `MOVE-CHECK`, `MCP-CHECK`, `NET-CHECK` results where the wave requires them;
+   - `Runtime verify target: none | TEST <host>:<port>/<db> | SCRATCH <host>:<port>/<db>` (never the live target);
+   - for `db-schema`: the SCRATCH rehearsal output; the live apply happens after merge (`D-PROC`).
+5. **Review.** `code-reviewer` agent on the PR diff; add `security-reviewer` for `security-fix` and `db-schema` waves.
+   Before opening a `db-schema` PR, or any PR above about 300 changed lines that touches approval or export code, run
+   `codex review --base main` once and triage its findings.
+6. **Pre-merge freshness.** If `origin/main` gained a commit since the PR's last CI run, and either the PR or those
+   commits touch `tests/`, `scripts/test-*`, `scripts/run-tests.mjs`, `eslint.config.mjs`, `.github/workflows/`,
+   `db/migrations/`, or a guard or allowlist file (`tests/text-assert-baseline.json`, the boundary allowlist, the
+   approved-literal allowlist, madge config, `tests/db/fresh-replay-known-gaps.json`,
+   `tests/architecture/untouched-writers.json`), run `gh pr update-branch <n>`
+   and wait for CI on the new head. Otherwise a `CLEAN` PR is not updated.
+7. **Merge** when CI is green on the exact head: `gh pr merge <n> --merge --match-head-commit <full sha>`. Watch the
+   `push` CI run on main for the merge commit. Post `merged` in the tracking issue, release the claim, delete the
+   branch and the worktree.
+8. **Main red rule.** If CI on main is red, nobody merges until a fix-forward or `REVERT` PR makes it green; the agent
+   whose merge turned it red owns that PR.
+9. **OWNER-NOTIFY waves** proceed without waiting, but post the template before and after every live step.
+
+## Shared rules
+
+- **Size budget (SPEC constraint 7, the only number): at most about 400 changed lines per PR.** Count additions plus
+  deletions from `git diff --numstat origin/main...HEAD`, excluding: files renamed by `git mv` and their one-line
+  re-export shims; blocks that `git diff --color-moved=zebra --color-moved-ws=allow-indentation-change` shows moved
+  verbatim into a file the PR creates (SPEC constraint 1 reviews moves with exactly this view); committed fixtures under
+  `tests/fixtures/**`; `package-lock.json` (generated, reviewed through a clean `npm ci`). Moved lines are capped at
+  about 1,500 per PR for review time. Deletions count. A wave over budget splits into `<id>a`, `<id>b`... (claim each).
+- **One concern per PR.** A `pure-move` or `refactor` PR never changes behaviour; a `behavior-change` or `security-fix`
+  PR never moves code. Each behaviour PR carries a test that shows the old and the new behaviour.
+- **Tests are never weakened** (SPEC constraint 8). A text assert may be re-pointed through `readModuleSource` or
+  replaced by a behavioural test in the same PR; the ratchet from W0-02a only goes down. One exception, stated here so
+  reviewers do not flag it: when a wave deletes dead code (W0-11a/b, W1-08, W6-09a-c, W6-10a-c), a text assert whose only
+  target is the deleted code goes with it; there is no behaviour left to test. The PR lists each removed assert.
+- **No live writes** (SPEC constraint 2). No step of any wave writes `translations`, `translation_versions`,
+  `translation_suggestions` or `semantic_translation_memory` on the live DB, and no runtime verify uses the live stack.
+  Only `D-PROC`, `DEPLOY`, `DB-ROLLBACK` and the read-only dumps and queries of W0-06 and W10-01 touch live, and
+  those run dumps, read-only queries, migrations or containers, never data writes.
+- **Frozen:** prompt bytes, `EVALUATION_VERSION`, prompt-hash inputs, MCP tool names/schemas/defaults/output shapes,
+  HTTP shapes, queue names, `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x, `bullmq` 5.x, `next` 16.x.
+- **Anchors are symbols.** Waves name functions, types and constants, not line numbers; earlier waves move lines.
+
+## Environments
+
+On this PC `docker compose` in the main checkout, `127.0.0.1:3000` (web), `127.0.0.1:5433` (Postgres) and
+`127.0.0.1:16379` (Redis) are the **live** stack. The tracked `docker-compose.yml` publishes Redis on
+`${REDIS_HOST_PORT:-6379}`, but the untracked `docker-compose.override.yml` replaces every published port with the
+loopback ports above, and the tailnet reaches web and Redis through `tailscale serve --tcp`. Any live Redis probe uses
+port 16379; a connection-refused answer on 6379 proves nothing. `docker-compose.yml` pins `container_name` and
+hard-codes the live `DATABASE_URL` for `init-db`, `web` and `worker`; the override and `.env` load automatically. Never
+run plain `docker compose` from a worktree or the main checkout outside `DEPLOY`.
+
+- **TEST** (from W0-08a): `docker-compose.test.yml`, project `s4hub-test`, Postgres `pgvector/pgvector:pg16` on
+  `127.0.0.1:55432` DB `sims4_hub_test`, Redis on `127.0.0.1:56379` (from W1-03 with the fixed, non-secret password
+  `s4hub-test`, so `TEST_REDIS_URL=redis://:s4hub-test@127.0.0.1:56379`). Empty schema built by the migrator. Used by
+  `npm run test:db` and CI (same DB name, port and password).
+- **SCRATCH** (from W0-12): `docker-compose.scratch.yml`, a standalone file (it does not extend `docker-compose.yml`,
+  so no `container_name` or live URL is inherited), project `s4hub-scratch`; Postgres on `127.0.0.1:55433` DB
+  `sims4_hub_scratch` restored from a verified **full** dump (below); its own Redis on
+  `127.0.0.1:56380`; web on `127.0.0.1:3100`; worker; image `sims4-translation-hub:scratch` built from the wave's
+  worktree (never the `:local` tag); env from the gitignored `.env.scratch` with every LLM URL (`OLLAMA_*`,
+  `OPENMODEL_BASE_URL`, `NINEROUTER_*`) forced to `http://127.0.0.1:1` and scratch-only admin credentials. Driven only
+  through `scripts/ops/scratch-stack.ps1 init|build|up|restore|down` (`down` removes volumes). Its guard refuses when
+  the project is not `s4hub-scratch`, a DB name does not end in `_scratch`, a published port is 3000, 5433, 6379 or
+  16379, the image tag is `:local`, or any URL equals one in the main checkout's `.env`/`.env.local` (main checkout
+  found through `git rev-parse --path-format=absolute --git-common-dir`, so the check works from a worktree). Scratch data may be written
+  freely; it is a copy and its checksum is never used as a gate.
+- **`scratch-stack.ps1 restore [-Dump <path>] [-NoMigrate]`.** Without `-Dump` it takes the newest dump in
+  `D:\dev-cold` of the **full series**: a `.sha256` is present, the purpose in `Sims4Hub_<Purpose>_<date>_vN.dump` does
+  not end in `Slim` (any case), and no `<dump>.slim-fixups.sql` exists. It refuses a slim dump even when passed with
+  `-Dump` (a slim dump needs the multi-pass restore of `docs/ops/db-backup-restore.md` and has no vector tables). After
+  the restore it runs `npm run db:migrate` from the calling worktree against SCRATCH, so the copy has every merged
+  migration (the W1-05 gate allows this because the DB name ends in `_scratch`); `-NoMigrate` skips that, for
+  rehearsals that need the pre-migration state.
+- **HTTP captures and ops runs against SCRATCH.** Every capture tool and every ops CLI run aimed at SCRATCH passes
+  `--base-url http://127.0.0.1:3100` explicitly (the ops CLIs fall back to `SIMS4_HUB_URL`, then to
+  `http://localhost:3000`, the live web: for example `scripts/ops/full-game-automation-run.ts` `--base-url` parsing),
+  sets `DATABASE_URL` to SCRATCH, and runs from a worktree (no `.env`/`.env.local` there to load live values).
+  `scripts/ops/capture-mcp-route-shapes.ts` (W0-13b) and `tests/e2e/capture-network.mjs` (W3-09) refuse any base
+  other than `http://127.0.0.1:3100`, read credentials only from `.env.scratch`, and each has a self-test showing it
+  refuses a base on port 3000.
+
+## Shared procedures
+
+### `STD` (standard verify)
+
+```
+npx tsc --noEmit
+npx tsc -p tsconfig.scripts.json --noEmit                 # from W0-03
+npx eslint .
+npm test                                                  # from W0-01
+npm --prefix mcp/sims4-hub-mcp-server exec tsc -- --noEmit  # from W0-03
+npm --prefix mcp/sims4-hub-mcp-server test                # from W0-13a
+npm run test:db      # from W0-08a; required when services/, workers/, db/ or app/api change (TEST)
+npx madge --circular --extensions ts,tsx services lib workers domain contracts   # from W6-03
+npm run build        # required when app/, components/, hooks/, lib/, services/ or next.config change
+```
+
+### `STEP3` (SPEC step-3 baseline queries, exact text)
+
+Wherever this file says "SPEC step-3 queries", "step 3" or "approved checksum", it means exactly these four queries
+(from `audit/database.md`, the authoritative copy; the `order by id` keeps a parallel `string_agg` deterministic):
+
+```sql
+select status, count(*), md5(string_agg(id::text||':'||version||':'||md5(vietnamese_text), ',' order by id))
+  from translations group by status;
+select count(*), max(id) from translation_versions;
+select count(*) from semantic_translation_memory;
+select id, created_at from drizzle.__drizzle_migrations order by id;
+```
+
+### `MOVE-CHECK`
+
+`git diff --color-moved=zebra --color-moved-ws=allow-indentation-change origin/main...HEAD` shows only moved blocks,
+import lines and re-export shims; `git diff --exit-code origin/main...HEAD -- tests/fixtures` is empty; `git grep -c`
+of `refactor-baseline` does not rise; madge reports 0 cycles (from W6-03); `wc -l` of every file the PR creates under
+`services/<context>/` is at most 1,000 (SPEC G6).
+
+In a PR that both moves and changes code (SPEC constraint 1 applies per commit), the first commit moves only and
+`MOVE-CHECK` runs on it (`origin/main...<move-commit sha>` in place of `origin/main...HEAD`; the PR body names the
+sha); the change commits follow and get the wave's other checks. Merges use `--merge`, so the split stays in history.
+
+### Pinned SCRATCH for baselines (`MCP-CHECK`, `NET-CHECK`)
+
+Both checks compare against baselines captured once, so both always run on the same data: SCRATCH restored with
+`scratch-stack.ps1 restore -Dump <RefactorBase dump from W0-06>` (default migrate to the calling worktree's head), then
+`seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). Never the default newest-dump restore: newer dumps
+carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
+without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
+with no code change, and states the cause; a wave PR never edits these fixtures.
+
+### `MCP-CHECK`
+
+`npm --prefix mcp/sims4-hub-mcp-server test` green with `tools-list.*.json` unchanged, and on the pinned SCRATCH built
+from the branch `npx tsx scripts/ops/capture-mcp-route-shapes.ts --base-url http://127.0.0.1:3100 --check` (from a worktree,
+`DATABASE_URL` set to SCRATCH) reports no shape
+difference. The MCP routes are the (method, path) pairs of the `client.get|post|put|patch|delete(...)` calls in
+`mcp/sims4-hub-mcp-server/src/index.ts` (today 27 get, 22 post, 2 patch, 2 delete: 53 calls, plus one
+`client.runtimeInfo()`, a local method that sends no request; `src/http-client.ts`
+contains no `/api/` path, only the transport and the `.env` password walk). Limit, accepted: SCRATCH forces every LLM
+URL dead, so for the LLM-backed routes (evaluate-single, rag-quality, context-preview and similar) the fixture pins the
+error shape, not the success shape; their success paths are covered by W3-02's LLM replay. Required for every wave that
+touches a route or service reached by those calls (all W7, W1-07, W8-03a/b, W8-07, W8-09, W9-07a-c, W9-09).
+
+### `NET-CHECK`
+
+On the pinned SCRATCH built from the branch with `seed-scratch-project.ts --page-fixture` (W3-09) applied:
+`node tests/e2e/capture-network.mjs --page <workspace|prompts|ai-tasks> --base-url http://127.0.0.1:3100 --check`
+(from a worktree); the
+normalized request list (URL, method, body) and the normalized Playwright aria snapshot taken at each scripted step
+both equal the committed baseline. Required for W9-01..W9-06 (all lettered sub-waves).
+
+### `FREEZE` (writer freeze around every live baseline and read-back)
+
+1. Post `live-step <id> start` in the tracking issue and the OWNER-NOTIFY "before" message. If another live step is
+   open in the tracking issue, wait.
+2. Disable, for the window, every scheduled task in the FREEZE task inventory (recorded by W0-06 in the "Wave-0
+   facts" section: each task name, its action, and the `Documents\ops` supervisor script it starts, found with
+   `Get-ScheduledTask | Where-Object { $_.Actions.Execute + $_.Actions.Arguments -match 'sims4|translation-hub|s4hub' }`
+   plus a read of every script under `Documents\ops\home-pc\sims4\` and `Documents\ops` that names the hub URL or the
+   repo path; W3-06 later adds its outside-caller list to the same section). Rerun the same filter now and stop if it
+   lists a task the inventory lacks (add it in the next docs PR). Record what was disabled. Confirm no `ops:*` or
+   `tsx scripts/` process runs (`Get-CimInstance Win32_Process` filtered on the repo path in the command line).
+3. **Pause and drain the queues.** From the worker container (`docker exec sims4-worker npx tsx -e ...` over the
+   queue names in `lib/queue.ts`; with the password from W1-03 on), for every queue: record `isPaused()` (a queue
+   already paused stays paused at the end), call BullMQ `Queue.pause()` (global: no worker picks a new job; jobs that
+   are added or become due wait), then poll `getJobCounts()` until `active` is 0. Queued `waiting`, `delayed` and
+   `prioritized` jobs stay queued and are not processed until step 7b. **Max wait 30 min**: if `active` is still above 0
+   (a long bulk-AI or evaluation run), abort: `resume()` the queues this step paused, re-enable the tasks from step 2,
+   post `live-step <id> end` with "aborted: active jobs" in the tracking issue and the OWNER-NOTIFY thread, and retry
+   in a later window; never stop the worker with `active` above 0. The queues stay paused through every read-back of
+   the live step (`DEPLOY` step 6, `D-PROC` steps 6-7a), so a queued evaluation job cannot auto-approve rows
+   (`workers/evaluation.worker.ts` approval results) and move the checksum.
+4. `docker stop sims4-worker sims4-web` (fixed container names; no compose call, so no dependency starts and no
+   `LIVE-COMPOSE` setup is needed). With web down, no UI or MCP write can land.
+5. `SELECT count(*) FROM pg_stat_activity WHERE datname = 'sims4_translation_hub' AND pid <> pg_backend_pid()` is 0.
+6. ... the live step ... While web and worker are still stopped, rerun the step-5 query immediately before any
+   read-back query; it must still be 0 (otherwise a writer slipped in: stop and investigate before trusting the
+   read-back). `DEPLOY` step 6 and `D-PROC` step 7a read back after web (and for `DEPLOY` the worker) are up again,
+   so they rely on steps 2-4 and the paused queues instead.
+7. Unfreeze, in two parts. Never start `init-db`.
+   - **7a** `docker start sims4-web` (skip when `DEPLOY` step 5 already recreated web and worker; then check both are
+     running). Worker stays stopped (unless `DEPLOY` started it), queues stay paused, tasks stay disabled. Read-only
+     checks that need the UI (`D-PROC` step 7a) run here, still inside the `DB-ROLLBACK` window.
+   - **7b** `docker start sims4-worker` (skip when already running), `resume()` every queue step 3 paused (not the ones
+     that were already paused), re-enable the recorded tasks, post `live-step <id> end` and the "after" message. Step
+     7b closes the `DB-ROLLBACK` window of the live step.
+
+### `SPACE-CHECK` (before every full dump and every `DB-ROLLBACK`)
+
+`(Get-PSDrive D).Free` must be at least three times the size of the newest full dump plus 10 GB (a full dump is about
+7 GB; `-VerifyRestore` restores a second copy inside the live Postgres volume, and `DB-ROLLBACK` keeps a `_failed_`
+database beside the restored one, all inside the Docker disk image on D:). Otherwise stop, post an OWNER-NOTIFY
+message, and do not delete other dumps or databases to make room.
+
+### `D-PROC` (SPEC backup and read-back procedure, `db-schema` waves)
+
+- **Lock:** claim `env:SCRATCH` (Gating) before the rehearsal and release it after its `down`; for the after-merge
+  session, claim it before step 1 (`FREEZE` steps 1-5) and hold it until `FREEZE` step 7b, so the step-4 copy cannot
+  be restored or migrated by another wave mid-session.
+- **Before merge:** rehearsal on SCRATCH: `scratch-stack.ps1 restore -NoMigrate` (newest full-series dump), SPEC
+  step-3 queries, `npm run db:migrate` at the PR head against SCRATCH (it applies every migration the dump lacks, the
+  PR's included), SPEC step-3 queries again (approved checksum equal), migrate time and the list of applied
+  migrations. The W1-05 gate allows this without a fresh dump because the DB name ends in `_scratch`. Paste the output
+  in the PR.
+- **After merge only** (never before; an applied migration must never change), in one session, from a clean detached
+  checkout of the merge sha (`DEPLOY` step 1):
+  1. `FREEZE` steps 1-5 (SPEC step 1).
+  2. `SPACE-CHECK`; SPEC step 2: `scripts\ops\backup-db.ps1 -VerifyRestore -Purpose PreMigration` (full, never
+     `-Slim`); accept only with `.sha256`.
+  3. SPEC step 3 baseline queries saved next to the dump.
+  4. SPEC step 4: `scratch-stack.ps1 restore -Dump <this dump> -NoMigrate`, step 3, `RAG-QUALITY` (below), `npm run
+     db:migrate` at the merge sha, step 3 again, `RAG-QUALITY` again; checksums equal and both `RAG-QUALITY` runs pass
+     and match. If the code differs from what was rehearsed, rehearse again.
+     `RAG-QUALITY`: from a worktree (the deploy worktree here; no `.env` there, so `loadLocalEnvFile` adds nothing), under
+     the `env:SCRATCH` lock, with
+     `DATABASE_URL` set to SCRATCH and the dead LLM URLs of `.env.scratch` in the environment, run
+     `npm run test:rag-quality` (no `--persist`, so it writes nothing). Pass: exit 0 (the deterministic score
+     calibration passes). Match: the printed `metrics` object, minus every key ending in `Ms` (latencies) and
+     `cacheHitRate`, is equal before and after the migrate on the same copy. Retrieval quality
+     with dead embedding and rerank URLs is not a gate; equality on one copy proves the migration changed nothing it
+     reads.
+  5. SPEC step 5: `npm ci` then `npm run db:migrate` in the deploy checkout, with the live `DATABASE_URL` loaded from
+     the main checkout's `.env` (never printed); the W1-05 gate finds the fresh dump.
+  6. SPEC step 6: rerun the `FREEZE` step-5 query, then step 3 on live and diff; one new `__drizzle_migrations` row
+     per migration; SPEC's `test:rag-quality` item is the step-4 `RAG-QUALITY` pair (same dump, same merge sha), cited
+     here. Web and worker are stopped here, so the workspace check of SPEC step 6 moves to step 7a.
+  7. `FREEZE` step 7a (web only; worker stopped, queues paused, tasks disabled): open `/` and `/workspace` read-only,
+     then rerun step 3 on live; it must equal the step-6 result. Then `FREEZE` step 7b. SPEC step 7: keep the dump until
+     the next verified full dump; log its path in the tracking issue.
+  8. Failure after step 5 and before `FREEZE` step 7b: `DB-ROLLBACK` (SPEC step 8; `docker stop sims4-web` first if
+     7a started it), then `REVERT`. A problem found after step 7b is handled by the fix-forward rule in `DB-ROLLBACK`,
+     never by restoring this dump.
+
+### `DEPLOY` (gate rows and any live code change)
+
+1. `git fetch origin`; `git worktree add --detach ../wt/s4hub-deploy origin/main` (or `git -C ../wt/s4hub-deploy
+   checkout --detach origin/main`); record the sha; `git -C ../wt/s4hub-deploy status --porcelain` must be empty.
+   Record `docker inspect sims4-init-db --format '{{.State.StartedAt}}'` (or "absent"). Before any freeze, build the
+   candidate image so the build is outside the downtime window: `docker build -t
+   sims4-translation-hub:candidate-<sha> --label org.opencontainers.image.revision=<sha> ../wt/s4hub-deploy`.
+2. `FREEZE` steps 1-5; `SPACE-CHECK`; SPEC step 2 full dump with `-Purpose PreDeploy`; SPEC step 3 baseline.
+3. `docker tag sims4-translation-hub:local sims4-translation-hub:pre-<Dn>-<previous sha>` (previous sha from the
+   image's `org.opencontainers.image.revision` label; for D1 the image id recorded in W0-06).
+4. `docker tag sims4-translation-hub:candidate-<sha> sims4-translation-hub:local` (no build inside the window).
+   Live compose invocation (`LIVE-COMPOSE`): `docker compose -p <live project from W0-06> --project-directory
+   C:/Users/User/dev/lab/sims4-translation-hub -f ../wt/s4hub-deploy/docker-compose.yml -f
+   C:/Users/User/dev/lab/sims4-translation-hub/docker-compose.override.yml --env-file
+   C:/Users/User/dev/lab/sims4-translation-hub/.env`. Before this step, any key the new compose requires with
+   `${VAR:?}` and the gate row lists (D1: `REDIS_PASSWORD`) is already in `.env` (gate-specific step, written during
+   the freeze, never printed); otherwise `config` aborts. Run `LIVE-COMPOSE config` before and after the checkout
+   change and diff: only keys changed by merged waves may differ.
+5. Apply gate-specific steps (secrets in `.env`; a Redis restart is `LIVE-COMPOSE up -d --no-deps --no-build
+   --force-recreate redis`) listed on the gate row, then `LIVE-COMPOSE up -d --no-deps --no-build web worker`.
+   `--no-deps` is mandatory on every live `up`/`start`/`restart`: until W1-02 ships, tracked `web` and `worker` list
+   `init-db` under `depends_on` with `condition: service_completed_successfully`, and `init-db` runs `npm run db:setup`
+   (`db:init`, `db:migrate`, `db:seed-prompts`) against live. No live command names `init-db` or uses
+   `--profile setup`; live migrations run only from the host in `D-PROC` step 5.
+6. SPEC step 3 again: approved checksum and per-status counts identical; `/` and
+   `/workspace` load; `getJobCounts()` readable from web and worker; `docker inspect --format
+   '{{.State.Health.Status}}' sims4-redis sims4-db` prints `healthy` twice (`--no-deps` would otherwise hide a broken
+   healthcheck that the next plain `compose up` trips on); `sims4-init-db` `StartedAt` equals the value recorded in step 1 (or it is still
+   absent), so no init-db run happened. The queues are still paused (`FREEZE` step 3), so the worker is up but takes no
+   job during these checks; `getJobCounts()` shows the same `waiting`/`delayed` counts as at the pause. Then `FREEZE`
+   step 7b (7a is a no-op here).
+7. App rollback: `docker tag sims4-translation-hub:pre-<Dn>-<previous sha> sims4-translation-hub:local`, check out the
+   previous sha in `../wt/s4hub-deploy`, `LIVE-COMPOSE up -d --no-deps --no-build web worker`. Data rollback: only
+   inside this deploy's `FREEZE` window (before step 6 ends with `FREEZE` step 7b), with `DB-ROLLBACK`; after that,
+   the fix-forward rule in `DB-ROLLBACK` applies.
+
+### `DB-ROLLBACK` (SPEC step 8 without editing tracked compose)
+
+**Time limit.** `DB-ROLLBACK` runs only inside the `FREEZE` window of the live step that failed, before that window's
+`FREEZE` step 7b. Once the worker, the queues and the scheduled tasks are back, every approval, edit, suggestion and
+`translation_versions` row written since the dump would be wiped by a restore, and the approved checksum would not show
+it (it is compared with the dump's own baseline).
+
+**After unfreezing: fix-forward.** The migrations of W4-01..W4-04 and W8-02 are additive or no-ops on live, so their
+rollback after `FREEZE` step 7b is `REVERT` of the app code only (shipped by an ad-hoc `DEPLOY`); the extra table, index
+or enum label stays. Any restore after unfreezing needs, first, `SPACE-CHECK` and a new full `-VerifyRestore` dump,
+then a diff of `translation_versions` (and `translations.updated_at`) since the old dump, then an owner decision: post
+it as an OWNER-NOTIFY question with that diff and wait. This is the one live step an agent never runs on its own.
+
+Steps (inside the window):
+
+1. `FREEZE` steps 1-5 are still in force (do not re-open them); `SPACE-CHECK`.
+2. In the live DB container, connected to `postgres`: terminate other sessions on `sims4_translation_hub`;
+   `ALTER DATABASE sims4_translation_hub RENAME TO sims4_translation_hub_failed_<yyyymmddhhmm>`;
+   `CREATE DATABASE sims4_translation_hub`.
+3. `cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub --no-owner --exit-on-error < <dump>"`
+   (cmd redirection, as `backup-db.ps1` does; PowerShell 5.1 pipes corrupt binary streams).
+4. SPEC step-3 queries equal the dump's saved baseline. App rollback to the image tag that matches the dump. `FREEZE`
+   step 7. The `_failed_` database is dropped only after the next verified full dump. The DB name and URL stay the
+   same, so no tracked file changes.
+
+### `REVERT`
+
+`git revert -m 1 <merge sha>` as a new PR through the same gate; if the wave was already deployed, the next gate (or an
+ad-hoc `DEPLOY`) ships the revert.
+
+---
+
+## Phase 0: safety net
+
+No production behaviour changes. Exit: `npm test` green under 30 s in CI (also on push to main), scripts and MCP
+typecheck at 0 errors, TEST harness and protection matrix green on unchanged code, STBL goldens and MCP contract
+committed, SCRATCH working, live facts and baseline dump recorded.
+
+### W0-01 One `npm test` runner, forced dead service URLs, CI on push to main
+- Type: refactor (test infra); Size: ~180; Deps: W0-00; Parallel: yes with W0-03, W0-06; OWNER-NOTIFY: no
+- Goal: one command runs every DB-free test in seconds and can never reach the live Postgres, Redis or any LLM
+  (tests F3 step 3, F4, F10; ops F12); main is checked after every merge.
+- Files: `scripts/run-tests.mjs` (new), `tests/runner-isolation.test.ts` (new), `package.json` (`test`),
+  `.github/workflows/ci.yml`.
+- Steps:
+  1. The runner refuses to start when `.env.local` exists in its cwd: `scripts/etl/sync-sims-fandom-api.ts` runs
+     `dotenv.config({ path: '.env.local', override: true })` at import time and is imported by
+     `scripts/test-wiki-audit.ts` and `scripts/test-wiki-delta-sync.ts`, so such a file would replace the forced URLs.
+     (A plain `.env` is harmless: `dotenv.config()` without `override` never replaces a set variable.)
+  2. Runner per tests "Proposal 1": collect `scripts/test-*.ts` and every `**/*.test.ts` except under
+     `node_modules/`, `.next/`, `tests/db/**`, `tests/e2e/**` and `mcp/**` (the MCP package runs its own tests, W0-13a);
+     glob in JS, so co-located tests anywhere (`components/`, `lib/`, `hooks/`, and `domain/` from W5-00) are collected
+     without a runner edit.
+  3. Force, not default: `DATABASE_URL=postgres://ci:ci@127.0.0.1:1/ci`, `REDIS_URL=redis://127.0.0.1:1`,
+     `OLLAMA_BASE_URL`, `OLLAMA_DOCKER_BASE_URL`, `OPENMODEL_BASE_URL`, `NINEROUTER_BASE_URL`,
+     `NINEROUTER_DOCKER_BASE_URL` = `http://127.0.0.1:1`, `OLLAMA_FALLBACK_BASE_URLS` and
+     `OLLAMA_DOCKER_FALLBACK_BASE_URLS` = `http://127.0.0.1:1`, `SIMS4_HUB_URL=http://127.0.0.1:1` (the ops CLIs and
+     `workers/workspace-bulk-ai.worker.ts` fall back to it for the hub URL), `SKIP_ENV_VALIDATION=1`; unset
+     `TEST_DATABASE_URL`, `TEST_REDIS_URL` and `ADMIN_PASSWORD` in the child env. Spawn `process.execPath
+     node_modules/tsx/dist/cli.mjs --test --test-concurrency=<cpus> <files>`.
+  4. `tests/runner-isolation.test.ts` asserts the forced URLs are present (including `SIMS4_HUB_URL` equal to
+     `http://127.0.0.1:1`) and `ADMIN_PASSWORD` is unset, both still true after it imports
+     `scripts/etl/sync-sims-fandom-api.ts`, and that a query through `db` fails with a connection error to port 1.
+     Runner self-tests: the refusal with a temporary `.env.local` in a temp cwd; and discovery over a temp tree holding
+     `domain/sample.test.ts` plus one file under each excluded folder collects the `domain/` file and none of the
+     excluded ones.
+  5. CI: add `push: branches: [main]` to `on:`; on `push` the tier-2 job runs unconditionally (the changed-paths job
+     only gates `pull_request`). Replace the `test:*` loop step with `npm test`; extend the changed-path reader check
+     to `scripts/ tests/`. Keep every `test:*` script for targeted runs.
+- Verify: `npm test` (prints the file list and count); `npx tsc --noEmit`; `npx eslint .`; CI on head.
+- Acceptance: the 48 files the old loop ran plus `components/workspace/source-diff.test.ts` and the isolation test
+  pass; `test:rag-quality` and `tests/review-signal-sql-parity.ts` are not picked up; CI test step under 30 s; the
+  first merge after this wave shows a `push` run on main.
+- Rollback: `REVERT`.
+
+### W0-02a `readModuleSource` helper, ratchet, first half of call sites
+- Type: refactor (tests only); Size: ~220; Deps: W0-01, W0-03 (W0-03 fixes type errors in
+  `scripts/test-evaluation-guards.ts`, which this wave also edits); Parallel: yes with W0-04, W0-05, W0-07 (freshness
+  rule applies); OWNER-NOTIFY: no
+- Goal: source-regex tests follow moved code through one path map, and their count can only fall (hotspots H2,
+  tests F1, arch A1). Split now, not at PR time: about 100 call sites in about 40 files plus the helper and the ratchet
+  exceed the 400-line budget in one PR.
+- Files: `tests/_lib/module-source.ts` (new: `readModuleSource(key)` plus the key-to-path map),
+  `tests/text-assert-ratchet.test.ts` and `tests/text-assert-baseline.json` (new), the production-file `readFileSync`
+  call sites in `tests/**` and in `scripts/test-[a-l]*.ts`.
+- Steps:
+  1. Record per-file counts of `assert.match`/`assert.doesNotMatch` and of all `assert*(` calls on `origin/main`.
+  2. Map: a key maps to one path or to an ordered list of paths whose contents `readModuleSource` concatenates
+     (joined by `\n`), so when a later wave splits one file into several (W7-01, W7-02a/b, W9-*), the key lists the
+     new files and no regex is edited (SPEC constraint 8).
+  3. Replace each production-file `readFileSync(...)` in this wave's files with `readModuleSource('<key>')`; fixtures
+     and docs keep `readFileSync`. No regex is edited.
+  4. Ratchet test: fails if a file's text-assert count rises above `tests/text-assert-baseline.json` (a file not in
+     the baseline starts at 0). Lowering the baseline is allowed in any later PR.
+  5. Definition, written into the ratchet test: a "production-file read" is a `readFileSync` of a source file
+     (`.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`) outside `tests/` and `tests/fixtures/`. Reads of data files (JSON such as
+     `db/migrations/meta/_journal.json`, `.sql`, fixtures) and directory listings (`readdirSync` of `app/api/**`) do not
+     count and need no map key, so W0-04 and W0-07 can run in parallel with this wave.
+- Verify: `STD`; per-file assert counts identical to step 1 (table diff in the PR); a unit test of a multi-path key.
+- Acceptance: all tests pass with identical assert counts.
+- Rollback: `REVERT`.
+
+### W0-02b `readModuleSource`: remaining call sites, no-raw-read check on
+- Type: refactor (tests only); Size: ~220; Deps: W0-02a; Parallel: as W0-02a; OWNER-NOTIFY: no
+- Files: the production-file `readFileSync` call sites in `scripts/test-[m-z]*.ts`, `tests/_lib/module-source.ts`
+  (new keys), `tests/text-assert-ratchet.test.ts`.
+- Steps: as W0-02a step 3; then the ratchet test also fails if any production-file `readFileSync` exists outside the
+  helper.
+- Verify: `STD`; per-file assert counts identical to W0-02a step 1.
+- Acceptance: no production-file `readFileSync` outside the helper; moving a production file needs only a map edit.
+- Rollback: `REVERT`.
+
+### W0-03 Typecheck scripts, tests, `proxy.ts`, `run-worker.ts`, MCP
+- Type: refactor; Size: ~200; Deps: W0-00; Parallel: yes with W0-01, W0-06 (`ci.yml`: different steps); OWNER-NOTIFY: no
+- Goal: every TypeScript entry point is typechecked in CI (arch A2, ops F3, deadcode F2, tests F8, security M3).
+- Files: `tsconfig.json` (drop `proxy.ts`, `run-worker.ts` from `exclude`), `tsconfig.scripts.json` (new: extends root,
+  `target: ES2022`, includes `scripts/**`, `tests/**`, `proxy.ts`, `run-worker.ts`), `.github/workflows/ci.yml` (two
+  blocking steps: scripts config, and `npm ci` plus `tsc --noEmit` in `mcp/sims4-hub-mcp-server`), the files holding
+  the 13 real errors under `scripts/` (deadcode F2 list plus `scripts/test-source-snapshot-sql.ts`).
+- Steps:
+  1. Add the configs; the 14 target errors disappear with ES2022.
+  2. Fix the 13 real errors with type-only edits. If a fix would change what a script does at runtime, add
+     `// @ts-expect-error refactor-baseline(W0-03): <reason>` instead and list it in
+     `docs/refactor/typecheck-baseline.md` for a later `behavior-change` wave.
+  3. Add the CI steps as blocking.
+- Verify: `STD` (both tsc configs exit 0); `git grep -c "refactor-baseline"` reported in the PR.
+- Acceptance: 0 errors in both configs and in MCP; baseline entries at most 13, each with a reason; CI runs all three.
+- Rollback: `REVERT`.
+
+### W0-04 Behavioural `proxy()` auth test and never-empty WHERE test
+- Type: refactor (tests only); Size: ~250; Deps: W0-01; Parallel: yes with W0-02a/b, W0-05, W0-07; OWNER-NOTIFY: no
+- Goal: auth for all non-auth API routes and the bulk-delete scope are pinned by behaviour (security M3, H3).
+- Files: `tests/proxy-auth.test.ts`, `tests/workspace-scope-where.test.ts` (new).
+- Steps:
+  1. Read `node_modules/next/dist/docs/` for the Next 16 proxy file convention and any matcher test helper first.
+  2. Proxy test: list `app/api/*` top-level folders at runtime and assert 401 without a session for one path in each;
+     `/api/auth/login` passes through; a page path redirects to login; `config.matcher` matches `/api/x`; a valid
+     session passes.
+  3. WHERE test: for every scope combination of `buildWorkspaceScopeWhere` and the where builders used by
+     `bulkDeleteTranslations` and `bulkDeleteWorkspaceStringsByFilter`, the rendered `.toSQL()` has a non-empty WHERE
+     that names the file or id scope; the unscoped branch is recorded as it is today (W1-06 flips it).
+- Verify: `STD`.
+- Acceptance: both tests green on unchanged code; a new `app/api` folder is covered without editing the test.
+- Rollback: `REVERT`.
+
+### W0-05 STBL, package and STBL XML golden fixtures
+- Type: refactor (tests only); Size: ~200 plus fixtures; Deps: W0-01; Parallel: yes with W0-02a/b, W0-04, W0-07; OWNER-NOTIFY: no
+- Goal: export bytes are pinned before any STBL code moves (SPEC constraint 4, tests F5a, arch A7).
+- Files: `tests/fixtures/stbl/golden-entries.json`, `golden-entries.csv`, `golden.stbl`, `golden.package`,
+  `golden-mod-override.package`, `golden.xml`, `SHA256SUMS` (new); `tests/stbl-golden.test.ts` (new).
+- Steps:
+  1. Entry list with Vietnamese diacritics, `{0.SimFirstName}`, `{M0.}{F0.}` branches, `\n`, a duplicate key (last
+     wins), the test marker, and a digit-only key (for example `123`; `parseStblKey` reads it as hex, the converter's
+     `toHexInstanceId` as decimal) in both the binary entry list and the converter CSV, so W5-02 cannot change either
+     reading unnoticed. `golden-entries.csv` holds the same entries with the headers `Key,Translated Text` the
+     converter detects.
+  2. Build `golden.stbl`, `golden.package` and `golden-mod-override.package` once, directly from
+     `golden-entries.json` with the current `lib/stbl-writer.ts` (`writeStbl`), `lib/package-writer.ts`
+     (`writeStblPackage`) and `scripts/release/mod-override.ts` (`buildModOverride`); record sha256.
+  3. Converter route (`POST` of `app/api/converter/convert/route.ts`, called with a plain `Request` whose `FormData`
+     carries `file` and `direction`; it converts spreadsheet to STBL XML and back, not binary STBL):
+     a. `excel-to-xml`: POST `golden-entries.csv`; the response body equals `golden.xml` byte for byte, and
+        `X-Row-Count`, `X-Preflight-Error-Count` and `X-Preflight-Warning-Count` equal the values recorded from
+        unchanged code (in the test). `golden.xml` itself is captured once from this response on unchanged code.
+     b. `xml-to-excel`: POST `golden.xml`; load the returned xlsx with ExcelJS and compare the parsed (key, text) rows
+        under the `Key`/`Translated Text` header with the golden entries as the route reads them (not bytes: the
+        workbook carries a creation timestamp).
+  4. Assert byte equality and sha256 for every binary fixture and `golden.xml`; read back the package with
+     `scripts/release/package-readback.ts`.
+- Verify: `STD`; run the test twice to prove determinism.
+- Acceptance: fixtures committed and green on unchanged code; any later byte change fails CI.
+- Rollback: `REVERT`.
+
+### W0-06 Read-only live facts, pinned baseline dump, live schema object list
+- Type: ops (live DB, read-only, under `FREEZE`); Size: ~120 docs plus one fixture; Deps: W0-00; Parallel: yes with all
+  Phase 0 waves; OWNER-NOTIFY: yes
+- Goal: record the facts the `db-schema` waves depend on (SPEC G3, db H1, H2, L2, L3, ops F9, deadcode "not verified")
+  and pin one baseline dump for the whole program.
+- Files: `docs/refactor/audit/database.md` (new section "Wave-0 facts"; no other wave edits this section, except
+  additions to its "FREEZE task inventory" subsection by W3-06 or by a docs PR after `FREEZE` step 2 found a new task),
+  `tests/fixtures/db/live-schema-objects.json` (new).
+- Steps (`FREEZE` around steps 1-5; queries in one `BEGIN READ ONLY` session; URL never printed):
+  0. Before `FREEZE`: record the live compose project name (`docker compose ls -a`) and the running
+     `sims4-translation-hub:local` image id for `DEPLOY`. `FREEZE` stops and starts the containers by name, so this
+     wave needs neither `LIVE-COMPOSE` nor `../wt/s4hub-deploy` (the D1 owner creates that worktree in `DEPLOY` step 1).
+     Also write the FREEZE task inventory into the section (`FREEZE` step 2 defines the filter): every matching
+     scheduled task by name with its action, and every supervisor script under `Documents\ops` that calls the hub or
+     the repo (for example the night supervisors under `Documents\ops\home-pc\sims4\`), by path. This wave's own `FREEZE` uses it.
+  1. `SPACE-CHECK`; `scripts\ops\backup-db.ps1 -VerifyRestore -Purpose RefactorBase` (full): the pinned baseline
+     dump. Its path and sha256 go in the section. It is kept until W10-01 merges, whatever the rotation of other dumps.
+  2. `drizzle.__drizzle_migrations` rows versus journal entries 0014, 0016, 0024, 0025, 0026 (expected `created_at`
+     1778266488672 and 1778269517710 for 0025/0026).
+  3. `pg_enum` labels of `sims_pack_type`; per-status counts; NULL `file_id` count; `pg_stat_user_indexes`; presence of
+     the 3 trigram indexes from `ensure-workspace-performance.ts` and their `pg_index.indisvalid` (that script builds
+     them `CONCURRENTLY`, which can leave an invalid index; an invalid one counts as missing for W4-03).
+  4. Whether any persisted evaluation JSON carries `glossary_locked_missing` (decides SPEC default 8).
+  5. Program baseline: SPEC step-3 queries (approved checksum) with date and commit.
+  6. Catalog object list (tables, columns with types, indexes with definitions, enum labels, constraint names) into
+     `live-schema-objects.json`; W0-08b compares the fresh replay against it.
+- Verify: queries in a read-only transaction; dump has `.sha256`; `npx eslint .` unaffected.
+- Acceptance: every "(needs a read-only check)" item in `audit/database.md` has an answer; W4-01..W4-03 can decide
+  from it; the pinned dump is listed.
+- Rollback: `REVERT` (docs only).
+
+### W0-07 Migration journal test (no DB)
+- Type: refactor (tests only); Size: ~100; Deps: W0-01; Parallel: yes with W0-02a/b, W0-04, W0-05; OWNER-NOTIFY: no
+- Goal: catch backward `when`, orphan `.sql` files and journal entries without a file (db H1).
+- Files: `scripts/test-migration-journal.ts` (new).
+- Steps: parse `db/migrations/meta/_journal.json`; allow-list the 5 known backward entries and the orphan
+  `0012_rename_freepack.sql` by name (W4-01 removes the orphan entry); fail on anything new.
+- Verify: `STD`.
+- Acceptance: green on main; a new backward entry or orphan file fails.
+- Rollback: `REVERT`.
+
+### W0-08a Test DB harness, guard and `test:db`
+- Type: ops (test infra); Size: ~250; Deps: W0-01, W0-03, W0-06; Parallel: yes with W0-02a/b, W0-04, W0-05, W0-07;
+  OWNER-NOTIFY: no
+- Goal: DB-backed characterization tests that can only touch a throwaway `_test` database (tests F3; SPEC constraint 9).
+- Files: `tests/db/harness.ts`, `tests/db/seed.ts`, `tests/db/queue-recorder.ts`, `tests/db/harness-guard.test.ts`
+  (new); `docker-compose.test.yml` (new, TEST environment); `scripts/run-tests.mjs` (`--db` mode); `package.json`
+  (`test:db`).
+- Steps:
+  1. **Wiring.** Services import the singleton `db` from `@/db`, whose pool reads `DATABASE_URL` at import time. So
+     `run-tests.mjs --db` first runs the guard, then spawns the child with `DATABASE_URL=<TEST_DATABASE_URL>` and
+     `REDIS_URL=<TEST_REDIS_URL>` (LLM URLs still forced dead), `--test-concurrency=1`, files `tests/db/**/*.db.test.ts`.
+  2. **Guard** (runs in the parent, before any import of `@/db`): refuse unless the `TEST_DATABASE_URL` DB name ends in
+     `_test`, and it differs from the parent's original `DATABASE_URL` and from every URL in the `.env` and
+     `.env.local` of both the cwd and the main checkout (found through `git rev-parse --path-format=absolute
+     --git-common-dir`; a worktree has neither file, so comparing only the cwd would be vacuous); refuse unless
+     `TEST_REDIS_URL` port is 56379 (CI or TEST compose) and differs from every Redis URL there. The check compares
+     host, port and DB index, so a password in the URL (from W1-03) changes nothing. The W0-01 `.env.local` refusal
+     applies in `--db` mode too. The harness repeats the DB-name check in the child after its imports. URLs are never
+     printed.
+  3. **Schema.** Once per run: drop and recreate the `public` and `drizzle` schemas of the test DB, apply
+     `db/migrations` with the drizzle migrator.
+  4. **Isolation.** Before each test: `TRUNCATE` every app table `RESTART IDENTITY CASCADE` (not the drizzle table) and
+     `obliterate` every BullMQ queue on the test Redis. Rolled-back transactions are not used: service code writes
+     through other pool connections and its own `db.transaction` calls.
+  5. **Queue recording.** Service code really enqueues to the test Redis. `queue-recorder.ts` reads `getJobs()` of
+     every queue after the act and returns sorted `{queue, name, data}` with timestamped job ids normalized
+     (`semantic-sync-<id>-<ts>` becomes `semantic-sync-<id>-*`). This is how semantic-schedule calls are recorded.
+  6. **Seeds:** builders with max 30 rows per test. Until W4-01 merges, seeds avoid the `extra_content` pack type.
+  7. **Self-test:** a live-looking URL, a non-`_test` name, a URL equal to one in the main checkout's `.env` (run from
+     a worktree) and a non-56379 Redis all refuse.
+  8. **If the migrator aborts on the empty DB:** record the failing migration and error in this PR's description, do
+     not hand-patch the schema, open W0-08r, and add W0-08r to this wave's Deps (W0-08r does not depend on this wave,
+     so there is no cycle). This wave merges after W0-08r.
+- Verify: `STD`; `docker compose -p s4hub-test -f docker-compose.test.yml up -d`, then `npm run test:db`.
+- Acceptance: guard self-test green; no test outside `tests/db/` can open a DB; a recorded semantic-schedule call
+  appears in a sample test.
+- Rollback: `REVERT`; `docker compose -p s4hub-test -f docker-compose.test.yml down -v`.
+
+### W0-08b Fresh-DB replay check and CI `db` job
+- Type: ops (test infra); Size: ~180; Deps: W0-08a; Parallel: yes with W0-09a (different files); OWNER-NOTIFY: no
+- Goal: CI proof that the migration chain builds the live schema on an empty DB (db M5; SPEC constraint 9).
+- Files: `tests/db/fresh-replay.db.test.ts`, `tests/db/fresh-replay-known-gaps.json` (new); `.github/workflows/ci.yml`
+  (job `db`).
+- Steps:
+  1. **Fresh replay check:** compare the fresh catalog with `tests/fixtures/db/live-schema-objects.json`. Differences
+     that W0-06 explains (for example the `free_pack` label, the trigram indexes) go into
+     `fresh-replay-known-gaps.json`, each with the wave that removes it (W4-01, W4-02, W4-03); the test ignores
+     exactly those objects and fails on any other difference. Each repair wave deletes its entries.
+  2. **CI `db` job:** behind the tier-2 changed-paths gate on `pull_request`, always on `push`; service
+     `pgvector/pgvector:pg16` with `POSTGRES_DB: sims4_hub_test` on port 55432 (the W1-05 gate allows a `_test` DB, so
+     CI needs no bypass variable); Redis started by a step `docker run -d -p 127.0.0.1:56379:6379 redis:7-alpine`
+     (a step, not a service container, so W1-03 can add `--requirepass s4hub-test`; service containers cannot take a
+     command); steps: `npm ci`, migrate the empty DB, `npx drizzle-kit check`, `npm run test:db`. Run
+     `drizzle-kit check` once locally first: if it fails because snapshots 0030-0036 are missing, keep that step
+     `continue-on-error` and note it in `fresh-replay-known-gaps.json` for W4-04.
+- Verify: `STD`; `npm run test:db` on TEST; CI `db` job.
+- Acceptance: CI `db` job green on head; the replay test fails when a known-gaps entry is removed locally (shown in
+  the PR, not committed).
+- Rollback: `REVERT`.
+
+### W0-08r Fresh-path repair (only if the fresh replay aborts)
+- Type: refactor (migration tooling; no live change); Size: ~150; Deps: W0-06, W0-07 (not W0-08a/b, so no cycle);
+  Parallel: no (`db/`); OWNER-NOTIFY: no
+- Start: only if W0-08a step 8 happened; otherwise the D1 owner marks it `skipped: replay completed`.
+- Goal: the empty-DB replay completes without editing an applied migration or its journal entry (SPEC constraint 5).
+- Files: `db/migrate.ts` and `db/fresh-bootstrap.sql` (new) or a guarded addition the W0-08a record calls for.
+- Steps: add a step that runs only when `drizzle.__drizzle_migrations` is empty or absent (never on live, where it has
+  rows) and creates exactly what the aborting migration expected; unit test that the live-shaped case skips it.
+- Verify: `STD`; the empty-DB replay completes on TEST (`docker-compose.test.yml` may not exist yet: use a throwaway
+  `docker run` of `pgvector/pgvector:pg16` on 127.0.0.1:55432 with DB `sims4_hub_test`).
+- Acceptance: fresh replay completes; live path provably untouched (the test plus a read of the code path).
+- Rollback: `REVERT`.
+
+### W0-09a Protection matrix: `translation.service` writers
+- Type: refactor (tests only); Size: ~300 plus fixtures; Deps: W0-08a, W0-11a (and W0-08r if opened); Parallel: yes
+  with W0-04, W0-05, W0-08b, W0-10; OWNER-NOTIFY: no
+- Goal: the rule that protects the 167k approved rows has behavioural tests before any writer moves (tests F2, arch A3,
+  db M1).
+- Files: `tests/db/approved-protection.db.test.ts`, `tests/db/seed-translation-statuses.ts`,
+  `tests/fixtures/approved-protection.expected.json` (new).
+- Steps:
+  1. Seed one row per status (`pending`, `ai_translated`, `approved`, `human_edited`).
+  2. Call every live `translations` writer in `services/translation.service.ts`: `upsertIngestedTranslation`,
+     `upsertProjectSourceProjection`, `applyBatchGeneratedSuggestion`, `applyGeneratedFallbackResult`,
+     `applyCandidateEvaluationResult`, `markCandidateEvaluationFailure`, `markBatchTranslationFailure`,
+     `overrideTranslation`. `markBatchTranslationFailure` (called from `workers/batch-translate.worker.ts`) sets
+     `status: 'needs_review'` filtered only by `translations.id`, with no protected-status guard: record today's outcome
+     for the approved and human_edited seeds as it is (expected: overwritten unless the caller pre-filters; the worker
+     call path is recorded too), mark that case in the expected JSON as the W1-07 target, and exclude it from the
+     "keeps bytes" assertion of step 3 until W1-07 flips it. The dead writers
+     (`upsertLot51EnglishProjection`, `applyEvaluationResult`, `insertFallbackTranslation`) are gone after W0-11a and
+     are not part of the matrix.
+  3. Assert approved and human_edited keep `vietnamese_text`, `status`, `last_edited_by`, `last_edited_at` byte for
+     byte; record every other outcome (rows, `translation_versions`, audit rows, recorded queue jobs from W0-08a step 5)
+     in the expected JSON from the current code.
+- Verify: `STD` including `npm run test:db`.
+- Acceptance: matrix green on unchanged code; expected JSON committed; any later diff to it is a review item. Every
+  function in `services/translation.service.ts` that runs `.insert`, `.update` or `.delete` on `translations` is
+  either in the matrix or named in the PR as dead (a grep table in the PR body proves it).
+- Rollback: `REVERT`.
+
+### W0-09b Protection matrix: workspace and suggestion approval, `migrate-imports`
+- Type: refactor (tests only); Size: ~280 plus fixtures; Deps: W0-09a, W0-11b; Parallel: yes with W0-10; OWNER-NOTIFY: no
+- Files: `tests/db/approved-protection-approval.db.test.ts`, `tests/fixtures/approved-protection-approval.expected.json` (new).
+- Steps: same seeds; call `approveWorkspaceString`, `unapproveWorkspaceString`, `bulkApproveTranslations`,
+  `revertBulkApproval`, `bulkUnapproveTranslations` and suggestion approval, including the
+  `alreadyApproved && !forceApprove` refusal; add the `migrate-imports` route behaviour as it is (guards only
+  `approved`), marked as the W8-05 target. Same assertions and recording as W0-09a.
+- Verify / Acceptance / Rollback: as W0-09a.
+
+### W0-09c Protection matrix: remaining workspace and suggestion writers
+- Type: refactor (tests only); Size: ~380 plus fixtures (if over budget, split along the file boundary into W0-09c1 and
+  W0-09c2, both before D1); Deps: W0-09b; Parallel: yes with W0-10, W0-12, W0-13a/b; OWNER-NOTIFY: no
+- Goal: SPEC constraint 2: every writer of `translations`, `translation_versions`, `translation_suggestions` or
+  `semantic_translation_memory` that a later wave moves (W7-03, W7-05) or edits (W5-03) has a DB characterization first.
+- Files: `tests/db/approved-protection-writers.db.test.ts`, `tests/fixtures/approved-protection-writers.expected.json`
+  (new).
+- Steps: same seeds as W0-09a, plus one suggestion and one version row per seeded translation. Call, from
+  `services/workspace.service.ts`: `ensureWorkspaceTargetForRowId` (insert and update paths), `autosaveWorkspaceString`
+  (the human-edit path: `translations` update plus `translation_versions` insert), `deleteWorkspaceString`; from
+  `services/translation-suggestions.service.ts`: `deleteTranslationHistory`, `recordWorkspaceOptionEvaluationScore`,
+  `clearWorkspaceOptionEvaluationScore`, `clearWorkspaceEvaluationScores`, `finalizeWorkspaceOptionEvaluations`,
+  `createTranslationSuggestion`, `createProcessingAiSuggestion`, `completeProcessingAiSuggestion`,
+  `failProcessingAiSuggestion`, `updateTranslationSuggestion`, `deleteTranslationSuggestion`. Same assertions and
+  recording as W0-09a. A writer that changes an approved or human_edited row without a guard is recorded as it is and
+  listed in the PR body; each such case becomes an H-track follow-up row in Phase 1 (next free `W1-0x` id, posted in
+  the tracking issue at once, Deps this wave, shaped like W1-07, merged before D1), never a fix in this PR. A live
+  path that can demote or overwrite approved rows does not wait for Phase 8.
+- Verify: `STD` including `npm run test:db`.
+- Acceptance: matrix green on unchanged code; a grep of `.insert(`, `.update(`, `.delete(` on the four tables in both
+  files is fully covered by W0-09a, W0-09b, W0-09c or W1-06 (table in the PR body).
+- Rollback: `REVERT`.
+
+### W0-09d Untouched-writers list and CI check
+- Type: refactor (tests and CI only); Size: ~150; Deps: W0-09c; Parallel: yes with W0-10, W0-12, W0-13a/b;
+  OWNER-NOTIFY: no
+- Goal: SPEC constraint 2 as revised: every writer of the four tables is either characterized before a wave moves or
+  edits it, or listed as untouched with a reason, and the list is enforced.
+- Files: `tests/architecture/untouched-writers.json`, `scripts/check-untouched-writers.mjs`,
+  `tests/architecture/untouched-writers.test.ts` (new); `.github/workflows/ci.yml` (one `pull_request` step).
+- Steps:
+  1. Repo-wide grep (`services/`, `app/`, `workers/`, `lib/`, `scripts/`, including `tx.` forms) of `.insert(`,
+     `.update(`, `.delete(` on `translations`, `translationVersions`, `translationSuggestions`,
+     `semanticTranslationMemory`. Every hit outside the W0-09a-c matrix and W1-06 goes into the JSON as
+     `{file, symbol, tables, reason, characterizedBy: null}`. Known today: `services/project.service.ts`
+     (mod-project delete), `services/semantic-memory.service.ts`, `services/dlc-context.service.ts`,
+     `services/project-source.service.ts`, `services/dictionary.service.ts` (all three tables; not split, SPEC
+     non-goal), `app/api/dictionary/strings/route.ts` (W3-10 characterizes it and sets `characterizedBy`),
+     `app/api/debug/seed/route.ts` (deleted by W8-07), `scripts/ops/reevaluate-fallback-scores.ts`, and
+     `scripts/qa/check-glossary-violations.ts` only while it exists (W1-08 deletes it and drops its entry; if W1-08
+     merged first, it is not listed).
+  2. `check-untouched-writers.mjs` reads `git diff --numstat origin/main...HEAD`: it fails when the PR adds lines to a
+     listed file whose entry has `characterizedBy: null`. A PR that only deletes lines in such a file passes (dead-code
+     waves such as W6-10b and W8-07). A wave that must edit a listed file needs a DB characterization merged in an
+     earlier PR (SPEC constraint 7): `characterizedBy` names that test's path, and the check requires the path to
+     exist at `git merge-base origin/main HEAD` (`git cat-file -e <base>:<path>`), not only at the PR head, so a test
+     added in the same PR as the edit fails the check. A tests-only PR may set `characterizedBy` for a test it adds,
+     because it adds no lines to the listed file.
+  3. The test asserts the grep result equals the matrix list plus the JSON (a new writer anywhere fails until it is
+     characterized or listed).
+- Verify: `STD`; the check fails on a local commit that adds a line to a listed file, and on one that adds the line and
+  the `characterizedBy` test together (both shown in the PR, not committed).
+- Acceptance: list committed with a reason per entry; CI step blocking on `pull_request`.
+- Rollback: `REVERT`.
+
+### W0-10 Node 24 everywhere
+- Type: ops; Size: ~40 plus lockfile; Deps: W0-01, W0-03, W0-12; Parallel: yes with W0-04..W0-09c (`ci.yml`: one
+  line); OWNER-NOTIFY: no
+- Goal: the same runtime locally, in CI and in Docker (stack S1, ADR 0001: first stack change, own PR).
+- Files: `Dockerfile`, `.github/workflows/ci.yml` (`node-version: 24`), `package.json` (`engines` `>=24 <25`,
+  `@types/node` 24), `package-lock.json`, and the same `engines` and `@types/node` 24 in
+  `mcp/sims4-hub-mcp-server/package.json` (today `@types/node ^20`, no `engines`) with its lockfile.
+- Steps: bump; `npm ci --legacy-peer-deps` clean; smoke on SCRATCH: `scratch-stack.ps1 build` from this worktree,
+  `restore`, `up`; open `/`, `/workspace`, call one read API, check the worker started and its queues connected; `down`.
+- Verify: `STD`; SCRATCH smoke output pasted in the PR.
+- Acceptance: CI green on Node 24; image builds; smoke passes on SCRATCH; no live deploy in this wave (D1 ships it).
+- Rollback: `REVERT`.
+
+### W0-11a Delete the three dead `translations` writers
+- Type: refactor (dead code); Size: ~-310; Deps: W0-02b, W0-03; Parallel: yes with W0-04..W0-08b; OWNER-NOTIFY: no
+- Goal: deadcode F7 first step: no stale writer to the live table remains to be called by mistake, and the matrix
+  never has to pin dead code.
+- Files: `services/translation.service.ts` (`upsertLot51EnglishProjection`, `applyEvaluationResult`,
+  `insertFallbackTranslation`, and helpers only they use), tests whose only target is that code.
+- Steps: repo-wide word search for each name (code, tests, MCP, scripts, docs) proves no caller; delete; list removed
+  text asserts in the PR (shared rule exception); lower the ratchet baseline.
+- Verify: `STD`; `git grep -nw` of each name returns only audit docs and this roadmap.
+- Acceptance: the three functions are gone; typecheck and all tests green.
+- Rollback: `REVERT`.
+
+### W0-11b Delete dead `recordSuggestionEvaluationScore`
+- Type: refactor (dead code); Size: ~-120; Deps: W0-02b, W0-03; Parallel: yes with W0-11a; OWNER-NOTIFY: no
+- Files: `services/translation-suggestions.service.ts` (`recordSuggestionEvaluationScore` and helpers only it uses).
+- Steps / Verify / Acceptance / Rollback: as W0-11a.
+
+### W0-12 SCRATCH stack and DB-rollback rehearsal
+- Type: ops; Size: ~320; Deps: W0-06; Parallel: yes with all Phase 0 waves except W1-02/W1-03 (`.env.example`);
+  OWNER-NOTIFY: no
+- Goal: a non-live runtime for every smoke, capture and E2E step (SPEC constraint 2), and a rehearsed `DB-ROLLBACK`.
+- Files: `docker-compose.scratch.yml`, `scripts/ops/scratch-stack.ps1`, `docs/ops/scratch-stack.md` (new);
+  `.gitignore` (`.env.scratch`).
+- Steps:
+  1. Compose file and script exactly as in "Environments" (standalone services, no `container_name`, loopback ports
+     55433/56380/3100, image `:scratch`, DB `sims4_hub_scratch`, dead LLM URLs). `init` writes `.env.scratch` from
+     `.env.example` with generated scratch secrets; `restore [-Dump <path>] [-NoMigrate]` works exactly as in
+     "Environments": full-series dumps only, restore with cmd redirection into the scratch DB container, then
+     `npm run db:migrate` from the calling worktree unless `-NoMigrate`. Before restoring, it checks that D: has at
+     least twice the dump size free.
+  2. Guard test: `scratch-stack.ps1 guard` refuses a live port (3000, 5433, 6379 or 16379), a `:local` image tag, a
+     non-`_scratch` DB, a URL from the main checkout's `.env` when run from a worktree, and a slim dump (by purpose suffix and by a `.slim-fixups.sql` sibling) (Pester or a scripted
+     self-test mode, like `backup-db.ps1 -SelfTest`).
+  3. Rehearse `DB-ROLLBACK` once on SCRATCH: rename `sims4_hub_scratch` to `..._failed_<stamp>_scratch`, create,
+     restore, compare SPEC step-3 queries with the dump baseline. Paste the timings.
+  4. While SCRATCH is up, confirm `docker ps` still shows the live containers unchanged (names, ports, start times).
+- Verify: `STD`; the rehearsal output and the before/after `docker ps` in the PR.
+- Acceptance: SCRATCH comes up from a worktree without touching live containers; guard refusals proven (slim dump
+  included); default `restore` picks a full-series dump even when a newer `DbBackupSlim` dump exists; rollback
+  rehearsal timed and checksums equal.
+- Rollback: `REVERT`; `scratch-stack.ps1 down`.
+
+### W0-13a MCP `tools/list` contract snapshot
+- Type: refactor (tests only); Size: ~150 plus fixtures; Deps: W0-03; Parallel: yes; OWNER-NOTIFY: no
+- Goal: SPEC constraint 3 gets a check: the 45 tool names and input schemas (with defaults) cannot change silently.
+- Files: `mcp/sims4-hub-mcp-server/tests/tools-list.test.ts`, `tests/fixtures/tools-list.default.json`,
+  `tests/fixtures/tools-list.writes.json` (new, under the MCP package), MCP `package.json` (`test` script),
+  `.github/workflows/ci.yml` (MCP test step).
+- Steps: start `src/index.ts` over stdio with the SDK client (`StdioClientTransport`), hub URL forced to
+  `http://127.0.0.1:1`, password from env only; call `listTools` with `SIMS4_MCP_ENABLE_WRITES` unset and `=1`; write
+  name, description, `inputSchema` JSON per tool, sorted.
+- Verify: `STD`; the test fails when one schema default is edited locally (shown in the PR, not committed).
+- Acceptance: 45 tools in each snapshot; CI runs it.
+- Rollback: `REVERT`.
+
+### W0-13b MCP route response-shape fixtures
+- Type: refactor (tests only); Size: ~280 plus fixtures; Deps: W0-12, W0-13a; Parallel: yes; OWNER-NOTIFY: no
+- Goal: the output shapes of the routes the MCP client calls are pinned before W7 moves their services.
+- Files: `scripts/ops/capture-mcp-route-shapes.ts`, `scripts/ops/seed-scratch-project.ts` (new: the program's only
+  scratch seeder; refuses any DB not ending in `_scratch`), `tests/fixtures/mcp/route-shapes.json` (new).
+- Steps: collect the routes from the `client.get|post|put|patch|delete(...)` calls in
+  `mcp/sims4-hub-mcp-server/src/index.ts` (53 calls today: 27 get, 22 post, 2 patch, 2 delete; the two `patch` calls,
+  `/api/glossary/:id` and `/api/workspace/suggestions/:id`, reach writers W7-05 moves); template paths normalized,
+  `${id}` becomes `:id`; do not use `src/http-client.ts`, which holds no `/api/` path. Fixtures are keyed by
+  `<METHOD> <path>`. A `--list` mode prints the distinct (method, path) pairs and, with `--count-calls`, the number of
+  calls. On SCRATCH pinned as in "Pinned SCRATCH for baselines" (the W0-06 `RefactorBase` dump, which this wave's Deps
+  guarantee exists), seed with `seed-scratch-project.ts`, then call each route with the arguments its tool uses
+  (read routes first, write and destructive routes last, against the seeded project); reduce each JSON body to a shape
+  (keys, value types, first array element's shape; ids and timestamps dropped) plus the status code; `--check` mode
+  diffs against the fixture. The capture runs as in "HTTP captures and ops runs against SCRATCH": `--base-url
+  http://127.0.0.1:3100` is required and any other base is refused before the first request; credentials come only
+  from `.env.scratch`; a `--self-test` mode proves a base on port 3000 (and a missing `--base-url`) is refused without
+  sending a request.
+- Verify: `STD`; `--self-test` output; capture twice on two fresh restores of the pinned dump, identical; `--list --count-calls` equals
+  `git grep -hoE "client\.(get|post|put|patch|delete)\(" mcp/sims4-hub-mcp-server/src/index.ts | wc -l`, and a
+  hand-checked table of distinct (method, path) pairs in the PR body.
+- Acceptance: a test asserts that the key set of `route-shapes.json` equals the distinct (method, path) pairs from
+  `--list` (a new call, or an existing path with a new method, fails without a fixture), and that `--count-calls`
+  (53 today) equals the number of `client.<identifier>(` calls in `src/index.ts` (54 today) minus the calls whose
+  method is in an explicit non-HTTP allowlist in the test (today only `runtimeInfo`, a local method in
+  `src/http-client.ts` that sends no request). The HTTP method set is read from the methods `src/http-client.ts`
+  defines (`get`, `post`, `patch`, `delete`, and `put` if added); a `client.<m>(` call whose method is in neither set
+  fails, instead of being skipped. Green on unchanged code; `MCP-CHECK` usable.
+- Rollback: `REVERT`.
+
+## Phase 1: urgent hardening and gates
+
+Small, independent changes that close the paths able to wipe or leak the approved data. Exit: security H1, H2 and H3
+and ops F4 are closed; db H4 is closed for the wipe path (archive and token follow in W8-03a/b); `compose up` can no
+longer migrate by side effect. db H1 and H2 close in Phase 4.
+
+### W1-01 Delete `reset-vietnamese-targets.ts`
+- Type: security-fix; Size: ~-200; Deps: W0-03; Parallel: yes with W1-02, W1-04, W1-05; OWNER-NOTIFY: no
+- Goal: remove the one command that deletes every Vietnamese row (ops F4, deadcode F1, SPEC default 6).
+- Files: `scripts/reset-vietnamese-targets.ts`, its `package.json` script, any docs or `Dockerfile` reference.
+- Steps: grep every reference (scripts, docs, scheduled tasks under `Documents\ops`); delete; git history keeps it.
+- Verify: `STD`; `git grep reset-vietnamese-targets` returns only this roadmap and audit docs.
+- Acceptance: file gone from repo and image.
+- Rollback: `REVERT`.
+
+### W1-02 Safe defaults in tracked `docker-compose.yml`
+- Type: security-fix; Size: ~60; Deps: W0-00; Parallel: yes with W1-01, W1-04, W1-05; OWNER-NOTIFY: no
+- Goal: a fresh clone no longer exposes Postgres, Redis or a default admin password (security H1, ops F8, SPEC default
+  11), and no `compose up` can run the migrator by side effect (SPEC constraint 5).
+- Files: `docker-compose.yml`, `.env.example`, `docs/` deploy notes.
+- Steps: bind published ports to `127.0.0.1`; put the tunnel service behind a profile;
+  `ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}`; put `init-db` behind `profiles: [setup]` and remove `init-db` from the
+  `depends_on` of `web` and `worker` (a fresh install runs `docker compose --profile setup run --rm init-db` once,
+  documented in the deploy notes); keep the untracked override working: diff `LIVE-COMPOSE config` (read-only) with the
+  main and the branch compose file.
+- Verify: `STD`; the config diff shows only the intended keys (ports, tunnel profile, admin password, init-db profile
+  and the two removed `depends_on` entries).
+- Acceptance: tracked compose has no `0.0.0.0` port, no default password, and no service that depends on `init-db`;
+  resolved live config unchanged except those keys. `DEPLOY` keeps `--no-deps` anyway (belt and braces).
+- Rollback: `REVERT`.
+
+### W1-03 Redis password for every consumer
+- Type: security-fix; Size: ~120; Deps: W1-02, W0-12, W0-08b; Parallel: yes with W1-01 (not W1-04: both edit
+  `lib/queue.ts`); OWNER-NOTIFY: yes (live step runs in D1)
+- Goal: close the forged-job path (security H1, H2, SPEC default 12).
+- Files: `docker-compose.yml` (redis `--requirepass ${REDIS_PASSWORD:?}`; the hard-coded `REDIS_URL` entries of `web`
+  and `worker` become `redis://:${REDIS_PASSWORD}@redis:6379`, because compose `environment:` overrides `.env`),
+  `docker-compose.scratch.yml`, `docker-compose.test.yml` (redis `--requirepass s4hub-test`), the CI `db` job's Redis
+  step (`--requirepass s4hub-test`, `TEST_REDIS_URL=redis://:s4hub-test@127.0.0.1:56379`), every `REDIS_URL` default
+  and consumer (`getRedisConnection` in `lib/queue.ts`, workers, scripts, MCP if any), `.env.example`, env schema.
+  The redis `healthcheck` in `docker-compose.yml`, `docker-compose.scratch.yml` and `docker-compose.test.yml`: today
+  `redis-cli ping` without auth, which fails (NOAUTH) once `--requirepass` is set, and `web`/`worker` wait on
+  `condition: service_healthy`, so the next plain `compose up` (SCRATCH, TEST, a fresh install) would hang. New test:
+  `["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]`, with `REDIS_PASSWORD` passed
+  to the redis service's `environment:` (`s4hub-test` in the test file).
+- Steps:
+  1. Inventory consumers: `git grep -n REDIS_URL`, scheduled tasks, and tailnet clients of `tailscale serve --tcp`
+     (`tailscale serve status`; each client that reads Redis through it, or "none"); list in the PR. The TEST and CI
+     password is fixed and non-secret (throwaway loopback Redis); the W0-08a guard still checks port 56379 and passes
+     unchanged; `npm run test:db` green with the password proves `getRedisConnection` sends it.
+  2. Verify on SCRATCH only: Redis with a password; `docker inspect` health of the scratch redis is `healthy`; from the
+     web and worker containers a one-line Node probe does AUTH plus `PING`, reads `getJobCounts()` of every real queue,
+     and adds and completes a no-op job on the probe queue `s4hub-probe` (then obliterates it); unauthenticated
+     `redis-cli -p 56380 PING` returns `NOAUTH`.
+  3. Live (in D1, under `FREEZE`), in this order:
+     a. Before the restart confirm every queue is empty, or that AOF or RDB persistence is on (`CONFIG GET
+        appendonly`, `CONFIG GET save`).
+     b. At `DEPLOY` step 3, before `DEPLOY` step 4 runs `LIVE-COMPOSE config` on the new compose (whose
+        `${REDIS_PASSWORD:?}` would abort it): add the generated `REDIS_PASSWORD` key to the live `.env` (never
+        printed). Only the new compose reads it; the running redis and the old `.env` `REDIS_URL` are unaffected. Do
+        not change `REDIS_URL` yet: Redis 7 rejects `AUTH` while no password is set, so host scripts would break before
+        the recreate.
+     c. `LIVE-COMPOSE up -d --no-deps --no-build --force-recreate redis`. Right after it, rewrite the live `.env`
+        `REDIS_URL` (read by host scripts and ops CLIs through `getRedisConnection`; compose `environment:` overrides
+        it for web and worker) to the same host and port with the password, `redis://:<pw>@127.0.0.1:16379` (never
+        printed). Re-apply `FREEZE` step 3's `pause()` to every queue (with the password) if the recreate lost the
+        pause state (no persistence), before the worker starts.
+     d. `LIVE-COMPOSE up -d --no-deps --no-build web worker`; repeat the step-2 probes (no Postgres access, no real
+        queue job); add a host probe: from the main checkout, a one-line `npx tsx` probe that loads `.env` and calls
+        `getRedisConnection()` then `PING` returns `PONG` (proves the rewritten `REDIS_URL`); unauthenticated
+        `redis-cli -h 127.0.0.1 -p 16379 PING` from the host returns `NOAUTH` (connection refused is a failed probe,
+        not a pass); `docker inspect --format '{{.State.Health.Status}}' sims4-redis` is `healthy`.
+     e. In the same live step (SPEC default 12), update every tailnet consumer from step 1 with the password and probe
+        it (AUTH plus `PING`), or record "no tailnet consumer" in the OWNER-NOTIFY "after" message.
+- Verify: `STD` with `test:db` (TEST compose recreated with the password, its redis `healthy`); CI `db` job green;
+  SCRATCH probe output in the PR.
+- Acceptance: unauthenticated Redis access refused on SCRATCH, TEST and CI; every queue reachable with the password;
+  the redis healthcheck reports `healthy` in all three compose files.
+- Rollback: `REVERT`, remove `REDIS_PASSWORD` from `.env` and restore its previous `REDIS_URL` value (saved, unprinted,
+  before step 3c), recreate redis, web, worker with the same `--no-deps` commands.
+
+### W1-04 Remove `baseUrl` from `workspace-bulk-ai` job data
+- Type: security-fix; Size: ~60; Deps: W0-01; Parallel: yes with W1-01, W1-02, W1-05 (not W1-03: `lib/queue.ts`);
+  OWNER-NOTIFY: no
+- Goal: the worker never sends Basic credentials to a URL taken from job data (security H2).
+- Files: the route that enqueues `workspace-bulk-ai`, `workers/workspace-bulk-ai.worker.ts`, `WorkspaceBulkAiJobData`
+  in `lib/queue.ts`, a new test.
+- Steps: stop writing `baseUrl`; the worker reads `SIMS4_HUB_URL` only and ignores a `baseUrl` field in jobs already
+  queued; test with a fake job carrying a hostile `baseUrl`.
+- Verify: `STD`.
+- Acceptance: the test proves the hostile URL is never fetched; queue name and other payload fields unchanged.
+- Rollback: `REVERT`.
+
+### W1-05 Migrate gate and `db:push` removal
+- Type: behavior-change (ops tooling); Size: ~200; Deps: W0-07, W0-08b; Parallel: yes with W1-01..W1-04; OWNER-NOTIFY: no
+- Goal: no migration reaches the live DB without a fresh verified dump (db H3, M6, ops F9), while TEST, CI and SCRATCH
+  rehearsals still migrate freely.
+- Files: `db/migrate.ts`, `db/migrate-gate.ts` (new: a pure decision function), `package.json` (remove `db:push`),
+  `tests/migrate-gate.test.ts` (new), `tests/fixtures/db/journal-copy.json` (copy of the real journal).
+- Steps:
+  1. **Pending list, by the migrator's own rule.** A journal entry is pending when its `when` (folderMillis) is greater
+     than the newest `created_at` in `drizzle.__drizzle_migrations` (all entries when the table is absent or empty).
+     No hash or name set difference: the 5 backward entries (0014, 0016, 0024, 0025, 0026; journal max 0036 at
+     1779458400000) must show exactly as the migrator treats them. Print the list; exit 0 when it is empty.
+  2. **Allowed without a dump**, in this order: the target DB name (parsed from `DATABASE_URL`, never printed in full)
+     ends in `_scratch` or `_test`; or `drizzle.__drizzle_migrations` is absent or empty (a fresh DB has nothing to
+     protect). No environment variable bypasses the gate (`MIGRATE_WITHOUT_BACKUP` is not added); CI and TEST pass
+     because their DB is `sims4_hub_test`.
+  3. **Otherwise** require a full-series dump (`PreMigration` or `PreDeploy` purpose, no `Slim` suffix, `.sha256`
+     present) newer than 24 h in `MIGRATE_BACKUP_DIR` (default `D:\dev-cold`); else exit 1 with "apply migrations
+     through D-PROC from the host".
+  4. **Inside a container** (`init-db` run by hand with `--profile setup`): `D:\dev-cold` is not mounted, so with any
+     pending migration on a non-fresh, non-`_scratch`/`_test` DB the gate exits 1 with the same message. After W1-02
+     no service depends on `init-db`, and `DEPLOY` uses `--no-deps`, so this refusal never keeps `web` or `worker`
+     from starting. Live migrations run only from the host in `D-PROC` step 5.
+- Verify: `STD`; unit tests of the decision function: pending computed over the journal copy with `created_at` sets
+  taken from W0-06 (0 pending on the live-shaped set, the right tail on a shorter set, the 5 backward entries never
+  reported pending on the live-shaped set); `_scratch`/`_test` names allowed; fresh DB allowed; live name with no dump,
+  a stale dump, a slim dump, or a dump without `.sha256` refused; fresh full dump allowed. On TEST: `db:migrate` on the
+  migrated DB prints an empty list and exits 0; CI `db` job still replays.
+- Acceptance: the gate behaves as above in unit tests, on TEST and in CI; nothing is run against live in this wave.
+- Rollback: `REVERT`.
+
+### W1-06 Bulk delete: unscoped branch throws, `scope: "all"` keeps protected rows
+- Type: security-fix; Size: ~260; Deps: W0-04, W0-09b; Parallel: yes with W1-01..W1-05; OWNER-NOTIFY: yes (notice
+  only, no live step: it states the interim UX below)
+- Goal: close the largest live data-loss path now instead of after Phase 7 (security H3, db H4 wipe path).
+- Files: `services/workspace.service.ts` (`bulkDeleteTranslations`, `bulkDeleteWorkspaceStringsByFilter` only),
+  `app/api/workspace/strings/bulk-delete/route.ts` (accepts optional `includeApproved: boolean`; the response gains
+  `skippedProtected: number`, an added field; no MCP tool calls this route), `app/workspace/page.tsx` (the bulk-delete
+  result message only), `tests/workspace-scope-where.test.ts`, `tests/db/bulk-delete.db.test.ts` (new).
+- Steps:
+  1. First commit: DB test of today's behaviour (unscoped call deletes everything in scope; `scope: "all"` deletes
+     approved and human_edited rows).
+  2. Second commit: the type-allowed unscoped `tx.delete(translations)` branch throws; `scope: "all"` excludes
+     `approved` and `human_edited` unless `includeApproved: true` is passed; the test flips to the new behaviour. Use
+     the existing protected-status pattern of the file (W5-03 later centralizes it).
+  3. Third commit (SPEC G8, UI in the same PR): the page's "delete entire scope" action (it sends `scope: 'all'` with
+     the current status filter) shows the deleted count and, when `skippedProtected > 0`, how many approved or
+     human-edited rows were kept. The page never sends `includeApproved`.
+  4. W7-03 later moves this code verbatim; W8-03a/b add the archive and the token.
+- Interim UX, accepted on purpose: from this wave until W8-03b, the UI cannot bulk-delete approved or human_edited rows
+  (with status filter `approved` the action deletes 0 rows and reports them as kept). The PR body and the OWNER-NOTIFY
+  notice say so, so it is not reported as a regression.
+- Verify: `STD` with `test:db`; `npm run build`; W0-09a-c expected JSON unchanged; on SCRATCH, the scope delete with
+  status filter `approved` reports 0 deleted and N kept.
+- Acceptance: unscoped call throws; approved and human_edited rows survive `scope: "all"` without the flag; the UI
+  shows the kept count.
+- Rollback: `REVERT`.
+
+### W1-07 `markBatchTranslationFailure` skips protected rows
+- Type: security-fix; Size: ~80; Deps: W0-09a, W0-13b; Parallel: yes with W1-01..W1-06 (`services/translation.service.ts`
+  is claimed by this wave only); OWNER-NOTIFY: no
+- Goal: SPEC constraint 2, the gap W0-09a recorded, closed before D1 like W1-06 (Phase 1's rule: close the paths able
+  to wipe or leak the approved data now). Today `app/api/workspace/batch-translate/route.ts` enqueues any selected
+  ids through `listTranslationsForBatchTranslation` (filtered by id only, approved rows included); on any LLM failure
+  `workers/batch-translate.worker.ts` calls `markBatchTranslationFailure`, whose `.update(translations).set({ status:
+  'needs_review' })` is filtered only by `translations.id`. An LLM timeout during a batch that contains approved rows
+  demotes them out of the approved-only export, with no `translation_versions` row and no `version` bump (only an
+  `audit_log` row `translation.batch_ai_failed`).
+- Files: `services/translation.service.ts` (`markBatchTranslationFailure` only: add to its WHERE the file's existing
+  inline protected-status pattern, `status not in ('approved', 'human_edited')`, as W1-06 does; W5-03 later replaces
+  it with `protectedStatusSql`), W0-09a expected JSON (that case only), `tests/db/approved-protection.db.test.ts`.
+- Steps: first commit shows today's overwrite in the matrix case; second commit adds the guard and flips the case to
+  "kept"; the worker call sites in `workers/batch-translate.worker.ts` are unchanged (job outcome and logs recorded).
+  Whether the `audit_log` row is still written for a skipped protected row is recorded as the new behaviour in the
+  test, not changed silently.
+- Verify: `STD` with `test:db`; only the `markBatchTranslationFailure` approved/human_edited cases change in the
+  expected JSON; `MCP-CHECK`.
+- Rollback: `REVERT`.
+
+### W1-08 Delete `scripts/qa/check-glossary-violations.ts`
+- Type: security-fix (dead code with a live write path); Size: ~-90; Deps: W0-03; Parallel: yes with W1-01..W1-07;
+  OWNER-NOTIFY: no
+- Goal: close an unguarded `translations` writer before D1. With `--apply` the script sets `status = 'needs_review'`
+  on every matched row whose status is not already `needs_review`, approved rows included, matched with unescaped
+  `ilike` (audit `database.md` and `architecture.md` findings on this file); it also loads `.env.local` with
+  `override: true`. No `package.json` script names it; `scripts/ops/glossary-impact-audit.ts`
+  (`ops:glossary-impact-audit`) replaces its read-only use.
+- Files: `scripts/qa/check-glossary-violations.ts` (deleted); `scripts/test-glossary-status.ts` (its entry in the
+  accepted-status file list only); `tests/architecture/untouched-writers.json` (its entry, if W0-09d merged first).
+- Steps: repo-wide word search proves no caller outside audit docs, this roadmap and the test list entry; delete the
+  file; remove its path from the `for (const file of [...])` list in `scripts/test-glossary-status.ts` (shared rule
+  exception: its only target is the deleted file; the PR lists it); drop its untouched-writers entry if present.
+- Verify: `STD`; `git grep -nw check-glossary-violations` returns only `docs/`.
+- Acceptance: the file and every code reference are gone; the other accepted-status asserts in
+  `scripts/test-glossary-status.ts` are unchanged.
+- Rollback: `REVERT`.
+
+Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-09`...) with the same shape, merged
+before D1.
+
+### D1 Deploy gate 1
+- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped; OWNER-NOTIFY: yes
+- Steps: `DEPLOY`, with W1-03 step 3b (`REDIS_PASSWORD` into `.env`) at `DEPLOY` step 3, before the step-4
+  `LIVE-COMPOSE config`, and W1-03 steps 3c-3e (redis recreate, `.env` `REDIS_URL` rewrite, probes including the host
+  probe, tailnet consumers) at `DEPLOY` step 5; then the status-sync docs PR.
+- Acceptance: approved checksum and per-status counts identical before and after; Redis refuses unauthenticated access
+  on `127.0.0.1:16379` (`NOAUTH`, not connection refused) and `sims4-redis` health is `healthy`; `/workspace` loads;
+  CI green on main; `docker ps -a --filter name=sims4-init-db` shows no run newer than the one
+  recorded in `DEPLOY` step 1 (no `init-db` start during the deploy); `LIVE-COMPOSE config` shows no `depends_on`
+  on `init-db`.
+
+## Phase 2: dependency diet
+
+Exit: `npm ls langchain @langchain/community @langchain/openai @langchain/ollama` is empty; image smaller.
+
+### W2-01 Remove dead LangChain packages, declare deps, `.dockerignore`
+- Type: refactor; Size: ~80 plus lockfile; Deps: D1; Parallel: yes with Phase 3; OWNER-NOTIFY: no
+- Goal: stack S2, S4, deadcode F3, F9, F10, F11, ops F16, F17.
+- Files: `package.json`, `package-lock.json`, `.dockerignore`, `docs/npm-audit-risk-register.md`, `docs/mcp.md`,
+  `.agent/` (untrack).
+- Steps: uninstall `langchain`, `@langchain/community`, `@langchain/openai`; declare `sharp`; move
+  `@types/papaparse` to devDependencies; complete `.dockerignore`; refresh the audit register from `npm audit`.
+- Verify: `STD`; `npm ci --legacy-peer-deps` clean; `scratch-stack.ps1 build` succeeds; image size before and after.
+- Acceptance: packages gone; build context under 50 MB; register matches `npm audit`.
+- Rollback: `REVERT`, `npm ci`.
+
+### W2-02 Remove `ChatOllama` helpers and `@langchain/ollama`
+- Type: refactor; Size: ~200; Deps: W2-01; Parallel: yes with Phase 3 except W3-07; OWNER-NOTIFY: no
+- Goal: the think-default test checks the real `fetch` path (stack S3, deadcode F4).
+- Files: `services/ollama.service.ts` (`getChatModel`, `getRerankModel`, caches), `scripts/test-ollama-think-default.ts`,
+  `package.json`, `package-lock.json`.
+- Steps: move each assertion to `invokeOllamaChatText` with the fetch stub first (same PR, before deletion); delete the
+  helpers; uninstall `@langchain/ollama`.
+- Verify: `STD`.
+- Acceptance: think-default assertions run against fetch bodies; no caller of the deleted helpers.
+- Rollback: `REVERT`, `npm ci`.
+
+### W2-03 Drop `legacy-peer-deps` or register each conflict
+- Type: ops; Size: ~30; Deps: W2-02; Parallel: yes; OWNER-NOTIFY: no
+- Goal: stack S4, S10.
+- Files: `.npmrc`, `Dockerfile`, `.github/workflows/ci.yml`, `docs/npm-audit-risk-register.md`.
+- Steps: in a throwaway clone, `npm ci` without the flag; if clean, remove it everywhere; otherwise keep it and record
+  each conflict in the register.
+- Verify: `STD`; `scratch-stack.ps1 build`.
+- Acceptance: flag gone, or every remaining conflict documented.
+- Rollback: `REVERT`.
+
+## Phase 3: characterization before each hotspot moves
+
+Tests only (W3-05 also exports three private helpers). Each must merge before the wave that refactors its target.
+
+### W3-01 Golden fixtures for the 7 prompt templates
+- Type: refactor (tests only); Size: ~200 plus fixtures; Deps: D1; Parallel: yes with W3-02..W3-09; OWNER-NOTIFY: no
+- Goal: prompt bytes are pinned before `@langchain/core` leaves (stack S5, deadcode F5, arch A8).
+- Files: `tests/prompt-golden.test.ts`, `tests/fixtures/prompts/*.txt` (new).
+- Steps: render all 7 `PromptTemplate.fromTemplate` sites with fixed inputs and commit the rendered text:
+  1. `services/batch-translation.service.ts` `generateBatchTranslations` (one prompt);
+  2. `services/evaluation.service.ts` `evaluateTranslationCandidates` (`evalPrompt`);
+  3. `evaluateWorkspaceOptionsBatch` (`evalPrompt`) and 4. its `retryEvalPrompt`;
+  5. `evaluateSingleTranslationText` (`evalPrompt`);
+  6. `invokeTieBreakJudge` (`prompt`);
+  7. `services/pronoun.service.ts` `predictVietnamesePronoun` (`prompt`; the third `@langchain/core` importer).
+
+  Also pin `getFormatInstructions()` of each of the 6 `StructuredOutputParser.fromZodSchema` parsers, one fixture per
+  schema: `batchTranslationSchema`, `candidateEvaluationSchema`, `workspaceOptionBatchEvaluationSchema` (shared by
+  sites 3 and 4), `singleCandidateEvaluationSchema`, `tieBreakSchema`, `pronounPredictionSchema`. The inputs must
+  include values with braces: `{0.SimFirstName}`, `{M0.}{F0.}`, a literal `{englishText}` inside a value, and JSON
+  with braces, so W5-07 proves LangChain f-string semantics (substituted values are never re-parsed). If a site is
+  reachable only through an LLM call, capture the rendered string with a `globalThis.fetch` stub that records the
+  request body (the W3-02 technique), not by changing production code.
+- Verify: `STD`; `git grep -n "PromptTemplate.fromTemplate\|StructuredOutputParser.fromZodSchema" -- services lib app
+  workers` lists exactly these 7 and 6 sites (table in the PR body).
+- Acceptance: 7 templates plus 6 format-instruction outputs pinned byte for byte, brace cases included.
+- Rollback: `REVERT`.
+
+### W3-02 Evaluation flow LLM-replay test
+- Type: refactor (tests plus one optional seam); Size: ~400 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: the auto-approve decision is pinned end to end (tests F6).
+- Files: `tests/evaluation-flow.test.ts`, `tests/fixtures/llm/eval-*.json`, `eval-*.expected.json` (new);
+  `services/evaluation.service.ts` only if a seam is needed: an optional trailing parameter for `buildAiContextPack`
+  defaulting to the current function.
+- Steps: stub `globalThis.fetch` with recorded `/api/chat` replies (valid batch, missing option, malformed, timeout);
+  run `evaluateWorkspaceOptionsBatch` and `evaluateTranslationCandidates`; snapshot results without timings; convert
+  the timeout/think/`numPredict` text asserts in `scripts/test-evaluation-guards.ts` into fetch-body asserts.
+- Verify: `STD`.
+- Acceptance: both flows pinned; text-assert baseline lowered for the converted asserts.
+- Rollback: `REVERT`.
+
+### W3-03 Workspace scope and freshness SQL snapshots, list/count DB test
+- Type: refactor (tests only); Size: ~400 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: SQL text of the hot filters and the three freshness SQL copies is pinned (tests Proposal 2 workspace, arch A9).
+- Files: `tests/workspace-scope-sql.test.ts`, `tests/fixtures/workspace/scope-sql.json`,
+  `tests/fixtures/evaluation/freshness-sql.json`, `tests/db/workspace-list.db.test.ts` (new).
+- Steps: `.toSQL()` for about 12 filter combinations (review-signal, source-changed, pack filters) and for each
+  freshness SQL copy; DB test of `listWorkspaceStrings` and `countWorkspaceStrings` on seed rows (ids, order,
+  `displayStatus`).
+- Verify: `STD` with `test:db`.
+- Acceptance: snapshots committed and green.
+- Rollback: `REVERT`.
+
+### W3-04 DB-backed STBL export characterization
+- Type: refactor (tests only); Size: ~300 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: row selection of the export is pinned (tests F5b).
+- Files: `tests/db/stbl-export.db.test.ts`, `tests/fixtures/stbl/expected-export.json` (new).
+- Steps: seed approved, superseded, retired, empty and duplicate rows; call `exportWorkspaceStbl` and
+  `exportWorkspacePackageBundle`; read back with `package-readback`; compare with the expected `{instanceId: text}`;
+  add a DB-backed success case for the mod override.
+- Verify: `STD` with `test:db`.
+- Acceptance: approved-only, lifecycle, recency-wins, empty-drop, test mode and bundle instance all pinned.
+- Rollback: `REVERT`.
+
+### W3-05 Dictionary parser and pack-sync characterization (no DB)
+- Type: refactor (tests plus `export` keywords); Size: ~300 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: tests F7, the no-DB half of the dictionary row of Proposal 2. The DB ingest half is W5-09 (it needs the W4-01
+  enum label on a fresh DB: `services/pack-sync.service.ts` writes `extra_content`).
+- Files: `services/pack-sync.service.ts` (export `preserveExistingWhenMissing`, `hasSteamMetadata`,
+  `applyPackSyncProtection`; no other change), `scripts/test-pack-sync-safety.ts` (its source-regex block becomes
+  table-driven calls), `tests/fixtures/dictionary/*.csv`, `tests/dictionary-parse.test.ts`.
+- Steps: parser tests on 5 sample files (CSV, TSV, BOM, broken row, hex keys); table tests of the three helpers.
+- Verify: `STD`.
+- Acceptance: pinned; text-assert baseline lowered for pack-sync.
+- Rollback: `REVERT`.
+
+### W3-06 Env loader and ops CLI flag characterization
+- Type: refactor (tests only); Size: ~300; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: pin which `DATABASE_URL` each entry style resolves, and how each ops script parses flags today (ops F1, F10,
+  F11, deadcode F16, SPEC defaults 7 and 14).
+- Files: `tests/env-loader.test.ts`, `tests/ops-cli-flags.test.ts`, `tests/fixtures/ops-cli/*.json` (new).
+- Steps: temp-dir `.env`/`.env.local` fixtures for both entry styles; for each ops script, record the parsed options
+  for `--x y`, `--x=y`, missing and unknown flags; inventory flags and scheduled tasks used by callers outside the repo
+  (scripts and tasks under `Documents\ops`) into the fixture, and add any task or supervisor missing from the W0-06
+  FREEZE task inventory to that subsection.
+  Flag parsing is recorded only by calling a parse function in-process: an exported parse function whose module guards
+  `main()` behind its `process.argv[1]` check (today `parseSweepArgs` in `approved-quality-sweep.ts`,
+  `parseApprovedWarningReviewArgs` in `approved-warning-review.ts`, `parseReevaluateFallbackArgs` in
+  `reevaluate-fallback-scores.ts`) or a parse-only seam (the script's existing parse code exported unchanged from a
+  module that runs nothing at import). The test never imports a module that calls `main()` at top level (today, for
+  example, `approve-current-eligible-run.ts`, `approved-memory-propagation-run.ts`, `glossary-impact-audit.ts`) and
+  never spawns an ops script: either would run the script against whatever DB and hub URL the env holds. A script whose
+  parse code cannot be reached this way is listed in the fixture as not characterized, with the reason (a later wave
+  that changes its parsing treats it as uncovered under executor step 2).
+- Verify: `STD`.
+- Acceptance: both pinned; outside-caller flag list committed; `git grep` shows no `spawn`/`exec` of `scripts/ops/`
+  and no import of a top-level-`main()` module in `tests/ops-cli-flags.test.ts`.
+- Rollback: `REVERT`.
+
+### W3-07 Slot-pool order characterization
+- Type: refactor (tests only); Size: ~200; Deps: D1, W2-02; Parallel: yes except with W2-02; OWNER-NOTIFY: no
+- Goal: pin priority order (Ollama) and FIFO (OpenModel, NineRouter), timeout and abort of the 4 pools (hotspots M3).
+- Files: `tests/slot-pools.test.ts` (new).
+- Steps: drive each pool's exported wrapper with fake tasks and fake timers; record start order, timeout rejection and
+  abort behaviour per pool.
+- Verify: `STD`.
+- Acceptance: green on the 4 current pools.
+- Rollback: `REVERT`.
+
+### W3-08 Dictionary-reference runs, reset and failures DB characterization
+- Type: refactor (tests only); Size: ~380 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: SPEC constraint 7 for plan 8: hotspots table "4" lists runs, reset, failures and the indexer among the
+  transactional moves; the only existing test covers failure classification (tests F2 table, about 28 %).
+- Files: `tests/db/dictionary-reference.db.test.ts`, `tests/fixtures/dictionary-reference/*.expected.json` (new).
+- Steps: on seeded sources and embedding rows (small vectors through the real column type): run lifecycle
+  (create, progress, stop, resume, `serializeRun` output); `resetDictionaryVectorIndex` for a source subset and for
+  all (the target of `sims4_dictionary_reference_reset`), including `removeDictionaryReindexQueueJobs` as recorded
+  queue jobs; failure record, list, clear and retry (recorded queue jobs). Expected JSON from current code.
+- Verify: `STD` with `test:db`.
+- Acceptance: runs, reset and failure paths pinned and green.
+- Rollback: `REVERT`.
+
+### W3-09 Network capture script and baselines for the page splits
+- Type: refactor (test tooling); Size: ~350 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
+- Goal: the Phase 9 network capture is a committed tool, so no W9 executor designs it.
+- Files: `tests/e2e/capture-network.mjs`, `tests/fixtures/network/{workspace,prompts,ai-tasks}.json` and
+  `tests/fixtures/network/{workspace,prompts,ai-tasks}.aria.json` (new); `scripts/ops/seed-scratch-project.ts` (from
+  W0-13b, extended); `package.json` (devDependency `playwright`, pinned; script `e2e:capture`);
+  `docs/ops/scratch-stack.md` (one section).
+- Steps:
+  1. Extend the W0-13b seeder, do not write a second one: a `--page-fixture` option adds a second deterministic
+     project (40 strings across all statuses, suggestions, one gendered and one token string) and leaves the W0-13b
+     project untouched, so `MCP-CHECK` fixtures do not change (run `MCP-CHECK` capture to prove it).
+  2. `capture-network.mjs` logs in with the scratch admin, drives a scripted session per page (workspace: open,
+     filter, select, edit draft, approve, unapprove, bulk approve 3, bulk undo; prompts: open, switch, reset dialog
+     cancel; ai-tasks: open list, open one run), records every `/api/` request (URL, method, body) and, after each
+     scripted step, a Playwright aria snapshot of the page; it normalizes ids, timestamps, session values and relative
+     times in both, and in `--check` mode diffs both against the fixtures. This catches render and state regressions
+     that send the same requests. It requires `--base-url http://127.0.0.1:3100` and refuses any other base before
+     opening a page, reads the scratch admin credentials only from `.env.scratch`, and a `--self-test` mode proves a
+     base on port 3000 is refused.
+  3. Baselines captured from main on SCRATCH pinned as in "Pinned SCRATCH for baselines" (`restore -Dump
+     <RefactorBase>`, both seeder projects); run twice on two fresh restores, identical.
+- Verify: `STD` (the script is outside the `npm test` glob); `--self-test` output; two identical captures pasted.
+- Acceptance: `NET-CHECK` usable for W9-01..W9-06.
+- Rollback: `REVERT`.
+
+### W3-10 Route-level writer and refusal characterization for W9-07
+- Type: refactor (tests only); Size: ~350 plus fixtures (split `W3-10a`/`b` by the size rule); Deps: D1 (W0-08a,
+  W0-09d inside); Parallel: yes; OWNER-NOTIFY: no
+- Goal: SPEC constraint 7 for W9-07a-c: every route those waves thin out is characterized in an earlier PR, so the
+  expected JSON is recorded from unchanged code and proven green on main before any route logic moves.
+- Scope: every `app/api/**/route.ts` that imports `@/db` or `drizzle-orm` today (the files W6-04 will allowlist and
+  W9-07a-c will thin out); the exact list goes in the claim and the PR body.
+- Files: `tests/db/route-writers.db.test.ts`, `tests/db/dictionary-strings-route.db.test.ts`,
+  `tests/route-refusals.test.ts` (new), `tests/fixtures/routes/*.expected.json` (new),
+  `tests/architecture/untouched-writers.json` (`characterizedBy` for the route entries this wave covers).
+- Steps:
+  1. Handlers are called directly with `NextRequest`, as W0-05 calls the converter route.
+  2. DB characterization (TEST): for each scoped route whose handler itself writes `translations`,
+     `translation_versions`, `translation_suggestions` or `semantic_translation_memory` (not through a service already
+     in the W0-09 matrix): success path on seeded rows, recording rows changed, `updatedAt`, and approved and
+     human_edited `vietnamese_text` and `status` as they are today. `app/api/dictionary/strings/route.ts` `DELETE`:
+     both the delete-all branch (touches every row with a `sourceId`, approved rows included) and the scoped branch.
+  3. Refusal tests (no DB): 400 for invalid bodies or params and 404 for missing ids on every write handler in scope,
+     with exact response bytes (SPEC default 16).
+  4. Set `characterizedBy` for the covered `untouched-writers.json` entries (this PR adds no line to those route files,
+     so the W0-09d check passes).
+- Verify: `STD` with `test:db`; the expected JSON is produced by unchanged code and committed.
+- Acceptance: every scoped route has refusal tests and, if it writes a protected table itself, a DB characterization;
+  all green on main before W9-07a-c branch.
+- Rollback: `REVERT`.
+
+### D2 Deploy gate 2
+- Type: ops (live deploy); Deps: every W2-* and W3-* row merged or skipped; OWNER-NOTIFY: yes
+- Steps: `DEPLOY`; status-sync docs PR.
+- Acceptance: as D1 (checksum identical, `/workspace` loads, CI green).
+
+## Phase 4: migration chain repairs (live DB)
+
+Every wave here is `db-schema`, OWNER-NOTIFY, idempotent, and a no-op on live unless W0-06 proved an object missing.
+Sequential (all touch the journal). Each PR is rehearsed on SCRATCH before merge; nothing is applied to live until
+W4-05 applies all four in one `D-PROC` session (one dump, one writer freeze). No gate deploy happens between W4-01's
+merge and W4-05. Never edit an applied migration or journal entry.
+
+### W4-01 `sims_pack_type` enum repair and orphan `0012` removal
+- Type: db-schema; Size: ~60; Deps: D2; Parallel: no (journal); OWNER-NOTIFY: yes (at W4-05)
+- Goal: db H2.
+- Files: new migration (guarded `DO $$ ... IF EXISTS label 'free_pack' THEN ALTER TYPE ... RENAME VALUE ... END IF $$`),
+  delete `db/migrations/0012_rename_freepack.sql`, update the W0-07 allow-list, remove its entry from
+  `tests/db/fresh-replay-known-gaps.json`.
+- Steps: `D-PROC` "before merge" rehearsal only.
+- Verify: `STD` with CI `db` job; rehearsal output in the PR; `pg_enum` on fresh equals the W0-06 live labels.
+- Acceptance: fresh and live (rehearsed) have the same labels; approved checksum identical on the rehearsal.
+- Rollback: `REVERT` (not live-applied until W4-05; the W4-05 rollback rules apply after that).
+
+### W4-02 Trigram indexes as a migration
+- Type: db-schema; Size: ~40; Deps: W4-01; Parallel: no; OWNER-NOTIFY: yes (at W4-05)
+- Goal: db M7, ops F9: the 3 indexes from `ensure-workspace-performance.ts` exist on fresh DBs.
+- Files: new migration with `CREATE INDEX IF NOT EXISTS` (same names and definitions as live); the ensure script keeps
+  working as a no-op; known-gaps entries removed.
+- Steps: `D-PROC` "before merge" rehearsal; time it (lock window on live is zero if the indexes exist). `IF NOT
+  EXISTS` silently keeps an invalid index: an index W0-06 recorded with `indisvalid = false` is W4-03's job.
+- Verify / Acceptance / Rollback: as W4-01; after W4-05, `pg_index.indisvalid` is true for all 3 on live.
+
+### W4-03 Repair migration for objects proven missing (conditional)
+- Type: db-schema; Size: ~60; Deps: W4-02; Parallel: no; OWNER-NOTIFY: yes (at W4-05)
+- Goal: db H1: objects that the 5 backward journal entries may have skipped, or that the W0-08b replay check recorded,
+  plus any index W0-06 recorded as invalid (guarded `DROP INDEX IF EXISTS` and re-create with the live definition,
+  only when `indisvalid` is false).
+- Steps: if W0-06 and `fresh-replay-known-gaps.json` show nothing left, mark `skipped: none missing` with the evidence
+  link. Otherwise one idempotent migration (`IF NOT EXISTS` / guarded `DO` blocks) for exactly those objects; the
+  known-gaps file ends empty; `D-PROC` "before merge" rehearsal.
+- Verify / Acceptance / Rollback: as W4-01.
+
+### W4-04 Snapshot rebaseline, schema-declared indexes, generate-empty check
+- Type: db-schema; Size: ~150 plus snapshot JSON; Deps: W4-03; Parallel: no; OWNER-NOTIFY: yes (at W4-05)
+- Goal: db H3, SPEC G3: `drizzle-kit generate` emits nothing.
+- Files: new migration whose SQL is `SELECT 1;` with a full snapshot; GIN and HNSW indexes declared in `db/schema/**`
+  with the live names and definitions. The live dictionary-reference HNSW index is a partial expression index:
+  `USING hnsw ((subvector("embedding", 1, 512)::vector(512)) vector_cosine_ops) WHERE "embedding_model" = ... AND
+  "embedding_input_version" = ...` (migration `0020_dictionary_reference_subvector512_hnsw.sql`), not a plain
+  `vector(4096)` index. CI `db` job asserts `drizzle-kit generate --out <temp>` writes nothing, and makes
+  `drizzle-kit check` blocking.
+- Fallback: if drizzle-kit 0.31 cannot represent an index so that `generate` stays empty, keep that index
+  migration-only (not declared in `db/schema`), list it in `docs/refactor/schema-exclusions.md`, and make the
+  generate-empty assertion ignore exactly the statements for listed indexes.
+- Steps: `D-PROC` "before merge" rehearsal.
+- Verify: `STD`; CI generate-empty and check steps blocking.
+- Acceptance: generate emits nothing (or only listed exclusions) on a fresh DB; approved checksum identical on the
+  rehearsal.
+- Rollback: as W4-01.
+
+### W4-05 Live apply of W4-01..W4-04
+- Type: db-schema (live apply, no PR except the status line); Deps: W4-04 (W4-03 merged or skipped); Parallel: no;
+  OWNER-NOTIFY: yes
+- Steps: `D-PROC` "after merge" at the merge sha of W4-04, which contains all four migrations; the rehearsal in step 4
+  applies all of them to the restored copy in one run.
+- Acceptance: approved checksum and per-status counts identical; one new `__drizzle_migrations` row per applied
+  migration (3 or 4); `pg_enum` and indexes on live equal the fresh replay.
+- Rollback: inside the `D-PROC` `FREEZE` window (before its `FREEZE` step 7b): `DB-ROLLBACK`, then `REVERT` of the four PRs in
+  reverse order. After unfreezing: fix-forward only (the migrations are additive or no-ops on live; no app code
+  depends on them), per `DB-ROLLBACK` "After unfreezing".
+
+## Phase 5: domain core
+
+Pure modules with direct tests (SPEC G4, G2 prompt layer). Exit: goldens byte-identical, `npm ls @langchain` empty.
+
+**`domain/` import rule (all Phase 5 waves, enforced by W6-04/W9-08):** a file under `domain/` imports only other
+`domain/` files, `zod`, Node built-ins, and `import type` from `types/` and `contracts/`. No `db`, `env`, `ollama`,
+`queue`, `services/` or `lib/` import (a moved block's `@/lib/textUtils` or `@/lib/protected-syntax` import is
+repointed to `domain/text/`, which W5-00 creates). A block that needs anything else stays where it is and is named in
+the PR body.
+
+**Worker image (D3 and later):** the worker runs from TS source (`package.json` `"worker": "tsx run-worker.ts"`), and
+the `Dockerfile` runtime stage copies only listed top-level folders. Every new top-level folder that `run-worker.ts`
+reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first creates it with a runtime import) gets a
+`COPY --from=builder --chown=nextjs:nodejs /app/<folder> ./<folder>` line in the same PR; W5-00's test enforces it.
+
+### W5-00 `domain/text/` moves and worker image `domain` folder
+- Type: pure-move; Size: ~60 non-move lines; Deps: D2; Parallel: no (first `domain/` wave; W5-01, W5-03, W5-04a and
+  W5-07 depend on it); OWNER-NOTIFY: no
+- Goal: the two pure text helpers that moved domain blocks import (`decodeSimsText`, `compareProtectedSyntax`,
+  `stripSimsProtectedSyntax`) live in `domain/` before anything moves next to them, so the W9-08 boundary allowlist can
+  end empty; the worker image can resolve `domain/`.
+- Files: `git mv lib/textUtils.ts lib/protected-syntax.ts lib/evaluation-mode.ts` into `domain/text/` (the first two;
+  both pure, `protected-syntax` imports only `textUtils`) and `domain/evaluation/mode.ts` (the third; pure, 12 lines);
+  one-line re-exports at every old path; module map in `tests/_lib/module-source.ts`; `Dockerfile` (one `COPY` line for
+  `/app/domain`); `tests/architecture/dockerfile-worker-folders.test.ts` (new).
+- Steps:
+  1. The moves and shims.
+  2. `Dockerfile`: `COPY --from=builder --chown=nextjs:nodejs /app/domain ./domain` beside the other source folders.
+  3. The test walks the static imports reachable from `run-worker.ts` (relative and `@/` paths, `import type`
+     excluded), collects their top-level folders, and asserts the `Dockerfile` runtime stage has a `COPY` line for each.
+- Verify: `STD`; `MOVE-CHECK`; on SCRATCH: `scratch-stack.ps1 build` from this worktree, `restore`, `up`; the worker log
+  shows every queue of `lib/queue.ts` registered and no module-resolution error; `getJobCounts()` reads from the worker
+  container for every queue; `down`. Output in the PR.
+- Acceptance: the shims keep every old import working; the folder test is green and fails when the new `COPY` line is
+  removed locally (shown in the PR, not committed); the SCRATCH worker starts.
+- Rollback: `REVERT`.
+
+### W5-01 `domain/stbl/` file moves
+- Type: pure-move; Size: ~40 non-move lines; Deps: W5-00; Parallel: yes with W5-03, W5-07; OWNER-NOTIFY: no
+- Goal: arch A7, first half.
+- Files: `git mv` `lib/stbl-writer.ts`, `lib/package-writer.ts`, `lib/stbl-preflight.ts`,
+  `scripts/release/package-readback.ts` (reader + refpack), `scripts/release/mod-override.ts` into `domain/stbl/`;
+  one-line re-exports at every old path; module map in `tests/_lib/module-source.ts`. `stbl-preflight`'s
+  `./protected-syntax` import is repointed to `domain/text/` (an import line, allowed by `MOVE-CHECK`).
+- Verify: `STD`; `MOVE-CHECK`; W5-00's Dockerfile folder test green; on SCRATCH: `scratch-stack.ps1 build` + `up`,
+  the worker log shows every queue registered, and `getJobCounts()` reads from the worker (output in the PR).
+- Acceptance: goldens and all export tests unchanged; `domain/stbl/` imports only what the `domain/` rule allows.
+- Rollback: `REVERT`.
+
+### W5-02 STBL codec consolidation and `services` off `scripts/release`
+- Type: refactor; Size: ~300; Deps: W5-01; Parallel: yes with W5-07 (not W5-03: both edit
+  `services/workspace.service.ts`); OWNER-NOTIFY: no
+- Goal: both instance-key parsers in one module (kept as two functions: they disagree); the XML codec leaves the
+  converter route; nothing in `services/` imports `scripts/release/*`.
+- Files: `domain/stbl/xml-codec.ts`, `domain/stbl/instance-key.ts` (new), `app/api/converter/convert/route.ts`,
+  the `scripts/release/*` imports of `services/workspace.service.ts`, `domain/stbl/*`.
+- Steps: move `buildStblXml`/`parseStblXml`; move `toHexInstanceId` (from the converter route) and `parseStblKey` (from
+  `domain/stbl/stbl-writer.ts`) verbatim into `domain/stbl/instance-key.ts` as two named exports, re-exported where
+  they were. They are not unified: `toHexInstanceId` reads bare digits as decimal (`'123'` gives `'0x0000007B'`),
+  returns a string and passes unknown text through; `parseStblKey` tests hex before decimal (`'123'` gives `0x123`),
+  returns a number and throws on unknown text. A table test pins both functions on the same inputs (`0x`-prefixed hex,
+  bare hex letters, a digit-only key, empty and unknown text), recording the divergence. Repoint imports. Any
+  unification is a separate `Harden:`/`behavior-change` row with an owner-visible reason, not part of this program.
+- Verify: `STD`; goldens byte-identical (W0-05 includes a digit-only key); `git grep "scripts/release" services/` empty.
+- Acceptance: as goal; W0-05 and W3-04 fixtures unchanged; the divergence table test green.
+- Rollback: `REVERT`.
+
+### W5-03 `domain/translation-status.ts`
+- Type: refactor; Size: ~300; Deps: D2 (W0-09a/b, W0-11a inside), W0-09c, W5-00; Parallel: yes with W5-01, W5-07 (not W5-02:
+  `services/workspace.service.ts`); OWNER-NOTIFY: no
+- Goal: arch A3: `PROTECTED_STATUSES`, `isProtectedStatus()`, `protectedStatusSql(column)` replace every inline copy.
+- Files: `domain/translation-status.ts` (new, with unit test), `services/translation.service.ts` (the protected-status
+  checks inside `applyBatchGeneratedSuggestion`, `applyGeneratedFallbackResult`, `applyCandidateEvaluationResult`,
+  `markCandidateEvaluationFailure`, and the W1-07 check in `markBatchTranslationFailure`), the W1-06 check in the bulk-delete functions, other inline copies found by grep
+  (exact list posted in the claim before branching; `services/evaluation.service.ts` copies included, since W5-04a
+  waits for this wave); `tests/architecture/approved-status-literal.test.ts` (allowlist of files that may contain
+  `status: 'approved'` today; shrinks later).
+- Steps: one call site per commit; `.toSQL()` text identical for each SQL site.
+- Verify: `STD` with `test:db` (W0-09a-c matrix green, expected JSON unchanged).
+- Acceptance: no inline protected-status list left outside the module.
+- Rollback: `REVERT`.
+
+### W5-04a `domain/evaluation/`: schemas, output parse, known-term data
+- Type: pure-move; Size: block moves plus ~80; Deps: W5-03, W5-00, D2 (W3-02 inside); Parallel: yes with W5-01,
+  W5-02, W5-07; OWNER-NOTIFY: no
+- Goal: arch A4, hotspots plan 4 (pure rows only).
+- Files: from `services/evaluation.service.ts`: the block from `rubricSchema` through
+  `parseWorkspaceOptionBatchEvaluationOutput`, and the block from `VIETNAMESE_COMMON_WORDS` through
+  `composeKnownTermReasoning` (it ends right before `stripProtectedSyntax`, the first symbol of W5-04b), into `domain/evaluation/{schemas,llm-output-parse,known-term-policies}.ts`; barrel re-exports in the
+  old file; `contracts/evaluation-context.ts` (new, type-only) if step 1 needs it.
+- Steps:
+  1. First commit, type-only moves: the moved blocks use `AiContextPack` (from `./ai-context-pack.service`),
+     `RagRetrievalBudgetProfile` (from `./rag-retrieval.service`) and types from `@/types`. `@/types` stays (allowed as
+     `import type`); `EvaluationMode` is already in `domain/evaluation/mode.ts` (W5-00). Move the `AiContextPack` and
+     `RagRetrievalBudgetProfile` declarations (and only the types they reference) verbatim into
+     `contracts/evaluation-context.ts` with `export type { ... }` re-exports at the old places. If that type tree is
+     over about 150 lines, leave the types where they are and keep every block that needs them in the service (named
+     in the PR body; W7-04 moves it into `services/evaluation/`). A block whose only reason to stay is the env
+     threshold follows W5-04c.
+  2. Verbatim moves; `decodeSimsText` and protected-syntax imports repointed to `domain/text/`; no `db`, `env`,
+     `ollama`, `queue`, `services/` or `lib/` import in `domain/evaluation/`.
+- Verify: `STD`; `MOVE-CHECK`; W3-02 snapshots unchanged; W5-00's Dockerfile folder test green (it covers `contracts/`
+  only if a runtime import reaches it; type-only files are erased by `tsx`).
+- Acceptance: domain files follow the `domain/` import rule (Phase 5 intro).
+- Rollback: `REVERT`.
+
+### W5-04b `domain/evaluation/`: deterministic checks, safety, candidate policy
+- Type: pure-move; Size: block moves plus ~80; Deps: W5-04a; Parallel: as W5-04a; OWNER-NOTIFY: no
+- Files: from `services/evaluation.service.ts`: the deterministic checks from `stripProtectedSyntax` through
+  `validateReasoningGroundingWithMetadata`, `validateReasoningGrounding` and `buildBlockedReason`; `inspectTranslationCandidate` through `shouldUseDeterministicWorkspaceScore` and its pure
+  helpers; `toCandidateScore` through `applyCandidateCloseTiePolicy`; into
+  `domain/evaluation/{deterministic-checks,safety,candidate-policy}.ts`, **except** the functions that read
+  `env.AUTO_APPROVE_MIN_SCORE_PERCENT` (today `finalizeCandidateEvaluation` and `applyCandidateCloseTiePolicy`; the
+  claim lists the grep result), which stay in the service for W5-04c. `test-evaluation-guards` imports the moved domain
+  functions directly; its env stubs stay until W5-04c.
+- Verify / Acceptance / Rollback: as W5-04a.
+
+### W5-04c Env threshold as a parameter for the candidate policy
+- Type: refactor; Size: ~150; Deps: W5-04b; Parallel: as W5-04a; OWNER-NOTIFY: no
+- Goal: SPEC G4 (no `env` in `domain/evaluation/`, guards tested without env stubs) without changing any call site.
+- Files: `services/evaluation.service.ts` (the functions W5-04b left for the threshold),
+  `domain/evaluation/candidate-policy.ts`, `scripts/test-evaluation-guards.ts`.
+- Steps: each such function moves into `domain/evaluation/candidate-policy.ts` with one added parameter
+  `minScorePercent: number` in place of the `env.AUTO_APPROVE_MIN_SCORE_PERCENT` reads; the service keeps an exported
+  wrapper with the old name and signature that passes `env.AUTO_APPROVE_MIN_SCORE_PERCENT` (same value, read at the
+  same point as today). `test-evaluation-guards` calls the domain functions with `95` (its current stub value) and
+  drops the `AUTO_APPROVE_MIN_SCORE_PERCENT` stub if nothing else needs it.
+- Commits (SPEC constraint 1, per commit): first a move-only commit (the functions moved verbatim into
+  `domain/evaluation/candidate-policy.ts` with a re-export at the old place) that passes `MOVE-CHECK`; then a separate
+  change commit (the `minScorePercent` parameter, the wrappers, the test edits).
+- Verify: `STD`; `MOVE-CHECK` on the move commit; W3-02 snapshots unchanged; a test calls each wrapper and the domain
+  function with the env value and asserts equal results.
+- Acceptance: no `env` reference under `domain/`; service call sites unchanged.
+- Rollback: `REVERT`.
+
+### W5-05 Score freshness TS and SQL in one place
+- Type: refactor; Size: ~200; Deps: W5-04b; Parallel: no with W5-06 (both edit
+  `scripts/ops/approve-current-eligible-run.ts`, which holds a freshness SQL copy); yes with W5-07; OWNER-NOTIFY: no
+- Goal: arch A9: `freshScoreSql`/`staleScoreSql` beside `isCandidateScoreStale`, parity test; the 3 SQL copies use
+  them with identical SQL text. The fallback-path divergence is preserved and documented in the test, not fixed.
+- Files: `domain/evaluation/freshness.ts` (new), the three files holding the SQL copies (claim lists them).
+- Verify: `STD`; `tests/fixtures/evaluation/freshness-sql.json` unchanged.
+- Acceptance: one definition; parity test green.
+- Rollback: `REVERT`.
+
+### W5-06 `domain/approval-policy/` shared with ops scripts
+- Type: refactor; Size: ~350; Deps: W5-04c; Parallel: yes with W5-07 (not W5-05: shared approval ops script);
+  OWNER-NOTIFY: no
+- Goal: ops F2, hotspots M5, plan 7 approval-policy row: `HARD_BLOCKERS`, `hasHardBlocker`, `scorePercent`,
+  `normalizeCandidateScores`, thresholds, `isSafeAutoApprovalCandidate`, ranking, `RECOMMENDED_SCORE_PERCENT`.
+- Files: `domain/approval-policy/*`, `services/translation-suggestions.service.ts` (barrel), the 5 approval ops
+  scripts, `app/workspace/page.tsx` (its `RECOMMENDED_SCORE_PERCENT` constant only).
+- Steps: parity test runs the old copies and the new module over the guard fixtures before the copies are deleted
+  (same PR); `glossary_locked_missing` per the W0-06 fact (remove from scripts if no persisted score carries it,
+  otherwise add to `EvaluationRiskFlag`); no selection changes. Thresholds follow W5-04c: the domain functions
+  (`isSafeAutoApprovalCandidate` and the others that today read `env.AUTO_APPROVE_MIN_SCORE_PERCENT` in
+  `translation-suggestions.service.ts`) take `minScorePercent` as a parameter; the service passes
+  `env.AUTO_APPROVE_MIN_SCORE_PERCENT` through same-name wrappers, and service-level code that reads it inline (for
+  example `finalizeWorkspaceOptionEvaluations`) stays in the service. The ops scripts pass the value they use today.
+  `domain/approval-policy/` exports literal constants only (`RECOMMENDED_SCORE_PERCENT` and similar), never `env`.
+- Verify: `STD`; parity test.
+- Acceptance: one policy module; the 5 scripts and the page import it.
+- Rollback: `REVERT`.
+
+### W5-07 `domain/prompts/` local template and parser
+- Type: refactor; Size: ~400; Deps: D2 (W3-01, W2-02 inside), W5-00; Parallel: yes with W5-01..W5-06 except while W5-04a-c
+  hold `services/evaluation.service.ts` (claim); OWNER-NOTIFY: no
+- Goal: stack S5, ADR 0001 step 3.
+- Files: `domain/prompts/*` (template strings moved verbatim, local `render`, local `getFormatInstructions` and JSON
+  output parser), the 7 call sites named in W3-01: `services/batch-translation.service.ts` (1),
+  `services/evaluation.service.ts` (5), `services/pronoun.service.ts` (1). Claim all three files.
+- Commits (SPEC constraint 1, per commit): first a move-only commit (the template strings moved verbatim into
+  `domain/prompts/`, re-exported at their old place) that passes `MOVE-CHECK`; then the change commits below.
+- Steps: swap one call site per commit; the renderer never re-parses substituted values (W3-01 brace cases); the local
+  format instructions equal the 6 W3-01 format-instruction fixtures byte for byte; the parser accepts every input the
+  LangChain parser accepted, in a table test with rows for all 6 schemas (`batchTranslationSchema`,
+  `candidateEvaluationSchema`, `workspaceOptionBatchEvaluationSchema`, `singleCandidateEvaluationSchema`,
+  `tieBreakSchema`, `pronounPredictionSchema`).
+- Verify: `STD`; `MOVE-CHECK` on the move commit; W3-01 fixtures byte-identical (7 prompts, 6 format instructions).
+- Acceptance: no `@langchain/core` import left in app code (`git grep -l "@langchain/core"` over `services lib app
+  workers scripts` empty).
+- Rollback: `REVERT`.
+
+### W5-08 Uninstall `@langchain/core`
+- Type: refactor; Size: ~10 plus lockfile; Deps: W5-07; Parallel: yes; OWNER-NOTIFY: no
+- Files: `package.json`, `package-lock.json`.
+- Verify: `STD`; `npm ls @langchain` empty; `scratch-stack.ps1 build`.
+- Acceptance / Rollback: as goal / `REVERT`, `npm ci`.
+
+### W5-09 Dictionary ingest DB characterization (moved from W3-05)
+- Type: refactor (tests only); Size: ~250 plus fixtures; Deps: D2, W4-01; Parallel: yes; OWNER-NOTIFY: no
+- Goal: the DB half of tests F7, on a fresh schema that has the `extra_content` label.
+- Files: `tests/db/dictionary-ingest.db.test.ts` (new), fixtures from W3-05.
+- Steps: DB ingest twice (merge, then `merge_mark_missing` over 2 chunks) asserting lifecycle, `source_import_runs`
+  and approved rows surviving.
+- Verify: `STD` with `test:db`.
+- Acceptance: pinned and green; must merge before W9-07b.
+- Rollback: `REVERT`.
+
+### D3 Deploy gate 3
+- Type: ops (live deploy); Deps: every W4-*, W5-* row merged or skipped (W4-05 done); OWNER-NOTIFY: yes
+- Steps: `DEPLOY`; status-sync docs PR.
+- Acceptance: as D1; goldens unchanged on main.
+
+## Phase 6: boundaries and ops hygiene
+
+SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowlisted files.
+
+### W6-01 `contracts/` for workspace DTOs
+- Type: refactor; Size: ~400 (mostly type moves); Deps: D3, W5-02, W5-06; Parallel: yes with W6-02, W6-05a-c, W6-06,
+  W6-07a/b; OWNER-NOTIFY: no
+- Goal: arch A12, hotspots M4, L4: workspace list, detail, approval and option DTOs declared once; one
+  `normalizeDisplayStatus` and `getErrorMessage`.
+- Files: `contracts/workspace.ts`, `contracts/workspace-options.ts` (new); in `app/workspace/page.tsx` the DTO types
+  `WorkspaceListItem`, `WorkspaceDetail`, `WorkspaceMutationResponse` and the other response types declared before
+  `SaveState`; `hooks/workspace/*`; type exports of `services/workspace.service.ts` and
+  `services/translation-suggestions.service.ts`; `Dockerfile` (`COPY --from=builder --chown=nextjs:nodejs
+  /app/contracts ./contracts`, unless an earlier wave added it).
+- Verify: `STD`; W5-00's Dockerfile folder test green; on SCRATCH: `scratch-stack.ps1 build` + `up`, the worker log
+  shows every queue registered, and `getJobCounts()` reads from the worker (output in the PR).
+- Acceptance: page, hooks and services import one declaration; no runtime import from `contracts/` into `db`/services;
+  the worker image contains `contracts/`.
+- Rollback: `REVERT`.
+
+### W6-02 Full-translate run-state contract and `lib/runtime-paths.ts`
+- Type: refactor; Size: ~300; Deps: D3; Parallel: yes with W6-01, W6-05a-c; OWNER-NOTIFY: no
+- Goal: arch A11, deadcode F15, ops F5, SPEC default 15: one module for paths, JSON shape and `runId` normalization,
+  used by route, worker and CLI; paths default to today's `.omx` locations.
+- Files: `services/full-translate/run-state.ts`, `lib/runtime-paths.ts` (new), the route, worker and CLI that define
+  the contract today (`app/api/workspace/full-translate/*`), `app/ai-tasks/page.tsx` readers if they hard-code paths.
+- Verify: `STD`; a test writes a run-state file through the module and reads it with the old reader logic; on SCRATCH
+  with run-state files copied (read-only copy) from the main checkout's `.omx` into the scratch web container's path,
+  the AI tasks page lists them.
+- Acceptance: one definition; existing run files readable.
+- Rollback: `REVERT`.
+
+### W6-03 Break service cycles, `madge` in CI
+- Type: refactor; Size: ~200; Deps: W6-01; Parallel: yes with W6-05a-c..W6-08; OWNER-NOTIFY: no
+- Goal: arch A5, A14, stack S6 first half: type edges go through `contracts/`, runtime cycle broken, review-signal
+  constants move from `components/` to `domain/review-signals/` so the worker no longer imports UI code.
+- Files: the cycle members reported by `npx madge --circular --extensions ts,tsx services lib workers`, review-signal
+  modules, `.github/workflows/ci.yml` (madge step), `package.json` (devDependency `madge`).
+- Verify: `STD`; madge reports 0.
+- Acceptance: 0 cycles enforced in CI; `STD` includes madge from here on.
+- Rollback: `REVERT`.
+
+### W6-04 Boundary lint in warn mode with allowlist
+- Type: ops; Size: ~150; Deps: W6-03; Parallel: yes with W6-05a-c..W6-11b; OWNER-NOTIFY: no
+- Goal: SPEC dependency rules 1-7 as `no-restricted-imports` per folder at warn level; the allowlist lists today's
+  violators (the `app/api` files importing `@/db` or `drizzle-orm`, others found).
+- Files: `eslint.config.mjs`, `tests/architecture/boundary-allowlist.json` (read by the config).
+- Verify: `STD`; `npx eslint .` warnings only on allowlisted files.
+- Acceptance: a new violation outside the allowlist fails CI (`--max-warnings` tied to the allowlist count).
+- Rollback: `REVERT`.
+
+### W6-05a `scripts/ops/_lib`: cli and hub-client, approval scripts
+- Type: refactor; Size: ~350; Deps: D3 (W3-06, W5-06 inside); Parallel: yes with W6-01..W6-04; OWNER-NOTIFY: no
+- Goal: ops F1, F11 (structure only): `scripts/ops/_lib/{cli,hub-client}.ts` built from the duplicated code with
+  today's lenient parsing kept exactly (unknown flags still ignored).
+- Files: `scripts/ops/_lib/cli.ts`, `scripts/ops/_lib/hub-client.ts` (new), the 5 approval ops scripts.
+- Steps: one script per commit; W3-06 fixtures identical for every case including unknown flags.
+- Verify: `STD`; W3-06 test unchanged.
+- Rollback: `REVERT`.
+
+### W6-05b `scripts/ops/_lib`: run-state and reports, remaining scripts
+- Type: refactor; Size: ~350; Deps: W6-05a; Parallel: as W6-05a; OWNER-NOTIFY: no
+- Files: `scripts/ops/_lib/{run-state,reports}.ts` (new), the remaining `scripts/ops/*.ts` that duplicate them.
+- Steps / Verify / Rollback: as W6-05a.
+
+### W6-05c Strict flag parsing in `scripts/ops/_lib/cli.ts`
+- Type: behavior-change (unknown flags exit 2); Size: ~120; Deps: W6-05b; Parallel: yes; OWNER-NOTIFY: no
+- Goal: SPEC default 7: `node:util parseArgs` `strict: true`; both `--x y` and `--x=y`; flag names, defaults and
+  editor ids unchanged; write-by-default kept.
+- Files: `scripts/ops/_lib/cli.ts`, `tests/ops-cli-flags.test.ts` fixture for the unknown-flag case.
+- Steps: before merge, confirm every outside caller in the W3-06 inventory uses only known flags (list in the PR).
+- Verify: `STD`; W3-06 fixtures identical except the unknown-flag case, which now exits 2.
+- Acceptance: all ops scripts reject unknown flags; outside callers verified.
+- Rollback: `REVERT`.
+
+### W6-06 One env loader and redacted DB banner
+- Type: refactor; Size: ~300; Deps: D3 (W3-06 inside); Parallel: yes with W6-01..W6-04 and W6-05c (not W6-05a/b:
+  both edit dotenv entry points under `scripts/ops`); OWNER-NOTIFY: no
+- Goal: ops F10, deadcode F16, SPEC default 14: one loader honoring `.env.local` exactly where `db/index.ts` does
+  today; ops scripts print a redacted DB target (host and DB name only) to stderr, never stdout.
+- Files: `lib/env-loader.ts` (new), `db/index.ts`, the entry points that call `dotenv` today (claim lists them).
+- Verify: `STD`; W3-06 env test unchanged.
+- Acceptance: one loader; every entry style resolves the same `DATABASE_URL` as before.
+- Rollback: `REVERT`.
+
+### W6-07a Worker registry table
+- Type: refactor; Size: ~200; Deps: D3; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no
+- Goal: ops F13 (structure only): `run-worker.ts` builds its workers from a registry table; identical startup log
+  lines, queue names, options and shutdown behaviour as today.
+- Files: `run-worker.ts`, `workers/registry.ts` (new), `tests/worker-registry.test.ts` (new: registry entries equal
+  today's queue names and options).
+- Verify: `STD`; on SCRATCH the worker's startup log lines equal main's (diff in the PR).
+- Rollback: `REVERT`.
+
+### W6-07b Worker clean shutdown
+- Type: behavior-change (shutdown); Size: ~150; Deps: W6-07a; Parallel: yes except with W6-08 (compose); OWNER-NOTIFY: no
+- Goal: shutdown timeout; closes Redis and the DB pool; compose `stop_grace_period: 60s` and `init: true`.
+  `maxStalledCount` unchanged (SPEC default 20).
+- Files: `run-worker.ts`, `docker-compose.yml` (worker service keys), `docker-compose.scratch.yml`, a shutdown test
+  with a fake worker.
+- Verify: `STD`; on SCRATCH: start the worker, enqueue a short job on the probe queue `s4hub-probe` (a registry entry
+  enabled only when `SCRATCH_PROBE_QUEUE=1`, absent from live env), `docker compose -p s4hub-scratch stop worker`,
+  confirm the job finished or returned to the queue and the process exited inside the grace period.
+- Acceptance: clean exit within 60 s; old behaviour (hard kill) shown in the test's first commit.
+- Rollback: `REVERT`.
+
+### W6-08 Compose env anchor and env schema parity
+- Type: ops; Size: ~150; Deps: W6-07b; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no
+- Goal: ops F7: `x-app-env` anchor with identical values; `PROCESS_QUEUES` and `ALLOW_LOCAL_DICTIONARY_WORKER` in the
+  env schema; `.env.example` parity test.
+- Files: `docker-compose.yml`, `lib/env.ts`, `.env.example`, `tests/env-example-parity.test.ts` (new).
+- Verify: `STD`; `LIVE-COMPOSE config` (read-only) resolved env per service identical before and after (diff in the PR).
+- Acceptance: as goal.
+- Rollback: `REVERT`.
+
+### W6-09a Delete dead UI files and `data/tokens.json`
+- Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-01..W6-08; OWNER-NOTIFY: no
+- Goal: deadcode F6, F8 (first part).
+- Files: the 7 dead UI files of deadcode F6, `data/tokens.json`, tests whose only target is a deleted file.
+- Steps: per-file grep proves no importer; removed text asserts listed (shared rule exception); baseline lowered.
+  If the deletions exceed about 400 lines, move files to W6-09c.
+- Verify: `STD`; `npx knip` shows these files gone.
+- Rollback: `REVERT`.
+
+### W6-09b Delete `xml-dlc-parser` and orphan ETL scripts
+- Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-09a; OWNER-NOTIFY: no
+- Files: `xml-dlc-parser` and the orphan ETL scripts of deadcode F13; npm scripts for loaders that stay.
+- Steps / Verify / Rollback: as W6-09a.
+
+### W6-09c Delete remaining dead files, add `knip.json`
+- Type: refactor (dead code); Size: ~150 plus deletions up to about 400; Deps: W6-09a, W6-09b; Parallel: yes;
+  OWNER-NOTIFY: no
+- Goal: deadcode F17, ops F18: empty `docker` file, stale cleanup audit, any overflow from W6-09a/b; `knip.json` with
+  an informational CI step. Untracked local files stay (SPEC default 23).
+- Verify: `STD`; `npx knip` unused files = 0.
+- Rollback: `REVERT`.
+
+### W6-10a Delete dead exports: translation and suggestion services
+- Type: refactor (dead code); Size: ~-250; Deps: W6-09c, W6-01; Parallel: yes with W6-10b; OWNER-NOTIFY: no
+- Goal: deadcode F7 (the writers went in W0-11a/b): `getTranslationGroup`, `listTranslations`,
+  `findDuplicateInstanceIds` in `services/translation.service.ts`; `getMemorySuggestionsForString`,
+  `listTranslationSuggestions` in `services/translation-suggestions.service.ts`.
+- Verify: `STD` with `test:db`; protection matrix expected JSON unchanged (no matrix row calls these readers).
+- Rollback: `REVERT`.
+
+### W6-10b Delete dead exports: dictionary, context, rag, lib, schema
+- Type: refactor (dead code); Size: ~-350; Deps: W6-09c; Parallel: yes with W6-10a; OWNER-NOTIFY: no
+- Files: the remaining deadcode F7 names: `ingestDictionaryPayload`, `formatHexDictionaryKey`,
+  `getTranslationContext`, `formatDebugErrorResponse`, `getPackOptionByTag`, `suggestTabularColumns`,
+  `getRagTrustLevel`, `buildRagEvidenceSummary`, `scheduleDictionaryReferenceRemoval`, `getDefaultDictionaryFallbacks`,
+  `isDedicatedTranslationDraftModel`, `previewPronounNormalization`, `MIN_VECTOR_SIMILARITY`, `vectorDimensions`.
+- Verify: `STD`.
+- Rollback: `REVERT`.
+
+### W6-10c Remove `export` from in-file-only names
+- Type: refactor; Size: ~120; Deps: W6-10a, W6-10b, W6-02 (it restructures `app/api/workspace/full-translate/shared.ts`,
+  so the knip delta is computed on the right base); Parallel: yes; OWNER-NOTIFY: no
+- Goal: the 60 in-file-only exports lose `export` (15 of them in `app/api/workspace/full-translate/shared.ts`; recount
+  that file's names after W6-02).
+- Verify: `STD`; knip unused exports dropped by at least 83 since W6-10a started.
+- Rollback: `REVERT`.
+
+### W6-11a Wiki run fingerprint: extract both builders verbatim
+- Type: pure-move; Size: block moves plus ~80; Deps: D3; Parallel: yes; OWNER-NOTIFY: no
+- Goal: SPEC default 13, step 1 (arch A15): the route's and the archive service's fingerprint and bucket builders move
+  verbatim into `domain/knowledge/wiki-run-fingerprint.ts` as two functions, with a test pinning each one's output.
+- Files: `app/api/knowledge/wiki-runs/route.ts`, `services/wiki-run-archive.service.ts`,
+  `domain/knowledge/wiki-run-fingerprint.ts` and its test (new).
+- Verify: `STD`; `MOVE-CHECK`.
+- Rollback: `REVERT`.
+
+### W6-11b Wiki run fingerprint: one function including `namespaceScope`
+- Type: behavior-change; Size: ~100; Deps: W6-11a; Parallel: yes; OWNER-NOTIFY: no
+- Goal: SPEC default 13: both callers use one fingerprint that includes `namespaceScope`. Bucket logic stays as is
+  (out of the default's scope). Knowledge runs only; no translation table is touched.
+- Verify: `STD`; the test shows old outputs (two builders) and the new single output.
+- Rollback: `REVERT`.
+
+### D4 Deploy gate 4
+- Type: ops (live deploy); Deps: every W6-* row merged or skipped; OWNER-NOTIFY: yes
+- Steps: `DEPLOY` (compose changes from W6-07b and W6-08 apply here; `LIVE-COMPOSE config` diff checked); status-sync PR.
+- Acceptance: as D1; worker stops within the grace period on the post-deploy restart.
+
+## Phase 7: god modules behind facades
+
+SPEC G6, hotspots plans 2, 4, 6, 7, 8. Old files stay as barrels so no importer changes. Every wave: `STD` (madge
+included), `MOVE-CHECK`, `MCP-CHECK`. Exit: no new file under `services/<context>/` over 1,000 lines; matrix, goldens
+and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
+
+### W7-01 Workspace service: pure parts
+- Type: pure-move; Size: block moves plus ~60; Deps: D4; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no
+- Files: from `services/workspace.service.ts`: `makeTargetRowId` through `getPageSize` into
+  `services/workspace/row-id.ts`; `buildWorkspaceScopeWhere` and the SQL filter builders after it (up to
+  `deriveWorkspaceDisplayStatus`) into `filters-sql.ts`; `deriveWorkspaceDisplayStatus` and `toWorkspaceListItem` into
+  `list-item.ts`.
+- Verify: `STD`; `MOVE-CHECK`; W3-03 SQL snapshots unchanged.
+- Acceptance / Rollback: 21 importers unchanged / `REVERT`.
+
+### W7-02a Workspace service: dictionary sync, export
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-01; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no
+- Files: from `scheduleSemanticRemovalBatch` up to `loadStblExportRows` into `services/workspace/dictionary-sync.service.ts`;
+  from `loadStblExportRows` up to `listWorkspaceStrings` into `export.service.ts`.
+- Verify: `STD` with `test:db`; `MOVE-CHECK`; `MCP-CHECK`; STBL goldens and W3-04 unchanged.
+- Acceptance / Rollback: as above.
+
+### W7-02b Workspace service: list/count queries, detail and focus
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-02a; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no
+- Goal: the block from `listWorkspaceStrings` up to `ensureWorkspaceTargetForRowId` is about 1,050 lines, over SPEC
+  G6's 1,000-line cap for one file, so it lands in two files.
+- Files: from `listWorkspaceStrings` through `listWorkspaceTranslationIdsForBulkScope` (up to `getWorkspaceStringById`)
+  into `services/workspace/query.service.ts`; from `getWorkspaceStringById` through `resolveWorkspaceFocus` (up to
+  `ensureWorkspaceTargetForRowId`) into `services/workspace/detail.service.ts`.
+- Verify: `STD` with `test:db`; `MOVE-CHECK` (both files under 1,000 lines); `MCP-CHECK`; W3-03 list/count test
+  unchanged.
+- Acceptance / Rollback: as above.
+
+### W7-03 Workspace service: mutations (verbatim)
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-02b, W0-09c; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no
+- Goal: `ensureWorkspaceTargetForRowId` through `bulkUnapproveTranslations` into
+  `services/workspace/mutations.service.ts`, transactions untouched (the W1-06 bulk-delete guard moves with it);
+  `revertBulkApproval` copied, not "simplified".
+- Verify: `STD` with `test:db`; `MOVE-CHECK` must show only moved blocks; `MCP-CHECK`; reviewer reads it against
+  approved-row risk.
+- Acceptance: matrix (W0-09a-c) and bulk-delete expected JSON unchanged.
+- Rollback: `REVERT`.
+
+### W7-04 Evaluation service: remaining split and `run-row`
+- Type: pure-move; Size: block moves plus ~100; Deps: D4; Parallel: yes with W7-01..W7-03, W7-05..W7-07; OWNER-NOTIFY: no
+- Goal: timeouts, context compaction, tie-break into `services/evaluation/*`; `processSingleEvaluation` from
+  `workers/evaluation.worker.ts` into `services/evaluation/run-row.ts`; the worker only wires BullMQ (arch A6).
+- Verify: `STD`; `MOVE-CHECK`; `MCP-CHECK`; W3-02 unchanged.
+- Acceptance / Rollback: `evaluation.service.ts` keeps orchestrators plus barrel / `REVERT`.
+
+### W7-05 Suggestions service split
+- Type: pure-move; Size: block moves plus ~80; Deps: D4, W0-09c; Parallel: yes with W7-01..W7-04, W7-06a/b, W7-07;
+  OWNER-NOTIFY: no
+- Files: `services/translation-suggestions.service.ts` into
+  `services/suggestions/{workspace-options,scores,crud,bulk-approve}.service.ts`.
+- Verify: `STD` with `test:db` (W0-09b/c expected JSON unchanged); `MOVE-CHECK`; `MCP-CHECK`.
+- Acceptance / Rollback: as plan 7 / `REVERT`.
+
+### W7-06a Dictionary-reference service split: runs and reset
+- Type: pure-move; Size: block moves plus ~60; Deps: D4 (W3-08, W0-08a, W6-03, W6-10b inside); Parallel: yes with
+  W7-01..W7-05, W7-07; OWNER-NOTIFY: no
+- Goal: plan 8, first half: run serialization, error classification, run upsert/progress/stop, queue and
+  stop/resume/schedule into `services/dictionary-reference/runs.service.ts`; `normalizeResetSourceIds`,
+  `removeDictionaryReindexQueueJobs`, `resetDictionaryVectorIndex` and reset availability into `reset.service.ts`.
+  `DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION` stays in the file that keeps `buildDictionaryReferenceSourceHash`;
+  HNSW predicate literals untouched (db M4).
+- Verify: `STD` with `test:db`; `MOVE-CHECK`; `MCP-CHECK`; W3-08 and `test:dictionary-reindex` unchanged.
+- Acceptance / Rollback: 15 importers unchanged / `REVERT`.
+
+### W7-06b Dictionary-reference service split: failures and indexer
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-06a; Parallel: as W7-06a; OWNER-NOTIFY: no
+- Files: quarantine/record and failure list/clear/retry into `failures.service.ts`; the source-hash and indexing
+  block (from `buildDictionaryReferenceSourceHash` up to `normalizeLimit`) into `indexer.service.ts`.
+- Verify / Acceptance / Rollback: as W7-06a.
+
+### W7-07 Ollama service into `services/llm/`
+- Type: pure-move; Size: block moves plus ~60; Deps: D4; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no
+- Goal: plan 6 minus the pool change: `local-ai-priority`, `provider-config`, `chat-invoke`, `rerank`; pools moved
+  verbatim.
+- Verify: `STD`; `MOVE-CHECK`; `MCP-CHECK`.
+- Acceptance / Rollback: 19 importers and 5 test scripts unchanged / `REVERT`.
+
+### W7-08 `createSlotPool`
+- Type: refactor; Size: ~300; Deps: W7-07; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no
+- Goal: hotspots M3: one pool with the enqueue strategy (priority or FIFO) as config; `createRateLimiter`; wrappers and
+  `get*SlotSnapshot` exports keep their names.
+- Files: `services/llm/*` pool modules.
+- Verify: `STD`; W3-07 test unchanged.
+- Acceptance: four copies gone; order, timeout and abort identical.
+- Rollback: `REVERT`.
+
+### W7-09 `evaluateWorkspaceOptionsBatch` phases
+- Type: refactor; Size: ~300; Deps: W7-04; Parallel: yes; OWNER-NOTIFY: no
+- Goal: split the 600-line function into private `prepare -> llmPass -> retryPass -> reconcile` in the same file.
+- Files: `services/evaluation.service.ts` (that function only).
+- Verify: `STD`; W3-02 snapshots unchanged.
+- Acceptance / Rollback: as goal / `REVERT`.
+
+### W7-10a Ops library parts into `services/ops/`
+- Type: pure-move; Size: block moves plus ~100; Deps: W7-03, W7-05; Parallel: yes with W7-08, W7-09; OWNER-NOTIFY: no
+- Goal: arch A11, A14, ops F6 (structure only): the library parts of `scripts/ops/approved-quality-sweep.ts` and
+  `scripts/ops/full-game-automation-run.ts` move verbatim into `services/ops/{approved-quality-sweep,full-game-automation}.ts`
+  with typed option objects; the CLIs keep parsing flags and call them. The worker still spawns `npm` (unchanged).
+- Verify: `STD`; `MOVE-CHECK`; W3-06 flag fixtures unchanged.
+- Rollback: `REVERT`.
+
+### W7-10b Worker calls typed ops functions instead of spawning `npm`
+- Type: behavior-change (process model); Size: ~300; Deps: W7-10a, D4 (W6-02, W6-05c inside); Parallel: yes;
+  OWNER-NOTIFY: no
+- Goal: rule 7: `workers/workspace-bulk-ai.worker.ts` calls the typed function instead of
+  `npm run ops:full-game-automation-run` with 20 untyped flags.
+- Files: `workers/workspace-bulk-ai.worker.ts`, `tests/workspace-bulk-ai-worker.test.ts` (new).
+- Verify: `STD`; the test maps every job-data field to the typed options and asserts they equal what the old argv
+  parsed into (parity over all 20 flags, first commit records the argv); on SCRATCH (dead LLM URLs) one bulk-AI job on
+  the seeded project through the worker and one CLI run with the same options produce the same report JSON minus
+  timings. The CLI run follows "HTTP captures and ops runs against SCRATCH": run from this wave's worktree with
+  `--base-url http://127.0.0.1:3100` and `DATABASE_URL` set to SCRATCH (never the CLI default
+  `http://localhost:3000`, the live web).
+- Acceptance: no `spawn('npm'` in `workers/`.
+- Rollback: `REVERT`.
+
+## Phase 8: hardening of destructive and exposed paths
+
+SPEC G8, track H. Every `security-fix` title starts with `Harden:`, carries a test of old versus new behaviour, and
+changes nothing else. MCP tool contracts: only new optional arguments (`MCP-CHECK`). Gate: D4; Phase 7 and Phase 8
+run side by side under claims. No MCP tool calls bulk delete (the MCP deletes are `sims4_glossary_delete` and
+`sims4_workspace_delete_suggestion`), so W8-03a/b add no tool arguments.
+
+### W8-02 Bulk delete archive table
+- Type: db-schema (additive); Size: ~120; Deps: D4; Parallel: yes with W8-04..W8-09 (journal: no other open
+  migration); OWNER-NOTIFY: yes
+- Goal: SPEC default 10: an additive archive table for deleted `translations` rows and their `translation_versions`.
+- Files: `db/schema/**` (new table), generated migration (create only), known-gaps unaffected.
+- Steps: `D-PROC` "before merge" rehearsal; after merge `D-PROC` "after merge". The tracking-issue status `merged` is
+  posted only after the live read-back.
+- Verify: `STD`; CI generate-empty check; rehearsal and read-back outputs.
+- Acceptance: approved checksum identical; table exists on fresh and live.
+- Rollback: inside the `D-PROC` `FREEZE` window (before its `FREEZE` step 7b): `DB-ROLLBACK`, then `REVERT`. After unfreezing:
+  fix-forward (`REVERT` of the app code that uses the table, if any; the empty additive table stays), per
+  `DB-ROLLBACK` "After unfreezing".
+
+### W8-03a Bulk delete archives rows and versions in the same transaction
+- Type: security-fix; Size: ~250; Deps: W8-02 (live-applied), W7-03; Parallel: yes with W8-04..W8-09; OWNER-NOTIFY: no
+- Goal: deleted rows and their versions are copied to the archive inside the delete transaction; the filter path
+  schedules semantic removal like the id path.
+- Files: `services/workspace/mutations.service.ts` (bulk-delete functions), `tests/db/bulk-delete.db.test.ts`.
+- Verify: `STD` with `test:db` (archived rows equal deleted rows; recorded semantic-removal jobs on both paths);
+  `MCP-CHECK` (the default SCRATCH `restore` migrates the copy to main, so the W8-02 table exists there).
+- Rollback: `REVERT` (archive table stays; harmless).
+
+### W8-03b Bulk delete confirmation token, UI sends it
+- Type: security-fix; Size: ~250; Deps: W8-03a; Parallel: yes with W8-04..W8-09 except page claims; OWNER-NOTIFY: no
+- Goal: `scope: "all"`, and `includeApproved: true`, require a server-issued confirmation token; the workspace UI
+  requests and sends it.
+- Files: `app/api/workspace/strings/bulk-delete/route.ts`, the service, `app/workspace/page.tsx` (the bulk-delete
+  handler only), tests.
+- Verify: `STD` with `test:db`; `npm run build`; `MCP-CHECK`; on SCRATCH: bulk delete with `scope: "all"` from the UI
+  succeeds with the token and the route refuses without it.
+- Rollback: `REVERT`.
+
+### W8-04 Move `migrate-imports` logic into `services/workspace/`
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-03; Parallel: yes with W8-02..W8-03b, W8-06a..W8-09;
+  OWNER-NOTIFY: no
+- Files: `app/api/workspace/migrate-imports/route.ts`, `services/workspace/migrate-imports.service.ts` (new).
+- Verify: `STD` with `test:db`; `MOVE-CHECK`; W0-09b `migrate-imports` case unchanged.
+- Rollback: `REVERT`.
+
+### W8-05 `migrate-imports` protects `human_edited`
+- Type: security-fix; Size: ~80; Deps: W8-04; Parallel: yes; OWNER-NOTIFY: no
+- Goal: arch A3, SPEC default 9: the guard uses `isProtectedStatus`.
+- Files: `services/workspace/migrate-imports.service.ts`, W0-09b expected JSON (the `human_edited` case only).
+- Verify: `STD` with `test:db`; matrix case flips for `human_edited` only.
+- Rollback: `REVERT`.
+
+### W8-06a Required session secret and server-side expiry
+- Type: security-fix; Size: ~200; Deps: D4; Parallel: yes with W8-02..W8-05, W8-07..W8-09; OWNER-NOTIFY: yes (live
+  step in D5)
+- Goal: security M1, M2 (part): no fallback secret outside tests; `ADMIN_SESSION_SECRET` required (min 32) in the env
+  schema; server-side expiry for every token.
+- Files: the session module under `lib/` (claim names it), `lib/env.ts`, `.env.example`, `tests/proxy-auth.test.ts`.
+- Steps: the D5 owner generates and sets `ADMIN_SESSION_SECRET` in the live `.env` before `DEPLOY` step 5 (never
+  printed); the notice says existing sessions log out once.
+- Verify: `STD`; proxy test extended (expired token 401; missing secret fails startup outside tests); on SCRATCH: login,
+  then an expired token is refused.
+- Rollback: `REVERT`.
+
+### W8-06b Login throttling and constant-time compare
+- Type: security-fix; Size: ~150; Deps: W8-06a; Parallel: as W8-06a; OWNER-NOTIFY: no
+- Goal: security M1, M2 (rest): failure counter on login and Basic auth; constant-time compare.
+- Files: the session/auth modules, `tests/proxy-auth.test.ts`.
+- Verify: `STD`; throttled after N failures; compare uses `timingSafeEqual`.
+- Rollback: `REVERT`.
+
+### W8-07 `runId` validation and dead route removal
+- Type: security-fix; Size: ~250; Deps: D4 (W6-02 inside); Parallel: yes with W8-02..W8-06b, W8-08, W8-09; OWNER-NOTIFY: no
+- Goal: security M4, M6, L1, L6: `runId` regex in the run-state module (API and worker); delete the GET embed
+  start/stop route, `debug/seed` and the deprecated `translations/override` routes after grepping MCP, UI and ops for
+  callers.
+- Files: `services/full-translate/run-state.ts`, the routes named, route tests.
+- Verify: `STD`; `MCP-CHECK`; route tests for invalid `runId` (400).
+- Rollback: `REVERT`.
+
+### W8-08 Image optimizer and security headers
+- Type: security-fix; Size: ~80; Deps: D4; Parallel: yes; OWNER-NOTIFY: no
+- Goal: security L2, L8, stack S9, SPEC default 17: `unoptimized` on both `<Image>` uses, remove `**` remote patterns,
+  delete the dead Server Actions limit, add security headers in `next.config`.
+- Files: `next.config.*`, the two components using `<Image>`.
+- Verify: `STD`; `npm run build`; headers checked with a request against SCRATCH web.
+- Rollback: `REVERT`.
+
+### W8-09 MCP bulk-destructive gate, password from passed env
+- Type: security-fix; Size: ~150; Deps: D4; Parallel: yes; OWNER-NOTIFY: no
+- Goal: security M5, SPEC default 18: `SIMS4_MCP_ENABLE_BULK_DESTRUCTIVE` gates bulk unapprove, deletes and resets,
+  defaulting to `SIMS4_MCP_ENABLE_WRITES` (tool list unchanged until set); the password is read from the passed env;
+  the `.env` walk stays as a fallback that logs a warning, and is removed in W9-09.
+- Files: `mcp/sims4-hub-mcp-server/src/index.ts`, `mcp/sims4-hub-mcp-server/src/http-client.ts` (the `.env` walk:
+  `readRepoEnvValue('ADMIN_PASSWORD')`), its tests.
+- Verify: `STD`; `MCP-CHECK` (both `tools-list` snapshots unchanged with the new flag unset); a test with the flag
+  set to `0` and writes `1` shows the gated tools refusing.
+- Rollback: `REVERT`.
+
+### W8-10 Set-based guarded bulk approve and unapprove
+- Type: behavior-change; Size: ~300; Deps: W7-03, W7-05; Parallel: yes with W8-04..W8-09 under claims; OWNER-NOTIFY: no
+- Goal: db M2: one guarded statement per bulk operation, using `revertBulkApproval`'s WHERE pattern; output (versions,
+  audit rows, recorded semantic jobs) identical to the matrix except atomicity.
+- Files: `services/workspace/mutations.service.ts` (bulk approve and unapprove), `services/suggestions/bulk-approve.service.ts`,
+  `tests/db/bulk-approve-concurrency.db.test.ts` (new).
+- Verify: `STD` with `test:db`; matrix expected JSON unchanged; the concurrency test shows no partial approval (first
+  commit shows today's partial outcome).
+- Rollback: `REVERT`.
+
+W8-11 of revision 3 moved to Phase 1 as W1-07.
+
+### D5 Deploy gate 5
+- Type: ops (live deploy); Deps: every W7-* and W8-* row merged or skipped (W8-02 live-applied); OWNER-NOTIFY: yes
+- Steps: set `ADMIN_SESSION_SECRET` (W8-06a) at `DEPLOY` step 5; `DEPLOY`; status-sync PR. This is the first deploy of
+  the moved mutation code, so the `DEPLOY` dump is mandatory and is checked for `.sha256` before the build.
+- Acceptance: as D1; login works with the new secret; MCP tools list unchanged from this PC's MCP client; `NET-CHECK`
+  for all three pages passes on main at the deployed sha (pinned SCRATCH), so a baseline broken by Phases 4-8 is found
+  before any page split instead of being blamed on W9-01 (if it fails, a fix wave or a baseline-recapture PR per
+  "Pinned SCRATCH for baselines" merges before W9-01 branches).
+
+## Phase 9: UI splits and boundaries to error
+
+SPEC G6 UI, G5 error level, hotspots plans 1, 3, 5. Page waves use `NET-CHECK` on SCRATCH before merging.
+
+### W9-01 Workspace page: pure modules
+- Type: pure-move; Size: block moves plus ~100; Deps: D5; Parallel: yes with W9-05, W9-06, W9-07a-c; OWNER-NOTIFY: no
+- Files: from `app/workspace/page.tsx` the module-level types, constants and pure functions from `type SaveState`
+  through `renderDiffText` into `app/workspace/_lib/*`, and the module-level render functions
+  `renderReviewAuditPanel` and `renderWhyThisScore` into `components/workspace/review-audit.tsx`, kept as plain
+  functions with the same signatures (turning them into JSX components would change their call sites, which is not a
+  move).
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK`; text asserts re-pointed via the module map, triaged per tests F1.
+- Rollback: `REVERT`.
+
+### W9-01b Workspace page: hidden duplicate pane removal
+- Type: refactor (dead DOM); Size: ~-250; Deps: W9-01; Parallel: as W9-01; OWNER-NOTIFY: no
+- Goal: SPEC default 22: the hidden duplicate pane is deleted on its own, after grepping tests for its text.
+- Files: `app/workspace/page.tsx` (that pane only), tests that target it.
+- Verify: `STD`; `NET-CHECK`; `npm run build`.
+- Rollback: `REVERT`.
+
+### W9-02 Workspace page: typed API client
+- Type: refactor; Size: ~350; Deps: W9-01b; Parallel: yes with W9-05, W9-06; OWNER-NOTIFY: no
+- Goal: `app/workspace/_lib/workspace-api.ts` wraps the 26 `fetch` calls, `readJsonResponse`, the `x-editor-id` header.
+- Verify: `STD`; `NET-CHECK`.
+- Rollback: `REVERT`.
+
+`WorkspacePageContent` runs about 6,360 lines; none of the target components or hooks exists today. The pane and hook
+waves below therefore move blocks verbatim (with only the props or return-object wiring as non-move lines) and run
+`MOVE-CHECK`; the one code change (confirm dialog) has its own PR. Each stays under the 1,500 moved-line cap; if a
+block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
+
+### W9-03a Workspace page: list pane
+- Type: pure-move; Size: ~460 moved plus ~150 wiring; Deps: W9-02; Parallel: yes with W9-05, W9-06; OWNER-NOTIFY: no
+- Files: `app/workspace/page.tsx` (the list pane JSX and its local handlers), `components/workspace/WorkspaceListPane.tsx`
+  (new).
+- Steps: move the list pane block verbatim into `WorkspaceListPane`; the page passes the state and handlers it used as
+  props; no state moves.
+- Verify: `STD`; `npm run build`; `MOVE-CHECK`; `NET-CHECK` (requests and aria snapshots).
+- Rollback: `REVERT`.
+
+### W9-03b Workspace page: editor pane
+- Type: pure-move; Size: ~1,165 moved plus ~200 wiring; Deps: W9-03a; Parallel: as W9-03a; OWNER-NOTIFY: no
+- Files: `app/workspace/page.tsx` (the editor pane JSX), `components/workspace/WorkspaceEditorPane.tsx` (new).
+- Steps / Verify / Rollback: as W9-03a.
+
+### W9-03c Workspace page: suggestion list, memory matches, export menu
+- Type: pure-move; Size: block moves plus ~150 wiring; Deps: W9-03b; Parallel: as W9-03a; OWNER-NOTIFY: no
+- Files: `components/workspace/WorkspaceEditorPane.tsx` (the suggestion options list and memory matches blocks),
+  `app/workspace/page.tsx` (the export menu block), `components/workspace/{SuggestionOptionsList,MemoryMatches,WorkspaceExportMenu}.tsx`
+  (new).
+- Steps / Verify / Rollback: as W9-03a.
+
+### W9-04a Workspace page hooks (verbatim): draft editor, edit history, confirm dialog
+- Type: pure-move; Size: block moves plus ~150 wiring; Deps: W9-03c; Parallel: yes with W9-05, W9-06; OWNER-NOTIFY: no
+- Goal: `useDraftEditor`, `useWorkspaceEditHistory`, `useConfirmDialog` hold the state, effects and handlers moved
+  verbatim from the page; the confirm dialog keeps its `switch` (W9-04c changes it).
+- Files: `app/workspace/page.tsx`, `hooks/workspace/{useDraftEditor,useWorkspaceEditHistory,useConfirmDialog}.ts` (new).
+- Steps: move each `useState`/`useEffect`/handler group verbatim into its hook; the hook returns exactly the names the
+  page used; hook order inside the component is unchanged (React rules of hooks).
+- Verify: `STD`; `npm run build`; `MOVE-CHECK`; `NET-CHECK` (requests and aria snapshots); on SCRATCH, approve,
+  unapprove and bulk undo on the seeded project by hand.
+- Rollback: `REVERT`.
+
+### W9-04b Workspace page hooks (verbatim): vanilla sync, bulk actions, suggestion actions
+- Type: pure-move; Size: block moves plus ~150 wiring; Deps: W9-04a; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: `useVanillaWorkspaceSync`, `useWorkspaceBulkActions`, `useSuggestionActions`, same rules as W9-04a.
+- Verify / Rollback: as W9-04a; report `wc -l app/workspace/page.tsx`. Under 1,500 is required by SPEC G6 and the
+  Done definition, not a target: if it is still over, the remaining blocks get follow-up pure-move rows (`W9-04d`...,
+  same rules, posted in the tracking issue), not forced into this PR; W9-08 and D6 wait for them.
+
+### W9-04c Confirm dialog: switch to a handler map
+- Type: refactor; Size: ~120; Deps: W9-04b; Parallel: as W9-04a; OWNER-NOTIFY: no
+- Goal: `useConfirmDialog` dispatches through a handler map instead of the `switch`; same actions, same order of side
+  effects.
+- Files: `hooks/workspace/useConfirmDialog.ts`, `app/workspace/page.tsx` (the map registration), a unit test of the
+  map (every former `case` present, unknown kind ignored as before).
+- Verify: `STD`; `NET-CHECK`; on SCRATCH, every confirm dialog kind once by hand.
+- Rollback: `REVERT`.
+
+### W9-05 Prompts page split
+- Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-04c, W9-06; OWNER-NOTIFY: no
+- Goal: plan 3; reset-dialog confirmation phrase logic verbatim.
+- Files: `app/prompts/page.tsx`, `app/prompts/_lib/*`, `components/prompts/*`.
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK --page prompts`.
+- Rollback: `REVERT`.
+
+### W9-06 AI tasks page split
+- Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-05; OWNER-NOTIFY: no
+- Goal: plan 5; `payload-readers.ts` gets a unit test.
+- Files: `app/ai-tasks/page.tsx`, `app/ai-tasks/_lib/*`.
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK --page ai-tasks`.
+- Rollback: `REVERT`.
+
+### W9-07a Thin API routes: `ai`, `workspace`
+- Type: refactor; Size: ~350; Deps: D5; Parallel: yes with W9-01..W9-06, W9-07b, W9-07c; OWNER-NOTIFY: no
+- Goal: arch A10, tests F9: allowlisted route files under `app/api/ai/` and `app/api/workspace/` keep only parse
+  (zod), one service call and the response; error bytes unchanged (SPEC default 16).
+- Characterized earlier (all W9-07 waves): the refusal tests and route-level DB characterizations come from W3-10,
+  already on main (SPEC constraint 7: never in the same PR). The PR changes no expected JSON of W3-10. A touched route
+  that W3-10 did not cover (for example one that gained a direct writer since) stops the wave: add a tests-only row
+  (`W9-07-char`, claimed, merged first) and wait for it.
+- Files: those route files, the services that receive the logic, `tests/architecture/boundary-allowlist.json`.
+- Commits (SPEC constraint 1, per commit; all W9-07 waves): first a move-only commit (route logic moved verbatim into
+  the receiving services) that passes `MOVE-CHECK`; then a separate change commit (the route reduced to parse, one
+  service call and the response; allowlist entries removed).
+- Verify: `STD` with `test:db`; `MOVE-CHECK` on the move commit; `MCP-CHECK`; allowlist entries for these files removed.
+- Rollback: `REVERT`.
+
+### W9-07b Thin API routes: `dictionary`, `ingest`, `packs`
+- Type: refactor; Size: ~350; Deps: D5 (W5-09 and W3-10 inside); Parallel: as W9-07a; OWNER-NOTIFY: no
+- Files: allowlisted route files under `app/api/dictionary/`, `app/api/ingest/`, `app/api/packs/`.
+- `app/api/dictionary/strings/route.ts` `DELETE` updates `translations` directly (delete-all and scoped branches);
+  both are pinned by `tests/db/dictionary-strings-route.db.test.ts` from W3-10, whose expected JSON must stay
+  unchanged.
+- Commits / Verify / Rollback: as W9-07a (move-only commit passing `MOVE-CHECK`, then a separate change commit).
+
+### W9-07c Thin API routes: `knowledge`, `prompts`, remainder
+- Type: refactor; Size: ~300; Deps: D5; Parallel: as W9-07a; OWNER-NOTIFY: no
+- Files: allowlisted route files under `app/api/knowledge/`, `app/api/prompts/` and any `app/api` allowlist entry
+  outside the folders of W9-07a/b (it runs beside them, so it does not assert the allowlist is empty; W9-08 does).
+- Commits: as W9-07a (move-only commit passing `MOVE-CHECK`, then a separate change commit).
+- Verify: as W9-07a; no allowlist entry left for the files this wave claimed.
+- Rollback: `REVERT`.
+
+### W9-08 Boundary lint to error, approved-literal and ratchet floors
+- Type: ops; Size: ~100; Deps: W9-04c (and any `W9-04d`...), W9-07a, W9-07b, W9-07c; Parallel: no; OWNER-NOTIFY: no
+- Goal: SPEC G5 rules at error level with an empty allowlist; `status: 'approved'` allowed only in
+  `services/workspace/mutations*` and `services/suggestions/*`; text-assert baseline frozen at its new floor; delete
+  `docs/refactor/typecheck-baseline.md` if empty.
+- Files: `eslint.config.mjs`, `tests/architecture/*`, `tests/text-assert-baseline.json`.
+- Verify: `STD`; madge 0; the boundary allowlist is empty (for `app/api` and everywhere else).
+- Rollback: `REVERT`.
+
+### W9-09 MCP password only from the passed env
+- Type: security-fix; Size: ~60; Deps: D5 (W8-09 inside); Parallel: yes; OWNER-NOTIFY: no
+- Goal: remove the `.env` walk fallback kept by W8-09.
+- Steps: first confirm, read-only and without printing values, that every MCP client config on this PC that starts
+  `sims4-hub` passes the password through env (key present); if one does not, stop and post a notice instead.
+- Files: `mcp/sims4-hub-mcp-server/src/index.ts`, `mcp/sims4-hub-mcp-server/src/http-client.ts` (delete
+  `readRepoEnvValue` and its call), its tests.
+- Verify: `STD`; `MCP-CHECK`.
+- Rollback: `REVERT`.
+
+### D6 Deploy gate 6
+- Type: ops (live deploy); Deps: every W9-* row merged or skipped; OWNER-NOTIFY: yes
+- Steps: `DEPLOY`; status-sync PR.
+- Acceptance: as D1; the workspace page works for approve, unapprove and bulk undo on SCRATCH built from the deployed
+  sha (live is only opened read-only).
+
+## Phase 10: final verification
+
+### W10-01 Final verification
+- Type: ops (live read-only plus SCRATCH); Size: ~150 (report under `docs/refactor/`); Deps: D6; Parallel: no;
+  OWNER-NOTIFY: yes (result notice)
+- Lock: claim `env:SCRATCH` and `env:TEST` before step 1; hold `env:SCRATCH` through the step-2 live step until the
+  last `scratch-stack.ps1 down` of step 3, then release both.
+- Steps:
+  1. **Full test run** on main head: `STD` plus `npm run test:db`, CI `db` job, `RAG-QUALITY` (as defined in `D-PROC`
+     step 4; pass = exit 0) on SCRATCH restored with the default `restore` (newest full-series dump, migrated to main),
+     knip informational report, `MCP-CHECK` and `NET-CHECK` for all three pages (both on the pinned SCRATCH).
+  2. **Final dump.** `FREEZE` steps 1-5; `SPACE-CHECK`; `backup-db.ps1 -VerifyRestore -Purpose FinalVerify` (full);
+     SPEC step-3 queries on live in the same window (read-only; this is the step-3 input below); `FREEZE` step 7.
+  3. **Export byte-compare, on SCRATCH only** (the export path is not run against live: no runtime verify uses the
+     live stack, and it is not proven that an export writes nothing). `scratch-stack.ps1` serves one DB
+     (`sims4_hub_scratch`) and builds from the calling worktree, so the three runs are sequential, each with
+     `SPACE-CHECK` first and `scratch-stack.ps1 down` after (outputs saved under `$TMPDIR/w10-export/<A|B|C>/`):
+     - **A (old code, base data):** `git worktree add --detach ../wt/s4hub-base refactor-base`; copy main's
+       `docker-compose.scratch.yml`, `scripts/ops/scratch-stack.ps1` and `.env.scratch` into it (untracked; the
+       worktree is removed after); there `scratch-stack.ps1 build`, `restore -Dump <RefactorBase> -NoMigrate`, `up`.
+     - **B (new code, base data):** from a main worktree: `build`, `restore -Dump <RefactorBase>` (migrated to main),
+       `up`.
+     - **C (new code, final data):** from the same main worktree: `restore -Dump <FinalVerify>`, `up`.
+     - **Export command, identical for all three:** log in with the scratch admin, then for every project that has
+       approved rows in the `RefactorBase` dump (list in the report) call the export route
+       (`app/api/workspace/export/route.ts`) once per output (full STBL, package bundle, mod override) with the
+       parameters the workspace UI sends (taken from the W3-09 workspace capture), saving each body. A `curl` loop
+       recorded in the report is enough; no new tracked script. Every request targets `http://127.0.0.1:3100` and
+       the credentials come from `.env.scratch` ("HTTP captures and ops runs against SCRATCH").
+
+     A and B must be byte-identical (sha256 table in the report). If the approved checksum from step 2 equals the
+     W0-06 baseline, C must equal B; otherwise every differing string is traced to a logged change after the
+     baseline: an owner edit in `translation_versions`, or an `audit_log` row for a write that leaves no version (for
+     example `translation.batch_ai_failed`, the demotion W1-07 closes, if it ran between W0-06 and D1). A demotion
+     found this way is reported as an open item for the owner, never silently accepted.
+  4. **Approved data unchanged:** the step-2 checksum equals the W0-06 baseline, or every difference is traced through
+     `translation_versions` or `audit_log` as in step 3.
+  5. **In-game smoke on the home PC**, through the owner's remote test kit
+     (`Documents\ops\home-pc\sims4\remote-control\README.md`, `rc.ps1`); saves are free to use:
+     - copy the main-built `.package` into the home `Mods` folder through the kit; start the game, load a save;
+     - Better Exceptions reports no new error;
+     - main menu, pie menus, a Sim's needs/moodlets and a lot info panel show Vietnamese with correct diacritics
+       (Vietnamese UI font mod installed);
+     - a gendered string shows the right `{M0.}{F0.}` branch for a male and a female Sim;
+     - a string with a `{0.SimFirstName}` token renders the name; no raw key or empty string appears;
+     - lot names and lot info strings use the project's lot term standard; one string with `\n` breaks the line;
+     - the mod-override package loads with no duplicate-key warning;
+     - screenshots attached to the report. If the home PC is unreachable, mark `blocked: home PC offline` and notify.
+  6. Final status sync of this table; write `docs/refactor/FINAL-REPORT.md` (commands run, outputs, screenshots, open
+     items). The `RefactorBase` dump may rotate after this wave merges.
+- Acceptance: all of the program Done definition below holds.
+- Rollback: not applicable (live is only dumped and queried read-only); any failure reopens the responsible wave as a
+  fix wave.
+
+## Done definition (whole program)
+
+- Every wave row is `merged` or `skipped` with a reason, every gate row `deployed`; no `blocked` row.
+- CI on main (push runs) passes: both typecheck configs and MCP `tsc` at 0 errors, MCP `tools-list` test, `eslint .`
+  with boundary rules at error level and an empty allowlist, `madge` 0 cycles, `npm test` under 30 s, the `db` job
+  (fresh replay, `drizzle-kit check`, generate-empty, `test:db`, empty known-gaps file).
+- `refactor-baseline` count is 0 or each remaining entry has a follow-up issue; the text-assert ratchet is below its
+  W0-02a value.
+- STBL, package, mod-override and XML goldens unchanged since W0-05; W10-01 export byte-compare identical (A = B, and
+  C = B or every difference traced through `translation_versions` or `audit_log`).
+- The approved-row checksum on live equals the W0-06 baseline (or every difference is traced through
+  `translation_versions` or `audit_log`, as in W10-01 step 3); every PR body
+  names its runtime verify target and none names the live stack; no PR wrote to `translations`,
+  `translation_versions`, `translation_suggestions` or `semantic_translation_memory` on the live DB; no deploy started
+  `init-db`; no `DB-ROLLBACK` ran outside its `FREEZE` window.
+- Every writer of those four tables that a wave moved or edited was characterized first (W0-09a-c matrix, W1-06,
+  W9-07 characterizations, or a test named in `characterizedBy`); every other writer is listed with its reason in
+  `tests/architecture/untouched-writers.json`, and the W0-09d CI check is green on main. Every unguarded writer the
+  matrix recorded is closed by a merged Phase 1 H-track row (W1-07, W1-08 and any `W1-09`...).
+- SPEC G6 sizes: `wc -l app/workspace/page.tsx` under 1,500; no file under `services/<context>/` over 1,000 lines
+  (`wc -l` over `services/*/` in the W10-01 report).
+- The 45 MCP tools keep names, input schemas, defaults and output shapes: `tools-list` snapshots and route-shape
+  fixtures unchanged since W0-13a/b, except new optional arguments recorded in their wave's PR.
+- `npm ls @langchain` empty; Node 24 in Docker, CI and locally.
+- Every `security-fix` wave merged; security H1-H3, db H1, H2, H4 and ops F4 closed (db H3, downgraded to medium,
+  closed by W1-05 and W4-04).
+- In-game smoke checklist passed on the home PC.
+
+## Explicitly not in this program
+
+As SPEC "Non-goals" and AUDIT-SUMMARY "Explicitly out of scope": no stack change, no Drizzle 1.x / BullMQ 6.x / Next
+major, no prompt or hash change (the evaluation-wrapper prompt-hash change stays an owner decision), no status CHECK,
+NOT NULL, index drops or ANN index, no split of `dictionary.service.ts`, `rag-retrieval`, `rag-health`,
+`UploadCenterPage` or the knowledge-base page, no move of `.omx` state, no retranslation or re-evaluation.

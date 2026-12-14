@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<StblData>
+  <TextStringDefinitions>
+    <TextStringDefinition InstanceID="0x0000A001" TextString="Xin chào, {0.SimFirstName}! Hôm nay bạn thế nào?"/>
+    <TextStringDefinition InstanceID="0x0000A002" TextString="{M0.Cậu ấy}{F0.Cô ấy} đang đói bụng."/>
+    <TextStringDefinition InstanceID="0x0000A003" TextString="Dòng một
+Dòng hai"/>
+    <TextStringDefinition InstanceID="0x0000A004" TextString="Bản cũ (bị ghi đè)"/>
+    <TextStringDefinition InstanceID="0x0000A005" TextString="[A005] Gói thử nghiệm: Ở đây có ổ bánh mì."/>
+    <TextStringDefinition InstanceID="0x0000A006" TextString="&lt;b&gt;Đậm&lt;/b&gt; &amp; &quot;trích dẫn&quot;, dấu phẩy"/>
+    <TextStringDefinition InstanceID="0x0000A007" TextString="Đã chuẩn hóa\nsẵn"/>
+    <TextStringDefinition InstanceID="0x0000A004" TextString="Bản mới (thắng)"/>
+    <TextStringDefinition InstanceID="0x0000007B" TextString="Khóa chỉ có chữ số"/>
+  </TextStringDefinitions>
+</StblData>

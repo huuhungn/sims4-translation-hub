@@ -1,0 +1,23 @@
+{
+  "packageStableName": "sims4-translation-hub:golden:golden-entries",
+  "entries": [
+    { "instance_id": "0x0000A001", "text": "Xin chào, {0.SimFirstName}! Hôm nay bạn thế nào?" },
+    { "instance_id": "0x0000A002", "text": "{M0.Cậu ấy}{F0.Cô ấy} đang đói bụng." },
+    { "instance_id": "0x0000A003", "text": "Dòng một\nDòng hai" },
+    { "instance_id": "0x0000A004", "text": "Bản cũ (bị ghi đè)" },
+    { "instance_id": "0x0000A005", "text": "[A005] Gói thử nghiệm: Ở đây có ổ bánh mì." },
+    { "instance_id": "0x0000A006", "text": "<b>Đậm</b> & \"trích dẫn\", dấu phẩy" },
+    { "instance_id": "0x0000A007", "text": "Đã chuẩn hóa\\nsẵn" },
+    { "instance_id": "0x0000A004", "text": "Bản mới (thắng)" },
+    { "instance_id": "123", "text": "Khóa chỉ có chữ số" }
+  ],
+  "mod": {
+    "instance": "0x00ABCDEF01234567",
+    "group": 0,
+    "strings": [
+      { "instance_id": "0x0000A001", "text": "Hello, {0.SimFirstName}! How are you today?" },
+      { "instance_id": "0x0000A002", "text": "{M0.He}{F0.She} is hungry." },
+      { "instance_id": "0x0000B001", "text": "Mod-only key, kept byte for byte\\n" }
+    ]
+  }
+}

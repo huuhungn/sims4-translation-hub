@@ -1,0 +1,74 @@
+# SCRATCH stack: a restored copy of the hub for smoke, capture and rehearsal steps (docs/ops/scratch-stack.md).
+# Standalone on purpose: it never extends docker-compose.yml, so no container_name, live port or live URL is inherited.
+# Drive it only through scripts/ops/scratch-stack.ps1, which passes --env-file .env.scratch and checks this file first.
+name: s4hub-scratch
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    shm_size: "512mb"
+    ports:
+      - "127.0.0.1:55433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SCRATCH_DB_PASSWORD:?run scripts/ops/scratch-stack.ps1 init first}
+      POSTGRES_DB: sims4_hub_scratch
+    volumes:
+      - scratch_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d sims4_hub_scratch" ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:56380:6379"
+    volumes:
+      - scratch_redis:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    image: sims4-translation-hub:scratch
+    pull_policy: never
+    command: [ "node", "server.js" ]
+    ports:
+      - "127.0.0.1:3100:3000"
+    # Every LLM URL in .env.scratch is http://127.0.0.1:1 (dead), see scratch-stack.ps1 init.
+    env_file:
+      - .env.scratch
+    environment: &app-env
+      NODE_ENV: production
+      RUNNING_IN_DOCKER: "1"
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+      DATABASE_URL: postgres://postgres:${SCRATCH_DB_PASSWORD:?}@db:5432/sims4_hub_scratch
+      REDIS_URL: redis://redis:6379
+      SIMS4_HUB_URL: http://web:3000
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: sims4-translation-hub:scratch
+    pull_policy: never
+    command: [ "npm", "run", "worker" ]
+    env_file:
+      - .env.scratch
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  scratch_postgres:
+  scratch_redis:

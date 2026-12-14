@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { glossary, translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
@@ -10,6 +10,7 @@ import { buildTranslationReviewAudit, type ReviewGlossaryEntry } from '../../lib
 import { inspectTranslationCandidate } from '../../services/evaluation.service';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
+import { currentSourceTextAtReviewSql } from '../../services/source-snapshot.service';
 import { getOpsJobDetail, listOpsJobs, type OpsJobKind, type OpsJobRow } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
 
@@ -519,21 +520,25 @@ async function buildFreshnessContext(): Promise<EvaluationFreshnessContext | nul
   }
 }
 
-async function listApprovedRows(limit: number | null): Promise<ApprovedSweepRow[]> {
-  const query = db
+export function approvedRowsQuery() {
+  return db
     .select({
       id: translations.id,
       projectId: translations.projectId,
       sourceScopeKey: translations.sourceScopeKey,
       dlcTag: translations.dlcTag,
-      englishText: translations.englishText,
+      // Lint the text export checks against: english_text keeps the text from the last edit and goes stale.
+      englishText: sql<string>`coalesce(${currentSourceTextAtReviewSql()}, '')`,
       vietnameseText: translations.vietnameseText,
       candidateScores: translations.candidateScores,
     })
     .from(translations)
     .where(eq(translations.status, 'approved'))
     .orderBy(asc(translations.id));
+}
 
+async function listApprovedRows(limit: number | null): Promise<ApprovedSweepRow[]> {
+  const query = approvedRowsQuery();
   const rows = limit ? await query.limit(limit) : await query;
   return rows.map((row) => ({
     ...row,

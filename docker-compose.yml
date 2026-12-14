@@ -4,7 +4,7 @@ services:
     container_name: sims4-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_HOST_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     shm_size: "512mb"
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -40,6 +40,8 @@ services:
       dockerfile: Dockerfile
     image: sims4-translation-hub:local
     container_name: sims4-init-db
+    # One-off setup (db:init, db:migrate, seed). Never started by `up`: docker compose --profile setup run --rm init-db
+    profiles: [ "setup" ]
     command: [ "npm", "run", "db:setup" ]
     env_file:
       - .env
@@ -50,13 +52,17 @@ services:
         condition: service_healthy
 
   web:
+    # web builds the shared image too: init-db is behind a profile, so `up --build` would otherwise build nothing.
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: sims4-translation-hub:local
     pull_policy: never
     container_name: sims4-web
     restart: unless-stopped
     command: [ "node", "server.js" ]
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     env_file:
       - .env
     extra_hosts:
@@ -68,7 +74,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://postgres:postgres@db:5432/sims4_translation_hub
       REDIS_URL: redis://redis:6379
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
       OLLAMA_FALLBACK_BASE_URLS: ${OLLAMA_DOCKER_FALLBACK_BASE_URLS:-http://host.docker.internal:11434,http://127.0.0.1:11434,http://localhost:11434}
       OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-}
@@ -130,8 +136,6 @@ services:
         condition: service_healthy
       db:
         condition: service_healthy
-      init-db:
-        condition: service_completed_successfully
 
   worker:
     image: sims4-translation-hub:local
@@ -148,7 +152,7 @@ services:
       RUNNING_IN_DOCKER: "1"
       DATABASE_URL: postgres://postgres:postgres@db:5432/sims4_translation_hub
       REDIS_URL: redis://redis:6379
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       EVALUATION_CONCURRENCY: ${EVALUATION_CONCURRENCY:-1}
       EVALUATION_QUALITY_CONCURRENCY: ${EVALUATION_QUALITY_CONCURRENCY:-0}
@@ -222,12 +226,12 @@ services:
         condition: service_healthy
       db:
         condition: service_healthy
-      init-db:
-        condition: service_completed_successfully
 
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: sims4-tunnel
+    # Opt-in only: docker compose --profile tunnel up -d tunnel
+    profiles: [ "tunnel" ]
     restart: unless-stopped
     command: tunnel run
     environment:

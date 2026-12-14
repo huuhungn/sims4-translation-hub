@@ -861,6 +861,16 @@ async function main() {
   assert.equal(repairedCurrency.text, simsCurrencySafe);
   assert.equal(repairedCurrency.comparison.matches, true);
 
+  // Square brackets: a spaced note stays translated; a token the AI turned into words is put back.
+  const bracketNote = repairGeneratedProtectedSyntax('A tunnel [insert witty comment here].', 'Một đường hầm [chèn lời bình dí dỏm vào đây].');
+  assert.equal(bracketNote.text, 'Một đường hầm [chèn lời bình dí dỏm vào đây].');
+  assert.equal(bracketNote.comparison.matches, true);
+  const bracketToken = repairGeneratedProtectedSyntax('[REDACTED] said hi', '[ĐÃ XÓA] chào');
+  assert.equal(bracketToken.text, '[REDACTED] chào');
+  assert.equal(bracketToken.comparison.matches, true);
+  const bracketMixed = repairGeneratedProtectedSyntax('[PH] then [insert a joke]', '[chèn trò đùa]');
+  assert.equal(bracketMixed.comparison.matches, false, 'a dropped token next to a note is not guessed back');
+
   const brokenCurrencyScore = finalizeCandidateEvaluation(simsCurrencySource, simsCurrencyBroken, perfectDraft);
   assert.equal(brokenCurrencyScore.formatStatus, 'mismatch');
   assert.ok(brokenCurrencyScore.riskFlags.includes('format_mismatch'));

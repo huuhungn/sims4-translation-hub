@@ -12,7 +12,7 @@ database container up (and down again) by itself, so the whole thing can run una
 `<file>.sha256` next to it. By default old dumps are never deleted; `-Keep N` (below) rotates them. A slim dump
 (`-Slim`) always goes into its own series: the purpose gets a `Slim` suffix (`DbBackup` becomes `DbBackupSlim`,
 `BeforeImport` becomes `BeforeImportSlim`), so rotation can never touch full dumps. A purpose that already ends in
-`Slim` is rejected without `-Slim`.
+`Slim` (in any letter case) is rejected without `-Slim`, and `-Slim` does not append a second suffix to it.
 
 The `.sha256` is written last, after the table of contents check and the restore check (when requested), so a dump
 with a `.sha256` is a verified dump. A dump whose restore check failed is renamed to `<file>.bad`.
@@ -73,9 +73,10 @@ with code 3 (the new dump is fine; the old ones were not all removed).
 With `-StartDb`, if the db container is not running the script runs `docker compose up -d db` in the repo root
 (found from the script's location). Whether it started the container or found it running, it then waits up to 120 s
 for `pg_isready` (a running container can still be recovering). At the end it runs `docker compose stop db`, only
-when this run started it (a database that was already up stays up). Every docker call except the dump and restore
-has a deadline (30 s for `docker info` and `docker inspect`, 300 s for `compose up`), so a half-started Docker
-cannot hang the run. If Docker itself does not answer, the script writes a `FAILED` line to the log and exits with
+when this run started it (a database that was already up stays up). The `docker info`, `docker inspect`,
+`pg_isready` and `compose up` calls have a deadline (30 s, 30 s, 15 s per try, 300 s), so a half-started Docker
+cannot hang the start. The dump, the restore, `pg_restore --list` and the `psql` calls (row counts, scratch
+database create and drop) have none; they rely on the scheduled task's 2-hour limit (see below). If Docker itself does not answer, the script writes a `FAILED` line to the log and exits with
 code 2.
 
 Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation failed.
@@ -89,7 +90,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\backup-db.ps1 -S
 Builds a temp folder of fake files (the new dump, older verified dumps, a partial dump without `.sha256`, a `.bad`
 dump, a full-series dump, another topic, a csv), checks what rotation keeps and deletes (including `-Keep 1` with a
 differently written destination path, and the `.slim-fixups.sql` companions), applies it, checks the fixup statements
-generated from a fake foreign key list (including the NOT NULL refusal), and prints `[selftest] PASSED`. It never
+generated from a fake foreign key list (including the NOT NULL refusal), checks the Slim purpose guard in any letter
+case, and prints `[selftest] PASSED`. It never
 touches Docker or the real destination.
 
 ### Recommended weekly command
@@ -131,8 +133,27 @@ $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hour
 Register-ScheduledTask -TaskName 'Sims4Hub-DbBackup' -Action $action -Trigger $trigger -Settings $settings -Description 'Weekly slim hub pg_dump to D:\dev-cold'
 ```
 
-The execution time limit stops a run that hangs inside `pg_dump` or the restore check (those two calls have no
-deadline of their own); `-StartWhenAvailable` runs a missed Sunday as soon as the machine is on.
+The execution time limit stops a run that hangs inside `pg_dump`, the restore check or a `psql` call (these calls
+have no deadline of their own); `-StartWhenAvailable` runs a missed Sunday as soon as the machine is on.
+
+When Task Scheduler kills a run at the limit, the script's `finally` block does not run. Two things can be left
+behind: the db container still up (when this run started it with `-StartDb`) and a partial `.dump` without a
+`.sha256`. To recover, run `docker compose stop db` in the repo root, then sweep partial dumps (next section).
+
+### Sweep partial dumps by hand
+
+The script never deletes a dump without a `.sha256`; it only warns and logs it. After a killed or failed run, list
+them and decide yourself:
+
+```powershell
+Get-ChildItem D:\dev-cold -Filter '*.dump' | Where-Object { -not (Test-Path "$($_.FullName).sha256") } | Select-Object Name, Length, LastWriteTime
+Get-Content D:\dev-cold\Sims4Hub_backup.log -Tail 20
+```
+
+A `.dump` without a `.sha256` whose run is not still going (check that no `backup-db.ps1` process is running) and
+whose log line says `FAILED` or is missing is a partial dump: delete it by hand with `Remove-Item`, together with a
+`<dump>.slim-fixups.sql` of the same name if there is one. Leave `.bad` files until you have looked at why the
+restore check failed.
 
 With `-StartDb` the task starts the database itself and stops it again; without Docker running it logs the failure
 and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not running. Remove it with

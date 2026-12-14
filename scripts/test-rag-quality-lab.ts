@@ -6,6 +6,7 @@ import {
   upgradeFallbackPromptToRecommendedV41,
 } from '../lib/prompt-defaults';
 import { buildPromptQualityDiagnostics } from '../lib/prompt-diagnostics';
+import { readModuleSource } from '../tests/_lib/module-source';
 
 const knowledgePageSource = readFileSync('app/knowledge-base/page.tsx', 'utf8');
 const debugBundleRouteSource = readFileSync('app/api/ai/debug-bundle/route.ts', 'utf8');
@@ -44,7 +45,7 @@ const createWorkspaceSuggestionRouteSource = readFileSync('app/api/workspace/str
 const updateWorkspaceSuggestionRouteSource = readFileSync('app/api/workspace/suggestions/[id]/route.ts', 'utf8');
 const opsServiceSource = readFileSync('services/ops.service.ts', 'utf8');
 const evaluationWorkerSource = readFileSync('workers/evaluation.worker.ts', 'utf8');
-const workspaceBulkAiWorkerSource = readFileSync('workers/workspace-bulk-ai.worker.ts', 'utf8');
+const workspaceBulkAiWorkerSource = readModuleSource('workers/workspace-bulk-ai.worker.ts');
 const queueSource = readFileSync('lib/queue.ts', 'utf8');
 const seedPromptConfigsSource = readFileSync('db/seed-prompt-configs.ts', 'utf8');
 const gameKnowledgeServiceSource = readFileSync('services/game-knowledge.service.ts', 'utf8');

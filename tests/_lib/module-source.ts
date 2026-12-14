@@ -69,7 +69,7 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'workers/evaluation.worker.ts': 'workers/evaluation.worker.ts',
   'workers/knowledge-sync.worker.ts': 'workers/knowledge-sync.worker.ts',
   'workers/workspace-ai-generation.worker.ts': 'workers/workspace-ai-generation.worker.ts',
-  'workers/workspace-bulk-ai.worker.ts': 'workers/workspace-bulk-ai.worker.ts',
+  'workers/workspace-bulk-ai.worker.ts': ['workers/workspace-bulk-ai.worker.ts', 'lib/full-translate-args.ts'],
 };
 
 export function readSources(paths: string | readonly string[]): string {

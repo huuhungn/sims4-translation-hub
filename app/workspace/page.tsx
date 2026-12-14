@@ -89,6 +89,7 @@ import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSeman
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
 import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '@/lib/workspace-shortcuts';
 import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
+import { localizeWorkspaceOriginLabels } from '@/lib/workspace-origin-labels';
 import {
   buildTranslationReviewAudit,
   getApprovalWarnings,
@@ -1260,7 +1261,7 @@ function withWorkspaceOptionOriginLabels(options: WorkspaceSuggestion[]): Worksp
     if (!textKey) continue;
     const labels = labelsByText.get(textKey) ?? [];
     const primaryLabel = getWorkspaceOptionOriginLabel(option);
-    for (const label of [primaryLabel, ...(option.originLabels ?? [])]) {
+    for (const label of localizeWorkspaceOriginLabels([primaryLabel, ...(option.originLabels ?? [])])) {
       if (label && !labels.includes(label)) {
         labels.push(label);
       }
@@ -1379,7 +1380,7 @@ function normalizeWorkspaceOption(option: WorkspaceSuggestion): WorkspaceSuggest
     text: option.text ?? suggestedText,
     source,
     sourceLabel,
-    originLabels: option.originLabels?.length ? option.originLabels : [sourceLabel],
+    originLabels: option.originLabels?.length ? localizeWorkspaceOriginLabels(option.originLabels) : [sourceLabel],
     status: option.status ?? 'ready',
     errorMessage: option.errorMessage ?? null,
     completedAt: option.completedAt ?? null,

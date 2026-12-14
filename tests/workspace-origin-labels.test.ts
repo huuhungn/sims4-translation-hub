@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readModuleSource } from './_lib/module-source';
 import { localizeWorkspaceOriginLabel, localizeWorkspaceOriginLabels } from '../lib/workspace-origin-labels';
 
 // Internal origin values stay English; the display layer maps them to the same Vietnamese labels the page already uses.
@@ -19,9 +18,9 @@ assert.deepEqual(localizeWorkspaceOriginLabels(['Thủ công', 'Manual Draft']),
 assert.deepEqual(localizeWorkspaceOriginLabels([]), []);
 
 // The server keeps producing and comparing the English values, and the page localizes at display time.
-const suggestionsService = readFileSync(join(__dirname, '..', 'services', 'translation-suggestions.service.ts'), 'utf8');
+const suggestionsService = readModuleSource('services/translation-suggestions.service.ts');
 assert.ok(suggestionsService.includes("label !== 'Manual Draft'"));
-const workspacePage = readFileSync(join(__dirname, '..', 'app', 'workspace', 'page.tsx'), 'utf8');
+const workspacePage = readModuleSource('app/workspace/page.tsx');
 assert.ok(workspacePage.includes("from '@/lib/workspace-origin-labels'"));
 assert.ok(workspacePage.includes('localizeWorkspaceOriginLabels('));
 

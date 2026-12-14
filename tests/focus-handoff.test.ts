@@ -1,6 +1,6 @@
 // Run: npm run test:focus-handoff
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from './_lib/module-source';
 import { handOffFocus } from '../hooks/workspace/focus-handoff';
 
 function target(isConnected = true) {
@@ -34,7 +34,7 @@ assert.equal(handOffFocus(null, [list3], null), false);
 assert.equal(handOffFocus(button, [null, target(false)], button), false);
 
 // The workspace page wires the undo button to the hand-off and keeps it focusable while the undo runs.
-const page = readFileSync('app/workspace/page.tsx', 'utf8');
+const page = readModuleSource('app/workspace/page.tsx');
 assert.match(page, /ref=\{bulkApproveUndoButtonRef\}/);
 assert.match(page, /handOffFocus\(button, \[workspaceListRef\.current, workspaceHeadingRef\.current\]\)/);
 assert.match(page, /aria-disabled=\{undoingBulkApprove\}/);

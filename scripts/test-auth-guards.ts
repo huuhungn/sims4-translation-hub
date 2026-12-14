@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import { getSafeNextPath } from '../lib/safe-next-path';
 
 const ORIGIN = 'http://localhost:3000';
@@ -39,14 +39,14 @@ for (const candidate of ['/a', '//b', '/\\c', '/\t/d', '/%2F%2Fe', '/.//f', '/..
   assert.equal(new URL(safe, ORIGIN).origin, ORIGIN, `origin escaped for ${JSON.stringify(candidate)}`);
 }
 
-const proxySource = readFileSync('proxy.ts', 'utf8');
+const proxySource = readModuleSource('proxy.ts');
 assert.doesNotMatch(proxySource, /debug\/seed/, 'debug seed route must require admin auth');
 assert.match(proxySource, /getSafeNextPath\(request\.nextUrl\.searchParams\.get\('next'\)\)/);
 
-const seedSource = readFileSync('app/api/debug/seed/route.ts', 'utf8');
+const seedSource = readModuleSource('app/api/debug/seed/route.ts');
 assert.doesNotMatch(seedSource, /export async function GET/, 'seed must not change data on GET');
 
-const loginSource = readFileSync('app/login/page.tsx', 'utf8');
+const loginSource = readModuleSource('app/login/page.tsx');
 assert.match(loginSource, /from '@\/lib\/safe-next-path'/);
 
 console.log('auth guard tests passed');

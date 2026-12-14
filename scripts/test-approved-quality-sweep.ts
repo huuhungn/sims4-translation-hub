@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import type { CandidateScore } from '../types';
 import type { ApprovedQualityFinding } from './ops/approved-quality-sweep';
 
@@ -690,9 +690,9 @@ async function main() {
   assert.equal(parsedWarningReport.json, true);
   assert.equal(parsedWarningReport.reportPath, '.omx/reports/test-approved-warning-review.md');
 
-  const source = readFileSync('scripts/ops/approved-quality-sweep.ts', 'utf8');
-  const fallbackSource = readFileSync('scripts/ops/reevaluate-fallback-scores.ts', 'utf8');
-  const warningReviewSource = readFileSync('scripts/ops/approved-warning-review.ts', 'utf8');
+  const source = readModuleSource('scripts/ops/approved-quality-sweep.ts');
+  const fallbackSource = readModuleSource('scripts/ops/reevaluate-fallback-scores.ts');
+  const warningReviewSource = readModuleSource('scripts/ops/approved-warning-review.ts');
   assert.match(source, /function runEvaluationRepairPass/);
   assert.match(source, /const firstPass = await runEvaluationRepairPass/);
   assert.match(source, /const generationTargetIds = targetIds\.filter\(\(id\) => !approvedIds\.has\(id\)\)/);

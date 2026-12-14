@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 
 process.env.SKIP_ENV_VALIDATION = '1';
 
@@ -13,8 +13,8 @@ async function main() {
     validateDictionaryEmbeddingVector,
   } = await import('../services/dictionary-reference-memory.service');
   const { EMBEDDING_VECTOR_DIMENSIONS } = await import('../lib/embedding-config');
-  const routeSource = readFileSync('app/api/dictionary/reference-reindex/route.ts', 'utf8');
-  const promptPageSource = readFileSync('app/prompts/page.tsx', 'utf8');
+  const routeSource = readModuleSource('app/api/dictionary/reference-reindex/route.ts');
+  const promptPageSource = readModuleSource('app/prompts/page.tsx');
 
   const nan = classifyDictionaryReferenceIndexError(
     new Error('Failed to embed text with Ollama: {"error":"failed to encode response: json: unsupported value: NaN"}')

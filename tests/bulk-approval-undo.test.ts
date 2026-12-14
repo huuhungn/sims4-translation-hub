@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from './_lib/module-source';
 import { bulkApprovalUndoSchema, toBulkApprovalUndoEntries } from '../lib/bulk-approval-undo';
 
 // Entries cover exactly the rows the approve changed, with the status each had before and the version it wrote.
@@ -44,14 +44,14 @@ assert.equal(
 );
 
 // The workspace undo posts the entries built from the bulk-approve response to the revert endpoint.
-const page = readFileSync('app/workspace/page.tsx', 'utf8');
+const page = readModuleSource('app/workspace/page.tsx');
 assert.match(page, /const undoEntries = toBulkApprovalUndoEntries\(payload\.data\)/);
 assert.match(page, /fetch\('\/api\/workspace\/strings\/bulk-approve\/revert'/);
 assert.match(page, /body: JSON\.stringify\(\{ entries \}\)/);
 assert.doesNotMatch(page, /handleUndoBulkApprove[\s\S]{0,400}bulk-unapprove/);
 
 // The service reverts only rows still approved at the version the approve wrote.
-const service = readFileSync('services/workspace.service.ts', 'utf8');
+const service = readModuleSource('services/workspace.service.ts');
 assert.match(service, /eq\(translations\.status, 'approved'\),\s*eq\(translations\.version, entry\.approvedVersion\)/);
 assert.match(service, /previousStatuses: approvable\.map\(\(row\) => \(\{ id: row\.id, status: row\.status \}\)\)/);
 

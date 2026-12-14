@@ -644,7 +644,7 @@ const KIND_OPTIONS: Array<{ value: 'all' | OpsJobKind; label: string }> = [
   { value: 'all', label: 'Tất cả hàng đợi AI' },
   { value: 'evaluation', label: 'Chấm điểm phương án' },
   { value: 'single_ai_generation', label: 'Gợi ý AI' },
-  { value: 'batch_translate', label: 'Dịch theo lô' },
+  { value: 'batch_translate', label: 'Dịch hàng loạt' },
   { value: 'bulk_ai', label: 'AI hàng loạt' },
   { value: 'semantic_index', label: 'Chỉ mục ngữ nghĩa' },
   { value: 'dictionary_reference_index', label: 'Chỉ mục từ điển' },
@@ -663,7 +663,7 @@ const TABS: Array<{ value: JobTab; label: string; icon: typeof Activity }> = [
 function getKindLabel(kind: string): string {
   if (kind === 'evaluation') return 'Chấm điểm phương án';
   if (kind === 'single_ai_generation') return 'Gợi ý AI';
-  if (kind === 'batch_translate') return 'Dịch theo lô';
+  if (kind === 'batch_translate') return 'Dịch hàng loạt';
   if (kind === 'bulk_ai') return 'AI hàng loạt';
   if (kind === 'semantic_index') return 'Chỉ mục ngữ nghĩa';
   if (kind === 'dictionary_reference_index') return 'Chỉ mục từ điển';
@@ -3616,7 +3616,7 @@ function FullTranslatePanel(props: {
             {defaults ? `${defaults.evaluationMode}, ${defaults.maxLlmOptions} phương án LLM` : '-'}
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {defaults ? `dịch ${defaults.translateChunkSize}, chấm điểm ${defaults.evaluateChunkSize}, mỗi dòng ${formatDuration(defaults.rowTimeoutMs)}` : 'Đang tải'}
+            {defaults ? `dịch ${defaults.translateChunkSize}, chấm điểm ${defaults.evaluateChunkSize}, mỗi dòng ${formatDuration(defaults.rowTimeoutMs)}` : 'Đang tải…'}
           </div>
         </div>
       </div>

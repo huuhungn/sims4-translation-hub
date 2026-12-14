@@ -221,7 +221,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/12 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-wait disabled:opacity-70"
                   >
                     {cancelling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
-                    {cancelling ? 'Đang dừng' : 'Dừng tác vụ đang chờ'}
+                    {cancelling ? 'Đang dừng…' : 'Dừng tác vụ đang chờ'}
                   </button>
                 ) : null}
               </div>

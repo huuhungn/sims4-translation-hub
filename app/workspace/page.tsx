@@ -1472,7 +1472,7 @@ const statusMeta: Record<
     badgeClassName: 'border-slate-500/40 bg-slate-500/10 text-slate-700',
   },
   ai_translated: {
-    label: 'AI đã dịch',
+    label: 'AI gợi ý',
     badgeClassName: 'border-blue-500/30 bg-blue-500/12 text-blue-700',
   },
   human_edited: {
@@ -5012,7 +5012,7 @@ function WorkspacePageContent() {
     if (queueSnapshot.queuedCount <= 0) {
       setSuccessMessage(
         queueSnapshot.processingCount > 0
-          ? `${queueSnapshot.processingCount} tác vụ AI đang chạy. Dừng hàng đợi chỉ áp dụng cho tác vụ đang chờ.`
+          ? `${queueSnapshot.processingCount} tác vụ AI đang chạy. Chỉ dừng được tác vụ đang chờ.`
           : 'Không có tác vụ AI nào đang chờ.'
       );
       resumeQueuePolling();
@@ -5023,7 +5023,7 @@ function WorkspacePageContent() {
       action: 'cancel-remaining',
       title: 'Dừng các tác vụ AI đang chờ?',
       description: 'Chỉ gỡ các tác vụ AI đang chờ hoặc bị hoãn. Tác vụ đang chạy vẫn giữ nguyên.',
-      confirmLabel: 'Dừng hàng đợi',
+      confirmLabel: 'Dừng tác vụ đang chờ',
       tone: 'warning',
     });
   };
@@ -7467,7 +7467,7 @@ function WorkspacePageContent() {
                           className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/90 px-3 text-xs font-bold text-white shadow-sm shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {savingSuggestion ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                          {savingSuggestion ? 'Đang lưu' : 'Lưu'}
+                          {savingSuggestion ? 'Đang lưu…' : 'Lưu'}
                         </button>
                       </div>
                     </div>
@@ -7837,7 +7837,7 @@ function WorkspacePageContent() {
                         },
                         {
                           label: 'Vector Từ điển',
-                          value: semanticContextLoading ? 'Đang tải' : `${vectorContext.length} kết quả khớp`,
+                          value: semanticContextLoading ? 'Đang tải…' : `${vectorContext.length} kết quả khớp`,
                           description: 'Tham khảo bản tiếng Anh theo ngữ nghĩa',
                           className: 'border-blue-500/25 bg-blue-500/10 text-blue-700',
                         },

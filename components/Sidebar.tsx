@@ -157,7 +157,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
             <span className="text-sm font-bold text-sidebar-foreground">Quản trị viên</span>
             <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-full border border-emerald-200/30 bg-emerald-300/14 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-100">
               <ShieldCheck className="h-3 w-3" />
-              Quản trị viên
+              Super Admin
             </span>
           </div>
         </div>

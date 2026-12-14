@@ -392,7 +392,7 @@ function SourceChangesContent() {
             Tiếp
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" aria-label="Đang tải" /> : null}
+          {loading ? <Loader2 className="h-4 w-4 animate-spin text-primary" aria-label="Đang tải…" /> : null}
         </nav>
       ) : null}
     </div>

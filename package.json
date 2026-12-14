@@ -42,6 +42,7 @@
     "test:game-string-context": "tsx scripts/test-game-string-context.ts",
     "test:translation-lint": "tsx scripts/test-translation-lint.ts",
     "test:mod-override": "tsx scripts/test-mod-override.ts",
+    "test:source-snapshot-sql": "tsx scripts/test-source-snapshot-sql.ts",
     "test:lint-syntax-mismatch": "tsx tests/lint-syntax-mismatch.test.ts",
     "test:lint-encoding-damage": "tsx tests/lint-encoding-damage.test.ts",
     "test:translation-standards": "tsx tests/translation-standards.test.ts",

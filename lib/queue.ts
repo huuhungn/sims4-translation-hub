@@ -77,7 +77,6 @@ export interface WorkspaceBulkAiJobData {
   stopAfterWindow?: boolean;
   timeoutMs?: number;
   intervalMs?: number;
-  baseUrl?: string | null;
 }
 
 export interface WorkspaceAiGenerationJobData {

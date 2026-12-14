@@ -44,6 +44,16 @@ is dumped in full: `translations`, `translation_versions`, glossary, suggestions
 dump (the three skipped tables are not compared). Use a full dump (no `-Slim`) before a risky import or restore
 when you want the vectors too.
 
+Two foreign keys point into those tables, both nullable with `ON DELETE SET NULL`:
+`rag_evaluation_cases.expected_memory_id` and `game_knowledge_source_observations.knowledge_id`. Without the
+referenced rows they cannot be re-added, so a one-pass restore fails. Before dumping, the script reads every such key
+from the live catalog (a NOT NULL referencing column stops the run before any file is written) and writes
+`<dump>.slim-fixups.sql` next to the dump: one `UPDATE <child> SET <column> = NULL WHERE <column> IS NOT NULL;` per
+key. The child rows stay; only the dangling reference is cleared, which is what `ON DELETE SET NULL` would do. The
+file is rotated with its dump and renamed to `<file>.bad.slim-fixups.sql` when the dump is renamed to `.bad`.
+`-VerifyRestore` restores a slim dump in three passes: `pg_restore --section=pre-data`, `--section=data`, the
+fixups file, then `--section=post-data`.
+
 ### Rotation (`-Keep N`)
 
 `-Keep 0` (the default) keeps everything. With `-Keep N` the script, only after the new dump passed the table of
@@ -78,8 +88,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\backup-db.ps1 -S
 
 Builds a temp folder of fake files (the new dump, older verified dumps, a partial dump without `.sha256`, a `.bad`
 dump, a full-series dump, another topic, a csv), checks what rotation keeps and deletes (including `-Keep 1` with a
-differently written destination path), applies it, and prints `[selftest] PASSED`. It never touches Docker or the
-real destination.
+differently written destination path, and the `.slim-fixups.sql` companions), applies it, checks the fixup statements
+generated from a fake foreign key list (including the NOT NULL refusal), and prints `[selftest] PASSED`. It never
+touches Docker or the real destination.
 
 ### Recommended weekly command
 
@@ -148,6 +159,20 @@ docker exec sims4-db psql -U postgres -c "alter database sims4_translation_hub_n
 docker compose up -d web worker
 # 5. Drop sims4_translation_hub_old only after the hub has been checked.
 ```
+
+For a slim dump (`...Slim_...dump`) the single `pg_restore` of step 2 becomes four commands, because the foreign keys into the skipped
+tables must be added after the references to them are cleared:
+
+```powershell
+$dump = 'D:\dev-cold\Sims4Hub_DbBackupSlim_2026-12-14_v1.dump'
+docker exec sims4-db psql -U postgres -c "create database sims4_translation_hub_new"
+cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error --section=pre-data < $dump"
+cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error --section=data < $dump"
+cmd /c "docker exec -i sims4-db psql -U postgres -d sims4_translation_hub_new -v ON_ERROR_STOP=1 -q < $dump.slim-fixups.sql"
+cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error --section=post-data < $dump"
+```
+
+Then continue with step 3 and the swap, and rebuild the skipped tables (next section).
 
 If step 2 or 3 fails, drop `sims4_translation_hub_new`; the live database was never touched.
 A practice restore never needs these steps: `-VerifyRestore` does the same into a scratch database.

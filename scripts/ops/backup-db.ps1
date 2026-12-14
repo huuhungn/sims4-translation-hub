@@ -15,7 +15,8 @@
     2. pg_restore --list on the file (the dump's table of contents must parse);
     3. with -VerifyRestore: restore into a scratch database named sims4_restore_check_<stamp> in the same
        container, compare row counts of key tables with the live database, then drop the scratch database.
-       When this check fails the dump is renamed to <file>.bad;
+       When this check fails the dump is renamed to <file>.bad. A slim dump is restored in three passes (pre-data,
+       data plus <file>.slim-fixups.sql, post-data), see -Slim;
     4. <file>.sha256 next to the dump, written only after every check above passed. A dump without its .sha256
        is not verified: rotation neither counts nor deletes it;
     5. with -Keep N (N > 0): delete older verified dumps that share this run's <Topic>_<Purpose>_ prefix beyond
@@ -31,7 +32,10 @@
   Skip the data of semantic_translation_memory, dictionary_reference_embeddings and game_knowledge_base (rebuildable
   from the hub itself). A slim dump always goes into its own series: the purpose gets a "Slim" suffix when it has
   none (DbBackup becomes DbBackupSlim), so -Keep never rotates full dumps. A purpose ending in "Slim" without -Slim
-  is rejected for the same reason.
+  is rejected for the same reason. Foreign keys from other tables into those three cannot be re-added without the
+  referenced rows, so before dumping the script lists them from the source catalog (a NOT NULL referencing column
+  stops the run) and writes <dump>.slim-fixups.sql: one UPDATE per key that sets the referencing columns to NULL.
+  Restore a slim dump as pre-data, data, that file, post-data. The file is rotated and renamed together with its dump.
 
 .PARAMETER SelfTest
   Runs the rotation selection against a temp folder of fake files, prints the result and exits without touching
@@ -105,6 +109,37 @@ function Remove-RotatedDump([string]$Directory, $Entry) {
     return $companions.Count
 }
 
+# A -Slim dump has no rows in the skipped tables, so a foreign key into them cannot be re-added after the data load.
+# These UPDATEs null the referencing columns (what the FK's own ON DELETE SET NULL would do once those rows are gone).
+# $FkRows are "constraint|child|column|notnull" lines (columns of one constraint in key order, notnull t or f).
+# A NOT NULL column cannot be nulled: fail instead of producing a dump that cannot be restored.
+function Get-SlimFixups([string[]]$FkRows) {
+    $parsed = @($FkRows | Where-Object { $_ } | ForEach-Object {
+        $p = $_ -split '\|'
+        [pscustomobject]@{ Constraint = $p[0]; Child = $p[1]; Column = $p[2]; NotNull = ($p[3] -eq 't') }
+    })
+    $statements = @()
+    foreach ($fk in ($parsed | Group-Object -Property Constraint, Child)) {
+        $blocking = @($fk.Group | Where-Object { $_.NotNull } | ForEach-Object { $_.Column })
+        if ($blocking.Count -gt 0) {
+            throw "-Slim cannot be used: $($fk.Group[0].Child) column(s) $($blocking -join ', ') are NOT NULL and reference a skipped table (constraint $($fk.Group[0].Constraint)); the dump could not be restored."
+        }
+        $cols = @($fk.Group | ForEach-Object { $_.Column })
+        $set = ($cols | ForEach-Object { "$_ = NULL" }) -join ', '
+        $where = ($cols | ForEach-Object { "$_ IS NOT NULL" }) -join ' OR '
+        $statements += "UPDATE $($fk.Group[0].Child) SET $set WHERE $where;"
+    }
+    return $statements
+}
+
+# A failed dump keeps its slim fixups under the same .bad name, so the pair stays together and nothing is left behind.
+function Move-DumpToBad([string]$File) {
+    Move-Item -LiteralPath $File -Destination "$File.bad" -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath "$File.slim-fixups.sql") {
+        Move-Item -LiteralPath "$File.slim-fixups.sql" -Destination "$File.bad.slim-fixups.sql" -Force -ErrorAction SilentlyContinue
+    }
+}
+
 if ($SelfTest) {
     $root = Join-Path ([System.IO.Path]::GetTempPath()) ('backup-db-selftest-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $root | Out-Null
@@ -130,6 +165,10 @@ if ($SelfTest) {
         Add-Fake 'Sims4Hub_DbBackup_2026-12-01_v1.dump' $true  # full series
         Add-Fake 'Other_DbBackupSlim_2026-12-01_v1.dump' $true # other topic
         Add-Fake 'export.csv' $false
+        foreach ($v in @('2026-12-14_v2', '2026-12-14_v1', '2026-12-07_v1', '2026-12-01_v1')) {
+            Add-Fake "${series}_$v.dump.slim-fixups.sql" $false   # companion written next to every slim dump
+        }
+        Add-Fake "${series}_2026-12-11_v1.dump.bad.slim-fixups.sql" $false
 
         Write-Host '[selftest] Keep 2, the current dump counts as one of the two'
         $plan = Get-RotationPlan $root 'Sims4Hub' 'DbBackupSlim' $current 2
@@ -149,11 +188,26 @@ if ($SelfTest) {
         foreach ($old in $plan.Delete) { [void](Remove-RotatedDump $root $old) }
         $left = Get-ChildItem -LiteralPath $root -File | ForEach-Object { $_.Name }
         Assert-Same $left @(
-            $current, "$current.sha256", "${series}_2026-12-14_v1.dump", "${series}_2026-12-14_v1.dump.sha256",
-            "${series}_2026-12-10_v1.dump", "${series}_2026-12-11_v1.dump.bad",
+            $current, "$current.sha256", "$current.slim-fixups.sql",
+            "${series}_2026-12-14_v1.dump", "${series}_2026-12-14_v1.dump.sha256", "${series}_2026-12-14_v1.dump.slim-fixups.sql",
+            "${series}_2026-12-10_v1.dump", "${series}_2026-12-11_v1.dump.bad", "${series}_2026-12-11_v1.dump.bad.slim-fixups.sql",
             'Sims4Hub_DbBackup_2026-12-01_v1.dump', 'Sims4Hub_DbBackup_2026-12-01_v1.dump.sha256',
             'Other_DbBackupSlim_2026-12-01_v1.dump', 'Other_DbBackupSlim_2026-12-01_v1.dump.sha256', 'export.csv'
-        ) 'files left after rotation'
+        ) 'files left after rotation (the .slim-fixups.sql of a rotated dump goes with it)'
+
+        Write-Host '[selftest] slim fixups from a fake foreign key list'
+        Assert-Same (Get-SlimFixups @(
+                'fk_rag_eval_cases_expected_memory|public.rag_evaluation_cases|expected_memory_id|f',
+                'fk_obs_knowledge|public.game_knowledge_source_observations|knowledge_id|f',
+                'fk_pair|public.pairs|a|f', 'fk_pair|public.pairs|b|f')) @(
+            'UPDATE public.rag_evaluation_cases SET expected_memory_id = NULL WHERE expected_memory_id IS NOT NULL;',
+            'UPDATE public.game_knowledge_source_observations SET knowledge_id = NULL WHERE knowledge_id IS NOT NULL;',
+            'UPDATE public.pairs SET a = NULL, b = NULL WHERE a IS NOT NULL OR b IS NOT NULL;') 'one UPDATE per constraint, composite keys nulled together'
+        Assert-Same @(Get-SlimFixups @()) @() 'no foreign key into a skipped table: no statements'
+        $refused = $false
+        try { [void](Get-SlimFixups @('fk_req|public.child|ref_id|t')) } catch { $refused = $_.Exception.Message -match 'NOT NULL' }
+        if (-not $refused) { throw 'SELFTEST FAIL a NOT NULL referencing column was not refused' }
+        Write-Host '  ok  a NOT NULL referencing column is refused'
         Write-Host '[selftest] PASSED'
     } catch {
         Write-Host $_.Exception.Message
@@ -278,7 +332,18 @@ try {
     $fileName = Split-Path -Leaf $file
 
     $excludeArgs = ''
-    if ($Slim) { $excludeArgs = ($slimExcludedTables | ForEach-Object { " --exclude-table-data=$_" }) -join '' }
+    $fixups = @()
+    if ($Slim) {
+        $excludeArgs = ($slimExcludedTables | ForEach-Object { " --exclude-table-data=$_" }) -join ''
+        # Read from the source catalog before dumping: a NOT NULL reference stops the run before any dump is written.
+        $skipped = ($slimExcludedTables | ForEach-Object { "'$_'" }) -join ','
+        $fkSql = "select c.conname || '|' || format('%I.%I', n.nspname, r.relname) || '|' || quote_ident(a.attname) || '|' || case when a.attnotnull then 't' else 'f' end " +
+            "from pg_constraint c join pg_class r on r.oid = c.conrelid join pg_namespace n on n.oid = r.relnamespace join pg_class t on t.oid = c.confrelid " +
+            "cross join lateral unnest(c.conkey) with ordinality as k(attnum, ord) join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.attnum " +
+            "where c.contype = 'f' and t.relname in ($skipped) and r.relname not in ($skipped) order by c.conname, r.oid, k.ord"
+        $fixups = @(Get-SlimFixups @(Invoke-Psql $Database $fkSql))
+        Write-Host "[backup-db] slim: $($fixups.Count) foreign key(s) into skipped tables will be nulled after the data load"
+    }
     Write-Host "[backup-db] dumping $Database from $Container to $file$(if ($Slim) { ' (slim: no data for ' + ($slimExcludedTables -join ', ') + ')' })"
     $started = Get-Date
     cmd /c "docker exec $Container pg_dump -U $DbUser -d $Database -Fc -Z 6$excludeArgs > `"$file`""
@@ -286,13 +351,17 @@ try {
         Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
         throw 'pg_dump failed; the partial file was removed.'
     }
+    if ($Slim) {
+        $header = "-- Run after the data section of $fileName and before its post-data section (see docs/ops/db-backup-restore.md)."
+        Set-Content -LiteralPath "$file.slim-fixups.sql" -Value (@($header) + $fixups) -Encoding ascii
+    }
     $size = (Get-Item -LiteralPath $file).Length
     Write-Host ("[backup-db] dump done: {0:N0} bytes in {1:N0} s" -f $size, ((Get-Date) - $started).TotalSeconds)
 
     $toc = cmd /c "docker exec -i $Container pg_restore --list < `"$file`""
     if ($LASTEXITCODE -ne 0 -or -not $toc) {
         # Keep the file for inspection, but never under a name that looks like a good backup.
-        Move-Item -LiteralPath $file -Destination "$file.bad" -Force
+        Move-DumpToBad $file
         throw "pg_restore --list could not read the dump; it was renamed to $file.bad"
     }
     $tableData = @($toc | Where-Object { $_ -match ' TABLE DATA ' }).Count
@@ -305,8 +374,22 @@ try {
             Invoke-Psql 'postgres' "create database $scratch" | Out-Null
             try {
                 $started = Get-Date
-                cmd /c "docker exec -i $Container pg_restore -U $DbUser -d $scratch --no-owner --exit-on-error < `"$file`""
-                if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
+                $restoreCmd = "docker exec -i $Container pg_restore -U $DbUser -d $scratch --no-owner --exit-on-error"
+                if ($Slim) {
+                    # The post-data section re-adds the foreign keys into the skipped (empty) tables, so those references
+                    # are nulled between data and post-data.
+                    foreach ($section in 'pre-data', 'data') {
+                        cmd /c "$restoreCmd --section=$section < `"$file`""
+                        if ($LASTEXITCODE -ne 0) { throw "pg_restore --section=$section into the scratch database failed." }
+                    }
+                    cmd /c "docker exec -i $Container psql -U $DbUser -d $scratch -v ON_ERROR_STOP=1 -q < `"$file.slim-fixups.sql`""
+                    if ($LASTEXITCODE -ne 0) { throw 'the slim fixups failed in the scratch database.' }
+                    cmd /c "$restoreCmd --section=post-data < `"$file`""
+                    if ($LASTEXITCODE -ne 0) { throw 'pg_restore --section=post-data into the scratch database failed.' }
+                } else {
+                    cmd /c "$restoreCmd < `"$file`""
+                    if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
+                }
                 Write-Host ("[backup-db] restored in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds)
                 # The compared tables hold data in slim dumps too; the skipped vector tables are not in the list.
                 $live = Get-TableCounts $Database
@@ -330,7 +413,7 @@ try {
             }
         } catch {
             # A dump that failed its restore check must not look like a good backup or take a keep slot.
-            Move-Item -LiteralPath $file -Destination "$file.bad" -Force -ErrorAction SilentlyContinue
+            Move-DumpToBad $file
             throw "$($_.Exception.Message) The dump was renamed to $file.bad"
         }
     }

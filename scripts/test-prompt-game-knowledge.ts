@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import { DEFAULT_FALLBACK_PROMPT, renderFallbackPromptTemplate } from '../lib/prompt-defaults';
 import type { GameKnowledgeMatch } from '../services/game-knowledge.service';
 
@@ -47,7 +47,7 @@ async function main() {
   assert.equal(keepRelevantGameKnowledge([match(0.3)]).length, 0, 'falls back to distance');
 
   // Batch translation prompts (both templates) carry the retrieved game knowledge.
-  const batchSource = readFileSync('services/batch-translation.service.ts', 'utf8').replace(/\r\n/g, '\n');
+  const batchSource = readModuleSource('services/batch-translation.service.ts').replace(/\r\n/g, '\n');
   assert.ok(batchSource.includes('gameKnowledge:\n${item.gameKnowledgeContext}'));
   assert.ok(batchSource.includes('${contextPack.gameKnowledgeContext}'));
 

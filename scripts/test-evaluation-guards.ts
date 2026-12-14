@@ -15,8 +15,9 @@ process.env.RAG_TRUST_MIN_EVAL_CASES = '50';
 process.env.RAG_TRUST_MIN_RECALL_AT_SELECTED = '0.6';
 process.env.RAG_TRUST_MIN_APPROVED_EVIDENCE_COVERAGE = '0.6';
 process.env.RAG_TRUST_MAX_WARNING_RATE = '0.5';
-process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
-process.env.OLLAMA_FALLBACK_BASE_URLS = 'http://fallback.local:11434';
+// Dead ports only, so an unmocked call can never reach a real Ollama; two hosts keep the fallback test's two candidates.
+process.env.OLLAMA_BASE_URL = 'http://127.0.0.1:1';
+process.env.OLLAMA_FALLBACK_BASE_URLS = 'http://localhost:1';
 process.env.EVALUATION_CHAT_MODEL = '';
 
 async function main() {
@@ -1689,13 +1690,13 @@ async function main() {
     return new Response('{}', { status: 200 });
   }) as typeof fetch;
   try {
-    await createOllamaFetch(5000, { useFallbackBaseUrls: true })('http://127.0.0.1:11434/api/chat');
+    await createOllamaFetch(5000, { useFallbackBaseUrls: true })('http://127.0.0.1:1/api/chat');
   } finally {
     globalThis.fetch = originalFetch;
   }
   assert.deepEqual(attemptedUrls, [
-    'http://127.0.0.1:11434/api/chat',
-    'http://fallback.local:11434/api/chat',
+    'http://127.0.0.1:1/api/chat',
+    'http://localhost:1/api/chat',
   ]);
 
   const batchSource = 'Hello <b>{0.SimFirstName}</b>!';

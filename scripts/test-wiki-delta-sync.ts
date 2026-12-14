@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { readModuleSource } from '../tests/_lib/module-source';
 import {
   buildWikiChunksFromPage,
   buildGameKnowledgeEmbeddingText,
@@ -20,8 +19,6 @@ import {
   parsePagesFromRevisionsResponse,
   parseRecentChangesResponse,
 } from './etl/sync-sims-fandom-api';
-
-const repoRoot = process.cwd();
 
 function sampleWikitext(extra = '') {
   return [
@@ -484,10 +481,7 @@ async function testDryRunModesDoNotMutate() {
 }
 
 function testMissingAndEmbeddingGuardsAreModeGated() {
-  const source = fs.readFileSync(
-    path.join(repoRoot, 'scripts/etl/wiki-knowledge-utils.ts'),
-    'utf8'
-  );
+  const source = readModuleSource('scripts/etl/wiki-knowledge-utils.ts');
 
   assert.match(source, /const shouldMarkMissing =[\s\S]*options\.mode === 'full_snapshot'[\s\S]*options\.allowMarkMissing !== false/);
   assert.match(source, /if \(shouldMarkMissing\) \{[\s\S]*absentObservations/);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import { formatErrorResponse } from '../lib/errors';
 import {
   GLOSSARY_STATUSES,
@@ -51,7 +51,7 @@ assert.deepEqual([...(byProject.get('B') ?? [])], ['moodlet']);
 assert.equal(byProject.get('C'), undefined);
 
 // Every place that applies glossary rows must keep filtering on accepted status.
-const read = (file: string) => readFileSync(file, 'utf8');
+const read = (file: string) => readModuleSource(file);
 const accepted = /eq\(glossary\.status, 'accepted'\)/;
 const glossaryService = read('services/glossary.service.ts');
 const matchesFn = glossaryService.slice(glossaryService.indexOf('export async function getGlossaryMatchesForText'));

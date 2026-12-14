@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import { z } from 'zod';
 import {
   SIMS_LOT_EXCLUDE_PATTERN,
@@ -154,9 +155,9 @@ const unambiguousAudit = buildTranslationReviewAudit({
 assert.equal(unambiguousAudit.glossaryAudit.lockedMissing.length, 1);
 
 // Prompt retrieval has no pure filter (it is a SQL condition), so check the source keeps ambiguous rows out of it.
-const glossaryService = readFileSync('services/glossary.service.ts', 'utf8');
+const glossaryService = readModuleSource('services/glossary.service.ts');
 assert.match(glossaryService, /includeReference \? undefined : and\(eq\(glossary\.isLocked, true\), eq\(glossary\.ambiguous, false\)\)/);
-assert.match(readFileSync('services/rag-retrieval.service.ts', 'utf8'), /eq\(glossary\.ambiguous, false\)/);
+assert.match(readModuleSource('services/rag-retrieval.service.ts'), /eq\(glossary\.ambiguous, false\)/);
 
 // Overlapping exclusion phrases blank their union in any order.
 for (const excludePattern of ['a lot|a lot of lots', 'a lot of lots|a lot']) {

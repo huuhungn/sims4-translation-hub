@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import {
   buildKnowledgeSyncUiProgress,
   parseKnowledgeSyncLogLine,
 } from '../lib/knowledge-sync-progress';
 
-const workerSource = readFileSync('workers/knowledge-sync.worker.ts', 'utf8');
-const pageSource = readFileSync('app/knowledge-base/page.tsx', 'utf8');
-const routeSource = readFileSync('app/api/etl/knowledge-sync/route.ts', 'utf8');
-const tuningSource = readFileSync('scripts/etl/parse-tuning-xmls.ts', 'utf8');
-const wikiApiSyncSource = readFileSync('scripts/etl/sync-sims-fandom-api.ts', 'utf8');
-const glossarySource = readFileSync('scripts/etl/extract-glossary-candidates.ts', 'utf8');
-const embedSource = readFileSync('scripts/etl/embed-knowledge-base.ts', 'utf8');
-const gameKnowledgeServiceSource = readFileSync('services/game-knowledge.service.ts', 'utf8');
-const progressHelperSource = readFileSync('lib/knowledge-sync-progress.ts', 'utf8');
+const workerSource = readModuleSource('workers/knowledge-sync.worker.ts');
+const pageSource = readModuleSource('app/knowledge-base/page.tsx');
+const routeSource = readModuleSource('app/api/etl/knowledge-sync/route.ts');
+const tuningSource = readModuleSource('scripts/etl/parse-tuning-xmls.ts');
+const wikiApiSyncSource = readModuleSource('scripts/etl/sync-sims-fandom-api.ts');
+const glossarySource = readModuleSource('scripts/etl/extract-glossary-candidates.ts');
+const embedSource = readModuleSource('scripts/etl/embed-knowledge-base.ts');
+const gameKnowledgeServiceSource = readModuleSource('services/game-knowledge.service.ts');
+const progressHelperSource = readModuleSource('lib/knowledge-sync-progress.ts');
 
 assert.match(workerSource, /type ScriptProgressContext/);
 assert.match(workerSource, /function getScriptLogLines/);

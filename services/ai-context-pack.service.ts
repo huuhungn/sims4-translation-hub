@@ -142,8 +142,11 @@ function formatRulesForSource(englishText: string): string {
     ...(hasGenderBranch(englishText) ? [
       'BRANCHES: keep each branch ({M0.…}/{F0.…}, {S0.…}/{P0.…}, {T0.…}/{DAE0.…}) with the same letters and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}, {S0.Cat}{P0.Cats} -> {S0.con mèo}{P0.con mèo}). Choose pronouns that fit the Sim and context. When the owner is the subject or obvious, leave out a possessive gender pair or write "mình"; drop the whole {M0.…}{F0.…} pair, never one branch, and keep noun and name branches.',
     ] : []),
+    ...(/[\u2013\u2014]/.test(englishText) ? [
+      'DASHES: write the keyboard hyphen "-" for every em dash or en dash in the source: " - " between clauses, "-" in ranges such as 1883-1920. Never output \u2014 or \u2013.',
+    ] : []),
     ...(hasUiHighlightTags ? [
-      'TAG INTEGRATION: The Vietnamese text around each tag must integrate the tagged content seamlessly into one natural sentence. Do NOT translate a word outside the tag and then repeat it inside — this creates a stutter when rendered.',
+      'TAG INTEGRATION: The Vietnamese text around each tag must integrate the tagged content seamlessly into one natural sentence. Do NOT translate a word outside the tag and then repeat it inside; this creates a stutter when rendered.',
       'UI TITLE CASE: Vietnamese text inside <b>/<i> tags that represents a game button, menu label, or named feature should use Title Case (capitalize first letter of each significant word).',
     ] : []),
   ];

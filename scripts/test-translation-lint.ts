@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { applyTranslationLintFixes, findMalformedVietnameseSyllables, lintTranslation, type TranslationLintCode } from '../lib/translation-lint';
+import { applyTranslationLintFixes, findMalformedVietnameseSyllables, lintTranslation, normalizeTypographicDashes, type TranslationLintCode } from '../lib/translation-lint';
 
 const ZERO_WIDTH = String.fromCharCode(0x200b);
 const NBSP = String.fromCharCode(0x00a0);
@@ -250,3 +250,30 @@ assert.ok(codes('Earn a Bachelor Degree', 'Đạt bằng < Cử nhân >').includ
 assert.ok(!codes('<b>Hot</b> tub', 'Bồn <b>nóng</b>').includes('stray_angle_bracket'));
 assert.ok(!codes('Love <3', 'Yêu <3').includes('stray_angle_bracket'));
 assert.ok(!codes('Use -> here', 'Dùng -> ở đây').includes('stray_angle_bracket'));
+
+// Long dashes cannot be typed by players: every em/en dash becomes the keyboard "-".
+const EM = String.fromCharCode(0x2014);
+const EN = String.fromCharCode(0x2013);
+assert.equal(normalizeTypographicDashes(`em bé${EM}tự mình`), 'em bé - tự mình');
+assert.equal(normalizeTypographicDashes(`lúc này ${EM} một`), 'lúc này - một');
+assert.equal(normalizeTypographicDashes(`bẩn${EM} àhem`), 'bẩn - àhem');
+assert.equal(normalizeTypographicDashes(`Đóng ${EN} ESC`), 'Đóng - ESC');
+assert.equal(normalizeTypographicDashes(`1883${EN}1920 và 1991 ${EN} 1995`), '1883-1920 và 1991 - 1995');
+assert.equal(normalizeTypographicDashes(`Đen${EN}Trắng`), 'Đen-Trắng');
+assert.equal(normalizeTypographicDashes(`sử.\\n\\n${EM} Ai đó`), 'sử.\\n\\n- Ai đó');
+assert.equal(normalizeTypographicDashes(`${EM}một tin`), '- một tin');
+assert.equal(normalizeTypographicDashes(`Josh của tôi${EM}`), 'Josh của tôi -');
+assert.equal(normalizeTypographicDashes(`${EM}${EM}${EM}${EN}\\n`), '----\\n');
+assert.equal(normalizeTypographicDashes('a - b'), 'a - b');
+assert.equal(normalizeTypographicDashes(`trung cổ nà${EM}${ELLIPSIS} ý tôi`), `trung cổ nà-${ELLIPSIS} ý tôi`);
+assert.equal(fixFor(`Hi${EM}there`, `Chào${EM}bạn`, 'typographic_dash'), 'Chào - bạn');
+assert.equal(fixFor('{0.String}—{1.String}', `{0.String}${EM}{1.String}`, 'typographic_dash'), '{0.String} - {1.String}');
+assert.ok(!codes('Hi - there', 'Chào - bạn').includes('typographic_dash'));
+assert.ok(!codes(`Hi ${EM} there`, 'Chào - bạn').includes('number_mismatch'));
+assert.ok(!codes(`Born 1883${EN}1920`, 'Sinh 1883-1920').includes('number_mismatch'));
+assert.equal(normalizeTypographicDashes(`Giảm ${EN}20%`), 'Giảm -20%');
+assert.equal(normalizeTypographicDashes(`<b>${EM}Chào</b>`), '<b>- Chào</b>');
+assert.equal(normalizeTypographicDashes(`Chào${EM}</b>`), 'Chào -</b>');
+assert.equal(normalizeTypographicDashes(`nói${EM}"Chạy!"`), 'nói - "Chạy!"');
+assert.equal(normalizeTypographicDashes(`nói${EM}" rồi`), 'nói-" rồi');
+assert.equal(normalizeTypographicDashes(`{0.Number}${EN}{1.Number}`), '{0.Number}-{1.Number}');

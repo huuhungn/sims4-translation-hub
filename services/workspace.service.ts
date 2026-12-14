@@ -36,6 +36,7 @@ import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
+import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
@@ -2584,21 +2585,13 @@ export async function ensureWorkspaceTargetForRowId(
   }
 }
 
-function normalizeWorkspaceVietnameseTextForSave(value: string): string {
-  return value
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .replace(/^[\t ]+|[\t ]+$/g, '');
-}
-
 export async function autosaveWorkspaceString(
   id: string | number,
   vietnameseText: string,
   editedBy: string,
   options: { projectId?: string; fileId?: string } = {}
 ): Promise<{ id: number; rowId: string; translationId: number; status: TranslationStatus; version: number; updatedAt: Date }> {
-  const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText);
-  if (!normalizedText.trim()) throw new ValidationError('vietnameseText cannot be empty');
+  if (!normalizeWorkspaceVietnameseTextForSave(vietnameseText).trim()) throw new ValidationError('vietnameseText cannot be empty');
 
   try {
     const targetId = await ensureWorkspaceTargetForRowId(id, {
@@ -2611,6 +2604,7 @@ export async function autosaveWorkspaceString(
           id: translations.id,
           status: translations.status,
           version: translations.version,
+          englishText: translations.englishText,
         })
         .from(translations)
         .where(eq(translations.id, targetId))
@@ -2620,6 +2614,7 @@ export async function autosaveWorkspaceString(
         throw new NotFoundError('Workspace string', id);
       }
 
+      const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText, existing.englishText);
       const nextVersion = existing.version + 1;
       const nextStatus: TranslationStatus =
         existing.status === 'approved' ? 'approved' : 'human_edited';

@@ -27,6 +27,7 @@
     "test:review-signal-filters": "tsx tests/review-signal-filters.test.ts",
     "check:review-signal-sql-parity": "tsx tests/review-signal-sql-parity.ts",
     "test:bulk-approval-undo": "tsx tests/bulk-approval-undo.test.ts",
+    "test:workspace-save-text": "tsx tests/workspace-save-text.test.ts",
     "test:semantic-context-fallback": "tsx tests/semantic-context-fallback.test.ts",
     "test:focus-handoff": "tsx tests/focus-handoff.test.ts",
     "test:ai-task-workspace-links": "tsx scripts/test-ai-task-workspace-links.ts",

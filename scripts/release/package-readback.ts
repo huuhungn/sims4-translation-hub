@@ -66,9 +66,9 @@ export function readPackageStbls(bytes: Uint8Array): StblResource[] {
     const stored = bytes.subarray(offset, offset + fileSize);
     let data: Uint8Array;
     if (compression === COMPRESSION_ZLIB) {
-      data = inflateSync(stored);
+      data = inflateSync(stored, { maxOutputLength: Math.max(memSize, 1) });
     } else if (compression === COMPRESSION_REFPACK) {
-      data = decompressRefPack(stored);
+      data = decompressRefPack(stored, memSize);
     } else if (compression === COMPRESSION_NONE) {
       data = stored;
     } else {
@@ -88,7 +88,7 @@ export function readPackageStbls(bytes: Uint8Array): StblResource[] {
 }
 
 /** Decompresses an EA RefPack (QFS) stream: a 0xFB header, then literal runs and back-references. */
-export function decompressRefPack(input: Uint8Array): Uint8Array {
+export function decompressRefPack(input: Uint8Array, maxSize = Number.MAX_SAFE_INTEGER): Uint8Array {
   const flags = input[0];
   if (input[1] !== 0xfb) {
     throw new Error('Not a RefPack stream (missing 0xFB signature).');
@@ -98,6 +98,8 @@ export function decompressRefPack(input: Uint8Array): Uint8Array {
   let size = 0;
   for (let i = 0; i < sizeBytes; i += 1) size = size * 256 + input[pos + i];
   pos += sizeBytes;
+  // The size comes from the stream itself: checked against the index before allocating, so a corrupt package cannot ask for 4 GiB.
+  if (size > maxSize) throw new Error(`RefPack stream claims ${size} bytes, index says ${maxSize}.`);
 
   const out = new Uint8Array(size);
   let outPos = 0;

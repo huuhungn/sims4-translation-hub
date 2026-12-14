@@ -19,7 +19,8 @@ npm run export:package -- --out D:\dev-cold\sims4-export-20261214
 | --- | --- | --- |
 | `--out <dir>` | required | Output folder, created when missing. |
 | `--variant both\|normal\|test` | `both` | `test` writes the `-TEST` package whose strings start with `[XXXX] ` (the key's last 4 hex digits). |
-| `--files <id,id>` | every file with an approved row | Limit the export to some project files (UUIDs). |
+| `--files <id,id>` | every game pack with an approved row | Limit the export to some project files (UUIDs). Mod files are never in the default set. |
+| `--override <mod.package>` | off | Mod translation: needs `--files` with one mod file. See below. |
 | `--force` | off | Overwrite a package that already exists in `--out`. |
 
 ## Report
@@ -39,6 +40,27 @@ For each variant the command prints, and writes next to the package as `<package
 
 Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, and exactly one table per exported pack.
 Exit code 1 means a check failed or the export was blocked (preflight errors are printed by the exporter).
+
+## Mod translations (`--override`)
+
+A mod already ships its own English string table with the same keys the hub translates. Two tables with the same
+keys leave the winner to chance, so a mod is exported as an override of the mod's own table instead:
+
+```powershell
+npm run export:package -- --out D:\dev-cold\sims4-export-<YYYYMMDD>-s4cl --files <mod file uuid> `
+  --override C:\Users\User\dev\lab\Sims4CommunityLibrary\Release\Sims4CommunityLib\sims4communitylib.package
+```
+
+- The package `!<mod>.vi-VN.l10n.package` (and `-TEST`) holds one table per English table of the mod (locale byte
+  `0x00`), with the mod's exact type, group and instance. Every key of the mod's table is kept: approved keys carry
+  the hub text, the rest keep the mod's text, since the override replaces the whole table.
+- The game keeps the first copy of a resource it loads and loads packages in name order, so the leading `!` makes the
+  override win. Put it in the same folder as the mod. This is the convention of PlumbBuddy's Parlay
+  (`!<mod>.<locale>.l10n.package`, `PlumbBuddy/Services/Translation/Parlay.cs`).
+- The report checks every key against the hub (translated keys) or the mod, byte for byte (other keys), and fails on
+  keys the mod's table does not have (`extra`) and on approved keys the mod no longer has (`notInMod`,
+  `unusedHubKeys`: re-import the mod's strings first). The TEST variant fails when no translated key has the marker.
+- The text itself comes from the hub's normal exporter (preflight, normalization, test markers).
 
 ## Typical round
 

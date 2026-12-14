@@ -39,6 +39,8 @@ assert.equal(new TextDecoder().decode(decompressRefPack(refpack)), 'abcabcabc');
 const literals = Uint8Array.from([0x10, 0xfb, 0x00, 0x00, 0x06, 0xe0, 0x31, 0x32, 0x33, 0x34, 0xfe, 0x35, 0x36]);
 assert.equal(new TextDecoder().decode(decompressRefPack(literals)), '123456');
 assert.throws(() => decompressRefPack(Uint8Array.from([0x10, 0x00, 0, 0, 1])), /RefPack/);
+// The stream's own size is checked against the index size before allocating.
+assert.throws(() => decompressRefPack(refpack, 3), /claims 9 bytes/);
 assert.throws(() => decompressRefPack(Uint8Array.from([0x10, 0xfb, 0, 0, 9, 0x0f, 0x05, 0x61, 0x62, 0x63, 0xfc])), /Corrupt/);
 
 console.log('game patch delta: ok');

@@ -1115,9 +1115,13 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 - Goal: remove the one command that deletes every Vietnamese row (ops F4, deadcode F1, SPEC default 6).
 - Files: `scripts/reset-vietnamese-targets.ts`, its `package.json` script, any docs or `Dockerfile` reference.
 - Steps: grep every reference (scripts, docs, scheduled tasks under `Documents\ops`); delete; git history keeps it.
-- Verify: `STD`; `git grep reset-vietnamese-targets` returns only this roadmap and audit docs.
+- Verify: `STD`; `git grep reset-vietnamese-targets` returns only this roadmap, SPEC and audit docs.
 - Acceptance: file gone from repo and image.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, 2026-12-14): the grep also matches `SPEC.md` (G8 acceptance line) and
+  `AUDIT-SUMMARY.md`, which describe the deletion; the Verify line now reads "this roadmap, SPEC and audit docs".
+  No `package.json` script, `Dockerfile` line or `Documents\ops` task referred to the file; the image drops it through
+  the `COPY /app/scripts` line. Actual size is -70 lines, not ~-200.
 
 ### W1-02 Safe defaults in tracked `docker-compose.yml`
 - Type: security-fix; Size: ~60; Deps: W0-00; Parallel: yes with W1-01, W1-04, W1-05; OWNER-NOTIFY: no

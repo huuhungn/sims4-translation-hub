@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { db } from '@/db';
 import {
   translations,
@@ -32,6 +33,8 @@ import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
+import { buildModOverride, checkModOverride, englishTables, overrideFilename } from '@/scripts/release/mod-override';
+import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/package-readback';
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
@@ -1281,6 +1284,68 @@ export async function exportWorkspacePackage(fileId: string, testMode = false): 
     binary: writeStblPackage([
       { stbl: exported.binary, instance: buildPackageInstance(exported.projectId, exported.fileSlug) },
     ]),
+  };
+}
+
+/**
+ * A mod's translation as an override of the mod's own English tables (scripts/release/mod-override.ts). The hub does
+ * not store a mod's table group and instance, so they come from the mod's .package uploaded with the request.
+ */
+export async function exportWorkspaceModOverride(
+  fileId: string,
+  modPackage: Uint8Array,
+  modFilename: string,
+  testMode = false
+): Promise<WorkspaceStblExportResult> {
+  let tables: StblResource[];
+  try {
+    tables = englishTables(modPackage);
+  } catch (error) {
+    throw new ValidationError(`${modFilename} is not a readable .package: ${error instanceof Error ? error.message : error}`);
+  }
+  if (tables.length === 0) throw new ValidationError(`${modFilename} has no English string table to override.`);
+
+  const [file] = await db
+    .select({ sourceScopeKind: projectFiles.sourceScopeKind })
+    .from(projectFiles)
+    .where(eq(projectFiles.id, fileId))
+    .limit(1);
+  if (!file) throw new NotFoundError('Workspace file', fileId);
+  if (file.sourceScopeKind !== 'mod_file') {
+    throw new ValidationError('Only a mod file exports as an override of a mod package; export game packs as usual.');
+  }
+
+  const exported = await exportWorkspaceStbl(fileId, testMode);
+  const hub = readStbl(exported.binary);
+  // The override must hold the unmarked approved text; the test variant's markers are checked on top of it.
+  const expected = testMode
+    ? new Map([...hub].map(([key, text]) => [key, stripTestMarker(key, text)]))
+    : hub;
+  const built = buildModOverride(tables, hub);
+  const check = checkModOverride(built.binary, tables, expected, testMode);
+  if (!check.ok || built.unusedKeys.length > 0) {
+    const counts = [
+      `${check.tables}/${tables.length} tables`,
+      `${check.missing.length} missing`,
+      `${check.mismatch.length} mismatched`,
+      `${check.extra.length} extra`,
+      `${check.notInMod.length} approved keys not in the mod`,
+      ...(testMode ? [`${check.unmarked}/${check.translated} without the test marker`] : []),
+    ].join(', ');
+    throw new ValidationError(
+      `The override for ${modFilename} failed its readback check (${counts}). Is this the mod version the strings were imported from?`
+    );
+  }
+
+  // The name only labels the download; keep it to plain characters so it is safe in a header.
+  const modName =
+    path.basename(modFilename, path.extname(modFilename)).replace(/[^A-Za-z0-9._ -]+/g, '_') ||
+    sanitizeExportFilename(exported.fileSlug);
+  return {
+    ...exported,
+    filename: overrideFilename(`${modName}.package`, testMode),
+    recordCount: built.replaced,
+    binary: built.binary,
   };
 }
 

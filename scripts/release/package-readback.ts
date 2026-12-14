@@ -21,6 +21,9 @@ export interface StblResource {
 }
 
 /** Reads every STBL resource of a DBPF 2.x package. Deleted entries (delta packages) are skipped. */
+/** Far above any real string table (the game's largest are a few MB). */
+const MAX_STBL_BYTES = 128 * 1024 * 1024;
+
 export function readPackageStbls(bytes: Uint8Array): StblResource[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (new TextDecoder().decode(bytes.subarray(0, 4)) !== 'DBPF') {
@@ -61,6 +64,10 @@ export function readPackageStbls(bytes: Uint8Array): StblResource[] {
     }
     if (type !== STBL_TYPE || compression === COMPRESSION_DELETED) {
       continue;
+    }
+    // The size comes from the file itself, which can be an upload: refuse to allocate for an implausible table.
+    if (memSize > MAX_STBL_BYTES) {
+      throw new Error(`STBL resource ${i} claims ${memSize} bytes, over the ${MAX_STBL_BYTES}-byte limit.`);
     }
 
     const stored = bytes.subarray(offset, offset + fileSize);

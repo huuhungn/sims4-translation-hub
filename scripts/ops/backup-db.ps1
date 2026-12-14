@@ -8,7 +8,9 @@
     0. with -StartDb: if the db container is not running, start only the db service with
        `docker compose up -d db` in the repo root; then (also when it was already running) wait for pg_isready.
        The service is stopped again at the end, but only when this run started it. Docker unreachable: logs the
-       failure and exits with code 2. Every docker call except the dump and restore has a deadline;
+       failure and exits with code 2. the docker info, inspect, pg_isready and compose up calls have a deadline, the dump, restore and psql calls rely on
+       the scheduled task's ExecutionTimeLimit (a killed task skips finally: the db container can stay up and a
+       partial dump without .sha256 can remain, see docs/ops/db-backup-restore.md);
     1. pg_dump -Fc inside the running Postgres container, streamed to the destination file
        (through cmd.exe redirection: Windows PowerShell 5.1 pipes would corrupt the binary stream);
        with -Slim the data of the regenerable vector tables is skipped (their schema is still dumped);
@@ -31,7 +33,7 @@
 .PARAMETER Slim
   Skip the data of semantic_translation_memory, dictionary_reference_embeddings and game_knowledge_base (rebuildable
   from the hub itself). A slim dump always goes into its own series: the purpose gets a "Slim" suffix when it has
-  none (DbBackup becomes DbBackupSlim), so -Keep never rotates full dumps. A purpose ending in "Slim" without -Slim
+  none (DbBackup becomes DbBackupSlim), so -Keep never rotates full dumps. A purpose ending in "Slim" (any letter case) without -Slim
   is rejected for the same reason. Foreign keys from other tables into those three cannot be re-added without the
   referenced rows, so before dumping the script lists them from the source catalog (a NOT NULL referencing column
   stops the run) and writes <dump>.slim-fixups.sql: one UPDATE per key that sets the referencing columns to NULL.
@@ -97,6 +99,15 @@ function Get-RotationPlan([string]$Directory, [string]$Topic, [string]$Purpose, 
         Delete     = @($newestFirst | Select-Object -Skip ($Keep - 1))
         Unverified = @($unverified | ForEach-Object { $_.Name })
     }
+}
+
+# A slim dump never goes into the full series, or -Keep could rotate full dumps out. The suffix is matched without
+# regard to case, like the rotation file name match, so "dbbackupslim" is never appended to or treated as a full series.
+function Resolve-SlimPurpose([string]$Purpose, [bool]$Slim) {
+    $isSlimSeries = $Purpose.EndsWith('Slim', [System.StringComparison]::OrdinalIgnoreCase)
+    if ($Slim) { if ($isSlimSeries) { return $Purpose } else { return "${Purpose}Slim" } }
+    if ($isSlimSeries) { throw "Purpose '$Purpose' is reserved for -Slim dumps; pass -Slim or use another purpose." }
+    return $Purpose
 }
 
 # Deletes one dump with its companions: "<dump>.*" is its own sha256 (and a leftover .bad of the same name), never
@@ -208,6 +219,13 @@ if ($SelfTest) {
         try { [void](Get-SlimFixups @('fk_req|public.child|ref_id|t')) } catch { $refused = $_.Exception.Message -match 'NOT NULL' }
         if (-not $refused) { throw 'SELFTEST FAIL a NOT NULL referencing column was not refused' }
         Write-Host '  ok  a NOT NULL referencing column is refused'
+        Assert-Same (Resolve-SlimPurpose 'DbBackup' $true) @('DbBackupSlim') '-Slim appends Slim'
+        Assert-Same (Resolve-SlimPurpose 'DbBackupslim' $true) @('DbBackupslim') '-Slim does not append twice when the suffix is lower case'
+        Assert-Same (Resolve-SlimPurpose 'DbBackupSLIM' $true) @('DbBackupSLIM') '-Slim does not append twice when the suffix is upper case'
+        $refused = $false
+        try { [void](Resolve-SlimPurpose 'DbBackupslim' $false) } catch { $refused = $_.Exception.Message -match 'reserved' }
+        if (-not $refused) { throw 'SELFTEST FAIL a lower case Slim purpose without -Slim was not refused' }
+        Write-Host '  ok  a Slim purpose in any case without -Slim is refused'
         Write-Host '[selftest] PASSED'
     } catch {
         Write-Host $_.Exception.Message
@@ -218,12 +236,7 @@ if ($SelfTest) {
     exit 0
 }
 
-if ($Slim) {
-    # A slim dump never goes into the full series, or -Keep could rotate full dumps out.
-    if (-not $Purpose.EndsWith('Slim')) { $Purpose = "${Purpose}Slim" }
-} elseif ($Purpose.EndsWith('Slim')) {
-    throw "Purpose '$Purpose' is reserved for -Slim dumps; pass -Slim or use another purpose."
-}
+$Purpose = Resolve-SlimPurpose $Purpose $Slim.IsPresent
 $Dest = Resolve-FullPath $Dest
 $logFile = Join-Path $Dest "${Topic}_backup.log"
 

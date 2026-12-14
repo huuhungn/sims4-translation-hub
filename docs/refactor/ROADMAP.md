@@ -854,6 +854,10 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   fresh-versus-live difference was hit on the way, for W0-08b: `translations.source_scope_key` has
   `DEFAULT 'BASE_GAME'` on live (`tests/fixtures/db/live-schema-objects.json`) and no default after the fresh replay, so
   the seeds set it explicitly.
+- Split (W0-08a executor, 2026-12-14, size rule): the wave came to about 570 changed lines, so it merges as two PRs.
+  W0-08a: the guard, `--db` runner, guard self-test, TEST compose and `test:db` (steps 1-2 and 7). W0-08a2 (Deps:
+  W0-08a; same Files as the `tests/db/` part above): harness, seed, queue recorder, setup and the sample test (steps
+  3-6 and the sample-test acceptance line). Until W0-08a2 merges, `npm run test:db` finds no test file and exits 1.
 
 ### W0-08b Fresh-DB replay check and CI `db` job
 - Type: ops (test infra); Size: ~180; Deps: W0-08a; Parallel: yes with W0-09a (different files); OWNER-NOTIFY: no

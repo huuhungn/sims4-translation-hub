@@ -6,26 +6,36 @@
 .DESCRIPTION
   Read-only for the hub database. Steps:
     0. with -StartDb: if the db container is not running, start only the db service with
-       `docker compose up -d db` in the repo root and wait for pg_isready (stopped again at the end, but only
-       when this run started it). Docker unreachable: logs the failure and exits with code 2;
+       `docker compose up -d db` in the repo root; then (also when it was already running) wait for pg_isready.
+       The service is stopped again at the end, but only when this run started it. Docker unreachable: logs the
+       failure and exits with code 2. Every docker call except the dump and restore has a deadline;
     1. pg_dump -Fc inside the running Postgres container, streamed to the destination file
        (through cmd.exe redirection: Windows PowerShell 5.1 pipes would corrupt the binary stream);
        with -Slim the data of the regenerable vector tables is skipped (their schema is still dumped);
     2. pg_restore --list on the file (the dump's table of contents must parse);
-    3. <file>.sha256 next to the dump;
-    4. with -VerifyRestore: restore into a scratch database named sims4_restore_check_<stamp> in the same
-       container, compare row counts of key tables with the live database, then drop the scratch database;
-    5. with -Keep N (N > 0): only after steps 2-4 passed, delete older dumps that share this run's
-       <Topic>_<Purpose>_ prefix beyond the N newest (this run's dump always counts as kept), with their
-       companion files (<dump>.sha256 and the like). Nothing else in the destination is touched.
+    3. with -VerifyRestore: restore into a scratch database named sims4_restore_check_<stamp> in the same
+       container, compare row counts of key tables with the live database, then drop the scratch database.
+       When this check fails the dump is renamed to <file>.bad;
+    4. <file>.sha256 next to the dump, written only after every check above passed. A dump without its .sha256
+       is not verified: rotation neither counts nor deletes it;
+    5. with -Keep N (N > 0): delete older verified dumps that share this run's <Topic>_<Purpose>_ prefix beyond
+       the N newest (this run's dump always counts as kept), with their companion files (<dump>.sha256 and the
+       like). Nothing else in the destination is touched. A rotation error is logged as "OK, rotation failed" and
+       the script exits with code 3; the new dump itself is good.
   Every run appends one line (date, file, size, sha256, kept and deleted files, or the failure) to
   <Dest>\<Topic>_backup.log. With -Keep 0 (the default) nothing is ever deleted. It does not register a
   scheduled task; see docs/ops/db-backup-restore.md.
+  Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation failed.
 
 .PARAMETER Slim
   Skip the data of semantic_translation_memory, dictionary_reference_embeddings and game_knowledge_base (rebuildable
-  from the hub itself). Without an explicit -Purpose a slim dump uses the purpose DbBackupSlim, so -Keep never
-  mixes slim and full dumps.
+  from the hub itself). A slim dump always goes into its own series: the purpose gets a "Slim" suffix when it has
+  none (DbBackup becomes DbBackupSlim), so -Keep never rotates full dumps. A purpose ending in "Slim" without -Slim
+  is rejected for the same reason.
+
+.PARAMETER SelfTest
+  Runs the rotation selection against a temp folder of fake files, prints the result and exits without touching
+  Docker or the destination.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\backup-db.ps1
@@ -46,17 +56,121 @@ param(
     [switch]$VerifyRestore,
     [switch]$Slim,
     [ValidateRange(0, 1000)][int]$Keep = 0,
-    [switch]$StartDb
+    [switch]$StartDb,
+    [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
+# Tables whose row counts the restore check compares. None of them is a -Slim table, so slim and full dumps share it.
 $checkTables = @('translations', 'project_files', 'lot51_string_sources', 'glossary', 'translation_versions')
 # Regenerable vector tables skipped by -Slim (schema is still dumped, data is not).
 $slimExcludedTables = @('semantic_translation_memory', 'dictionary_reference_embeddings', 'game_knowledge_base')
-if ($Slim) {
-    $checkTables = @($checkTables | Where-Object { $slimExcludedTables -notcontains $_ })
-    if (-not $PSBoundParameters.ContainsKey('Purpose')) { $Purpose = 'DbBackupSlim' }
-}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+
+# A relative path, forward slashes or a trailing slash all end up as the same canonical path.
+function Resolve-FullPath([string]$Path) {
+    $full = [System.IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path))
+    if ($full.Length -gt 3) { $full = $full.TrimEnd('\') }
+    return $full
+}
+
+# Decides what rotation keeps and deletes in $Directory. Only dumps of this series count, and only verified ones (the
+# .sha256 is written after all checks passed): a partial dump from a killed run has none, so it takes no keep slot and
+# is never deleted. Files of other series, other topics, .bad files and anything else are ignored.
+function Get-RotationPlan([string]$Directory, [string]$Topic, [string]$Purpose, [string]$CurrentName, [int]$Keep) {
+    $namePattern = '^' + [regex]::Escape("${Topic}_${Purpose}_") + '(\d{4}-\d{2}-\d{2})_v(\d+)\.dump$'
+    $verified = @()
+    $unverified = @()
+    foreach ($item in (Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue)) {
+        if ($item.Name -match $namePattern -and $item.Name -ne $CurrentName) {
+            $entry = [pscustomobject]@{ Name = $item.Name; FullName = $item.FullName; Date = $Matches[1]; Version = [int]$Matches[2] }
+            if (Test-Path -LiteralPath "$($item.FullName).sha256") { $verified += $entry } else { $unverified += $entry }
+        }
+    }
+    # Newest first: the yyyy-MM-dd date sorts as text, then the version number.
+    $newestFirst = @($verified | Sort-Object -Property @{ Expression = 'Date'; Descending = $true }, @{ Expression = 'Version'; Descending = $true })
+    return [pscustomobject]@{
+        Kept       = @($CurrentName) + @($newestFirst | Select-Object -First ($Keep - 1) | ForEach-Object { $_.Name })
+        Delete     = @($newestFirst | Select-Object -Skip ($Keep - 1))
+        Unverified = @($unverified | ForEach-Object { $_.Name })
+    }
+}
+
+# Deletes one dump with its companions: "<dump>.*" is its own sha256 (and a leftover .bad of the same name), never
+# another dump. A trailing ".*" filter also matches the dump itself, so that is excluded by name.
+function Remove-RotatedDump([string]$Directory, $Entry) {
+    $companions = @(Get-ChildItem -LiteralPath $Directory -File -Filter "$($Entry.Name).*" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne $Entry.Name })
+    Remove-Item -LiteralPath $Entry.FullName -Force
+    foreach ($companion in $companions) { Remove-Item -LiteralPath $companion.FullName -Force }
+    return $companions.Count
+}
+
+if ($SelfTest) {
+    $root = Join-Path ([System.IO.Path]::GetTempPath()) ('backup-db-selftest-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $root | Out-Null
+    try {
+        function Add-Fake([string]$Name, [bool]$Sha) {
+            Set-Content -LiteralPath (Join-Path $root $Name) -Value 'x'
+            if ($Sha) { Set-Content -LiteralPath (Join-Path $root "$Name.sha256") -Value 'x' }
+        }
+        function Assert-Same($Actual, $Expected, [string]$What) {
+            $a = (@($Actual) | Sort-Object) -join ','
+            $e = (@($Expected) | Sort-Object) -join ','
+            if ($a -ne $e) { throw "SELFTEST FAIL $What`n  expected: $e`n  actual:   $a" }
+            Write-Host "  ok  $What"
+        }
+        $series = 'Sims4Hub_DbBackupSlim'
+        $current = "${series}_2026-12-14_v2.dump"
+        Add-Fake $current $true                            # the dump this run just made
+        Add-Fake "${series}_2026-12-14_v1.dump" $true      # older verified
+        Add-Fake "${series}_2026-12-07_v1.dump" $true
+        Add-Fake "${series}_2026-12-01_v1.dump" $true
+        Add-Fake "${series}_2026-12-10_v1.dump" $false     # partial dump of a killed run: no .sha256
+        Add-Fake "${series}_2026-12-11_v1.dump.bad" $false # failed restore check
+        Add-Fake 'Sims4Hub_DbBackup_2026-12-01_v1.dump' $true  # full series
+        Add-Fake 'Other_DbBackupSlim_2026-12-01_v1.dump' $true # other topic
+        Add-Fake 'export.csv' $false
+
+        Write-Host '[selftest] Keep 2, the current dump counts as one of the two'
+        $plan = Get-RotationPlan $root 'Sims4Hub' 'DbBackupSlim' $current 2
+        Assert-Same $plan.Kept @($current, "${series}_2026-12-14_v1.dump") 'kept'
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @("${series}_2026-12-07_v1.dump", "${series}_2026-12-01_v1.dump") 'delete'
+        Assert-Same $plan.Unverified @("${series}_2026-12-10_v1.dump") 'unverified is reported, not deleted'
+
+        Write-Host '[selftest] Keep 1 keeps only the current dump, even when the destination path is written differently'
+        $odd = ($root -replace '\\', '/') + '/'
+        Assert-Same (Resolve-FullPath $odd) $root 'forward slashes and a trailing slash resolve to the same path'
+        $plan = Get-RotationPlan (Resolve-FullPath $odd) 'Sims4Hub' 'DbBackupSlim' $current 1
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @("${series}_2026-12-14_v1.dump", "${series}_2026-12-07_v1.dump", "${series}_2026-12-01_v1.dump") 'delete (Keep 1)'
+        if ($plan.Delete | Where-Object { $_.Name -eq $current }) { throw 'SELFTEST FAIL the current dump is a delete candidate' }
+
+        Write-Host '[selftest] applying the Keep 2 plan'
+        $plan = Get-RotationPlan $root 'Sims4Hub' 'DbBackupSlim' $current 2
+        foreach ($old in $plan.Delete) { [void](Remove-RotatedDump $root $old) }
+        $left = Get-ChildItem -LiteralPath $root -File | ForEach-Object { $_.Name }
+        Assert-Same $left @(
+            $current, "$current.sha256", "${series}_2026-12-14_v1.dump", "${series}_2026-12-14_v1.dump.sha256",
+            "${series}_2026-12-10_v1.dump", "${series}_2026-12-11_v1.dump.bad",
+            'Sims4Hub_DbBackup_2026-12-01_v1.dump', 'Sims4Hub_DbBackup_2026-12-01_v1.dump.sha256',
+            'Other_DbBackupSlim_2026-12-01_v1.dump', 'Other_DbBackupSlim_2026-12-01_v1.dump.sha256', 'export.csv'
+        ) 'files left after rotation'
+        Write-Host '[selftest] PASSED'
+    } catch {
+        Write-Host $_.Exception.Message
+        Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+        exit 1
+    }
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    exit 0
+}
+
+if ($Slim) {
+    # A slim dump never goes into the full series, or -Keep could rotate full dumps out.
+    if (-not $Purpose.EndsWith('Slim')) { $Purpose = "${Purpose}Slim" }
+} elseif ($Purpose.EndsWith('Slim')) {
+    throw "Purpose '$Purpose' is reserved for -Slim dumps; pass -Slim or use another purpose."
+}
+$Dest = Resolve-FullPath $Dest
 $logFile = Join-Path $Dest "${Topic}_backup.log"
 
 function Write-RunLog([string]$Message) {
@@ -93,66 +207,75 @@ function Get-TableCounts([string]$Db) {
     return $counts
 }
 
-# `docker info` hangs while Docker Desktop is half started, and a scheduled task must not hang, so it gets a deadline.
-function Test-DockerReachable {
+# Runs one docker command with a deadline (a scheduled task must not hang on a half-started Docker Desktop). A timed
+# out command is killed together with its children. Returns ExitCode (-1 timed out, -2 could not start), TimedOut, Output.
+function Invoke-Docker([string[]]$Arguments, [int]$TimeoutSec = 60) {
     $stdout = [System.IO.Path]::GetTempFileName()
     try {
-        $proc = Start-Process -FilePath 'docker' -ArgumentList 'info', '--format', '{{.ServerVersion}}' `
-            -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError "$stdout.err"
+        $proc = Start-Process -FilePath 'docker' -ArgumentList $Arguments -WorkingDirectory $repoRoot -NoNewWindow -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError "$stdout.err"
         $null = $proc.Handle
-        if (-not $proc.WaitForExit(30000)) {
-            try { $proc.Kill() } catch { }
-            return $false
+        if (-not $proc.WaitForExit($TimeoutSec * 1000)) {
+            $procId = $proc.Id
+            Invoke-Native { taskkill /PID $procId /T /F 2>&1 | Out-Null }
+            return [pscustomobject]@{ ExitCode = -1; TimedOut = $true; Output = "timed out after $TimeoutSec s" }
         }
-        return $proc.ExitCode -eq 0
+        $text = (@((Get-Content -LiteralPath $stdout -Raw -ErrorAction SilentlyContinue), (Get-Content -LiteralPath "$stdout.err" -Raw -ErrorAction SilentlyContinue)) -join ' ').Trim()
+        return [pscustomobject]@{ ExitCode = $proc.ExitCode; TimedOut = $false; Output = $text }
     } catch {
-        return $false
+        return [pscustomobject]@{ ExitCode = -2; TimedOut = $false; Output = $_.Exception.Message }
     } finally {
         Remove-Item -LiteralPath $stdout, "$stdout.err" -ErrorAction SilentlyContinue
     }
 }
 
+function Test-ContainerRunning {
+    $result = Invoke-Docker @('inspect', '-f', '{{.State.Running}}', $Container) 30
+    return ($result.ExitCode -eq 0 -and $result.Output -eq 'true')
+}
+
+# A container can be "running" while Postgres still recovers, so readiness is checked on every -StartDb run.
+function Wait-DbReady([int]$MaxSeconds) {
+    $deadline = (Get-Date).AddSeconds($MaxSeconds)
+    do {
+        if ((Invoke-Docker @('exec', $Container, 'pg_isready', '-U', $DbUser, '-d', $Database) 15).ExitCode -eq 0) { return $true }
+        Start-Sleep -Seconds 2
+    } while ((Get-Date) -lt $deadline)
+    return $false
+}
+
 $startedDb = $false
+$rotationError = $null
 try {
     if (-not (Test-Path -LiteralPath $Dest)) { New-Item -ItemType Directory -Path $Dest | Out-Null }
 
     if ($StartDb) {
-        if (-not (Test-DockerReachable)) {
+        if ((Invoke-Docker @('info', '--format', '{{.ServerVersion}}') 30).ExitCode -ne 0) {
             Write-RunLog 'FAILED docker is not reachable (docker info failed or timed out after 30 s); nothing was dumped.'
             Write-Error 'Docker is not reachable. Start Docker Desktop and run the backup again.' -ErrorAction Continue
             exit 2
         }
-        $running = Invoke-Native { docker inspect -f '{{.State.Running}}' $Container 2>$null }
-        if ($running -ne 'true') {
+        if (-not (Test-ContainerRunning)) {
             Write-Host "[backup-db] $Container is not running; starting the db service in $repoRoot"
-            Push-Location -LiteralPath $repoRoot
-            try {
-                $composeOut = Invoke-Native { docker compose up -d db 2>&1 } | ForEach-Object { "$_" }
-                if ($LASTEXITCODE -ne 0) { throw "docker compose up -d db failed: $($composeOut -join ' ')" }
-            } finally {
-                Pop-Location
-            }
+            # Set before the call: a start that times out may still have started the container, and it must be stopped again.
             $startedDb = $true
-            $ready = $false
-            for ($i = 0; $i -lt 60; $i++) {
-                Invoke-Native { docker exec $Container pg_isready -U $DbUser -d $Database 2>$null | Out-Null }
-                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-                Start-Sleep -Seconds 2
-            }
-            if (-not $ready) { throw "$Container did not accept connections within 120 s." }
-            Write-Host "[backup-db] $Container is ready"
+            $up = Invoke-Docker @('compose', 'up', '-d', 'db') 300
+            if ($up.ExitCode -ne 0) { throw "docker compose up -d db failed (exit $($up.ExitCode)): $($up.Output)" }
         }
+        if (-not (Wait-DbReady 120)) { throw "$Container did not accept connections within 120 s." }
+        Write-Host "[backup-db] $Container is ready"
     }
 
-    $state = Invoke-Native { docker inspect -f '{{.State.Running}}' $Container 2>$null }
-    if ($state -ne 'true') { throw "Container $Container is not running. Start it with: docker compose up -d db (or pass -StartDb)" }
+    if (-not (Test-ContainerRunning)) { throw "Container $Container is not running. Start it with: docker compose up -d db (or pass -StartDb)" }
 
     $date = Get-Date -Format 'yyyy-MM-dd'
     $prefix = "${Topic}_${Purpose}_${date}_v"
-    $taken = Get-ChildItem -LiteralPath $Dest -Filter "$prefix*.dump" -ErrorAction SilentlyContinue |
-        ForEach-Object { if ($_.BaseName -match '_v(\d+)$') { [int]$Matches[1] } }
+    # A .bad file keeps its version number taken, so a new dump never reuses the name of a failed one.
+    $taken = Get-ChildItem -LiteralPath $Dest -Filter "$prefix*" -ErrorAction SilentlyContinue |
+        ForEach-Object { if ($_.Name -match '_v(\d+)\.dump(\.bad)?$') { [int]$Matches[1] } }
     $version = 1 + (($taken | Measure-Object -Maximum).Maximum -as [int])
     $file = Join-Path $Dest "$prefix$version.dump"
+    $fileName = Split-Path -Leaf $file
 
     $excludeArgs = ''
     if ($Slim) { $excludeArgs = ($slimExcludedTables | ForEach-Object { " --exclude-table-data=$_" }) -join '' }
@@ -175,85 +298,88 @@ try {
     $tableData = @($toc | Where-Object { $_ -match ' TABLE DATA ' }).Count
     Write-Host "[backup-db] table of contents OK: $(@($toc).Count) entries, $tableData with table data"
 
-    $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-    Set-Content -LiteralPath "$file.sha256" -Value "$sha  $(Split-Path -Leaf $file)" -Encoding ascii
-    Write-Host "[backup-db] sha256 $sha"
-
     if ($VerifyRestore) {
         $scratch = 'sims4_restore_check_' + (Get-Date -Format 'yyyyMMddHHmmss')
         Write-Host "[backup-db] restore check into scratch database $scratch"
-        Invoke-Psql 'postgres' "create database $scratch" | Out-Null
         try {
-            $started = Get-Date
-            cmd /c "docker exec -i $Container pg_restore -U $DbUser -d $scratch --no-owner --exit-on-error < `"$file`""
-            if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
-            Write-Host ("[backup-db] restored in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds)
-            # With -Slim, $checkTables already leaves out the skipped vector tables, so only tables with data are compared.
-            $live = Get-TableCounts $Database
-            $restored = Get-TableCounts $scratch
-            $bad = 0
-            foreach ($name in $live.Keys) {
-                $ok = $live[$name] -eq $restored[$name]
-                if (-not $ok) { $bad++ }
-                Write-Host ("  {0,-24} live {1,10:N0}  restored {2,10:N0}  {3}" -f $name, $live[$name], $restored[$name], $(if ($ok) { 'OK' } else { 'DIFF' }))
-            }
-            # A DIFF can also mean the hub wrote rows after the dump started; rerun with the web and worker stopped.
-            if ($bad -gt 0) { throw "$bad table count(s) differ between the live and restored databases." }
-        } finally {
-            # A failed drop (pg_restore still running after Ctrl+C) must not hide the original error.
+            Invoke-Psql 'postgres' "create database $scratch" | Out-Null
             try {
-                Invoke-Psql 'postgres' "drop database if exists $scratch with (force)" | Out-Null
-                Write-Host "[backup-db] dropped $scratch"
-            } catch {
-                Write-Warning "Could not drop $scratch; drop it by hand: docker exec $Container psql -U $DbUser -c `"drop database $scratch with (force)`""
+                $started = Get-Date
+                cmd /c "docker exec -i $Container pg_restore -U $DbUser -d $scratch --no-owner --exit-on-error < `"$file`""
+                if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
+                Write-Host ("[backup-db] restored in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds)
+                # The compared tables hold data in slim dumps too; the skipped vector tables are not in the list.
+                $live = Get-TableCounts $Database
+                $restored = Get-TableCounts $scratch
+                $bad = 0
+                foreach ($name in $live.Keys) {
+                    $ok = $live[$name] -eq $restored[$name]
+                    if (-not $ok) { $bad++ }
+                    Write-Host ("  {0,-24} live {1,10:N0}  restored {2,10:N0}  {3}" -f $name, $live[$name], $restored[$name], $(if ($ok) { 'OK' } else { 'DIFF' }))
+                }
+                # A DIFF can also mean the hub wrote rows after the dump started; rerun with the web and worker stopped.
+                if ($bad -gt 0) { throw "$bad table count(s) differ between the live and restored databases." }
+            } finally {
+                # A failed drop (pg_restore still running after Ctrl+C) must not hide the original error.
+                try {
+                    Invoke-Psql 'postgres' "drop database if exists $scratch with (force)" | Out-Null
+                    Write-Host "[backup-db] dropped $scratch"
+                } catch {
+                    Write-Warning "Could not drop $scratch; drop it by hand: docker exec $Container psql -U $DbUser -c `"drop database $scratch with (force)`""
+                }
             }
+        } catch {
+            # A dump that failed its restore check must not look like a good backup or take a keep slot.
+            Move-Item -LiteralPath $file -Destination "$file.bad" -Force -ErrorAction SilentlyContinue
+            throw "$($_.Exception.Message) The dump was renamed to $file.bad"
         }
     }
 
-    # Rotation runs only here: the new dump has been dumped, listed and (with -VerifyRestore) restored.
-    $kept = @(Split-Path -Leaf $file)
+    # Only now is the dump verified, so only now does it get its .sha256 (rotation counts dumps that have one).
+    $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -LiteralPath "$file.sha256" -Value "$sha  $fileName" -Encoding ascii
+    Write-Host "[backup-db] sha256 $sha"
+
+    # Rotation runs last. A failure here must not turn a good backup into a "FAILED backup".
+    $kept = @($fileName)
     $deleted = @()
+    $unverified = @()
     if ($Keep -gt 0) {
-        $namePattern = '^' + [regex]::Escape("${Topic}_${Purpose}_") + '(\d{4}-\d{2}-\d{2})_v(\d+)\.dump$'
-        $candidates = @()
-        foreach ($item in (Get-ChildItem -LiteralPath $Dest -File -ErrorAction SilentlyContinue)) {
-            if ($item.Name -match $namePattern -and $item.FullName -ne $file) {
-                $candidates += [pscustomobject]@{ Name = $item.Name; FullName = $item.FullName; Date = $Matches[1]; Version = [int]$Matches[2] }
+        try {
+            $plan = Get-RotationPlan $Dest $Topic $Purpose $fileName $Keep
+            $kept = $plan.Kept
+            $unverified = $plan.Unverified
+            foreach ($name in $unverified) {
+                Write-Warning "Left $name alone: it has no .sha256, so it is a partial or unverified dump. Inspect it and delete it by hand."
             }
-        }
-        # Newest first: the yyyy-MM-dd date sorts as text, then the version number.
-        $older = @($candidates | Sort-Object -Property @{ Expression = 'Date'; Descending = $true }, @{ Expression = 'Version'; Descending = $true })
-        # The dump from this run always counts as one of the dumps to keep.
-        $kept += @($older | Select-Object -First ($Keep - 1) | ForEach-Object { $_.Name })
-        foreach ($old in @($older | Select-Object -Skip ($Keep - 1))) {
-            # "<dump>.*" is the dump's own sha256 (and a leftover .bad of the same name), never another dump.
-            # (A trailing ".*" filter also matches the dump itself, so it is excluded by name.)
-            $companions = @(Get-ChildItem -LiteralPath $Dest -File -Filter "$($old.Name).*" -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -ne $old.Name })
-            Remove-Item -LiteralPath $old.FullName -Force
-            foreach ($companion in $companions) { Remove-Item -LiteralPath $companion.FullName -Force }
-            $deleted += $old.Name
-            Write-Host "[backup-db] rotated out $($old.Name) ($($companions.Count) companion file(s))"
+            foreach ($old in $plan.Delete) {
+                $count = Remove-RotatedDump $Dest $old
+                $deleted += $old.Name
+                Write-Host "[backup-db] rotated out $($old.Name) ($count companion file(s))"
+            }
+        } catch {
+            $rotationError = $_.Exception.Message
         }
     }
 
-    Write-RunLog ("OK file={0} bytes={1} sha256={2} slim={3} keep={4} kept=[{5}] deleted=[{6}]" -f $file, $size, $sha, [bool]$Slim, $Keep, ($kept -join ','), ($deleted -join ','))
+    $summary = "file={0} bytes={1} sha256={2} slim={3} keep={4} kept=[{5}] deleted=[{6}] unverified-left=[{7}]" -f $file, $size, $sha, [bool]$Slim, $Keep, ($kept -join ','), ($deleted -join ','), ($unverified -join ',')
+    if ($rotationError) {
+        Write-RunLog "OK, rotation failed: $rotationError $summary"
+        Write-Warning "Backup OK, but rotation failed: $rotationError"
+        exit 3
+    }
+    Write-RunLog "OK $summary"
     Write-Host "[backup-db] OK $file"
 } catch {
     Write-RunLog "FAILED $($_.Exception.Message)"
     throw
 } finally {
     if ($startedDb) {
-        Push-Location -LiteralPath $repoRoot
-        try {
-            Invoke-Native { docker compose stop db 2>&1 | Out-Null }
-            if ($LASTEXITCODE -eq 0) {
-                Write-Host '[backup-db] stopped the db service this run started'
-            } else {
-                Write-Warning 'Could not stop the db service this run started; stop it by hand: docker compose stop db'
-            }
-        } finally {
-            Pop-Location
+        $stop = Invoke-Docker @('compose', 'stop', 'db') 120
+        if ($stop.ExitCode -eq 0) {
+            Write-Host '[backup-db] stopped the db service this run started'
+        } else {
+            Write-Warning "Could not stop the db service this run started ($($stop.Output)); stop it by hand: docker compose stop db"
         }
     }
 }

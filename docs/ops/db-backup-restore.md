@@ -10,8 +10,12 @@ database container up (and down again) by itself, so the whole thing can run una
 `<Topic>_<Purpose>_<YYYY-MM-DD>_v<N>.dump`, for example `Sims4Hub_DbBackup_2026-12-14_v1.dump`.
 `N` starts at 1 and goes up for each extra dump on the same day, so nothing is overwritten. Each dump gets a
 `<file>.sha256` next to it. By default old dumps are never deleted; `-Keep N` (below) rotates them. A slim dump
-(`-Slim`) without an explicit `-Purpose` is named `Sims4Hub_DbBackupSlim_<date>_v<N>.dump`, so rotation never
-mixes slim and full dumps.
+(`-Slim`) always goes into its own series: the purpose gets a `Slim` suffix (`DbBackup` becomes `DbBackupSlim`,
+`BeforeImport` becomes `BeforeImportSlim`), so rotation can never touch full dumps. A purpose that already ends in
+`Slim` is rejected without `-Slim`.
+
+The `.sha256` is written last, after the table of contents check and the restore check (when requested), so a dump
+with a `.sha256` is a verified dump. A dump whose restore check failed is renamed to `<file>.bad`.
 
 Every run appends one line to `<Dest>\Sims4Hub_backup.log` (`<Topic>_backup.log`): date, file, size in bytes,
 sha256, whether it was slim, `-Keep`, the dumps kept and the dumps deleted, or `FAILED` with the reason.
@@ -43,18 +47,39 @@ when you want the vectors too.
 ### Rotation (`-Keep N`)
 
 `-Keep 0` (the default) keeps everything. With `-Keep N` the script, only after the new dump passed the table of
-contents check (and the restore check when `-VerifyRestore` is set), deletes dumps with the same
-`<Topic>_<Purpose>_` prefix beyond the `N` newest, together with their companion files (`<dump>.sha256`). This
-run's dump always counts as one of the `N`. Other purposes, other topics and every other file are never touched.
-The new dump is written before the old ones are removed, so the disk needs room for `N + 1` dumps while it runs.
+contents check (and the restore check when `-VerifyRestore` is set), deletes verified dumps (those that have a
+`.sha256`) with the same `<Topic>_<Purpose>_` prefix beyond the `N` newest, together with their companion files
+(`<dump>.sha256`). This run's dump always counts as one of the `N`. A dump without a `.sha256` (for example a
+partial file from a killed run) takes no keep slot and is not deleted: the script warns and logs it so you can look
+at it. Other purposes, other topics, `.bad` files and every other file are never touched. The destination may be
+written any way (`D:/dev-cold`, a relative path, a trailing slash); it is resolved to one full path first. The new
+dump is written before the old ones are removed, so the disk needs room for `N + 1` dumps while it runs.
+
+If rotation itself fails after a good backup, the log line starts with `OK, rotation failed` and the script exits
+with code 3 (the new dump is fine; the old ones were not all removed).
 
 ### Unattended run (`-StartDb`)
 
 With `-StartDb`, if the db container is not running the script runs `docker compose up -d db` in the repo root
-(found from the script's location), waits up to 120 s for `pg_isready`, and runs `docker compose stop db` at the
-end, only when this run started it (a database that was already up stays up). If Docker itself does not answer
-(`docker info` fails or takes longer than 30 s) the script writes a `FAILED` line to the log and exits with
-code 2 instead of hanging. Other failures exit with code 1.
+(found from the script's location). Whether it started the container or found it running, it then waits up to 120 s
+for `pg_isready` (a running container can still be recovering). At the end it runs `docker compose stop db`, only
+when this run started it (a database that was already up stays up). Every docker call except the dump and restore
+has a deadline (30 s for `docker info` and `docker inspect`, 300 s for `compose up`), so a half-started Docker
+cannot hang the run. If Docker itself does not answer, the script writes a `FAILED` line to the log and exits with
+code 2.
+
+Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation failed.
+
+### Self-check of the rotation selection
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\backup-db.ps1 -SelfTest
+```
+
+Builds a temp folder of fake files (the new dump, older verified dumps, a partial dump without `.sha256`, a `.bad`
+dump, a full-series dump, another topic, a csv), checks what rotation keeps and deletes (including `-Keep 1` with a
+differently written destination path), applies it, and prints `[selftest] PASSED`. It never touches Docker or the
+real destination.
 
 ### Recommended weekly command
 
@@ -91,8 +116,12 @@ $repo = 'C:\Users\User\dev\lab\sims4-translation-hub'
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
   -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$repo\scripts\ops\backup-db.ps1`" -Slim -Keep 2 -StartDb -VerifyRestore" -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 3:30am
-Register-ScheduledTask -TaskName 'Sims4Hub-DbBackup' -Action $action -Trigger $trigger -Description 'Weekly slim hub pg_dump to D:\dev-cold'
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) -StartWhenAvailable
+Register-ScheduledTask -TaskName 'Sims4Hub-DbBackup' -Action $action -Trigger $trigger -Settings $settings -Description 'Weekly slim hub pg_dump to D:\dev-cold'
 ```
+
+The execution time limit stops a run that hangs inside `pg_dump` or the restore check (those two calls have no
+deadline of their own); `-StartWhenAvailable` runs a missed Sunday as soon as the machine is on.
 
 With `-StartDb` the task starts the database itself and stops it again; without Docker running it logs the failure
 and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not running. Remove it with
@@ -134,7 +163,7 @@ up). The POST routes are the ones behind the buttons in the UI, so they need the
 | --- | --- |
 | `semantic_translation_memory` | `POST /api/semantic-memory/backfill-approved` (body `{"limit": 500}`, also the semantic backfill button on `/knowledge-base` and `/prompts`) queues approved translations that have no semantic row to the `semantic-index` worker queue. At most 500 per call: repeat until `foundMissing` is 0. |
 | `dictionary_reference_embeddings` | `POST /api/dictionary/reference-reindex` (body `{"mode": "new"}`; `GET` shows progress) queues the dictionary reference index on the `dictionary-reference-index` queue. Use `resume` for an interrupted run and `stale` for rows with an old embedding version. It is also on `/prompts`. |
-| `game_knowledge_base` | `POST /api/etl/knowledge-sync` (body `{"action": "upsert_and_embed"}`, the default; `dry_run` first to see counts) from `/knowledge-base`. It rebuilds the rows from the game XML/STBL sources and embeds them, so the XML root and STBL path configured for the hub must still exist; wiki rows need `sync_wiki_full` with the wiki dump. |
+| `game_knowledge_base` | `POST /api/etl/knowledge-sync` (body `{"action": "upsert_and_embed"}`, the default; `dry_run` first to see counts) from `/knowledge-base`. It rebuilds the rows from the game XML/STBL sources and embeds them, so the XML root and STBL path configured for the hub must still exist; wiki rows need `sync_wiki_full` with the wiki dump, and that action is refused unless the body also has `"confirmFullSnapshot": true`. |
 
 Check progress on `/ai-tasks` (queues) and `/knowledge-base`. Take a full dump (no `-Slim`) once everything is
 rebuilt if you want the vectors in an off-machine copy.

@@ -41,14 +41,17 @@ binary streams), then runs `npm run db:migrate` against SCRATCH unless `-NoMigra
 Every command except `init` and `selftest` first reads `docker compose config` of the scratch file and refuses when:
 the project is not `s4hub-scratch`; a `POSTGRES_DB` or `DATABASE_URL` does not name a `*_scratch` database; a
 published port is 3000, 5433, 6379 or 16379, or not bound to `127.0.0.1`; an image ends in `:local`; an `OLLAMA_*`,
-`OPENMODEL_*` or `NINEROUTER_*` URL in `.env.scratch` is not `http://127.0.0.1:1`; any URL equals one in the main
-checkout's `.env` or `.env.local` (found with `git rev-parse --git-common-dir`, so it works from a worktree).
+`OPENMODEL_*` or `NINEROUTER_*` URL in `.env.scratch` or a service environment is not `http://127.0.0.1:1`, or one of
+the seven LLM URL keys is missing from web or worker (the compose file pins them); any URL equals one in the main
+checkout's `.env` or `.env.local` (found with `git rev-parse --git-common-dir`, so it works from a worktree), targets
+`host.docker.internal`, or uses a live port on a host that is not a scratch service.
 
 ## `DB-ROLLBACK` rehearsal
 
 The roadmap's `DB-ROLLBACK` (rename the failed DB, create, restore, compare step 3), rehearsed on SCRATCH:
 
 ```powershell
+docker compose -p s4hub-scratch -f docker-compose.scratch.yml --env-file .env.scratch stop web worker   # frees the DB
 $db = docker compose -p s4hub-scratch -f docker-compose.scratch.yml --env-file .env.scratch ps -q db
 $failed = 'sims4_hub_failed_' + (Get-Date -Format yyyyMMddHHmm) + '_scratch'
 docker exec $db psql -U postgres -d postgres -c "alter database sims4_hub_scratch rename to $failed"
@@ -56,5 +59,3 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\scratch-stack.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\scratch-stack.ps1 step3 -CompareTo <dump>.baseline.txt
 docker exec $db psql -U postgres -d postgres -c "drop database $failed"
 ```
-
-Stop scratch web and worker first (`docker compose ... stop web worker`), so the rename finds no session.

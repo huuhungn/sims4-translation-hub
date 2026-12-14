@@ -23,6 +23,8 @@ $image = 'sims4-translation-hub:scratch'
 $livePorts = @('3000', '5433', '6379', '16379')
 $deadUrl = 'http://127.0.0.1:1'
 $llmUrlKey = '^(OLLAMA|OPENMODEL|NINEROUTER)_\w*URLS?$'
+# Every LLM URL key lib/env.ts or the live compose reads; a missing one would fall back to a real endpoint.
+$llmKeys = @('OLLAMA_BASE_URL', 'OLLAMA_DOCKER_BASE_URL', 'OLLAMA_FALLBACK_BASE_URLS', 'OLLAMA_DOCKER_FALLBACK_BASE_URLS', 'OPENMODEL_BASE_URL', 'NINEROUTER_BASE_URL', 'NINEROUTER_DOCKER_BASE_URL')
 $dumpDir = 'D:\dev-cold'
 $dumpName = '^Sims4Hub_([A-Za-z0-9-]+)_(\d{4}-\d{2}-\d{2})_v(\d+)\.dump$'
 $step3Sql = @'
@@ -40,7 +42,10 @@ function Read-EnvFile([string]$Path) {
     $map = [ordered]@{}
     if (-not (Test-Path -LiteralPath $Path)) { return $map }
     foreach ($line in (Get-Content -LiteralPath $Path)) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$') { $map[$Matches[1]] = $Matches[2].Trim().Trim('"', "'") }
+        if ($line -notmatch '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$') { continue }
+        $key = $Matches[1]; $v = $Matches[2].Trim()
+        # As docker compose: a quoted value is taken as is, an unquoted one loses its ' #...' comment.
+        $map[$key] = if ($v -match '^(["''])(.*?)\1') { $Matches[2] } else { ($v -replace '\s+#.*$', '').Trim() }
     }
     return $map
 }
@@ -68,8 +73,12 @@ function Test-ScratchConfig($Config, $ScratchEnv, [string[]]$LiveUrls) {
             foreach ($e in $s.environment.PSObject.Properties) {
                 if ($e.Name -eq 'POSTGRES_DB' -and "$($e.Value)" -notmatch '_scratch$') { $problems += "service $($svc.Name) POSTGRES_DB '$($e.Value)' does not end in _scratch" }
                 if ($e.Name -eq 'DATABASE_URL') { $dbUrls += "$($e.Value)" }
+                if ($e.Name -match $llmUrlKey -and "$($e.Value)" -ne $deadUrl) { $problems += "service $($svc.Name) $($e.Name) is not $deadUrl" }
                 $urls += @(Get-Urls @($e.Value))
             }
+        }
+        if ($svc.Name -notin @('db', 'redis')) {
+            foreach ($k in $llmKeys) { if (-not ($s.environment -and $s.environment.PSObject.Properties[$k])) { $problems += "service $($svc.Name) $k is not $deadUrl" } }
         }
     }
     foreach ($u in $dbUrls) {
@@ -80,6 +89,12 @@ function Test-ScratchConfig($Config, $ScratchEnv, [string[]]$LiveUrls) {
     }
     foreach ($u in ($urls | Select-Object -Unique)) {
         if ($LiveUrls -contains $u) { $problems += "a scratch URL equals a URL in the main checkout's .env/.env.local" }
+        # Live publishes its ports on the host, so the Docker host alias or a live port reaches live from a container.
+        if ($u -match '^[a-z0-9+.-]+://(?:[^@/]*@)?([^:/?#]+)(?::(\d+))?') {
+            $h = $Matches[1]; $port = $Matches[2]
+            if ($h -match '^(host|gateway)\.docker\.internal$|^host-gateway$') { $problems += "a scratch URL targets the Docker host ($h)" }
+            if ($port -and $livePorts -contains $port -and $h -notin @($Config.services.PSObject.Properties.Name)) { $problems += "a scratch URL uses live port $port" }
+        }
     }
     return @($problems | Select-Object -Unique)
 }
@@ -113,7 +128,8 @@ function Invoke-Guard {
     if ($LASTEXITCODE -ne 0 -or -not $commonDir) { throw 'git rev-parse --git-common-dir failed; cannot find the main checkout.' }
     $mainCheckout = Split-Path -Parent $commonDir
     $liveUrls = @(Get-Urls (@((Read-EnvFile (Join-Path $mainCheckout '.env')).Values) + @((Read-EnvFile (Join-Path $mainCheckout '.env.local')).Values)))
-    $json = (Invoke-Native { docker compose -p $project -f $composeFile --env-file $envFile config --format json }) -join "`n"
+    # No -p here, so the file's own name: is what the guard checks.
+    $json = (Invoke-Native { docker compose -f $composeFile --env-file $envFile config --format json }) -join "`n"
     if ($LASTEXITCODE -ne 0) { throw 'docker compose config failed for the scratch stack.' }
     $problems = @(Test-ScratchConfig ($json | ConvertFrom-Json) (Read-EnvFile $envFile) $liveUrls)
     if ($problems.Count -gt 0) { throw ("[scratch-stack] guard refused:`n  " + ($problems -join "`n  ")) }
@@ -150,11 +166,15 @@ switch ($Command) {
  "db":{"image":"pgvector/pgvector:pg16","ports":[{"host_ip":"127.0.0.1","published":"55433","target":5432}],
        "environment":{"POSTGRES_DB":"sims4_hub_scratch","POSTGRES_PASSWORD":"x"}},
  "web":{"image":"sims4-translation-hub:scratch","ports":[{"host_ip":"127.0.0.1","published":"3100","target":3000}],
-       "environment":{"DATABASE_URL":"postgres://postgres:x@db:5432/sims4_hub_scratch","OLLAMA_BASE_URL":"http://127.0.0.1:1"}}}}
+       "environment":{"DATABASE_URL":"postgres://postgres:x@db:5432/sims4_hub_scratch","REDIS_URL":"redis://redis:6379"}}}}
 '@
         $env0 = @{ DATABASE_URL = 'postgres://postgres:x@127.0.0.1:55433/sims4_hub_scratch'; OLLAMA_BASE_URL = $deadUrl; OLLAMA_FALLBACK_BASE_URLS = $deadUrl; REDIS_URL = 'redis://127.0.0.1:56380' }
         $live = @(Get-Urls @('postgresql://postgres:postgres@localhost:5433/sims4_translation_hub', 'redis://127.0.0.1:16379/', 'http://host.docker.internal:11434'))
-        function Get-Refusals([scriptblock]$Mutate, $EnvMap = $env0) { $c = $good | ConvertFrom-Json; & $Mutate $c; @(Test-ScratchConfig $c $EnvMap $live) }
+        function Get-Refusals([scriptblock]$Mutate, $EnvMap = $env0) {
+            $c = $good | ConvertFrom-Json; $c.services | Add-Member redis ([pscustomobject]@{ image = 'redis:7-alpine' })
+            foreach ($k in $llmKeys) { $c.services.web.environment | Add-Member $k $deadUrl }
+            & $Mutate $c; @(Test-ScratchConfig $c $EnvMap $live)
+        }
         Write-Host '[selftest] guard'
         Assert-Equal (Get-Refusals {}) @() 'the scratch config passes'
         foreach ($port in $livePorts) {
@@ -166,9 +186,12 @@ switch ($Command) {
         Assert-Equal (Get-Refusals { param($c) $c.services.db.environment.POSTGRES_DB = 'sims4_translation_hub' }) @("service db POSTGRES_DB 'sims4_translation_hub' does not end in _scratch") 'a non-_scratch POSTGRES_DB is refused'
         Assert-Equal (Get-Refusals { param($c) $c.services.web.environment.DATABASE_URL = 'postgres://postgres:x@db:5432/sims4_translation_hub' }) @('a DATABASE_URL does not name a *_scratch database') 'a non-_scratch DATABASE_URL is refused'
         $envLive = $env0.Clone(); $envLive.REDIS_URL = 'REDIS://127.0.0.1:16379'
-        Assert-Equal (Get-Refusals {} $envLive) @("a scratch URL equals a URL in the main checkout's .env/.env.local") 'a URL from the main checkout .env is refused (case and trailing slash ignored)'
+        Assert-Equal (Get-Refusals {} $envLive) @("a scratch URL equals a URL in the main checkout's .env/.env.local", 'a scratch URL uses live port 16379') 'a URL from the main checkout .env is refused (case and trailing slash ignored)'
         $envLlm = $env0.Clone(); $envLlm.OLLAMA_FALLBACK_BASE_URLS = 'http://host.docker.internal:11434'
-        Assert-Equal (Get-Refusals {} $envLlm) @("OLLAMA_FALLBACK_BASE_URLS in .env.scratch is not $deadUrl", "a scratch URL equals a URL in the main checkout's .env/.env.local") 'a live LLM URL is refused'
+        Assert-Equal (Get-Refusals {} $envLlm) @("OLLAMA_FALLBACK_BASE_URLS in .env.scratch is not $deadUrl", "a scratch URL equals a URL in the main checkout's .env/.env.local", 'a scratch URL targets the Docker host (host.docker.internal)') 'a live LLM URL is refused'
+        Assert-Equal (Get-Refusals { param($c) $c.services.web.environment.PSObject.Properties.Remove('OPENMODEL_BASE_URL') }) @("service web OPENMODEL_BASE_URL is not $deadUrl") 'a missing LLM URL key is refused (lib/env.ts default)'
+        Assert-Equal (Get-Refusals { param($c) $c.services.web.environment.NINEROUTER_BASE_URL = 'http://localhost:20128/v1' }) @("service web NINEROUTER_BASE_URL is not $deadUrl") 'a compose-level LLM URL is refused'
+        Assert-Equal (Get-Refusals { param($c) $c.services.web.environment.REDIS_URL = 'redis://host.docker.internal:16379' }) @('a scratch URL targets the Docker host (host.docker.internal)', 'a scratch URL uses live port 16379') 'a live Redis through the Docker host is refused'
         Write-Host '[selftest] dump selection'
         $root = Join-Path ([System.IO.Path]::GetTempPath()) ('scratch-stack-selftest-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $root | Out-Null
@@ -194,6 +217,9 @@ switch ($Command) {
             Assert-Equal (Get-DumpRefusal $sibling) 'Sims4Hub_Odd_2026-12-22_v1.dump is a slim dump (it has a .slim-fixups.sql)' '-Dump refuses a dump with a .slim-fixups.sql sibling'
             Assert-Equal (Get-DumpRefusal $unverified) 'Sims4Hub_PreMigration_2026-12-23_v1.dump has no .sha256, so it is not a verified dump' '-Dump refuses a dump without .sha256'
             [void]$older; [void]$newer
+            $envPath = Join-Path $root 'env'; Set-Content -LiteralPath $envPath -Value @('REDIS_URL=redis://127.0.0.1:16379 # live', 'A="x # y" # c')
+            $parsed = Read-EnvFile $envPath
+            Assert-Equal @($parsed.REDIS_URL, $parsed.A) @('redis://127.0.0.1:16379', 'x # y') 'an inline .env comment is dropped, a quoted # is kept'
         } catch { Write-Host $_.Exception.Message; Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue; exit 1 }
         Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
         Write-Host '[selftest] PASSED'
@@ -237,7 +263,7 @@ switch ($Command) {
         $deadline = (Get-Date).AddSeconds(180)
         do {
             try { Invoke-WebRequest -Uri 'http://127.0.0.1:3100/' -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 5 | Out-Null; $ok = $true }
-            catch { $ok = [bool]$_.Exception.Response }
+            catch { $r = $_.Exception.Response; $ok = [bool]($r -and [int]$r.StatusCode -lt 500) }
             if ($ok) { Write-Host '[scratch-stack] web answers on http://127.0.0.1:3100'; break }
             Start-Sleep -Seconds 3
         } while ((Get-Date) -lt $deadline)
@@ -286,7 +312,8 @@ switch ($Command) {
             $lines = @(Get-Content -LiteralPath $CompareTo | ForEach-Object { $_.TrimEnd() })
             $start = [array]::FindIndex([string[]]$lines, [Predicate[string]] { param($l) $l.StartsWith('====') })
             $expected = @($lines | Select-Object -Skip ($start + 1))
-            $norm = { param($x) ((@($x) -join "`n").Trim()) }
+            # Sorted lines: `group by status` has no ORDER BY, so its row order depends on the plan.
+            $norm = { param($x) $a = [string[]]@(@($x) | Where-Object { "$_".Trim() }); [Array]::Sort($a, [StringComparer]::Ordinal); $a -join "`n" }
             if ((& $norm $out) -ne (& $norm $expected)) { Write-Host "[scratch-stack] step3 DIFFERENT from $CompareTo"; exit 1 }
             Write-Host "[scratch-stack] step3 EQUAL to $CompareTo"
         }

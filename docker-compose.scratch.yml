@@ -39,7 +39,6 @@ services:
     command: [ "node", "server.js" ]
     ports:
       - "127.0.0.1:3100:3000"
-    # Every LLM URL in .env.scratch is http://127.0.0.1:1 (dead), see scratch-stack.ps1 init.
     env_file:
       - .env.scratch
     environment: &app-env
@@ -50,6 +49,14 @@ services:
       DATABASE_URL: postgres://postgres:${SCRATCH_DB_PASSWORD:?}@db:5432/sims4_hub_scratch
       REDIS_URL: redis://redis:6379
       SIMS4_HUB_URL: http://web:3000
+      # Every LLM URL is dead here, so a key missing from .env.scratch cannot fall back to a real endpoint.
+      OLLAMA_BASE_URL: http://127.0.0.1:1
+      OLLAMA_DOCKER_BASE_URL: http://127.0.0.1:1
+      OLLAMA_FALLBACK_BASE_URLS: http://127.0.0.1:1
+      OLLAMA_DOCKER_FALLBACK_BASE_URLS: http://127.0.0.1:1
+      OPENMODEL_BASE_URL: http://127.0.0.1:1
+      NINEROUTER_BASE_URL: http://127.0.0.1:1
+      NINEROUTER_DOCKER_BASE_URL: http://127.0.0.1:1
     depends_on:
       db:
         condition: service_healthy

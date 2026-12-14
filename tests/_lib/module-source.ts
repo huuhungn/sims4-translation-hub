@@ -48,7 +48,6 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'scripts/ops/evaluation-quality-review.ts': 'scripts/ops/evaluation-quality-review.ts',
   'scripts/ops/quality-evaluation-run.ts': 'scripts/ops/quality-evaluation-run.ts',
   'scripts/ops/reevaluate-fallback-scores.ts': 'scripts/ops/reevaluate-fallback-scores.ts',
-  'scripts/qa/check-glossary-violations.ts': 'scripts/qa/check-glossary-violations.ts',
   'services/ai-context-pack.service.ts': 'services/ai-context-pack.service.ts',
   'services/batch-translation.service.ts': 'services/batch-translation.service.ts',
   'services/context.service.ts': 'services/context.service.ts',

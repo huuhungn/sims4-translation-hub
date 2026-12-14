@@ -1292,6 +1292,11 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 - Acceptance: the file and every code reference are gone; the other accepted-status asserts in
   `scripts/test-glossary-status.ts` are unchanged.
 - Rollback: `REVERT`.
+- Roadmap correction (at execution): the Files line missed `tests/_lib/module-source.ts`. W0-02a (#108) added a
+  `scripts/qa/check-glossary-violations.ts` key to `MODULE_SOURCES`, and `git grep -nw check-glossary-violations` lists
+  it, so the wave drops that one key too. `tests/text-assert-baseline.json` stays as it is: the ratchet counts
+  `assert.match` calls in the source, and the loop in `scripts/test-glossary-status.ts` keeps its one call.
+  `tests/architecture/untouched-writers.json` does not exist yet (W0-09d not merged), so there is no entry to drop.
 
 Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-09`...) with the same shape, merged
 before D1.

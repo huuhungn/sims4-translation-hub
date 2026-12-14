@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readModuleSource } from '../tests/_lib/module-source';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { parseSiteInfoResponse } from './etl/sync-sims-fandom-api';
 
 const syncSource = readModuleSource('scripts/etl/sync-sims-fandom-api.ts');
@@ -79,8 +79,6 @@ function testFullSnapshotSafetyGuards() {
 }
 
 function testAuditApiRoutes() {
-  assert.ok(existsSync('app/api/knowledge/wiki-runs/route.ts'));
-  assert.ok(existsSync('app/api/knowledge/wiki-runs/[id]/route.ts'));
   assert.match(listRouteSource, /scopeKey\} = 'knowledge:wiki'/);
   assert.match(listRouteSource, /coverageStatus/);
   assert.match(listRouteSource, /local_xml_dump/);

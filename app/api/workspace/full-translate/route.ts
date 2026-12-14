@@ -129,7 +129,6 @@ export async function POST(request: NextRequest) {
       stopAfterWindow: parsed.stopAfterWindow,
       timeoutMs: parsed.timeoutMs ?? env.AI_JOB_LLM_TIMEOUT_MS,
       intervalMs: parsed.intervalMs ?? 5000,
-      baseUrl: process.env.RUNNING_IN_DOCKER === '1' ? 'http://web:3000' : 'http://localhost:3000',
     };
 
     await queue.add('workspace-bulk-ai', data, { jobId });

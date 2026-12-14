@@ -18,7 +18,8 @@ type Catalog = {
   constraints: { name: string; type: string; table: string; definition: string }[];
 };
 type Difference = { object: string; kind: 'live-only' | 'fresh-only' | 'differs'; live?: string; fresh?: string };
-type KnownGap = { object: string; kind: Difference['kind']; reason: string; removedBy: string };
+// A `differs` gap also records both values, so a later change to the same object is not hidden by the entry.
+type KnownGap = Difference & { reason: string; removedBy: string };
 
 after(() => db.$client.end());
 
@@ -81,7 +82,8 @@ async function readFreshCatalog(): Promise<Catalog> {
   return { enums: [...enums], tables: [...tables.values()], indexes: [...indexes], extensions: [...extensions], constraints: [...constraints] };
 }
 
-const gapKey = (gap: Pick<Difference, 'object' | 'kind'>) => `${gap.kind} ${gap.object}`;
+const gapKey = (gap: Difference) =>
+  gap.kind === 'differs' ? `${gap.kind} ${gap.object}: ${gap.live} -> ${gap.fresh}` : `${gap.kind} ${gap.object}`;
 
 test('the fresh migration replay builds the live schema, except the known gaps', async () => {
   assertTestTargets();

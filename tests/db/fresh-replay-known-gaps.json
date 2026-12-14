@@ -1,9 +1,11 @@
 {
-  "description": "Known differences between the fresh migration replay (empty DB) and the live catalog of W0-06 (tests/fixtures/db/live-schema-objects.json). tests/db/fresh-replay.db.test.ts ignores exactly these (object and kind) and fails on any other difference, and on an entry that no longer differs. kind: live-only = on live, not built by db/migrations; fresh-only = built by db/migrations, not on live; differs = on both with another definition. The wave in removedBy deletes its entries; W4-03 decides per entry which side moves and leaves the file with an empty gaps list.",
+  "description": "Known differences between the fresh migration replay (empty DB) and the live catalog of W0-06 (tests/fixtures/db/live-schema-objects.json). tests/db/fresh-replay.db.test.ts ignores exactly these (object and kind; for differs also the live and fresh values) and fails on any other difference, and on an entry that no longer differs. kind: live-only = on live, not built by db/migrations; fresh-only = built by db/migrations, not on live; differs = on both with another definition. The wave in removedBy deletes its entries; W4-03 decides per entry which side moves and leaves the file with an empty gaps list.",
   "gaps": [
     {
       "object": "enum sims_pack_type",
       "kind": "differs",
+      "live": "base_game, expansion, game_pack, stuff_pack, kit, creator_kit, extra_content, unknown",
+      "fresh": "base_game, expansion, game_pack, stuff_pack, kit, creator_kit, free_pack, unknown",
       "reason": "Fresh has the label free_pack where live has extra_content: the live enum was renamed by hand and the orphan 0012 rename is not in the journal (audit/database.md H2).",
       "removedBy": "W4-01"
     },
@@ -106,13 +108,13 @@
     {
       "object": "constraint dictionary_reference_embeddings.dictionary_reference_embeddings_source_id_fkey",
       "kind": "fresh-only",
-      "reason": "Found by W0-08b. Migration 0013 declares source_id REFERENCES lot51_string_sources(id) ON DELETE CASCADE; live has no FK on this column.",
+      "reason": "Found by W0-08b. Redundant duplicate of fk_dict_ref_embeddings_source, which live and fresh both have: Postgres auto-names the inline REFERENCES of migration 0013, and 0021/0024 drop only the drizzle-named variants. W4-03 drops it with DROP CONSTRAINT IF EXISTS (a no-op on live); no FK is added on live.",
       "removedBy": "W4-03"
     },
     {
       "object": "constraint dictionary_reference_index_failures.dictionary_reference_index_failures_source_id_fkey",
       "kind": "fresh-only",
-      "reason": "Found by W0-08b. Migration 0015 declares source_id REFERENCES lot51_string_sources(id) ON DELETE CASCADE; live has no FK on this column.",
+      "reason": "Found by W0-08b. Redundant duplicate of fk_dict_ref_index_failures_source, which live and fresh both have: Postgres auto-names the inline REFERENCES of migration 0015, and 0021/0024 drop only the drizzle-named variants. W4-03 drops it with DROP CONSTRAINT IF EXISTS (a no-op on live); no FK is added on live.",
       "removedBy": "W4-03"
     },
     {
@@ -130,18 +132,24 @@
     {
       "object": "column public.translations.source_scope_key",
       "kind": "differs",
+      "live": "text not null default 'BASE_GAME'::text",
+      "fresh": "text not null default none",
       "reason": "Found by W0-08a/W0-08b. Live and db/schema/translations.ts have DEFAULT 'BASE_GAME'; no migration sets a default.",
       "removedBy": "W4-03"
     },
     {
       "object": "column public.semantic_translation_memory.source_scope_key",
       "kind": "differs",
+      "live": "text not null default 'BASE_GAME'::text",
+      "fresh": "text not null default none",
       "reason": "Found by W0-08b. Live and db/schema/semanticTranslationMemory.ts have DEFAULT 'BASE_GAME'; no migration sets a default.",
       "removedBy": "W4-03"
     },
     {
       "object": "column public.translations.dlc_tag",
       "kind": "differs",
+      "live": "text default none",
+      "fresh": "text default 'BASE_GAME'::text",
       "reason": "Found by W0-08b. Migration 0001 sets DEFAULT 'BASE_GAME'; live has no default (db/schema/translations.ts declares none).",
       "removedBy": "W4-03"
     }

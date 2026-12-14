@@ -726,6 +726,12 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Verify: `STD`.
 - Acceptance: both tests green on unchanged code; a new `app/api` folder is covered without editing the test.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, at W0-04): step 3 named "the where builders used by `bulkDeleteTranslations` and
+  `bulkDeleteWorkspaceStringsByFilter`", but those builders are module-private (`buildWorkspaceWhereClause`) or inline
+  (`inArray(translations.id, ...)`), and this tests-only wave may not export them. Now: the test calls
+  `buildWorkspaceScopeWhere` directly and runs the two bulk-delete functions against a recording fake of `db`
+  (`mock.method` on `select`/`insert`/`update`/`delete`/`transaction`), rendering each captured WHERE with
+  `drizzle.mock()` `.toSQL()`; `services/` is unchanged. Both files are new (`tests/proxy-auth.test.ts` did not exist).
 
 ### W0-05 STBL, package and STBL XML golden fixtures
 - Type: refactor (tests only); Size: ~200 plus fixtures; Deps: W0-01; Parallel: yes with W0-02a/b, W0-04, W0-07; OWNER-NOTIFY: no

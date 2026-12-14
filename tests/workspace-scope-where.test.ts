@@ -1,0 +1,189 @@
+// Pins the WHERE every bulk-delete path sends today, without a database. The where builders inside
+// services/workspace.service.ts are module-private, so the two bulk-delete functions run against a recording fake of
+// `db` and each captured WHERE is rendered with drizzle's `.toSQL()`. W1-06 flips the recorded unscoped behaviour.
+import assert from 'node:assert/strict';
+import test, { mock } from 'node:test';
+import type { SQL } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { db } from '../db';
+import { lot51StringSources, projectFiles, projects, translations } from '../db/schema';
+import {
+  buildWorkspaceScopeWhere,
+  bulkDeleteTranslations,
+  bulkDeleteWorkspaceStringsByFilter,
+} from '../services/workspace.service';
+import { PROJECT_KINDS, SOURCE_SCOPE_KINDS, TRANSLATION_STATUSES, type ResolvedWorkspaceScope } from '../types';
+
+// bulkDeleteTranslations queues semantic removals after the delete; this makes lib/queue hand out its no-op queue
+// instead of a BullMQ queue on the runner's dead Redis URL.
+process.env.NEXT_PHASE = 'phase-production-build';
+
+const renderer = drizzle.mock();
+
+function render(where: SQL | undefined) {
+  return renderer.delete(translations).where(where).toSQL();
+}
+
+function scope(overrides: Partial<ResolvedWorkspaceScope> = {}): ResolvedWorkspaceScope {
+  return {
+    workspaceKind: 'vanilla',
+    projectId: '11111111-1111-4111-8111-111111111111',
+    projectKey: 'vanilla',
+    projectName: 'Vanilla',
+    fileId: '22222222-2222-4222-8222-222222222222',
+    fileSlug: 'base-game',
+    fileTitle: 'Base Game',
+    sourceScopeKind: 'pack',
+    sourceScopeKey: 'BG',
+    sourceLabel: 'Base Game',
+    ...overrides,
+  };
+}
+
+const SCOPE_COLUMNS =
+  '"translations"."project_id" = $1 and "translations"."file_id" = $2 and ' +
+  '"translations"."source_scope_kind" = $3 and "translations"."source_scope_key" = $4';
+
+function assertNamesScope(where: SQL | undefined, expected: ResolvedWorkspaceScope, label: string) {
+  const { sql, params } = render(where);
+  assert.match(sql, / where /, `${label}: WHERE must not be empty`);
+  assert.ok(sql.includes(SCOPE_COLUMNS), `${label}: WHERE must name the file scope\n${sql}`);
+  assert.deepEqual(
+    params.slice(0, 4),
+    [expected.projectId, expected.fileId, expected.sourceScopeKind, expected.sourceScopeKey],
+    label
+  );
+}
+
+type Statement = { op: 'select' | 'insert' | 'update' | 'delete'; table?: unknown; where?: SQL };
+
+// A chainable, awaitable stand-in for drizzle builders: records the table and WHERE, answers from `answer`.
+function recordingDb(answer: (statement: Statement) => unknown[]) {
+  const statements: Statement[] = [];
+  const chain = (statement: Statement): unknown =>
+    new Proxy(
+      {},
+      {
+        get(_target, prop) {
+          if (prop === 'then') {
+            return (resolve: (value: unknown) => void, reject: (error: unknown) => void) =>
+              Promise.resolve()
+                .then(() => answer(statement))
+                .then(resolve, reject);
+          }
+          return (...args: unknown[]) => {
+            if (prop === 'from' && statement.table === undefined) statement.table = args[0];
+            if (prop === 'where') statement.where = args[0] as SQL;
+            return chain(statement);
+          };
+        },
+      }
+    );
+  const start = (op: Statement['op'], table?: unknown) => {
+    const statement: Statement = { op, table };
+    statements.push(statement);
+    return chain(statement);
+  };
+  const fake = {
+    select: () => start('select'),
+    insert: (table: unknown) => start('insert', table),
+    update: (table: unknown) => start('update', table),
+    delete: (table: unknown) => start('delete', table),
+    transaction: async (fn: (tx: unknown) => unknown) => fn(fake),
+  };
+  for (const name of ['select', 'insert', 'update', 'delete', 'transaction'] as const) {
+    mock.method(db, name, fake[name] as never);
+  }
+  return statements;
+}
+
+test.afterEach(() => mock.restoreAll());
+
+test('buildWorkspaceScopeWhere names project, file and source scope for every scope kind', () => {
+  for (const workspaceKind of PROJECT_KINDS) {
+    for (const sourceScopeKind of SOURCE_SCOPE_KINDS) {
+      const resolved = scope({ workspaceKind, sourceScopeKind, sourceScopeKey: `${sourceScopeKind}-key` });
+      const where = buildWorkspaceScopeWhere(resolved);
+      assertNamesScope(where, resolved, `${workspaceKind}/${sourceScopeKind}`);
+      assert.equal(render(where).sql, `delete from "translations" where (${SCOPE_COLUMNS})`);
+    }
+  }
+});
+
+test('bulkDeleteTranslations: no usable id sends no query; ids scope both the read and the delete', async () => {
+  const none = recordingDb(() => []);
+  assert.deepEqual(await bulkDeleteTranslations([0, -3, 1.5], 'tester'), { deletedIds: [], deletedCount: 0 });
+  assert.equal(none.length, 0);
+  mock.restoreAll();
+
+  const statements = recordingDb((statement) =>
+    statement.op === 'select' ? [{ id: 7, instanceId: '0x1', fileId: null, projectId: null }, { id: 9 }] : []
+  );
+  const result = await bulkDeleteTranslations([7, 9, 7, 0], 'tester');
+  assert.deepEqual(result, { deletedIds: [7, 9], deletedCount: 2 });
+
+  const reads = statements.filter((s) => s.op === 'select' && s.table === translations);
+  const deletes = statements.filter((s) => s.op === 'delete' && s.table === translations);
+  assert.equal(reads.length, 1);
+  assert.equal(deletes.length, 1);
+  for (const statement of [...reads, ...deletes]) {
+    const { sql, params } = render(statement.where);
+    assert.equal(sql, 'delete from "translations" where "translations"."id" in ($1, $2)');
+    assert.deepEqual(params, [7, 9]);
+  }
+});
+
+test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes inside one file scope', async () => {
+  const fileScope = scope();
+  const defaultScope = scope({
+    projectId: '33333333-3333-4333-8333-333333333333',
+    fileId: '44444444-4444-4444-8444-444444444444',
+    sourceScopeKey: 'BG-default',
+  });
+  const statuses = [undefined, ...TRANSLATION_STATUSES];
+
+  for (const fileId of [fileScope.fileId, undefined]) {
+    for (const status of statuses) {
+      for (const search of [undefined, 'needle']) {
+        const label = JSON.stringify({ fileId: fileId ?? null, status: status ?? null, search: search ?? null });
+        const statements = recordingDb((statement) => {
+          if (statement.op !== 'select') return [];
+          if (statement.table === translations) return [{ total: 3 }];
+          if (statement.table === projectFiles) return [fileScope];
+          if (statement.table === projects) return [{ ...defaultScope, id: defaultScope.projectId }];
+          if (statement.table === lot51StringSources) return [];
+          throw new Error(`${label}: unexpected select`);
+        });
+
+        assert.deepEqual(await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId, status, search }), {
+          deletedCount: 3,
+        });
+
+        const deletes = statements.filter((s) => s.op === 'delete' && s.table === translations);
+        assert.equal(deletes.length, 1, label);
+        // Recorded as today: the no-WHERE `tx.delete(translations)` branch exists in the code but is never taken,
+        // because the scope clause is always present. Without fileId the scope is the default workspace assignment.
+        assert.ok(deletes[0].where, `${label}: delete without WHERE`);
+        assertNamesScope(deletes[0].where, fileId ? fileScope : defaultScope, label);
+
+        const { sql } = render(deletes[0].where);
+        if (status === undefined) {
+          // Recorded as today (W1-06 flips it): with no status filter nothing excludes approved or human_edited rows.
+          assert.doesNotMatch(sql, /"translations"\."status"/, label);
+        } else {
+          assert.match(sql, /"translations"\."status"/, label);
+        }
+        if (search === undefined) {
+          assert.doesNotMatch(sql, / ilike /, label);
+        } else {
+          assert.match(sql, /"translations"\."english_text" ilike/, label);
+        }
+
+        const counts = statements.filter((s) => s.op === 'select' && s.table === translations);
+        assert.equal(counts.length, 1, label);
+        assert.equal(render(counts[0].where).sql, sql, `${label}: count and delete use the same WHERE`);
+        mock.restoreAll();
+      }
+    }
+  }
+});

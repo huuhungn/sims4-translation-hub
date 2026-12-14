@@ -268,7 +268,7 @@ function isMalformedVietnameseSyllable(word: string): boolean {
 // Old-style tone placement in the open syllables oa, oe and uy ("hoà", "thuỷ"); this project writes the tone on the first vowel.
 // "qu" + y keeps its tone ("quý": the u belongs to qu), and any letter after the pair makes a closed syllable ("hoàn", "thuyền").
 // Format tokens (%s, [token]) are matched first and returned unchanged.
-const OLD_TONE_PATTERN = /(%\w+|\[[^\[\]]+\])|(?:([oO])([àáảãạèéẻẽẹÀÁẢÃẠÈÉẺẼẸ])|(?<![qQ])([uU])([ỳýỷỹỵỲÝỶỸỴ]))(?![\p{L}\p{M}])/gu;
+const OLD_TONE_PATTERN = /(%\w+|\[[^\[\]\s]+\])|(?:([oO])([àáảãạèéẻẽẹÀÁẢÃẠÈÉẺẼẸ])|(?<![qQ])([uU])([ỳýỷỹỵỲÝỶỸỴ]))(?![\p{L}\p{M}])/gu;
 
 function moveToneToFirstVowel(text: string): string {
   return text.replace(OLD_TONE_PATTERN, (match, token?: string, o?: string, oMarked?: string, u?: string, uMarked?: string) => {

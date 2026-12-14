@@ -452,6 +452,20 @@ export function repairGeneratedProtectedSyntax(
     }
   }
 
+  // A bracket token translated into words ([REDACTED] -> [ĐÃ XÓA]) is no longer a token: when the source has no spaced
+  // bracket notes of its own, every spaced bracket in the candidate is such a token, so put the source tokens back in order.
+  const decodedSource = decodeSimsText(sourceText);
+  const lostTokens = extractProtectedSyntax(sourceText).filter(
+    (item) => item.kind === 'token' && item.text.startsWith('[') && !repaired.includes(item.text)
+  );
+  const spacedBrackets = [...repaired.matchAll(/\[[^[\]]*\s[^[\]]*\]/g)];
+  if (lostTokens.length > 0 && !/\[[^[\]]*\s[^[\]]*\]/.test(decodedSource) && spacedBrackets.length === lostTokens.length) {
+    for (let index = spacedBrackets.length - 1; index >= 0; index -= 1) {
+      const match = spacedBrackets[index];
+      repaired = repaired.slice(0, match.index) + lostTokens[index].text + repaired.slice(match.index + match[0].length);
+    }
+  }
+
   const sourceItems = extractProtectedSyntax(sourceText);
   const candidateItems = extractProtectedSyntax(repaired);
 

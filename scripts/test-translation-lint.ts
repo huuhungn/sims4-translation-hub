@@ -237,6 +237,7 @@ assert.equal(codes('Hello', nfc('Chào {0.hoà}')).includes('tone_mark_placement
 assert.equal(codes('Hello', nfc('Chào <a href="https://x.example/hoà">bạn</a>')).includes('tone_mark_placement'), false, 'tag and URL');
 assert.equal(codes('Hello %s', nfc('Chào %s')).includes('tone_mark_placement'), false, 'format token');
 assert.equal(codes('Hello', nfc('Chào [hoà]')).includes('tone_mark_placement'), false, 'bracket token');
+assert.equal(codes('Hello', nfc('Chào [lời hoà giải]')).includes('tone_mark_placement'), true, 'a spaced bracket is text players read');
 assert.equal(toneFix('hoà [hoà] {0.hoà}'), nfc('hòa [hoà] {0.hoà}'), 'only text outside protected syntax changes');
 assert.equal(applyTranslationLintFixes('', nfc('thuỷ hoà')), nfc('thủy hòa'));
 assert.equal(applyTranslationLintFixes('', nfc('thủy hòa')), nfc('thủy hòa'), 'idempotent');

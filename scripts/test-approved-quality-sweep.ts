@@ -7,6 +7,7 @@ process.env.SKIP_ENV_VALIDATION = '1';
 
 async function main() {
   const {
+    approvedRowsQuery,
     classifyApprovedQualityRow,
     isApprovedQualityGlossaryEntryRelevantForSource,
     parseSweepArgs,
@@ -716,6 +717,12 @@ async function main() {
   assert.match(warningReviewSource, /score_metadata_only/);
   assert.match(warningReviewSource, /focusTranslationId=\$\{translationId\}/);
   assert.match(warningReviewSource, /approved-warning-review-\$\{stamp\}\.md/);
+
+  // The sweep lints against the source export checks (#77), not the english_text kept from the last edit.
+  const approvedRowsSql = approvedRowsQuery().toSQL().sql;
+  assert.ok(approvedRowsSql.includes('"lot51_string_sources"'), 'sweep reads the Lot51 source text');
+  assert.ok(approvedRowsSql.includes('"project_source_strings"'), 'sweep reads the project source text');
+  assert.ok(approvedRowsSql.includes('= "translations"."file_id"'), 'source lookup binds to the outer row');
 
   console.log('approved quality sweep tests passed.');
 }

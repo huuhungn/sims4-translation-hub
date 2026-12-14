@@ -59,6 +59,9 @@ assert.deepEqual(codes('The Reaper Career', 'Sự Nghiệp Reaper'), []);
 assert.deepEqual(codes('The Grim Reaper is here', 'Reaper ở đây'), ['proper_name_translated']);
 assert.deepEqual(codes('The Grim Reaper is here', 'Grim Reaper ở đây'), []);
 assert.deepEqual(codes('Become a Reaper', 'Trở thành một Thần Chết'), ['forbidden_term']);
+assert.deepEqual(codes('Thanatology Skill', 'Kỹ Năng Tử Học'), []);
+assert.deepEqual(codes('Thanatology Skill', 'Kỹ Năng Tử Thần Học'), ['forbidden_term']);
+assert.deepEqual(codes('Thanatology Skill', 'Kỹ Năng Thanatology'), ['english_term_left']);
 // A kept-English name only hides English the source also has: the short pack name "Toddler" does not hide a lone Toddler.
 assert.deepEqual(codes('Your Toddler is sad', 'Toddler của bạn đang buồn'), ['english_term_left']);
 assert.deepEqual(codes('Lead Artist - Toddler Stuff', 'Họa Sĩ Chính - Toddler Stuff'), []);

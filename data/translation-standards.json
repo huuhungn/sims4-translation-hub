@@ -144,6 +144,14 @@
       "note": "Owner decision 2026-12-14 (data thread T5), matching approved rows. Its standard spelling contains \"thần chết\", which the Reaper entry forbids; a replaced spelling inside another term's standard spelling is not flagged when the source has that term."
     },
     {
+      "en": "Thanatology",
+      "vi": "Tử Học",
+      "forbidden": [
+        "Tử Thần Học"
+      ],
+      "note": "Coordinator decision 2026-12-14 (round R12b): the skill is \"Tử Học\", not \"Tử Thần Học\"."
+    },
+    {
       "en": "Delicioso",
       "vi": "Delicioso",
       "caseSensitive": true,

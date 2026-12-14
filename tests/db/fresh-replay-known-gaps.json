@@ -1,0 +1,157 @@
+{
+  "description": "Known differences between the fresh migration replay (empty DB) and the live catalog of W0-06 (tests/fixtures/db/live-schema-objects.json). tests/db/fresh-replay.db.test.ts ignores exactly these (object and kind; for differs also the live and fresh values) and fails on any other difference, and on an entry that no longer differs. kind: live-only = on live, not built by db/migrations; fresh-only = built by db/migrations, not on live; differs = on both with another definition. The wave in removedBy deletes its entries; W4-03 decides per entry which side moves and leaves the file with an empty gaps list.",
+  "gaps": [
+    {
+      "object": "enum sims_pack_type",
+      "kind": "differs",
+      "live": "base_game, expansion, game_pack, stuff_pack, kit, creator_kit, extra_content, unknown",
+      "fresh": "base_game, expansion, game_pack, stuff_pack, kit, creator_kit, free_pack, unknown",
+      "reason": "Fresh has the label free_pack where live has extra_content: the live enum was renamed by hand and the orphan 0012 rename is not in the journal (audit/database.md H2).",
+      "removedBy": "W4-01"
+    },
+    {
+      "object": "index idx_translations_ai_suggestion_trgm",
+      "kind": "live-only",
+      "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",
+      "removedBy": "W4-02"
+    },
+    {
+      "object": "index idx_translations_english_text_trgm",
+      "kind": "live-only",
+      "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",
+      "removedBy": "W4-02"
+    },
+    {
+      "object": "index idx_translations_string_key_trgm",
+      "kind": "live-only",
+      "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",
+      "removedBy": "W4-02"
+    },
+    {
+      "object": "index idx_glossary_english_term_trgm",
+      "kind": "fresh-only",
+      "reason": "Migration 0006 creates it; absent on live (audit/database.md, objects from applied migrations absent on live).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "index idx_glossary_vietnamese_term_trgm",
+      "kind": "fresh-only",
+      "reason": "Migration 0006 creates it; absent on live (audit/database.md, objects from applied migrations absent on live).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "index idx_semantic_translation_memory_english_text_trgm",
+      "kind": "fresh-only",
+      "reason": "Migration 0006 creates it; absent on live (audit/database.md, objects from applied migrations absent on live).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "index idx_semantic_translation_memory_vietnamese_text_trgm",
+      "kind": "fresh-only",
+      "reason": "Migration 0006 creates it; absent on live (audit/database.md, objects from applied migrations absent on live).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "index idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw",
+      "kind": "fresh-only",
+      "reason": "Migration 0020 creates this partial HNSW index; absent on live (audit/database.md, objects from applied migrations absent on live).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint translations.fk_translations_last_target_import_run",
+      "kind": "fresh-only",
+      "reason": "Migration 0028 names this FK; live has the same FK under the drizzle-kit name (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint translations.translations_last_target_import_run_id_source_import_runs_id_fk",
+      "kind": "live-only",
+      "reason": "Live name of the 0028 FK fk_translations_last_target_import_run (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint game_knowledge_base.fk_gkb_last_import_run",
+      "kind": "fresh-only",
+      "reason": "Migration 0028 names this FK; live has the same FK under the drizzle-kit name (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint game_knowledge_base.game_knowledge_base_last_import_run_id_source_import_runs_id_fk",
+      "kind": "live-only",
+      "reason": "Live name of the 0028 FK fk_gkb_last_import_run (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint game_knowledge_source_observations.fk_gkso_knowledge_id",
+      "kind": "fresh-only",
+      "reason": "Migration 0031 names this FK; live has the same FK under the drizzle-kit name (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint game_knowledge_source_observations.game_knowledge_source_observations_knowledge_id_game_knowledge_",
+      "kind": "live-only",
+      "reason": "Live name of the 0031 FK fk_gkso_knowledge_id (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint game_knowledge_source_observations.fk_gkso_import_run_id",
+      "kind": "fresh-only",
+      "reason": "Migration 0031 names this FK; live has the same FK under the drizzle-kit name (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint game_knowledge_source_observations.game_knowledge_source_observations_import_run_id_source_import_",
+      "kind": "live-only",
+      "reason": "Live name of the 0031 FK fk_gkso_import_run_id (audit/database.md H1).",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint dictionary_reference_embeddings.dictionary_reference_embeddings_source_id_fkey",
+      "kind": "fresh-only",
+      "reason": "Found by W0-08b. Redundant duplicate of fk_dict_ref_embeddings_source, which live and fresh both have: Postgres auto-names the inline REFERENCES of migration 0013, and 0021/0024 drop only the drizzle-named variants. W4-03 drops it with DROP CONSTRAINT IF EXISTS (a no-op on live); no FK is added on live.",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "constraint dictionary_reference_index_failures.dictionary_reference_index_failures_source_id_fkey",
+      "kind": "fresh-only",
+      "reason": "Found by W0-08b. Redundant duplicate of fk_dict_ref_index_failures_source, which live and fresh both have: Postgres auto-names the inline REFERENCES of migration 0015, and 0021/0024 drop only the drizzle-named variants. W4-03 drops it with DROP CONSTRAINT IF EXISTS (a no-op on live); no FK is added on live.",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "index idx_semantic_translation_memory_english_text",
+      "kind": "live-only",
+      "reason": "Found by W0-08b. Declared in db/schema/semanticTranslationMemory.ts and present on live, but no migration creates it.",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "index idx_semantic_translation_memory_vietnamese_text",
+      "kind": "live-only",
+      "reason": "Found by W0-08b. Declared in db/schema/semanticTranslationMemory.ts and present on live, but no migration creates it.",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "column public.translations.source_scope_key",
+      "kind": "differs",
+      "live": "text not null default 'BASE_GAME'::text",
+      "fresh": "text not null default none",
+      "reason": "Found by W0-08a/W0-08b. Live and db/schema/translations.ts have DEFAULT 'BASE_GAME'; no migration sets a default.",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "column public.semantic_translation_memory.source_scope_key",
+      "kind": "differs",
+      "live": "text not null default 'BASE_GAME'::text",
+      "fresh": "text not null default none",
+      "reason": "Found by W0-08b. Live and db/schema/semanticTranslationMemory.ts have DEFAULT 'BASE_GAME'; no migration sets a default.",
+      "removedBy": "W4-03"
+    },
+    {
+      "object": "column public.translations.dlc_tag",
+      "kind": "differs",
+      "live": "text default none",
+      "fresh": "text default 'BASE_GAME'::text",
+      "reason": "Found by W0-08b. Migration 0001 sets DEFAULT 'BASE_GAME'; live has no default (db/schema/translations.ts declares none).",
+      "removedBy": "W4-03"
+    }
+  ]
+}

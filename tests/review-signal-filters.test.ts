@@ -3,7 +3,7 @@
 // badge logic) and checks the SQL is built from the same rules. The real-Postgres comparison of the SQL with these
 // fixtures is npm run check:review-signal-sql-parity (local only, needs the stack up).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readModuleSource } from './_lib/module-source';
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { getReviewSignals, LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '../components/workspace/review-signals';
@@ -53,7 +53,7 @@ const defaultTarget = dialect.sqlToQuery(buildReviewSignalWhere('same_as_source'
 assert.match(defaultTarget.sql, /coalesce\(nullif\("translations"\."vietnamese_text", ''\), "translations"\."ai_suggestion"\)/);
 
 // 4. Both query paths filter on the source the row shows: the current lot51 text, else the saved English.
-const service = readFileSync('services/workspace.service.ts', 'utf8').replace(/\r\n/g, '\n'); // Windows checkouts use CRLF
+const service = readModuleSource('services/workspace.service.ts').replace(/\r\n/g, '\n'); // Windows checkouts use CRLF
 const rowSource = 'sql`coalesce(${lot51StringSources.value}, ${translations.englishText})`';
 assert.equal(service.split(`buildContentWhere(\n      scope.content,\n      ${rowSource}\n    )`).length - 1, 2);
 assert.ok(service.includes(`sourceText: sql<string>${rowSource.slice(3)}`), 'the row source the badge reads');
@@ -65,11 +65,11 @@ for (const route of [
   'app/api/workspace/batch-translate/route.ts',
   'app/api/workspace/evaluate/route.ts',
 ]) {
-  assert.match(readFileSync(route, 'utf8'), /content: z\.enum\(WORKSPACE_CONTENT_FILTERS\)/, route);
+  assert.match(readModuleSource(route), /content: z\.enum\(WORKSPACE_CONTENT_FILTERS\)/, route);
 }
 
 // The workspace page offers both filters, so the list is filtered on the server rather than in the browser.
-const page = readFileSync('app/workspace/page.tsx', 'utf8');
+const page = readModuleSource('app/workspace/page.tsx');
 assert.match(page, /id: 'long_target'/);
 assert.match(page, /id: 'same_as_source'/);
 

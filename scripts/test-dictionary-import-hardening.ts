@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { readModuleSource } from '../tests/_lib/module-source';
 import Papa from 'papaparse';
 import {
   buildDictionaryValidationSummary,
@@ -46,11 +47,11 @@ async function main() {
 
   const removedDictionaryIngestRoute = ['app', 'api', 'dictionary', 'ingest', 'route.ts'].join('/');
   assert.equal(existsSync(removedDictionaryIngestRoute), false);
-  const sourceImportRunSchema = readFileSync('db/schema/sourceImportRuns.ts', 'utf8');
+  const sourceImportRunSchema = readModuleSource('db/schema/sourceImportRuns.ts');
   const uploadHardeningMigration = readFileSync('db/migrations/0028_upload_upsert_knowledge_hardening.sql', 'utf8');
   const uploadHardeningSnapshot = readFileSync('db/migrations/meta/0028_snapshot.json', 'utf8');
-  const uploadCenterSource = readFileSync('components/UploadCenterPage.tsx', 'utf8');
-  const workspaceServiceSource = readFileSync('services/workspace.service.ts', 'utf8');
+  const uploadCenterSource = readModuleSource('components/UploadCenterPage.tsx');
+  const workspaceServiceSource = readModuleSource('services/workspace.service.ts');
   assert.match(sourceImportRunSchema, /mode:\s*text\('mode'\)\.default\('merge'\)\.notNull\(\)/);
   assert.match(uploadHardeningMigration, /ALTER TABLE "source_import_runs"\s+ALTER COLUMN "mode" SET DEFAULT 'merge';/);
   assert.match(uploadHardeningSnapshot, /"public\.source_import_runs"[\s\S]*"mode"[\s\S]*"default": "'merge'"/);

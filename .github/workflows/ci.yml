@@ -13,9 +13,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # Never cancel a main run: each merge commit keeps its own result.
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  # A push gets a group per commit: one shared main group would let a newer run cancel a pending one.
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  # Only superseded PR runs are cancelled; push and workflow_dispatch runs always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -39,13 +40,16 @@ jobs:
           changed=$(git diff --name-only "$BASE_SHA"...HEAD)
           echo "$changed"
           # Skip only when every changed file is inert: docs, PowerShell, text or images that no script reads.
-          # Some tests read docs, SQL migrations or docker-compose.yml, so a file named in script code still runs.
+          # Some tests read docs, SQL migrations or docker-compose.yml, so a file named in any code file (tests are
+          # co-located anywhere the runner collects them) still runs.
           # Only code counts: a PowerShell tool or doc that merely points at another doc is not a reader.
           code=false
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             if grep -Eq '\.(md|ps1|txt|png|jpe?g|gif|svg)$' <<< "$f" \
-              && ! grep -rqF --include='*.ts' --include='*.mjs' --include='*.js' --include='*.py' -- "$f" scripts/ tests/; then
+              && ! grep -rqF --include='*.ts' --include='*.tsx' --include='*.mjs' --include='*.js' --include='*.py' \
+                --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=.git --exclude-dir=docs --exclude-dir=mcp \
+                -- "$f" .; then
               continue
             fi
             echo "runs checks: $f"

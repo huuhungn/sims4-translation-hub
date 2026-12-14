@@ -1,5 +1,5 @@
 // `npm test`: runs every DB-free test file in one `node --test` process tree, with every service URL forced dead
-// so no test can reach the live Postgres, Redis, hub or an LLM. Tests that need a database run with `npm run test:db`.
+// so no test can reach the live Postgres, Redis, hub or an LLM. Tests that need a database are not collected here.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';

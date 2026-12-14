@@ -2,7 +2,7 @@
   "wave": "W0-09a",
   "keepsBytesExempt": {
     "markBatchTranslationFailure": "W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row listTranslationsForBatchTranslation returned, which has no status filter",
-    "overrideTranslation": "explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by design"
+    "overrideTranslation": "explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by design, keeps no translation_versions row of the overwritten text; proposed H-track follow-up W1-09 (#98)"
   },
   "writers": {
     "upsertIngestedTranslation": {
@@ -689,7 +689,7 @@
           "entityId": 1,
           "details": {
             "bestScore": 40,
-            "instanceId": "0x000000000000001b",
+            "instanceId": "<instance-pending>",
             "suggestionId": 1,
             "candidateCount": 1,
             "protectedStatus": false
@@ -718,7 +718,7 @@
           "entityId": 2,
           "details": {
             "bestScore": 40,
-            "instanceId": "0x000000000000001c",
+            "instanceId": "<instance-ai_translated>",
             "suggestionId": 2,
             "candidateCount": 1,
             "protectedStatus": false
@@ -747,7 +747,7 @@
           "entityId": 3,
           "details": {
             "bestScore": 40,
-            "instanceId": "0x000000000000001d",
+            "instanceId": "<instance-approved>",
             "suggestionId": 3,
             "candidateCount": 1,
             "protectedStatus": true
@@ -776,7 +776,7 @@
           "entityId": 4,
           "details": {
             "bestScore": 40,
-            "instanceId": "0x000000000000001e",
+            "instanceId": "<instance-human_edited>",
             "suggestionId": 4,
             "candidateCount": 1,
             "protectedStatus": true
@@ -959,7 +959,7 @@
           "entityId": 1,
           "details": {
             "bestScore": 90,
-            "instanceId": "0x0000000000000021",
+            "instanceId": "<instance-pending>",
             "suggestionId": 1,
             "candidateCount": 1,
             "protectedStatus": false,
@@ -989,7 +989,7 @@
           "entityId": 2,
           "details": {
             "bestScore": 90,
-            "instanceId": "0x0000000000000022",
+            "instanceId": "<instance-ai_translated>",
             "suggestionId": 2,
             "candidateCount": 1,
             "protectedStatus": false,
@@ -1019,7 +1019,7 @@
           "entityId": 3,
           "details": {
             "bestScore": 90,
-            "instanceId": "0x0000000000000023",
+            "instanceId": "<instance-approved>",
             "suggestionId": 3,
             "candidateCount": 1,
             "protectedStatus": true,
@@ -1049,7 +1049,7 @@
           "entityId": 4,
           "details": {
             "bestScore": 90,
-            "instanceId": "0x0000000000000024",
+            "instanceId": "<instance-human_edited>",
             "suggestionId": 4,
             "candidateCount": 1,
             "protectedStatus": true,
@@ -1103,7 +1103,7 @@
           "entityId": 1,
           "details": {
             "reason": "evaluation failed",
-            "instanceId": "0x0000000000000027",
+            "instanceId": "<instance-pending>",
             "protectedStatus": false
           },
           "performedBy": "system",
@@ -1116,7 +1116,7 @@
           "entityId": 2,
           "details": {
             "reason": "evaluation failed",
-            "instanceId": "0x0000000000000028",
+            "instanceId": "<instance-ai_translated>",
             "protectedStatus": false
           },
           "performedBy": "system",
@@ -1129,7 +1129,7 @@
           "entityId": 3,
           "details": {
             "reason": "evaluation failed",
-            "instanceId": "0x0000000000000029",
+            "instanceId": "<instance-approved>",
             "protectedStatus": true
           },
           "performedBy": "system",
@@ -1142,7 +1142,7 @@
           "entityId": 4,
           "details": {
             "reason": "evaluation failed",
-            "instanceId": "0x000000000000002a",
+            "instanceId": "<instance-human_edited>",
             "protectedStatus": true
           },
           "performedBy": "system",

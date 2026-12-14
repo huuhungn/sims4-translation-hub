@@ -38,7 +38,8 @@ const KEEPS_BYTES_EXEMPT: Record<string, string> = {
     'W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row ' +
     'listTranslationsForBatchTranslation returned, which has no status filter',
   overrideTranslation:
-    'explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by design',
+    'explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by ' +
+    'design, keeps no translation_versions row of the overwritten text; proposed H-track follow-up W1-09 (#98)',
 };
 
 type Seeded = Awaited<ReturnType<typeof seedTranslationStatuses>>;
@@ -96,7 +97,7 @@ const WRITERS: Record<string, (row: Row, seeded: Seeded) => Promise<unknown>> = 
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
-// Stable form for the fixture: the seed time stays, any other time becomes '<now>', project and file ids get names.
+// Stable form for the fixture: the seed time stays, any other time becomes '<now>', seeded ids get names.
 function normalize(value: unknown, ids: Map<string, string>): unknown {
   if (value instanceof Date) value = value.toISOString();
   if (typeof value === 'string') {
@@ -127,19 +128,29 @@ function changedColumns(before: Record<string, unknown>, after: Record<string, u
     .sort();
 }
 
-const expected: Record<string, unknown> = UPDATE ? {} : JSON.parse(readFileSync('tests/fixtures/approved-protection.expected.json', 'utf8')).writers;
+const fixture = UPDATE ? undefined : JSON.parse(readFileSync('tests/fixtures/approved-protection.expected.json', 'utf8'));
+const expected: Record<string, unknown> = fixture?.writers ?? {};
 const recorded: Record<string, unknown> = {};
 
 after(() => {
   if (!UPDATE) return;
+  // A filtered run would drop the writers that did not run from the fixture.
+  const missing = Object.keys(WRITERS).filter((name) => !(name in recorded));
+  if (missing.length) throw new Error(`fixture not written, writers not run: ${missing.join(', ')}`);
   const writers = Object.fromEntries(Object.keys(WRITERS).map((name) => [name, recorded[name]]));
   writeFileSync(FIXTURE, `${JSON.stringify({ wave: 'W0-09a', keepsBytesExempt: KEEPS_BYTES_EXEMPT, writers }, null, 2)}\n`);
+});
+
+test('the keeps-bytes exemptions match the recorded fixture', { skip: UPDATE }, () => {
+  assert.deepEqual(fixture?.keepsBytesExempt, KEEPS_BYTES_EXEMPT);
 });
 
 for (const [name, write] of Object.entries(WRITERS)) {
   test(`${name}: protected rows keep their bytes and the outcome matches the recorded matrix`, async () => {
     const seeded = await seedTranslationStatuses();
     const ids = new Map([[seeded.project.id, '<project>'], [seeded.file.id, '<file>']]);
+    // The seed sequence runs across tests, so instance ids depend on test order.
+    for (const row of seeded.rows) ids.set(row.instanceId, `<instance-${row.status}>`);
     const before = new Map(seeded.rows.map((row) => [row.id, row]));
     // Caller path of markBatchTranslationFailure: the worker marks every row this query returns (no status filter).
     const batchSelection = name === 'markBatchTranslationFailure'

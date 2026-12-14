@@ -960,7 +960,10 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   row). It is excluded from that assertion like `markBatchTranslationFailure`, with its reason in the test's
   `KEEPS_BYTES_EXEMPT` map; every other outcome is still recorded. The fixture records the worker call path of
   `markBatchTranslationFailure` as `batchSelectionStatuses` (what `listTranslationsForBatchTranslation` returns for the
-  seeded ids before the write: all four statuses, no status filter).
+  seeded ids before the write: all four statuses, no status filter). This exemption touches data safety: the override
+  loses the approved text for good (no `translation_versions` row, `audit_log` without the previous text) on a live
+  admin route, so it was posted for orchestrator review in #98 with a proposed H-track follow-up `W1-09` (delete the
+  deprecated route early, or guard protected rows and write a version row; Deps W0-09a, merged before D1).
 
 ### W0-09b Protection matrix: workspace and suggestion approval, `migrate-imports`
 - Type: refactor (tests only); Size: ~280 plus fixtures; Deps: W0-09a, W0-11b; Parallel: yes with W0-10; OWNER-NOTIFY: no

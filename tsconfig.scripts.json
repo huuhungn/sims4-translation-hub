@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "incremental": false
+  },
+  "include": ["next-env.d.ts", "scripts/**/*.ts", "scripts/**/*.mts", "tests/**/*.ts", "proxy.ts", "run-worker.ts"],
+  "exclude": ["node_modules"]
+}

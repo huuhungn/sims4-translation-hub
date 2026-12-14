@@ -30,7 +30,7 @@ async function main() {
   const records = parse(fileContent, {
     columns: true,
     skip_empty_lines: true,
-  });
+  }) as Array<Record<string, string>>;
 
   console.log(`Found ${records.length} terms in CSV.`);
 

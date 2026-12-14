@@ -67,6 +67,12 @@ jobs:
       - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Typecheck scripts, tests, proxy.ts and run-worker.ts
+        run: npx tsc -p tsconfig.scripts.json --noEmit
+      - name: Typecheck the MCP server
+        run: |
+          npm --prefix mcp/sims4-hub-mcp-server ci
+          npm --prefix mcp/sims4-hub-mcp-server exec tsc -- --noEmit
       - name: Lint
         run: npx eslint .
       - name: Tests that need no database or Ollama

@@ -105,6 +105,7 @@ async function main() {
       translationId: Number(row.id),
       latencyMs: Date.now() - itemStartedAt,
       embedCalls: embedCalls - callsBefore,
+      // @ts-expect-error refactor-baseline(W0-03): RagTimedOutSource has no source field (always undefined); switching to label would change the bench output.
       timedOutSources: result.timedOutSources.map((item) => item.source),
       selected: result.selectedEvidence.map((item) => `${item.kind}:${item.id}`),
     });

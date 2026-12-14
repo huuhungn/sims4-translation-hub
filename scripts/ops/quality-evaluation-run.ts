@@ -246,7 +246,7 @@ async function selectTranslationIds(args: QualityRunArgs): Promise<number[]> {
   } else if (args.selection === 'needs-review') {
     clauses.push(eq(translations.status, 'needs_review'));
   } else if (typeof filter.status === 'string') {
-    clauses.push(eq(translations.status, filter.status));
+    clauses.push(eq(translations.status, filter.status as (typeof translations.$inferSelect)['status']));
   }
 
   if (typeof filter.sourceScopeKey === 'string') {

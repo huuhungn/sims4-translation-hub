@@ -296,6 +296,7 @@ function classifyManualReview(row: TranslationScoreRow, score: CandidateScore | 
   if (isPreservedUiGlyph(source, target)) return 'acceptable_stylized_text';
   if (isLocalizedSimsFamilyName(source, target)) return 'proper_name_ok';
   if (!score) return target ? 'needs_deep_evaluate' : 'needs_ai_translate';
+  // @ts-expect-error refactor-baseline(W0-03): legacy risk flag not in EvaluationRiskFlag; stored rows may still carry it, so dropping the check would change the category.
   if (score.formatStatus === 'mismatch' || (score.riskFlags ?? []).includes('glossary_locked_missing')) {
     return 'format_or_glossary_fix';
   }

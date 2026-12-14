@@ -810,9 +810,9 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Type: ops (test infra); Size: ~250; Deps: W0-01, W0-03, W0-06; Parallel: yes with W0-02a/b, W0-04, W0-05, W0-07;
   OWNER-NOTIFY: no
 - Goal: DB-backed characterization tests that can only touch a throwaway `_test` database (tests F3; SPEC constraint 9).
-- Files: `tests/db/harness.ts`, `tests/db/seed.ts`, `tests/db/queue-recorder.ts`, `tests/db/harness-guard.test.ts`
-  (new); `docker-compose.test.yml` (new, TEST environment); `scripts/run-tests.mjs` (`--db` mode); `package.json`
-  (`test:db`).
+- Files: `tests/db/harness.ts`, `tests/db/seed.ts`, `tests/db/queue-recorder.ts`, `tests/db/setup.ts`,
+  `tests/db/semantic-schedule.db.test.ts`, `tests/db-harness-guard.test.ts` (new); `docker-compose.test.yml` (new, TEST
+  environment); `scripts/run-tests.mjs` (`--db` mode); `package.json` (`test:db`).
 - Steps:
   1. **Wiring.** Services import the singleton `db` from `@/db`, whose pool reads `DATABASE_URL` at import time. So
      `run-tests.mjs --db` first runs the guard, then spawns the child with `DATABASE_URL=<TEST_DATABASE_URL>` and
@@ -843,6 +843,17 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Acceptance: guard self-test green; no test outside `tests/db/` can open a DB; a recorded semantic-schedule call
   appears in a sample test.
 - Rollback: `REVERT`; `docker compose -p s4hub-test -f docker-compose.test.yml down -v`.
+- Roadmap correction (W0-08a executor, 2026-12-14): the Files line named the guard self-test
+  `tests/db/harness-guard.test.ts`, which no command would run: `npm test` skips `tests/db/**` (W0-01) and `--db`
+  collects only `*.db.test.ts`. It is now `tests/db-harness-guard.test.ts` (DB-free, run by `npm test` on every PR).
+  Step 3 says "once per run", but `node --test` runs each file in its own process, so the runner runs
+  `tests/db/setup.ts` (drop schemas, migrate) once before the files; the sample test of the acceptance line is
+  `tests/db/semantic-schedule.db.test.ts`. The Files line now lists both. Without `TEST_DATABASE_URL`/`TEST_REDIS_URL`
+  the runner uses the TEST compose values (`127.0.0.1:55432/sims4_hub_test`, `127.0.0.1:56379`); the guard applies to
+  them as to any value. Step 8 did not happen: the migrator completed on the empty DB, so W0-08r is not needed. One
+  fresh-versus-live difference was hit on the way, for W0-08b: `translations.source_scope_key` has
+  `DEFAULT 'BASE_GAME'` on live (`tests/fixtures/db/live-schema-objects.json`) and no default after the fresh replay, so
+  the seeds set it explicitly.
 
 ### W0-08b Fresh-DB replay check and CI `db` job
 - Type: ops (test infra); Size: ~180; Deps: W0-08a; Parallel: yes with W0-09a (different files); OWNER-NOTIFY: no

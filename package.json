@@ -17,6 +17,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "test": "node scripts/run-tests.mjs",
+    "test:db": "node scripts/run-tests.mjs --db",
     "test:dictionary-import-hardening": "tsx scripts/test-dictionary-import-hardening.ts",
     "test:knowledge-sync-progress": "tsx scripts/test-knowledge-sync-progress.ts",
     "test:wiki-audit": "tsx scripts/test-wiki-audit.ts",

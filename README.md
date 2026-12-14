@@ -61,7 +61,7 @@ WORKER_CONCURRENCY=5
 
 # App
 NODE_ENV=development
-ADMIN_PASSWORD=your_secure_password_here
+ADMIN_PASSWORD=
 
 # Infrastructure (Optional)
 CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token

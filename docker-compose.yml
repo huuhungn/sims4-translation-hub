@@ -52,6 +52,10 @@ services:
         condition: service_healthy
 
   web:
+    # web builds the shared image too: init-db is behind a profile, so `up --build` would otherwise build nothing.
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: sims4-translation-hub:local
     pull_policy: never
     container_name: sims4-web

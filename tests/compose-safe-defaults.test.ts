@@ -3,12 +3,12 @@
 // the copy lives in a temp folder with its own project name and env file, so the repo `.env` is never loaded.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-type Service = { ports?: { host_ip?: string }[]; depends_on?: Record<string, unknown> };
+type Service = { ports?: { host_ip?: string }[]; depends_on?: Record<string, unknown>; build?: unknown; image?: string };
 
 const hasCompose = spawnSync('docker', ['compose', 'version'], { encoding: 'utf8' }).status === 0;
 
@@ -38,6 +38,12 @@ test('compose refuses to resolve without ADMIN_PASSWORD (no default admin passwo
   assert.ok(run.stderr.includes('ADMIN_PASSWORD'), run.stderr);
 });
 
+test('an unedited copy of .env.example does not start web and worker (empty ADMIN_PASSWORD)', { skip }, () => {
+  const run = config(readFileSync('.env.example', 'utf8'));
+  assert.notEqual(run.status, 0);
+  assert.ok(run.stderr.includes('ADMIN_PASSWORD'), run.stderr);
+});
+
 test('default services publish on 127.0.0.1 only and never depend on init-db', { skip }, () => {
   const { status, stderr, services } = config('ADMIN_PASSWORD=compose-test\n');
   assert.equal(status, 0, stderr);
@@ -47,6 +53,8 @@ test('default services publish on 127.0.0.1 only and never depend on init-db', {
   for (const [name, service] of Object.entries(services!)) {
     assert.equal(Object.hasOwn(service.depends_on ?? {}, 'init-db'), false, `${name} depends on init-db`);
   }
+  // `up --build` and `build` still build the shared app image without the setup profile.
+  assert.equal(services!.web.build !== undefined && services!.web.image, 'sims4-translation-hub:local');
 });
 
 test('init-db and the tunnel start only with their profiles', { skip }, () => {

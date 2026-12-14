@@ -26,6 +26,10 @@ function countTextAsserts(text: string): number {
 // shortcut: string literals inside the call are joined as path segments (so `join(__dirname, '..', ...)` works); a
 // partial literal such as `join(dir, 'x.json')` is trusted, and `promisify(readFile)`-style indirection is not seen.
 const UNRESOLVED = '<unresolved>';
+// Unresolved reads checked by hand to target data only: file -> how many it may have.
+const DATA_READS: Record<string, number> = {
+  'tests/stbl-golden.test.ts': 1, // fixture(name) reads tests/fixtures/stbl/*
+};
 function productionReads(text: string): string[] {
   const reads: string[] = /\breadFile(Sync)?\s+as\b/.test(text) ? [UNRESOLVED] : [];
   for (const call of text.matchAll(/\breadFile(?:Sync)?\(/g)) {
@@ -75,7 +79,15 @@ test('no file has more text asserts than tests/text-assert-baseline.json allows'
 });
 
 test('tests/** and scripts/test-[a-l]*.ts read production source only through readModuleSource', () => {
-  const raw = SCOPE.flatMap((file) => productionReads(read(file)).map((p) => `${file}: ${p}`));
+  const raw = SCOPE.flatMap((file) => {
+    const reads = productionReads(read(file));
+    const unresolved = reads.filter((p) => p === UNRESOLVED).length;
+    const allowed = Object.hasOwn(DATA_READS, file) ? DATA_READS[file] : 0;
+    return [
+      ...reads.filter((p) => p !== UNRESOLVED),
+      ...(unresolved > allowed ? [`${UNRESOLVED} x${unresolved} (allowed ${allowed})`] : []),
+    ].map((p) => `${file}: ${p}`);
+  });
   assert.deepEqual(raw, []);
 });
 

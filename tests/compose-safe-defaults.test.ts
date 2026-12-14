@@ -43,14 +43,15 @@ function config(envFile: string, profiles: string[] = [], file = 'docker-compose
 // CI runners have Docker; a PC without it skips instead of failing.
 const skip = !hasCompose && !process.env.CI ? 'docker compose is not available' : false;
 
+// Each refusal test leaves exactly one required key empty: some compose versions report only the first missing key.
 test('compose refuses to resolve without ADMIN_PASSWORD (no default admin password)', { skip }, () => {
-  const run = config('NODE_ENV=production\n');
+  const run = config('NODE_ENV=production\nREDIS_PASSWORD=compose-test\n');
   assert.notEqual(run.status, 0);
   assert.ok(run.stderr.includes('ADMIN_PASSWORD'), run.stderr);
 });
 
 test('an unedited copy of .env.example does not start web and worker (empty ADMIN_PASSWORD)', { skip }, () => {
-  const run = config(readFileSync('.env.example', 'utf8'));
+  const run = config(readFileSync('.env.example', 'utf8').replace(/^REDIS_PASSWORD=.*$/m, 'REDIS_PASSWORD=compose-test'));
   assert.notEqual(run.status, 0);
   assert.ok(run.stderr.includes('ADMIN_PASSWORD'), run.stderr);
 });
@@ -75,10 +76,13 @@ test('init-db and the tunnel start only with their profiles', { skip }, () => {
 
 // W1-03: Redis runs with --requirepass in all three compose files, its healthcheck authenticates, and web and worker
 // connect with the same password.
-test('compose refuses to resolve without REDIS_PASSWORD', { skip }, () => {
-  const run = config('ADMIN_PASSWORD=compose-test\n');
-  assert.notEqual(run.status, 0);
-  assert.ok(run.stderr.includes('REDIS_PASSWORD'), run.stderr);
+test('compose refuses to resolve without REDIS_PASSWORD, also from an unedited .env.example', { skip }, () => {
+  const exampleWithAdmin = readFileSync('.env.example', 'utf8').replace(/^ADMIN_PASSWORD=.*$/m, 'ADMIN_PASSWORD=compose-test');
+  for (const envFile of ['ADMIN_PASSWORD=compose-test\n', exampleWithAdmin]) {
+    const run = config(envFile);
+    assert.notEqual(run.status, 0);
+    assert.ok(run.stderr.includes('REDIS_PASSWORD'), run.stderr);
+  }
 });
 
 test('redis requires a password in the tracked, SCRATCH and TEST compose files', { skip }, () => {

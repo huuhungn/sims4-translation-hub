@@ -271,3 +271,9 @@ assert.equal(fixFor('{0.String}—{1.String}', `{0.String}${EM}{1.String}`, 'typ
 assert.ok(!codes('Hi - there', 'Chào - bạn').includes('typographic_dash'));
 assert.ok(!codes(`Hi ${EM} there`, 'Chào - bạn').includes('number_mismatch'));
 assert.ok(!codes(`Born 1883${EN}1920`, 'Sinh 1883-1920').includes('number_mismatch'));
+assert.equal(normalizeTypographicDashes(`Giảm ${EN}20%`), 'Giảm -20%');
+assert.equal(normalizeTypographicDashes(`<b>${EM}Chào</b>`), '<b>- Chào</b>');
+assert.equal(normalizeTypographicDashes(`Chào${EM}</b>`), 'Chào -</b>');
+assert.equal(normalizeTypographicDashes(`nói${EM}"Chạy!"`), 'nói - "Chạy!"');
+assert.equal(normalizeTypographicDashes(`nói${EM}" rồi`), 'nói-" rồi');
+assert.equal(normalizeTypographicDashes(`{0.Number}${EN}{1.Number}`), '{0.Number}-{1.Number}');

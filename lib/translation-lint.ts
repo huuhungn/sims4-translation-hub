@@ -153,6 +153,9 @@ function canonicalNumbers(signedToken: string): string[] {
 // A line starts or ends at the text's edges and at real or literal (\\n, \\r) line breaks.
 const LINE_START = /(?:^|\n|\r|\\n|\\r)$/;
 const LINE_END = /^(?:$|\n|\r|\\n|\\r)/;
+const NUMBER_END = /(?:\d|\{\d+\.(?:Number|Money)\})$/;
+const NUMBER_START = /^(?:\d|\{\d+\.(?:Number|Money)\})/;
+const CUT_OFF_NEXT = /^(?:[.,!?;:)\]\u2019\u201d\u2026]|["'](?:$|[\s.,!?;:]))/u;
 
 /**
  * Replaces the long dashes AI output copies from English (em dash, en dash) with the keyboard "-": " - " between
@@ -162,13 +165,16 @@ const LINE_END = /^(?:$|\n|\r|\\n|\\r)/;
 export function normalizeTypographicDashes(text: string): string {
   return text.replace(/([ \t]*)([\u2013\u2014]+)([ \t]*)/g, (match, before: string, dashes: string, after: string, offset: number) => {
     if (dashes.length > 1) return before + '-'.repeat(dashes.length) + after;
-    const prev = text.slice(0, offset);
-    const next = text.slice(offset + match.length);
+    // Tags next to the dash do not count as text: "<b>\u2014Hi" starts a line.
+    const prev = text.slice(0, offset).replace(/(?:<[^<>]*>)+$/, '');
+    const next = text.slice(offset + match.length).replace(/^(?:<[^<>]*>)+/, '');
     const tight = !before && !after;
-    if (/\d$/.test(prev) && /^\d/.test(next)) return before + '-' + after;
+    if (NUMBER_END.test(prev) && NUMBER_START.test(next)) return before + '-' + after;
+    // A minus sign: "-20%" stays joined to its number.
+    if (!after && /^\d/.test(next) && (before || !/[\p{L}\p{N}]$/u.test(prev))) return before + '-';
     if (dashes === '\u2013' && tight && /\p{L}$/u.test(prev) && /^\p{L}/u.test(next)) return '-';
     // A word cut off before an ellipsis or closing mark ("devi-...") keeps the dash on the word.
-    if (!before && /\p{L}$/u.test(prev) && /^[.,!?;:)\]"'\u2019\u201d\u2026]/u.test(next)) return '-' + after;
+    if (!before && /\p{L}$/u.test(prev) && CUT_OFF_NEXT.test(next)) return '-' + after;
     if (LINE_START.test(prev)) return LINE_END.test(next) ? '-' : '- ';
     if (LINE_END.test(next)) return ' -';
     return ' - ';

@@ -3,7 +3,8 @@ name: CI
 # Private repo: Actions minutes are billed, so the work is tiered.
 # Tier 1 (every PR): a few-second job that looks at the changed paths.
 # Tier 2 (only when code or build config changed): typecheck, lint and the DB-free unit tests.
-# Heavy checks (test:rag-quality, live evaluation, anything that needs Postgres or Ollama) never run here;
+# Tier 2 also runs the `db` job: test:db against throwaway `_test` service containers.
+# Heavy checks (test:rag-quality, live evaluation, anything that needs live data or Ollama) never run here;
 # run them locally with the stack up. workflow_dispatch runs tier 2 on demand for any branch;
 # a push to main runs it unconditionally, so main is checked after every merge.
 on:
@@ -90,3 +91,42 @@ jobs:
       - name: MCP tools/list contract snapshot
         # Starts the MCP server over stdio with a dead hub URL; installed by the MCP typecheck step above.
         run: npm --prefix mcp/sims4-hub-mcp-server test
+
+  db:
+    # Fresh-DB job: the migration chain builds the live schema on an empty `_test` DB, then the DB tests run on it.
+    # Same DB name, ports and URLs as the local TEST stack (docker-compose.test.yml); nothing here reaches live.
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sims4_hub_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sims4_hub_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Start the TEST Redis
+        # A step, not a service container, so W1-03 can add `--requirepass s4hub-test` (services take no command).
+        run: docker run -d -p 127.0.0.1:56379:6379 redis:7-alpine
+      - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
+      - name: Migrate the empty DB with db/migrate.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55432/sims4_hub_test
+        run: npm run db:migrate
+      - name: Migration snapshots consistent (drizzle-kit check)
+        run: npx drizzle-kit check
+      - name: DB tests, fresh replay check included
+        # The runner rebuilds the schema from empty (tests/db/setup.ts) and uses the TEST URLs by default.
+        run: npm run test:db

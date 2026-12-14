@@ -7,7 +7,8 @@
 Dòng hai"/>
     <TextStringDefinition InstanceID="0x0000A004" TextString="Bản cũ (bị ghi đè)"/>
     <TextStringDefinition InstanceID="0x0000A005" TextString="[A005] Gói thử nghiệm: Ở đây có ổ bánh mì."/>
-    <TextStringDefinition InstanceID="0x0000A006" TextString="&lt;b&gt;Đậm&lt;/b&gt; &amp; &quot;trích dẫn&quot;, dấu phẩy"/>
+    <TextStringDefinition InstanceID="0x0000A006" TextString="&lt;b&gt;Đậm&lt;/b&gt; &amp; &quot;trích dẫn&quot;,
+dấu phẩy"/>
     <TextStringDefinition InstanceID="0x0000A007" TextString="Đã chuẩn hóa\nsẵn"/>
     <TextStringDefinition InstanceID="0x0000A004" TextString="Bản mới (thắng)"/>
     <TextStringDefinition InstanceID="0x0000007B" TextString="Khóa chỉ có chữ số"/>

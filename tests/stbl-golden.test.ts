@@ -101,7 +101,8 @@ test('buildModOverride output equals golden-mod-override.package and reads back'
     new Map([
       [0xa001, hub.get(0xa001)],
       [0xa002, hub.get(0xa002)],
-      [0xb001, 'Mod-only key, kept byte for byte\\n'],
+      // Raw CR/LF in the mod's own text: the override must not run normalizeStblText on it.
+      [0xb001, 'Mod-only key, kept byte for byte\\n\r\nline two\r'],
     ])
   );
 });
@@ -124,8 +125,10 @@ test('converter xml-to-excel returns the golden rows', async () => {
   workbook.worksheets[0].eachRow((row) => rows.push([String(row.getCell(1).value), String(row.getCell(2).value)]));
   // The converter reads a digit-only key as decimal ("123" -> 0x7B), unlike the binary writer.
   const toXmlKey = (key: string) => (key === '123' ? '0x0000007B' : key);
+  // golden.xml holds LF where the CSV had CRLF (A006): the excel-to-xml direction drops the CR.
+  const toXmlText = (text: string) => text.replace(/\r\n/g, '\n');
   assert.deepEqual(rows, [
     ['Key', 'Translated Text'],
-    ...golden.entries.map((entry) => [toXmlKey(entry.instance_id), entry.text]),
+    ...golden.entries.map((entry) => [toXmlKey(entry.instance_id), toXmlText(entry.text)]),
   ]);
 });

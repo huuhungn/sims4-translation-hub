@@ -31,6 +31,8 @@ export const VISIBILITY_FIXTURES: VisibilityFixture[] = [
   { name: 'no game data', scope: 'SP12', text: 'Hello', uses: null, score: 30 },
   // key known but unused: 15 + 15 + 5 (47 characters)
   { name: 'empty game data', scope: 'GP02', text: 'Hello there friend, how are you doing today ok', uses: [], score: 35 },
+  // a mod whose key starts like a pack gets no pack weight: 0 + 15 + 10
+  { name: 'mod named like a pack', scope: 'EPIC_Mod', text: 'Some Text', uses: null, score: 25 },
   // a mod: 0 + 15 + 10
   { name: 'mod string', scope: 'sims4communitylib', text: 'Some Text', uses: null, score: 25 },
   // 31 code points (not UTF-16 units) is over the 30 limit: 40 + 40 + 1 + 5

@@ -10,6 +10,7 @@ import {
   auditLog,
   gameStringContexts,
 } from '@/db/schema';
+import type { PgSelect } from 'drizzle-orm/pg-core';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
@@ -39,7 +40,7 @@ import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
-import { buildVisibilityScoreSql, type WorkspaceSort } from '@/services/workspace-visibility';
+import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } from '@/services/workspace-visibility';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
@@ -1461,7 +1462,10 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
   const page = getPage(options.page);
   const pageSize = getPageSize(options.limit ?? options.pageSize);
   const visibilitySort = options.sort === 'visibility';
-  const offset = visibilitySort && /^\d+$/.test(options.cursor ?? '') ? Number(options.cursor) : (page - 1) * pageSize;
+  const offset = (visibilitySort ? parseVisibilityOffset(options.cursor) : null) ?? (page - 1) * pageSize;
+  // Joined only for the visibility sort, so the default query stays as it was.
+  const withVisibilityJoin = <T extends PgSelect>(query: T, key: SQLWrapper): T =>
+    (visibilitySort ? query.leftJoin(gameStringContexts, eq(gameStringContexts.stringKey, key)) : query) as T;
   const visibilityOrder = (scope: SQLWrapper, text: SQLWrapper) =>
     visibilitySort ? [desc(buildVisibilityScoreSql({ scope, text, contexts: gameStringContexts.contexts }))] : [];
 
@@ -1508,7 +1512,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         }
 
         const approvedWhere = and(...whereClauses);
-        const rowsQuery = db
+        const rowsBase = db
           .select({
             id: translations.id,
             sourceId: translations.sourceId,
@@ -1550,7 +1554,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           .from(translations)
           .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
           .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
-          .leftJoin(gameStringContexts, eq(gameStringContexts.stringKey, translations.instanceId))
+          .$dynamic();
+        const rowsQuery = withVisibilityJoin(rowsBase, translations.instanceId)
           .where(approvedWhere)
           .orderBy(
             ...visibilityOrder(translations.sourceScopeKey, translations.englishText),
@@ -1618,6 +1623,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       // per-row subqueries are joined for one page instead of every string in the packs.
       const sourceOnlyFilters =
         !options.status && !options.sourceState && !options.aiScore && !options.content && !options.search?.trim();
+      // Known cost: the visibility sort scores every row of the scope (about 1.2 s a page on 167k rows), so it cannot
+      // pick the page's source ids first; a stored score would fix that.
       const pageSourceIds = sourceOnlyFilters && !visibilitySort
         ? (
             await db
@@ -1631,7 +1638,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           ).map((row) => row.id)
         : null;
 
-      const rowsQuery = db
+      const rowsBase = db
         .select({
           id: translations.id,
           sourceId: translations.sourceId,
@@ -1673,7 +1680,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         .from(lot51StringSources)
         .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
         .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
-        .leftJoin(gameStringContexts, eq(gameStringContexts.stringKey, lot51StringSources.instanceId))
+        .$dynamic();
+      const rowsQuery = withVisibilityJoin(rowsBase, lot51StringSources.instanceId)
         .where(pageSourceIds ? inArray(lot51StringSources.id, pageSourceIds) : visibleWithCursor)
         .orderBy(
           ...visibilityOrder(lot51StringSources.pack, lot51StringSources.value),
@@ -1763,7 +1771,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     const legacyOffset = legacyCursor && Number.isFinite(legacyCursor) ? Math.max(0, legacyCursor) : offset;
 
     const deferCounts = options.deferCounts === true;
-    const rowsQuery = db
+    const rowsBase = db
       .select({
         id: translations.id,
         sourceId: translations.sourceId,
@@ -1811,7 +1819,8 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         )
       )
       .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
-      .leftJoin(gameStringContexts, eq(gameStringContexts.stringKey, translations.instanceId))
+      .$dynamic();
+    const rowsQuery = withVisibilityJoin(rowsBase, translations.instanceId)
       .where(visibleWhere)
       .orderBy(
         ...visibilityOrder(translations.sourceScopeKey, translations.englishText),

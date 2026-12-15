@@ -14,12 +14,15 @@ export type WorkspaceSort = (typeof WORKSPACE_SORTS)[number];
 
 /** The one place to tune the ranking. Each part is added to the score. */
 export const VISIBILITY_WEIGHTS = {
-  /** First prefix of the pack key that matches wins; any other pack (a mod) adds nothing. Base game is seen by everyone. */
-  packPrefixes: [
-    { prefix: 'BASE_GAME', weight: 40 },
-    { prefix: 'EP', weight: 25 },
-    { prefix: 'GP', weight: 15 },
-    { prefix: 'SP', weight: 5 },
+  /**
+   * First regex the pack key matches wins; any other key (a mod, even one named like EPIC_Mod) adds nothing. Official
+   * pack keys are exactly the DLC tags: BASE_GAME and EP/GP/SP plus a number. Base game is seen by everyone.
+   */
+  packs: [
+    { pattern: '^BASE_GAME$', weight: 40 },
+    { pattern: '^EP[0-9]+$', weight: 25 },
+    { pattern: '^GP[0-9]+$', weight: 15 },
+    { pattern: '^SP[0-9]+$', weight: 5 },
   ],
   /**
    * What the game does with the string. One tier per string: the first whose test any game use passes. `field` is the
@@ -47,6 +50,14 @@ export const VISIBILITY_WEIGHTS = {
 
 const INTERNAL_NAME = /^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/;
 
+/**
+ * The visibility sort pages by row offset, and its cursor is that offset as digits. Anything else, or a number too big
+ * for a page of a real list (1e20 overflows Postgres OFFSET), is ignored and the page number decides the offset.
+ */
+export function parseVisibilityOffset(cursor: string | undefined): number | null {
+  return cursor !== undefined && /^[0-9]{1,8}$/.test(cursor) ? Number(cursor) : null;
+}
+
 export interface VisibilityInput {
   /** Pack key such as BASE_GAME, EP03, GP05, SP12. */
   scope: string;
@@ -57,7 +68,7 @@ export interface VisibilityInput {
 
 export function scoreStringVisibility({ scope, text, uses }: VisibilityInput): number {
   const w = VISIBILITY_WEIGHTS;
-  let score = w.packPrefixes.find((pack) => scope.startsWith(pack.prefix))?.weight ?? 0;
+  let score = w.packs.find((pack) => new RegExp(pack.pattern).test(scope))?.weight ?? 0;
   if (!uses || uses.length === 0) {
     score += w.noGameUse;
   } else {
@@ -88,7 +99,7 @@ function jsonPathForTier(tier: { field?: string; not?: string }): string {
 export function buildVisibilityScoreSql({ scope, text, contexts }: { scope: SQLWrapper; text: SQLWrapper; contexts: SQLWrapper }): SQL {
   const w = VISIBILITY_WEIGHTS;
   const packs = sql.join(
-    w.packPrefixes.map((pack) => sql`when starts_with(${scope}, ${pack.prefix}) then ${num(pack.weight)}`),
+    w.packs.map((pack) => sql`when ${scope} ~ ${pack.pattern} then ${num(pack.weight)}`),
     sql` `
   );
   // The last tier takes any use, so it is the else branch.

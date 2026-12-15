@@ -346,11 +346,13 @@ export function useWorkspaceList(input: {
   const hasMountedRefreshRef = useRef(false);
   const lastRefreshScopeKeyRef = useRef<string | null>(null);
   const lastLoadedBaseScopeKeyRef = useRef<string | null>(null);
-  const baseScopeKey =
+  // The totals do not depend on the sort, so the count key leaves it out and a sort change does not refetch them.
+  const countBaseKey =
     input.projectId && input.fileId
-      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${sortKey}:${searchKey}`
+      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${searchKey}`
       : null;
-  const countScopeKey = baseScopeKey ? `${baseScopeKey}:size=${pageSize}` : null;
+  const baseScopeKey = countBaseKey ? `${countBaseKey}:sort=${sortKey}` : null;
+  const countScopeKey = countBaseKey ? `${countBaseKey}:size=${pageSize}` : null;
   const scopeKey = baseScopeKey ? `${baseScopeKey}:${listModeKey}:page=${page}:size=${pageSize}` : null;
 
   useEffect(() => {
@@ -533,6 +535,7 @@ export function useWorkspaceList(input: {
           const countParams = new URLSearchParams(params);
           countParams.delete('page');
           countParams.delete('cursor');
+          countParams.delete('sort');
           countParams.delete('deferCounts');
           countParams.set('countsOnly', '1');
           const countUrl = `/api/workspace/strings?${countParams.toString()}`;

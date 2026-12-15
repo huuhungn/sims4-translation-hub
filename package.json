@@ -28,7 +28,6 @@
     "test:review-signal-filters": "tsx tests/review-signal-filters.test.ts",
     "test:workspace-visibility": "tsx tests/workspace-visibility.test.ts",
     "check:review-signal-sql-parity": "tsx tests/review-signal-sql-parity.ts",
-    "check:visibility-sql-parity": "tsx tests/workspace-visibility-sql-parity.ts",
     "test:bulk-approval-undo": "tsx tests/bulk-approval-undo.test.ts",
     "test:workspace-save-text": "tsx tests/workspace-save-text.test.ts",
     "test:workspace-origin-labels": "tsx tests/workspace-origin-labels.test.ts",

@@ -91,6 +91,46 @@ function main() {
   assert.ok(edgeTerms.includes('Zephyr'));
   assert.ok(!edgeTerms.includes('The Zephyr'));
 
+  // A phrase glued to a sentence-initial word ("Your Sim", "Visit Willow Creek Park") is not a term, and it must not
+  // hide the real phrase inside it.
+  assert.ok(!mineGlossaryCandidates(sugar, options).some((candidate) => candidate.term === 'Your Sim'));
+  const park = [
+    ...rows(6, (i) => ({ english: `Visit Willow Creek Park on day ${i}.`, vietnamese: `Ghé Công Viên Willow Creek vào ngày ${i}.` })),
+    ...rows(6, (i) => ({ english: `We walked to Willow Creek Park again on day ${i}.`, vietnamese: `Chúng tôi lại đi Công Viên Willow Creek vào ngày ${i}.` })),
+  ];
+  const parkTerms = mineGlossaryCandidates(park, options).map((candidate) => candidate.term);
+  assert.ok(parkTerms.includes('Willow Creek Park'));
+  assert.ok(!parkTerms.some((term) => term.startsWith('Visit')));
+
+  // A sentence-initial mention adds to a phrase that also occurs mid-sentence.
+  const mixed = [
+    ...rows(3, (i) => ({ english: `Moonwood Collective members meet on day ${i}.`, vietnamese: `Thành viên Moonwood Collective họp vào ngày ${i}.` })),
+    ...rows(3, (i) => ({ english: `We joined the Moonwood Collective on day ${i}.`, vietnamese: `Chúng tôi gia nhập Moonwood Collective vào ngày ${i}.` })),
+  ];
+  const mixedFound = find(mineGlossaryCandidates(mixed, { ...options, minRows: 6, minOccurrences: 6 }), 'Moonwood Collective');
+  assert.ok(mixedFound);
+  assert.equal(mixedFound.rows, 6);
+
+  // "and" never joins two terms.
+  const joined = rows(6, (i) => ({ english: `We sell Plasma Fruit and Plasma Fruit juice on day ${i}.`, vietnamese: `Chúng tôi bán Trái Plasma vào ngày ${i}.` }));
+  const joinedTerms = mineGlossaryCandidates(joined, options).map((candidate) => candidate.term);
+  assert.ok(joinedTerms.includes('Plasma Fruit'));
+  assert.ok(!joinedTerms.some((term) => /\band\b/.test(term)));
+
+  // "of" joining two terms that are each frequent on their own is not one name; the parts stay.
+  const bridge = [
+    ...rows(5, (i) => ({ english: `Trade Gold Coin of Silver Coin today ${i}.`, vietnamese: `Đổi Xu Vàng lấy Xu Bạc hôm nay ${i}.` })),
+    ...rows(15, (i) => ({ english: `Pay a Gold Coin for item ${i}.`, vietnamese: `Trả một Xu Vàng cho món ${i}.` })),
+    ...rows(15, (i) => ({ english: `Pay a Silver Coin for item ${i}.`, vietnamese: `Trả một Xu Bạc cho món ${i}.` })),
+  ];
+  const bridgeTerms = mineGlossaryCandidates(bridge, options).map((candidate) => candidate.term);
+  assert.ok(bridgeTerms.includes('Gold Coin') && bridgeTerms.includes('Silver Coin'));
+  assert.ok(!bridgeTerms.includes('Gold Coin of Silver Coin'));
+
+  // ...while a name with an inner "of" that does not split into frequent parts is kept.
+  const order = rows(6, (i) => ({ english: `She joined the Order of Enchantment on day ${i}.`, vietnamese: `Cô ấy gia nhập Order of Enchantment vào ngày ${i}.` }));
+  assert.ok(find(mineGlossaryCandidates(order, options), 'Order of Enchantment'));
+
   console.log('glossary term miner tests passed');
 }
 

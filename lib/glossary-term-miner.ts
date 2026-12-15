@@ -4,8 +4,10 @@ import { stripProtectedSyntax } from './protected-syntax';
  * Mines glossary term candidates from approved English/Vietnamese string pairs.
  * A candidate is a capitalized English word or Title Case phrase that recurs across many strings, is (almost) always
  * written capitalized in running text, and is not a glossary term yet. Mentions inside all-Title labels (menu and
- * interaction names) are ignored: capitals there say nothing, so a term that only ever appears in labels is not found. The Vietnamese side is the Title Case phrase that co-occurs
- * with the term most specifically (Dice score), kept only when it is the majority rendering.
+ * interaction names) are ignored: capitals there say nothing, so a term that only ever appears in labels is not found.
+ * Text inside gender branches such as {M0.x}{F0.y} is protected syntax and is not mined.
+ * The Vietnamese side is the Title Case phrase that co-occurs with the term most specifically (Dice score), kept only
+ * when it is the majority rendering; a Vietnamese rendering written in lowercase is never proposed.
  * Pure: no database, no I/O.
  */
 export interface MineRow {
@@ -50,7 +52,8 @@ interface Word {
   prose: boolean;
 }
 
-const EN_CONNECTORS = new Set(['of', 'the', 'and', 'for', 'de']);
+// Only connectors that sit inside one name; "and"/"for" would glue two separate terms together ("Plasma Fruit and Plasma Fruit").
+const EN_CONNECTORS = new Set(['of', 'the', 'de']);
 /** Lowercase words that Title Case headings keep lowercase; they do not make a sentence prose. */
 const HEADING_LOWERCASE = new Set([
   'a', 'an', 'the', 'of', 'and', 'or', 'for', 'to', 'in', 'on', 'at', 'by', 'with', 'from', 'as', 'but', 'vs', 'de',
@@ -110,6 +113,8 @@ interface Gram {
   /** True when every non-connector word is capitalized. */
   title: boolean;
   prose: boolean;
+  /** Starts at the first word of a sentence and has more than one word: capitalized for grammar as much as for being a term. */
+  initial: boolean;
 }
 
 /** Title Case n-grams (1..maxWords capitalized words) of one segment. Connectors only sit between capitalized words. */
@@ -137,7 +142,7 @@ function* titleGrams(segment: Word[], maxWords: number): Generator<Gram> {
           else continue;
           // a single word at the start of a sentence is capitalized for grammar, not because it is a term
           if (capWords === 1 && run[start].sentStart) continue;
-          yield { words: run.slice(start, stop + 1).map((word) => word.text), title: true, prose: run[start].prose };
+          yield { words: run.slice(start, stop + 1).map((word) => word.text), title: true, prose: run[start].prose, initial: run[start].sentStart };
         }
       }
     }
@@ -159,7 +164,7 @@ function* allGrams(segment: Word[], maxWords: number): Generator<Gram> {
       if (segment[stop].connector) continue;
       // same rule as above: a lone capitalized word at sentence start tells nothing
       if (nonConnectors === 1 && segment[start].sentStart && segment[start].cap) continue;
-      yield { words: segment.slice(start, stop + 1).map((word) => word.text), title, prose: segment[start].prose };
+      yield { words: segment.slice(start, stop + 1).map((word) => word.text), title, prose: segment[start].prose, initial: false };
     }
   }
 }
@@ -176,18 +181,16 @@ interface Entry {
   /** Mentions inside prose sentences; mentions in all-Title labels say nothing about whether a phrase is a term. */
   occurrences: number;
   rows: number[];
+  /** Mentions at the start of a sentence; they only count when the phrase also occurs mid-sentence. */
+  initialOccurrences: number;
+  initialRows: number[];
   forms: Map<string, number>;
   lowerOccurrences: number;
 }
 
-interface PairRow {
-  english: string;
-  vietnamese: string;
-}
-
-function dedupe(rows: readonly MineRow[]): PairRow[] {
+function dedupe(rows: readonly MineRow[]): MineRow[] {
   const seen = new Set<string>();
-  const result: PairRow[] = [];
+  const result: MineRow[] = [];
   for (const row of rows) {
     const key = `${row.english}\u0000${row.vietnamese}`;
     if (seen.has(key)) continue;
@@ -199,12 +202,12 @@ function dedupe(rows: readonly MineRow[]): PairRow[] {
 
 const NO_CONNECTORS: ReadonlySet<string> = new Set();
 
-function viGramSet(text: string, maxWords: number): Set<string> {
+function viGramList(text: string, maxWords: number): string[] {
   const grams = new Set<string>();
   for (const segment of segments(text, NO_CONNECTORS)) {
     for (const gram of titleGrams(segment, maxWords)) grams.add(gram.words.join(' '));
   }
-  return grams;
+  return [...grams];
 }
 
 export function mineGlossaryCandidates(rows: readonly MineRow[], options: MineOptions = {}): TermCandidate[] {
@@ -230,6 +233,7 @@ export function mineGlossaryCandidates(rows: readonly MineRow[], options: MineOp
   // Pass 1: capitalized English phrases and Vietnamese phrase document frequencies.
   const entries = new Map<string, Entry>();
   const viDf = new Map<string, number>();
+  const viGrams: string[][] = [];
   pairs.forEach((pair, rowIndex) => {
     for (const segment of segments(pair.english, EN_CONNECTORS)) {
       for (const gram of titleGrams(segment, maxWords)) {
@@ -238,18 +242,32 @@ export function mineGlossaryCandidates(rows: readonly MineRow[], options: MineOp
         const key = termKey(form);
         let entry = entries.get(key);
         if (!entry) {
-          entry = { occurrences: 0, rows: [], forms: new Map(), lowerOccurrences: 0 };
+          entry = { occurrences: 0, rows: [], initialOccurrences: 0, initialRows: [], forms: new Map(), lowerOccurrences: 0 };
           entries.set(key, entry);
         }
-        entry.occurrences += 1;
-        if (entry.rows[entry.rows.length - 1] !== rowIndex) entry.rows.push(rowIndex);
+        if (gram.initial) {
+          entry.initialOccurrences += 1;
+          if (entry.initialRows[entry.initialRows.length - 1] !== rowIndex) entry.initialRows.push(rowIndex);
+        } else {
+          entry.occurrences += 1;
+          if (entry.rows[entry.rows.length - 1] !== rowIndex) entry.rows.push(rowIndex);
+        }
         entry.forms.set(form, (entry.forms.get(form) ?? 0) + 1);
       }
     }
-    for (const gram of viGramSet(pair.vietnamese, maxWords + VI_MAX_WORDS_OFFSET)) viDf.set(gram, (viDf.get(gram) ?? 0) + 1);
+    const grams = viGramList(pair.vietnamese, maxWords + VI_MAX_WORDS_OFFSET);
+    viGrams.push(grams);
+    for (const gram of grams) viDf.set(gram, (viDf.get(gram) ?? 0) + 1);
   });
 
   for (const [key, entry] of entries) {
+    // "Your Sim", "Visit Willow Creek Park": a sentence-initial phrase counts only if it also shows up mid-sentence
+    if (entry.occurrences === 0) {
+      entries.delete(key);
+      continue;
+    }
+    entry.occurrences += entry.initialOccurrences;
+    entry.rows = [...new Set([...entry.rows, ...entry.initialRows])].sort((a, b) => a - b);
     if (entry.occurrences < minOccurrences || entry.rows.length < minRows || known.has(key) || fragments.has(key)) entries.delete(key);
   }
 
@@ -285,7 +303,7 @@ export function mineGlossaryCandidates(rows: readonly MineRow[], options: MineOp
     // Vietnamese rendering: the phrase with the best Dice score against the term's rows.
     const co = new Map<string, number>();
     for (const rowIndex of entry.rows) {
-      for (const gram of viGramSet(pairs[rowIndex].vietnamese, maxWords + VI_MAX_WORDS_OFFSET)) co.set(gram, (co.get(gram) ?? 0) + 1);
+      for (const gram of viGrams[rowIndex]) co.set(gram, (co.get(gram) ?? 0) + 1);
     }
     let best = '';
     let bestDice = 0;
@@ -304,10 +322,26 @@ export function mineGlossaryCandidates(rows: readonly MineRow[], options: MineOp
     }
   }
 
+  // "Gold Coin of Silver Coin": a connector that joins two terms which are each frequent on their own is not one name.
+  const byKeyAll = new Map(candidates.map((candidate) => [termKey(candidate.term), candidate]));
+  const standalone = (words: string[], rows: number) => {
+    const part = byKeyAll.get(termKey(words.join(' ')));
+    return part !== undefined && part.rows > rows / 0.8;
+  };
+  const bridges = new Set(
+    candidates
+      .filter((candidate) => {
+        const words = candidate.term.split(' ');
+        const at = words.findIndex((word) => EN_CONNECTORS.has(word.toLowerCase()));
+        return at > 0 && standalone(words.slice(0, at), candidate.rows) && standalone(words.slice(at + 1), candidate.rows);
+      })
+      .map((candidate) => termKey(candidate.term))
+  );
+
   // Drop a phrase when a longer candidate contains it and is nearly as frequent: the longer one is the real term.
-  const byKey = new Map(candidates.map((candidate) => [termKey(candidate.term), candidate]));
-  const covered = new Set<string>();
-  for (const longer of candidates) {
+  const byKey = new Map(candidates.filter((candidate) => !bridges.has(termKey(candidate.term))).map((candidate) => [termKey(candidate.term), candidate]));
+  const covered = new Set<string>(bridges);
+  for (const longer of byKey.values()) {
     const words = longer.term.split(' ');
     for (let start = 0; start < words.length; start += 1) {
       for (let stop = start + 1; stop <= words.length; stop += 1) {

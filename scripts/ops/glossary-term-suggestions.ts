@@ -20,27 +20,43 @@ function csvCell(value: string | number | null): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
 
+const FLAGS = ['--project', '--limit', '--output', '--min-occurrences', '--min-rows', '--min-case-ratio', '--min-share'];
+
 async function main() {
   const args = process.argv.slice(2);
+  // every flag takes a value
+  for (let index = 0; index < args.length; index += 2) {
+    if (!FLAGS.includes(args[index])) throw new Error(`Unknown argument "${args[index]}". Flags: ${FLAGS.join(', ')}`);
+    if (args[index + 1] === undefined || FLAGS.includes(args[index + 1])) throw new Error(`${args[index]} needs a value`);
+  }
   const getValue = (name: string): string | undefined => {
     const index = args.indexOf(name);
     return index === -1 ? undefined : args[index + 1];
   };
-  const getNumber = (name: string): number | undefined => {
+  const getNumber = (name: string, max = Infinity): number | undefined => {
     const value = getValue(name);
     if (value === undefined) return undefined;
     const parsed = Number(value);
-    if (!Number.isFinite(parsed) || parsed < 0) throw new Error(`${name} needs a non-negative number`);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > max) throw new Error(`${name} needs a number between 0 and ${max}`);
     return parsed;
   };
 
   const { db } = await import('../../db');
   const { glossary, translations } = await import('../../db/schema');
+  const { projects } = await import('../../db/schema');
   const { and, eq } = await import('drizzle-orm');
-  const { resolveProjectId } = await import('../../services/glossary.service');
+  const { DEFAULT_PROJECT_KEY } = await import('../../services/project.service');
   const { mineGlossaryCandidates } = await import('../../lib/glossary-term-miner');
 
-  const projectId = await resolveProjectId(getValue('--project'));
+  // SELECT only: glossary.service resolveProjectId would create the default project when it is missing
+  const requestedProject = getValue('--project');
+  const [project] = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(requestedProject ? eq(projects.id, requestedProject) : eq(projects.key, DEFAULT_PROJECT_KEY))
+    .limit(1);
+  if (!project) throw new Error(`Project ${requestedProject ?? DEFAULT_PROJECT_KEY} not found; nothing was created.`);
+  const projectId = project.id;
   const existing = await db
     .select({ englishTerm: glossary.englishTerm, sourceVariants: glossary.sourceVariants })
     .from(glossary)
@@ -54,8 +70,8 @@ async function main() {
     existingTerms: existing.flatMap((row) => [row.englishTerm, ...row.sourceVariants]),
     minOccurrences: getNumber('--min-occurrences'),
     minRows: getNumber('--min-rows'),
-    minCaseRatio: getNumber('--min-case-ratio'),
-    minShare: getNumber('--min-share'),
+    minCaseRatio: getNumber('--min-case-ratio', 1),
+    minShare: getNumber('--min-share', 1),
   });
 
   console.log(`Project ${projectId}: ${rows.length} approved rows, ${existing.length} glossary rows.`);

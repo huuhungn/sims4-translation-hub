@@ -260,6 +260,13 @@
       "when": 1779458400000,
       "tag": "0036_game_string_contexts",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1779544800000,
+      "tag": "0037_translation_lint_dismissals",
+      "breakpoints": true
     }
   ]
 }

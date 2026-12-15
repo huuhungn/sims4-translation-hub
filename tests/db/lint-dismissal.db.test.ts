@@ -1,0 +1,57 @@
+// Lint dismissals against the TEST database: the migration's table, the hash match, the upsert and the cascade.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { translationLintDismissals, translations } from '@/db/schema';
+import { ValidationError } from '@/lib/errors';
+import { dismissLint, listLintDismissals, restoreLint } from '@/services/lint-dismissal.service';
+import { registerTestDatabaseHooks } from './harness';
+import { seedProject, seedProjectFile, seedTranslations } from './seed';
+
+registerTestDatabaseHooks();
+
+const sourceText = 'The door is open.';
+const targetText = 'Cánh cửa  đang mở.';
+
+async function seedRow() {
+  const project = await seedProject();
+  const file = await seedProjectFile(project.id);
+  const [row] = await seedTranslations([{ projectId: project.id, fileId: file.id, status: 'approved', vietnameseText: targetText }]);
+  return { translationId: row.id, sourceText, targetText };
+}
+
+test('a dismissal holds for the same text, is revived by an edit to either side, and can be restored', async () => {
+  const row = await seedRow();
+  assert.deepEqual(await listLintDismissals(row), { forText: targetText, codes: [] });
+
+  assert.deepEqual(await dismissLint({ ...row, code: 'double_space', editorId: 'tester' }), {
+    forText: targetText,
+    codes: ['double_space'],
+  });
+  // Dismissing twice keeps one row.
+  await dismissLint({ ...row, code: 'double_space', editorId: 'tester-2' });
+  const stored = await db.select().from(translationLintDismissals);
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].dismissedBy, 'tester-2');
+
+  assert.deepEqual((await listLintDismissals({ ...row, targetText: 'Cánh cửa đang mở.' })).codes, []);
+  assert.deepEqual((await listLintDismissals({ ...row, sourceText: 'The door is shut.' })).codes, []);
+  assert.deepEqual((await listLintDismissals(row)).codes, ['double_space']);
+
+  assert.deepEqual((await restoreLint({ ...row, code: 'double_space' })).codes, []);
+  assert.equal((await db.select().from(translationLintDismissals)).length, 0);
+});
+
+test('only a warning the text really has can be dismissed', async () => {
+  const row = await seedRow();
+  await assert.rejects(dismissLint({ ...row, code: 'not_nfc', editorId: 'tester' }), ValidationError);
+  assert.equal((await db.select().from(translationLintDismissals)).length, 0);
+});
+
+test('deleting the translation deletes its dismissals', async () => {
+  const row = await seedRow();
+  await dismissLint({ ...row, code: 'double_space', editorId: 'tester' });
+  await db.delete(translations).where(eq(translations.id, row.translationId));
+  assert.equal((await db.select().from(translationLintDismissals)).length, 0);
+});

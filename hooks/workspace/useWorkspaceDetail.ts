@@ -6,6 +6,7 @@ import type {
   TranslationSuggestionStatus,
 } from '@/types';
 import type { GlossaryMatchRule } from '@/lib/glossary-matching';
+import type { LintDismissals } from '@/lib/lint-dismissal';
 import type { WorkspaceListItemHook } from './useWorkspaceList';
 
 export type WorkspaceDetailHook = WorkspaceListItemHook & {
@@ -58,6 +59,7 @@ export type WorkspaceDetailHook = WorkspaceListItemHook & {
     scoreRank?: number | null;
     isRecommended?: boolean;
   }>;
+  lintDismissals?: LintDismissals;
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;

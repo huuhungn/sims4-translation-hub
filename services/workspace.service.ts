@@ -41,6 +41,8 @@ import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
+import { listLintDismissals } from '@/services/lint-dismissal.service';
+import type { LintDismissals } from '@/lib/lint-dismissal';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
 export { WORKSPACE_CONTENT_FILTERS, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
@@ -185,6 +187,8 @@ export interface WorkspaceDetail extends WorkspaceListItem {
     createdAt: Date;
   }>;
   options: WorkspaceOptionDto[];
+  /** Lint warnings a reviewer dismissed that still hold for the saved text (see lib/lint-dismissal.ts). */
+  lintDismissals: LintDismissals;
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;
@@ -2249,6 +2253,7 @@ export async function getWorkspaceStringById(
         vectorContext: vectorContext ?? [],
         history: [],
         options: [],
+        lintDismissals: { forText: '', codes: [] },
         glossaryMatches,
         translationMemory:
           (translationMemory ?? []).map((match) => ({
@@ -2384,6 +2389,11 @@ export async function getWorkspaceStringById(
       vectorContext: vectorContext ?? [],
       history: history ?? [],
       options: workspaceOptions,
+      lintDismissals: await listLintDismissals({
+        translationId: rowId.id,
+        sourceText,
+        targetText: row.vietnameseText ?? '',
+      }),
       glossaryMatches: glossaryMatches ?? [],
       translationMemory:
         (translationMemory ?? []).map((match) => ({

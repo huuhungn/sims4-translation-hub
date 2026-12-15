@@ -98,7 +98,8 @@ import {
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
-import { applyTranslationLintFixes } from '@/lib/translation-lint';
+import { applyTranslationLintFixes, DISMISSABLE_LINT_CODES } from '@/lib/translation-lint';
+import type { LintDismissals } from '@/lib/lint-dismissal';
 
 
 
@@ -175,6 +176,7 @@ type WorkspaceDetail = WorkspaceListItem & {
     createdAt: string;
   }>;
   options: WorkspaceSuggestion[];
+  lintDismissals?: LintDismissals;
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;
@@ -940,10 +942,16 @@ function formatReviewAuditItem(value: string): string {
   return value.replace(/^(tag|placeholder|token|sims_literal):/, '');
 }
 
+// Lint codes the reviewer dismissed for exactly this text; a text that differs from the one they were saved for gets none.
+function dismissedLintCodesFor(detail: { lintDismissals?: LintDismissals } | null, targetText: string): string[] | undefined {
+  return detail?.lintDismissals?.forText === targetText ? detail.lintDismissals.codes : undefined;
+}
+
 function renderReviewAuditPanel(
   audit: TranslationReviewAudit | null,
   title: string,
-  lintFix?: { sourceText: string; targetText: string; apply: (text: string) => void; disabled?: boolean }
+  lintFix?: { sourceText: string; targetText: string; apply: (text: string) => void; disabled?: boolean },
+  lintDismiss?: { disabled?: boolean; dismiss: (code: string) => void; restore: (code: string) => void }
 ) {
   if (!audit) return null;
   const protectedIssueCount =
@@ -1019,7 +1027,13 @@ function renderReviewAuditPanel(
               <button
                 type="button"
                 disabled={lintFix.disabled}
-                onClick={() => lintFix.apply(applyTranslationLintFixes(lintFix.sourceText, lintFix.targetText))}
+                onClick={() => lintFix.apply(
+                    applyTranslationLintFixes(
+                      lintFix.sourceText,
+                      lintFix.targetText,
+                      audit.lintDismissed.map((issue) => issue.code)
+                    )
+                  )}
                 aria-label={`Sửa tất cả ${audit.lint.filter((issue) => issue.fixed !== undefined).length} lỗi văn phong`}
                 className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -1042,6 +1056,40 @@ function renderReviewAuditPanel(
                     Sửa
                   </button>
                 ) : null}
+                {lintDismiss && DISMISSABLE_LINT_CODES.has(issue.code) ? (
+                  <button
+                    type="button"
+                    disabled={lintDismiss.disabled}
+                    onClick={() => lintDismiss.dismiss(issue.code)}
+                    aria-label={`Bỏ qua cảnh báo: ${issue.message}`}
+                    title="Cảnh báo sẽ hiện lại nếu bản gốc hoặc bản dịch thay đổi"
+                    className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Bỏ qua
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {lintDismiss && audit.lintDismissed.length > 0 ? (
+        <div role="group" className="mt-2 border-t border-current/15 pt-2 text-current/75" aria-label="Cảnh báo văn phong đã bỏ qua">
+          <span className="font-bold">Đã bỏ qua ({audit.lintDismissed.length}):</span>
+          <ul className="mt-1 space-y-1">
+            {audit.lintDismissed.map((issue) => (
+              <li key={issue.code} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1">{issue.message}</span>
+                <button
+                  type="button"
+                  disabled={lintDismiss.disabled}
+                  onClick={() => lintDismiss.restore(issue.code)}
+                  aria-label={`Hiện lại cảnh báo: ${issue.message}`}
+                  className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Hiện lại
+                </button>
               </li>
             ))}
           </ul>
@@ -2274,6 +2322,7 @@ function WorkspacePageContent() {
             sourceText: detail.sourceText ?? detail.englishText ?? '',
             targetText: detail.vietnameseText ?? '',
             glossaryEntries: reviewGlossaryEntries,
+            dismissedLintCodes: dismissedLintCodesFor(detail, detail.vietnameseText ?? ''),
           })
         : null,
     [detail, reviewGlossaryEntries]
@@ -2285,6 +2334,7 @@ function WorkspacePageContent() {
             sourceText: detail.sourceText ?? detail.englishText ?? '',
             targetText: draftText,
             glossaryEntries: reviewGlossaryEntries,
+            dismissedLintCodes: dismissedLintCodesFor(detail, draftText),
           })
         : null,
     [detail, draftText, reviewGlossaryEntries]
@@ -2300,6 +2350,7 @@ function WorkspacePageContent() {
           sourceText,
           targetText: suggestion.suggestedText ?? '',
           glossaryEntries: reviewGlossaryEntries,
+          dismissedLintCodes: dismissedLintCodesFor(detail, suggestion.suggestedText ?? ''),
         })
       );
     }
@@ -2323,6 +2374,7 @@ function WorkspacePageContent() {
   const currentSourceText = detail?.sourceText ?? detail?.englishText ?? '';
   const [activeInsightTab, setActiveInsightTab] = useState<InsightTab>('glossary');
   const [unapproving, setUnapproving] = useState(false);
+  const [lintDismissing, setLintDismissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [singleEvaluating, setSingleEvaluating] = useState(false);
   const [bulkApproving, setBulkApproving] = useState(false);
@@ -4273,6 +4325,7 @@ function WorkspacePageContent() {
           sourceText: detail.sourceText ?? detail.englishText ?? '',
           targetText: requestedOption.suggestedText ?? '',
           glossaryEntries: reviewGlossaryEntries,
+          dismissedLintCodes: dismissedLintCodesFor(detail, requestedOption.suggestedText ?? ''),
         })
       );
       if (warnings.length > 0) {
@@ -4355,6 +4408,45 @@ function WorkspacePageContent() {
       tone: 'danger',
     });
   };
+
+  // The server dismisses on the row's saved text, so the controls show only for a text equal to it.
+  const handleLintDismissal = async (code: string, dismiss: boolean) => {
+    if (!detail?.translationId || lintDismissing) return;
+    const url = `/api/workspace/strings/${detail.translationId}/lint-dismissals`;
+    setLintDismissing(true);
+    setErrorMessage(null);
+    try {
+      const response = await fetch(url, {
+        method: dismiss ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'x-editor-id': EDITOR_ID },
+        // The text the reviewer saw: the server refuses a dismissal when the row has changed since.
+        body: JSON.stringify({ code, sourceText: detail.sourceText ?? detail.englishText ?? '', targetText: detail.vietnameseText ?? '' }),
+      });
+      const payload = await readJsonResponse<{
+        success: boolean;
+        data?: { lintDismissals: LintDismissals };
+        error?: { message?: string };
+      }>(response, url);
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessageFromPayload(payload, 'Không lưu được thao tác bỏ qua cảnh báo'));
+      }
+      const { lintDismissals } = payload.data;
+      setDetail((current) => (current && current.translationId === detail.translationId ? { ...current, lintDismissals } : current));
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Không lưu được thao tác bỏ qua cảnh báo');
+    } finally {
+      setLintDismissing(false);
+    }
+  };
+
+  const lintDismissFor = (targetText: string) =>
+    detail?.translationId && detail.lintDismissals && !detailMutationLocked && targetText === detail.vietnameseText
+      ? {
+          disabled: lintDismissing,
+          dismiss: (code: string) => void handleLintDismissal(code, true),
+          restore: (code: string) => void handleLintDismissal(code, false),
+        }
+      : undefined;
 
   const handleUnapprove = async () => {
     if (!detail || !selectedId || unapproving || detailMutationLocked || normalizeDisplayStatus(detail.displayStatus) !== 'approved') return;
@@ -7452,7 +7544,7 @@ function WorkspacePageContent() {
                         <div className="text-muted-foreground">Chưa có bản dịch đã duyệt.</div>
                       )}
                     </div>
-                    {renderReviewAuditPanel(approvedReviewAudit, 'Kiểm tra bản đã duyệt')}
+                    {renderReviewAuditPanel(approvedReviewAudit, 'Kiểm tra bản đã duyệt', undefined, lintDismissFor(detail.vietnameseText ?? ''))}
 
                     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                       <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5">
@@ -7565,7 +7657,7 @@ function WorkspacePageContent() {
                           disabled: savingSuggestion || detailMutationLocked,
                           apply: (text) => setDraftTextWithHistory(text, { start: text.length, end: text.length }, 'replace'),
                         }
-                      : undefined)}
+                      : undefined, lintDismissFor(draftText))}
                   </div>
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">

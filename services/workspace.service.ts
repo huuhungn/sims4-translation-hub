@@ -44,6 +44,8 @@ import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } fr
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
+import { listLintDismissals } from '@/services/lint-dismissal.service';
+import type { LintDismissals } from '@/lib/lint-dismissal';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
 export { WORKSPACE_CONTENT_FILTERS, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
@@ -191,6 +193,8 @@ export interface WorkspaceDetail extends WorkspaceListItem {
     createdAt: Date;
   }>;
   options: WorkspaceOptionDto[];
+  /** Lint warnings a reviewer dismissed that still hold for the saved text (see lib/lint-dismissal.ts). */
+  lintDismissals: LintDismissals;
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;
@@ -2286,6 +2290,7 @@ export async function getWorkspaceStringById(
         vectorContext: vectorContext ?? [],
         history: [],
         options: [],
+        lintDismissals: { forText: '', codes: [] },
         glossaryMatches,
         translationMemory:
           (translationMemory ?? []).map((match) => ({
@@ -2310,7 +2315,8 @@ export async function getWorkspaceStringById(
         instanceId: translations.instanceId,
         dlcTag: translations.dlcTag,
         stringKey: translations.stringKey,
-        sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+        // The current source (lot51, else the project's own source string, else the stored text): lint dismissals hash it.
+        sourceText: currentSourceTextAtReviewSql() as SQL<string>,
         sourceTextAtLastReview: translations.sourceTextAtLastReview,
         sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
         sourceImportState: sql<string | null>`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState})`,
@@ -2421,6 +2427,11 @@ export async function getWorkspaceStringById(
       vectorContext: vectorContext ?? [],
       history: history ?? [],
       options: workspaceOptions,
+      lintDismissals: await listLintDismissals({
+        translationId: rowId.id,
+        sourceText,
+        targetText: row.vietnameseText ?? '',
+      }),
       glossaryMatches: glossaryMatches ?? [],
       translationMemory:
         (translationMemory ?? []).map((match) => ({

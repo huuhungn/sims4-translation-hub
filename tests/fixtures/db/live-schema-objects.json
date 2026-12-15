@@ -2438,6 +2438,42 @@
       ]
     },
     {
+      "name": "translation_lint_dismissals",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "code",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "dismissed_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "dismissed_by",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "text_hash",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
       "name": "translation_memory",
       "schema": "public",
       "columns": [
@@ -3544,6 +3580,11 @@
       "definition": "CREATE UNIQUE INDEX translation_contexts_pkey ON public.translation_contexts USING btree (id)"
     },
     {
+      "name": "translation_lint_dismissals_translation_id_code_pk",
+      "table": "translation_lint_dismissals",
+      "definition": "CREATE UNIQUE INDEX translation_lint_dismissals_translation_id_code_pk ON public.translation_lint_dismissals USING btree (translation_id, code)"
+    },
+    {
       "name": "idx_memory_category",
       "table": "translation_memory",
       "definition": "CREATE INDEX idx_memory_category ON public.translation_memory USING btree (category)"
@@ -4026,6 +4067,18 @@
       "type": "p",
       "table": "translation_contexts",
       "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "translation_lint_dismissals_translation_id_code_pk",
+      "type": "p",
+      "table": "translation_lint_dismissals",
+      "definition": "PRIMARY KEY (translation_id, code)"
+    },
+    {
+      "name": "translation_lint_dismissals_translation_id_translations_id_fk",
+      "type": "f",
+      "table": "translation_lint_dismissals",
+      "definition": "FOREIGN KEY (translation_id) REFERENCES translations(id) ON DELETE CASCADE"
     },
     {
       "name": "translation_memory_pkey",

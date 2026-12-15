@@ -14,6 +14,12 @@ const bodySchema = z.object({
   code: z.string().min(1),
 });
 
+// Dismissing also carries the texts the reviewer was looking at.
+const dismissBodySchema = bodySchema.extend({
+  sourceText: z.string(),
+  targetText: z.string(),
+});
+
 function getEditorId(request: NextRequest): string {
   return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
 }
@@ -27,9 +33,10 @@ async function loadRowText(id: number, editorId: string) {
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
     const params = paramsSchema.parse(await context.params);
-    const body = await parseJson(request, bodySchema);
+    const body = await parseJson(request, dismissBodySchema);
     const editorId = getEditorId(request);
-    return ok({ lintDismissals: await dismissLint({ ...(await loadRowText(params.id, editorId)), code: body.code, editorId }) });
+    const seen = { sourceText: body.sourceText, targetText: body.targetText };
+    return ok({ lintDismissals: await dismissLint({ ...(await loadRowText(params.id, editorId)), code: body.code, editorId, seen }) });
   } catch (error) {
     return fail(error);
   }

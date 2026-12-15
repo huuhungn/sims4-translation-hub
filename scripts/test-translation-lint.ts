@@ -147,6 +147,8 @@ for (const word of ['Micrô', 'Nitơ', 'vectơ', 'Décor', 'mâché', 'Khônggg'
 const fixedAll = applyTranslationLintFixes('Done!', ` xong  ${ZERO_WIDTH}.`);
 assert.equal(fixedAll, 'Xong!');
 assert.equal(applyTranslationLintFixes('Done!', fixedAll), fixedAll);
+// Dismissed codes are left as they are while the other fixes still apply.
+assert.equal(applyTranslationLintFixes('Done.', ' Xong  rồi.', ['double_space']), 'Xong  rồi.');
 
 // Malformed Vietnamese syllables: warning only, one issue per call.
 const VALID_VIETNAMESE = [

@@ -1025,7 +1025,13 @@ function renderReviewAuditPanel(
               <button
                 type="button"
                 disabled={lintFix.disabled}
-                onClick={() => lintFix.apply(applyTranslationLintFixes(lintFix.sourceText, lintFix.targetText))}
+                onClick={() => lintFix.apply(
+                    applyTranslationLintFixes(
+                      lintFix.sourceText,
+                      lintFix.targetText,
+                      audit.lintDismissed.map((issue) => issue.code)
+                    )
+                  )}
                 aria-label={`Sửa tất cả ${audit.lint.filter((issue) => issue.fixed !== undefined).length} lỗi văn phong`}
                 className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
               >
@@ -4404,7 +4410,8 @@ function WorkspacePageContent() {
       const response = await fetch(url, {
         method: dismiss ? 'POST' : 'DELETE',
         headers: { 'Content-Type': 'application/json', 'x-editor-id': EDITOR_ID },
-        body: JSON.stringify({ code }),
+        // The text the reviewer saw: the server refuses a dismissal when the row has changed since.
+        body: JSON.stringify({ code, sourceText: detail.sourceText ?? detail.englishText ?? '', targetText: detail.vietnameseText ?? '' }),
       });
       const payload = await readJsonResponse<{
         success: boolean;

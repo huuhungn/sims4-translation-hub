@@ -16,7 +16,13 @@ export async function listLintDismissals({ translationId, sourceText, targetText
   return { forText: targetText, codes: activeLintDismissalCodes(rows, sourceText, targetText) };
 }
 
-export async function dismissLint(input: RowText & { code: string; editorId: string }): Promise<LintDismissals> {
+/** `seen` is the text the reviewer was looking at: a row changed since then (another editor, an import) is not dismissed unseen. */
+export async function dismissLint(
+  input: RowText & { code: string; editorId: string; seen: { sourceText: string; targetText: string } }
+): Promise<LintDismissals> {
+  if (input.seen.sourceText !== input.sourceText || input.seen.targetText !== input.targetText) {
+    throw new ValidationError('The string changed since it was loaded; reload it and dismiss the warning again.');
+  }
   if (!lintTranslation(input.sourceText, input.targetText).some((issue) => issue.code === input.code)) {
     throw new ValidationError(`Lint warning '${input.code}' is not reported for this text.`);
   }

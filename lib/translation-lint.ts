@@ -619,11 +619,13 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   return issues;
 }
 
-/** Applies every automatic fix, re-linting after each one so fixes never overwrite each other. */
-export function applyTranslationLintFixes(sourceText: string, targetText: string): string {
+/** Applies every automatic fix except those of `skipCodes` (dismissed warnings), re-linting after each one so fixes never overwrite each other. */
+export function applyTranslationLintFixes(sourceText: string, targetText: string, skipCodes: readonly string[] = []): string {
   let current = targetText;
   for (let pass = 0; pass < 12; pass += 1) {
-    const next = lintTranslation(sourceText, current).find((issue) => issue.fixed !== undefined && issue.fixed !== current);
+    const next = lintTranslation(sourceText, current).find(
+      (issue) => issue.fixed !== undefined && issue.fixed !== current && !skipCodes.includes(issue.code)
+    );
     if (next?.fixed === undefined) return current;
     current = next.fixed;
   }

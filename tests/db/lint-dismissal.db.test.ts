@@ -25,12 +25,12 @@ test('a dismissal holds for the same text, is revived by an edit to either side,
   const row = await seedRow();
   assert.deepEqual(await listLintDismissals(row), { forText: targetText, codes: [] });
 
-  assert.deepEqual(await dismissLint({ ...row, code: 'double_space', editorId: 'tester' }), {
+  assert.deepEqual(await dismissLint({ ...row, code: 'double_space', editorId: 'tester', seen: row }), {
     forText: targetText,
     codes: ['double_space'],
   });
   // Dismissing twice keeps one row.
-  await dismissLint({ ...row, code: 'double_space', editorId: 'tester-2' });
+  await dismissLint({ ...row, code: 'double_space', editorId: 'tester-2', seen: row });
   const stored = await db.select().from(translationLintDismissals);
   assert.equal(stored.length, 1);
   assert.equal(stored[0].dismissedBy, 'tester-2');
@@ -45,13 +45,21 @@ test('a dismissal holds for the same text, is revived by an edit to either side,
 
 test('only a warning the text really has can be dismissed', async () => {
   const row = await seedRow();
-  await assert.rejects(dismissLint({ ...row, code: 'not_nfc', editorId: 'tester' }), ValidationError);
+  await assert.rejects(dismissLint({ ...row, code: 'not_nfc', editorId: 'tester', seen: row }), ValidationError);
+  assert.equal((await db.select().from(translationLintDismissals)).length, 0);
+});
+
+test('a row that changed since the reviewer saw it is not dismissed', async () => {
+  const row = await seedRow();
+  for (const seen of [{ ...row, targetText: 'Cánh cửa đang mở.' }, { ...row, sourceText: 'The door is shut.' }]) {
+    await assert.rejects(dismissLint({ ...row, code: 'double_space', editorId: 'tester', seen }), ValidationError);
+  }
   assert.equal((await db.select().from(translationLintDismissals)).length, 0);
 });
 
 test('deleting the translation deletes its dismissals', async () => {
   const row = await seedRow();
-  await dismissLint({ ...row, code: 'double_space', editorId: 'tester' });
+  await dismissLint({ ...row, code: 'double_space', editorId: 'tester', seen: row });
   await db.delete(translations).where(eq(translations.id, row.translationId));
   assert.equal((await db.select().from(translationLintDismissals)).length, 0);
 });

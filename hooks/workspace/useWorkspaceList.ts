@@ -301,6 +301,7 @@ export function useWorkspaceList(input: {
     | 'target_unchanged';
   aiScore?: string;
   content?: string;
+  sort?: string;
   search?: string;
   refreshToken?: number;
   limit?: number;
@@ -317,6 +318,7 @@ export function useWorkspaceList(input: {
   const sourceStateKey = input.sourceState ?? 'all';
   const aiScoreKey = input.aiScore ?? 'all';
   const contentKey = input.content ?? 'all';
+  const sortKey = input.sort ?? 'default';
   const listModeKey = input.deferCounts ? 'deferred-counts' : 'counted';
   const [items, setItems] = useState<WorkspaceListItemHook[]>([]);
   const [totalItems, setTotalItems] = useState(0);
@@ -346,7 +348,7 @@ export function useWorkspaceList(input: {
   const lastLoadedBaseScopeKeyRef = useRef<string | null>(null);
   const baseScopeKey =
     input.projectId && input.fileId
-      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${searchKey}`
+      ? `${input.projectId}:${input.fileId}:${packsKey}:${statusKey}:${sourceStateKey}:${aiScoreKey}:${contentKey}:${sortKey}:${searchKey}`
       : null;
   const countScopeKey = baseScopeKey ? `${baseScopeKey}:size=${pageSize}` : null;
   const scopeKey = baseScopeKey ? `${baseScopeKey}:${listModeKey}:page=${page}:size=${pageSize}` : null;
@@ -452,6 +454,10 @@ export function useWorkspaceList(input: {
 
         if (contentKey !== 'all') {
           params.set('content', contentKey);
+        }
+
+        if (sortKey !== 'default') {
+          params.set('sort', sortKey);
         }
 
         if (searchKey) {
@@ -655,6 +661,7 @@ export function useWorkspaceList(input: {
       statusKey,
       aiScoreKey,
       contentKey,
+      sortKey,
     ]
   );
 

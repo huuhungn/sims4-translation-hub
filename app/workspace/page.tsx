@@ -21,6 +21,7 @@ import {
   Clock3,
   Download,
   Edit2,
+  Eye,
   ExternalLink,
   FileText,
   FolderOpen,
@@ -77,6 +78,7 @@ import {
   type WorkspaceContentFilter,
   type WorkspaceDisplayStatus,
   type WorkspaceFilter,
+  type WorkspaceSort,
   type WorkspaceSourceFilter,
 } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
@@ -2044,6 +2046,8 @@ function WorkspacePageContent() {
     setAiScoreFilter,
     contentFilter,
     setContentFilter,
+    sortOrder,
+    setSortOrder,
     isEmptyModScope,
     scopeKey,
   } = useWorkspaceScope();
@@ -2103,6 +2107,7 @@ function WorkspacePageContent() {
     sourceState: sourceFilter !== 'all' ? sourceFilter : undefined,
     aiScore: aiScoreFilter,
     content: contentFilter,
+    sort: sortOrder,
     search: deferredSearchQuery,
     refreshToken: listRefreshToken,
     limit: WORKSPACE_DEFAULT_PAGE_SIZE,
@@ -6204,6 +6209,24 @@ function WorkspacePageContent() {
                   onChange={(nextValue) => {
                     clearSelection();
                     setContentFilter(nextValue as WorkspaceContentFilter);
+                  }}
+                />
+                <div className="h-4 w-px bg-border/50" />
+                <WorkspaceScopeSelect
+                  key={`sort-${sortOrder}`}
+                  value={sortOrder}
+                  options={[
+                    { id: 'default', label: 'Thứ tự gốc', icon: <FileText className="h-4 w-4" /> },
+                    // Server-side score (services/workspace-visibility.ts): strings players meet most come first.
+                    { id: 'visibility', label: 'Người chơi thấy nhiều nhất trước', icon: <Eye className="h-4 w-4" /> },
+                  ]}
+                  placeholder="Sắp xếp"
+                  leadingIcon={<Eye className="h-4 w-4" />}
+                  className="h-9 border-none bg-transparent shadow-none"
+                  compact
+                  onChange={(nextValue) => {
+                    clearSelection();
+                    setSortOrder(nextValue as WorkspaceSort);
                   }}
                 />
               </div>

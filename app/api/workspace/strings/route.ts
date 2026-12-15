@@ -6,6 +6,7 @@ import {
   type WorkspaceAiScoreFilter,
   type WorkspaceContentFilter,
   WORKSPACE_CONTENT_FILTERS,
+  WORKSPACE_SORTS,
 } from '@/services/workspace.service';
 import { DatabaseError, formatErrorResponse } from '@/lib/errors';
 
@@ -127,6 +128,7 @@ const searchSchema = z.object({
   sourceState: z.enum(WORKSPACE_SOURCE_STATE_FILTERS).optional(),
   aiScore: z.enum(['all', 'evaluated', 'pending', 'high_confidence', 'low_confidence']).optional(),
   content: z.enum(WORKSPACE_CONTENT_FILTERS).optional(),
+  sort: z.enum(WORKSPACE_SORTS).optional(),
   search: z.string().trim().max(300).optional(),
   cursor: z.string().trim().min(1).optional(),
   page: z.coerce.number().int().min(1).optional(),
@@ -146,6 +148,7 @@ export async function GET(request: NextRequest) {
       sourceState: request.nextUrl.searchParams.get('sourceState') || undefined,
       aiScore: request.nextUrl.searchParams.get('aiScore') || undefined,
       content: request.nextUrl.searchParams.get('content') || undefined,
+      sort: request.nextUrl.searchParams.get('sort') || undefined,
       search: request.nextUrl.searchParams.get('search') || undefined,
       cursor: request.nextUrl.searchParams.get('cursor') || undefined,
       page: request.nextUrl.searchParams.get('page') || undefined,
@@ -165,6 +168,7 @@ export async function GET(request: NextRequest) {
       sourceState: parsed.sourceState,
       aiScore: parsed.aiScore as WorkspaceAiScoreFilter | undefined,
       content: parsed.content as WorkspaceContentFilter | undefined,
+      sort: parsed.sort,
       editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
       search: parsed.search,
       limit: parsed.limit ?? parsed.pageSize,

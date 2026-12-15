@@ -35,6 +35,29 @@ export type TranslationLintIssue = {
   terms?: string[];
 };
 
+/**
+ * Style-level warnings a reviewer may dismiss on one row. Everything else is a hard defect or a review blocker:
+ * encoding_damage (U+FFFD boxes), syntax_mismatch and stray_angle_bracket (the game cuts the text or misreads tags), and the
+ * technical text hygiene codes (not_nfc, lookalike_characters, invisible_characters).
+ */
+export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLintCode>([
+  'double_space',
+  'edge_whitespace',
+  'space_before_punctuation',
+  'end_punctuation',
+  'first_letter_case',
+  'number_mismatch',
+  'repeated_word',
+  'malformed_vi_syllable',
+  'tone_mark_placement',
+  'english_branch',
+  'untranslated_english',
+  'typographic_dash',
+  'english_term_left',
+  'forbidden_term',
+  'proper_name_translated',
+]);
+
 type Segment = { text: string; isProtected: boolean };
 
 // ZWJ/ZWNJ (U+200D/U+200C) are left alone: they are meaningful inside emoji and some scripts.

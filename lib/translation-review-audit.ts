@@ -1,7 +1,7 @@
 import { sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from './glossary-matching';
 import { compareProtectedSyntax } from './protected-syntax';
 import { decodeSimsText } from './textUtils';
-import { lintTranslation, type TranslationLintIssue } from './translation-lint';
+import { DISMISSABLE_LINT_CODES, lintTranslation, type TranslationLintIssue } from './translation-lint';
 import { restateStandardsFinding } from './translation-standards';
 
 export type ReviewGlossaryEntry = {
@@ -157,8 +157,8 @@ export function buildTranslationReviewAudit(input: {
   const glossaryAudit = buildGlossaryAudit(input.sourceText, input.targetText, input.glossaryEntries ?? []);
   const allLint = lintTranslation(input.sourceText, input.targetText);
   const dismissed = new Set(input.dismissedLintCodes ?? []);
-  // encoding_damage is a hard blocker below, so a dismissal never hides it.
-  const isDismissed = (issue: TranslationLintIssue) => dismissed.has(issue.code) && issue.code !== 'encoding_damage';
+  // Blockers (encoding_damage below) are not in the dismissable list, so a stored dismissal never hides them.
+  const isDismissed = (issue: TranslationLintIssue) => dismissed.has(issue.code) && DISMISSABLE_LINT_CODES.has(issue.code);
   const lint = allLint.filter((issue) => !isDismissed(issue));
   const reviewBlockers = [
     ...(protectedSyntax.status === 'mismatch' ? ['format_mismatch'] : []),

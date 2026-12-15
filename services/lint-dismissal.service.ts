@@ -1,9 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { translationLintDismissals } from '@/db/schema';
 import { ValidationError } from '@/lib/errors';
 import { activeLintDismissalCodes, lintDismissalHash, type LintDismissals } from '@/lib/lint-dismissal';
-import { lintTranslation } from '@/lib/translation-lint';
+import { DISMISSABLE_LINT_CODES, lintTranslation } from '@/lib/translation-lint';
 
 type RowText = { translationId: number; sourceText: string; targetText: string };
 
@@ -23,6 +23,9 @@ export async function dismissLint(
   if (input.seen.sourceText !== input.sourceText || input.seen.targetText !== input.targetText) {
     throw new ValidationError('The string changed since it was loaded; reload it and dismiss the warning again.');
   }
+  if (!DISMISSABLE_LINT_CODES.has(input.code)) {
+    throw new ValidationError(`Lint warning '${input.code}' cannot be dismissed.`);
+  }
   if (!lintTranslation(input.sourceText, input.targetText).some((issue) => issue.code === input.code)) {
     throw new ValidationError(`Lint warning '${input.code}' is not reported for this text.`);
   }
@@ -34,6 +37,10 @@ export async function dismissLint(
       target: [translationLintDismissals.translationId, translationLintDismissals.code],
       set: { textHash, dismissedBy: input.editorId, dismissedAt: new Date() },
     });
+  // Dismissals made on an older text can never hold again.
+  await db
+    .delete(translationLintDismissals)
+    .where(and(eq(translationLintDismissals.translationId, input.translationId), ne(translationLintDismissals.textHash, textHash)));
   return listLintDismissals(input);
 }
 

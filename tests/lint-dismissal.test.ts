@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { activeLintDismissalCodes, lintDismissalHash } from '../lib/lint-dismissal';
-import { lintTranslation } from '../lib/translation-lint';
+import { DISMISSABLE_LINT_CODES, lintTranslation } from '../lib/translation-lint';
 import { buildTranslationReviewAudit, getApprovalWarnings } from '../lib/translation-review-audit';
 
 const source = 'The door is open.';
@@ -43,5 +43,12 @@ const damaged = buildTranslationReviewAudit({
 });
 assert.ok(damaged.lint.some((issue) => issue.code === 'encoding_damage'));
 assert.ok(damaged.reviewBlockers.includes('encoding_damage'));
+
+// Style-level codes are dismissable; blockers and game-breaking codes are not, whatever is stored.
+for (const code of ['double_space', 'end_punctuation', 'english_term_left']) assert.ok(DISMISSABLE_LINT_CODES.has(code), code);
+for (const code of ['encoding_damage', 'syntax_mismatch', 'stray_angle_bracket', 'not_nfc']) assert.ok(!DISMISSABLE_LINT_CODES.has(code), code);
+const angle = buildTranslationReviewAudit({ sourceText: source, targetText: 'Cánh cửa < mở.', dismissedLintCodes: ['stray_angle_bracket'] });
+assert.ok(angle.lint.some((issue) => issue.code === 'stray_angle_bracket'));
+assert.equal(angle.lintDismissed.length, 0);
 
 console.log('Lint dismissal tests passed.');

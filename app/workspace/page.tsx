@@ -96,7 +96,7 @@ import {
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
-import { applyTranslationLintFixes } from '@/lib/translation-lint';
+import { applyTranslationLintFixes, DISMISSABLE_LINT_CODES } from '@/lib/translation-lint';
 import type { LintDismissals } from '@/lib/lint-dismissal';
 
 
@@ -949,7 +949,7 @@ function renderReviewAuditPanel(
   audit: TranslationReviewAudit | null,
   title: string,
   lintFix?: { sourceText: string; targetText: string; apply: (text: string) => void; disabled?: boolean },
-  lintDismiss?: { dismiss: (code: string) => void; restore: (code: string) => void }
+  lintDismiss?: { disabled?: boolean; dismiss: (code: string) => void; restore: (code: string) => void }
 ) {
   if (!audit) return null;
   const protectedIssueCount =
@@ -1054,9 +1054,10 @@ function renderReviewAuditPanel(
                     Sửa
                   </button>
                 ) : null}
-                {lintDismiss && issue.code !== 'encoding_damage' ? (
+                {lintDismiss && DISMISSABLE_LINT_CODES.has(issue.code) ? (
                   <button
                     type="button"
+                    disabled={lintDismiss.disabled}
                     onClick={() => lintDismiss.dismiss(issue.code)}
                     aria-label={`Bỏ qua cảnh báo: ${issue.message}`}
                     title="Cảnh báo sẽ hiện lại nếu bản gốc hoặc bản dịch thay đổi"
@@ -1080,6 +1081,7 @@ function renderReviewAuditPanel(
                 <span className="min-w-0 flex-1">{issue.message}</span>
                 <button
                   type="button"
+                  disabled={lintDismiss.disabled}
                   onClick={() => lintDismiss.restore(issue.code)}
                   aria-label={`Hiện lại cảnh báo: ${issue.message}`}
                   className="rounded-full border border-amber-500/40 bg-background/70 px-2 py-0.5 font-bold transition-colors hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40 disabled:cursor-not-allowed disabled:opacity-60"
@@ -2367,6 +2369,7 @@ function WorkspacePageContent() {
   const currentSourceText = detail?.sourceText ?? detail?.englishText ?? '';
   const [activeInsightTab, setActiveInsightTab] = useState<InsightTab>('glossary');
   const [unapproving, setUnapproving] = useState(false);
+  const [lintDismissing, setLintDismissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [singleEvaluating, setSingleEvaluating] = useState(false);
   const [bulkApproving, setBulkApproving] = useState(false);
@@ -4403,8 +4406,9 @@ function WorkspacePageContent() {
 
   // The server dismisses on the row's saved text, so the controls show only for a text equal to it.
   const handleLintDismissal = async (code: string, dismiss: boolean) => {
-    if (!detail?.translationId) return;
+    if (!detail?.translationId || lintDismissing) return;
     const url = `/api/workspace/strings/${detail.translationId}/lint-dismissals`;
+    setLintDismissing(true);
     setErrorMessage(null);
     try {
       const response = await fetch(url, {
@@ -4425,12 +4429,15 @@ function WorkspacePageContent() {
       setDetail((current) => (current && current.translationId === detail.translationId ? { ...current, lintDismissals } : current));
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không lưu được thao tác bỏ qua cảnh báo');
+    } finally {
+      setLintDismissing(false);
     }
   };
 
   const lintDismissFor = (targetText: string) =>
-    detail?.translationId && !detailMutationLocked && targetText === detail.vietnameseText
+    detail?.translationId && detail.lintDismissals && !detailMutationLocked && targetText === detail.vietnameseText
       ? {
+          disabled: lintDismissing,
           dismiss: (code: string) => void handleLintDismissal(code, true),
           restore: (code: string) => void handleLintDismissal(code, false),
         }

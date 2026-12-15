@@ -429,6 +429,7 @@ export function classifyApprovedQualityRow(input: {
     vietnameseTerm: entry.vietnameseTerm,
   }));
   const safety = inspectTranslationCandidate(input.row.englishText, targetText, { glossaryMatches });
+  // Lint dismissals are intentionally not passed: the sweep reads only protected syntax and glossary, never lint.
   const reviewAudit = buildTranslationReviewAudit({
     sourceText: input.row.englishText,
     targetText,

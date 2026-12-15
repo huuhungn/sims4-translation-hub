@@ -2278,7 +2278,8 @@ export async function getWorkspaceStringById(
         instanceId: translations.instanceId,
         dlcTag: translations.dlcTag,
         stringKey: translations.stringKey,
-        sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+        // The current source (lot51, else the project's own source string, else the stored text): lint dismissals hash it.
+        sourceText: currentSourceTextAtReviewSql() as SQL<string>,
         sourceTextAtLastReview: translations.sourceTextAtLastReview,
         sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
         sourceImportState: sql<string | null>`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState})`,

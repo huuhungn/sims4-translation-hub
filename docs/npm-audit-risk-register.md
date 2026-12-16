@@ -22,10 +22,11 @@ none of the findings came only through them. Every remaining fix npm offers is a
 ## MCP server (`mcp/sims4-hub-mcp-server`)
 
 `npm audit` there: 0 findings after W2-04 (before: 12, 2 critical, 7 high, 2 moderate, 1 low), so no MCP row is open.
-`npm audit fix` without force cleared all of them inside the current majors: `@modelcontextprotocol/sdk` 1.29.0 ->
+`npm audit fix` without force cleared all of them inside the current direct-dependency majors: `@modelcontextprotocol/sdk` 1.29.0 ->
 1.32.2 and `zod` 4.4.3 -> 4.6.7 (the two direct dependencies), and transitively `cross-spawn` 7.1.2, `proxy-addr`
 2.0.8, `body-parser` 2.4.0, `express-rate-limit` 8.7.6, `fast-uri` 3.1.9, `hono` 4.13.27, `ip-address` 10.7.7
-(inside the `^10.2.0` override), `@hono/node-server` 2.1.13, `qs` 6.17.2, and `esbuild` 0.27.2 (dev, through `tsx`;
+(inside the `^10.2.0` override), `@hono/node-server` 2.1.13 (a transitive major bump from 1.19.14, allowed by the SDK range and not loaded by the
+stdio-only server), `qs` 6.17.2, and `esbuild` 0.27.2 (dev, through `tsx`;
 the low advisory covers 0.27.3-0.28.0). Both `tools/list` snapshots and the MCP route-shape fixtures are unchanged.
 
 ## Postgres password (not an npm finding; recorded by W2-04)

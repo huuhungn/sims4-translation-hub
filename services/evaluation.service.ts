@@ -45,7 +45,10 @@ import {
   type WorkspaceOptionParsedScore,
 } from '@/domain/evaluation/schemas';
 import { parseWorkspaceOptionBatchEvaluationOutput } from '@/domain/evaluation/llm-output-parse';
-import { validateReasoningGroundingWithMetadata } from '@/domain/evaluation/deterministic-checks';
+import {
+  validateReasoningGroundingWithMetadata,
+  type EvaluationSafetyOptions,
+} from '@/domain/evaluation/deterministic-checks';
 import {
   getEvaluationQualityVerdict,
   inspectTranslationCandidate,
@@ -53,8 +56,8 @@ import {
   shouldUseDeterministicWorkspaceScore,
 } from '@/domain/evaluation/safety';
 import {
-  applyCandidateCloseTiePolicy,
-  finalizeCandidateEvaluation,
+  applyCandidateCloseTiePolicy as applyCandidateCloseTiePolicyAt,
+  finalizeCandidateEvaluation as finalizeCandidateEvaluationAt,
   getCandidateScorePercent,
 } from '@/domain/evaluation/candidate-policy';
 
@@ -75,7 +78,6 @@ export {
   inspectTranslationCandidate,
   shouldUseDeterministicWorkspaceScore,
 } from '@/domain/evaluation/safety';
-export { applyCandidateCloseTiePolicy, finalizeCandidateEvaluation } from '@/domain/evaluation/candidate-policy';
 
 export class EvaluationTimeoutError extends Error {
   constructor(message: string) {
@@ -147,6 +149,20 @@ export function getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode: Evaluati
     return getAiJobLlmTimeoutMs();
   }
   return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS);
+}
+
+// The domain policy takes the auto-approve threshold as a parameter; these wrappers pass the env value.
+export function finalizeCandidateEvaluation(
+  englishText: string,
+  vietnameseText: string,
+  draft: LlmEvaluationDraft,
+  options: EvaluationSafetyOptions = {}
+): SingleTranslationEvaluationResult {
+  return finalizeCandidateEvaluationAt(englishText, vietnameseText, draft, env.AUTO_APPROVE_MIN_SCORE_PERCENT, options);
+}
+
+export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): CandidateScore[] {
+  return applyCandidateCloseTiePolicyAt(candidates, env.AUTO_APPROVE_MIN_SCORE_PERCENT);
 }
 
 function deterministicBlockedEvaluation(

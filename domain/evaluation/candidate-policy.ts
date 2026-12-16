@@ -1,4 +1,3 @@
-import { env } from '@/lib/env';
 import type { CandidateScore } from '@/types';
 import {
   applyRubricFloor,
@@ -26,6 +25,7 @@ export function finalizeCandidateEvaluation(
   englishText: string,
   vietnameseText: string,
   draft: LlmEvaluationDraft,
+  minScorePercent: number,
   options: EvaluationSafetyOptions = {}
 ): SingleTranslationEvaluationResult {
   const safety = inspectTranslationCandidate(englishText, vietnameseText, options);
@@ -57,7 +57,7 @@ export function finalizeCandidateEvaluation(
   );
   const autoApproveBlockedReason = buildBlockedReason(riskFlags);
   const autoApproveEligible =
-    scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
+    scorePercent >= minScorePercent &&
     safety.formatStatus === 'pass' &&
     riskFlags.length === 0;
 
@@ -77,7 +77,7 @@ export function finalizeCandidateEvaluation(
   };
 }
 
-export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): CandidateScore[] {
+export function applyCandidateCloseTiePolicy(candidates: CandidateScore[], minScorePercent: number): CandidateScore[] {
   const sortedByScore = [...candidates].sort(
     (left, right) => getCandidateScorePercent(right) - getCandidateScorePercent(left) || left.id.localeCompare(right.id)
   );
@@ -88,8 +88,8 @@ export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): Cand
   const topScorePercent = getCandidateScorePercent(winner);
   const runnerUpScorePercent = getCandidateScorePercent(runnerUp);
   const hasCloseTie =
-    topScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
-    runnerUpScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
+    topScorePercent >= minScorePercent &&
+    runnerUpScorePercent >= minScorePercent &&
     topScorePercent - runnerUpScorePercent < 4;
 
   if (!hasCloseTie) return candidates;

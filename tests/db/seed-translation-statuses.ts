@@ -8,11 +8,11 @@ export const PROTECTED_STATUSES: readonly TranslationStatus[] = ['approved', 'hu
 export const SEED_EDITED_BY = 'seed-editor';
 export const SEED_EDITED_AT = new Date('2026-01-02T03:04:05.000Z');
 
-export async function seedTranslationStatuses() {
+export async function seedTranslationStatuses(statuses: readonly TranslationStatus[] = SEEDED_STATUSES) {
   const project = await seedProject();
   const file = await seedProjectFile(project.id);
   const rows = await seedTranslations(
-    SEEDED_STATUSES.map((status) => ({
+    statuses.map((status) => ({
       projectId: project.id,
       fileId: file.id,
       dlcTag: 'BASE_GAME',

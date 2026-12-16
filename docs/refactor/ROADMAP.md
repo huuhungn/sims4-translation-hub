@@ -1682,6 +1682,18 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Verify: `STD` with `test:db`; expected JSON produced by unchanged code.
 - Acceptance: both paths pinned for every seeded status; the three entries carry `characterizedBy`.
 - Rollback: `REVERT`.
+- Roadmap correction (W2-05a executor, 2026-12-16): (1) step 2's "one more case per path changes the English source"
+  cannot run inside either path: `ingestTranslationDictionaryPayload` drops non-Vietnamese rows and
+  `ingestSimpleVietnameseTranslations` never calls `markTranslationsStaleForChangedSources`, which runs only from the
+  source branch of `upsertDictionaryRecords`. Each source-change case now calls `ingestSourceDictionaryPayload` with a
+  changed English text first, then the path's ingest. (2) Step 1's seeds come from the test itself, not from
+  `seedTranslationStatuses`: both paths match a row through an active English `lot51_string_sources` row and the
+  vanilla project's pack file, which that helper does not create. The test seeds one row for every status in
+  `TRANSLATION_STATUSES` (the helper's four plus `needs_review` and `rejected`) on `BASE_GAME`. (3) Recorded besides
+  step 3's columns: on a source change the approved row keeps text and status but gets a new `updated_at` and
+  `evaluation_reason`, and a `semantic-remove` job is queued for it. (4) The test sets the
+  `DICTIONARY_REFERENCE_VECTOR_LOCALES` and `DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD` schema defaults, since the runner
+  skips env validation and the source branch throws without the first. Scope, data safety and SPEC are unchanged.
 
 ### W2-05b Dictionary ingest keeps `human_edited` rows
 - Type: behavior-change; Size: ~60 plus fixture lines; Deps: W2-05a; Parallel: yes with Phase 3 and W2-04;
@@ -1993,6 +2005,19 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Acceptance: approve-best pinned for every seeded status and skip case; delegating writers listed and enforced;
   `bulkApproveHighestScoredTranslations` has `characterizedBy` set to the new test.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-11 executor, 2026-12-16): (1) "outside the matrix writers' own file group" is applied as:
+  every function in the scanned directories (`scripts/test-*` excluded: tests call writers on purpose) that calls a
+  matrix or listed writer, directly or through another delegating function, unless the caller is itself a matrix or
+  listed writer (its own entry covers its outcome). `finalizeWorkspaceOptionEvaluations` is such a matrix writer and
+  reaches `approveTranslationSuggestion` only through `autoApproveWorkspaceOption`, so it is not listed and
+  `autoApproveWorkspaceOption` is. (2) The list file becomes `{ "writers": [...], "delegating": [...] }`;
+  `check-untouched-writers.mjs` also reads the bare array an older merge base has. (3) The test drives the route
+  handler, so `POST /api/workspace/strings/bulk-approve-best` is characterized with the service; the route schema
+  refuses ids that are not positive integers (pinned as a 400 case), so the service's own id filter is pinned by one
+  direct call. (4) The scan lists 64 delegating functions; the null entries gate 36 files no null writer entry
+  gated before (the four workers, most workspace routes, `services/approved-consistency.service.ts`), and keep
+  `services/dictionary.service.ts` gated after W2-05a. Waves whose Files line names such a file (W2-05b, W5-03, W7-11,
+  W8-03b, W8-11, W8-14, and the W9-07 globs) need a characterization merged first; flagged in the tracking issue.
 
 ### W3-12 Mod-project delete DB characterization
 - Type: refactor (tests only); Size: ~200 plus fixtures; Deps: D1; Parallel: yes with W3-01..W3-11; OWNER-NOTIFY: no

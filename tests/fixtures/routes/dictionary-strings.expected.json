@@ -1,0 +1,102 @@
+{
+  "wave": "W3-10",
+  "cases": {
+    "delete-all": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":7,\"deleteAll\":true}}",
+      "changedTranslationColumns": {
+        "pending": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "german-approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "german-pending": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "no source, approved": {},
+        "no source, human_edited": {}
+      },
+      "remainingSources": []
+    },
+    "scoped": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":3,\"deleteAll\":false}}",
+      "changedTranslationColumns": {
+        "pending": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {},
+        "approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "human_edited": {},
+        "german-approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "german-pending": {},
+        "no source, approved": {},
+        "no source, human_edited": {}
+      },
+      "remainingSources": [
+        "<source-ai_translated>",
+        "<source-german-pending>",
+        "<source-human_edited>",
+        "<source-unlinked>"
+      ]
+    },
+    "scoped without a match": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":0,\"deleteAll\":false}}",
+      "changedTranslationColumns": {
+        "pending": {},
+        "ai_translated": {},
+        "approved": {},
+        "human_edited": {},
+        "german-approved": {},
+        "german-pending": {},
+        "no source, approved": {},
+        "no source, human_edited": {}
+      },
+      "remainingSources": [
+        "<source-ai_translated>",
+        "<source-approved>",
+        "<source-german-approved>",
+        "<source-german-pending>",
+        "<source-human_edited>",
+        "<source-pending>",
+        "<source-unlinked>"
+      ]
+    }
+  }
+}

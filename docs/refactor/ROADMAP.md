@@ -96,6 +96,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W1-09 | Harden: delete the deprecated translation override route and `overrideTranslation` | security-fix | todo | - |
 | W1-10 | Strict auto-approve skips `human_edited` rows unless `forceApprove` | security-fix | todo | - |
 | W1-11 | Harden: workspace string deletes refuse approved and human_edited rows | security-fix | todo | - |
+| W1-12 | Harden: autosave keeps the previous protected text in a version row | security-fix | todo | - |
 | D1 | Deploy gate 1 (Phases 0-1) | ops | todo | - |
 | W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
@@ -1500,8 +1501,33 @@ before D1.
   version and suggestion in place; unprotected rows still delete.
 - Rollback: `REVERT`.
 
+### W1-12 Harden: autosave keeps the previous protected text in a version row
+- Type: security-fix; Size: ~80 plus fixture lines; Deps: W1-11 (both edit `services/workspace.service.ts`);
+  Parallel: no (`services/workspace.service.ts` is single-claim); OWNER-NOTIFY: no
+- Goal: SPEC constraint 2, the W0-09c finding, narrowed by the orchestrator in #98 (issuecomment-7759454522).
+  `autosaveWorkspaceString` (workspace editor autosave, `PATCH /api/workspace/strings/[id]`, `POST /api/translations`)
+  overwrites the text of an approved or human_edited row and writes a version row holding only the new text. The
+  previous text survived only if an earlier `translation_versions` row held it; rows with none (imported rows, older
+  writers such as the removed `overrideTranslation`) lost it for good on the first autosave. Edits of approved rows stay
+  allowed (explicit human edit, status behaviour unchanged).
+- Files: `services/workspace.service.ts` (`autosaveWorkspaceString` only),
+  `tests/db/approved-protection-writers.db.test.ts` (the `autosaveWorkspaceString` rule reasons and one new behaviour
+  case), `tests/fixtures/approved-protection-writers.expected.json` (those rule reasons only).
+- Steps: one change commit (today's autosave outcome is in the merged W0-09c fixture). The row is read `FOR UPDATE`;
+  for an approved or human_edited row with a non-empty text that no version row of that translation holds exactly, a
+  version row with that text is inserted first (`edit_source` `pre_autosave`, `edited_by` the row's `last_edited_by`),
+  in the row's own version slot when free, else in the next slot (the autosave version then moves up by one). Other
+  statuses and rows whose text a version row already holds behave as before. The audit row is unchanged.
+- Verify: `STD` with `test:db`; the new case shows the old text recoverable after an autosave on an approved row with
+  no version row, the next-slot case on a human_edited row, no extra row on a second autosave, and no change for a
+  pending row; only the two `autosaveWorkspaceString` rule reasons change in the W0-09c expected JSON (the matrix seeds
+  already hold each text in a version row, so the recorded outcome is unchanged); W0-09a/b expected JSON unchanged;
+  the new case fails against the old service. No `MCP-CHECK`: no MCP tool calls the autosave routes.
+- Acceptance: after any autosave of an approved or human_edited row, its previous text is in `translation_versions`.
+- Rollback: `REVERT`.
+
 ### D1 Deploy gate 1
-- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-11); OWNER-NOTIFY: yes
+- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-12); OWNER-NOTIFY: yes
 - Steps: `DEPLOY`, with W1-03 step 3b (`REDIS_PASSWORD` into `.env`) at `DEPLOY` step 3, before the step-4
   `LIVE-COMPOSE config`, and W1-03 steps 3c-3e (redis recreate, `.env` `REDIS_URL` rewrite, probes including the host
   probe, tailnet consumers) at `DEPLOY` step 5; then the status-sync docs PR.

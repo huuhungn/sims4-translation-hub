@@ -54,11 +54,14 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
   autosaveWorkspaceString: {
     approved: {
       keeps: 'none',
-      reason: 'explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; the ' +
-        'new version row holds only the new text, so the old text survives only if an earlier version row holds it; ' +
-        'proposed H-track follow-up W1-12 (#98)',
+      reason: 'explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; ' +
+        'the old text stays in a version row (W1-12 writes one first when none holds it)',
     },
-    human_edited: { keeps: 'none', reason: 'explicit human edit of that row: new text and last_edited_*, version row written' },
+    human_edited: {
+      keeps: 'none',
+      reason: 'explicit human edit of that row: new text and last_edited_*, version row written; the old text stays in a ' +
+        'version row (W1-12 writes one first when none holds it)',
+    },
   },
 };
 
@@ -399,3 +402,41 @@ for (const [name, writer] of Object.entries(WRITERS)) {
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });
 }
+
+// W1-12: the matrix seeds hold each text in a version row, so this case covers the rows that have none.
+test('autosaveWorkspaceString keeps a protected text no version row holds before overwriting it', async () => {
+  const { rows } = await seedTranslationStatuses();
+  const [pending, approved, humanEdited] = ['pending', 'approved', 'human_edited'].map(
+    (status) => rows.find((row) => row.status === status)!,
+  );
+  // The human_edited row's own version slot holds an older text, so its current text goes to the next slot.
+  await db.insert(translationVersions).values({
+    translationId: humanEdited.id,
+    version: humanEdited.version,
+    vietnameseText: 'Bản cũ hơn',
+    editedBy: SEED_EDITED_BY,
+  });
+
+  for (const row of [pending, approved, humanEdited]) await autosaveWorkspaceString(row.id, `Bản lưu ${row.status}`, EDITOR);
+  // The approved row's text is now held by a version row, so a second autosave keeps nothing extra.
+  const second = await autosaveWorkspaceString(approved.id, 'Bản lưu lần hai', EDITOR);
+
+  const versionsOf = async (row: Row) =>
+    (await db.select().from(translationVersions).where(eq(translationVersions.translationId, row.id)).orderBy(asc(translationVersions.version)))
+      .map((version) => [version.version, version.vietnameseText, version.editSource, version.editedBy]);
+  assert.deepEqual(await versionsOf(approved), [
+    [1, 'Bản dịch approved', 'pre_autosave', SEED_EDITED_BY],
+    [2, 'Bản lưu approved', 'autosave', EDITOR],
+    [3, 'Bản lưu lần hai', 'autosave', EDITOR],
+  ]);
+  assert.equal(second.version, 3);
+  assert.deepEqual(await versionsOf(humanEdited), [
+    [1, 'Bản cũ hơn', 'manual', SEED_EDITED_BY],
+    [2, 'Bản dịch human_edited', 'pre_autosave', SEED_EDITED_BY],
+    [3, 'Bản lưu human_edited', 'autosave', EDITOR],
+  ]);
+  const [humanEditedNow] = await db.select().from(translations).where(eq(translations.id, humanEdited.id));
+  assert.equal(humanEditedNow.version, 3);
+  // Unprotected text is not kept, as before.
+  assert.deepEqual(await versionsOf(pending), [[2, 'Bản lưu pending', 'autosave', EDITOR]]);
+});

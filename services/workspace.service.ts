@@ -2718,17 +2718,41 @@ export async function autosaveWorkspaceString(
           status: translations.status,
           version: translations.version,
           englishText: translations.englishText,
+          vietnameseText: translations.vietnameseText,
+          lastEditedBy: translations.lastEditedBy,
         })
         .from(translations)
         .where(eq(translations.id, targetId))
-        .limit(1);
+        .limit(1)
+        // FOR UPDATE: the text kept below is the text this autosave overwrites.
+        .for('update');
 
       if (!existing) {
         throw new NotFoundError('Workspace string', id);
       }
 
       const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText, existing.englishText);
-      const nextVersion = existing.version + 1;
+      let nextVersion = existing.version + 1;
+
+      // An approved or human-edited text no version row holds (imported rows, older writers) would be lost by the
+      // overwrite, so keep it in a version row first: in its own version slot when free, else in the next one.
+      const previousText = existing.vietnameseText;
+      if ((existing.status === 'approved' || existing.status === 'human_edited') && previousText) {
+        const versions = await tx
+          .select({ version: translationVersions.version, vietnameseText: translationVersions.vietnameseText })
+          .from(translationVersions)
+          .where(eq(translationVersions.translationId, targetId));
+        if (!versions.some((row) => row.vietnameseText === previousText)) {
+          const keptVersion = versions.some((row) => row.version === existing.version) ? nextVersion++ : existing.version;
+          await tx.insert(translationVersions).values({
+            translationId: targetId,
+            version: keptVersion,
+            vietnameseText: previousText,
+            editedBy: existing.lastEditedBy ?? editedBy,
+            editSource: 'pre_autosave',
+          });
+        }
+      }
       const nextStatus: TranslationStatus =
         existing.status === 'approved' ? 'approved' : 'human_edited';
       const now = new Date();

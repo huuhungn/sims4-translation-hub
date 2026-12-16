@@ -104,7 +104,7 @@ function uniqueValues(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
 }
 
-function parseArgs(argv = process.argv.slice(2)): Args {
+export function parseArgs(argv = process.argv.slice(2)): Args {
   const models = uniqueValues((readValue(argv, '--models') ?? process.env.OLLAMA_CHAT_MODEL ?? '').split(','));
   if (models.length === 0) {
     throw new Error('Pass --models <a,b> or set OLLAMA_CHAT_MODEL.');

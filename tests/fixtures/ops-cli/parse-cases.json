@@ -1,0 +1,758 @@
+{
+  "scripts/ops/approved-quality-sweep.ts": {
+    "defaults": {
+      "dryRun": true,
+      "repair": false,
+      "limit": null,
+      "repairLimit": 200,
+      "chunkSize": 1,
+      "rowTimeoutMs": 120000,
+      "maxRuntimeMinutes": 480,
+      "baseUrl": "http://localhost:3000",
+      "reportPath": null
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--chunk-size": {},
+      "--chunk-size 7": {
+        "chunkSize": 7
+      },
+      "--chunk-size=7": {},
+      "--dry-run": {},
+      "--dry-run 7": {},
+      "--dry-run=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--max-runtime-minutes": {},
+      "--max-runtime-minutes 7": {
+        "maxRuntimeMinutes": 7
+      },
+      "--max-runtime-minutes=7": {},
+      "--repair": {
+        "dryRun": false,
+        "repair": true
+      },
+      "--repair 7": {
+        "dryRun": false,
+        "repair": true
+      },
+      "--repair=7": {},
+      "--repair-limit": {},
+      "--repair-limit 7": {
+        "repairLimit": 7
+      },
+      "--repair-limit=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/approved-warning-review.ts": {
+    "defaults": {
+      "reportPath": null,
+      "json": false
+    },
+    "cases": {
+      "--json": {
+        "json": true
+      },
+      "--json 7": {
+        "json": true
+      },
+      "--json=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/evaluation-quality-review.ts": {
+    "defaults": {
+      "profile": "quality-small",
+      "limit": 1,
+      "ids": [],
+      "reportPath": null
+    },
+    "cases": {
+      "--ids": {},
+      "--ids 7": {
+        "ids": [
+          7
+        ]
+      },
+      "--ids=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--profile": {},
+      "--profile 7": {
+        "profile": "7"
+      },
+      "--profile=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/full-game-automation-run.ts": {
+    "defaults": {
+      "baseUrl": "http://localhost:3000",
+      "runId": null,
+      "resume": null,
+      "limit": 1000,
+      "startAfterId": null,
+      "windowSize": 25,
+      "translateChunkSize": 3,
+      "evaluateChunkSize": 1,
+      "maxLlmOptions": null,
+      "rowTimeoutMs": 180000,
+      "evaluationMode": "quality",
+      "poll": false,
+      "clearStop": false,
+      "stopAfterWindow": false,
+      "timeoutMs": 7200000,
+      "intervalMs": 5000,
+      "includeApprovedWarnings": false,
+      "deepReviewLimit": 0,
+      "reportPath": null,
+      "jsonReportPath": null
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--clear-stop": {
+        "clearStop": true
+      },
+      "--clear-stop 7": {
+        "clearStop": true
+      },
+      "--clear-stop=7": {},
+      "--deep-review-limit": {},
+      "--deep-review-limit 7": {
+        "deepReviewLimit": 7
+      },
+      "--deep-review-limit=7": {},
+      "--evaluate-chunk-size": {},
+      "--evaluate-chunk-size 7": {
+        "evaluateChunkSize": 7
+      },
+      "--evaluate-chunk-size=7": {},
+      "--evaluation-mode": {},
+      "--evaluation-mode 7": {},
+      "--evaluation-mode=7": {},
+      "--include-approved-warnings": {
+        "includeApprovedWarnings": true
+      },
+      "--include-approved-warnings 7": {
+        "includeApprovedWarnings": true
+      },
+      "--include-approved-warnings=7": {},
+      "--interval-ms": {},
+      "--interval-ms 7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=7": {},
+      "--json-report": {},
+      "--json-report 7": {
+        "jsonReportPath": "7"
+      },
+      "--json-report=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--max-llm-options": {},
+      "--max-llm-options 7": {
+        "maxLlmOptions": 7
+      },
+      "--max-llm-options=7": {},
+      "--poll": {
+        "poll": true
+      },
+      "--poll 7": {
+        "poll": true
+      },
+      "--poll=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--resume": {},
+      "--resume 7": {
+        "resume": "7"
+      },
+      "--resume=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=7": {},
+      "--run-id": {},
+      "--run-id 7": {
+        "runId": "7"
+      },
+      "--run-id=7": {},
+      "--start-after-id": {},
+      "--start-after-id 7": {
+        "startAfterId": 7
+      },
+      "--start-after-id=7": {},
+      "--stop-after-window": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window 7": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window=7": {},
+      "--timeout-ms": {},
+      "--timeout-ms 7": {
+        "timeoutMs": 60000
+      },
+      "--timeout-ms=7": {},
+      "--translate-chunk-size": {},
+      "--translate-chunk-size 7": {
+        "translateChunkSize": 7
+      },
+      "--translate-chunk-size=7": {},
+      "--window-size": {},
+      "--window-size 7": {
+        "windowSize": 7
+      },
+      "--window-size=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/quality-evaluation-run.ts": {
+    "defaults": {
+      "baseUrl": "http://localhost:3000",
+      "runId": null,
+      "resume": null,
+      "selection": "needs-review",
+      "ids": [],
+      "filterJson": null,
+      "limit": null,
+      "startAfterId": null,
+      "windowSize": 50,
+      "chunkSize": 1,
+      "rowTimeoutMs": 180000,
+      "evaluationMode": "quality",
+      "poll": false,
+      "stopAfterWindow": false,
+      "timeoutMs": 43200000,
+      "intervalMs": 5000,
+      "reportPath": null
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--chunk-size": {},
+      "--chunk-size 7": {
+        "chunkSize": 7
+      },
+      "--chunk-size=7": {},
+      "--evaluation-mode": {},
+      "--evaluation-mode 7": {},
+      "--evaluation-mode=7": {},
+      "--filter-json": {},
+      "--filter-json 7": {
+        "filterJson": "7"
+      },
+      "--filter-json=7": {},
+      "--ids": {},
+      "--ids 7": {
+        "selection": "ids",
+        "ids": [
+          7
+        ]
+      },
+      "--ids=7": {},
+      "--interval-ms": {},
+      "--interval-ms 7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--poll": {
+        "poll": true
+      },
+      "--poll 7": {
+        "poll": true
+      },
+      "--poll=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--resume": {},
+      "--resume 7": {
+        "resume": "7"
+      },
+      "--resume=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=7": {},
+      "--run-id": {},
+      "--run-id 7": {
+        "runId": "7"
+      },
+      "--run-id=7": {},
+      "--selection": {},
+      "--selection 7": {},
+      "--selection=7": {},
+      "--start-after-id": {},
+      "--start-after-id 7": {
+        "startAfterId": 7
+      },
+      "--start-after-id=7": {},
+      "--stop-after-window": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window 7": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window=7": {},
+      "--timeout-ms": {},
+      "--timeout-ms 7": {
+        "timeoutMs": 10000
+      },
+      "--timeout-ms=7": {},
+      "--window-size": {},
+      "--window-size 7": {
+        "windowSize": 7
+      },
+      "--window-size=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/quality-translate-evaluate-run.ts": {
+    "defaults": {
+      "baseUrl": "http://localhost:3000",
+      "runId": null,
+      "resume": null,
+      "limit": 1000,
+      "windowSize": 25,
+      "translateChunkSize": 5,
+      "evaluateChunkSize": 1,
+      "rowTimeoutMs": 180000,
+      "evaluationMode": "quality",
+      "poll": false,
+      "stopAfterWindow": false,
+      "timeoutMs": 43200000,
+      "intervalMs": 5000,
+      "reportPath": null,
+      "jsonReportPath": null,
+      "clearStop": false,
+      "retryFailed": false,
+      "draftModelName": null
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--clear-stop": {
+        "clearStop": true
+      },
+      "--clear-stop 7": {
+        "clearStop": true
+      },
+      "--clear-stop=7": {},
+      "--draft-model": {},
+      "--draft-model 7": {
+        "draftModelName": "7"
+      },
+      "--draft-model=7": {},
+      "--evaluate-chunk-size": {},
+      "--evaluate-chunk-size 7": {
+        "evaluateChunkSize": 7
+      },
+      "--evaluate-chunk-size=7": {},
+      "--evaluation-mode": {},
+      "--evaluation-mode 7": {},
+      "--evaluation-mode=7": {},
+      "--interval-ms": {},
+      "--interval-ms 7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=7": {},
+      "--json-report": {},
+      "--json-report 7": {
+        "jsonReportPath": "7"
+      },
+      "--json-report=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--poll": {
+        "poll": true
+      },
+      "--poll 7": {
+        "poll": true
+      },
+      "--poll=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--resume": {},
+      "--resume 7": {
+        "resume": "7"
+      },
+      "--resume=7": {},
+      "--retry-failed": {
+        "retryFailed": true
+      },
+      "--retry-failed 7": {
+        "retryFailed": true
+      },
+      "--retry-failed=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=7": {},
+      "--run-id": {},
+      "--run-id 7": {
+        "runId": "7"
+      },
+      "--run-id=7": {},
+      "--stop-after-window": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window 7": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window=7": {},
+      "--timeout-ms": {},
+      "--timeout-ms 7": {
+        "timeoutMs": 10000
+      },
+      "--timeout-ms=7": {},
+      "--translate-chunk-size": {},
+      "--translate-chunk-size 7": {
+        "translateChunkSize": 7
+      },
+      "--translate-chunk-size=7": {},
+      "--window-size": {},
+      "--window-size 7": {
+        "windowSize": 7
+      },
+      "--window-size=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/reevaluate-fallback-scores.ts": {
+    "defaults": {
+      "dryRun": true,
+      "queue": false,
+      "poll": false,
+      "limit": null,
+      "chunkSize": 1,
+      "rowTimeoutMs": 600000,
+      "timeoutMs": 43200000,
+      "intervalMs": 5000,
+      "baseUrl": "http://localhost:3000",
+      "reportPath": null,
+      "markNotScored": false
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--chunk-size": {},
+      "--chunk-size 7": {
+        "chunkSize": 7
+      },
+      "--chunk-size=7": {},
+      "--dry-run": {},
+      "--dry-run 7": {},
+      "--dry-run=7": {},
+      "--interval-ms": {},
+      "--interval-ms 7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--mark-not-scored": {
+        "markNotScored": true
+      },
+      "--mark-not-scored 7": {
+        "markNotScored": true
+      },
+      "--mark-not-scored=7": {},
+      "--poll": {
+        "poll": true
+      },
+      "--poll 7": {
+        "poll": true
+      },
+      "--poll=7": {},
+      "--queue": {
+        "dryRun": false,
+        "queue": true
+      },
+      "--queue 7": {
+        "dryRun": false,
+        "queue": true
+      },
+      "--queue=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=7": {},
+      "--timeout-ms": {},
+      "--timeout-ms 7": {
+        "timeoutMs": 10000
+      },
+      "--timeout-ms=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/stale-score-reevaluation-run.ts": {
+    "defaults": {
+      "baseUrl": "http://localhost:3000",
+      "runId": null,
+      "resume": null,
+      "limit": null,
+      "status": "all",
+      "windowSize": 25,
+      "chunkSize": 1,
+      "rowTimeoutMs": 180000,
+      "evaluationMode": "quality",
+      "poll": false,
+      "stopAfterWindow": false,
+      "timeoutMs": 43200000,
+      "intervalMs": 5000,
+      "reportPath": null,
+      "jsonReportPath": null,
+      "legacyGemmaLatestOnly": false
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--chunk-size": {},
+      "--chunk-size 7": {
+        "chunkSize": 7
+      },
+      "--chunk-size=7": {},
+      "--evaluation-mode": {},
+      "--evaluation-mode 7": {},
+      "--evaluation-mode=7": {},
+      "--interval-ms": {},
+      "--interval-ms 7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=7": {},
+      "--json-report": {},
+      "--json-report 7": {
+        "jsonReportPath": "7"
+      },
+      "--json-report=7": {},
+      "--legacy-gemma-latest-only": {
+        "legacyGemmaLatestOnly": true
+      },
+      "--legacy-gemma-latest-only 7": {
+        "legacyGemmaLatestOnly": true
+      },
+      "--legacy-gemma-latest-only=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--poll": {
+        "poll": true
+      },
+      "--poll 7": {
+        "poll": true
+      },
+      "--poll=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--resume": {},
+      "--resume 7": {
+        "resume": "7"
+      },
+      "--resume=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 10000
+      },
+      "--row-timeout-ms=7": {},
+      "--run-id": {},
+      "--run-id 7": {
+        "runId": "7"
+      },
+      "--run-id=7": {},
+      "--status": {},
+      "--status 7": {},
+      "--status=7": {},
+      "--stop-after-window": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window 7": {
+        "stopAfterWindow": true
+      },
+      "--stop-after-window=7": {},
+      "--timeout-ms": {},
+      "--timeout-ms 7": {
+        "timeoutMs": 10000
+      },
+      "--timeout-ms=7": {},
+      "--window-size": {},
+      "--window-size 7": {
+        "windowSize": 7
+      },
+      "--window-size=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  },
+  "scripts/ops/translation-draft-model-ab.ts": {
+    "defaults": {
+      "baseUrl": "http://localhost:3000",
+      "limit": 50,
+      "models": [
+        "env-model"
+      ],
+      "chunkSize": 5,
+      "evaluateChunkSize": 1,
+      "rowTimeoutMs": 180000,
+      "timeoutMs": 43200000,
+      "intervalMs": 5000,
+      "reportPath": null,
+      "jsonReportPath": null
+    },
+    "cases": {
+      "--base-url": {},
+      "--base-url 7": {
+        "baseUrl": "7"
+      },
+      "--base-url=7": {},
+      "--chunk-size": {},
+      "--chunk-size 7": {
+        "chunkSize": 7
+      },
+      "--chunk-size=7": {},
+      "--evaluate-chunk-size": {},
+      "--evaluate-chunk-size 7": {
+        "evaluateChunkSize": 7
+      },
+      "--evaluate-chunk-size=7": {},
+      "--interval-ms": {},
+      "--interval-ms 7": {
+        "intervalMs": 1000
+      },
+      "--interval-ms=7": {},
+      "--json-report": {},
+      "--json-report 7": {
+        "jsonReportPath": "7"
+      },
+      "--json-report=7": {},
+      "--limit": {},
+      "--limit 7": {
+        "limit": 7
+      },
+      "--limit=7": {},
+      "--models": {},
+      "--models 7": {
+        "models": [
+          "7"
+        ]
+      },
+      "--models=7": {},
+      "--report": {},
+      "--report 7": {
+        "reportPath": "7"
+      },
+      "--report=7": {},
+      "--row-timeout-ms": {},
+      "--row-timeout-ms 7": {
+        "rowTimeoutMs": 30000
+      },
+      "--row-timeout-ms=7": {},
+      "--timeout-ms": {},
+      "--timeout-ms 7": {
+        "timeoutMs": 60000
+      },
+      "--timeout-ms=7": {},
+      "--bogus 1": {},
+      "--dryrun": {},
+      "--limit=50 --dryrun": {}
+    }
+  }
+}

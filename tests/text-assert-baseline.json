@@ -4,7 +4,7 @@
   "scripts/test-auth-guards.ts": 4,
   "scripts/test-dictionary-import-hardening.ts": 29,
   "scripts/test-dictionary-reindex-classification.ts": 29,
-  "scripts/test-evaluation-guards.ts": 368,
+  "scripts/test-evaluation-guards.ts": 359,
   "scripts/test-glossary-matching.ts": 2,
   "scripts/test-glossary-status.ts": 6,
   "scripts/test-knowledge-sync-progress.ts": 73,

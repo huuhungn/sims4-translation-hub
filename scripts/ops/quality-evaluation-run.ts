@@ -122,7 +122,7 @@ function parseEvaluationMode(args: string[]): EvaluationMode {
   return 'quality';
 }
 
-function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
+export function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
   const ids = readIds(argv);
   const selection = parseSelection(readValue(argv, '--selection'), ids);
   return {

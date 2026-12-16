@@ -1,0 +1,140 @@
+{
+  "stbl": {
+    "filename": "w304_pack_a.stbl",
+    "fileSlug": "w304-pack-a",
+    "recordCount": 3,
+    "strings": {
+      "0x00000001": "Xin chào {0.SimFirstName}",
+      "0x00000002": "Dòng một\\nDòng hai",
+      "0x0000000A": "Đi"
+    },
+    "preflight": {
+      "issues": [
+        {
+          "instanceId": "0x00000009",
+          "code": "empty_target",
+          "severity": "warning",
+          "message": "Translation is empty and will be skipped."
+        },
+        {
+          "instanceId": "0x0000000A",
+          "code": "protected_syntax_mismatch",
+          "severity": "warning",
+          "message": "Protected syntax differs from the source (missing placeholder:{0.SimFirstName})."
+        }
+      ],
+      "errorCount": 0,
+      "warningCount": 2
+    }
+  },
+  "stblTestMode": {
+    "filename": "w304_pack_a-TEST.stbl",
+    "recordCount": 3,
+    "strings": {
+      "0x00000001": "[0001] Xin chào {0.SimFirstName}",
+      "0x00000002": "[0002] Dòng một\\nDòng hai",
+      "0x0000000A": "[000A] Đi"
+    }
+  },
+  "package": {
+    "filename": "w304_pack_a_<stamp>.package",
+    "recordCount": 3,
+    "resources": [
+      {
+        "type": "0x220557DA",
+        "group": 2147483648,
+        "instance": "0x009DC0FB5A4F607A",
+        "strings": {
+          "0x00000001": "Xin chào {0.SimFirstName}",
+          "0x00000002": "Dòng một\\nDòng hai",
+          "0x0000000A": "Đi"
+        }
+      }
+    ]
+  },
+  "bundleTestMode": {
+    "filename": "sims4_translation_hub_2_packs_<stamp>-TEST.package",
+    "recordCount": 4,
+    "packCount": 2,
+    "skippedPacks": [
+      "w304-pack-empty"
+    ],
+    "warningCount": 2,
+    "resources": [
+      {
+        "type": "0x220557DA",
+        "group": 2147483648,
+        "instance": "0x009DC0FB5A4F607A",
+        "strings": {
+          "0x00000001": "[0001] Xin chào {0.SimFirstName}",
+          "0x00000002": "[0002] Dòng một\\nDòng hai",
+          "0x0000000A": "[000A] Đi"
+        }
+      },
+      {
+        "type": "0x220557DA",
+        "group": 2147483648,
+        "instance": "0x009DBEFB5A4F5D14",
+        "strings": {
+          "0x00000021": "[0021] Gói C"
+        }
+      }
+    ]
+  },
+  "emptyPackStblError": {
+    "name": "ValidationError",
+    "message": "No approved translations are available to export for this workspace file."
+  },
+  "duplicatePreflight": {
+    "issues": [
+      {
+        "instanceId": "0x00000040",
+        "code": "duplicate_key",
+        "severity": "error",
+        "message": "Duplicate key; another approved row has the same key, so only one can be exported."
+      }
+    ],
+    "errorCount": 1,
+    "warningCount": 0
+  },
+  "duplicateStblError": {
+    "name": "ValidationError",
+    "message": "STBL export of w304-dup blocked by 1 preflight error(s). 0x00000040: Duplicate key; another approved row has the same key, so only one can be exported. Run the export with preflight=1 for the full list."
+  },
+  "duplicateBundleError": {
+    "name": "ValidationError",
+    "message": "Package export blocked by preflight errors in 1 pack(s): w304-dup (1). w304-dup 0x00000040: Duplicate key; another approved row has the same key, so only one can be exported. Run the export with preflight=1 for the full report."
+  },
+  "modOverride": {
+    "filename": "!Cool Mod v2.vi-VN.l10n.package",
+    "recordCount": 2,
+    "resources": [
+      {
+        "type": "0x220557DA",
+        "group": 0,
+        "instance": "0x0023D9544F0D5061",
+        "strings": {
+          "0x0000000A": "Hủy",
+          "0x0000000B": "Đi đến: {0.String}",
+          "0x0000000C": "Keep me"
+        }
+      }
+    ]
+  },
+  "modOverrideTestMode": {
+    "filename": "!Cool Mod v2.vi-VN.l10n-TEST.package",
+    "recordCount": 2,
+    "resources": [
+      {
+        "type": "0x220557DA",
+        "group": 0,
+        "instance": "0x0023D9544F0D5061",
+        "strings": {
+          "0x0000000A": "[000A] Hủy",
+          "0x0000000B": "[000B] Đi đến: {0.String}",
+          "0x0000000C": "Keep me"
+        }
+      }
+    ]
+  }
+}

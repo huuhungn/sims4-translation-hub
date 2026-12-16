@@ -1,27 +1,39 @@
 # npm Audit Risk Register
 
-Last reviewed: 2026-05-19
+Last reviewed: 2026-12-16 (refactor wave W2-01, root package only; the MCP server tree is W2-04).
 
 ## Current Residual Findings
 
-`npm audit fix` without `--force` reduced the audit report to dev-tooling findings only:
+`npm audit` on the root package: 14 findings, 2 high, 12 moderate, 0 critical (`npm audit --omit=dev`: 10, 2 high,
+8 moderate). Removing `langchain`, `@langchain/community` and `@langchain/openai` (W2-01) did not change the count:
+none of the findings came only through them. Every remaining fix npm offers is a semver-major change.
 
-- `drizzle-kit` via `@esbuild-kit/esm-loader` -> `@esbuild-kit/core-utils` -> `esbuild <=0.24.2`
-- Severity: moderate
-- Audit suggested fix: install `drizzle-kit@0.18.1`
-- Risk: npm marks that as a semver-major/breaking remediation from the current `drizzle-kit` line, and this repo relies on Drizzle CLI behavior for schema generation and migrations.
+| Package | Severity | Advisory | Path | Runtime | Reachable | Decision |
+|---|---|---|---|---|---|---|
+| `unzipper` 0.10.14 | high | GHSA-2756-j7rr-9464 (Zip Slip) | `exceljs` -> `unzipper` | yes | no: only `exceljs/lib/stream/xlsx/workbook-reader.js` requires it; app code reads xlsx with `workbook.xlsx.load` (JSZip) and never uses `stream.xlsx`/`WorkbookReader` | keep; npm's fix is `exceljs@3.4.0`, a major downgrade |
+| `exceljs` 4.4.0 | high | through `archiver`, `unzipper`, `uuid` | direct | yes | see the rows of its dependencies | keep |
+| `archiver`, `archiver-utils`, `zip-stream` | moderate | through `glob` | `exceljs` -> `archiver` | yes | no: only `exceljs/lib/stream/xlsx/workbook-writer.js` requires `archiver`; app code writes with `writeBuffer` (JSZip) | keep |
+| `glob` 7.2.3 | moderate | GHSA-c6wh-w8c3-cv3g (`ignore` bypass when root contains braces) | `exceljs` -> `archiver` -> `archiver-utils`; `exceljs` -> `unzipper` -> `rimraf` | yes | no: both parents are on the unused streaming paths above | keep |
+| `rimraf` 2.7.1 | moderate | through `glob` | `exceljs` -> `unzipper` | yes | no (unused streaming reader) | keep |
+| `uuid` 8.3.2 | moderate | GHSA-w5hq-g745-h8pq (v3/v5/v6 with `buf`) | `exceljs` -> `uuid` | yes | no: `exceljs` calls only `v4()` without a buffer | keep |
+| `semver` 7.7.4 | moderate | GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) | `bullmq` -> `semver` | yes | no user input: `bullmq` compares Redis server version strings | keep; the fix is `bullmq` 6.x, and `bullmq` 5.x is frozen for the refactor program |
+| `esbuild` <=0.24.2, `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` | moderate | GHSA-67mh-4wv8-2f99 (dev server) | `drizzle-kit` -> `@esbuild-kit/esm-loader` | no (dev) | no: the migration CLI never starts the esbuild dev server | keep; the fix is `drizzle-kit@0.18.1`, and `drizzle-kit` 0.31.x is frozen |
 
 ## Decision
 
-Do not run `npm audit fix --force` for this finding in normal maintenance. The vulnerable path is a development/migration toolchain path, not the production Next.js runtime path. Forced remediation should only happen in a dedicated migration-tooling pass that verifies:
+Do not run `npm audit fix --force`. Each forced fix downgrades `exceljs` or `drizzle-kit`, or moves `bullmq` to a new
+major; all three are frozen or would need their own verified pass:
 
-- `npx drizzle-kit generate`
-- `npx drizzle-kit migrate`
-- existing migration output stability
-- `npm run build`
+- `exceljs`: the xlsx round-trip tests (`test:dictionary-import-hardening`, `test:community-tm-import`) and `npm run
+  build`. A later option is an `overrides` entry for `unzipper`, `uuid` and `archiver` at patched versions, verified by
+  the same tests.
+- `drizzle-kit`: `npx drizzle-kit generate`, `npx drizzle-kit migrate`, existing migration output stability and
+  `npm run build`.
 
 ## Completed Remediation
 
+- 2026-12-16 (W2-01): removed the unused `langchain`, `@langchain/community` and `@langchain/openai` packages and
+  their tree (`@langchain/classic`, `@langchain/langgraph*`, `openai` and others, 28 packages).
 - Bumped `next` and `eslint-config-next` to `16.2.6`.
 - Ran `npm audit fix` without force.
 - Cleared the prior high-severity production audit findings from `next`, `langsmith`, and `fast-xml-builder`.

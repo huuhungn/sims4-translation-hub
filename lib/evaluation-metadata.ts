@@ -1,14 +1,9 @@
 import { createHash } from 'node:crypto';
 import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import type { CandidateScore } from '@/types';
+import { EVALUATION_VERSION } from '@/domain/evaluation/freshness';
 
-export const EVALUATION_VERSION = 'sims4-eval-v3.0';
-
-export type EvaluationFreshnessContext = {
-  evaluationVersion: string;
-  promptHash: string;
-  modelName: string;
-};
+export { EVALUATION_VERSION, isCandidateScoreStale, type EvaluationFreshnessContext } from '@/domain/evaluation/freshness';
 
 export function stableHash(value: unknown): string {
   return createHash('sha256')
@@ -245,16 +240,4 @@ function asNumber(value: unknown): number | null {
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
-}
-
-export function isCandidateScoreStale(
-  candidate: CandidateScore | null | undefined,
-  freshness: EvaluationFreshnessContext | null
-): boolean {
-  if (!candidate) return false;
-  if (!candidate.evaluationVersion || candidate.evaluationVersion !== EVALUATION_VERSION) return true;
-  if (!freshness) return false;
-  if (!candidate.promptHash || candidate.promptHash !== freshness.promptHash) return true;
-  if (!candidate.modelName || candidate.modelName !== freshness.modelName) return true;
-  return false;
 }

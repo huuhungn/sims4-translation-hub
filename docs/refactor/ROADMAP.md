@@ -10,6 +10,11 @@ The owner delegated every decision. Waves are executed by AI agents: **one wave 
 worktree, verified locally, reviewed by the `code-reviewer` agent, merged only when CI is green on the exact head commit.
 Gate rows `D1`..`D6` are deploys, not PRs (plus one status-sync docs PR each).
 
+**SPEC changes (revision 6, edited in `SPEC.md` in the same docs PR):**
+
+- Default answers 24 (automatic approve paths re-check protected status in the `UPDATE`; approve-best skips
+  `human_edited` unless `forceApprove`, W8-11) and 25 (server-side actor resolver, W8-13).
+
 **SPEC changes (revision 5, edited in `SPEC.md` in the same docs PR):**
 
 - Hard constraint 1 and track R apply per commit, not per PR: a PR may move and change code only as a move-only
@@ -101,6 +106,9 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
 | W2-03 | Drop `legacy-peer-deps` or register each conflict | ops | todo | - |
+| W2-04 | Pin base image digests, MCP `npm audit`, CI token hardening | ops | todo | - |
+| W2-05a | Dictionary ingest protection DB characterization | refactor | todo | - |
+| W2-05b | Dictionary ingest keeps `human_edited` rows | behavior-change | todo | - |
 | W3-01 | Golden fixtures for the 7 prompt templates | refactor | todo | - |
 | W3-02 | Evaluation flow LLM-replay test | refactor | todo | - |
 | W3-03 | Workspace scope and freshness SQL snapshots, list/count DB test | refactor | todo | - |
@@ -111,6 +119,8 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W3-08 | Dictionary-reference runs, reset and failures DB characterization | refactor | todo | - |
 | W3-09 | Network capture script and baselines for the page splits | refactor | todo | - |
 | W3-10 | Route-level writer and refusal characterization for W9-07 | refactor | todo | - |
+| W3-11 | Approve-best DB characterization and delegating-writers scan | refactor | todo | - |
+| W3-12 | Mod-project delete DB characterization | refactor | todo | - |
 | D2 | Deploy gate 2 (Phases 2-3) | ops | todo | - |
 | W4-01 | `sims_pack_type` enum repair and orphan `0012` removal | db-schema | todo | - |
 | W4-02 | Trigram indexes as a migration | db-schema | todo | - |
@@ -138,6 +148,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W6-05b | `scripts/ops/_lib`: run-state and reports, remaining scripts | refactor | todo | - |
 | W6-05c | Strict flag parsing in `scripts/ops/_lib/cli.ts` | behavior-change | todo | - |
 | W6-06 | One env loader and redacted DB banner | refactor | todo | - |
+| W6-06b | Env loader: shell env wins over `.env.local` | behavior-change | todo | - |
 | W6-07a | Worker registry table | refactor | todo | - |
 | W6-07b | Worker clean shutdown | behavior-change | todo | - |
 | W6-08 | Compose env anchor and env schema parity | ops | todo | - |
@@ -163,6 +174,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W7-09 | `evaluateWorkspaceOptionsBatch` phases | refactor | todo | - |
 | W7-10a | Ops library parts into `services/ops/` | pure-move | todo | - |
 | W7-10b | Worker calls typed ops functions instead of spawning `npm` | behavior-change | todo | - |
+| W7-11 | Batch-translate cancel and failure mark only not-yet-applied rows | behavior-change | todo | - |
 | W8-02 | Bulk delete archive table | db-schema | todo | - |
 | W8-03a | Bulk delete archives rows and versions in the same transaction | security-fix | todo | - |
 | W8-03b | Bulk delete confirmation token, UI sends it | security-fix | todo | - |
@@ -174,6 +186,10 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W8-08 | Image optimizer and security headers | security-fix | todo | - |
 | W8-09 | MCP bulk-destructive gate, password from passed env | security-fix | todo | - |
 | W8-10 | Set-based guarded bulk approve and unapprove | behavior-change | todo | - |
+| W8-11 | Harden: approve paths re-check status in the UPDATE | security-fix | todo | - |
+| W8-12 | Audit rows record the real outcome | behavior-change | todo | - |
+| W8-13 | Harden: server-side actor resolver | security-fix | todo | - |
+| W8-14 | Harden: mod-project delete archives and needs a confirmation token | security-fix | todo | - |
 | D5 | Deploy gate 5 (Phases 7-8) | ops | todo | - |
 | W9-01 | Workspace page: pure modules | pure-move | todo | - |
 | W9-01b | Workspace page: hidden duplicate pane removal | refactor | todo | - |
@@ -198,7 +214,9 @@ W8-01 of revision 1 is retired: its unscoped-branch throw moved to W1-06. Revisi
 added W0-09c and W8-11. Revision 4 added W0-00 and W0-09d, split W0-02 into W0-02a/b and W7-02 into W7-02a/b, and
 moved W8-11 to Phase 1 as W1-07 (a live approved-row demotion path must not stay open through D1-D4). Revision 4
 review fixes added W3-10, W5-00 and W5-04c. Revision 5 added W1-08, the environment locks and the execution-time
-verification rule.
+verification rule. Revision 6 (2026-12-16, architect audit gaps, decided by the orchestrator in #98) added W2-04,
+W2-05a/b, W3-11, W3-12, W6-06b, W7-11 and W8-11..W8-14, and the "Concurrent non-program work" shared rule; W8-11 is a
+new wave that reuses the id W1-07 vacated.
 
 ## Program setup
 
@@ -261,12 +279,13 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
   `env:SCRATCH` for their whole live step, and take it before `FREEZE` step 1 so no frozen window waits on a lock.
   CI's `db` job uses its own service containers and needs no claim. Waves that need the claim:
   - `env:SCRATCH` (a `restore`/`up`, `MCP-CHECK`, `NET-CHECK` or `D-PROC`): W0-10, W0-12, W0-13b, W1-03, W1-06,
-    W1-07, W3-09, W4-01, W4-02, W4-03, W4-04, W4-05, W5-00, W5-01, W6-01, W6-02, W6-07a, W6-07b, every Phase 7 row
-    (W7-01..W7-10b; the phase header requires `MCP-CHECK`), every Phase 8 row (W8-02..W8-10; the phase header names
+    W1-07, W2-04, W3-09, W4-01, W4-02, W4-03, W4-04, W4-05, W5-00, W5-01, W6-01, W6-02, W6-07a, W6-07b, every Phase 7 row
+    (W7-01..W7-11; the phase header requires `MCP-CHECK`), every Phase 8 row (W8-02..W8-14; the phase header names
     `MCP-CHECK`, and W8-02 runs `D-PROC`), W9-01, W9-01b, W9-02, W9-03a-c, W9-04a-c, W9-05, W9-06, W9-07a-c, W9-09, D5, D6, W10-01.
   - `env:TEST` (`npm run test:db` or the TEST compose): W0-08a, W0-08b, W0-08r, W0-09a, W0-09b, W0-09c, W1-03,
-    W1-05, W1-06, W1-07, W3-03, W3-04, W3-08, W3-10, W5-03, W5-09, W6-10a, W7-02a, W7-02b, W7-03, W7-05, W7-06a,
-    W7-06b, W8-03a, W8-03b, W8-04, W8-05, W8-10, W9-07a-c, W10-01, and any other wave whose `STD` run includes
+    W1-05, W1-06, W1-07, W2-05a, W2-05b, W3-03, W3-04, W3-08, W3-10, W3-11, W3-12, W5-03, W5-09, W6-10a, W7-02a,
+    W7-02b, W7-03, W7-05, W7-06a, W7-06b, W7-11, W8-03a, W8-03b, W8-04, W8-05, W8-10, W8-11, W8-12, W8-13, W8-14,
+    W9-07a-c, W10-01, and any other wave whose `STD` run includes
     `test:db` (a change under `services/`, `workers/`, `db/` or `app/api`).
 - **Claim race.** After posting a claim (file or `env:` lock), re-read the tracking issue. If an overlapping claim
   without a matching `release` was posted earlier than yours (by comment timestamp), yours loses: post
@@ -339,6 +358,14 @@ Status table.
   `translation_suggestions` or `semantic_translation_memory` on the live DB, and no runtime verify uses the live stack.
   Only `D-PROC`, `DEPLOY`, `DB-ROLLBACK` and the read-only dumps and queries of W0-06 and W10-01 touch live, and
   those run dumps, read-only queries, migrations or containers, never data writes.
+- **Concurrent non-program work.** A PR outside this program (a feature, a fix, a data pass) follows the same rules
+  where they meet the program: it posts a `claim` in the tracking issue for the files it edits before branching, like a
+  wave, and waits on overlapping claims (the never-double-claimed files above included); it applies a migration to the
+  live DB only through `D-PROC` (full dump, rehearsal, freeze, read-back), never by hand or after a schema-only dump;
+  and it records in the tracking issue every change to STBL export output or to an HTTP route shape, with the PR link,
+  so W10-01's A/B export comparison and `MCP-CHECK` fixtures account for it instead of reporting it as a refactor
+  regression. Evidence: PR #130 applied migration 0037 to the live DB after a schema-only dump and edited
+  never-double-claimed files without a claim.
 - **Frozen:** prompt bytes, `EVALUATION_VERSION`, prompt-hash inputs, MCP tool names/schemas/defaults/output shapes,
   HTTP shapes, queue names, `drizzle-orm` 0.45.x, `drizzle-kit` 0.31.x, `bullmq` 5.x, `next` 16.x.
 - **Anchors are symbols.** Waves name functions, types and constants, not line numbers; earlier waves move lines.
@@ -1539,7 +1566,11 @@ before D1.
 
 ## Phase 2: dependency diet
 
-Exit: `npm ls langchain @langchain/community @langchain/openai @langchain/ollama` is empty; image smaller.
+Exit: `npm ls langchain @langchain/community @langchain/openai @langchain/ollama` is empty; image smaller; base images
+pinned by digest (W2-04); the dictionary ingest keeps `human_edited` rows (W2-05b).
+
+W2-04 and W2-05a/b joined this phase in revision 6 so they ship at D2: W2-04 is supply-chain hygiene next to the
+dependency work, and W2-05a/b close a live overwrite path that must not stay open until D3.
 
 ### W2-01 Remove dead LangChain packages, declare deps, `.dockerignore`
 - Type: refactor; Size: ~80 plus lockfile; Deps: D1; Parallel: yes with Phase 3; OWNER-NOTIFY: no
@@ -1571,6 +1602,98 @@ Exit: `npm ls langchain @langchain/community @langchain/openai @langchain/ollama
   each conflict in the register.
 - Verify: `STD`; `scratch-stack.ps1 build`.
 - Acceptance: flag gone, or every remaining conflict documented.
+- Rollback: `REVERT`.
+- Roadmap correction (orchestrator, 2026-12-16): the D1-scope summary in #98 (issuecomment-7759454522) deferred "Node
+  digest pin and MCP npm audit -> W2-03 scope", but this section never contained them. They are W2-04's scope, with
+  the CI token hardening deferred from W0-01 (issuecomment-7700429299); W2-03 stays as written above.
+
+### W2-04 Pin base image digests, MCP `npm audit`, CI token hardening
+- Type: ops; Size: ~120 plus the MCP lockfile; Deps: W2-03; Parallel: yes with Phase 3 and W2-05a/b; OWNER-NOTIFY: no
+  (yes only if step 4 adds a D2 live step)
+- Goal: follow-ups deferred by the W0-01 and W0-10 reviews (#98, #117): reproducible base images, every known critical
+  and high advisory in the MCP server tree fixed or registered, and a least-privilege CI token.
+- Files: `Dockerfile` (`FROM` line), `docker-compose.yml`, `docker-compose.scratch.yml`, `docker-compose.test.yml`
+  (`image:` lines only), `.github/workflows/ci.yml` (whole file: `permissions`, every `uses:` and the `db` job service
+  image), `mcp/sims4-hub-mcp-server/package.json`, `mcp/sims4-hub-mcp-server/package-lock.json`,
+  `docs/npm-audit-risk-register.md`. Claim `env:SCRATCH` for the build and `MCP-CHECK`.
+- Steps:
+  1. Pin by digest (`name:tag@sha256:<digest>`, tag kept for readers): `node:24-alpine` in the `Dockerfile` `base`
+     stage; `redis:7-alpine` and `pgvector/pgvector:pg16` in the three compose files and the CI `db` service;
+     `cloudflare/cloudflared:latest` (the opt-in `tunnel` profile) in `docker-compose.yml`. For Redis, pgvector and
+     cloudflared use the digest the live containers run today (read-only `docker inspect --format '{{.Image}}'` and
+     `docker image inspect --format '{{json .RepoDigests}}'`), so the pin changes no engine at D2; for Node use the
+     digest the current `:local` build used. One table in the PR body: image, tag, digest, source of the digest.
+  2. MCP advisories: `npm audit` in `mcp/sims4-hub-mcp-server` (2026-12-16: 2 critical, `cross-spawn` and
+     `proxy-addr`; 7 high, among them the direct dependencies `@modelcontextprotocol/sdk` and `zod`, then `body-parser`,
+     `express-rate-limit`, `fast-uri`, `hono`, `ip-address`). Fix with `npm audit fix` (never `--force`) or a bump of the
+     direct dependency inside its current major; after each bump run the MCP tests and `MCP-CHECK`. A bump that changes
+     either `tools-list` snapshot or a route-shape fixture is reverted (MCP schemas are frozen) and the advisory goes in
+     the register instead. Every advisory left open gets a register row: package, advisory id, dependency path, severity,
+     reachable from the MCP server or not, why not fixed.
+  3. CI: workflow-level `permissions: contents: read` (a job that needs more gets its own job-level block, named in the
+     PR); `persist-credentials: false` on every `actions/checkout`; every `uses:` pinned to a full commit SHA with the
+     tag in a trailing comment (`actions/checkout@<40-hex> # v4`).
+  4. Postgres password: the tracked `docker-compose.yml` sets `POSTGRES_PASSWORD: postgres` and binds
+     `127.0.0.1:5433`. Read-only check of the live stack: `docker port` of the live db container and the db `ports` in
+     `LIVE-COMPOSE config`. If every binding is `127.0.0.1`, record "not changed, localhost only" in the PR body and in
+     the register. If any binding is wider (`0.0.0.0`, a LAN or tailnet address), add a "D2 live step" note under this
+     section: D2 rotates the password at `DEPLOY` step 5 (new value in the live `.env` and `DATABASE_URL`, never
+     printed, OWNER-NOTIFY before and after), and post the same in the tracking issue.
+- Verify: `STD`; `scratch-stack.ps1 build` and `up` with the pinned images (`docker compose ... config` shows the
+  digests); `MCP-CHECK`; the MCP `npm audit` output before and after in the PR; `git grep -nE "uses: [^@]+@v[0-9]"
+  .github/workflows` prints nothing; CI green on the PR with the read-only token.
+- Acceptance: no unpinned image in `Dockerfile`, the three compose files or CI; every critical and high MCP advisory
+  fixed or in the register; checkout keeps no token; the Postgres decision recorded.
+- Rollback: `REVERT` (the MCP lockfile restores with `npm ci` in the MCP folder).
+
+### W2-05a Dictionary ingest protection DB characterization
+- Type: refactor (tests only); Size: ~250 plus fixtures; Deps: D1; Parallel: yes with Phase 3 and W2-04; OWNER-NOTIFY:
+  no
+- Goal: W2-05b edits `services/dictionary.service.ts`, whose three writer entries in
+  `tests/architecture/untouched-writers.json` have `characterizedBy: null`, so the W0-09d check blocks any added line
+  there until a characterization is merged in an earlier PR (SPEC constraint 7). This wave pins today's protection
+  outcome of both ingest paths.
+- Files: `tests/db/dictionary-ingest-protection.db.test.ts`,
+  `tests/fixtures/dictionary/ingest-protection.expected.json` (new); `tests/architecture/untouched-writers.json`
+  (`characterizedBy` and `reason` of the `upsertDictionaryRecords`, `ingestSimpleVietnameseTranslations` and
+  `markTranslationsStaleForChangedSources` entries).
+- Steps:
+  1. Seed one translation per status (`approved`, `human_edited`, `needs_review`, `ai_translated` and the other
+     statuses of the W0-09 seed helper `tests/db/seed-translation-statuses.ts`) on base-game or expansion pack keys only:
+     the `FP`/`EC` prefixes map to the `extra_content` label, which a fresh DB lacks until W4-01 (W5-09 covers those).
+  2. Run each ingest path with a differing Vietnamese text for every seeded row: `upsertDictionaryRecords` through
+     `ingestTranslationDictionaryPayload` (its in-loop `existing?.status === 'approved'` branch, then the
+     `onConflictDoUpdate` that sets `vietnameseText` from `excluded` and `status: 'needs_review'`), and
+     `ingestSimpleVietnameseTranslations` (its `existing.status === 'approved'` branch, then the direct `update` that
+     sets `vietnameseText` and `status: 'needs_review'`). One more case per path changes the English source so
+     `markTranslationsStaleForChangedSources` runs.
+  3. Record per row: `vietnamese_text`, `status`, `updated_at` changed or not, `last_target_import_state`, versions and
+     suggestions added. Today an approved row keeps its text and gets a candidate; a `human_edited` row is overwritten
+     and set to `needs_review` (the finding W2-05b fixes).
+  4. Set `characterizedBy` of the three entries to the new test (this PR adds no line to the service file).
+- Verify: `STD` with `test:db`; expected JSON produced by unchanged code.
+- Acceptance: both paths pinned for every seeded status; the three entries carry `characterizedBy`.
+- Rollback: `REVERT`.
+
+### W2-05b Dictionary ingest keeps `human_edited` rows
+- Type: behavior-change; Size: ~60 plus fixture lines; Deps: W2-05a; Parallel: yes with Phase 3 and W2-04;
+  OWNER-NOTIFY: no
+- Goal: an urgent live overwrite path. Both ingest paths in `services/dictionary.service.ts` protect only `approved`;
+  a `human_edited` row (an autosaved reviewer draft, `autosaveWorkspaceString` in `services/workspace.service.ts`) is
+  overwritten with the imported text and set to `needs_review` on the next dictionary or simple Vietnamese upload.
+- Files: `services/dictionary.service.ts` (`upsertDictionaryRecords` and `ingestSimpleVietnameseTranslations`, the
+  protection checks only), `tests/fixtures/dictionary/ingest-protection.expected.json` (the `human_edited` cases),
+  `tests/db/dictionary-ingest-protection.db.test.ts` (one new assertion per path).
+- Steps: one change commit. A module-local helper `isIngestProtectedStatus(status)` (`approved` or `human_edited`;
+  W5-03 later replaces it with `isProtectedStatus`) replaces both `=== 'approved'` checks, so a `human_edited` row
+  takes the approved branch: text, status and `updated_at` untouched, the imported text added as a candidate, the
+  import-state columns set to `candidate_added` as for approved rows. The protected counter and diagnostics sample keep
+  their names (HTTP and MCP shapes are frozen); only their counts include `human_edited` rows now. Other statuses
+  behave as before.
+- Verify: `STD` with `test:db`; in the expected JSON only the `human_edited` cases change (text, status and
+  `updated_at` untouched, candidate added) on both paths; approved and every other status unchanged; the new assertion
+  fails against the old service; `untouched-writers` check passes (W2-05a merged).
+- Acceptance: no ingest path changes the text or status of an approved or human_edited row.
 - Rollback: `REVERT`.
 
 ## Phase 3: characterization before each hotspot moves
@@ -1625,6 +1748,11 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD` with `test:db`.
 - Acceptance: snapshots committed and green.
 - Rollback: `REVERT`.
+- Roadmap correction (orchestrator, 2026-12-16): PR #129 added `sort: 'visibility'` to `listWorkspaceStrings` (a
+  `leftJoin` of `gameStringContexts` and a `buildVisibilityScoreSql` `ORDER BY`, only when that sort is chosen, with an
+  offset cursor from `parseVisibilityOffset`). The `.toSQL()` combinations include `sort=visibility` with and without a
+  pack filter, and the list DB test pins one visibility-sorted page and its `nextCursor` beside the default order
+  (`tests/db/workspace-visibility.db.test.ts` from #129 already covers the score; do not duplicate it).
 
 ### W3-04 DB-backed STBL export characterization
 - Type: refactor (tests only); Size: ~300 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
@@ -1719,6 +1847,9 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD` (the script is outside the `npm test` glob); `--self-test` output; two identical captures pasted.
 - Acceptance: `NET-CHECK` usable for W9-01..W9-06.
 - Rollback: `REVERT`.
+- Roadmap correction (orchestrator, 2026-12-16): the workspace session also switches the list to `sort=visibility`
+  (added by PR #129) and loads the next page with its offset cursor, so the visibility request and its rendered order
+  are in the baseline.
 
 ### W3-10 Route-level writer and refusal characterization for W9-07
 - Type: refactor (tests only); Size: ~350 plus fixtures (split `W3-10a`/`b` by the size rule); Deps: D1 (W0-08a,
@@ -1746,9 +1877,58 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
   all green on main before W9-07a-c branch.
 - Rollback: `REVERT`.
 
+### W3-11 Approve-best DB characterization and delegating-writers scan
+- Type: refactor (tests only); Size: ~300 plus fixtures; Deps: D1; Parallel: yes with W3-01..W3-10, W3-12;
+  OWNER-NOTIFY: no
+- Goal: `bulkApproveHighestScoredTranslations` (approve-best, `POST /api/workspace/strings/bulk-approve-best`, in
+  `services/translation-suggestions.service.ts`) writes `translations`, `translation_versions` and
+  `translation_suggestions` only through `approveTranslationSuggestion` and `autoApproveWorkspaceOption`, so the W0-09d
+  scan (direct `.insert(`/`.update(`/`.delete(` calls) misses it: it is in neither the W0-09 matrix nor
+  `untouched-writers.json`. W7-05 moves it and W8-10/W8-11 change it, so its outcome is pinned first.
+- Files: `tests/db/approve-best.db.test.ts`, `tests/fixtures/approve-best.expected.json` (new);
+  `tests/architecture/untouched-writers.test.ts` and `scripts/check-untouched-writers.mjs` (the delegating list);
+  `tests/architecture/untouched-writers.json` (a `delegating` array).
+- Steps:
+  1. DB characterization on seeded rows: one row per status with a rank-1 `autoApproveEligible` candidate score
+     pointing at a `ready` suggestion, one pointing at a history option (the `autoApproveWorkspaceOption` path), and the
+     skip cases (no scores, rank 1 not eligible, the pet-breed deferral of `shouldDeferUnchangedPetBreedAutoApproval`,
+     unparsable option id). Record per row: text, status, version rows, materialized suggestions, audit rows, recorded
+     semantic jobs, and the returned counts. Today approved rows are skipped and `human_edited` rows are approved over
+     (the finding W8-11 fixes).
+  2. Delegating writers: the scan also lists every function outside the matrix writers' own file group that calls a
+     matrix writer or an `untouched-writers.json` writer (today, for example, `bulkApproveHighestScoredTranslations`,
+     `finalizeWorkspaceOptionEvaluations` and `services/approved-consistency.service.ts` calling
+     `approveTranslationSuggestion`). Each goes in the new `delegating` array as `{file, symbol, calls, characterizedBy}`;
+     the test fails on a delegating caller that is not listed, and the CI check treats a listed entry with
+     `characterizedBy: null` like an untouched writer (no added lines until characterized). The exact list goes in the
+     PR body.
+- Verify: `STD` with `test:db`; expected JSON produced by unchanged code; the scan test fails on a local commit that
+  adds an unlisted caller of `approveTranslationSuggestion` (shown in the PR, not committed).
+- Acceptance: approve-best pinned for every seeded status and skip case; delegating writers listed and enforced;
+  `bulkApproveHighestScoredTranslations` has `characterizedBy` set to the new test.
+- Rollback: `REVERT`.
+
+### W3-12 Mod-project delete DB characterization
+- Type: refactor (tests only); Size: ~200 plus fixtures; Deps: D1; Parallel: yes with W3-01..W3-11; OWNER-NOTIFY: no
+- Goal: `deleteProjectCascade` (`services/project.service.ts`, `DELETE /api/projects/[projectId]`) deletes every
+  translation of a mod project, approved rows included, and is listed in `untouched-writers.json` with
+  `characterizedBy: null`. W8-14 changes it, so today's outcome is pinned first.
+- Files: `tests/db/project-delete.db.test.ts`, `tests/fixtures/project-delete.expected.json` (new);
+  `tests/architecture/untouched-writers.json` (`characterizedBy` of the `deleteProjectCascade` entry).
+- Steps: seed a mod project (files, source strings, translations in every status with versions and suggestions) and a
+  second project that must stay untouched; call `deleteProjectCascade` and record the rows left in `translations`,
+  `translation_versions`, `translation_suggestions`, `semantic_translation_memory`, `project_source_strings`,
+  `project_files`, `projects`, the `project.deleted` audit row and the returned summary; the refusals (missing project:
+  `NotFoundError`; non-mod project: `ValidationError`) through the route handler with exact response bytes.
+- Verify: `STD` with `test:db`; expected JSON produced by unchanged code.
+- Acceptance: delete outcome and refusals pinned; the entry carries `characterizedBy`.
+- Rollback: `REVERT`.
+
 ### D2 Deploy gate 2
-- Type: ops (live deploy); Deps: every W2-* and W3-* row merged or skipped; OWNER-NOTIFY: yes
-- Steps: `DEPLOY`; status-sync docs PR.
+- Type: ops (live deploy); Deps: every W2-* and W3-* row merged or skipped (W2-01..W2-05b, W3-01..W3-12);
+  OWNER-NOTIFY: yes
+- Steps: `DEPLOY`, plus the Postgres password rotation at `DEPLOY` step 5 only if W2-04 recorded a "D2 live step"
+  (live db port bound beyond localhost); status-sync docs PR.
 - Acceptance: as D1 (checksum identical, `/workspace` loads, CI green).
 
 ## Phase 4: migration chain repairs (live DB)
@@ -1890,7 +2070,8 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Goal: arch A3: `PROTECTED_STATUSES`, `isProtectedStatus()`, `protectedStatusSql(column)` replace every inline copy.
 - Files: `domain/translation-status.ts` (new, with unit test), `services/translation.service.ts` (the protected-status
   checks inside `applyBatchGeneratedSuggestion`, `applyGeneratedFallbackResult`, `applyCandidateEvaluationResult`,
-  `markCandidateEvaluationFailure`, and the W1-07 check in `markBatchTranslationFailure`), the W1-06 check in the bulk-delete functions, other inline copies found by grep
+  `markCandidateEvaluationFailure`, and the W1-07 check in `markBatchTranslationFailure`), the W1-06 check in the bulk-delete functions,
+  the W2-05b helper `isIngestProtectedStatus` in `services/dictionary.service.ts`, other inline copies found by grep
   (exact list posted in the claim before branching; `services/evaluation.service.ts` copies included, since W5-04a
   waits for this wave); `tests/architecture/approved-status-literal.test.ts` (allowlist of files that may contain
   `status: 'approved'` today; shrinks later).
@@ -2015,6 +2196,11 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Verify: `STD` with `test:db`.
 - Acceptance: pinned and green; must merge before W9-07b.
 - Rollback: `REVERT`.
+- Roadmap correction (orchestrator, 2026-12-16): this wave runs after W2-05b (D2), so it characterizes the post-W2-05b
+  behaviour (approved and human_edited rows keep text and status on both paths) and covers
+  `ingestSimpleVietnameseTranslations` as well as the `upsertDictionaryRecords` merge and `merge_mark_missing` runs,
+  now including `FP`/`EC` pack keys (the `extra_content` label exists after W4-01). It extends W2-05a's seeds instead
+  of writing new ones and does not repeat W2-05a's per-status protection cases.
 
 ### D3 Deploy gate 3
 - Type: ops (live deploy); Deps: every W4-*, W5-* row merged or skipped (W4-05 done); OWNER-NOTIFY: yes
@@ -2111,6 +2297,25 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Acceptance: one loader; every entry style resolves the same `DATABASE_URL` as before.
 - Rollback: `REVERT`.
 
+### W6-06b Env loader: shell env wins over `.env.local`
+- Type: behavior-change; Size: ~80; Deps: W6-06; Parallel: yes with W6-07a..W6-11b (not W6-05a/b, which edit dotenv
+  entry points under `scripts/ops`); OWNER-NOTIFY: no
+- Goal: `db/index.ts` and 10 scripts (2026-12-16) load `.env.local` with `dotenv.config({ path: '.env.local', override:
+  true })`, so a value set in the shell (a `DATABASE_URL` pointing at TEST or SCRATCH, for example) is silently replaced
+  by the file's value and the command runs against the database `.env.local` names. After W6-06 that rule lives in one
+  place, `lib/env-loader.ts`; this wave drops `override: true` there, so the precedence is shell, then `.env.local`,
+  then `.env`. SPEC default 14 governs W6-06 (the refactor keeps today's behaviour); this is the separate behaviour
+  change it leaves room for.
+- Files: `lib/env-loader.ts`, `tests/env-loader.test.ts` (the W3-06 cases whose expected value changes),
+  `docs/ops/` env note if one names the old precedence (claim names it).
+- Steps: one change commit; grep that no entry point still calls `dotenv.config` with `override` (W6-06 moved them all).
+  Outside callers recorded by W3-06 (scheduled tasks under `Documents\ops`) are checked for a shell `DATABASE_URL` that
+  differs from `.env.local`; any found is listed in the PR body, since it now wins.
+- Verify: `STD`; the W3-06 env test shows the old (file wins) and new (shell wins) result for a shell-set
+  `DATABASE_URL`; every case without a shell value resolves as before.
+- Acceptance: no `override: true` left; a shell-set value is never replaced by `.env.local`.
+- Rollback: `REVERT`.
+
 ### W6-07a Worker registry table
 - Type: refactor; Size: ~200; Deps: D3; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no
 - Goal: ops F13 (structure only): `run-worker.ts` builds its workers from a registry table; identical startup log
@@ -2205,7 +2410,7 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Rollback: `REVERT`.
 
 ### D4 Deploy gate 4
-- Type: ops (live deploy); Deps: every W6-* row merged or skipped; OWNER-NOTIFY: yes
+- Type: ops (live deploy); Deps: every W6-* row merged or skipped (W6-06b included); OWNER-NOTIFY: yes
 - Steps: `DEPLOY` (compose changes from W6-07b and W6-08 apply here; `LIVE-COMPOSE config` diff checked); status-sync PR.
 - Acceptance: as D1; worker stops within the grace period on the post-deploy restart.
 
@@ -2260,11 +2465,18 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Acceptance / Rollback: `evaluation.service.ts` keeps orchestrators plus barrel / `REVERT`.
 
 ### W7-05 Suggestions service split
-- Type: pure-move; Size: block moves plus ~80; Deps: D4, W0-09c; Parallel: yes with W7-01..W7-04, W7-06a/b, W7-07;
-  OWNER-NOTIFY: no
+- Type: pure-move; Size: block moves plus ~80; Deps: D4, W0-09c, W3-11; Parallel: yes with W7-01..W7-04, W7-06a/b,
+  W7-07; OWNER-NOTIFY: no
 - Files: `services/translation-suggestions.service.ts` into
-  `services/suggestions/{workspace-options,scores,crud,bulk-approve}.service.ts`.
-- Verify: `STD` with `test:db` (W0-09b/c expected JSON unchanged); `MOVE-CHECK`; `MCP-CHECK`.
+  `services/suggestions/{workspace-options,scores,crud,bulk-approve}.service.ts`; for the recapture,
+  `scripts/ops/seed-scratch-project.ts` and `scripts/ops/capture-mcp-route-shapes.ts` (the suggestion case only) and
+  `tests/fixtures/mcp/route-shapes.json` (that key only).
+- Steps: before the move, recapture the route-shape item the W0-13b correction left unpinned: on SCRATCH, the seeder
+  adds one `ready` suggestion on its `read` row, and the capture of `GET /api/workspace/strings/:id/suggestions` then
+  pins the `listWorkspaceOptions` item shape (first commit, from unchanged service code; every other key of the fixture
+  stays byte-identical, or the seed change is made opt-in for that capture); then move; `MCP-CHECK` after the move
+  compares against it.
+- Verify: `STD` with `test:db` (W0-09b/c and W3-11 expected JSON unchanged); `MOVE-CHECK`; `MCP-CHECK`.
 - Acceptance / Rollback: as plan 7 / `REVERT`.
 
 ### W7-06a Dictionary-reference service split: runs and reset
@@ -2330,6 +2542,23 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Acceptance: no `spawn('npm'` in `workers/`.
 - Rollback: `REVERT`.
 
+### W7-11 Batch-translate cancel and failure mark only not-yet-applied rows
+- Type: behavior-change; Size: ~120; Deps: D4; Parallel: yes with W7-01..W7-10b (no shared file); OWNER-NOTIFY: no
+- Goal: the W1-07 follow-up deferred in #98. In `workers/batch-translate.worker.ts` the job applies its results row by
+  row (`applyBatchGeneratedSuggestion`, with `assertJobNotCancelled` before each); on cancellation or failure both
+  `catch` branches call `markBatchTranslationFailure` for every row of the job, so rows whose result was already
+  applied are set back to `needs_review` and their fresh `evaluationReason` is replaced by the failure text (W1-07
+  already keeps approved and human_edited rows out of that update).
+- Files: `workers/batch-translate.worker.ts` (the apply loop and both `catch` branches), a worker test with a stubbed
+  service (new, `tests/batch-translate-worker.test.ts`) or a DB case if the stub cannot reach the branches.
+- Steps: one change commit. The apply loop records the ids it applied; both branches mark only the job's rows not in
+  that set. The `stopped` progress update and `job.discard()` stay as they are.
+- Verify: `STD` with `test:db`; the test cancels after the second of four applied rows and fails after the second, and
+  shows the old outcome (all four marked) and the new one (two marked, the applied two keep their status and
+  `evaluationReason`); `MCP-CHECK` (phase header).
+- Acceptance: a cancelled or failed batch never demotes or relabels a row whose result it applied.
+- Rollback: `REVERT`.
+
 ## Phase 8: hardening of destructive and exposed paths
 
 SPEC G8, track H. Every `security-fix` title starts with `Harden:`, carries a test of old versus new behaviour, and
@@ -2368,13 +2597,19 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Goal: `scope: "all"`, and `includeApproved: true`, require a server-issued confirmation token; the workspace UI
   requests and sends it.
 - Files: `app/api/workspace/strings/bulk-delete/route.ts`, the service, `app/workspace/page.tsx` (the bulk-delete
-  handler only), tests.
+  handler and `handleDelete`, the single-row delete dialog), tests.
 - Verify: `STD` with `test:db`; `npm run build`; `MCP-CHECK`; on SCRATCH: bulk delete with `scope: "all"` from the UI
   succeeds with the token and the route refuses without it.
 - Rollback: `REVERT`.
 - Note (W1-11): id-based deletes of approved or human_edited rows are already refused since W1-11 (the follow-up W1-06
   left for this wave), and W1-11 updated both bulk-delete confirm texts to say protected rows are kept or refused; the
   token here gates only `scope: "all"` and `includeApproved: true`.
+- Roadmap correction (orchestrator, 2026-12-16): `handleDelete` (single-row delete in the editor pane) still opens a
+  `delete-translation` confirm that says the string and its version history are deleted for good, even on an approved
+  or human_edited row that the server refuses since W1-11 (400). The dialog warns and offers no delete for those rows
+  (detail status read client-side), so the UI matches the server; the server refusal stays the authority.
+  `app/workspace/page.tsx` is about 8,480 lines on 2026-12-16 (the audit's 8,358 is stale); anchor on `handleDelete`
+  and `handleBulkDelete`, not line numbers.
 
 ### W8-04 Move `migrate-imports` logic into `services/workspace/`
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-03; Parallel: yes with W8-02..W8-03b, W8-06a..W8-09;
@@ -2438,7 +2673,8 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Rollback: `REVERT`.
 
 ### W8-10 Set-based guarded bulk approve and unapprove
-- Type: behavior-change; Size: ~300; Deps: W7-03, W7-05; Parallel: yes with W8-04..W8-09 under claims; OWNER-NOTIFY: no
+- Type: behavior-change; Size: ~300; Deps: W7-03, W7-05, W3-11; Parallel: yes with W8-04..W8-09 under claims;
+  OWNER-NOTIFY: no
 - Goal: db M2: one guarded statement per bulk operation, using `revertBulkApproval`'s WHERE pattern; output (versions,
   audit rows, recorded semantic jobs) identical to the matrix except atomicity.
 - Files: `services/workspace/mutations.service.ts` (bulk approve and unapprove), `services/suggestions/bulk-approve.service.ts`,
@@ -2447,10 +2683,104 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
   commit shows today's partial outcome).
 - Rollback: `REVERT`.
 
-W8-11 of revision 3 moved to Phase 1 as W1-07.
+W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the wave below.
+
+### W8-11 Harden: approve paths re-check status in the UPDATE
+- Type: security-fix; Size: ~250; Deps: W7-05, W3-11; Parallel: yes with W8-02..W8-09, W8-13, W8-14 under claims (not
+  W8-10 or W8-12: same functions); OWNER-NOTIFY: no
+- Goal: two holes with one fix, SPEC default 24. (1) Strict auto-approve race: `finalizeWorkspaceOptionEvaluations`
+  reads the row's `status`, then awaits the LLM tie-break judge (`resolveTieWithLlmJudge`), then calls
+  `autoApproveWorkspaceOption`; the `UPDATE` in `approveTranslationSuggestion` matches on `id` only, so a row a reviewer
+  approved or edited during the judge call is overwritten (the W1-10 guard checks the stale read). (2) Approve-best:
+  `bulkApproveHighestScoredTranslations` skips only `approved` rows, so it approves over `human_edited` drafts; the
+  orchestrator decided it skips them unless `forceApprove`, as W1-10 decided for strict auto-approve.
+- Files: the `services/suggestions/*` files holding `approveTranslationSuggestion`, `autoApproveWorkspaceOption`,
+  `finalizeWorkspaceOptionEvaluations` and `bulkApproveHighestScoredTranslations` after W7-05 (claim names them),
+  `app/api/workspace/strings/bulk-approve-best/route.ts` (optional `forceApprove` body field, default false),
+  `app/api/workspace/suggestions/[id]/approve/route.ts` and `services/approved-consistency.service.ts` (pass the
+  explicit flag), the W0-09b and W3-11 expected JSON (the cases that flip only), a new race case in the W0-09b test.
+- Steps: one change commit. `approveTranslationSuggestion` gains an optional `explicit` flag; without it the `UPDATE`
+  adds `status not in ('approved', 'human_edited')` (the `protectedStatusSql` helper of W5-03), and when it returns no
+  row the function writes no version, audit row or semantic job and reports the row as skipped (the existing
+  `approvalStatus: 'skipped'` of finalize and `skippedCount` of approve-best carry it; no response shape changes).
+  Explicit human actions pass `explicit: true` and behave as today: the single-suggestion approve route (and so the MCP
+  `sims4_workspace_approve_suggestion` tool), approved-consistency propagation, and finalize with `forceApprove`
+  (explicit best). Approve-best skips `human_edited` rows in its pre-check unless the request sets `forceApprove`, and
+  passes the predicate for the race; the workspace UI sends no `forceApprove`, so it skips drafts.
+- Verify: `STD` with `test:db`; the race case (a stubbed judge that approves the row through
+  `approveTranslationSuggestion` with `explicit: true` before it returns) shows the old overwrite and the new skip;
+  approve-best on a `human_edited` row shows old approved, new skipped, and approved with `forceApprove: true`; every
+  other W0-09b and W3-11 case unchanged; `MCP-CHECK` (tools list and route shapes unchanged).
+- Acceptance: no automatic approve path replaces the text of a row that is approved or human_edited at `UPDATE` time;
+  explicit approvals unchanged.
+- Rollback: `REVERT`.
+
+### W8-12 Audit rows record the real outcome
+- Type: behavior-change; Size: ~120; Deps: W7-05; Parallel: yes with W8-02..W8-09, W8-13, W8-14 (not W8-11: same
+  function; merge after it if both are open); OWNER-NOTIFY: no
+- Goal: two audit rows claim more than happened. `finalizeWorkspaceOptionEvaluations` writes
+  `translation.option_evaluation_finalized` before the protected-row guard, with `autoApprove: input.autoApprove ===
+  true && Boolean(recommendedOption)`, so a skipped protected row is logged as auto-approved.
+  `markBatchTranslationFailure` (`services/translation.service.ts`) writes `translation.batch_ai_failed` with only
+  `reason`, also for a protected row its guarded `UPDATE` left alone, so the log cannot tell a demotion from a no-op.
+- Files: the `services/suggestions/*` file holding `finalizeWorkspaceOptionEvaluations` after W7-05,
+  `services/translation.service.ts` (`markBatchTranslationFailure` only), the matching W0-09a/b expected JSON (audit
+  details only), tests.
+- Steps: one change commit. The finalize audit row is written after the approval attempt: `autoApprove` is true only
+  when a row was approved, the requested value moves to a new `autoApproveRequested` key, and `approvalStatus` is
+  added. `markBatchTranslationFailure` adds `.returning({ id })` to its `UPDATE` and logs `statusChanged: true|false`.
+  `git grep` the readers of these detail keys (`lib/`, `app/`, `services/`, `scripts/ops/`) first; a reader that relies
+  on the old `autoApprove` meaning switches to `autoApproveRequested` in the same commit, listed in the PR.
+- Verify: `STD` with `test:db`; tests show old and new details for a skipped protected row (finalize) and for a
+  protected and an unprotected row (batch failure); no other matrix output changes.
+- Acceptance: both audit rows say what the write did.
+- Rollback: `REVERT`.
+
+### W8-13 Harden: server-side actor resolver
+- Type: security-fix; Size: ~350 (split `W8-13a`/`b` by the size rule if over); Deps: W8-06a; Parallel: yes with
+  W8-07..W8-12 under claims (it edits many `app/api/**` route files: post the list); OWNER-NOTIFY: no
+- Goal: SPEC default 25. Every `performedBy`, `editedBy`, `approvedBy` and `lastEditedBy` comes from the request's
+  `x-editor-id` header, read by 24 copied `getEditorId` helpers in 29 route files under `app/api/**`
+  (2026-12-16), with `admin@sims4.local` as fallback; any authenticated caller can write any name into the audit trail.
+  The actor must come from how the request authenticated.
+- Files: `lib/request-actor.ts` (new) and its test; the `app/api/**/route.ts` files that read `x-editor-id` (claim lists
+  them); `mcp/sims4-hub-mcp-server/src/http-client.ts` (default editor id); `tests/proxy-auth.test.ts` if the proxy
+  passes the mechanism on.
+- Steps: `resolveRequestActor(request)` returns the actor from the authenticated mechanism, the same one `proxy.ts`
+  accepted: a valid admin session cookie (`verifyAdminSessionToken`) gives the admin user; Basic auth
+  (`getBasicAuthUser`, the MCP client) gives `mcp:<label>`, where the label is the sanitized `x-editor-id` value
+  (length-capped, `[A-Za-z0-9._@-]` only) or `default`. The header never sets the actor by itself: with a session it is
+  ignored, with Basic auth it only labels. Every copied helper is replaced by the resolver (one commit per route
+  group). The MCP client's default editor id becomes a label (`sims4-hub-mcp`) instead of an e-mail that looks like the
+  admin user. Response bodies and MCP tool schemas are unchanged; only stored actor strings change.
+- Verify: `STD` with `test:db`; resolver unit tests (session with a forged header, Basic auth with and without a
+  label, an oversized or invalid label); one route test per route group shows the old (header) and new (resolved)
+  actor; `git grep -n "x-editor-id" app/api` lists only the resolver's import sites; `MCP-CHECK`.
+- Acceptance: no route reads `x-editor-id` directly; a forged header cannot change the recorded actor of a session
+  request.
+- Rollback: `REVERT`.
+
+### W8-14 Harden: mod-project delete archives and needs a confirmation token
+- Type: security-fix; Size: ~250; Deps: W8-02 (live-applied), W8-03a, W8-03b (the token helper), W3-12; Parallel: yes
+  with W8-04..W8-13 under claims; OWNER-NOTIFY: no
+- Goal: SPEC default 10 applied to the other bulk delete: `deleteProjectCascade` (`DELETE /api/projects/[projectId]`)
+  removes every translation of a mod project, approved and human_edited rows included, with no archive and no
+  server-side confirmation.
+- Files: `services/project.service.ts` (`deleteProjectCascade`), `app/api/projects/[projectId]/route.ts` (`DELETE`),
+  `app/projects/page.tsx` (the delete confirm handler: request and send the token), the W3-12 test and expected JSON.
+- Steps: one change commit. Inside the delete transaction, the project's `translations` rows and their
+  `translation_versions` are copied to the W8-02 archive table, as W8-03a does for bulk delete; the `DELETE` requires a
+  server-issued confirmation token bound to the project id (the W8-03b mechanism), refused with 400 without it. The
+  `project.deleted` audit row adds the archived counts. No MCP tool deletes projects (`sims4_project_list` only).
+- Verify: `STD` with `test:db`; `npm run build`; the W3-12 test shows archived rows equal deleted rows and the refusal
+  without a token; the second project untouched; on SCRATCH, deleting a seeded mod project from the UI succeeds with
+  the token.
+- Acceptance: a mod-project delete is recoverable from the archive and cannot run without a fresh token.
+- Rollback: `REVERT` (archive rows stay; harmless).
 
 ### D5 Deploy gate 5
-- Type: ops (live deploy); Deps: every W7-* and W8-* row merged or skipped (W8-02 live-applied); OWNER-NOTIFY: yes
+- Type: ops (live deploy); Deps: every W7-* and W8-* row merged or skipped (W7-01..W7-11, W8-02..W8-14; W8-02
+  live-applied); OWNER-NOTIFY: yes
 - Steps: set `ADMIN_SESSION_SECRET` (W8-06a) at `DEPLOY` step 5; `DEPLOY`; status-sync PR. This is the first deploy of
   the moved mutation code, so the `DEPLOY` dump is mandatory and is checked for `.sha256` before the build.
 - Acceptance: as D1; login works with the new secret; MCP tools list unchanged from this PC's MCP client; `NET-CHECK`

@@ -261,6 +261,8 @@ Each wave is several small PRs; a wave starts when the previous wave's exit chec
 | 21 | Semantic-memory ANN index, index drops, status CHECK, NOT NULL (db M3, L1-L3) | Out of scope; record measurements only | Schema and planner changes, not refactor |
 | 22 | Hidden duplicate pane in the workspace page (hotspots L2) | Delete in its own PR after grepping tests for its text | Dead DOM, no behavior |
 | 23 | Untracked `scripts/test_sync.ts` and local junk (tests F3, deadcode F13) | Leave in place; the runner glob `scripts/test-*.ts` never picks it up | Deleting untracked files is irreversible and not needed |
+| 24 | Automatic approve paths and protected rows (architect audit 2026-12-16; W8-11) | Automatic approvals (strict auto-approve, approve-best) re-check `status not in ('approved', 'human_edited')` in the `UPDATE`; 0 rows means skipped. Approve-best skips `human_edited` rows unless the request sets `forceApprove`, as W1-10 for strict auto-approve. Explicit human approvals are unchanged | Closes the read-then-await race and the approve-best overwrite of reviewer drafts without changing any response shape |
+| 25 | Who is recorded as the actor (architect audit 2026-12-16; W8-13) | Server-side resolver: the actor comes from the authenticated mechanism (session user for the UI, `mcp:<label>` for MCP Basic auth); the `x-editor-id` header is only a label | A client-set header must not choose the name in the audit trail |
 
 ## Owner decisions
 

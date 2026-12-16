@@ -261,6 +261,32 @@
           "errorsSample": []
         }
       },
+      "afterSourceChange": {
+        "pending": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "rejected": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "needs_review": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        }
+      },
       "translations": {
         "pending": {
           "englishText": "Changed English source pending",
@@ -1032,6 +1058,32 @@
             ],
             "variantSamples": []
           }
+        }
+      },
+      "afterSourceChange": {
+        "pending": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "rejected": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "needs_review": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
         }
       },
       "translations": {

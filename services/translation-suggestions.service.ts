@@ -2178,7 +2178,7 @@ export async function createTranslationSuggestion(input: {
         updateData.aiSuggestion = suggestedText;
         updateData.aiSuggestedAt = now;
         updateData.evaluationReason = input.evaluationReason ?? 'AI suggestion created.';
-        if (translation.status !== 'approved' && translation.status !== 'human_edited') {
+        if (!isProtectedStatus(translation.status)) {
           updateData.status = 'ai_translated';
         }
       }

@@ -24,6 +24,8 @@ export type TranslationLintCode =
   | 'syntax_mismatch'
   | 'stray_angle_bracket'
   | 'typographic_dash'
+  | 'length_ratio'
+  | 'bracket_balance'
   | StandardsLintCode;
 
 export type TranslationLintIssue = {
@@ -53,6 +55,8 @@ export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLi
   'english_branch',
   'untranslated_english',
   'typographic_dash',
+  'length_ratio',
+  'bracket_balance',
   'english_term_left',
   'forbidden_term',
   'proper_name_translated',
@@ -112,6 +116,31 @@ function visibleText(text: string): string {
   return splitSegments(text)
     .map((segment) => (segment.isProtected ? ' ' : segment.text))
     .join('');
+}
+
+// Calibrated 2026-12-16 on the 167,546 approved rows: below 0.5 flagged 19 of 66,224 rows with a 40+ character source, all
+// over-condensed; none was above 2.5. Short sources are skipped because labels legitimately change length a lot.
+const LENGTH_RATIO_MIN_SOURCE = 40;
+const LENGTH_RATIO_LOW = 0.5;
+const LENGTH_RATIO_HIGH = 2.5;
+
+function visibleLength(text: string): number {
+  // Code points, so an emoji counts once.
+  return [...visibleText(text).replace(/\s+/g, ' ').trim()].length;
+}
+
+/** VI/EN visible length ratio when it is far outside what approved rows show, else null. */
+function findLengthRatioOutlier(source: string, target: string): number | null {
+  const sourceLength = visibleLength(source);
+  if (sourceLength < LENGTH_RATIO_MIN_SOURCE) return null;
+  const ratio = visibleLength(target) / sourceLength;
+  return ratio < LENGTH_RATIO_LOW || ratio > LENGTH_RATIO_HIGH ? ratio : null;
+}
+
+function bracketsBalanced(text: string): boolean {
+  const visible = visibleText(text);
+  const count = (char: string) => visible.split(char).length - 1;
+  return count('(') === count(')') && count('[') === count(']');
 }
 
 function testOutsideProtected(text: string, pattern: RegExp): boolean {
@@ -591,6 +620,21 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
       code: 'number_mismatch',
       message: `Numbers differ: source [${sourceNumbers.join(', ') || 'none'}], translation [${targetNumbers.join(', ') || 'none'}].`,
     });
+  }
+
+  // Warnings only: a free paraphrase can be short; the reviewer checks nothing was cut or added.
+  const lengthRatio = findLengthRatioOutlier(source, target);
+  if (lengthRatio !== null) {
+    issues.push({
+      code: 'length_ratio',
+      message: lengthRatio < LENGTH_RATIO_LOW
+        ? `Much shorter than the source (${Math.round(lengthRatio * 100)}% of its length); check no part was cut.`
+        : `Much longer than the source (${Math.round(lengthRatio * 100)}% of its length); check nothing was added.`,
+    });
+  }
+
+  if (!bracketsBalanced(target) && bracketsBalanced(source)) {
+    issues.push({ code: 'bracket_balance', message: 'Unbalanced ( ) or [ ] outside protected syntax.' });
   }
 
   const repeated = findRepeatedWord(target);

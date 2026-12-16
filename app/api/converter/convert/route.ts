@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import ExcelJS from 'exceljs';
-import { XMLParser, XMLBuilder } from 'fast-xml-parser';
 import { parseTabularArrayBuffer } from '@/lib/tabular-upload';
-import { decodeSimsText, encodeSimsText } from '@/lib/textUtils';
-import { preflightStblEntries } from '@/lib/stbl-preflight';
+import { preflightStblEntries } from '@/domain/stbl/stbl-preflight';
 import { toHexInstanceId } from '@/domain/stbl/instance-key';
+import { buildStblXml, parseStblXml } from '@/domain/stbl/xml-codec';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for large files
@@ -14,72 +13,11 @@ export const maxDuration = 300; // 5 minutes for large files
 // ---------------------------------------------------------------------------
 type ConvertDirection = 'excel-to-xml' | 'xml-to-excel';
 
-type TextStringDefinition = {
-  '@_InstanceID': string;
-  '@_TextString': string;
-};
-
-type StblXmlRoot = {
-  StblData: {
-    TextStringDefinitions: {
-      TextStringDefinition: TextStringDefinition | TextStringDefinition[];
-    };
-  };
-};
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, error: { message } }, { status });
-}
-
-function buildStblXml(rows: { key: string; text: string }[]): string {
-  const definitions = rows.map((row) => ({
-    '@_InstanceID': toHexInstanceId(row.key),
-    '@_TextString': encodeSimsText(row.text),
-  }));
-
-  const builder = new XMLBuilder({
-    format: true,
-    indentBy: '  ',
-    ignoreAttributes: false,
-    suppressEmptyNode: true,
-    processEntities: false,
-  });
-
-  const xmlObj: StblXmlRoot = {
-    StblData: {
-      TextStringDefinitions: {
-        TextStringDefinition: definitions,
-      },
-    },
-  };
-
-  const xmlBody = builder.build(xmlObj) as string;
-  return '<?xml version="1.0" encoding="utf-8"?>\n' + xmlBody;
-}
-
-function parseStblXml(xmlText: string): { key: string; text: string }[] {
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    parseAttributeValue: false,
-    trimValues: true,
-  });
-
-  const parsed = parser.parse(xmlText) as StblXmlRoot;
-  const defs = parsed?.StblData?.TextStringDefinitions?.TextStringDefinition;
-
-  if (!defs) {
-    throw new Error('Invalid STBL XML: missing <TextStringDefinitions> section.');
-  }
-
-  const entries = Array.isArray(defs) ? defs : [defs];
-  return entries.map((entry) => ({
-    key: String(entry['@_InstanceID'] ?? ''),
-    text: decodeSimsText(String(entry['@_TextString'] ?? '')),
-  }));
 }
 
 async function parseSpreadsheetBuffer(buffer: Buffer, filename: string): Promise<{ key: string; text: string }[]> {

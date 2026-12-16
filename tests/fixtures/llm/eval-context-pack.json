@@ -1,0 +1,132 @@
+{
+  "sourceMeta": "translationId: 4242\ninstanceId: 0x00000000ABCDEF01\npack: BASE_GAME (Base Game)\nsourceScope: pack:BASE_GAME",
+  "formatRules": "Preserve protected syntax exactly and in the same order.\nHTML/XML tags: None\nSims placeholders/tokens: None",
+  "glossaryText": "Hot Sauce -> Tương Ớt (locked)",
+  "approvedMemory": "[approved] Hot Sauce => Tương Ớt",
+  "crossLocaleExactReferences": "None",
+  "dictionaryContext": "None",
+  "qualityHintsText": "None",
+  "candidateMemory": "None",
+  "pronounContext": "None",
+  "gameKnowledgeContext": "None",
+  "contextText": "Replay fixture context.",
+  "approvedMemoryMatches": [
+    {
+      "id": 9001,
+      "translationId": 9001,
+      "englishText": "Hot Sauce",
+      "vietnameseText": "Tương Ớt",
+      "distance": 0.02
+    }
+  ],
+  "exactDictionaryReferences": [],
+  "vectorDictionaryReferences": [],
+  "gameKnowledgeMatches": [],
+  "retrievalTrace": {
+    "retrievalVersion": "replay-fixture",
+    "queryHash": "replay-fixture",
+    "modelName": "replay-eval:test",
+    "embeddingModel": "replay-embed:test",
+    "latencyMs": 0,
+    "evidence": [],
+    "selectedEvidence": [],
+    "evidenceWarnings": [],
+    "qualityWarnings": [],
+    "operationalWarnings": [],
+    "timedOutSources": [],
+    "contextCompleteness": "complete",
+    "contextProfile": "compact_label",
+    "retrievalPlan": {
+      "contextProfile": "compact_label",
+      "reason": "Replay fixture.",
+      "dictionaryLimit": 0,
+      "selectedEvidenceLimit": 1,
+      "skippedOptionalSources": [],
+      "routingReasons": []
+    },
+    "latencyBreakdown": {
+      "glossaryMs": 0,
+      "approvedMemoryMs": 0,
+      "exactReferenceMs": 0,
+      "dictionaryVectorMs": 0,
+      "gameKnowledgeMs": 0,
+      "rerankMs": 0,
+      "totalMs": 0
+    },
+    "skippedOptionalSources": [],
+    "cacheHits": [],
+    "sourceCacheStats": {},
+    "rerank": {
+      "requested": false,
+      "used": false,
+      "reason": "Replay fixture.",
+      "selectedIds": [],
+      "warning": null,
+      "latencyMs": 0
+    },
+    "glossaryMatches": [],
+    "approvedMemoryMatches": [],
+    "exactDictionaryReferences": [],
+    "vectorDictionaryReferences": []
+  },
+  "selectedEvidence": [
+    {
+      "id": "approved_memory:9001",
+      "kind": "approved_memory",
+      "trustLevel": "high",
+      "sourceLabel": "Approved memory",
+      "englishText": "Hot Sauce",
+      "vietnameseText": "Tương Ớt",
+      "referenceText": "Hot Sauce => Tương Ớt",
+      "translationId": 9001,
+      "distance": 0.02,
+      "lexicalOverlap": 1,
+      "packScopeScore": 1,
+      "exactSourceScore": 1,
+      "protectedSyntaxScore": 1,
+      "provenanceScore": 1,
+      "recencyScore": 1,
+      "fusionScore": 0.95,
+      "selected": true,
+      "rationale": "Exact approved source match."
+    }
+  ],
+  "evidenceWarnings": [],
+  "qualityWarnings": [],
+  "operationalWarnings": [],
+  "timedOutSources": [],
+  "contextCompleteness": "complete",
+  "contextProfile": "compact_label",
+  "retrievalPlan": {
+    "contextProfile": "compact_label",
+    "reason": "Replay fixture.",
+    "dictionaryLimit": 0,
+    "selectedEvidenceLimit": 1,
+    "skippedOptionalSources": [],
+    "routingReasons": []
+  },
+  "latencyBreakdown": {
+    "glossaryMs": 0,
+    "approvedMemoryMs": 0,
+    "exactReferenceMs": 0,
+    "dictionaryVectorMs": 0,
+    "gameKnowledgeMs": 0,
+    "rerankMs": 0,
+    "totalMs": 0,
+    "contextBuildMs": 0
+  },
+  "skippedOptionalSources": [],
+  "cacheHits": [],
+  "sourceCacheStats": {},
+  "qualityHints": [],
+  "glossaryMatches": [
+    {
+      "id": 501,
+      "englishTerm": "Hot Sauce",
+      "vietnameseTerm": "Tương Ớt",
+      "rulesContext": null,
+      "isLocked": true
+    }
+  ],
+  "rerankUsed": false
+}

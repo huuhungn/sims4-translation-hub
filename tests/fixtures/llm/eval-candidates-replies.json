@@ -1,0 +1,87 @@
+{
+  "_comment": "Recorded /api/chat message contents replayed in order by tests/evaluation-flow.test.ts (evaluateTranslationCandidates).",
+  "valid": [
+    {
+      "winningCandidateIndex": 0,
+      "bestScore": 94,
+      "candidateScores": [
+        {
+          "text": "Tương Ớt",
+          "score": 94,
+          "rubric": {
+            "meaningAccuracy": 95,
+            "vietnameseNaturalness": 94,
+            "terminologyConsistency": 96,
+            "simsTone": 92,
+            "formatIntegrity": 100,
+            "contextFit": 93
+          },
+          "reasoning": "\"Tương Ớt\" is the locked culinary term and reads naturally."
+        },
+        {
+          "text": "Nước Sốt Cay",
+          "score": 80,
+          "rubric": {
+            "meaningAccuracy": 85,
+            "vietnameseNaturalness": 76,
+            "terminologyConsistency": 70,
+            "simsTone": 80,
+            "formatIntegrity": 100,
+            "contextFit": 80
+          },
+          "reasoning": "\"Nước Sốt Cay\" keeps the meaning but is wordier."
+        },
+        {
+          "text": "Sốt Nóng",
+          "score": 35,
+          "rubric": {
+            "meaningAccuracy": 25,
+            "vietnameseNaturalness": 40,
+            "terminologyConsistency": 20,
+            "simsTone": 40,
+            "formatIntegrity": 100,
+            "contextFit": 30
+          },
+          "reasoning": "\"Sốt Nóng\" means temperature-hot sauce, which is wrong."
+        }
+      ]
+    }
+  ],
+  "missing_candidate": [
+    {
+      "winningCandidateIndex": 0,
+      "bestScore": 94,
+      "candidateScores": [
+        {
+          "text": "Tương Ớt",
+          "score": 94,
+          "rubric": {
+            "meaningAccuracy": 95,
+            "vietnameseNaturalness": 94,
+            "terminologyConsistency": 96,
+            "simsTone": 92,
+            "formatIntegrity": 100,
+            "contextFit": 93
+          },
+          "reasoning": "\"Tương Ớt\" is the locked culinary term and reads naturally."
+        },
+        {
+          "text": "Nước Sốt Cay",
+          "score": 80,
+          "rubric": {
+            "meaningAccuracy": 85,
+            "vietnameseNaturalness": 76,
+            "terminologyConsistency": 70,
+            "simsTone": 80,
+            "formatIntegrity": 100,
+            "contextFit": 80
+          },
+          "reasoning": "\"Nước Sốt Cay\" keeps the meaning but is wordier."
+        }
+      ]
+    }
+  ],
+  "malformed": [
+    "I think the first option is best, score about ninety"
+  ]
+}

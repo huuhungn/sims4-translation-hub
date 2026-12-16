@@ -2374,6 +2374,14 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Acceptance: no `@langchain/core` import left in app code (`git grep -l "@langchain/core"` over `services lib app
   workers scripts` empty).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): (1) the 7 templates were inline template literals inside `PromptTemplate.fromTemplate()`
+  calls, not exported symbols, so nothing is re-exported at the old place: the move commit puts them verbatim in
+  `domain/prompts/templates.ts` and each call site keeps one line that names the constant. (2) The six output schemas
+  were module-private; the parser table test imports them, so each gets an `export` keyword where it is (W5-04a still
+  moves the evaluation ones). (3) The local parser keeps LangChain's parse-error text byte for byte, troubleshooting
+  URL suffix included, because job failure reasons carry it; dropping it is a later deliberate change. (4) The format
+  instructions come from `z.toJSONSchema(schema, { io: 'input' })` with every object closed
+  (`additionalProperties: false`), which equals LangChain's output on all 6 schemas.
 
 ### W5-08 Uninstall `@langchain/core`
 - Type: refactor; Size: ~10 plus lockfile; Deps: W5-07; Parallel: yes; OWNER-NOTIFY: no

@@ -1,0 +1,2764 @@
+{
+  "selected": {
+    "outcome": {
+      "result": {
+        "scope": "selected",
+        "embeddingsDeleted": 1,
+        "failuresDeleted": 1,
+        "runsDeleted": 0,
+        "queueJobsRemoved": 0,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "selectedEmpty": {
+    "outcome": {
+      "error": {
+        "name": "AppError",
+        "message": "Selected reset requires at least one sourceId.",
+        "statusCode": 400,
+        "code": "RESET_SCOPE_REQUIRED"
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "selectedDefaultModel": {
+    "outcome": {
+      "result": {
+        "scope": "selected",
+        "embeddingsDeleted": 1,
+        "failuresDeleted": 1,
+        "runsDeleted": 0,
+        "queueJobsRemoved": 0,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "run": {
+    "outcome": {
+      "result": {
+        "scope": "run",
+        "embeddingsDeleted": 0,
+        "failuresDeleted": 2,
+        "runsDeleted": 1,
+        "queueJobsRemoved": 0,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "runMissing": {
+    "outcome": {
+      "error": {
+        "name": "AppError",
+        "message": "Run reset requires runId.",
+        "statusCode": 400,
+        "code": "RESET_SCOPE_REQUIRED"
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "pack": {
+    "outcome": {
+      "result": {
+        "scope": "pack",
+        "embeddingsDeleted": 1,
+        "failuresDeleted": 1,
+        "runsDeleted": 0,
+        "queueJobsRemoved": 0,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "packMissing": {
+    "outcome": {
+      "error": {
+        "name": "AppError",
+        "message": "Pack reset requires pack.",
+        "statusCode": 400,
+        "code": "RESET_SCOPE_REQUIRED"
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "locale": {
+    "outcome": {
+      "result": {
+        "scope": "locale",
+        "embeddingsDeleted": 1,
+        "failuresDeleted": 1,
+        "runsDeleted": 0,
+        "queueJobsRemoved": 0,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "localeMissing": {
+    "outcome": {
+      "error": {
+        "name": "AppError",
+        "message": "Locale reset requires locale.",
+        "statusCode": 400,
+        "code": "RESET_SCOPE_REQUIRED"
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "model": {
+    "outcome": {
+      "result": {
+        "scope": "model",
+        "embeddingsDeleted": 2,
+        "failuresDeleted": 1,
+        "runsDeleted": 0,
+        "queueJobsRemoved": 0,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "allWithoutConfirmation": {
+    "outcome": {
+      "error": {
+        "name": "AppError",
+        "message": "Full dictionary vector reset requires confirmation token RESET_DICTIONARY_VECTOR_INDEX.",
+        "statusCode": 400,
+        "code": "CONFIRMATION_REQUIRED"
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-1-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-other-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "seeded-2-w3-08-other-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "seeded-3-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "French",
+          "sourceHash": "seeded-4-w3-08-embed",
+          "embeddingText": null,
+          "embeddingTextHash": null,
+          "embeddingInputVersion": null,
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "sourceHash": "seeded-failure-1-w3-08-embed",
+          "instanceId": "0x00000001",
+          "instanceIdShort": "00000001",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 1",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "sourceHash": "seeded-failure-2-w3-08-embed",
+          "instanceId": "0x00000002",
+          "instanceIdShort": "00000002",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 2",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "sourceHash": "seeded-failure-3-w3-08-other-embed",
+          "instanceId": "0x00000003",
+          "instanceIdShort": "00000003",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-other-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 3",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-a",
+          "sourceId": "00000000-0000-4000-8000-000000000004",
+          "sourceHash": "seeded-failure-4-w3-08-embed",
+          "instanceId": "0x00000004",
+          "instanceIdShort": "00000004",
+          "pack": "BaseGame",
+          "locale": "French",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "seeded failure 4",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [
+        {
+          "runId": "run-a",
+          "status": "completed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-b",
+          "status": "failed",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 50,
+          "totalSources": 0,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "run-c",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-run-c-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "run-c",
+            "mode": "new"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  },
+  "all": {
+    "outcome": {
+      "result": {
+        "scope": "all",
+        "embeddingsDeleted": 6,
+        "failuresDeleted": 4,
+        "runsDeleted": 3,
+        "queueJobsRemoved": 1,
+        "resetAvailability": {
+          "canReset": true,
+          "blockers": [],
+          "activeJobs": 0,
+          "queuedJobs": 0,
+          "staleActiveJobs": 0,
+          "stopRequestedActiveJobs": 0
+        }
+      }
+    },
+    "after": {
+      "embeddings": [],
+      "failures": [],
+      "runs": [],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "w3-08-sync",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,921 @@
+{
+  "firstBatch": {
+    "result": {
+      "fetched": 5,
+      "indexed": 3,
+      "skipped": 1,
+      "removed": 0,
+      "failed": 1,
+      "failures": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "message": "Failed to embed text with Ollama: model runner unavailable"
+        }
+      ],
+      "nextCursor": null,
+      "done": true
+    },
+    "tables": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "5658c0fe0cca8e45c4d43909ccb87176dc417eecf490ac2af8f9752c8b9fe546",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] The Sim feels inspired after painting a masterpiece in the garden.",
+          "embeddingTextHash": "b7c7a9b35adee3c52a2d9bd33d5bf5fcb2382cdc2f1398828f8aff4efe598757",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "ff327ca095a1bbb9c8a5d58739c9afdd0c38d96002b9b223040f131476a243b2",
+          "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] Gardening skill unlocks new fertilizer recipes for rare plants.",
+          "embeddingTextHash": "4d4c5ed729547348bf7a6d015b66f8c67c62040161370324311cd0905fe2a9ec",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "bec073cce42e7f889127da45774ac13b3bb692c5cf9d0756287c09ed19ec58d3",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Your Sim can now host a dinner party for close friends.",
+          "embeddingTextHash": "3ba242d1e2cea26648ea708a0111addd3361cca0485cb38fa39a361dc88d15f9",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "w3-08-fail",
+          "sourceId": "00000000-0000-4000-8000-000000000005",
+          "sourceHash": "5d2d8ecf3e91027030a577af1bfc49592fe05ac10a7991457d43428ab62b5465",
+          "instanceId": "0x00000005",
+          "instanceIdShort": "00000005",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingTextPreview": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "Dictionary embedding failed after full, source_only, compact input fallback attempts. Last error: Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. Primary error: Ollama embedding response contains a non-finite value at index 0.. Last error: Ollama legacy embedding response contains a non-finite value at index 0.",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "w3-08-fail",
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [],
+      "jobs": []
+    }
+  },
+  "secondBatch": {
+    "result": {
+      "fetched": 2,
+      "indexed": 0,
+      "skipped": 1,
+      "removed": 0,
+      "failed": 1,
+      "failures": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "message": "Failed to embed text with Ollama: model runner unavailable"
+        }
+      ],
+      "nextCursor": null,
+      "done": true
+    },
+    "tables": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "5658c0fe0cca8e45c4d43909ccb87176dc417eecf490ac2af8f9752c8b9fe546",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] The Sim feels inspired after painting a masterpiece in the garden.",
+          "embeddingTextHash": "b7c7a9b35adee3c52a2d9bd33d5bf5fcb2382cdc2f1398828f8aff4efe598757",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "ff327ca095a1bbb9c8a5d58739c9afdd0c38d96002b9b223040f131476a243b2",
+          "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] Gardening skill unlocks new fertilizer recipes for rare plants.",
+          "embeddingTextHash": "4d4c5ed729547348bf7a6d015b66f8c67c62040161370324311cd0905fe2a9ec",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "bec073cce42e7f889127da45774ac13b3bb692c5cf9d0756287c09ed19ec58d3",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Your Sim can now host a dinner party for close friends.",
+          "embeddingTextHash": "3ba242d1e2cea26648ea708a0111addd3361cca0485cb38fa39a361dc88d15f9",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "w3-08-fail-2",
+          "sourceId": "00000000-0000-4000-8000-000000000005",
+          "sourceHash": "5d2d8ecf3e91027030a577af1bfc49592fe05ac10a7991457d43428ab62b5465",
+          "instanceId": "0x00000005",
+          "instanceIdShort": "00000005",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingTextPreview": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "Dictionary embedding failed after full, source_only, compact input fallback attempts. Last error: Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. Primary error: Ollama embedding response contains a non-finite value at index 0.. Last error: Ollama legacy embedding response contains a non-finite value at index 0.",
+          "retryable": false,
+          "attempts": 2,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "w3-08-fail-2",
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 2,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [],
+      "jobs": []
+    }
+  },
+  "quarantinedBatch": {
+    "result": {
+      "fetched": 2,
+      "indexed": 0,
+      "skipped": 1,
+      "removed": 0,
+      "failed": 1,
+      "failures": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "message": "Failed to embed text with Ollama: model runner unavailable"
+        }
+      ],
+      "nextCursor": null,
+      "done": true
+    },
+    "tables": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "5658c0fe0cca8e45c4d43909ccb87176dc417eecf490ac2af8f9752c8b9fe546",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] The Sim feels inspired after painting a masterpiece in the garden.",
+          "embeddingTextHash": "b7c7a9b35adee3c52a2d9bd33d5bf5fcb2382cdc2f1398828f8aff4efe598757",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "ff327ca095a1bbb9c8a5d58739c9afdd0c38d96002b9b223040f131476a243b2",
+          "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] Gardening skill unlocks new fertilizer recipes for rare plants.",
+          "embeddingTextHash": "4d4c5ed729547348bf7a6d015b66f8c67c62040161370324311cd0905fe2a9ec",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "bec073cce42e7f889127da45774ac13b3bb692c5cf9d0756287c09ed19ec58d3",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Your Sim can now host a dinner party for close friends.",
+          "embeddingTextHash": "3ba242d1e2cea26648ea708a0111addd3361cca0485cb38fa39a361dc88d15f9",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "w3-08-fail-2",
+          "sourceId": "00000000-0000-4000-8000-000000000005",
+          "sourceHash": "5d2d8ecf3e91027030a577af1bfc49592fe05ac10a7991457d43428ab62b5465",
+          "instanceId": "0x00000005",
+          "instanceIdShort": "00000005",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingTextPreview": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+          "sanitizerWarnings": [],
+          "errorCode": "source_index_error",
+          "errorMessage": "Dictionary embedding failed after full, source_only, compact input fallback attempts. Last error: Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. Primary error: Ollama embedding response contains a non-finite value at index 0.. Last error: Ollama legacy embedding response contains a non-finite value at index 0.",
+          "retryable": false,
+          "attempts": 2,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        },
+        {
+          "runId": "w3-08-fail-3",
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 3,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [],
+      "jobs": []
+    }
+  },
+  "list": {
+    "all": {
+      "failures": [
+        {
+          "id": 2,
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "runId": "w3-08-fail-3",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "locale": "English",
+          "pack": "EP01",
+          "embeddingModel": "w3-08-embed",
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 3,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "sourceText": "A broken telescope needs repair before the next meteor shower.",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "sanitizedPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingInputPreview": {
+            "full": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "compact": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "minimal": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "sanitizedText": "A broken telescope needs repair before the next meteor shower.",
+            "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+            "warnings": [],
+            "lowInformation": false,
+            "reason": null
+          }
+        },
+        {
+          "id": 1,
+          "sourceId": "00000000-0000-4000-8000-000000000005",
+          "runId": "w3-08-fail-2",
+          "sourceHash": "5d2d8ecf3e91027030a577af1bfc49592fe05ac10a7991457d43428ab62b5465",
+          "instanceId": "0x00000005",
+          "instanceIdShort": "00000005",
+          "locale": "English",
+          "pack": "BaseGame",
+          "embeddingModel": "w3-08-embed",
+          "errorCode": "source_index_error",
+          "errorMessage": "Dictionary embedding failed after full, source_only, compact input fallback attempts. Last error: Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. Primary error: Ollama embedding response contains a non-finite value at index 0.. Last error: Ollama legacy embedding response contains a non-finite value at index 0.",
+          "retryable": false,
+          "attempts": 2,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "sourceText": "Stargazing at night raises the logic skill of curious Sims.",
+          "sourceTextPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingTextPreview": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "sanitizedPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingInputPreview": {
+            "full": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "compact": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "minimal": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "sanitizedText": "Stargazing at night raises the logic skill of curious Sims.",
+            "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+            "warnings": [],
+            "lowInformation": false,
+            "reason": null
+          }
+        }
+      ],
+      "total": 2,
+      "limit": 50,
+      "filters": {}
+    },
+    "quarantined": {
+      "failures": [
+        {
+          "id": 1,
+          "sourceId": "00000000-0000-4000-8000-000000000005",
+          "runId": "w3-08-fail-2",
+          "sourceHash": "5d2d8ecf3e91027030a577af1bfc49592fe05ac10a7991457d43428ab62b5465",
+          "instanceId": "0x00000005",
+          "instanceIdShort": "00000005",
+          "locale": "English",
+          "pack": "BaseGame",
+          "embeddingModel": "w3-08-embed",
+          "errorCode": "source_index_error",
+          "errorMessage": "Dictionary embedding failed after full, source_only, compact input fallback attempts. Last error: Failed to embed text with Ollama after /api/embed and /api/embeddings fallback. Primary error: Ollama embedding response contains a non-finite value at index 0.. Last error: Ollama legacy embedding response contains a non-finite value at index 0.",
+          "retryable": false,
+          "attempts": 2,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "sourceText": "Stargazing at night raises the logic skill of curious Sims.",
+          "sourceTextPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingTextPreview": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "sanitizedPreview": "Stargazing at night raises the logic skill of curious Sims.",
+          "embeddingInputPreview": {
+            "full": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "compact": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "minimal": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Stargazing at night raises the logic skill of curious Sims.",
+            "sanitizedText": "Stargazing at night raises the logic skill of curious Sims.",
+            "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+            "warnings": [],
+            "lowInformation": false,
+            "reason": null
+          }
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "filters": {
+        "retryable": false
+      }
+    },
+    "byCode": {
+      "failures": [
+        {
+          "id": 2,
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "runId": "w3-08-fail-3",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "locale": "English",
+          "pack": "EP01",
+          "embeddingModel": "w3-08-embed",
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 3,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "sourceText": "A broken telescope needs repair before the next meteor shower.",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "sanitizedPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingInputPreview": {
+            "full": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "compact": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "minimal": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "sanitizedText": "A broken telescope needs repair before the next meteor shower.",
+            "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+            "warnings": [],
+            "lowInformation": false,
+            "reason": null
+          }
+        }
+      ],
+      "total": 1,
+      "limit": 1,
+      "filters": {
+        "errorCode": "embedding_provider_unavailable",
+        "limit": 1
+      }
+    },
+    "byPack": {
+      "failures": [
+        {
+          "id": 2,
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "runId": "w3-08-fail-3",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "locale": "English",
+          "pack": "EP01",
+          "embeddingModel": "w3-08-embed",
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 3,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "sourceText": "A broken telescope needs repair before the next meteor shower.",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "sanitizedPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingInputPreview": {
+            "full": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "compact": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "minimal": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+            "sanitizedText": "A broken telescope needs repair before the next meteor shower.",
+            "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+            "warnings": [],
+            "lowInformation": false,
+            "reason": null
+          }
+        }
+      ],
+      "total": 1,
+      "limit": 50,
+      "filters": {
+        "pack": "EP01",
+        "locale": "English"
+      }
+    },
+    "localeMiss": {
+      "failures": [],
+      "total": 0,
+      "limit": 50,
+      "filters": {
+        "locale": "French"
+      }
+    },
+    "none": {
+      "failures": [],
+      "total": 0,
+      "limit": 50,
+      "filters": {
+        "sourceIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    }
+  },
+  "clear": {
+    "unscoped": {
+      "error": {
+        "name": "AppError",
+        "message": "Refusing to clear dictionary failures without a scope filter.",
+        "statusCode": 400,
+        "code": "RESET_SCOPE_REQUIRED"
+      }
+    },
+    "bySource": {
+      "result": {
+        "removedCount": 1,
+        "removedSourceIds": [
+          "00000000-0000-4000-8000-000000000005"
+        ],
+        "failureSummary": {
+          "totalFailures": 1,
+          "retryableFailures": 1,
+          "quarantinedFailures": 0,
+          "recentFailures": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000006",
+              "runId": "w3-08-fail-3",
+              "locale": "English",
+              "pack": "EP01",
+              "errorCode": "embedding_provider_unavailable",
+              "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+              "retryable": true,
+              "attempts": 3,
+              "lastSeenAt": "<set>",
+              "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+              "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+              "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+              "sanitizerWarnings": []
+            }
+          ],
+          "byErrorCode": [
+            {
+              "errorCode": "embedding_provider_unavailable",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "5658c0fe0cca8e45c4d43909ccb87176dc417eecf490ac2af8f9752c8b9fe546",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] The Sim feels inspired after painting a masterpiece in the garden.",
+          "embeddingTextHash": "b7c7a9b35adee3c52a2d9bd33d5bf5fcb2382cdc2f1398828f8aff4efe598757",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "ff327ca095a1bbb9c8a5d58739c9afdd0c38d96002b9b223040f131476a243b2",
+          "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] Gardening skill unlocks new fertilizer recipes for rare plants.",
+          "embeddingTextHash": "4d4c5ed729547348bf7a6d015b66f8c67c62040161370324311cd0905fe2a9ec",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "bec073cce42e7f889127da45774ac13b3bb692c5cf9d0756287c09ed19ec58d3",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Your Sim can now host a dinner party for close friends.",
+          "embeddingTextHash": "3ba242d1e2cea26648ea708a0111addd3361cca0485cb38fa39a361dc88d15f9",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "w3-08-fail-3",
+          "sourceId": "00000000-0000-4000-8000-000000000006",
+          "sourceHash": "bc5c36d15e313490a658194082de933ba41c8e7131c1a7c4fd0634f95bfbfbb3",
+          "instanceId": "0x00000006",
+          "instanceIdShort": "00000006",
+          "pack": "EP01",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+          "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_provider_unavailable",
+          "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+          "retryable": true,
+          "attempts": 3,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [],
+      "jobs": []
+    }
+  },
+  "retry": {
+    "unscoped": {
+      "error": {
+        "name": "AppError",
+        "message": "Refusing to retry dictionary failures without a scope filter.",
+        "statusCode": 400,
+        "code": "RESET_SCOPE_REQUIRED"
+      }
+    },
+    "noMatch": {
+      "result": {
+        "clearedCount": 0,
+        "queuedCount": 0,
+        "sourceIds": [],
+        "failureSummary": {
+          "totalFailures": 3,
+          "retryableFailures": 2,
+          "quarantinedFailures": 1,
+          "recentFailures": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000005",
+              "runId": "w3-08-quarantine",
+              "locale": "English",
+              "pack": "BaseGame",
+              "errorCode": "embedding_non_finite",
+              "errorMessage": "seeded failure 5",
+              "retryable": false,
+              "attempts": 1,
+              "lastSeenAt": "<set>",
+              "sourceTextPreview": null,
+              "embeddingTextPreview": null,
+              "embeddingInputVersion": null,
+              "sanitizerWarnings": []
+            },
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000006",
+              "runId": "w3-08-other",
+              "locale": "English",
+              "pack": "EP01",
+              "errorCode": "source_index_error",
+              "errorMessage": "seeded failure 6",
+              "retryable": true,
+              "attempts": 1,
+              "lastSeenAt": "<set>",
+              "sourceTextPreview": null,
+              "embeddingTextPreview": null,
+              "embeddingInputVersion": null,
+              "sanitizerWarnings": []
+            },
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000006",
+              "runId": "w3-08-fail-3",
+              "locale": "English",
+              "pack": "EP01",
+              "errorCode": "embedding_provider_unavailable",
+              "errorMessage": "Failed to embed text with Ollama: model runner unavailable",
+              "retryable": true,
+              "attempts": 3,
+              "lastSeenAt": "<set>",
+              "sourceTextPreview": "A broken telescope needs repair before the next meteor shower.",
+              "embeddingTextPreview": "[The Sims 4 EP01 - Get To Work] [English] A broken telescope needs repair before the next meteor shower.",
+              "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+              "sanitizerWarnings": []
+            }
+          ],
+          "byErrorCode": [
+            {
+              "errorCode": "embedding_non_finite",
+              "count": 1
+            },
+            {
+              "errorCode": "source_index_error",
+              "count": 1
+            },
+            {
+              "errorCode": "embedding_provider_unavailable",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "byRun": {
+      "result": {
+        "clearedCount": 2,
+        "queuedCount": 1,
+        "sourceIds": [
+          "00000000-0000-4000-8000-000000000006"
+        ],
+        "failureSummary": {
+          "totalFailures": 1,
+          "retryableFailures": 0,
+          "quarantinedFailures": 1,
+          "recentFailures": [
+            {
+              "sourceId": "00000000-0000-4000-8000-000000000005",
+              "runId": "w3-08-quarantine",
+              "locale": "English",
+              "pack": "BaseGame",
+              "errorCode": "embedding_non_finite",
+              "errorMessage": "seeded failure 5",
+              "retryable": false,
+              "attempts": 1,
+              "lastSeenAt": "<set>",
+              "sourceTextPreview": null,
+              "embeddingTextPreview": null,
+              "embeddingInputVersion": null,
+              "sanitizerWarnings": []
+            }
+          ],
+          "byErrorCode": [
+            {
+              "errorCode": "embedding_non_finite",
+              "count": 1
+            }
+          ]
+        }
+      }
+    },
+    "afterByRun": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "5658c0fe0cca8e45c4d43909ccb87176dc417eecf490ac2af8f9752c8b9fe546",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] The Sim feels inspired after painting a masterpiece in the garden.",
+          "embeddingTextHash": "b7c7a9b35adee3c52a2d9bd33d5bf5fcb2382cdc2f1398828f8aff4efe598757",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "ff327ca095a1bbb9c8a5d58739c9afdd0c38d96002b9b223040f131476a243b2",
+          "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] Gardening skill unlocks new fertilizer recipes for rare plants.",
+          "embeddingTextHash": "4d4c5ed729547348bf7a6d015b66f8c67c62040161370324311cd0905fe2a9ec",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "bec073cce42e7f889127da45774ac13b3bb692c5cf9d0756287c09ed19ec58d3",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Your Sim can now host a dinner party for close friends.",
+          "embeddingTextHash": "3ba242d1e2cea26648ea708a0111addd3361cca0485cb38fa39a361dc88d15f9",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [
+        {
+          "runId": "w3-08-quarantine",
+          "sourceId": "00000000-0000-4000-8000-000000000005",
+          "sourceHash": "seeded-failure-5-w3-08-embed",
+          "instanceId": "0x00000005",
+          "instanceIdShort": "00000005",
+          "pack": "BaseGame",
+          "locale": "English",
+          "embeddingModel": "w3-08-embed",
+          "embeddingInputVersion": null,
+          "sourceTextPreview": null,
+          "embeddingTextPreview": null,
+          "sanitizerWarnings": [],
+          "errorCode": "embedding_non_finite",
+          "errorMessage": "seeded failure 5",
+          "retryable": false,
+          "attempts": 1,
+          "firstSeenAt": "<set>",
+          "lastSeenAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "runs": [],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-sync-00000000-0000-4000-8000-000000000006",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000006"
+          }
+        }
+      ]
+    },
+    "quarantined": {
+      "result": {
+        "clearedCount": 1,
+        "queuedCount": 1,
+        "sourceIds": [
+          "00000000-0000-4000-8000-000000000005"
+        ],
+        "failureSummary": {
+          "totalFailures": 0,
+          "retryableFailures": 0,
+          "quarantinedFailures": 0,
+          "recentFailures": [],
+          "byErrorCode": []
+        }
+      }
+    },
+    "after": {
+      "embeddings": [
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000001",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "5658c0fe0cca8e45c4d43909ccb87176dc417eecf490ac2af8f9752c8b9fe546",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] The Sim feels inspired after painting a masterpiece in the garden.",
+          "embeddingTextHash": "b7c7a9b35adee3c52a2d9bd33d5bf5fcb2382cdc2f1398828f8aff4efe598757",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000002",
+          "embeddingModel": "w3-08-embed",
+          "pack": "EP01",
+          "locale": "English",
+          "sourceHash": "ff327ca095a1bbb9c8a5d58739c9afdd0c38d96002b9b223040f131476a243b2",
+          "embeddingText": "[The Sims 4 EP01 - Get To Work] [English] Gardening skill unlocks new fertilizer recipes for rare plants.",
+          "embeddingTextHash": "4d4c5ed729547348bf7a6d015b66f8c67c62040161370324311cd0905fe2a9ec",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        },
+        {
+          "sourceId": "00000000-0000-4000-8000-000000000003",
+          "embeddingModel": "w3-08-embed",
+          "pack": "BaseGame",
+          "locale": "English",
+          "sourceHash": "bec073cce42e7f889127da45774ac13b3bb692c5cf9d0756287c09ed19ec58d3",
+          "embeddingText": "[The Sims 4 BASE_GAME - Base Game] [English] Your Sim can now host a dinner party for close friends.",
+          "embeddingTextHash": "3ba242d1e2cea26648ea708a0111addd3361cca0485cb38fa39a361dc88d15f9",
+          "embeddingInputVersion": "dictionary-embedding-text-hygiene-v8-qwen3-4096",
+          "sanitizerWarnings": [],
+          "dims": 4096
+        }
+      ],
+      "failures": [],
+      "runs": [],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-sync-00000000-0000-4000-8000-000000000005",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000005"
+          }
+        },
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-sync-00000000-0000-4000-8000-000000000006",
+          "data": {
+            "action": "sync",
+            "sourceId": "00000000-0000-4000-8000-000000000006"
+          }
+        }
+      ]
+    }
+  }
+}

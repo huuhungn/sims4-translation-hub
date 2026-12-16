@@ -319,7 +319,12 @@ switch ($Command) {
         }
     }
     'down' {
-        Invoke-Guard
+        if ((Test-Path -LiteralPath $envFile) -and -not (Read-EnvFile $envFile).SCRATCH_REDIS_PASSWORD) {
+            # An .env.scratch from before W1-03 fails compose interpolation (guard and down alike). down only removes
+            # the fixed -p project, so skip the guard and give compose a placeholder the removal never uses.
+            Write-Host "[scratch-stack] $envFile has no SCRATCH_REDIS_PASSWORD; skipping the guard for down (run init -Force next)"
+            $env:SCRATCH_REDIS_PASSWORD = 'unused-by-down'
+        } else { Invoke-Guard }
         Invoke-Compose @('down', '-v', '--remove-orphans')
         Write-Host '[scratch-stack] scratch containers and volumes removed'
     }

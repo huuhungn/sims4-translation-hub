@@ -34,7 +34,8 @@ async function main() {
   console.log(`PING (authenticated): ${await connection.ping()}`);
 
   for (const name of REAL_QUEUES) {
-    const queue = new Queue(name, { connection });
+    // skipMetasUpdate: the Queue constructor otherwise HMSETs bull:<name>:meta, a write on a live queue.
+    const queue = new Queue(name, { connection, skipMetasUpdate: true });
     console.log(`getJobCounts ${name}: ${JSON.stringify(await queue.getJobCounts())}`);
     await queue.close();
   }

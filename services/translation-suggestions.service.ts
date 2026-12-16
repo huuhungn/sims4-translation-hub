@@ -2013,9 +2013,10 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       createdAt: now,
     });
 
-    const alreadyApproved = translation.status === 'approved';
+    // Strict auto-approve never replaces a protected row's text; only forceApprove (explicit best) may.
+    const alreadyProtected = translation.status === 'approved' || translation.status === 'human_edited';
     let autoApprovedOptionKey: string | null = null;
-    if (input.autoApprove === true && recommendedOption && (!alreadyApproved || input.forceApprove === true)) {
+    if (input.autoApprove === true && recommendedOption && (!alreadyProtected || input.forceApprove === true)) {
       await autoApproveWorkspaceOption(recommendedOption, input.evaluatedBy, autoApprovePolicy);
       autoApprovedOptionKey = getWorkspaceOptionKey(recommendedOption);
     }
@@ -2024,7 +2025,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     const approvalStatus =
       input.autoApprove !== true
         ? 'skipped'
-        : alreadyApproved && input.forceApprove !== true
+        : alreadyProtected && input.forceApprove !== true
           ? 'skipped'
         : autoApprovedOptionKey
           ? 'approved'

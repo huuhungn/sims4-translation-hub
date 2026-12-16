@@ -1923,7 +1923,7 @@ async function main() {
   assert.match(translationSuggestionsServiceSource, /parseCandidateScoreId/);
   assert.match(translationSuggestionsServiceSource, /\^\(SUG\|HIST\)-/);
   assert.match(translationSuggestionsServiceSource, /approveTranslationSuggestion\(\{ suggestionId: optionRef\.rawId, approvedBy \}\)/);
-  assert.match(translationSuggestionsServiceSource, /alreadyApproved && input\.forceApprove !== true/);
+  assert.match(translationSuggestionsServiceSource, /alreadyProtected && input\.forceApprove !== true/);
   assert.match(evaluationServiceSource, /skipLlmRetry/);
   assert.match(evaluationServiceSource, /forceSkipPronounAdvisory/);
   assert.match(evaluationServiceSource, /evaluationMode/);

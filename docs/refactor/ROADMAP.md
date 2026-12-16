@@ -94,6 +94,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W1-07 | `markBatchTranslationFailure` skips protected rows | security-fix | todo | - |
 | W1-08 | Delete `scripts/qa/check-glossary-violations.ts` | security-fix | todo | - |
 | W1-09 | Harden: delete the deprecated translation override route and `overrideTranslation` | security-fix | todo | - |
+| W1-10 | Strict auto-approve skips `human_edited` rows unless `forceApprove` | security-fix | todo | - |
 | D1 | Deploy gate 1 (Phases 0-1) | ops | todo | - |
 | W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
@@ -1446,8 +1447,34 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-10`...) with the same shape, merged
 before D1.
 
+### W1-10 Strict auto-approve skips `human_edited` rows unless `forceApprove`
+- Type: security-fix; Size: ~30 plus fixture lines; Deps: W0-09b; Parallel: yes with W1-11 (#138) and the proposed #98 follow-up W1-12 (no shared code file;
+  `services/translation-suggestions.service.ts` is claimed by this wave only); OWNER-NOTIFY: no
+- Goal: SPEC constraint 2, the gap W0-09b recorded, closed before D1 (approved by the orchestrator in #98 from the
+  W0-09b proposal). `finalizeWorkspaceOptionEvaluations` refused strict auto-approve (`autoApprove: true` without
+  `forceApprove`) only for `approved` rows, so the evaluation worker and `POST /api/workspace/evaluate` with
+  `autoApprove` replaced a `human_edited` row's text with the recommended option through `approveTranslationSuggestion`
+  (status `approved`, a version row holding only the new text). `workers/evaluation.worker.ts` does not filter statuses
+  before the call.
+- Files: `services/translation-suggestions.service.ts` (`finalizeWorkspaceOptionEvaluations` only: the refusal covers
+  `approved` and `human_edited`, the file's protected-status pair; W5-03 later replaces it with the shared helper),
+  `tests/db/approved-protection-approval.db.test.ts` (the `finalizeWorkspaceOptionEvaluations autoApprove` rule and
+  target), `tests/fixtures/approved-protection-approval.expected.json` (those entries and that writer's outcome),
+  `scripts/test-evaluation-guards.ts` (the one text assert on the refusal expression, re-pointed to the new name).
+- Steps: one change commit, as W1-07: today's overwrite is already in the merged W0-09b fixture (`approvalStatus:
+  'approved'` with the suggestion text on the human_edited row, plus its version row, audit row and semantic-index
+  job). The guard returns `approvalStatus: 'skipped'` (`autoApprovedOptionKey: null`) for a human_edited row, like an
+  approved one; the rule exemption and target are removed, so the row is held to all four protected columns; the
+  fixture is re-recorded. `forceApprove` (explicit best, bulk `evaluate_approve`) keeps replacing approved and
+  human_edited text, recorded under its own rule. The non-protected score columns the function writes on every row
+  (`candidate_scores`, `confidence_score`, `evaluated_at`, ...) are unchanged.
+- Verify: `STD` with `test:db`; only the `finalizeWorkspaceOptionEvaluations autoApprove` human_edited outcome, its
+  rule and target, and the reason text of the `forceApprove` rule change in the W0-09b expected JSON; the W0-09a and
+  W0-09c expected JSON are unchanged; the new fixture fails against the old service on the human_edited row.
+- Rollback: `REVERT`.
+
 ### D1 Deploy gate 1
-- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-09); OWNER-NOTIFY: yes
+- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-10); OWNER-NOTIFY: yes
 - Steps: `DEPLOY`, with W1-03 step 3b (`REDIS_PASSWORD` into `.env`) at `DEPLOY` step 3, before the step-4
   `LIVE-COMPOSE config`, and W1-03 steps 3c-3e (redis recreate, `.env` `REDIS_URL` rewrite, probes including the host
   probe, tailnet consumers) at `DEPLOY` step 5; then the status-sync docs PR.

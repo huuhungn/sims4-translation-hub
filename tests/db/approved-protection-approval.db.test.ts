@@ -72,16 +72,10 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
     },
     human_edited: { keeps: 'none', reason: 'explicit approve of a suggestion: its text replaces the row text, as for approved' },
   },
-  'finalizeWorkspaceOptionEvaluations autoApprove': {
-    human_edited: {
-      keeps: 'none',
-      reason: 'the alreadyApproved guard checks only approved: strict auto-approve replaces human_edited text with ' +
-        'the recommended option; proposed H-track follow-up (#98)',
-    },
-  },
+  // Strict auto-approve (no forceApprove) skips approved and human_edited rows since W1-10, so it has no rule.
   'finalizeWorkspaceOptionEvaluations autoApprove forceApprove': {
-    approved: { keeps: 'none', reason: 'forceApprove (bulk evaluate_approve) passes the alreadyApproved guard and replaces the text' },
-    human_edited: { keeps: 'none', reason: 'the alreadyApproved guard checks only approved: auto-approve replaces human_edited text' },
+    approved: { keeps: 'none', reason: 'forceApprove (bulk evaluate_approve) passes the protected-status guard and replaces the text' },
+    human_edited: { keeps: 'none', reason: 'forceApprove (bulk evaluate_approve) passes the protected-status guard and replaces the text' },
   },
 };
 
@@ -92,8 +86,6 @@ const TARGETS: Record<string, string> = {
     'UPDATE fails before any write (a JS Date in a raw sql template is sent as Date.toString(), which Postgres ' +
     'rejects), the transaction rolls back and the route answers 500, so no row changes; a fix of that bug must ' +
     'come with the W8-05 guard or this test fails on the human_edited row',
-  'finalizeWorkspaceOptionEvaluations autoApprove':
-    'proposed H-track follow-up (#98): strict auto-approve must skip human_edited rows unless forceApprove',
 };
 
 type Seeded = Awaited<ReturnType<typeof seedTranslationStatuses>>;

@@ -2,7 +2,8 @@
 // `PromptTemplate` and `StructuredOutputParser`. The rendered prompts and the format instructions are pinned byte for
 // byte by the W3-01 golden tests (`tests/prompt-golden-*.test.ts`); this file pins the renderer's brace rules and the
 // parser's accepted inputs for all 6 output schemas. The expected values were recorded from
-// `@langchain/core` 1.5.2 `StructuredOutputParser.parse` on the same inputs before the swap.
+// `@langchain/core` 1.5.2 `StructuredOutputParser.parse` on the same inputs before the swap, including the full
+// rejection message that job failure reasons carry.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { z } from 'zod';
@@ -39,7 +40,26 @@ const RUBRIC = {
 };
 const R = JSON.stringify(RUBRIC);
 
-type Row = { name: string; text: string; expected?: unknown };
+// `issues` is the Zod issue list the rejection message carries as `JSON.stringify(issues, null, 2)`; a row with neither
+// `expected` nor `issues` is a JSON syntax error, whose text comes from the engine's `JSON.parse`.
+type Row = { name: string; text: string; expected?: unknown; issues?: unknown[] };
+
+const tooSmall = (origin: string, path: Array<string | number>, message: string) => ({
+  origin,
+  code: 'too_small',
+  minimum: 1,
+  inclusive: true,
+  path,
+  message,
+});
+const SHORT_STRING = 'Too small: expected string to have >=1 characters';
+const EMPTY_ARRAY = 'Too small: expected array to have >=1 items';
+const missingString = (field: string) => ({
+  expected: 'string',
+  code: 'invalid_type',
+  path: [field],
+  message: 'Invalid input: expected string, received undefined',
+});
 
 const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
   {
@@ -52,8 +72,12 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         text: '{"items":[{"text":"dòng 1\ndòng 2","reasoning":"r"}]}',
         expected: { items: [{ text: 'dòng 1\ndòng 2', reasoning: 'r' }] },
       },
-      { name: 'empty items', text: '{"items":[]}' },
-      { name: 'empty text', text: '{"items":[{"text":"","reasoning":"r"}]}' },
+      { name: 'empty items', text: '{"items":[]}', issues: [tooSmall('array', ['items'], EMPTY_ARRAY)] },
+      {
+        name: 'empty text',
+        text: '{"items":[{"text":"","reasoning":"r"}]}',
+        issues: [tooSmall('string', ['items', 0, 'text'], SHORT_STRING)],
+      },
     ],
   },
   {
@@ -72,10 +96,20 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
       {
         name: 'non-integer index',
         text: `{"winningCandidateIndex":0.5,"bestScore":90,"candidateScores":[{"text":"a","score":90,"rubric":${R},"reasoning":"r"}]}`,
+        issues: [
+          {
+            expected: 'int',
+            format: 'safeint',
+            code: 'invalid_type',
+            path: ['winningCandidateIndex'],
+            message: 'Invalid input: expected int, received number',
+          },
+        ],
       },
       {
         name: 'score out of range',
         text: `{"winningCandidateIndex":0,"bestScore":0,"candidateScores":[{"text":"a","score":90,"rubric":${R},"reasoning":"r"}]}`,
+        issues: [tooSmall('number', ['bestScore'], 'Too small: expected number to be >=1')],
       },
     ],
   },
@@ -86,6 +120,7 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
       {
         name: 'array form, missing optionKey becomes empty and is rejected by min(1)',
         text: `{"optionScores":[{"score":80,"rubric":${R},"reasoning":"r"}]}`,
+        issues: [tooSmall('string', ['optionScores', 0, 'optionKey'], SHORT_STRING)],
       },
       {
         name: 'array form',
@@ -99,7 +134,7 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         text: `\`\`\`\n{"optionScores":{"opt_2":{"score":70,"rubric":${R},"reasoning":"r"}}}\n\`\`\``,
         expected: { optionScores: [{ optionKey: 'opt_2', score: 70, rubric: RUBRIC, reasoning: 'r' }] },
       },
-      { name: 'empty array', text: '{"optionScores":[]}' },
+      { name: 'empty array', text: '{"optionScores":[]}', issues: [tooSmall('array', ['optionScores'], EMPTY_ARRAY)] },
     ],
   },
   {
@@ -111,7 +146,18 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         text: `  \n{\n  "score": 88,\n  "rubric": ${R},\n  "reasoning": "r",\n  "extra": true\n}\n  `,
         expected: { score: 88, rubric: RUBRIC, reasoning: 'r' },
       },
-      { name: 'bad verdict', text: `{"score":88,"rubric":${R},"reasoning":"r","qualityVerdict":"great"}` },
+      {
+        name: 'bad verdict',
+        text: `{"score":88,"rubric":${R},"reasoning":"r","qualityVerdict":"great"}`,
+        issues: [
+          {
+            code: 'invalid_value',
+            values: ['excellent', 'usable', 'weak', 'bad'],
+            path: ['qualityVerdict'],
+            message: 'Invalid option: expected one of "excellent"|"usable"|"weak"|"bad"',
+          },
+        ],
+      },
     ],
   },
   {
@@ -124,7 +170,7 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
         expected: { winnerId: 'b', reasoning: 'chọn "b"' },
       },
       { name: 'trailing comma', text: '{"winnerId":"b","reasoning":"r",}' },
-      { name: 'empty winner', text: '{"winnerId":"","reasoning":"r"}' },
+      { name: 'empty winner', text: '{"winnerId":"","reasoning":"r"}', issues: [tooSmall('string', ['winnerId'], SHORT_STRING)] },
       { name: 'not json', text: 'I pick b.' },
     ],
   },
@@ -144,10 +190,23 @@ const ROWS: Array<{ schemaName: string; schema: z.ZodType; rows: Row[] }> = [
           reasoning: 'r',
         },
       },
-      { name: 'missing field', text: '{"subject":"cô ấy"}' },
+      {
+        name: 'missing field',
+        text: '{"subject":"cô ấy"}',
+        issues: ['object', 'possessiveDependent', 'possessiveIndependent', 'reflexive', 'reasoning'].map(missingString),
+      },
     ],
   },
 ];
+
+function jsonSyntaxError(text: string): string {
+  try {
+    JSON.parse(text);
+  } catch (error) {
+    return String(error);
+  }
+  throw new Error(`expected a JSON syntax error for ${text}`);
+}
 
 for (const { schemaName, schema, rows } of ROWS) {
   for (const row of rows) {
@@ -157,10 +216,11 @@ for (const { schemaName, schema, rows } of ROWS) {
         assert.deepEqual(await parser.parse(row.text), row.expected);
         return;
       }
-      await assert.rejects(parser.parse(row.text), (error: Error) => {
-        assert.ok(error.message.startsWith(`Failed to parse. Text: "${row.text}". Error: `), error.message);
-        assert.ok(error.message.endsWith('/errors/OUTPUT_PARSING_FAILURE/\n'), error.message);
-        return true;
+      const detail = row.issues ? JSON.stringify(row.issues, null, 2) : jsonSyntaxError(row.text);
+      await assert.rejects(parser.parse(row.text), {
+        message:
+          `Failed to parse. Text: "${row.text}". Error: ${detail}\n\n` +
+          'Troubleshooting URL: https://docs.langchain.com/oss/javascript/langchain/errors/OUTPUT_PARSING_FAILURE/\n',
       });
     });
   }

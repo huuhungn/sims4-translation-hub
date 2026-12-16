@@ -2245,6 +2245,14 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Verify: `STD`; goldens byte-identical (W0-05 includes a digit-only key); `git grep "scripts/release" services/` empty.
 - Acceptance: as goal; W0-05 and W3-04 fixtures unchanged; the divergence table test green.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution, pending orchestrator review): `buildStblXml` and `parseStblXml` call
+  `XMLBuilder`/`XMLParser` from `fast-xml-parser`, which the `domain/` import rule (Phase 5 header, SPEC G4) does not
+  list. Moved verbatim as the steps and SPEC G4 ("`domain/stbl/` holds ... xml codec") say, `domain/stbl/xml-codec.ts`
+  imports `fast-xml-parser`: a pure, I/O-free parser, like `zod`. The move is its own commit so it can be dropped if the
+  orchestrator keeps the import rule strict instead (then the codec stays in the converter route and is named in the
+  PR body, per the Phase 5 header). The route imports the codec and `toHexInstanceId` from `domain/stbl/`; nothing else
+  imported the route's private helpers, so no re-export is needed there. The table test is
+  `tests/stbl-instance-key.test.ts` (it also pins `'4294967295'`: decimal max for one, out of range as hex for the other).
 
 ### W5-03 `domain/translation-status.ts`
 - Type: refactor; Size: ~300; Deps: D2 (W0-09a/b, W0-11a inside), W0-09c, W5-00; Parallel: yes with W5-01, W5-07 (not W5-02:

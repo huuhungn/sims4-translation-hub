@@ -1125,17 +1125,17 @@ function packsEqual(existing: SimsPack, next: NewSimsPack): boolean {
   return JSON.stringify(comparablePack(existing)) === JSON.stringify(comparablePack(next));
 }
 
-function preserveExistingWhenMissing<TValue>(nextValue: TValue | null | undefined, existingValue: TValue | null): TValue | null | undefined {
+export function preserveExistingWhenMissing<TValue>(nextValue: TValue | null | undefined, existingValue: TValue | null): TValue | null | undefined {
   return nextValue ?? existingValue;
 }
 
-function hasSteamMetadata(row: Pick<SimsPack | NewSimsPack, 'rawMetadata'>): boolean {
+export function hasSteamMetadata(row: Pick<SimsPack | NewSimsPack, 'rawMetadata'>): boolean {
   const metadata = row.rawMetadata;
   if (!metadata || typeof metadata !== 'object') return false;
   return Boolean((metadata as { steam?: unknown }).steam);
 }
 
-function applyPackSyncProtection(existing: SimsPack, next: NewSimsPack): NewSimsPack {
+export function applyPackSyncProtection(existing: SimsPack, next: NewSimsPack): NewSimsPack {
   const shouldPreserveSteamMetadata = hasSteamMetadata(existing) && !hasSteamMetadata(next);
   const protectedNext: NewSimsPack = {
     ...next,

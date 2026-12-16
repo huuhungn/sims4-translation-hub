@@ -61,6 +61,10 @@ jobs:
           if [ "$code" = false ]; then
             echo "Only inert files changed: typecheck, lint and tests are skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: No added lines in an uncharacterized writer file (tests/architecture/untouched-writers.json)
+        if: github.event_name == 'pull_request'
+        # HEAD is the PR merge commit, so its first parent is the base the PR merges into. Plain node, no npm ci.
+        run: node scripts/check-untouched-writers.mjs --base HEAD^1
 
   checks:
     needs: changes
@@ -118,8 +122,9 @@ jobs:
           node-version: 24
           cache: npm
       - name: Start the TEST Redis
-        # A step, not a service container, so W1-03 can add `--requirepass s4hub-test` (services take no command).
-        run: docker run -d -p 127.0.0.1:56379:6379 redis:7-alpine
+        # A step, not a service container: services take no command, and Redis needs `--requirepass` (same as
+        # docker-compose.test.yml; fixed, non-secret password of a throwaway loopback Redis).
+        run: docker run -d --name s4hub-test-redis -p 127.0.0.1:56379:6379 redis:7-alpine redis-server --requirepass s4hub-test
       - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
       - name: Migrate the empty DB with db/migrate.ts
         env:
@@ -127,6 +132,13 @@ jobs:
         run: npm run db:migrate
       - name: Migration snapshots consistent (drizzle-kit check)
         run: npx drizzle-kit check
+      - name: Unauthenticated TEST Redis access is refused (checked here, after setup, so Redis is up)
+        run: |
+          out="$(docker exec s4hub-test-redis redis-cli ping 2>&1 || true)"
+          echo "$out"
+          echo "$out" | grep -q NOAUTH
       - name: DB tests, fresh replay check included
         # The runner rebuilds the schema from empty (tests/db/setup.ts) and uses the TEST URLs by default.
+        env:
+          TEST_REDIS_URL: redis://:s4hub-test@127.0.0.1:56379
         run: npm run test:db

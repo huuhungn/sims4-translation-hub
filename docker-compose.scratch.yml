@@ -23,12 +23,15 @@ services:
 
   redis:
     image: redis:7-alpine
+    command: [ "redis-server", "--requirepass", "${SCRATCH_REDIS_PASSWORD:?run scripts/ops/scratch-stack.ps1 init first}" ]
+    environment:
+      REDIS_PASSWORD: ${SCRATCH_REDIS_PASSWORD:?}
     ports:
       - "127.0.0.1:56380:6379"
     volumes:
       - scratch_redis:/data
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: [ "CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -47,7 +50,7 @@ services:
       HOSTNAME: 0.0.0.0
       PORT: 3000
       DATABASE_URL: postgres://postgres:${SCRATCH_DB_PASSWORD:?}@db:5432/sims4_hub_scratch
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${SCRATCH_REDIS_PASSWORD:?}@redis:6379
       SIMS4_HUB_URL: http://web:3000
       # Every LLM URL is dead here, so a key missing from .env.scratch cannot fall back to a real endpoint.
       OLLAMA_BASE_URL: http://127.0.0.1:1

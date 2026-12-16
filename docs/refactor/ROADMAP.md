@@ -558,7 +558,10 @@ message, and do not delete other dumps or databases to make room.
    C:/Users/User/dev/lab/sims4-translation-hub/.env`. Before this step, any key the new compose requires with
    `${VAR:?}` and the gate row lists (D1: `REDIS_PASSWORD`) is already in `.env` (gate-specific step, written during
    the freeze, never printed); otherwise `config` aborts. Run `LIVE-COMPOSE config` before and after the checkout
-   change and diff: only keys changed by merged waves may differ.
+   change and diff: only keys changed by merged waves may differ. The resolved config holds secrets (`ADMIN_PASSWORD`,
+   URL credentials, and from D1 `REDIS_PASSWORD` in the redis command, the redis env and every `REDIS_URL`): redact
+   both outputs before printing, diffing on screen or pasting into a PR or issue, with
+   `sed -E '/--requirepass/{n;s/- .*/- <redacted>/};s/((PASSWORD|SECRET|TOKEN|KEY)[A-Z_]*: ).+/\1<redacted>/;s#(://[^:/@]*:)[^@]+@#\1<redacted>@#'`.
 5. Apply gate-specific steps (secrets in `.env`; a Redis restart is `LIVE-COMPOSE up -d --no-deps --no-build
    --force-recreate redis`) listed on the gate row, then `LIVE-COMPOSE up -d --no-deps --no-build web worker`.
    `--no-deps` is mandatory on every live `up`/`start`/`restart`: until W1-02 ships, tracked `web` and `worker` list
@@ -1057,6 +1060,23 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   the `characterizedBy` test together (both shown in the PR, not committed).
 - Acceptance: list committed with a reason per entry; CI step blocking on `pull_request`.
 - Rollback: `REVERT`.
+- Roadmap correction (W0-09d executor, 2026-12-16): (1) The scan works per writer: `file#symbol`, the outermost named
+  function around each `.insert(`/`.update(`/`.delete(` call (TypeScript AST, so multi-line and `tx.` forms count). The
+  matrix list lives in the test as a `file#symbol` -> matrix test map; the two W1-06 writers point at
+  `tests/db/bulk-delete.db.test.ts`, whose "names its writers" check applies once W1-06 merges that file. (2) A file
+  is blocked while any of its entries has `characterizedBy: null`. (3) Not in the "known today" list:
+  `scripts/qa/check-glossary-violations.ts` is gone (W1-08 merged first); `scripts/ops/seed-scratch-project.ts` (W0-13b)
+  writes `translations` and is listed with `characterizedBy: tests/mcp-route-shapes.test.ts` (its `_scratch`-only
+  refusal), so W3-09 can extend it. (4) The CI step runs in the `changes` job (full history, every PR, no `npm ci`) as
+  `--base HEAD^1`: HEAD is the PR merge commit, so its first parent is the base and the diff equals
+  `origin/main...HEAD`; run locally, the script defaults to `git merge-base origin/main HEAD`. Trade-off: when the
+  step fails, `checks` and `db` are skipped, so the PR gets no code signal until the list issue is fixed (the merge
+  stays blocked either way); a separate job would cost another runner start on every PR. (5) Review fixes: the
+  script reads the list at the merge base (a base entry applies with its base `characterizedBy` even when the PR edits
+  or drops it; entries the PR adds apply with their head value), and a set `characterizedBy` must name the writer's
+  module path at the base. (6) Accepted risk: a deletion-only change to a listed file passes, as step 2 intends for
+  dead-code waves, so a PR that only deletes a guard line inside an uncharacterized writer is not blocked by CI;
+  the reviewer of such a PR checks that no deleted line sits inside a listed writer.
 
 ### W0-10 Node 24 everywhere
 - Type: ops; Size: ~40 plus lockfile; Deps: W0-01, W0-03, W0-12; Parallel: yes with W0-04..W0-09c (`ci.yml`: one
@@ -1269,6 +1289,13 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
   the redis healthcheck reports `healthy` in all three compose files.
 - Rollback: `REVERT`, remove `REDIS_PASSWORD` from `.env` and restore its previous `REDIS_URL` value (saved, unprinted,
   before step 3c), recreate redis, web, worker with the same `--no-deps` commands.
+- Roadmap correction (executor, 2026-12-14): every Redis consumer goes through `getRedisConnection` (ioredis reads the
+  password from the URL), so no consumer code, `lib/env.ts` default or MCP file changes; the password-less defaults now
+  fail with `NOAUTH`. SCRATCH reads its own `SCRATCH_REDIS_PASSWORD` (written by `scratch-stack.ps1 init`; an older
+  `.env.scratch` needs `down`, which skips the guard for such a file, then `init -Force`). The step-2 and step-3d probes are one committed script,
+  `scripts/ops/redis-auth-probe.ts` (run with `docker exec <container> npx tsx scripts/ops/redis-auth-probe.ts`, or on
+  the host): PING, `getJobCounts()` of the 7 real queues, one no-op job on `s4hub-probe` then `obliterate`, and
+  `NOAUTH` for the same URL without the password. CI also checks `NOAUTH` on its TEST Redis.
 
 ### W1-04 Remove `baseUrl` from `workspace-bulk-ai` job data
 - Type: security-fix; Size: ~60; Deps: W0-01; Parallel: yes with W1-01, W1-02, W1-05 (not W1-03: `lib/queue.ts`);
@@ -1972,6 +1999,10 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Type: refactor; Size: ~350; Deps: W6-05a; Parallel: as W6-05a; OWNER-NOTIFY: no
 - Files: `scripts/ops/_lib/{run-state,reports}.ts` (new), the remaining `scripts/ops/*.ts` that duplicate them.
 - Steps / Verify / Rollback: as W6-05a.
+- Dependency (W0-09d): `scripts/ops/reevaluate-fallback-scores.ts` is in `tests/architecture/untouched-writers.json`
+  (`markLegacyFallbackScoresNotScored`, `characterizedBy: null`) and the CI check blocks added lines in the whole
+  file. Either merge a DB characterization of that writer and set `characterizedBy` in an earlier tests-only PR, or
+  leave this file out of the wave.
 
 ### W6-05c Strict flag parsing in `scripts/ops/_lib/cli.ts`
 - Type: behavior-change (unknown flags exit 2); Size: ~120; Deps: W6-05b; Parallel: yes; OWNER-NOTIFY: no
@@ -1979,6 +2010,7 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   editor ids unchanged; write-by-default kept.
 - Files: `scripts/ops/_lib/cli.ts`, `tests/ops-cli-flags.test.ts` fixture for the unknown-flag case.
 - Steps: before merge, confirm every outside caller in the W3-06 inventory uses only known flags (list in the PR).
+  Same W0-09d dependency as W6-05b for `scripts/ops/reevaluate-fallback-scores.ts`.
 - Verify: `STD`; W3-06 fixtures identical except the unknown-flag case, which now exits 2.
 - Acceptance: all ops scripts reject unknown flags; outside callers verified.
 - Rollback: `REVERT`.

@@ -1,4 +1,3 @@
-import type { AiContextPack } from '@/services/ai-context-pack.service';
 import type { EvaluationRiskFlag } from '@/types';
 import { decodeSimsText } from '../text/textUtils';
 import {
@@ -16,7 +15,8 @@ import {
   VIETNAMESE_COMMON_WORDS,
 } from './known-term-policies';
 
-type EvaluationGlossaryMatch = Pick<AiContextPack['glossaryMatches'][number], 'englishTerm' | 'vietnameseTerm'>;
+// The two fields of a context-pack glossary match; domain/ cannot import the service type.
+type EvaluationGlossaryMatch = { englishTerm: string; vietnameseTerm: string };
 
 interface EvaluationSafetyOptions {
   glossaryMatches?: EvaluationGlossaryMatch[];

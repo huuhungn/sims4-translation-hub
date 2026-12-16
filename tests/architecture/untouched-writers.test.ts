@@ -110,8 +110,10 @@ function resolveModule(from: string, spec: string): string | null {
 
 // Every call to a plain or namespace-qualified name, as [`file#caller`, `module#callee`]. A name comes from a named
 // import (renamed or not), a namespace import, `const { a } = await import(...)`, or else the file itself.
-// shortcut: re-exports and function values passed around are not followed; a move wave that leaves a re-export shim
-// updates the moved entries' paths here.
+// shortcut: re-exports, default imports (`import x from`, and the `x` of `import x, { y }`), `this.method()` calls,
+// function values passed around or held in objects and `import('...').then((m) => m.fn())` are not followed, so a new
+// caller written that way passes unlisted; a move wave that leaves a re-export shim updates the moved entries' paths
+// here, and the first such caller adds the form to scanCalls.
 function scanCalls(file: string, text: string): Array<[string, string]> {
   const named = new Map<string, string>();
   const namespaces = new Map<string, string>();
@@ -236,6 +238,8 @@ test('every function that writes only through a writer is in the delegating list
 test('every list entry is sorted, has its fields and a characterizedBy that is null or an existing test naming its module', () => {
   assert.deepEqual(Object.keys(LIST).sort(), ['delegating', 'writers']);
   assert.equal(listEntries(LIST).length, ENTRIES.length + DELEGATING.length);
+  // A merge base from before W3-11 holds the bare writers array.
+  assert.deepEqual(listEntries(ENTRIES), ENTRIES);
   for (const [list, fields] of [[ENTRIES, ['characterizedBy', 'file', 'reason', 'symbol', 'tables']], [DELEGATING, ['calls', 'characterizedBy', 'file', 'symbol']]] as const) {
     const keys = list.map(keyOf);
     assert.deepEqual(keys, [...keys].sort(), 'entries sorted by file#symbol');

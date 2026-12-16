@@ -3,7 +3,9 @@
 // through approveTranslationSuggestion and autoApproveWorkspaceOption, so the direct-writer scan cannot see it. Each case
 // calls the route handler once on seeded rows and records today's outcome (response, rows) in
 // tests/fixtures/approve-best.expected.json: approved rows are skipped, human_edited rows are approved over (W8-11
-// changes that; its fixture diff is the review item).
+// changes that; its fixture diff is the review item). autoApproveWorkspaceOption is reached here only on the history
+// branch with the trusted_rag_evidence policy; its other callers (finalizeWorkspaceOptionEvaluations: a non-history
+// option, the bootstrap policy) are pinned by tests/db/approved-protection-approval.db.test.ts.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_APPROVE_BEST_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
@@ -12,9 +14,10 @@ import { after, test } from 'node:test';
 import { asc, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { db } from '@/db';
+import { shouldDeferUnchangedPetBreedAutoApproval } from '@/lib/automation-approval-guards';
 import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import { bulkApproveHighestScoredTranslations } from '@/services/translation-suggestions.service';
-import type { CandidateScore } from '@/types';
+import { TRANSLATION_STATUSES, type CandidateScore } from '@/types';
 import { POST as bulkApproveBest } from '../../app/api/workspace/strings/bulk-approve-best/route';
 import { registerTestDatabaseHooks } from './harness';
 import { normalizeJobId, recordQueuedJobs } from './queue-recorder';
@@ -50,9 +53,10 @@ async function addSuggestion(row: Row, text: string) {
   return suggestion;
 }
 
-// One row per seeded status (pending, ai_translated, approved, human_edited), labelled by status.
+// One row per translation status (needs_review and rejected included: approve-best skips only approved), labelled by
+// status.
 async function statusRows(): Promise<Record<string, Row>> {
-  const { rows } = await seedTranslationStatuses();
+  const { rows } = await seedTranslationStatuses(TRANSLATION_STATUSES);
   return Object.fromEntries(rows.map((row) => [row.status, row]));
 }
 
@@ -79,28 +83,40 @@ const CASES: Record<string, () => Promise<Seeded>> = {
     }
     return { rows, ids: Object.values(rows).map((row) => row.id) };
   },
-  // Every skip branch, one pending row each, plus request ids that never reach a row.
+  // Every skip branch, one pending row each, plus request ids that never reach a row. 'suggestion of another row' is
+  // not a skip: its rank 1 names a ready suggestion of 'suggestion owner' (not requested), and today that approves the
+  // owner row while approvedIds reports the requested id.
   'skip cases': async () => {
     const project = await seedProject();
     const file = await seedProjectFile(project.id);
-    const labels = ['no scores', 'rank 1 not eligible', 'pet breed deferral', 'unparsable option id', 'history option not listed', 'suggestion missing'];
+    const labels = ['no scores', 'rank 1 not eligible', 'pet breed deferral', 'unparsable option id', 'history option not listed', 'suggestion missing', 'suggestion of another row', 'suggestion owner'];
     const seeded = await seedTranslations(labels.map((label) => ({
       projectId: file.projectId, fileId: file.id, status: 'pending' as const, vietnameseText: `Bản dịch ${label}`,
       ...(label === 'pet breed deferral' ? { englishText: 'Golden Retriever' } : {}),
     })));
     const rows = Object.fromEntries(labels.map((label, index) => [label, seeded[index]]));
+    // Only rank 1 counts: an eligible rank 2 is never approved.
     const notEligible = await addSuggestion(rows['rank 1 not eligible'], 'Gợi ý không đủ điều kiện');
-    await setScores(rows['rank 1 not eligible'], [score(`SUG-${notEligible.id}`, notEligible.suggestedText, { autoApproveEligible: false })]);
+    const eligibleRank2 = await addSuggestion(rows['rank 1 not eligible'], 'Gợi ý hạng 2');
+    await setScores(rows['rank 1 not eligible'], [
+      score(`SUG-${notEligible.id}`, notEligible.suggestedText, { autoApproveEligible: false }),
+      score(`SUG-${eligibleRank2.id}`, eligibleRank2.suggestedText, { rank: 2, scorePercent: 90, absoluteScore: 90 }),
+    ]);
     // The unchanged English label wins rank 1, but a scored Chó/Mèo alternative exists: approval is deferred.
     const unchanged = await addSuggestion(rows['pet breed deferral'], 'Golden Retriever');
-    await setScores(rows['pet breed deferral'], [
+    const petScores = [
       score(`SUG-${unchanged.id}`, 'Golden Retriever'),
       score('SUG-999001', 'Chó Golden Retriever', { rank: 2, scorePercent: 90, absoluteScore: 90, autoApproveEligible: false }),
-    ]);
+    ];
+    // The row is skipped by the deferral itself, not by a later branch.
+    assert.equal(shouldDeferUnchangedPetBreedAutoApproval({ sourceText: 'Golden Retriever', bestCandidate: petScores[0], candidateScores: petScores }), true);
+    await setScores(rows['pet breed deferral'], petScores);
     await setScores(rows['unparsable option id'], [score('option-1', 'Gợi ý mã lạ')]);
     await setScores(rows['history option not listed'], [score('HIST-999002', 'Lịch sử không có')]);
     await setScores(rows['suggestion missing'], [score('SUG-999003', 'Gợi ý đã xóa')]);
-    const ids = Object.values(rows).map((row) => row.id);
+    const borrowed = await addSuggestion(rows['suggestion owner'], 'Gợi ý của dòng khác');
+    await setScores(rows['suggestion of another row'], [score(`SUG-${borrowed.id}`, borrowed.suggestedText)]);
+    const ids = labels.filter((label) => label !== 'suggestion owner').map((label) => rows[label].id);
     return { rows, ids: [...ids, ids[0], 999004] };
   },
   // The route refuses a non-positive id before the service runs.
@@ -191,11 +207,11 @@ for (const [name, seed] of Object.entries(CASES)) {
       auditLog: tables.auditLog,
       queuedJobs: await recordQueuedJobs(),
     };
-    recorded[name] = normalize(outcome, names);
-
-    // Today's guarantee: the approved row is skipped outright.
+    // Today's guarantee: the approved row is skipped outright. Checked before recording, so UPDATE mode never writes a
+    // fixture that breaks it (after() refuses when a case is missing).
     const approved = rows.approved;
     if (approved) assert.deepEqual(tables.translations.find((row) => row.id === approved.id), before.find((row) => row.id === approved.id));
+    recorded[name] = normalize(outcome, names);
     if (!UPDATE) assert.deepEqual(recorded[name], fixture.cases[name]);
   });
 }

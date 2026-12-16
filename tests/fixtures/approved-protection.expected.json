@@ -1,8 +1,7 @@
 {
   "wave": "W0-09a",
   "keepsBytesExempt": {
-    "markBatchTranslationFailure": "W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row listTranslationsForBatchTranslation returned, which has no status filter",
-    "overrideTranslation": "explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by design, keeps no translation_versions row of the overwritten text; proposed H-track follow-up W1-09 (#98)"
+    "markBatchTranslationFailure": "W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row listTranslationsForBatchTranslation returned, which has no status filter"
   },
   "writers": {
     "upsertIngestedTranslation": {
@@ -1150,104 +1149,6 @@
         }
       ],
       "queuedJobs": []
-    },
-    "overrideTranslation": {
-      "returns": {
-        "pending": null,
-        "ai_translated": null,
-        "approved": null,
-        "human_edited": null
-      },
-      "translations": {
-        "pending": {
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "vietnameseText": "Ghi đè 1"
-        },
-        "ai_translated": {
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "vietnameseText": "Ghi đè 2"
-        },
-        "approved": {
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "vietnameseText": "Ghi đè 3"
-        },
-        "human_edited": {
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "vietnameseText": "Ghi đè 4"
-        }
-      },
-      "insertedTranslations": [],
-      "translationVersions": [],
-      "translationSuggestions": [],
-      "auditLog": [
-        {
-          "id": 1,
-          "action": "translation.overridden",
-          "entityType": "translations",
-          "entityId": 1,
-          "details": {
-            "newStatus": "needs_review",
-            "textEdited": true,
-            "previousStatus": "pending"
-          },
-          "performedBy": "admin@test",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 2,
-          "action": "translation.overridden",
-          "entityType": "translations",
-          "entityId": 2,
-          "details": {
-            "newStatus": "needs_review",
-            "textEdited": true,
-            "previousStatus": "ai_translated"
-          },
-          "performedBy": "admin@test",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 3,
-          "action": "translation.overridden",
-          "entityType": "translations",
-          "entityId": 3,
-          "details": {
-            "newStatus": "needs_review",
-            "textEdited": true,
-            "previousStatus": "approved"
-          },
-          "performedBy": "admin@test",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
-          "action": "translation.overridden",
-          "entityType": "translations",
-          "entityId": 4,
-          "details": {
-            "newStatus": "needs_review",
-            "textEdited": true,
-            "previousStatus": "human_edited"
-          },
-          "performedBy": "admin@test",
-          "createdAt": "<now>"
-        }
-      ],
-      "queuedJobs": [
-        {
-          "queue": "semantic-index",
-          "name": "semantic-index",
-          "id": "semantic-remove-3-*",
-          "data": {
-            "translationId": 3,
-            "action": "remove"
-          }
-        }
-      ]
     }
   }
 }

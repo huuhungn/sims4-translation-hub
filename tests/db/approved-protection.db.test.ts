@@ -17,7 +17,6 @@ import {
   listTranslationsForBatchTranslation,
   markBatchTranslationFailure,
   markCandidateEvaluationFailure,
-  overrideTranslation,
   upsertIngestedTranslation,
   upsertProjectSourceProjection,
 } from '@/services/translation.service';
@@ -37,9 +36,6 @@ const KEEPS_BYTES_EXEMPT: Record<string, string> = {
   markBatchTranslationFailure:
     'W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row ' +
     'listTranslationsForBatchTranslation returned, which has no status filter',
-  overrideTranslation:
-    'explicit admin override (deprecated POST /api/translations/override): sets the requested status and text by ' +
-    'design, keeps no translation_versions row of the overwritten text; proposed H-track follow-up W1-09 (#98)',
 };
 
 type Seeded = Awaited<ReturnType<typeof seedTranslationStatuses>>;
@@ -92,7 +88,6 @@ const WRITERS: Record<string, (row: Row, seeded: Seeded) => Promise<unknown>> = 
       candidateScores: [score('A', `Ứng viên thắng ${row.id}`, 90)],
     }),
   markCandidateEvaluationFailure: (row) => markCandidateEvaluationFailure(row.id, 'evaluation failed'),
-  overrideTranslation: (row) => overrideTranslation(row.id, 'needs_review', 'admin@test', `Ghi đè ${row.id}`),
 };
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;

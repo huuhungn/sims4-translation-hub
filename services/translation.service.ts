@@ -800,7 +800,7 @@ export async function applyCandidateEvaluationResult(
         throw new NotFoundError('Translation', translationId);
       }
 
-      const isProtected = existing.status === 'approved' || existing.status === 'human_edited';
+      const isProtected = isProtectedStatus(existing.status);
       const nextStatus: TranslationStatus = isProtected
         ? existing.status
         : 'ai_translated';

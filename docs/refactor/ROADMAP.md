@@ -1695,7 +1695,8 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Steps:
   1. Seed one translation per status (`approved`, `human_edited`, `needs_review`, `ai_translated` and the other
      statuses of the W0-09 seed helper `tests/db/seed-translation-statuses.ts`) on base-game or expansion pack keys only:
-     the `FP`/`EC` prefixes map to the `extra_content` label, which a fresh DB lacks until W4-01 (W5-09 covers those).
+     the `FP`/`EC` prefixes map to the `extra_content` label, which a fresh DB lacks until W4-01 (W5-09 covers those;
+     W5-09 correction: the ingest path writes no pack-type value).
   2. Run each ingest path with a differing Vietnamese text for every seeded row: `upsertDictionaryRecords` through
      `ingestTranslationDictionaryPayload` (its in-loop `existing?.status === 'approved'` branch, then the
      `onConflictDoUpdate` that sets `vietnameseText` from `excluded` and `status: 'needs_review'`), and
@@ -2382,16 +2383,17 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   of writing new ones and does not repeat W2-05a's per-status protection cases.
 - Roadmap correction (W5-09 executor, 2026-12-16): (1) Files: `tests/db/dictionary-ingest.db.test.ts` and
   `tests/fixtures/dictionary/ingest.expected.json` (new); "extends W2-05a's seeds" is done by moving W2-05a's
-  `seedIngestRows` verbatim into `tests/db/seed-dictionary-ingest.ts`, generalized to a list of (pack, status) specs
-  with W2-05a's call as the default (its fixture stays byte-identical). The W3-05 CSV samples are not used: the ingest
-  functions take already-mapped rows, and the browser CSV stage stays uncharacterized as the W3-05 correction says.
+  `seedIngestRows` into `tests/db/seed-dictionary-ingest.ts` with one generalization (a list of (pack, status) specs,
+  W2-05a's call as the default; non-BASE_GAME texts carry the pack name), so W2-05a's fixture stays byte-identical.
+  The W3-05 CSV samples are not used: the ingest functions take already-mapped rows, and the browser CSV stage stays
+  uncharacterized as the W3-05 correction says.
   (2) The dictionary ingest path writes no `sims_pack_type` value (pack keys are text in `lot51_string_sources` and
   `project_files`; only `syncSimsPacks` writes the enum), so FP/EC keys never needed W4-01; the test still runs on
   `FP01` and `EC01`. (3) One scenario: a merge source upload (unchanged, changed and new keys), a
   `merge_mark_missing` upload of one run over 2 chunks (nothing is marked before the final chunk; it marks only the
   left-out keys of the packs the run saw, so the unsent `EC01` pack stays active), then
   `ingestTranslationDictionaryPayload` and `ingestSimpleVietnameseTranslations` (a missing source is an orphan).
-  Recorded after each step: source lifecycle and seeded translation changes; at the end `source_import_runs`, inserted
+  Recorded after each step: source lifecycle, `source_import_runs` and seeded translation changes; at the end inserted
   translations, versions, suggestions, audit rows and queued jobs. Approved and human_edited rows keep text and status.
 
 ### D3 Deploy gate 3

@@ -1,5 +1,6 @@
 // Dictionary ingest seeds (W2-05a; shared with W5-09): one English lot51 source and one vanilla-project translation per
-// spec, each with a differing Vietnamese text. Instance ids count up from 0x000000000000A050 in spec order.
+// spec. Texts are unique per (pack, status); BASE_GAME texts carry no pack name, so the W2-05a seeds stay as they were.
+// Instance ids count up from 0x000000000000A050 in spec order.
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -15,7 +16,8 @@ export interface IngestSeedSpec {
 }
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
-export const englishText = (status: TranslationStatus) => `English source ${status}`;
+const seedTag = (status: TranslationStatus, pack: string) => (pack === 'BASE_GAME' ? status : `${pack} ${status}`);
+export const englishText = (status: TranslationStatus, pack = 'BASE_GAME') => `English source ${seedTag(status, pack)}`;
 
 export async function seedIngestRows(
   specs: readonly IngestSeedSpec[] = TRANSLATION_STATUSES.map((status) => ({ pack: 'BASE_GAME', status })),
@@ -28,11 +30,11 @@ export async function seedIngestRows(
         return {
           instanceId: `0x${short}`,
           instanceIdShort: short,
-          value: englishText(status),
+          value: englishText(status, pack),
           pack,
           lang: 'English',
-          contentHash: sha256(englishText(status)),
-          sourceHash: `seed-${status}`,
+          contentHash: sha256(englishText(status, pack)),
+          sourceHash: `seed-${seedTag(status, pack)}`,
         };
       }),
     )
@@ -47,9 +49,11 @@ export async function seedIngestRows(
   const rows = await seedTranslations(
     specs.map(({ pack, status }, index) => {
       const source = sources[index];
+      const fileId = fileByPack.get(pack);
+      if (!fileId) throw new Error(`no vanilla pack file for ${pack}`);
       return {
         projectId: assignment.projectId,
-        fileId: fileByPack.get(pack),
+        fileId,
         sourceId: source.id,
         instanceId: source.instanceId,
         entryKey: source.instanceId,
@@ -63,7 +67,7 @@ export async function seedIngestRows(
         sourceContentHashAtLastEdit: source.contentHash,
         sourceTextAtLastReview: source.value,
         status,
-        vietnameseText: `Bản dịch ${status}`,
+        vietnameseText: `Bản dịch ${seedTag(status, pack)}`,
         lastEditedBy: SEED_EDITED_BY,
         lastEditedAt: SEED_EDITED_AT,
         updatedAt: SEED_EDITED_AT,

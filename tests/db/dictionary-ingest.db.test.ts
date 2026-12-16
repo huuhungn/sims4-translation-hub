@@ -2,7 +2,7 @@
 // the W2-05a seeds (approved, human_edited and pending per pack). Steps: a merge source upload (unchanged, changed and
 // new keys), a merge_mark_missing source upload over 2 chunks that leaves out one BASE_GAME and one FP01 key and the
 // whole EC01 pack, then a Vietnamese dictionary upload and a simple Vietnamese upload. After each step the source
-// lifecycle and the seeded translations are recorded; at the end source_import_runs and the written rows. Pinned in
+// lifecycle, source_import_runs and the seeded translations are recorded; at the end the written rows. Pinned in
 // tests/fixtures/dictionary/ingest.expected.json. The per-status protection cases stay in W2-05a.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_INGEST_LIFECYCLE_FIXTURE=1 npm run test:db
@@ -75,7 +75,7 @@ test('merge, chunked merge_mark_missing and both target uploads over BASE_GAME, 
   for (const [pack, id] of seeded.fileByPack) ids.set(id, `<file-${pack}>`);
   seeded.sources.forEach((source, index) => ids.set(source.id, `<source-${label(index)}>`));
 
-  const sourcePayload = (pack: string, status: TranslationStatus, text = englishText(status)) => ({
+  const sourcePayload = (pack: string, status: TranslationStatus, text = englishText(status, pack)) => ({
     instance_id: sourceOf(pack, status).instanceId,
     text,
     pack,
@@ -89,7 +89,7 @@ test('merge, chunked merge_mark_missing and both target uploads over BASE_GAME, 
   });
 
   const steps: Record<string, unknown> = {};
-  // Lifecycle columns of every source row, and the changed columns of every seeded translation, after a step.
+  // Lifecycle columns of every source row, every import run, and the changed columns of every seeded translation.
   async function snapshot(name: string, returns: unknown) {
     const sources = await db.select().from(lot51StringSources).orderBy(asc(lot51StringSources.instanceId));
     const rows = await db.select().from(translations).orderBy(asc(translations.id));
@@ -107,6 +107,7 @@ test('merge, chunked merge_mark_missing and both target uploads over BASE_GAME, 
           lastImportState: source.lastImportState,
           lastChangedAt: source.lastChangedAt,
         })),
+        sourceImportRuns: await db.select().from(sourceImportRuns).orderBy(asc(sourceImportRuns.createdAt), asc(sourceImportRuns.id)),
         translations: Object.fromEntries(
           seeded.rows.map((row, index) => {
             const now = byId.get(row.id)!;
@@ -130,7 +131,7 @@ test('merge, chunked merge_mark_missing and both target uploads over BASE_GAME, 
     await ingestSourceDictionaryPayload(
       [
         ...SPECS.map(({ pack, status }) =>
-          sourcePayload(pack, status, pack === 'FP01' && status === 'approved' ? `Changed ${englishText(status)}` : undefined),
+          sourcePayload(pack, status, pack === 'FP01' && status === 'approved' ? `Changed ${englishText(status, pack)}` : undefined),
         ),
         newSource('FP01'),
         newSource('EC01'),
@@ -198,7 +199,6 @@ test('merge, chunked merge_mark_missing and both target uploads over BASE_GAME, 
     ...(normalize(
     {
       steps,
-      sourceImportRuns: await db.select().from(sourceImportRuns).orderBy(asc(sourceImportRuns.createdAt), asc(sourceImportRuns.id)),
       insertedTranslations: (await db.select().from(translations).orderBy(asc(translations.id))).filter((row) => !seededIds.has(row.id)),
       translationVersions: await db.select().from(translationVersions).orderBy(asc(translationVersions.id)),
       translationSuggestions: await db.select().from(translationSuggestions).orderBy(asc(translationSuggestions.id)),

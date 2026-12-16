@@ -28,14 +28,13 @@ async function main() {
     EvaluationTimeoutError,
     finalizeCandidateEvaluation,
     getEvaluationPromptMode,
-    inspectTranslationCandidate,
     parseWorkspaceOptionBatchEvaluationOutput,
     reconcileWorkspaceOptionBatchScores,
     resolveConsistentTieBreakResults,
-    shouldUseDeterministicWorkspaceScore,
-    validateReasoningGroundingWithMetadata,
     withEvaluationLlmTimeout,
   } = await import('../services/evaluation.service');
+  const { validateReasoningGroundingWithMetadata } = await import('../domain/evaluation/deterministic-checks');
+  const { inspectTranslationCandidate, shouldUseDeterministicWorkspaceScore } = await import('../domain/evaluation/safety');
   const {
     createRagSourceCircuitBreaker,
     getRagContextCompleteness,

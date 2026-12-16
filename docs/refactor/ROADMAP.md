@@ -1582,6 +1582,11 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Verify: `STD`; `npm ci --legacy-peer-deps` clean; `scratch-stack.ps1 build` succeeds; image size before and after.
 - Acceptance: packages gone; build context under 50 MB; register matches `npm audit`.
 - Rollback: `REVERT`, `npm ci`.
+- Roadmap correction (W2-01 executor, 2026-12-16): split by the size rule. `git rm -r --cached .agent` deletes 38,541
+  lines in 199 tracked kit files, which `Size: ~80 plus lockfile` did not count. W2-01a: the package changes,
+  `.dockerignore` and the audit register. W2-01b: the `.agent/` untrack, its `.gitignore` line and `docs/mcp.md`; it
+  cannot split further, so it waits for an orchestrator ruling on the size budget (#98). `.npmrc` is not tracked
+  (only the main checkout has it), so the verify runs `npm ci --legacy-peer-deps` with the flag on the command line.
 
 ### W2-02 Remove `ChatOllama` helpers and `@langchain/ollama`
 - Type: refactor; Size: ~200; Deps: W2-01; Parallel: yes with Phase 3 except W3-07; OWNER-NOTIFY: no

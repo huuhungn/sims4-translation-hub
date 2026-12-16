@@ -2440,9 +2440,10 @@ function applyRagEvidenceGateToSingleResult(
 }
 
 export async function evaluateTranslationCandidates(
-  translation: TranslationForEvaluation
+  translation: TranslationForEvaluation,
+  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
 ): Promise<CandidateEvaluationResult> {
-  const contextPack = await buildAiContextPack(translation, {
+  const contextPack = await buildContextPack(translation, {
     action: 'candidate_evaluation',
     persistTrace: true,
     includeSelfMemory: translation.status === 'approved',
@@ -2643,7 +2644,8 @@ export async function evaluateWorkspaceOptionsBatch(
     forceManualReviewReason?: string;
     rowDeadlineAtMs?: number;
     evaluationMode?: EvaluationMode;
-  } = {}
+  } = {},
+  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
 ): Promise<WorkspaceOptionBatchEvaluation[]> {
   const evaluationStartedAt = Date.now();
   const evaluationMode = runtime.evaluationMode ?? 'quality';
@@ -2661,7 +2663,7 @@ export async function evaluateWorkspaceOptionsBatch(
         initialForceManualReviewReason ?? 'row_timeout',
         Date.now() - contextBuildStartedAt
       )
-    : compactContextPackForEvaluation(await buildAiContextPack({
+    : compactContextPackForEvaluation(await buildContextPack({
         ...translation,
         candidates: evaluableOptions.map((option) => option.suggestedText),
       }, {

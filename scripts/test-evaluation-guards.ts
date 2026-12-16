@@ -1895,20 +1895,13 @@ async function main() {
   assert.match(evaluationServiceSource, /deterministicScoredOptionCount/);
   assert.match(evaluationServiceSource, /missingLlmOptionCount/);
   assert.match(evaluationServiceSource, /llmFallbackReason/);
-  assert.match(evaluationServiceSource, /getEvaluationWorkspaceBatchLlmTimeoutMs\(evaluationMode: EvaluationMode = 'quality'\)/);
-  assert.match(evaluationServiceSource, /evaluationMode === 'quality' \|\| evaluationMode === 'deep'[\s\S]*return getAiJobLlmTimeoutMs\(\);/);
-  assert.match(evaluationServiceSource, /getEvaluationWorkspaceRetryLlmTimeoutMs\(evaluationMode: EvaluationMode = 'quality'\)/);
+  // Workspace batch timeouts, `format: 'json'`, `think` and `num_predict` are fetch-body asserts in tests/evaluation-flow.test.ts.
   assert.match(evaluationServiceSource, /single-option quality rescue/);
   assert.match(evaluationServiceSource, /stillMissingAfterSingleOptionRescue/);
   assert.match(evaluationServiceSource, /scoreStatus: 'not_scored'/);
   assert.match(evaluationServiceSource, /llmOptionKeyByOptionKey/);
   assert.match(evaluationServiceSource, /`opt_\$\{index \+ 1\}`/);
   assert.match(evaluationServiceSource, /optionKeyByLlmOptionKey\.get\(score\.optionKey\)/);
-  assert.match(evaluationServiceSource, /format: 'json'/);
-  assert.match(evaluationServiceSource, /const thinkingEnabled = evaluationMode === 'deep'/);
-  assert.match(evaluationServiceSource, /think: thinkingEnabled/);
-  assert.match(evaluationServiceSource, /numPredict: numPredictWithThinking\(WORKSPACE_BATCH_EVAL_NUM_PREDICT, thinkingEnabled\)/);
-  assert.match(evaluationServiceSource, /numPredict: numPredictWithThinking\(WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT, thinkingEnabled\)/);
   assert.match(evaluationServiceSource, /deepEvaluateReason/);
   assert.match(envSource, /EVALUATION_QUALITY_CONCURRENCY/);
   assert.match(envSource, /EVALUATION_DEEP_CONCURRENCY/);
@@ -1940,7 +1933,6 @@ async function main() {
   assert.match(aiContextPackServiceSource, /options\.suppressCandidateMemory[\s\S]*\? 'None'[\s\S]*: formatCandidateMemory/);
   assert.match(evaluationServiceSource, /suppressCandidateMemory: true/);
   assert.match(evaluationServiceSource, /buildManualReviewDeferredWorkspaceDraft/);
-  assert.match(evaluationServiceSource, /llmTimeoutMs/);
   assert.match(evaluationServiceSource, /rowDeadlineAtMs/);
   assert.match(evaluationServiceSource, /getRowDeadlineFallbackReason/);
   assert.match(evaluationServiceSource, /capAttemptTimeoutForRowDeadline/);

@@ -2224,6 +2224,9 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   the worker log shows every queue registered, and `getJobCounts()` reads from the worker (output in the PR).
 - Acceptance: goldens and all export tests unchanged; `domain/stbl/` imports only what the `domain/` rule allows.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): no test reads the five moved files as text (no key for them in
+  `tests/_lib/module-source.ts`; every path reference is an import the shims keep working), so the module map is
+  unchanged. `mod-override`'s two `../../lib/` imports are repointed to `./` (import lines, like `stbl-preflight`'s).
 
 ### W5-02 STBL codec consolidation and `services` off `scripts/release`
 - Type: refactor; Size: ~300; Deps: W5-01; Parallel: yes with W5-07 (not W5-03: both edit

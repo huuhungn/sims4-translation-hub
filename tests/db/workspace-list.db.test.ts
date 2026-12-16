@@ -160,6 +160,18 @@ test('vanilla pack scope: source rows by pack and instance, source cursor, pack 
   assert.deepEqual(summary(approved.data), [[`target:${t1.id}`, 'approved'], [`target:${te.id}`, 'approved']]);
   assert.deepEqual(totals(approved), { total: 2, scopeTotal: 2, filteredTotal: 2, emptyReason: 'none' });
 
+  // A filtered list pages on the filtered rows by source cursor, without picking page source ids first.
+  const searched = await listWorkspaceStrings({ fileId: baseFile.id, search: 'e', limit: 2 });
+  assert.deepEqual(searched.data.map((row) => row.id), [`target:${t2.id}`, `source:${s3.id}`]);
+  assert.deepEqual(JSON.parse(Buffer.from(searched.nextCursor!, 'base64url').toString('utf8')), {
+    pack: 'BASE_GAME',
+    instanceId: hexKey(3),
+    sourceId: s3.id,
+  });
+  const searchedNext = await listWorkspaceStrings({ fileId: baseFile.id, search: 'e', limit: 2, cursor: searched.nextCursor! });
+  assert.deepEqual(searchedNext.data.map((row) => row.id), [`target:${te.id}`]);
+  assert.deepEqual([searchedNext.nextCursor, searchedNext.hasMore], [null, false]);
+
   const changed = await listWorkspaceStrings({ fileId: baseFile.id, sourceState: 'changed' });
   assert.deepEqual(changed.data.map((row) => row.id), [`target:${t2.id}`]);
 
@@ -179,7 +191,7 @@ test('vanilla pack scope: source rows by pack and instance, source cursor, pack 
 
 test('vanilla pack scope: one visibility-sorted page and its offset cursor beside the default order', async () => {
   const project = await seedProject();
-  await seedProjectFile(project.id, { sourceScopeKey: 'BASE_GAME' });
+  const { id: fileId } = await seedProjectFile(project.id, { sourceScopeKey: 'BASE_GAME' });
   const sources = await seedSources([
     { instanceId: hexKey(1), pack: 'BASE_GAME', value: 'A long note nobody reads.' }, // no game use
     { instanceId: hexKey(2), pack: 'BASE_GAME', value: 'Ask About Career' }, // a name
@@ -198,7 +210,6 @@ test('vanilla pack scope: one visibility-sorted page and its offset cursor besid
     });
   }
   const id = (n: number) => `source:${sources[n].id}`;
-  const fileId = (await listWorkspaceStrings({ projectId: project.id, limit: 1 })).resolvedScope.fileId;
 
   const page = await listWorkspaceStrings({ fileId, sort: 'visibility', limit: 2 });
   assert.deepEqual(page.data.map((row) => row.id), [id(1), id(3)]);

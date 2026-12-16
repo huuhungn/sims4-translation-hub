@@ -32,11 +32,8 @@ const UPDATE = process.env.UPDATE_APPROVED_PROTECTION_FIXTURE === '1';
 const PROTECTED_COLUMNS = ['vietnameseText', 'status', 'lastEditedBy', 'lastEditedAt'] as const;
 
 // Writers whose protected-row outcome is recorded but not held to the "keeps bytes" rule, with the reason.
-const KEEPS_BYTES_EXEMPT: Record<string, string> = {
-  markBatchTranslationFailure:
-    'W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row ' +
-    'listTranslationsForBatchTranslation returned, which has no status filter',
-};
+// Empty since W1-07 guarded markBatchTranslationFailure; a new entry needs a reviewed reason.
+const KEEPS_BYTES_EXEMPT: Record<string, string> = {};
 
 type Seeded = Awaited<ReturnType<typeof seedTranslationStatuses>>;
 type Row = Awaited<ReturnType<typeof seedTranslationStatuses>>['rows'][number];

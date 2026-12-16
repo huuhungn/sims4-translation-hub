@@ -1347,6 +1347,12 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 - Verify: `STD` with `test:db`; only the `markBatchTranslationFailure` approved/human_edited cases change in the
   expected JSON; `MCP-CHECK`.
 - Rollback: `REVERT`.
+- Roadmap correction (executor, 2026-12-16): the "first commit shows today's overwrite" step was already merged by
+  W0-09a (#123): the expected JSON records `status: needs_review` on the approved and human_edited rows and lists the
+  writer in `keepsBytesExempt` as the W1-07 target. This wave is therefore one change commit: the guard, the
+  exemption removed (the writer is now held to the keeps-bytes assertion) and the two row outcomes flipped to `{}`.
+  The `audit_log` row `translation.batch_ai_failed` is still written for a skipped protected row (it records the
+  failed AI run, not a status change); the fixture keeps all four audit rows. No scope, data-safety or SPEC change.
 
 ### W1-08 Delete `scripts/qa/check-glossary-violations.ts`
 - Type: security-fix (dead code with a live write path); Size: ~-90; Deps: W0-03; Parallel: yes with W1-01..W1-07;

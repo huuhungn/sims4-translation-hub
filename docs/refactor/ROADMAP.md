@@ -93,6 +93,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W1-06 | Bulk delete: unscoped branch throws, `scope: "all"` keeps protected rows | security-fix | todo | - |
 | W1-07 | `markBatchTranslationFailure` skips protected rows | security-fix | todo | - |
 | W1-08 | Delete `scripts/qa/check-glossary-violations.ts` | security-fix | todo | - |
+| W1-09 | Harden: delete the deprecated translation override route and `overrideTranslation` | security-fix | todo | - |
 | D1 | Deploy gate 1 (Phases 0-1) | ops | todo | - |
 | W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
@@ -1337,11 +1338,32 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
   `assert.match` calls in the source, and the loop in `scripts/test-glossary-status.ts` keeps its one call.
   `tests/architecture/untouched-writers.json` does not exist yet (W0-09d not merged), so there is no entry to drop.
 
-Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-09`...) with the same shape, merged
+### W1-09 Harden: delete the deprecated translation override route and `overrideTranslation`
+- Type: security-fix; Size: ~-180; Deps: W0-09a; Parallel: yes with W1-01..W1-08, except files shared with W1-07
+  (`services/translation.service.ts` is single-claim: wait for W1-07's claim if open); OWNER-NOTIFY: no
+- Goal: close the live path that overwrites approved and human_edited text with no `translation_versions` row (audit
+  security L6, the W0-09a matrix finding). `POST /api/translations/override` (admin session, deprecated, sunset
+  2026-12-31) calls `overrideTranslation`, which sets the requested `status` and `vietnamese_text` filtered only by id
+  and writes an `audit_log` row without the previous text, so the approved text is lost for good. No UI, MCP or script
+  calls the route (approved by the orchestrator in #98 from the W0-09a proposal; removed here instead of in W8-07).
+- Files: `app/api/translations/override/route.ts` (deleted); `services/translation.service.ts` (`overrideTranslation`
+  and its now unused `semantic-memory.service` import only); `tests/db/approved-protection.db.test.ts` and
+  `tests/fixtures/approved-protection.expected.json` (the `overrideTranslation` import, writer and `KEEPS_BYTES_EXEMPT`
+  entries only).
+- Steps: repo-wide search (`git grep`, the graphify graph, `mcp/`, `scripts/`, `Documents\ops`) proves the route is
+  the only caller of `overrideTranslation` and nothing calls the route; delete both; drop the `overrideTranslation`
+  matrix case and its exemption (shared rule exception for dead code: the PR lists each removed assert). The other
+  seven matrix cases stay byte for byte.
+- Verify: `STD` with `test:db`; `git grep -n -e overrideTranslation -e translations/override` returns only `docs/`.
+- Acceptance: the route and function are gone; the W0-09a fixture differs only by the removed `overrideTranslation`
+  entries.
+- Rollback: `REVERT`.
+
+Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-10`...) with the same shape, merged
 before D1.
 
 ### D1 Deploy gate 1
-- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped; OWNER-NOTIFY: yes
+- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-09); OWNER-NOTIFY: yes
 - Steps: `DEPLOY`, with W1-03 step 3b (`REDIS_PASSWORD` into `.env`) at `DEPLOY` step 3, before the step-4
   `LIVE-COMPOSE config`, and W1-03 steps 3c-3e (redis recreate, `.env` `REDIS_URL` rewrite, probes including the host
   probe, tailnet consumers) at `DEPLOY` step 5; then the status-sync docs PR.
@@ -2215,8 +2237,8 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 ### W8-07 `runId` validation and dead route removal
 - Type: security-fix; Size: ~250; Deps: D4 (W6-02 inside); Parallel: yes with W8-02..W8-06b, W8-08, W8-09; OWNER-NOTIFY: no
 - Goal: security M4, M6, L1, L6: `runId` regex in the run-state module (API and worker); delete the GET embed
-  start/stop route, `debug/seed` and the deprecated `translations/override` routes after grepping MCP, UI and ops for
-  callers.
+  start/stop route and `debug/seed` after grepping MCP, UI and ops for callers (the deprecated
+  `translations/override` route and `overrideTranslation` were already removed by W1-09).
 - Files: `services/full-translate/run-state.ts`, the routes named, route tests.
 - Verify: `STD`; `MCP-CHECK`; route tests for invalid `runId` (400).
 - Rollback: `REVERT`.

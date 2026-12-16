@@ -13,7 +13,6 @@ import {
 } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { resolveTranslationContextTags } from './dlc-context.service';
-import { scheduleSemanticRemoval, scheduleSemanticSync } from './semantic-memory.service';
 import { ensureDefaultWorkspaceAssignment } from './project.service';
 import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
 import type { SourceScopeKind } from '@/types';
@@ -905,75 +904,6 @@ export async function markCandidateEvaluationFailure(
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
     throw new DatabaseError(`Failed to mark candidate evaluation failure for translation #${translationId}`, error);
-  }
-}
-
-/**
- * Manually override an AI decision from the HITL dashboard.
- * Allows an admin to change the status and optionally edit
- * the Vietnamese text of any translation.
- *
- * @param translationId - DB ID of the translation to update
- * @param status - New status to set
- * @param vietnameseText - Optional corrected text
- * @param performedBy - Username of the admin
- */
-export async function overrideTranslation(
-  translationId: number,
-  status: TranslationStatus,
-  performedBy: string,
-  vietnameseText?: string
-): Promise<void> {
-  try {
-    const existing = await db
-      .select()
-      .from(translations)
-      .where(eq(translations.id, translationId))
-      .limit(1);
-
-    if (existing.length === 0) {
-      throw new NotFoundError('Translation', translationId);
-    }
-
-    await db.transaction(async (tx) => {
-      const updateData: Record<string, unknown> = {
-        status,
-        updatedAt: new Date(),
-      };
-
-      if (vietnameseText !== undefined) {
-        updateData.vietnameseText = vietnameseText;
-      }
-
-      await tx
-        .update(translations)
-        .set(updateData)
-        .where(eq(translations.id, translationId));
-
-      await tx.insert(auditLog).values({
-        action: 'translation.overridden',
-        entityType: 'translations',
-        entityId: translationId,
-        details: {
-          previousStatus: existing[0].status,
-          newStatus: status,
-          textEdited: vietnameseText !== undefined,
-        },
-        performedBy,
-      });
-    });
-
-    if (status === 'approved') {
-      await scheduleSemanticSync(translationId);
-    } else if (existing[0].status === 'approved') {
-      await scheduleSemanticRemoval(translationId);
-    }
-  } catch (error) {
-    if (error instanceof NotFoundError) throw error;
-    throw new DatabaseError(
-      `Failed to override translation #${translationId}`,
-      error
-    );
   }
 }
 

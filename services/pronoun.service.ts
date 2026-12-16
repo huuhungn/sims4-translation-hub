@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { StructuredOutputParser } from '@langchain/core/output_parsers';
-import { PromptTemplate } from '@langchain/core/prompts';
+import { createJsonOutputParser } from '@/domain/prompts/json-output-parser';
+import { renderPromptTemplate } from '@/domain/prompts/render';
 import { PRONOUN_PREDICTION_PROMPT_TEMPLATE } from '@/domain/prompts/templates';
 import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
@@ -28,11 +28,9 @@ export async function predictVietnamesePronoun(
   englishContext: string,
   pronouns: string[]
 ): Promise<VietnamesePronounPrediction> {
-  const parser = StructuredOutputParser.fromZodSchema(pronounPredictionSchema);
+  const parser = createJsonOutputParser(pronounPredictionSchema);
 
-  const prompt = PromptTemplate.fromTemplate(PRONOUN_PREDICTION_PROMPT_TEMPLATE);
-
-  const formattedPrompt = await prompt.format({
+  const formattedPrompt = renderPromptTemplate(PRONOUN_PREDICTION_PROMPT_TEMPLATE, {
     englishContext,
     pronouns: pronouns.join(', '),
     format_instructions: parser.getFormatInstructions(),

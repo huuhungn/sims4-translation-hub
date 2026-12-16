@@ -1,0 +1,75 @@
+{
+  "wave": "W3-10",
+  "cases": {
+    "delete-all": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":5,\"deleteAll\":true}}",
+      "changedTranslationColumns": {
+        "pending": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        }
+      },
+      "remainingSources": []
+    },
+    "scoped": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":2,\"deleteAll\":false}}",
+      "changedTranslationColumns": {
+        "pending": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {},
+        "approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "human_edited": {}
+      },
+      "remainingSources": [
+        "<source-ai_translated>",
+        "<source-human_edited>",
+        "<source-unlinked>"
+      ]
+    },
+    "scoped without a match": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":0,\"deleteAll\":false}}",
+      "changedTranslationColumns": {
+        "pending": {},
+        "ai_translated": {},
+        "approved": {},
+        "human_edited": {}
+      },
+      "remainingSources": [
+        "<source-ai_translated>",
+        "<source-approved>",
+        "<source-human_edited>",
+        "<source-pending>",
+        "<source-unlinked>"
+      ]
+    }
+  }
+}

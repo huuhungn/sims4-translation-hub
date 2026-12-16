@@ -1,0 +1,119 @@
+{
+  "wave": "W3-10",
+  "cases": {
+    "PATCH /api/packs/[id] missing pack": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Sims pack with id '424242' not found\"}}",
+      "tableCounts": {
+        "simsPacks": 0,
+        "simsUnmappedDlcs": 0
+      }
+    },
+    "DELETE /api/packs/[id] missing pack": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Sims pack with id '424242' not found\"}}",
+      "tableCounts": {
+        "simsPacks": 0,
+        "simsUnmappedDlcs": 0
+      }
+    },
+    "POST /api/packs/unmapped/[id]/map missing DLC": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Unmapped DLC with id '424242' not found\"}}",
+      "tableCounts": {
+        "simsPacks": 0,
+        "simsUnmappedDlcs": 0
+      }
+    },
+    "POST /api/packs/unmapped/[id]/map pack code not in the registry, no pack type": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Pack code ZZ99 is not in the registry yet. Choose a pack type to create a manual mapping.\"}}",
+      "tableCounts": {
+        "simsPacks": 0,
+        "simsUnmappedDlcs": 1
+      }
+    },
+    "DELETE /api/packs/unmapped/[id] missing DLC": {
+      "status": 404,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Unmapped DLC with id '424242' not found\"}}",
+      "tableCounts": {
+        "simsPacks": 0,
+        "simsUnmappedDlcs": 0
+      }
+    },
+    "POST /api/debug/seed on an empty database": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"message\":\"Workspace seed completed.\",\"data\":{\"project\":{\"id\":\"<created-project>\",\"key\":\"sims4-localization\",\"name\":\"Sims 4 Localization\",\"created\":true},\"file\":{\"id\":\"<created-file>\",\"slug\":\"main-strings\",\"title\":\"Main Strings\",\"created\":true},\"orphanedTranslationsFound\":0,\"orphanedTranslationsUpdated\":0}}",
+      "changedTranslationColumns": []
+    },
+    "POST /api/debug/seed with a project and rows without one": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": "{\"success\":true,\"message\":\"Workspace seed completed.\",\"data\":{\"project\":{\"id\":\"<project>\",\"key\":\"<project-key>\",\"name\":\"<project-name>\",\"created\":false},\"file\":{\"id\":\"<file>\",\"slug\":\"<file-slug>\",\"title\":\"<file-title>\",\"created\":false},\"orphanedTranslationsFound\":4,\"orphanedTranslationsUpdated\":4}}",
+      "changedTranslationColumns": [
+        {
+          "status": "pending",
+          "orphan": false,
+          "changed": {}
+        },
+        {
+          "status": "ai_translated",
+          "orphan": false,
+          "changed": {}
+        },
+        {
+          "status": "approved",
+          "orphan": false,
+          "changed": {}
+        },
+        {
+          "status": "human_edited",
+          "orphan": false,
+          "changed": {}
+        },
+        {
+          "status": "pending",
+          "orphan": true,
+          "changed": {
+            "fileId": "<file>",
+            "projectId": "<project>",
+            "updatedAt": "<now>"
+          }
+        },
+        {
+          "status": "ai_translated",
+          "orphan": true,
+          "changed": {
+            "fileId": "<file>",
+            "projectId": "<project>",
+            "updatedAt": "<now>"
+          }
+        },
+        {
+          "status": "approved",
+          "orphan": true,
+          "changed": {
+            "fileId": "<file>",
+            "projectId": "<project>",
+            "updatedAt": "<now>"
+          }
+        },
+        {
+          "status": "human_edited",
+          "orphan": true,
+          "changed": {
+            "fileId": "<file>",
+            "projectId": "<project>",
+            "updatedAt": "<now>"
+          }
+        }
+      ]
+    }
+  }
+}

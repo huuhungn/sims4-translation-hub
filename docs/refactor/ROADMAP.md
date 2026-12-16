@@ -95,6 +95,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W1-08 | Delete `scripts/qa/check-glossary-violations.ts` | security-fix | todo | - |
 | W1-09 | Harden: delete the deprecated translation override route and `overrideTranslation` | security-fix | todo | - |
 | W1-10 | Strict auto-approve skips `human_edited` rows unless `forceApprove` | security-fix | todo | - |
+| W1-11 | Harden: workspace string deletes refuse approved and human_edited rows | security-fix | todo | - |
 | D1 | Deploy gate 1 (Phases 0-1) | ops | todo | - |
 | W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
@@ -1473,8 +1474,34 @@ before D1.
   W0-09c expected JSON are unchanged; the new fixture fails against the old service on the human_edited row.
 - Rollback: `REVERT`.
 
+### W1-11 Harden: workspace string deletes refuse approved and human_edited rows
+- Type: security-fix; Size: ~120 plus fixture; Deps: W0-09c; Parallel: yes with W1-10 (no shared code file); OWNER-NOTIFY:
+  no
+- Goal: SPEC constraint 2, the W0-09c finding, widened by the orchestrator in #98 (issuecomment-7759454522) to the
+  follow-up W1-06 left. `deleteWorkspaceString` (`DELETE /api/workspace/strings/[id]`, the workspace "delete string"
+  dialog) and the id-based `bulkDeleteTranslations` (`POST /api/workspace/strings/bulk-delete` with `ids`) delete any
+  row, approved and human_edited included; the version and suggestion rows go with it (FK cascade) and the audit row
+  keeps no text, so the approved text is gone for good.
+- Files: `services/workspace.service.ts` (`deleteWorkspaceString`, `bulkDeleteTranslations` only),
+  `app/workspace/page.tsx` (bulk-delete confirm text only), `tests/db/approved-protection-writers.db.test.ts` and
+  `tests/fixtures/approved-protection-writers.expected.json` (`deleteWorkspaceString` rule, target and outcome only),
+  `tests/db/bulk-delete.db.test.ts` (id-delete cases).
+- Steps: one change commit (the W0-09c fixture and the W1-06 DB test already record today's deletes). Both functions
+  read `status` with `SELECT ... FOR UPDATE` and throw a `ValidationError` (HTTP 400 through `formatErrorResponse`)
+  telling the user to unapprove first when a row is approved or human_edited; the id delete refuses the whole selection
+  when one picked row is protected and deletes nothing. The `ValidationError` is rethrown instead of wrapped in
+  `DatabaseError`. The W0-09c rule and target for `deleteWorkspaceString` go, so the matrix holds it to the keeps-bytes
+  assertion; the fixture records the refusal. The scope delete confirm text no longer says every row is deleted (W1-06
+  keeps protected rows), and the id confirm text says a selection with a protected row is refused. W5-03 later
+  replaces the inline status check with its shared helper; W8-03a/b keep the refusal.
+- Verify: `STD` with `test:db`; `npm run build`; only the `deleteWorkspaceString` entries change in the W0-09c expected
+  JSON; W0-09a/b expected JSON unchanged. No `MCP-CHECK`: no MCP tool calls either delete route.
+- Acceptance: deleting an approved or human_edited row, alone or in a selection, returns 400 and leaves every row,
+  version and suggestion in place; unprotected rows still delete.
+- Rollback: `REVERT`.
+
 ### D1 Deploy gate 1
-- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-10); OWNER-NOTIFY: yes
+- Type: ops (live deploy); Deps: every W0-* and W1-* row merged or skipped (W1-01..W1-11); OWNER-NOTIFY: yes
 - Steps: `DEPLOY`, with W1-03 step 3b (`REDIS_PASSWORD` into `.env`) at `DEPLOY` step 3, before the step-4
   `LIVE-COMPOSE config`, and W1-03 steps 3c-3e (redis recreate, `.env` `REDIS_URL` rewrite, probes including the host
   probe, tailnet consumers) at `DEPLOY` step 5; then the status-sync docs PR.
@@ -2306,6 +2333,9 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Verify: `STD` with `test:db` (archived rows equal deleted rows; recorded semantic-removal jobs on both paths);
   `MCP-CHECK` (the default SCRATCH `restore` migrates the copy to main, so the W8-02 table exists there).
 - Rollback: `REVERT` (archive table stays; harmless).
+- Note (W1-11): the id-based delete (`bulkDeleteTranslations`) and `deleteWorkspaceString` already refuse approved and
+  human_edited rows with a `ValidationError` since W1-11, so the archive here covers unprotected rows and the
+  `includeApproved: true` scope path; this wave keeps that refusal.
 
 ### W8-03b Bulk delete confirmation token, UI sends it
 - Type: security-fix; Size: ~250; Deps: W8-03a; Parallel: yes with W8-04..W8-09 except page claims; OWNER-NOTIFY: no
@@ -2316,6 +2346,9 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Verify: `STD` with `test:db`; `npm run build`; `MCP-CHECK`; on SCRATCH: bulk delete with `scope: "all"` from the UI
   succeeds with the token and the route refuses without it.
 - Rollback: `REVERT`.
+- Note (W1-11): id-based deletes of approved or human_edited rows are already refused since W1-11 (the follow-up W1-06
+  left for this wave), and W1-11 updated both bulk-delete confirm texts to say protected rows are kept or refused; the
+  token here gates only `scope: "all"` and `includeApproved: true`.
 
 ### W8-04 Move `migrate-imports` logic into `services/workspace/`
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-03; Parallel: yes with W8-02..W8-03b, W8-06a..W8-09;

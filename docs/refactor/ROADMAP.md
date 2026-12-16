@@ -1013,6 +1013,18 @@ committed, SCRATCH working, live facts and baseline dump recorded.
 - Acceptance: matrix green on unchanged code; a grep of `.insert(`, `.update(`, `.delete(` on the four tables in both
   files is fully covered by W0-09a, W0-09b, W0-09c or W1-06 (table in the PR body).
 - Rollback: `REVERT`.
+- Roadmap correction (W0-09c executor, 2026-12-16): two protected-row exemptions are in `PROTECTED_ROW_RULES` with their
+  reasons. (1) `deleteWorkspaceString` deletes approved and human_edited rows with their version and suggestion rows;
+  posted in #98 as the proposed H-track follow-up `W1-11` (refuse protected rows) and kept as a fixture `targets` entry.
+  (2) `autosaveWorkspaceString` overwrites the text of an approved row (status stays `approved`, no re-review) as the
+  explicit human edit it is, but its new version row holds only the new text: the previous approved text survives only
+  if an earlier version row holds it, which is not the case for rows written without one (`overrideTranslation`, see
+  W0-09a). Posted in #98 as the proposed follow-up `W1-12` (write a version row for the previous text when none holds
+  it). Also noted there, without a row: `deleteTranslationHistory` deletes any version row with no status check, which
+  can remove the only copy of an approved row's previous text. The test pins `AUTO_APPROVE_MIN_SCORE_PERCENT` to the
+  schema default (95), as W0-09b does, so `finalizeWorkspaceOptionEvaluations` records the live recommend path. The
+  `onConflictDoUpdate` branch of the `ensureWorkspaceTargetForRowId` insert is reachable only by a race between its
+  existence check and the insert and is not characterized.
 
 ### W0-09d Untouched-writers list and CI check
 - Type: refactor (tests and CI only); Size: ~150; Deps: W0-09c; Parallel: yes with W0-10, W0-12, W0-13a/b;

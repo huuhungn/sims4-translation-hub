@@ -6,7 +6,7 @@ import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import pronounReplacements from '@/data/pronoun-replacements.json';
 
-const pronounPredictionSchema = z.object({
+export const pronounPredictionSchema = z.object({
   subject: z.string(),
   object: z.string(),
   possessiveDependent: z.string(),

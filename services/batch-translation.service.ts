@@ -27,7 +27,7 @@ import {
 import type { CandidateScore } from '@/types';
 import type { TranslationForBatchTranslation } from './translation.service';
 
-const batchTranslationSchema = z.object({
+export const batchTranslationSchema = z.object({
   items: z.array(
     z.object({
       text: z.string().min(1),

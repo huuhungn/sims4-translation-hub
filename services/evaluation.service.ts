@@ -54,7 +54,7 @@ const rubricSchema = z.object({
 
 const qualityVerdictSchema = z.enum(['excellent', 'usable', 'weak', 'bad']);
 
-const candidateEvaluationSchema = z.object({
+export const candidateEvaluationSchema = z.object({
   winningCandidateIndex: z.number().int().min(0),
   bestScore: z.number().min(1).max(100),
   candidateScores: z.array(
@@ -67,7 +67,7 @@ const candidateEvaluationSchema = z.object({
   ).min(1),
 });
 
-const singleCandidateEvaluationSchema = z.object({
+export const singleCandidateEvaluationSchema = z.object({
   score: z.number().min(1).max(100),
   rubric: rubricSchema,
   reasoning: z.string(),
@@ -82,7 +82,7 @@ const workspaceOptionScoreSchema = z.object({
   qualityVerdict: qualityVerdictSchema.optional(),
 });
 
-const workspaceOptionBatchEvaluationSchema = z.object({
+export const workspaceOptionBatchEvaluationSchema = z.object({
   optionScores: z
     .union([z.array(workspaceOptionScoreSchema), z.record(z.string(), workspaceOptionScoreSchema)])
     .transform((value) =>
@@ -3192,7 +3192,7 @@ export async function evaluateSingleTranslationText(
 // LLM Judge: Tie-Breaker for Close-Tie Candidates
 // ---------------------------------------------------------------------------
 
-const tieBreakSchema = z.object({
+export const tieBreakSchema = z.object({
   winnerId: z.string().min(1),
   reasoning: z.string(),
 });

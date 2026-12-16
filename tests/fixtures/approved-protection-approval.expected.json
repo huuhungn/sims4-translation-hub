@@ -126,7 +126,7 @@
         "pending": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 3",
+          "sourceTextAtLastReview": "<english-pending>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2
@@ -134,7 +134,7 @@
         "ai_translated": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 4",
+          "sourceTextAtLastReview": "<english-ai_translated>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2
@@ -143,7 +143,7 @@
         "human_edited": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 6",
+          "sourceTextAtLastReview": "<english-human_edited>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2
@@ -409,7 +409,7 @@
         "pending": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 15",
+          "sourceTextAtLastReview": "<english-pending>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2
@@ -417,7 +417,7 @@
         "ai_translated": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 16",
+          "sourceTextAtLastReview": "<english-ai_translated>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2
@@ -426,7 +426,7 @@
         "human_edited": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 18",
+          "sourceTextAtLastReview": "<english-human_edited>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2
@@ -783,14 +783,14 @@
         "pending": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 27",
+          "sourceTextAtLastReview": "<english-pending>",
           "updatedAt": "<now>",
           "version": 3
         },
         "ai_translated": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 28",
+          "sourceTextAtLastReview": "<english-ai_translated>",
           "updatedAt": "<now>",
           "version": 3
         },
@@ -804,7 +804,7 @@
         "human_edited": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 30",
+          "sourceTextAtLastReview": "<english-human_edited>",
           "updatedAt": "<now>",
           "version": 3
         }
@@ -1095,7 +1095,7 @@
         "pending": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 33",
+          "sourceTextAtLastReview": "<english-pending>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1104,7 +1104,7 @@
         "ai_translated": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 34",
+          "sourceTextAtLastReview": "<english-ai_translated>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1113,7 +1113,7 @@
         "approved": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 35",
+          "sourceTextAtLastReview": "<english-approved>",
           "updatedAt": "<now>",
           "version": 2,
           "vietnameseText": "Gợi ý approved"
@@ -1121,7 +1121,7 @@
         "human_edited": {
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 36",
+          "sourceTextAtLastReview": "<english-human_edited>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1369,7 +1369,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 39",
+          "sourceTextAtLastReview": "<english-pending>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1398,7 +1398,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 40",
+          "sourceTextAtLastReview": "<english-ai_translated>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1450,7 +1450,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 42",
+          "sourceTextAtLastReview": "<english-human_edited>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1755,7 +1755,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 45",
+          "sourceTextAtLastReview": "<english-pending>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1784,7 +1784,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 46",
+          "sourceTextAtLastReview": "<english-ai_translated>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,
@@ -1813,7 +1813,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 47",
+          "sourceTextAtLastReview": "<english-approved>",
           "updatedAt": "<now>",
           "version": 2,
           "vietnameseText": "Gợi ý approved"
@@ -1841,7 +1841,7 @@
           "evaluationReason": "seeded score",
           "lastEditedAt": "<now>",
           "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "English text 48",
+          "sourceTextAtLastReview": "<english-human_edited>",
           "status": "approved",
           "updatedAt": "<now>",
           "version": 2,

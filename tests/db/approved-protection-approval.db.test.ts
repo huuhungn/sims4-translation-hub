@@ -243,6 +243,8 @@ function changedColumns(before: Record<string, unknown>, after: Record<string, u
     .sort();
 }
 
+// The read keeps a path literal for the text-assert ratchet; this keeps it on the same file as the write.
+assert.equal(FIXTURE, 'tests/fixtures/approved-protection-approval.expected.json');
 const fixture = UPDATE ? undefined : JSON.parse(readFileSync('tests/fixtures/approved-protection-approval.expected.json', 'utf8'));
 const expected: Record<string, unknown> = fixture?.writers ?? {};
 const recorded: Record<string, unknown> = {};
@@ -259,6 +261,7 @@ after(() => {
 test('the protected-row rules and targets match the recorded fixture', { skip: UPDATE }, () => {
   assert.deepEqual(fixture?.protectedRowRules, PROTECTED_ROW_RULES);
   assert.deepEqual(fixture?.targets, TARGETS);
+  assert.deepEqual(Object.keys(fixture?.writers ?? {}).sort(), Object.keys(WRITERS).sort());
 });
 
 for (const [name, writer] of Object.entries(WRITERS)) {
@@ -266,8 +269,11 @@ for (const [name, writer] of Object.entries(WRITERS)) {
     const seeded = await seedTranslationStatuses();
     await writer.setup?.(seeded);
     const ids = new Map([[seeded.project.id, '<project>'], [seeded.file.id, '<file>']]);
-    // The seed sequence runs across tests, so instance ids depend on test order.
-    for (const row of seeded.rows) ids.set(row.instanceId, `<instance-${row.status}>`);
+    // The seed sequence runs across tests, so instance ids and English texts depend on test order.
+    for (const row of seeded.rows) {
+      ids.set(row.instanceId, `<instance-${row.status}>`);
+      ids.set(row.englishText, `<english-${row.status}>`);
+    }
     const beforeRows = (await readTables()).translations;
     const before = new Map(beforeRows.map((row) => [row.id, row]));
 
@@ -297,8 +303,17 @@ for (const [name, writer] of Object.entries(WRITERS)) {
 
     for (const row of beforeRows.filter((seed) => PROTECTED_STATUSES.includes(seed.status))) {
       const rule = PROTECTED_ROW_RULES[name]?.[row.status as 'approved' | 'human_edited'];
-      if (rule?.keeps === 'none') continue;
       const now = afterById.get(row.id);
+      if (rule) {
+        // A rule must still be needed: once a fix stops the change, the rule goes and the full check applies again.
+        const changed = changedColumns(row, now);
+        const released = rule.keeps === 'none' ? PROTECTED_COLUMNS : (['status', 'lastEditedBy', 'lastEditedAt'] as const);
+        assert.ok(
+          changed === 'deleted' || released.some((column) => changed.includes(column)),
+          `rule for ${name}/${row.status} no longer needed, remove it`,
+        );
+      }
+      if (rule?.keeps === 'none') continue;
       assert.ok(now, `${name} removed the ${row.status} row`);
       for (const column of rule?.keeps === 'text' ? (['vietnameseText'] as const) : PROTECTED_COLUMNS) {
         assert.deepEqual(now[column], row[column], `${name} changed ${column} of the ${row.status} row`);

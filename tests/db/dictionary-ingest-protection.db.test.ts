@@ -2,7 +2,8 @@
 // row per translation status, each with a differing Vietnamese text, once on an unchanged English source and once
 // after an English source change (which runs markTranslationsStaleForChangedSources). Today's outcome is recorded in
 // tests/fixtures/dictionary/ingest-protection.expected.json: an approved row keeps its text and gets a candidate, a
-// human_edited row is overwritten and set to needs_review (W2-05b changes that).
+// human_edited row is overwritten and set to needs_review (W2-05b changes that). W2-06 adds the generic
+// ingestDictionaryPayload entry and a merge_mark_missing source upload (markMissingDictionarySourcesForRun).
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_INGEST_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ import { asc } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, lot51StringSources, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import {
+  ingestDictionaryPayload,
   ingestSimpleVietnameseTranslations,
   ingestSourceDictionaryPayload,
   ingestTranslationDictionaryPayload,
@@ -116,6 +118,21 @@ const ingestSimple = (rows: Row[]) =>
     { importRunId: TARGET_RUN_ID },
   );
 
+// W2-06: the generic entry, which takes source and target rows in one payload; here Vietnamese rows only.
+const ingestCombined = (rows: Row[]) =>
+  ingestDictionaryPayload(
+    rows.map((row) => ({ instance_id: row.instanceId, text: importedText(row.status), pack: PACK, locale: 'Vietnamese' })),
+    { importRunId: TARGET_RUN_ID },
+  );
+
+// W2-06: a final merge_mark_missing source upload of one unrelated string in the same pack and locale, so every
+// seeded source is missing from it and markMissingDictionarySourcesForRun marks it and its translation.
+const markSourcesMissing = () =>
+  ingestSourceDictionaryPayload(
+    [{ instance_id: '0x000000000000AFFF', text: 'Unrelated English source', pack: PACK, locale: 'English' }],
+    { importRunId: SOURCE_RUN_ID, mode: 'merge_mark_missing' },
+  );
+
 // Case name -> [English source change first?, ingest path]. markTranslationsStaleForChangedSources runs only from the
 // source branch of upsertDictionaryRecords, so the source-change cases call ingestSourceDictionaryPayload first.
 const CASES: Record<string, [boolean, (rows: Row[]) => Promise<unknown>]> = {
@@ -123,6 +140,8 @@ const CASES: Record<string, [boolean, (rows: Row[]) => Promise<unknown>]> = {
   dictionaryAfterSourceChange: [true, ingestDictionary],
   simple: [false, ingestSimple],
   simpleAfterSourceChange: [true, ingestSimple],
+  combined: [false, ingestCombined],
+  sourcesMissing: [false, markSourcesMissing],
 };
 
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
@@ -205,13 +224,15 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       ids,
     );
 
-    // Today's guard, on both paths: an approved row keeps its text and status, and the imported text becomes a suggestion.
+    // Today's guard, on every path: an approved row keeps its text and status, and an imported text becomes a suggestion.
     const approved = seeded.rows.find((row) => row.status === 'approved')!;
     assert.equal(afterById.get(approved.id)?.vietnameseText, approved.vietnameseText);
     assert.equal(afterById.get(approved.id)?.status, 'approved');
-    assert.equal(afterById.get(approved.id)?.lastTargetImportState, 'candidate_added');
-    const suggestions = await db.select().from(translationSuggestions);
-    assert.ok(suggestions.some((s) => s.translationId === approved.id && s.suggestedText === importedText('approved')));
+    if (name !== 'sourcesMissing') {
+      assert.equal(afterById.get(approved.id)?.lastTargetImportState, 'candidate_added');
+      const suggestions = await db.select().from(translationSuggestions);
+      assert.ok(suggestions.some((s) => s.translationId === approved.id && s.suggestedText === importedText('approved')));
+    }
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });
 }

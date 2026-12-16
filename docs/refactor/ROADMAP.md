@@ -1716,6 +1716,26 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Acceptance: no ingest path changes the text or status of an approved or human_edited row.
 - Rollback: `REVERT`.
 
+### W2-06 Dictionary ingest delegating entries characterization
+- Type: refactor (tests only); Size: ~50 plus fixture lines; Deps: W2-05a; Parallel: yes with Phase 3 and W2-04;
+  OWNER-NOTIFY: no
+- Goal: added by the W2-05b executor under "Characterize first" (2026-12-16). Since W3-11 the four
+  `services/dictionary.service.ts` entries under `delegating` in `tests/architecture/untouched-writers.json`
+  (`ingestDictionaryPayload`, `ingestSourceDictionaryPayload`, `ingestTranslationDictionaryPayload`,
+  `markMissingDictionarySourcesForRun`) have `characterizedBy: null`, and the W0-09d check reads that list at the merge
+  base, so W2-05b cannot add a line to the service until an earlier PR sets them.
+- Files: `tests/db/dictionary-ingest-protection.db.test.ts` (two new cases),
+  `tests/fixtures/dictionary/ingest-protection.expected.json` (the two new cases), `tests/architecture/untouched-writers.json`
+  (`characterizedBy` of the four entries).
+- Steps: on W2-05a's per-status seeds, add the case `combined` (`ingestDictionaryPayload` with a differing Vietnamese
+  text for every seeded row) and the case `sourcesMissing` (a final `merge_mark_missing` source upload of one unrelated
+  English string in the same pack and locale, so every seeded source is marked missing and
+  `markMissingDictionarySourcesForRun` stale-marks its translation). Record both on unchanged code; set the four
+  entries' `characterizedBy` to the test (the W2-05a cases already call the other two entries directly).
+- Verify: `STD` with `test:db`; the four W2-05a cases in the fixture unchanged.
+- Acceptance: the four delegating entries carry `characterizedBy`; no production line changes.
+- Rollback: `REVERT`.
+
 ## Phase 3: characterization before each hotspot moves
 
 Tests only (W3-05 also exports three private helpers). Each must merge before the wave that refactors its target.

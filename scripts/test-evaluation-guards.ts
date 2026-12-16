@@ -1889,7 +1889,7 @@ async function main() {
   assert.match(evaluationServiceSource, /return optionsToScore/);
   assert.match(evaluationServiceSource, /EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH/);
   assert.match(evaluationServiceSource, /long_compact/);
-  assert.match(evaluationServiceSource, /retryEvalPrompt/);
+  assert.match(evaluationServiceSource, /WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE/);
   assert.match(evaluationServiceSource, /llmAttemptCount/);
   assert.match(evaluationServiceSource, /llmScoredOptionCount/);
   assert.match(evaluationServiceSource, /deterministicScoredOptionCount/);

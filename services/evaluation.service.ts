@@ -2687,8 +2687,6 @@ export async function evaluateWorkspaceOptionsBatch(
     const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
     const parser = createJsonOutputParser(workspaceOptionBatchEvaluationSchema);
 
-    const retryEvalPrompt = PromptTemplate.fromTemplate(WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE);
-
     const invokeWorkspaceOptionScores = async (
       optionsToScore: typeof llmOptions,
       attemptLabel: string,
@@ -2752,7 +2750,7 @@ export async function evaluateWorkspaceOptionsBatch(
                 validOptionKeys: validLlmOptionKeys.join(', '),
                 format_instructions: parser.getFormatInstructions(),
               };
-              const prompt = await retryEvalPrompt.format(promptInput);
+              const prompt = renderPromptTemplate(WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE, promptInput);
               return invokeConfiguredChatTextWithSlot(
                 {
                   prompt,

@@ -1711,7 +1711,7 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 ### W3-01 Golden fixtures for the 7 prompt templates
 - Type: refactor (tests only); Size: ~200 plus fixtures; Deps: D1; Parallel: yes with W3-02..W3-09; OWNER-NOTIFY: no
 - Goal: prompt bytes are pinned before `@langchain/core` leaves (stack S5, deadcode F5, arch A8).
-- Files: `tests/prompt-golden.test.ts`, `tests/fixtures/prompts/*.txt` (new).
+- Files: `tests/prompt-golden-*.test.ts`, `tests/_lib/prompt-golden.ts`, `tests/fixtures/prompts/*.txt` (new).
 - Steps: render all 7 `PromptTemplate.fromTemplate` sites with fixed inputs and commit the rendered text:
   1. `services/batch-translation.service.ts` `generateBatchTranslations` (one prompt);
   2. `services/evaluation.service.ts` `evaluateTranslationCandidates` (`evalPrompt`);
@@ -1731,6 +1731,13 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
   workers` lists exactly these 7 and 6 sites (table in the PR body).
 - Acceptance: 7 templates plus 6 format-instruction outputs pinned byte for byte, brace cases included.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-01 executor, 2026-12-16): (1) Files adds `tests/fixtures/prompts/.gitattributes` (`*.txt
+  -text`): this repo has no `.gitattributes` and `core.autocrlf=true` checkouts would turn the LF fixtures into CRLF
+  and fail the byte compare on Windows. (2) All 7 sites are reachable only through an LLM call, so every prompt is the
+  recorded `/api/chat` body; the runner's dead DB makes the context pack fall back to its empty sections, which the
+  fixtures include. The tie-break swapped pass is pinned too (8 prompt fixtures). (3) The 6 schemas are module-private,
+  so each format-instruction fixture is the tail of a recorded prompt (every template ends with
+  `{format_instructions}` and a newline); sites 3 and 4 share one fixture and the test checks both against it.
 
 ### W3-02 Evaluation flow LLM-replay test
 - Type: refactor (tests plus one optional seam); Size: ~400 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no
@@ -1761,6 +1768,16 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
   offset cursor from `parseVisibilityOffset`). The `.toSQL()` combinations include `sort=visibility` with and without a
   pack filter, and the list DB test pins one visibility-sorted page and its `nextCursor` beside the default order
   (`tests/db/workspace-visibility.db.test.ts` from #129 already covers the score; do not duplicate it).
+- Roadmap correction (W3-03 executor, 2026-12-16): the list and count builders are built inside
+  `listWorkspaceStrings`/`countWorkspaceStrings`, and the freshness SQL copies sit in module-private functions
+  (`getScoreFreshnessHealth`, `getScoreFreshnessSummary`, `listEligibleRows`), two of them in ops scripts, and
+  `approve-current-eligible-run.ts` runs `main()` on import, so there is no builder to call `.toSQL()` on. The test
+  records the SQL text and params the real `db` sends through a fake postgres.js transport (the same text `.toSQL()`
+  gives), and loads the three private functions by transpiling their module source (through `readModuleSource`)
+  with stubbed prompt, model, ops, fs and env imports; the approve script runs as a `--dry-run` with no HTTP. The
+  rag-health copy is pinned twice (prompt hash loaded, prompt load failed), the approve copy with and without
+  `--start-after-id`. Scope unchanged; no production code edited. Split by the size rule: W3-03a (the SQL test and
+  both fixtures, 324 counted lines) and W3-03b (`tests/db/workspace-list.db.test.ts`, 213 lines).
 
 ### W3-04 DB-backed STBL export characterization
 - Type: refactor (tests only); Size: ~300 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

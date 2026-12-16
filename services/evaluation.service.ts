@@ -3121,13 +3121,11 @@ export async function evaluateSingleTranslationText(
     forceSkipGameKnowledge: true,
   });
   const prompts = await getActivePrompts();
-  const parser = StructuredOutputParser.fromZodSchema(singleCandidateEvaluationSchema);
-
-  const evalPrompt = PromptTemplate.fromTemplate(SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE);
+  const parser = createJsonOutputParser(singleCandidateEvaluationSchema);
 
   const parsed = await runEvaluationLlmTaskWithSlot(
     async (signal) => {
-      const formattedPrompt = await evalPrompt.format({
+      const formattedPrompt = renderPromptTemplate(SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE, {
           systemPrompt: prompts.evaluationPrompt,
           englishText,
           sourceMeta: contextPack.sourceMeta,

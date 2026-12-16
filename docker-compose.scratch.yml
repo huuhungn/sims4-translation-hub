@@ -5,7 +5,7 @@ name: s4hub-scratch
 
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     shm_size: "512mb"
     ports:
       - "127.0.0.1:55433:5432"
@@ -22,7 +22,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     command: [ "redis-server", "--requirepass", "${SCRATCH_REDIS_PASSWORD:?run scripts/ops/scratch-stack.ps1 init first}" ]
     environment:
       REDIS_PASSWORD: ${SCRATCH_REDIS_PASSWORD:?}

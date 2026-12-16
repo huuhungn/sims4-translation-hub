@@ -1,6 +1,6 @@
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: sims4-redis
     restart: unless-stopped
     # Every consumer authenticates: web and worker below, host scripts through REDIS_URL in .env.
@@ -20,7 +20,7 @@ services:
 
   db:
     # The app enables pgvector during migration, so use the pgvector Postgres image.
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     container_name: sims4-db
     restart: unless-stopped
     shm_size: "512mb"
@@ -232,7 +232,7 @@ services:
         condition: service_healthy
 
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: sims4-tunnel
     # Opt-in only: docker compose --profile tunnel up -d tunnel
     profiles: [ "tunnel" ]

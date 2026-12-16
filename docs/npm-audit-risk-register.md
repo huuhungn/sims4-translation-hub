@@ -1,6 +1,6 @@
 # npm Audit Risk Register
 
-Last reviewed: 2026-12-16 (refactor wave W2-01, root package only; the MCP server tree is W2-04).
+Last reviewed: 2026-12-16 (refactor wave W2-01 for the root package, W2-04 for the MCP server tree).
 
 ## Current Residual Findings
 
@@ -19,6 +19,22 @@ none of the findings came only through them. Every remaining fix npm offers is a
 | `bullmq`, `semver` 7.7.4 | moderate | GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) | `bullmq` -> `semver` | yes | no user input: `bullmq` compares Redis server version strings | keep; the fix is `bullmq` 6.x, and `bullmq` 5.x is frozen for the refactor program |
 | `drizzle-kit`, `esbuild` <=0.24.2, `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` | moderate | GHSA-67mh-4wv8-2f99 (dev server) | `drizzle-kit` -> `@esbuild-kit/esm-loader` | no (dev) | no: the migration CLI never starts the esbuild dev server | keep; the fix is `drizzle-kit@0.18.1`, and `drizzle-kit` 0.31.x is frozen |
 
+## MCP server (`mcp/sims4-hub-mcp-server`)
+
+`npm audit` there: 0 findings after W2-04 (before: 12, 2 critical, 7 high, 2 moderate, 1 low), so no MCP row is open.
+`npm audit fix` without force cleared all of them inside the current direct-dependency majors: `@modelcontextprotocol/sdk` 1.29.0 ->
+1.32.2 and `zod` 4.4.3 -> 4.6.7 (the two direct dependencies), and transitively `cross-spawn` 7.1.2, `proxy-addr`
+2.0.8, `body-parser` 2.4.0, `express-rate-limit` 8.7.6, `fast-uri` 3.1.9, `hono` 4.13.27, `ip-address` 10.7.7
+(inside the `^10.2.0` override), `@hono/node-server` 2.1.13 (a transitive major bump from 1.19.14, allowed by the SDK range and not loaded by the
+stdio-only server), `qs` 6.17.2, and `esbuild` 0.27.2 (dev, through `tsx`;
+the low advisory covers 0.27.3-0.28.0). Both `tools/list` snapshots and the MCP route-shape fixtures are unchanged.
+
+## Postgres password (not an npm finding; recorded by W2-04)
+
+The tracked `docker-compose.yml` sets `POSTGRES_PASSWORD: postgres`. Not changed: the live `sims4-db` publishes only
+`127.0.0.1:5433` (`docker port` and the resolved compose config with the override, 2026-12-16), and `tailscale serve`
+forwards only web (3000) and Redis (16379), not Postgres. Revisit if any Postgres binding widens beyond loopback.
+
 ## Decision
 
 Do not run `npm audit fix --force`. Each forced fix downgrades `exceljs` or `drizzle-kit`, or moves `bullmq` to a new
@@ -32,6 +48,7 @@ major; all three are frozen or would need their own verified pass:
 
 ## Completed Remediation
 
+- 2026-12-16 (W2-04): `npm audit fix` in the MCP server tree (12 findings to 0, see above).
 - 2026-12-16 (W2-01): removed the unused `langchain`, `@langchain/community` and `@langchain/openai` packages and
   their tree (`@langchain/classic`, `@langchain/langgraph*`, `openai` and others, 28 packages).
 - 2026-12-16 (W2-03): dropped `legacy-peer-deps` from the `Dockerfile` and CI; the untracked `.npmrc` line in the

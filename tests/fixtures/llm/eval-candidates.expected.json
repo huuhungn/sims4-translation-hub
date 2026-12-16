@@ -1,0 +1,185 @@
+{
+  "valid": {
+    "result": {
+      "value": {
+        "winningCandidateIndex": 0,
+        "bestScore": 10,
+        "bestText": "Tương Ớt",
+        "bestReasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+        "candidateScores": [
+          {
+            "id": "A",
+            "text": "Tương Ớt",
+            "scoreStatus": "scored",
+            "score": 10,
+            "scorePercent": 98,
+            "absoluteScore": 98,
+            "relativeRank": 1,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "rank": 1,
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 100,
+              "contextFit": 98
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": true,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "5cdaa253e86666ee23f538a1ef3282c0bdc5628e462fd10b3a007adee6861ab5",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "contextCompleteness": "complete",
+            "retrievalVersion": "replay-fixture",
+            "contextProfile": "compact_label",
+            "qualityHints": [],
+            "sourceCacheStats": {}
+          },
+          {
+            "id": "B",
+            "text": "Nước Sốt Cay",
+            "scoreStatus": "scored",
+            "score": 9,
+            "scorePercent": 90,
+            "absoluteScore": 90,
+            "relativeRank": 2,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier.",
+            "rank": 2,
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 100,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "5cdaa253e86666ee23f538a1ef3282c0bdc5628e462fd10b3a007adee6861ab5",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "contextCompleteness": "complete",
+            "retrievalVersion": "replay-fixture",
+            "contextProfile": "compact_label",
+            "qualityHints": [],
+            "sourceCacheStats": {}
+          },
+          {
+            "id": "C",
+            "text": "Sốt Nóng",
+            "scoreStatus": "scored",
+            "score": 4,
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 3,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". \"Sốt Nóng\" means temperature-hot sauce, which is wrong.",
+            "rank": 3,
+            "rubric": {
+              "meaningAccuracy": 25,
+              "vietnameseNaturalness": 40,
+              "terminologyConsistency": 20,
+              "simsTone": 40,
+              "formatIntegrity": 100,
+              "contextFit": 30
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "5cdaa253e86666ee23f538a1ef3282c0bdc5628e462fd10b3a007adee6861ab5",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "contextCompleteness": "complete",
+            "retrievalVersion": "replay-fixture",
+            "contextProfile": "compact_label",
+            "qualityHints": [],
+            "sourceCacheStats": {}
+          }
+        ]
+      }
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1
+        },
+        "promptSha256": "86b3de23e7f6ecc1085b3112920bf27bdaf28e5e905fe3a734b415e55b3a1090"
+      }
+    ]
+  },
+  "missing_candidate": {
+    "result": {
+      "error": "LLM returned 2 candidate scores for 3 candidates"
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1
+        },
+        "promptSha256": "86b3de23e7f6ecc1085b3112920bf27bdaf28e5e905fe3a734b415e55b3a1090"
+      }
+    ]
+  },
+  "malformed": {
+    "result": {
+      "error": "Failed to parse. Text: \"I think the first option is best, score about ninety\". Error: SyntaxError: Unexpected token 'I', \"I think th\"... is not valid JSON\n\nTroubleshooting URL: https://docs.langchain.com/oss/javascript/langchain/errors/OUTPUT_PARSING_FAILURE/\n"
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1
+        },
+        "promptSha256": "86b3de23e7f6ecc1085b3112920bf27bdaf28e5e905fe3a734b415e55b3a1090"
+      }
+    ]
+  }
+}

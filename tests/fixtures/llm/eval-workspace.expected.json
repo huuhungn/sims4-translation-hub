@@ -1,0 +1,1037 @@
+{
+  "valid_quality": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 10,
+            "scoreStatus": "scored",
+            "scorePercent": 98,
+            "absoluteScore": 98,
+            "relativeRank": 1,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 100,
+              "contextFit": 98
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": true,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 9,
+            "scoreStatus": "scored",
+            "scorePercent": 90,
+            "absoluteScore": 90,
+            "relativeRank": 2,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 100,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 3,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 2800
+        },
+        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+      }
+    ],
+    "aborted": []
+  },
+  "valid_deep": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 10,
+            "scoreStatus": "scored",
+            "scorePercent": 98,
+            "absoluteScore": 98,
+            "relativeRank": 1,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 100,
+              "contextFit": 98
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": true,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "deep",
+            "thinkingEnabled": true,
+            "deepEvaluateReason": "Manual Deep Evaluate uses thinking-enabled scoring and evaluate-only safety.",
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 9,
+            "scoreStatus": "scored",
+            "scorePercent": 90,
+            "absoluteScore": 90,
+            "relativeRank": 2,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 100,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "deep",
+            "thinkingEnabled": true,
+            "deepEvaluateReason": "Manual Deep Evaluate uses thinking-enabled scoring and evaluate-only safety.",
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 3,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 1,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "deep",
+            "thinkingEnabled": true,
+            "deepEvaluateReason": "Manual Deep Evaluate uses thinking-enabled scoring and evaluate-only safety.",
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": true,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 6896
+        },
+        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+      }
+    ],
+    "aborted": []
+  },
+  "missing_option": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 10,
+            "scoreStatus": "scored",
+            "scorePercent": 98,
+            "absoluteScore": 98,
+            "relativeRank": 1,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. \"Tương Ớt\" is the locked culinary term and reads naturally.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 100,
+              "contextFit": 98
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": true,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 2,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 9,
+            "scoreStatus": "scored",
+            "scorePercent": 90,
+            "absoluteScore": 90,
+            "relativeRank": 2,
+            "qualityVerdict": "excellent",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. \"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 100,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": null,
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 2,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 3,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [
+              "SUG-11",
+              "SUG-12"
+            ],
+            "llmAttemptCount": 2,
+            "llmScoredOptionCount": 2,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 0,
+            "llmFallbackReason": null,
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": null,
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 2800
+        },
+        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+      }
+    ],
+    "aborted": []
+  },
+  "malformed": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 9,
+            "scoreStatus": "not_scored",
+            "scorePercent": 0,
+            "absoluteScore": 83,
+            "relativeRank": 2,
+            "qualityVerdict": "usable",
+            "reasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. LLM did not return a score for workspace option SUG-11. Manual re-evaluation is required.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 1,
+              "contextFit": 98
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [],
+            "llmAttemptCount": 4,
+            "llmScoredOptionCount": 0,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 2,
+            "llmFallbackReason": "single-option quality rescue for SUG-12: Unable to parse workspace option batch evaluation output. Raw preview: I think the first option is best, score about ninety",
+            "notScoredReasonCategory": "parse_error",
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": "single-option quality rescue for SUG-12: Unable to parse workspace option batch evaluation output. Raw preview: I think the first option is best, score about ninety",
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 8,
+            "scoreStatus": "not_scored",
+            "scorePercent": 0,
+            "absoluteScore": 77,
+            "relativeRank": 3,
+            "qualityVerdict": "usable",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. LLM did not return a score for workspace option SUG-12. Manual re-evaluation is required.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 1,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [],
+            "llmAttemptCount": 4,
+            "llmScoredOptionCount": 0,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 2,
+            "llmFallbackReason": "single-option quality rescue for SUG-12: Unable to parse workspace option batch evaluation output. Raw preview: I think the first option is best, score about ninety",
+            "notScoredReasonCategory": "parse_error",
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": "single-option quality rescue for SUG-12: Unable to parse workspace option batch evaluation output. Raw preview: I think the first option is best, score about ninety",
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 1,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [],
+            "llmAttemptCount": 4,
+            "llmScoredOptionCount": 0,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 2,
+            "llmFallbackReason": "single-option quality rescue for SUG-12: Unable to parse workspace option batch evaluation output. Raw preview: I think the first option is best, score about ninety",
+            "notScoredReasonCategory": "parse_error",
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": "single-option quality rescue for SUG-12: Unable to parse workspace option batch evaluation output. Raw preview: I think the first option is best, score about ninety",
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 2800
+        },
+        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "5c4a9136c878e5f1d97081c7a976a40e2a6d26ee83982e03ed86b12c2101463f"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "61a17fa5415ac1f37f4ab1776cb3767a6cbd047e1d67775de860c6ba811176a9"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+      }
+    ],
+    "aborted": []
+  },
+  "timeout": {
+    "result": {
+      "value": [
+        {
+          "optionKey": "SUG-11",
+          "suggestedText": "Tương Ớt",
+          "result": {
+            "score": 9,
+            "scoreStatus": "not_scored",
+            "scorePercent": 0,
+            "absoluteScore": 83,
+            "relativeRank": 2,
+            "qualityVerdict": "usable",
+            "reasoning": "Terminology preference: \"Hot Sauce\" is a chili sauce condiment in Vietnamese, so \"Tương Ớt\" is the most natural title-case UI translation. Title Case aligns with the English source style. LLM did not return a score for workspace option SUG-11. Manual re-evaluation is required.",
+            "rubric": {
+              "meaningAccuracy": 98,
+              "vietnameseNaturalness": 98,
+              "terminologyConsistency": 98,
+              "simsTone": 98,
+              "formatIntegrity": 1,
+              "contextFit": 98
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [],
+            "llmAttemptCount": 4,
+            "llmScoredOptionCount": 0,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 2,
+            "llmFallbackReason": "single-option quality rescue for SUG-12: Batch option scoring for translation 4242 timed out after 20ms.",
+            "notScoredReasonCategory": "llm_timeout",
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": "single-option quality rescue for SUG-12: Batch option scoring for translation 4242 timed out after 20ms.",
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "SUG-12",
+          "suggestedText": "Nước Sốt Cay",
+          "result": {
+            "score": 8,
+            "scoreStatus": "not_scored",
+            "scorePercent": 0,
+            "absoluteScore": 77,
+            "relativeRank": 3,
+            "qualityVerdict": "usable",
+            "reasoning": "Terminology note: \"Nước sốt cay\" captures the condiment meaning, but it is wordier than the preferred \"Tương Ớt\". Title Case aligns with the English source style. LLM did not return a score for workspace option SUG-12. Manual re-evaluation is required.",
+            "rubric": {
+              "meaningAccuracy": 90,
+              "vietnameseNaturalness": 90,
+              "terminologyConsistency": 90,
+              "simsTone": 90,
+              "formatIntegrity": 1,
+              "contextFit": 90
+            },
+            "riskFlags": [],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [],
+            "llmAttemptCount": 4,
+            "llmScoredOptionCount": 0,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 2,
+            "llmFallbackReason": "single-option quality rescue for SUG-12: Batch option scoring for translation 4242 timed out after 20ms.",
+            "notScoredReasonCategory": "llm_timeout",
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": "single-option quality rescue for SUG-12: Batch option scoring for translation 4242 timed out after 20ms.",
+            "sourceCacheStats": {}
+          }
+        },
+        {
+          "optionKey": "HIST-13",
+          "suggestedText": "Sốt Nóng",
+          "result": {
+            "score": 4,
+            "scoreStatus": "scored",
+            "scorePercent": 35,
+            "absoluteScore": 35,
+            "relativeRank": 1,
+            "qualityVerdict": "bad",
+            "reasoning": "Candidate uses a literal translation that changes the intended meaning. Terminology error: \"Sốt nóng\" reads as temperature-hot sauce, not the Vietnamese condiment meaning of \"Hot Sauce\". Candidate uses a literal translation that changes the intended meaning.",
+            "rubric": {
+              "meaningAccuracy": 35,
+              "vietnameseNaturalness": 35,
+              "terminologyConsistency": 35,
+              "simsTone": 35,
+              "formatIntegrity": 100,
+              "contextFit": 35
+            },
+            "riskFlags": [
+              "literal_mistranslation"
+            ],
+            "groundingWarnings": [],
+            "languageStatus": "vietnamese",
+            "formatStatus": "pass",
+            "autoApproveEligible": false,
+            "autoApproveBlockedReason": "Candidate uses a literal translation that changes the intended meaning.",
+            "evaluationVersion": "sims4-eval-v3.0",
+            "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+            "modelName": "replay-eval:test",
+            "contextPackHash": "75f8ecef9de851cc11a6c8cbad99e4807c74777acd623231168280a6e99d0f40",
+            "ragTrustLevel": "high",
+            "ragEvidenceSummary": "approved_memory:1",
+            "evidenceWarnings": [],
+            "qualityWarnings": [],
+            "operationalWarnings": [],
+            "rerankUsed": false,
+            "retrievalVersion": "replay-fixture",
+            "contextCompleteness": "complete",
+            "contextProfile": "compact_label",
+            "deterministicOnly": false,
+            "evaluatedByLlmOptionKeys": [],
+            "llmAttemptCount": 4,
+            "llmScoredOptionCount": 0,
+            "deterministicScoredOptionCount": 1,
+            "missingLlmOptionCount": 2,
+            "llmFallbackReason": "single-option quality rescue for SUG-12: Batch option scoring for translation 4242 timed out after 20ms.",
+            "notScoredReasonCategory": "llm_timeout",
+            "evaluationMode": "quality",
+            "thinkingEnabled": false,
+            "deepEvaluateReason": null,
+            "pronounAdvisoryUsed": true,
+            "retrySkipped": false,
+            "qualityFallbackReason": "single-option quality rescue for SUG-12: Batch option scoring for translation 4242 timed out after 20ms.",
+            "sourceCacheStats": {}
+          }
+        }
+      ]
+    },
+    "chatCalls": [
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 2800
+        },
+        "promptSha256": "06981c9a22d6ce1b026a0f3db40bcb8d9495797ffc6216e4f5fde3e6a1a89232"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "5c4a9136c878e5f1d97081c7a976a40e2a6d26ee83982e03ed86b12c2101463f"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "61a17fa5415ac1f37f4ab1776cb3767a6cbd047e1d67775de860c6ba811176a9"
+      },
+      {
+        "model": "replay-eval:test",
+        "stream": false,
+        "format": "json",
+        "think": false,
+        "options": {
+          "temperature": 0.1,
+          "num_predict": 900
+        },
+        "promptSha256": "0e181dc8a5337d05d966ba1d7ef4097091b6cf3d47bf284b5ec7eaae58c70b16"
+      }
+    ],
+    "aborted": [
+      "Batch option scoring for translation 4242 timed out after 20ms.",
+      "Batch option scoring for translation 4242 timed out after 20ms.",
+      "Batch option scoring for translation 4242 timed out after 20ms.",
+      "Batch option scoring for translation 4242 timed out after 20ms."
+    ]
+  }
+}

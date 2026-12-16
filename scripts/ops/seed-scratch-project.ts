@@ -1,6 +1,7 @@
 // Seeds one small project on the SCRATCH stack for MCP-CHECK and NET-CHECK captures (refactor ROADMAP, W0-13b).
 // The program's only scratch seeder: it refuses any DATABASE_URL whose database name does not end in `_scratch`.
-// Usage, from a worktree: DATABASE_URL=<SCRATCH url> npx tsx scripts/ops/seed-scratch-project.ts
+// Usage, from a worktree: DATABASE_URL=<SCRATCH url> npx tsx scripts/ops/seed-scratch-project.ts [--page-fixture]
+// --page-fixture also seeds the NET-CHECK page project (W3-09) and leaves the W0-13b project as it is.
 export const SEED_PROJECT_KEY = 'scratch-mcp-capture';
 export const SEED_FILE_SLUG = 'scratch-mcp-capture-file';
 // A mod project: the workspace lists a `mod_file` file from `translations`, while a vanilla pack file lists the
@@ -21,6 +22,27 @@ export type SeedRole = (typeof SEED_ROWS)[number]['role'];
 
 export function seedEnglishText(role: SeedRole): string {
   return `Scratch MCP capture row: ${role}`;
+}
+
+// NET-CHECK page project (W3-09): 40 rows over every status, AI suggestions, one gendered and one token string.
+const PAGE_FIXTURE_PROJECT_KEY = 'scratch-page-fixture';
+const PAGE_FIXTURE_SCOPE_KEY = 'scratch-page-fixture.package';
+const PAGE_FIXTURE_STATUSES = ['pending', 'ai_translated', 'human_edited', 'approved', 'rejected', 'needs_review'] as const;
+// Row 2 is the gendered string and row 3 the token string; the other rows cycle through every status.
+const PAGE_FIXTURE_SPECIAL: Record<number, [string, string]> = {
+  2: ['{M0.He}{F0.She} is ready for the party.', '{M0.Anh ấy}{F0.Cô ấy} đã sẵn sàng cho bữa tiệc.'],
+  3: ['{0.SimFirstName} found {1.Number} coins.', '{0.SimFirstName} đã tìm thấy {1.Number} đồng xu.'],
+};
+
+function pageFixtureRows() {
+  return Array.from({ length: 40 }, (_, index) => {
+    const label = String(index + 1).padStart(2, '0');
+    const special = PAGE_FIXTURE_SPECIAL[index + 1];
+    const [englishText, vietnameseText] = special ?? [`Scratch page fixture row ${label}`, `Dòng thử trang ${label}`];
+    const status = special ? 'ai_translated' : PAGE_FIXTURE_STATUSES[index % PAGE_FIXTURE_STATUSES.length];
+    const instanceId = `0x5C4A7C4100000${String(index + 1).padStart(3, '0')}`;
+    return { instanceId, englishText, vietnameseText: status === 'pending' ? '' : vietnameseText, status };
+  });
 }
 
 const LIVE_DB_PORTS = new Set(['5433']);
@@ -51,12 +73,9 @@ async function main(): Promise<void> {
   const { eq } = await import('drizzle-orm');
 
   const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.key, SEED_PROJECT_KEY));
-  if (existing) {
-    console.log(JSON.stringify({ projectId: existing.id, seeded: false }));
-    process.exit(0);
-  }
+  if (existing) console.log(JSON.stringify({ projectId: existing.id, seeded: false }));
 
-  const result = await db.transaction(async (tx) => {
+  const result = existing ? null : await db.transaction(async (tx) => {
     const [project] = await tx
       .insert(projects)
       .values({ key: SEED_PROJECT_KEY, name: 'Scratch MCP capture', kind: 'mod' })
@@ -89,7 +108,50 @@ async function main(): Promise<void> {
       .returning({ id: translations.id });
     return { projectId: project.id, fileId: file.id, translationIds: rows.map((row) => row.id) };
   });
-  console.log(JSON.stringify({ ...result, seeded: true }));
+  if (result) console.log(JSON.stringify({ ...result, seeded: true }));
+
+  if (process.argv.includes('--page-fixture')) {
+    const { translationSuggestions } = await import('../../db/schema');
+    const [page] = await db.select({ id: projects.id }).from(projects).where(eq(projects.key, PAGE_FIXTURE_PROJECT_KEY));
+    if (page) {
+      console.log(JSON.stringify({ pageFixtureProjectId: page.id, seeded: false }));
+      process.exit(0);
+    }
+    const seeded = await db.transaction(async (tx) => {
+      const [project] = await tx
+        .insert(projects)
+        .values({ key: PAGE_FIXTURE_PROJECT_KEY, name: 'Scratch page fixture', kind: 'mod' })
+        .returning({ id: projects.id });
+      const [file] = await tx
+        .insert(projectFiles)
+        .values({
+          projectId: project.id,
+          slug: 'scratch-page-fixture-file',
+          title: 'Scratch page fixture file',
+          sourceScopeKind: 'mod_file',
+          sourceScopeKey: PAGE_FIXTURE_SCOPE_KEY,
+        })
+        .returning({ id: projectFiles.id });
+      const rows = await tx
+        .insert(translations)
+        .values(pageFixtureRows().map((row) => ({
+          ...row, projectId: project.id, fileId: file.id, sourceScopeKind: 'mod_file' as const,
+          sourceScopeKey: PAGE_FIXTURE_SCOPE_KEY, lastEditedBy: 'scratch-seed',
+        })))
+        .returning({ id: translations.id, status: translations.status });
+      // Two AI suggestions on every row that is not approved, so the suggestion list has more than one entry.
+      const suggestions = rows.flatMap((row, index) => (row.status === 'approved' ? [] : ['A', 'B']).map((option) => ({
+        translationId: row.id,
+        suggestedText: `Gợi ý ${option} cho dòng ${String(index + 1).padStart(2, '0')}`,
+        source: 'ai' as const,
+        status: 'ready' as const,
+        createdBy: 'scratch-seed',
+      })));
+      await tx.insert(translationSuggestions).values(suggestions);
+      return { pageFixtureProjectId: project.id, fileId: file.id, rows: rows.length, suggestions: suggestions.length };
+    });
+    console.log(JSON.stringify({ ...seeded, seeded: true }));
+  }
   process.exit(0);
 }
 

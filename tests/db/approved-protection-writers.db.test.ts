@@ -439,4 +439,9 @@ test('autosaveWorkspaceString keeps a protected text no version row holds before
   assert.equal(humanEditedNow.version, 3);
   // Unprotected text is not kept, as before.
   assert.deepEqual(await versionsOf(pending), [[2, 'Bản lưu pending', 'autosave', EDITOR]]);
+
+  // A same-text autosave of an unkept text writes one row: the autosave row already holds that text.
+  const sameText = (await seedTranslationStatuses()).rows.find((row) => row.status === 'approved')!;
+  await autosaveWorkspaceString(sameText.id, sameText.vietnameseText!, EDITOR);
+  assert.deepEqual(await versionsOf(sameText), [[2, 'Bản dịch approved', 'autosave', EDITOR]]);
 });

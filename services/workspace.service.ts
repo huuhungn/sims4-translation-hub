@@ -2737,18 +2737,28 @@ export async function autosaveWorkspaceString(
       // An approved or human-edited text no version row holds (imported rows, older writers) would be lost by the
       // overwrite, so keep it in a version row first: in its own version slot when free, else in the next one.
       const previousText = existing.vietnameseText;
-      if ((existing.status === 'approved' || existing.status === 'human_edited') && previousText) {
+      // A same-text autosave needs no kept row: its own version row holds that text.
+      const protectedStatus = existing.status === 'approved' || existing.status === 'human_edited';
+      if (protectedStatus && previousText && previousText !== normalizedText) {
+        // Bounded read: when no row holds the text, the only row left to match is the (unique) own version slot.
         const versions = await tx
           .select({ version: translationVersions.version, vietnameseText: translationVersions.vietnameseText })
           .from(translationVersions)
-          .where(eq(translationVersions.translationId, targetId));
+          .where(
+            and(
+              eq(translationVersions.translationId, targetId),
+              or(eq(translationVersions.vietnameseText, previousText), eq(translationVersions.version, existing.version)),
+            ),
+          )
+          .limit(2);
         if (!versions.some((row) => row.vietnameseText === previousText)) {
-          const keptVersion = versions.some((row) => row.version === existing.version) ? nextVersion++ : existing.version;
+          const keptVersion = versions.length > 0 ? nextVersion++ : existing.version;
           await tx.insert(translationVersions).values({
             translationId: targetId,
             version: keptVersion,
             vietnameseText: previousText,
-            editedBy: existing.lastEditedBy ?? editedBy,
+            // last_edited_by is NOT NULL (default 'system'), so the current editor is never credited with this text.
+            editedBy: existing.lastEditedBy,
             editSource: 'pre_autosave',
           });
         }

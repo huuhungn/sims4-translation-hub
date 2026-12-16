@@ -2400,6 +2400,9 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Files: `package.json`, `package-lock.json`.
 - Verify: `STD`; `npm ls @langchain` empty; `scratch-stack.ps1 build`.
 - Acceptance / Rollback: as goal / `REVERT`, `npm ci`.
+- Roadmap correction (W5-08 executor, 2026-12-16): `npm ls @langchain` fails on npm 12 (`EINVALIDTAGNAME`: a bare
+  scope is read as a package name with a tag), so the check is `npm ls @langchain/core` printing `(empty)` plus no
+  `langchain` match in `npm ls --all --json`; both hold after the uninstall.
 
 ### W5-09 Dictionary ingest DB characterization (moved from W3-05)
 - Type: refactor (tests only); Size: ~250 plus fixtures; Deps: D2, W4-01; Parallel: yes; OWNER-NOTIFY: no

@@ -2207,6 +2207,11 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Acceptance: the shims keep every old import working; the folder test is green and fails when the new `COPY` line is
   removed locally (shown in the PR, not committed); the SCRATCH worker starts.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): (1) `run-worker.ts` loads every worker through
+  `await import('./workers/...')`, so a walk of static imports only reaches `lib/` and never `workers/`, `services/`
+  or `domain/`; the test also follows string-literal `import()` calls (still excluding `import type` / `export type`).
+  (2) No test reads the three moved files as text (no key for them in `tests/_lib/module-source.ts`, and the only path
+  references are imports that the shims keep working), so the module map is unchanged.
 
 ### W5-01 `domain/stbl/` file moves
 - Type: pure-move; Size: ~40 non-move lines; Deps: W5-00; Parallel: yes with W5-03, W5-07; OWNER-NOTIFY: no

@@ -4,7 +4,7 @@
     "delete-all": {
       "status": 200,
       "contentType": "application/json",
-      "body": "{\"success\":true,\"data\":{\"deletedCount\":5,\"deleteAll\":true}}",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":7,\"deleteAll\":true}}",
       "changedTranslationColumns": {
         "pending": {
           "sourceContentHashAtLastEdit": null,
@@ -25,14 +25,26 @@
           "sourceContentHashAtLastEdit": null,
           "sourceId": null,
           "updatedAt": "<now>"
-        }
+        },
+        "german-approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "german-pending": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "no source, approved": {},
+        "no source, human_edited": {}
       },
       "remainingSources": []
     },
     "scoped": {
       "status": 200,
       "contentType": "application/json",
-      "body": "{\"success\":true,\"data\":{\"deletedCount\":2,\"deleteAll\":false}}",
+      "body": "{\"success\":true,\"data\":{\"deletedCount\":3,\"deleteAll\":false}}",
       "changedTranslationColumns": {
         "pending": {
           "sourceContentHashAtLastEdit": null,
@@ -45,10 +57,19 @@
           "sourceId": null,
           "updatedAt": "<now>"
         },
-        "human_edited": {}
+        "human_edited": {},
+        "german-approved": {
+          "sourceContentHashAtLastEdit": null,
+          "sourceId": null,
+          "updatedAt": "<now>"
+        },
+        "german-pending": {},
+        "no source, approved": {},
+        "no source, human_edited": {}
       },
       "remainingSources": [
         "<source-ai_translated>",
+        "<source-german-pending>",
         "<source-human_edited>",
         "<source-unlinked>"
       ]
@@ -61,11 +82,17 @@
         "pending": {},
         "ai_translated": {},
         "approved": {},
-        "human_edited": {}
+        "human_edited": {},
+        "german-approved": {},
+        "german-pending": {},
+        "no source, approved": {},
+        "no source, human_edited": {}
       },
       "remainingSources": [
         "<source-ai_translated>",
         "<source-approved>",
+        "<source-german-approved>",
+        "<source-german-pending>",
         "<source-human_edited>",
         "<source-pending>",
         "<source-unlinked>"

@@ -101,7 +101,7 @@ async function debugSeedOutcome(withRows: boolean) {
     // Explicit times: the route picks the oldest project and that project's oldest file.
     await db.update(projects).set({ createdAt: new Date('2026-01-01T00:00:00.000Z') }).where(eq(projects.id, project.id));
     await db.update(projectFiles).set({ createdAt: new Date('2026-01-01T00:00:00.000Z') }).where(eq(projectFiles.id, file.id));
-    const newerFile = await seedProjectFile(project.id, { createdAt: new Date('2026-01-02T00:00:00.000Z') });
+    const newerFile = await seedProjectFile(project.id, { sourceScopeKey: 'EP01', createdAt: new Date('2026-01-02T00:00:00.000Z') });
     const newerProject = await seedProject({ createdAt: new Date('2026-01-03T00:00:00.000Z') });
     const newerProjectFile = await seedProjectFile(newerProject.id, { createdAt: new Date('2025-12-31T00:00:00.000Z') });
     names.set(project.id, '<project>').set(project.key, '<project-key>').set(project.name, '<project-name>');

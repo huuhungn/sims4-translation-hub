@@ -2,6 +2,9 @@
   "name": "sims4-hub-mcp-server",
   "version": "0.8.0",
   "private": true,
+  "engines": {
+    "node": ">=24 <25"
+  },
   "type": "module",
   "bin": {
     "sims4-hub-mcp-server": "./dist/index.js"
@@ -20,7 +23,7 @@
     "ip-address": "^10.2.0"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^24",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   }

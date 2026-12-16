@@ -1,0 +1,2936 @@
+{
+  "DELETE /api/glossary/:id": {
+    "status": 200,
+    "body": {
+      "success": "boolean"
+    }
+  },
+  "DELETE /api/workspace/suggestions/:id": {
+    "status": 200,
+    "body": {
+      "data": {
+        "deletedId": "number",
+        "displayStatus": "string",
+        "hasSuggestions": "boolean",
+        "humanDraftSuggestionId": "null",
+        "humanDraftText": "null",
+        "suggestionCount": "number",
+        "translationId": "number",
+        "workspaceRow": {
+          "aiProcessing": "boolean",
+          "aiProcessingSuggestionId": "null",
+          "aiSuggestion": "null",
+          "candidateScores": "null",
+          "candidates": [],
+          "confidenceScore": "null",
+          "currentSourceText": "string",
+          "displayStatus": "string",
+          "dlcTag": "string",
+          "englishText": "string",
+          "entryKey": "string",
+          "entryPack": "string",
+          "evaluationReason": "null",
+          "fileId": "string",
+          "fileSlug": "string",
+          "fileTitle": "string",
+          "glossaryMatches": [],
+          "hasSuggestions": "boolean",
+          "history": [],
+          "humanDraftSuggestionId": "null",
+          "humanDraftText": "null",
+          "id": "string",
+          "instanceId": "string",
+          "lastEditedBy": "string",
+          "lintDismissals": {
+            "codes": [],
+            "forText": "string"
+          },
+          "options": [],
+          "previousSourceText": "string",
+          "projectId": "string",
+          "projectKey": "string",
+          "projectKind": "string",
+          "projectName": "string",
+          "sourceChangeSummary": {
+            "changed": "boolean",
+            "currentText": "string",
+            "missing": "boolean",
+            "previousText": "string"
+          },
+          "sourceContentChanged": "boolean",
+          "sourceId": "null",
+          "sourceImportState": "null",
+          "sourceLabel": "null",
+          "sourceLifecycle": "string",
+          "sourceMissingSince": "null",
+          "sourceScopeKey": "string",
+          "sourceScopeKind": "string",
+          "sourceText": "string",
+          "status": "string",
+          "stringKey": "string",
+          "suggestionCount": "number",
+          "targetImportState": "null",
+          "translatedText": "string",
+          "translationId": "number",
+          "translationMemory": [],
+          "updatedAt": "string",
+          "vectorContext": [],
+          "version": "number",
+          "vietnameseText": "string"
+        }
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/ai/context-preview": {
+    "status": 200,
+    "body": {
+      "data": {
+        "contextPack": {
+          "approvedMemory": "string",
+          "approvedMemoryMatches": [],
+          "cacheHits": [],
+          "candidateMemory": "string",
+          "contextCompleteness": "string",
+          "contextProfile": "string",
+          "contextText": "string",
+          "crossLocaleExactReferences": "string",
+          "dictionaryContext": "string",
+          "evidenceWarnings": [
+            "string"
+          ],
+          "exactDictionaryReferences": [],
+          "formatRules": "string",
+          "gameKnowledgeContext": "string",
+          "gameKnowledgeMatches": [],
+          "glossaryMatches": [],
+          "glossaryText": "string",
+          "latencyBreakdown": {
+            "approvedMemoryMs": "number",
+            "contextBuildMs": "number",
+            "dictionaryVectorMs": "number",
+            "exactReferenceMs": "number",
+            "gameKnowledgeMs": "number",
+            "glossaryMs": "number",
+            "rerankMs": "number",
+            "totalMs": "number"
+          },
+          "operationalWarnings": [],
+          "pronounContext": "string",
+          "qualityHints": [],
+          "qualityHintsText": "string",
+          "qualityWarnings": [
+            "string"
+          ],
+          "rerankUsed": "boolean",
+          "retrievalPlan": {
+            "contextProfile": "string",
+            "dictionaryLimit": "number",
+            "reason": "string",
+            "routingReasons": [
+              "string"
+            ],
+            "selectedEvidenceLimit": "number",
+            "skippedOptionalSources": [
+              "string"
+            ]
+          },
+          "retrievalTrace": {
+            "approvedMemoryMatches": [],
+            "cacheHits": [],
+            "contextCompleteness": "string",
+            "contextProfile": "string",
+            "embeddingModel": "string",
+            "evidence": [
+              {
+                "distance": "null",
+                "englishText": "string",
+                "exactSourceScore": "number",
+                "fusionScore": "number",
+                "id": "string",
+                "instanceId": "string",
+                "kind": "string",
+                "lexicalOverlap": "number",
+                "locale": "null",
+                "memoryId": "null",
+                "pack": "string",
+                "packScopeScore": "number",
+                "protectedSyntaxScore": "number",
+                "provenanceScore": "number",
+                "rationale": "string",
+                "recencyScore": "number",
+                "referenceText": "string",
+                "selected": "boolean",
+                "sourceId": "null",
+                "sourceLabel": "string",
+                "translationId": "null",
+                "trustLevel": "string",
+                "vectorSimilarity": "null",
+                "vietnameseText": "string"
+              }
+            ],
+            "evidenceWarnings": [
+              "string"
+            ],
+            "exactDictionaryReferences": [],
+            "glossaryMatches": [],
+            "latencyBreakdown": {
+              "approvedMemoryMs": "number",
+              "dictionaryVectorMs": "number",
+              "exactReferenceMs": "number",
+              "glossaryMs": "number",
+              "rerankMs": "number",
+              "totalMs": "number"
+            },
+            "latencyMs": "number",
+            "modelName": "string",
+            "operationalWarnings": [],
+            "qualityWarnings": [
+              "string"
+            ],
+            "queryHash": "string",
+            "rerank": {
+              "latencyMs": "number",
+              "reason": "string",
+              "requested": "boolean",
+              "selectedIds": [
+                "string"
+              ],
+              "used": "boolean",
+              "warning": "null"
+            },
+            "retrievalPlan": {
+              "contextProfile": "string",
+              "dictionaryLimit": "number",
+              "reason": "string",
+              "routingReasons": [
+                "string"
+              ],
+              "selectedEvidenceLimit": "number",
+              "skippedOptionalSources": []
+            },
+            "retrievalVersion": "string",
+            "selectedEvidence": [
+              {
+                "distance": "null",
+                "englishText": "string",
+                "exactSourceScore": "number",
+                "fusionScore": "number",
+                "id": "string",
+                "instanceId": "string",
+                "kind": "string",
+                "lexicalOverlap": "number",
+                "locale": "null",
+                "memoryId": "null",
+                "pack": "string",
+                "packScopeScore": "number",
+                "protectedSyntaxScore": "number",
+                "provenanceScore": "number",
+                "rationale": "string",
+                "recencyScore": "number",
+                "referenceText": "string",
+                "selected": "boolean",
+                "sourceId": "null",
+                "sourceLabel": "string",
+                "translationId": "null",
+                "trustLevel": "string",
+                "vectorSimilarity": "null",
+                "vietnameseText": "string"
+              }
+            ],
+            "skippedOptionalSources": [],
+            "sourceCacheStats": {
+              "approved_memory": {
+                "cacheHit": "boolean",
+                "latencyMs": "number",
+                "sourceTier": "string"
+              },
+              "dictionary_vector_lexical": {
+                "cacheHit": "boolean",
+                "latencyMs": "number",
+                "sourceTier": "string"
+              },
+              "exact_reference": {
+                "cacheHit": "boolean",
+                "latencyMs": "number",
+                "sourceTier": "string"
+              },
+              "glossary": {
+                "cacheHit": "boolean",
+                "latencyMs": "number",
+                "sourceTier": "string"
+              }
+            },
+            "timedOutSources": [],
+            "vectorDictionaryReferences": []
+          },
+          "selectedEvidence": [
+            {
+              "distance": "null",
+              "englishText": "string",
+              "exactSourceScore": "number",
+              "fusionScore": "number",
+              "id": "string",
+              "instanceId": "string",
+              "kind": "string",
+              "lexicalOverlap": "number",
+              "locale": "null",
+              "memoryId": "null",
+              "pack": "string",
+              "packScopeScore": "number",
+              "protectedSyntaxScore": "number",
+              "provenanceScore": "number",
+              "rationale": "string",
+              "recencyScore": "number",
+              "referenceText": "string",
+              "selected": "boolean",
+              "sourceId": "null",
+              "sourceLabel": "string",
+              "translationId": "null",
+              "trustLevel": "string",
+              "vectorSimilarity": "null",
+              "vietnameseText": "string"
+            }
+          ],
+          "skippedOptionalSources": [
+            "string"
+          ],
+          "sourceCacheStats": {
+            "approved_memory": {
+              "cacheHit": "boolean",
+              "latencyMs": "number",
+              "sourceTier": "string"
+            },
+            "dictionary_vector_lexical": {
+              "cacheHit": "boolean",
+              "latencyMs": "number",
+              "sourceTier": "string"
+            },
+            "exact_reference": {
+              "cacheHit": "boolean",
+              "latencyMs": "number",
+              "sourceTier": "string"
+            },
+            "glossary": {
+              "cacheHit": "boolean",
+              "latencyMs": "number",
+              "sourceTier": "string"
+            }
+          },
+          "sourceMeta": "string",
+          "timedOutSources": [],
+          "vectorDictionaryReferences": []
+        },
+        "evaluationPrompt": "string",
+        "renderedFallbackPrompt": "string",
+        "translation": {
+          "dlcTag": "null",
+          "englishText": "string",
+          "id": "number",
+          "instanceId": "string",
+          "sourceScopeKey": "string",
+          "sourceScopeKind": "string"
+        }
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/ai/rag-health": {
+    "status": 200,
+    "body": {
+      "data": {
+        "blockers": [
+          "string"
+        ],
+        "cacheDiagnostics": {
+          "checkedAt": "string",
+          "embeddingSources": {
+            "memoryHits": "number",
+            "ollamaCalls": "number",
+            "storedHits": "number",
+            "storedLookupErrors": "number"
+          },
+          "sources": {}
+        },
+        "canQueueDictionaryReindex": "boolean",
+        "checkedAt": "string",
+        "dictionaryIndex": {
+          "byLocale": [
+            {
+              "coveragePercent": "number",
+              "dictionaryRows": "number",
+              "embeddingRows": "number",
+              "indexedSources": "number",
+              "key": "string",
+              "missingSources": "number"
+            }
+          ],
+          "byPack": [
+            {
+              "coveragePercent": "number",
+              "dictionaryRows": "number",
+              "embeddingRows": "number",
+              "indexedSources": "number",
+              "key": "string",
+              "missingSources": "number"
+            }
+          ],
+          "byVersion": [],
+          "coveragePercent": "number",
+          "currentIndexedSources": "number",
+          "dictionaryRows": "number",
+          "embeddingInputVersion": "string",
+          "embeddingModel": "string",
+          "embeddingRows": "number",
+          "indexedSources": "number",
+          "isAllLocaleVectorIndex": "boolean",
+          "isVectorReady": "boolean",
+          "missingSources": "number",
+          "sanitizerSummary": {
+            "currentCoveragePercent": "number",
+            "currentEmbeddingRows": "number",
+            "currentIndexedSources": "number",
+            "currentVersion": "string",
+            "legacyEmbeddingRows": "number",
+            "staleEmbeddingRows": "number",
+            "staleSources": "number"
+          },
+          "staleSources": "number",
+          "totalDictionaryRows": "number",
+          "vectorLocales": [
+            "string"
+          ]
+        },
+        "dictionaryIndexRuns": {
+          "currentRun": {
+            "batchSize": "number",
+            "completedAt": "null",
+            "createdAt": "string",
+            "currentSourceId": "string",
+            "cursor": "string",
+            "failed": "number",
+            "fetched": "number",
+            "indexed": "number",
+            "lastError": "null",
+            "localeScope": "string",
+            "mode": "string",
+            "packScope": "null",
+            "processed": "number",
+            "progressPercent": "number",
+            "removed": "number",
+            "runId": "string",
+            "skipped": "number",
+            "startedAt": "string",
+            "status": "string",
+            "stoppedReason": "null",
+            "totalSources": "number",
+            "updatedAt": "string"
+          },
+          "effectiveProgress": {
+            "coveragePercent": "number",
+            "effectiveProcessedPercent": "number",
+            "failedRunSources": "number",
+            "indexedSources": "number",
+            "lowInformationSources": "number",
+            "pendingSources": "number",
+            "processedEffective": "number",
+            "quarantinedSources": "number",
+            "removedRunSources": "number",
+            "retryableFailureSources": "number",
+            "skippedRunSources": "number",
+            "totalIndexableSources": "number"
+          },
+          "failureSummary": {
+            "byErrorCode": [],
+            "quarantinedFailures": "number",
+            "recentFailures": [],
+            "retryableFailures": "number",
+            "totalFailures": "number"
+          },
+          "latestRun": {
+            "batchSize": "number",
+            "completedAt": "string",
+            "createdAt": "string",
+            "currentSourceId": "string",
+            "cursor": "string",
+            "failed": "number",
+            "fetched": "number",
+            "indexed": "number",
+            "lastError": "null",
+            "localeScope": "string",
+            "mode": "string",
+            "packScope": "null",
+            "processed": "number",
+            "progressPercent": "number",
+            "removed": "number",
+            "runId": "string",
+            "skipped": "number",
+            "startedAt": "string",
+            "status": "string",
+            "stoppedReason": "null",
+            "totalSources": "number",
+            "updatedAt": "string"
+          },
+          "recentRuns": [
+            {
+              "batchSize": "number",
+              "completedAt": "string",
+              "createdAt": "string",
+              "currentSourceId": "string",
+              "cursor": "string",
+              "failed": "number",
+              "fetched": "number",
+              "indexed": "number",
+              "lastError": "null",
+              "localeScope": "string",
+              "mode": "string",
+              "packScope": "null",
+              "processed": "number",
+              "progressPercent": "number",
+              "removed": "number",
+              "runId": "string",
+              "skipped": "number",
+              "startedAt": "string",
+              "status": "string",
+              "stoppedReason": "null",
+              "totalSources": "number",
+              "updatedAt": "string"
+            }
+          ],
+          "resetAvailability": {
+            "activeJobs": "number",
+            "blockers": [],
+            "canReset": "boolean",
+            "queuedJobs": "number",
+            "staleActiveJobs": "number",
+            "stopRequestedActiveJobs": "number"
+          },
+          "resumableRun": {
+            "batchSize": "number",
+            "completedAt": "string",
+            "createdAt": "string",
+            "currentSourceId": "string",
+            "cursor": "string",
+            "failed": "number",
+            "fetched": "number",
+            "indexed": "number",
+            "lastError": "string",
+            "localeScope": "string",
+            "mode": "string",
+            "packScope": "null",
+            "processed": "number",
+            "progressPercent": "number",
+            "removed": "number",
+            "runId": "string",
+            "skipped": "number",
+            "startedAt": "string",
+            "status": "string",
+            "stoppedReason": "string",
+            "totalSources": "number",
+            "updatedAt": "string"
+          }
+        },
+        "dictionaryQueue": {
+          "latestJobs": [],
+          "queueHealth": {
+            "active": "number",
+            "completed": "number",
+            "failed": "number",
+            "waiting": "number"
+          },
+          "queueName": "string"
+        },
+        "dictionaryWorker": {
+          "ageMs": "number",
+          "error": "null",
+          "heartbeatKey": "string",
+          "lastSeenAt": "string",
+          "ok": "boolean",
+          "payload": {
+            "hostname": "string",
+            "pid": "number",
+            "processQueues": "string",
+            "queueName": "string",
+            "runtime": "string",
+            "startedAt": "string",
+            "updatedAt": "string",
+            "workerId": "string"
+          },
+          "staleAfterMs": "number"
+        },
+        "evaluationDiagnostics": {
+          "approvedMemorySkippedRows": "number",
+          "evaluationQueue": {
+            "active": "number",
+            "waiting": "number"
+          },
+          "fallbackRows": "number",
+          "latencyFallbackRows": "number",
+          "localChatSlots": {
+            "active": "number",
+            "maxConcurrent": "number",
+            "waiting": "number"
+          },
+          "openCircuitCounts": {},
+          "qualityFallbackRows": "number",
+          "queueHealth": {
+            "active": "number",
+            "completed": "number",
+            "failed": "number",
+            "waiting": "number"
+          },
+          "recentJobCount": "number",
+          "rowTimeoutRows": "number",
+          "slowestRows": [],
+          "sourceLatency": {
+            "approved_memory": {
+              "maxMs": "null",
+              "p50Ms": "null",
+              "p95Ms": "null",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            },
+            "cross_encoder_rerank": {
+              "maxMs": "null",
+              "p50Ms": "null",
+              "p95Ms": "null",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            },
+            "dictionary_vector_lexical": {
+              "maxMs": "null",
+              "p50Ms": "null",
+              "p95Ms": "null",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            },
+            "game_knowledge": {
+              "maxMs": "null",
+              "p50Ms": "null",
+              "p95Ms": "null",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            }
+          },
+          "timeoutCounts": {},
+          "timeoutSourceLeader": "null"
+        },
+        "failureSummary": {
+          "byErrorCode": [],
+          "quarantinedFailures": "number",
+          "recentFailures": [],
+          "retryableFailures": "number",
+          "totalFailures": "number"
+        },
+        "glossary": {
+          "excludedEntries": "number",
+          "lockedEntries": "number",
+          "recentExcludedTerms": [],
+          "totalEntries": "number"
+        },
+        "memoryTrustReasons": [
+          "string"
+        ],
+        "memoryTrustState": "string",
+        "ollama": {
+          "baseUrl": "string",
+          "embeddingModel": "string",
+          "embeddingSmokeTest": "boolean",
+          "error": "string",
+          "expectedEmbeddingDimensions": "number",
+          "latencyMs": "number",
+          "modelExists": "boolean",
+          "observedEmbeddingDimensions": "null",
+          "ok": "boolean",
+          "ragSlots": {
+            "active": "number",
+            "maxConcurrent": "number",
+            "waiting": "number"
+          }
+        },
+        "ollamaChat": {
+          "activeProvider": "null",
+          "baseUrl": "string",
+          "chatModel": "string",
+          "chatSmokeTest": "boolean",
+          "error": "string",
+          "evaluationChatModel": "string",
+          "generalChatModel": "string",
+          "latencyMs": "number",
+          "loadedModelStatus": "string",
+          "localChatSlots": {
+            "active": "number",
+            "maxConcurrent": "number",
+            "waiting": "number"
+          },
+          "modelExists": "boolean",
+          "nineRouter": {
+            "baseUrl": "string",
+            "chatSmokeTest": "boolean",
+            "configured": "boolean",
+            "error": "null",
+            "latencyMs": "null",
+            "modelName": "string",
+            "ok": "boolean",
+            "slots": {
+              "active": "number",
+              "maxConcurrent": "number",
+              "requestsPerMinute": "number",
+              "waiting": "number",
+              "windowSeconds": "number"
+            },
+            "status": "string"
+          },
+          "ok": "boolean",
+          "openModel": {
+            "baseUrl": "string",
+            "chatSmokeTest": "boolean",
+            "configured": "boolean",
+            "error": "null",
+            "latencyMs": "null",
+            "modelName": "string",
+            "ok": "boolean",
+            "slots": {
+              "active": "number",
+              "maxConcurrent": "number",
+              "requestsPerMinute": "number",
+              "waiting": "number",
+              "windowSeconds": "number"
+            },
+            "status": "string"
+          },
+          "providerOrder": [
+            "string"
+          ],
+          "skippedReason": "null",
+          "status": "string",
+          "usesDedicatedEvaluationModel": "boolean"
+        },
+        "ragQuality": {
+          "evaluationCases": {
+            "latestUpdatedAt": "string",
+            "total": "number"
+          },
+          "latestMetrics": {
+            "createdAt": "string",
+            "evaluatedCases": "number",
+            "metrics": {
+              "approvedEvidenceCoverage": "number",
+              "averageSelectedEvidence": "number",
+              "cacheHitRate": "number",
+              "dictionaryOnlyAutoApproveBlockRate": "number",
+              "latencyP50Ms": "number",
+              "latencyP95Ms": "number",
+              "operationalWarningRate": "number",
+              "qualityWarningRate": "number",
+              "recallAtSelected": "number",
+              "rerankFallbackRate": "number",
+              "rerankRequestedRate": "number",
+              "rerankUsageRate": "number",
+              "sourceLatencyP50Ms": {
+                "approvedMemoryMs": "number",
+                "dictionaryVectorMs": "number",
+                "exactReferenceMs": "number",
+                "gameKnowledgeMs": "number",
+                "glossaryMs": "number",
+                "ragTotalMs": "number",
+                "rerankMs": "number"
+              },
+              "sourceLatencyP95Ms": {
+                "approvedMemoryMs": "number",
+                "dictionaryVectorMs": "number",
+                "exactReferenceMs": "number",
+                "gameKnowledgeMs": "number",
+                "glossaryMs": "number",
+                "ragTotalMs": "number",
+                "rerankMs": "number"
+              },
+              "warningRate": "number"
+            },
+            "retrievalVersion": "string",
+            "runId": "number"
+          },
+          "rerank": {
+            "enabled": "boolean",
+            "modelName": "string",
+            "strategy": "string",
+            "timeoutMs": "number"
+          },
+          "retrievalVersion": "string",
+          "traces": {
+            "averageLatencyMs": "number",
+            "latestAt": "string",
+            "rerankFallbacks": "number",
+            "rerankUsed": "number",
+            "total": "number",
+            "warningTraces": "number"
+          }
+        },
+        "recommendations": [
+          "string"
+        ],
+        "recommendedNextActions": [
+          "string"
+        ],
+        "retrievalTraceDiagnostics": {
+          "latestAt": "string",
+          "rerankFallbacks": "number",
+          "skippedCounts": {
+            "dictionary_vector_lexical": "number"
+          },
+          "sourceLatency": {
+            "approved_memory": {
+              "maxMs": "number",
+              "p50Ms": "number",
+              "p95Ms": "number",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            },
+            "cross_encoder_rerank": {
+              "maxMs": "number",
+              "p50Ms": "number",
+              "p95Ms": "number",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            },
+            "dictionary_vector_lexical": {
+              "maxMs": "number",
+              "p50Ms": "number",
+              "p95Ms": "number",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            },
+            "game_knowledge": {
+              "maxMs": "null",
+              "p50Ms": "null",
+              "p95Ms": "null",
+              "samples": "number",
+              "skippedCount": "number",
+              "timeoutCount": "number"
+            }
+          },
+          "timeoutCounts": {
+            "dictionary_vector_lexical": "number"
+          },
+          "traceCount": "number"
+        },
+        "scoreFreshness": {
+          "candidateScores": "number",
+          "evaluationVersion": "string",
+          "modelName": "string",
+          "promptHash": "string",
+          "staleCandidateScores": "number",
+          "staleTranslationsEstimate": "number",
+          "translationsWithScores": "number"
+        },
+        "semanticBackfill": {
+          "missingApprovedMemory": "number",
+          "recommended": "boolean",
+          "suggestedLimit": "number"
+        },
+        "semanticMemory": {
+          "approvedTranslations": "number",
+          "missingApprovedMemory": "number",
+          "queueHealth": {
+            "active": "number",
+            "completed": "number",
+            "failed": "number",
+            "waiting": "number"
+          },
+          "semanticMemoryRows": "number"
+        },
+        "trustThresholds": {
+          "maxWarningRate": "number",
+          "minApprovedEvidenceCoverage": "number",
+          "minEvalCases": "number",
+          "minMemoryRows": "number",
+          "minRecallAtSelected": "number"
+        },
+        "warnings": [
+          "string"
+        ]
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/ai/rag-quality": {
+    "status": 200,
+    "body": {
+      "data": {
+        "checkedAt": "string",
+        "evaluatedCases": "number",
+        "latestRun": {
+          "createdAt": "string",
+          "evaluatedCases": "number",
+          "id": "number",
+          "metrics": {
+            "approvedEvidenceCoverage": "number",
+            "averageSelectedEvidence": "number",
+            "cacheHitRate": "number",
+            "dictionaryOnlyAutoApproveBlockRate": "number",
+            "latencyP50Ms": "number",
+            "latencyP95Ms": "number",
+            "operationalWarningRate": "number",
+            "qualityWarningRate": "number",
+            "recallAtSelected": "number",
+            "rerankFallbackRate": "number",
+            "rerankRequestedRate": "number",
+            "rerankUsageRate": "number",
+            "sourceLatencyP50Ms": {
+              "approvedMemoryMs": "number",
+              "dictionaryVectorMs": "number",
+              "exactReferenceMs": "number",
+              "gameKnowledgeMs": "number",
+              "glossaryMs": "number",
+              "ragTotalMs": "number",
+              "rerankMs": "number"
+            },
+            "sourceLatencyP95Ms": {
+              "approvedMemoryMs": "number",
+              "dictionaryVectorMs": "number",
+              "exactReferenceMs": "number",
+              "gameKnowledgeMs": "number",
+              "glossaryMs": "number",
+              "ragTotalMs": "number",
+              "rerankMs": "number"
+            },
+            "warningRate": "number"
+          },
+          "retrievalVersion": "string"
+        },
+        "metrics": {
+          "approvedEvidenceCoverage": "number",
+          "averageSelectedEvidence": "number",
+          "cacheHitRate": "number",
+          "dictionaryOnlyAutoApproveBlockRate": "number",
+          "latencyP50Ms": "number",
+          "latencyP95Ms": "number",
+          "operationalWarningRate": "number",
+          "qualityWarningRate": "number",
+          "recallAtSelected": "number",
+          "rerankFallbackRate": "number",
+          "rerankRequestedRate": "number",
+          "rerankUsageRate": "number",
+          "sourceLatencyP50Ms": {
+            "approvedMemoryMs": "number",
+            "dictionaryVectorMs": "number",
+            "exactReferenceMs": "number",
+            "gameKnowledgeMs": "number",
+            "glossaryMs": "number",
+            "ragTotalMs": "number",
+            "rerankMs": "number"
+          },
+          "sourceLatencyP95Ms": {
+            "approvedMemoryMs": "number",
+            "dictionaryVectorMs": "number",
+            "exactReferenceMs": "number",
+            "gameKnowledgeMs": "number",
+            "glossaryMs": "number",
+            "ragTotalMs": "number",
+            "rerankMs": "number"
+          },
+          "warningRate": "number"
+        },
+        "persistedTraces": "number",
+        "requestedLimit": "number",
+        "retrievalVersion": "string",
+        "samples": [
+          {
+            "bestEvidencePreview": "string",
+            "caseId": "number",
+            "caseType": "string",
+            "expectedEvidenceTier": "string",
+            "expectedPreview": "string",
+            "hit": "boolean",
+            "selectedKinds": [
+              "string"
+            ],
+            "translationId": "number",
+            "warnings": []
+          }
+        ],
+        "seededCases": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/dictionary/reference-reindex": {
+    "status": 200,
+    "body": {
+      "data": {
+        "activeBatch": "null",
+        "byLocale": [
+          {
+            "coveragePercent": "number",
+            "dictionaryRows": "number",
+            "embeddingRows": "number",
+            "indexedSources": "number",
+            "key": "string",
+            "missingSources": "number"
+          }
+        ],
+        "byPack": [
+          {
+            "coveragePercent": "number",
+            "dictionaryRows": "number",
+            "embeddingRows": "number",
+            "indexedSources": "number",
+            "key": "string",
+            "missingSources": "number"
+          }
+        ],
+        "byVersion": [],
+        "coveragePercent": "number",
+        "currentIndexedSources": "number",
+        "currentRun": {
+          "batchSize": "number",
+          "completedAt": "null",
+          "createdAt": "string",
+          "currentSourceId": "string",
+          "cursor": "string",
+          "failed": "number",
+          "fetched": "number",
+          "indexed": "number",
+          "lastError": "null",
+          "localeScope": "string",
+          "mode": "string",
+          "packScope": "null",
+          "processed": "number",
+          "progressPercent": "number",
+          "removed": "number",
+          "runId": "string",
+          "skipped": "number",
+          "startedAt": "string",
+          "status": "string",
+          "stoppedReason": "null",
+          "totalSources": "number",
+          "updatedAt": "string"
+        },
+        "dictionaryRows": "number",
+        "effectiveProgress": {
+          "coveragePercent": "number",
+          "effectiveProcessedPercent": "number",
+          "failedRunSources": "number",
+          "indexedSources": "number",
+          "lowInformationSources": "number",
+          "pendingSources": "number",
+          "processedEffective": "number",
+          "quarantinedSources": "number",
+          "removedRunSources": "number",
+          "retryableFailureSources": "number",
+          "skippedRunSources": "number",
+          "totalIndexableSources": "number"
+        },
+        "embeddingInputVersion": "string",
+        "embeddingModel": "string",
+        "embeddingRows": "number",
+        "failureBreakdown": [],
+        "failureSummary": {
+          "byErrorCode": [],
+          "quarantinedFailures": "number",
+          "recentFailures": [],
+          "retryableFailures": "number",
+          "totalFailures": "number"
+        },
+        "indexedSources": "number",
+        "isAllLocaleVectorIndex": "boolean",
+        "isVectorReady": "boolean",
+        "latestRun": {
+          "batchSize": "number",
+          "completedAt": "string",
+          "createdAt": "string",
+          "currentSourceId": "string",
+          "cursor": "string",
+          "failed": "number",
+          "fetched": "number",
+          "indexed": "number",
+          "lastError": "null",
+          "localeScope": "string",
+          "mode": "string",
+          "packScope": "null",
+          "processed": "number",
+          "progressPercent": "number",
+          "removed": "number",
+          "runId": "string",
+          "skipped": "number",
+          "startedAt": "string",
+          "status": "string",
+          "stoppedReason": "null",
+          "totalSources": "number",
+          "updatedAt": "string"
+        },
+        "missingDiagnostics": {
+          "currentRunId": "string",
+          "currentRunStatus": "string",
+          "effectivePendingSources": "number",
+          "hasActionableMissingSources": "boolean",
+          "lowInformationSources": "number",
+          "missingSources": "number",
+          "pendingIndexableSources": "number",
+          "quarantinedSources": "number",
+          "queueHasActiveWork": "boolean",
+          "queuedOrRunning": "boolean",
+          "rawMissingSources": "number",
+          "retryableFailureSources": "number",
+          "samples": {
+            "lowInformationSkipped": [],
+            "pendingIndexable": [
+              {
+                "embeddingInputVersion": "null",
+                "errorCode": "null",
+                "instanceId": "string",
+                "instanceIdShort": "string",
+                "locale": "string",
+                "pack": "string",
+                "reason": "string",
+                "retryable": "null",
+                "runId": "null",
+                "sourceId": "string",
+                "sourceTextPreview": "string"
+              }
+            ],
+            "quarantinedFailures": [],
+            "retryableFailures": [],
+            "staleVersion": []
+          },
+          "skippedRunSources": "number",
+          "staleQueuedRunRecord": "boolean",
+          "staleVersionSources": "number"
+        },
+        "missingSources": "number",
+        "operationalStatus": {
+          "currentRun": {
+            "batchSize": "number",
+            "completedAt": "null",
+            "createdAt": "string",
+            "currentSourceId": "string",
+            "cursor": "string",
+            "failed": "number",
+            "fetched": "number",
+            "indexed": "number",
+            "lastError": "null",
+            "localeScope": "string",
+            "mode": "string",
+            "packScope": "null",
+            "processed": "number",
+            "progressPercent": "number",
+            "removed": "number",
+            "runId": "string",
+            "skipped": "number",
+            "startedAt": "string",
+            "status": "string",
+            "stoppedReason": "null",
+            "totalSources": "number",
+            "updatedAt": "string"
+          },
+          "effectiveProgress": {
+            "coveragePercent": "number",
+            "effectiveProcessedPercent": "number",
+            "failedRunSources": "number",
+            "indexedSources": "number",
+            "lowInformationSources": "number",
+            "pendingSources": "number",
+            "processedEffective": "number",
+            "quarantinedSources": "number",
+            "removedRunSources": "number",
+            "retryableFailureSources": "number",
+            "skippedRunSources": "number",
+            "totalIndexableSources": "number"
+          },
+          "failureSummary": {
+            "byErrorCode": [],
+            "quarantinedFailures": "number",
+            "recentFailures": [],
+            "retryableFailures": "number",
+            "totalFailures": "number"
+          },
+          "latestRun": {
+            "batchSize": "number",
+            "completedAt": "string",
+            "createdAt": "string",
+            "currentSourceId": "string",
+            "cursor": "string",
+            "failed": "number",
+            "fetched": "number",
+            "indexed": "number",
+            "lastError": "null",
+            "localeScope": "string",
+            "mode": "string",
+            "packScope": "null",
+            "processed": "number",
+            "progressPercent": "number",
+            "removed": "number",
+            "runId": "string",
+            "skipped": "number",
+            "startedAt": "string",
+            "status": "string",
+            "stoppedReason": "null",
+            "totalSources": "number",
+            "updatedAt": "string"
+          },
+          "recentRuns": [
+            {
+              "batchSize": "number",
+              "completedAt": "string",
+              "createdAt": "string",
+              "currentSourceId": "string",
+              "cursor": "string",
+              "failed": "number",
+              "fetched": "number",
+              "indexed": "number",
+              "lastError": "null",
+              "localeScope": "string",
+              "mode": "string",
+              "packScope": "null",
+              "processed": "number",
+              "progressPercent": "number",
+              "removed": "number",
+              "runId": "string",
+              "skipped": "number",
+              "startedAt": "string",
+              "status": "string",
+              "stoppedReason": "null",
+              "totalSources": "number",
+              "updatedAt": "string"
+            }
+          ],
+          "resetAvailability": {
+            "activeJobs": "number",
+            "blockers": [],
+            "canReset": "boolean",
+            "queuedJobs": "number",
+            "staleActiveJobs": "number",
+            "stopRequestedActiveJobs": "number"
+          },
+          "resumableRun": {
+            "batchSize": "number",
+            "completedAt": "string",
+            "createdAt": "string",
+            "currentSourceId": "string",
+            "cursor": "string",
+            "failed": "number",
+            "fetched": "number",
+            "indexed": "number",
+            "lastError": "string",
+            "localeScope": "string",
+            "mode": "string",
+            "packScope": "null",
+            "processed": "number",
+            "progressPercent": "number",
+            "removed": "number",
+            "runId": "string",
+            "skipped": "number",
+            "startedAt": "string",
+            "status": "string",
+            "stoppedReason": "string",
+            "totalSources": "number",
+            "updatedAt": "string"
+          }
+        },
+        "preflight": {
+          "blockers": [
+            "string"
+          ],
+          "cacheDiagnostics": {
+            "checkedAt": "string",
+            "embeddingSources": {
+              "memoryHits": "number",
+              "ollamaCalls": "number",
+              "storedHits": "number",
+              "storedLookupErrors": "number"
+            },
+            "sources": {
+              "approved_memory": {
+                "cacheable": "boolean",
+                "hitRate": "number",
+                "hits": "number",
+                "misses": "number",
+                "total": "number"
+              },
+              "dictionary_vector_lexical": {
+                "cacheable": "boolean",
+                "hitRate": "number",
+                "hits": "number",
+                "misses": "number",
+                "total": "number"
+              },
+              "exact_reference": {
+                "cacheable": "boolean",
+                "hitRate": "number",
+                "hits": "number",
+                "misses": "number",
+                "total": "number"
+              },
+              "glossary": {
+                "cacheable": "boolean",
+                "hitRate": "number",
+                "hits": "number",
+                "misses": "number",
+                "total": "number"
+              }
+            }
+          },
+          "canQueueDictionaryReindex": "boolean",
+          "checkedAt": "string",
+          "dictionaryIndex": {
+            "byLocale": [
+              {
+                "coveragePercent": "number",
+                "dictionaryRows": "number",
+                "embeddingRows": "number",
+                "indexedSources": "number",
+                "key": "string",
+                "missingSources": "number"
+              }
+            ],
+            "byPack": [
+              {
+                "coveragePercent": "number",
+                "dictionaryRows": "number",
+                "embeddingRows": "number",
+                "indexedSources": "number",
+                "key": "string",
+                "missingSources": "number"
+              }
+            ],
+            "byVersion": [],
+            "coveragePercent": "number",
+            "currentIndexedSources": "number",
+            "dictionaryRows": "number",
+            "embeddingInputVersion": "string",
+            "embeddingModel": "string",
+            "embeddingRows": "number",
+            "indexedSources": "number",
+            "isAllLocaleVectorIndex": "boolean",
+            "isVectorReady": "boolean",
+            "missingSources": "number",
+            "sanitizerSummary": {
+              "currentCoveragePercent": "number",
+              "currentEmbeddingRows": "number",
+              "currentIndexedSources": "number",
+              "currentVersion": "string",
+              "legacyEmbeddingRows": "number",
+              "staleEmbeddingRows": "number",
+              "staleSources": "number"
+            },
+            "staleSources": "number",
+            "totalDictionaryRows": "number",
+            "vectorLocales": [
+              "string"
+            ]
+          },
+          "dictionaryIndexRuns": {
+            "currentRun": {
+              "batchSize": "number",
+              "completedAt": "null",
+              "createdAt": "string",
+              "currentSourceId": "string",
+              "cursor": "string",
+              "failed": "number",
+              "fetched": "number",
+              "indexed": "number",
+              "lastError": "null",
+              "localeScope": "string",
+              "mode": "string",
+              "packScope": "null",
+              "processed": "number",
+              "progressPercent": "number",
+              "removed": "number",
+              "runId": "string",
+              "skipped": "number",
+              "startedAt": "string",
+              "status": "string",
+              "stoppedReason": "null",
+              "totalSources": "number",
+              "updatedAt": "string"
+            },
+            "effectiveProgress": {
+              "coveragePercent": "number",
+              "effectiveProcessedPercent": "number",
+              "failedRunSources": "number",
+              "indexedSources": "number",
+              "lowInformationSources": "number",
+              "pendingSources": "number",
+              "processedEffective": "number",
+              "quarantinedSources": "number",
+              "removedRunSources": "number",
+              "retryableFailureSources": "number",
+              "skippedRunSources": "number",
+              "totalIndexableSources": "number"
+            },
+            "failureSummary": {
+              "byErrorCode": [],
+              "quarantinedFailures": "number",
+              "recentFailures": [],
+              "retryableFailures": "number",
+              "totalFailures": "number"
+            },
+            "latestRun": {
+              "batchSize": "number",
+              "completedAt": "string",
+              "createdAt": "string",
+              "currentSourceId": "string",
+              "cursor": "string",
+              "failed": "number",
+              "fetched": "number",
+              "indexed": "number",
+              "lastError": "null",
+              "localeScope": "string",
+              "mode": "string",
+              "packScope": "null",
+              "processed": "number",
+              "progressPercent": "number",
+              "removed": "number",
+              "runId": "string",
+              "skipped": "number",
+              "startedAt": "string",
+              "status": "string",
+              "stoppedReason": "null",
+              "totalSources": "number",
+              "updatedAt": "string"
+            },
+            "recentRuns": [
+              {
+                "batchSize": "number",
+                "completedAt": "string",
+                "createdAt": "string",
+                "currentSourceId": "string",
+                "cursor": "string",
+                "failed": "number",
+                "fetched": "number",
+                "indexed": "number",
+                "lastError": "null",
+                "localeScope": "string",
+                "mode": "string",
+                "packScope": "null",
+                "processed": "number",
+                "progressPercent": "number",
+                "removed": "number",
+                "runId": "string",
+                "skipped": "number",
+                "startedAt": "string",
+                "status": "string",
+                "stoppedReason": "null",
+                "totalSources": "number",
+                "updatedAt": "string"
+              }
+            ],
+            "resetAvailability": {
+              "activeJobs": "number",
+              "blockers": [],
+              "canReset": "boolean",
+              "queuedJobs": "number",
+              "staleActiveJobs": "number",
+              "stopRequestedActiveJobs": "number"
+            },
+            "resumableRun": {
+              "batchSize": "number",
+              "completedAt": "string",
+              "createdAt": "string",
+              "currentSourceId": "string",
+              "cursor": "string",
+              "failed": "number",
+              "fetched": "number",
+              "indexed": "number",
+              "lastError": "string",
+              "localeScope": "string",
+              "mode": "string",
+              "packScope": "null",
+              "processed": "number",
+              "progressPercent": "number",
+              "removed": "number",
+              "runId": "string",
+              "skipped": "number",
+              "startedAt": "string",
+              "status": "string",
+              "stoppedReason": "string",
+              "totalSources": "number",
+              "updatedAt": "string"
+            }
+          },
+          "dictionaryQueue": {
+            "latestJobs": [],
+            "queueHealth": {
+              "active": "number",
+              "completed": "number",
+              "failed": "number",
+              "waiting": "number"
+            },
+            "queueName": "string"
+          },
+          "dictionaryWorker": {
+            "ageMs": "number",
+            "error": "null",
+            "heartbeatKey": "string",
+            "lastSeenAt": "string",
+            "ok": "boolean",
+            "payload": {
+              "hostname": "string",
+              "pid": "number",
+              "processQueues": "string",
+              "queueName": "string",
+              "runtime": "string",
+              "startedAt": "string",
+              "updatedAt": "string",
+              "workerId": "string"
+            },
+            "staleAfterMs": "number"
+          },
+          "evaluationDiagnostics": {
+            "approvedMemorySkippedRows": "number",
+            "evaluationQueue": {
+              "active": "number",
+              "waiting": "number"
+            },
+            "fallbackRows": "number",
+            "latencyFallbackRows": "number",
+            "localChatSlots": {
+              "active": "number",
+              "maxConcurrent": "number",
+              "waiting": "number"
+            },
+            "openCircuitCounts": {},
+            "qualityFallbackRows": "number",
+            "queueHealth": {
+              "active": "number",
+              "completed": "number",
+              "failed": "number",
+              "waiting": "number"
+            },
+            "recentJobCount": "number",
+            "rowTimeoutRows": "number",
+            "slowestRows": [],
+            "sourceLatency": {
+              "approved_memory": {
+                "maxMs": "null",
+                "p50Ms": "null",
+                "p95Ms": "null",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              },
+              "cross_encoder_rerank": {
+                "maxMs": "null",
+                "p50Ms": "null",
+                "p95Ms": "null",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              },
+              "dictionary_vector_lexical": {
+                "maxMs": "null",
+                "p50Ms": "null",
+                "p95Ms": "null",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              },
+              "game_knowledge": {
+                "maxMs": "null",
+                "p50Ms": "null",
+                "p95Ms": "null",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              }
+            },
+            "timeoutCounts": {},
+            "timeoutSourceLeader": "null"
+          },
+          "failureSummary": {
+            "byErrorCode": [],
+            "quarantinedFailures": "number",
+            "recentFailures": [],
+            "retryableFailures": "number",
+            "totalFailures": "number"
+          },
+          "glossary": {
+            "excludedEntries": "number",
+            "lockedEntries": "number",
+            "recentExcludedTerms": [],
+            "totalEntries": "number"
+          },
+          "memoryTrustReasons": [
+            "string"
+          ],
+          "memoryTrustState": "string",
+          "ollama": {
+            "baseUrl": "string",
+            "embeddingModel": "string",
+            "embeddingSmokeTest": "boolean",
+            "error": "string",
+            "expectedEmbeddingDimensions": "number",
+            "latencyMs": "number",
+            "modelExists": "boolean",
+            "observedEmbeddingDimensions": "null",
+            "ok": "boolean",
+            "ragSlots": {
+              "active": "number",
+              "maxConcurrent": "number",
+              "waiting": "number"
+            }
+          },
+          "ollamaChat": {
+            "activeProvider": "null",
+            "baseUrl": "string",
+            "chatModel": "string",
+            "chatSmokeTest": "boolean",
+            "error": "string",
+            "evaluationChatModel": "string",
+            "generalChatModel": "string",
+            "latencyMs": "number",
+            "loadedModelStatus": "string",
+            "localChatSlots": {
+              "active": "number",
+              "maxConcurrent": "number",
+              "waiting": "number"
+            },
+            "modelExists": "boolean",
+            "nineRouter": {
+              "baseUrl": "string",
+              "chatSmokeTest": "boolean",
+              "configured": "boolean",
+              "error": "null",
+              "latencyMs": "null",
+              "modelName": "string",
+              "ok": "boolean",
+              "slots": {
+                "active": "number",
+                "maxConcurrent": "number",
+                "requestsPerMinute": "number",
+                "waiting": "number",
+                "windowSeconds": "number"
+              },
+              "status": "string"
+            },
+            "ok": "boolean",
+            "openModel": {
+              "baseUrl": "string",
+              "chatSmokeTest": "boolean",
+              "configured": "boolean",
+              "error": "null",
+              "latencyMs": "null",
+              "modelName": "string",
+              "ok": "boolean",
+              "slots": {
+                "active": "number",
+                "maxConcurrent": "number",
+                "requestsPerMinute": "number",
+                "waiting": "number",
+                "windowSeconds": "number"
+              },
+              "status": "string"
+            },
+            "providerOrder": [
+              "string"
+            ],
+            "skippedReason": "null",
+            "status": "string",
+            "usesDedicatedEvaluationModel": "boolean"
+          },
+          "ragQuality": {
+            "evaluationCases": {
+              "latestUpdatedAt": "string",
+              "total": "number"
+            },
+            "latestMetrics": {
+              "createdAt": "string",
+              "evaluatedCases": "number",
+              "metrics": {
+                "approvedEvidenceCoverage": "number",
+                "averageSelectedEvidence": "number",
+                "cacheHitRate": "number",
+                "dictionaryOnlyAutoApproveBlockRate": "number",
+                "latencyP50Ms": "number",
+                "latencyP95Ms": "number",
+                "operationalWarningRate": "number",
+                "qualityWarningRate": "number",
+                "recallAtSelected": "number",
+                "rerankFallbackRate": "number",
+                "rerankRequestedRate": "number",
+                "rerankUsageRate": "number",
+                "sourceLatencyP50Ms": {
+                  "approvedMemoryMs": "number",
+                  "dictionaryVectorMs": "number",
+                  "exactReferenceMs": "number",
+                  "gameKnowledgeMs": "number",
+                  "glossaryMs": "number",
+                  "ragTotalMs": "number",
+                  "rerankMs": "number"
+                },
+                "sourceLatencyP95Ms": {
+                  "approvedMemoryMs": "number",
+                  "dictionaryVectorMs": "number",
+                  "exactReferenceMs": "number",
+                  "gameKnowledgeMs": "number",
+                  "glossaryMs": "number",
+                  "ragTotalMs": "number",
+                  "rerankMs": "number"
+                },
+                "warningRate": "number"
+              },
+              "retrievalVersion": "string",
+              "runId": "number"
+            },
+            "rerank": {
+              "enabled": "boolean",
+              "modelName": "string",
+              "strategy": "string",
+              "timeoutMs": "number"
+            },
+            "retrievalVersion": "string",
+            "traces": {
+              "averageLatencyMs": "number",
+              "latestAt": "string",
+              "rerankFallbacks": "number",
+              "rerankUsed": "number",
+              "total": "number",
+              "warningTraces": "number"
+            }
+          },
+          "recommendations": [
+            "string"
+          ],
+          "recommendedNextActions": [
+            "string"
+          ],
+          "retrievalTraceDiagnostics": {
+            "latestAt": "string",
+            "rerankFallbacks": "number",
+            "skippedCounts": {
+              "dictionary_vector_lexical": "number"
+            },
+            "sourceLatency": {
+              "approved_memory": {
+                "maxMs": "number",
+                "p50Ms": "number",
+                "p95Ms": "number",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              },
+              "cross_encoder_rerank": {
+                "maxMs": "number",
+                "p50Ms": "number",
+                "p95Ms": "number",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              },
+              "dictionary_vector_lexical": {
+                "maxMs": "number",
+                "p50Ms": "number",
+                "p95Ms": "number",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              },
+              "game_knowledge": {
+                "maxMs": "null",
+                "p50Ms": "null",
+                "p95Ms": "null",
+                "samples": "number",
+                "skippedCount": "number",
+                "timeoutCount": "number"
+              }
+            },
+            "timeoutCounts": {
+              "dictionary_vector_lexical": "number"
+            },
+            "traceCount": "number"
+          },
+          "scoreFreshness": {
+            "candidateScores": "number",
+            "evaluationVersion": "string",
+            "modelName": "string",
+            "promptHash": "string",
+            "staleCandidateScores": "number",
+            "staleTranslationsEstimate": "number",
+            "translationsWithScores": "number"
+          },
+          "semanticBackfill": {
+            "missingApprovedMemory": "number",
+            "recommended": "boolean",
+            "suggestedLimit": "number"
+          },
+          "semanticMemory": {
+            "approvedTranslations": "number",
+            "missingApprovedMemory": "number",
+            "queueHealth": {
+              "active": "number",
+              "completed": "number",
+              "failed": "number",
+              "waiting": "number"
+            },
+            "semanticMemoryRows": "number"
+          },
+          "trustThresholds": {
+            "maxWarningRate": "number",
+            "minApprovedEvidenceCoverage": "number",
+            "minEvalCases": "number",
+            "minMemoryRows": "number",
+            "minRecallAtSelected": "number"
+          },
+          "warnings": [
+            "string"
+          ]
+        },
+        "queueStatus": {
+          "jobs": [],
+          "limit": "number",
+          "longRunningWarningMs": "number",
+          "queueHealth": {
+            "active": "number",
+            "completed": "number",
+            "failed": "number",
+            "waiting": "number"
+          },
+          "total": "number"
+        },
+        "resetAvailability": {
+          "activeJobs": "number",
+          "blockers": [],
+          "canReset": "boolean",
+          "queuedJobs": "number",
+          "staleActiveJobs": "number",
+          "stopRequestedActiveJobs": "number"
+        },
+        "resumableRun": {
+          "batchSize": "number",
+          "completedAt": "string",
+          "createdAt": "string",
+          "currentSourceId": "string",
+          "cursor": "string",
+          "failed": "number",
+          "fetched": "number",
+          "indexed": "number",
+          "lastError": "string",
+          "localeScope": "string",
+          "mode": "string",
+          "packScope": "null",
+          "processed": "number",
+          "progressPercent": "number",
+          "removed": "number",
+          "runId": "string",
+          "skipped": "number",
+          "startedAt": "string",
+          "status": "string",
+          "stoppedReason": "string",
+          "totalSources": "number",
+          "updatedAt": "string"
+        },
+        "sanitizerSummary": {
+          "currentCoveragePercent": "number",
+          "currentEmbeddingRows": "number",
+          "currentIndexedSources": "number",
+          "currentVersion": "string",
+          "legacyEmbeddingRows": "number",
+          "staleEmbeddingRows": "number",
+          "staleSources": "number"
+        },
+        "staleSources": "number",
+        "totalDictionaryRows": "number",
+        "vectorLocales": [
+          "string"
+        ]
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/dictionary/reference-reindex/failures": {
+    "status": 200,
+    "body": {
+      "data": {
+        "failures": [],
+        "filters": {
+          "limit": "number"
+        },
+        "limit": "number",
+        "total": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/dictionary/search": {
+    "status": 200,
+    "body": {
+      "data": {
+        "availableFilters": {
+          "locales": [
+            "string"
+          ],
+          "packs": [
+            "string"
+          ]
+        },
+        "hasMore": "boolean",
+        "items": [
+          {
+            "hexKey": "string",
+            "instanceId": "string",
+            "instanceIdShort": "string",
+            "locale": "string",
+            "pack": "string",
+            "sourceId": "string",
+            "text": "string"
+          }
+        ],
+        "limit": "number",
+        "nextCursor": "string",
+        "page": "number",
+        "total": "number",
+        "totalPages": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/dictionary/stats": {
+    "status": 200,
+    "body": {
+      "data": {
+        "totalRecords": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/glossary": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "acceptVariants": [],
+          "ambiguous": "boolean",
+          "caseSensitive": "boolean",
+          "createdAt": "string",
+          "createdBy": "string",
+          "englishTerm": "string",
+          "excludePattern": "null",
+          "excludedReason": "null",
+          "id": "number",
+          "isLocked": "boolean",
+          "projectId": "string",
+          "rulesContext": "string",
+          "sourceVariants": [
+            "string"
+          ],
+          "status": "string",
+          "updatedAt": "string",
+          "vietnameseTerm": "string"
+        }
+      ],
+      "page": "number",
+      "pageSize": "number",
+      "success": "boolean",
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/glossary/:id": {
+    "status": 200,
+    "body": {
+      "data": {
+        "acceptVariants": [],
+        "ambiguous": "boolean",
+        "caseSensitive": "boolean",
+        "createdAt": "string",
+        "createdBy": "string",
+        "englishTerm": "string",
+        "excludePattern": "null",
+        "excludedReason": "null",
+        "id": "number",
+        "isLocked": "boolean",
+        "projectId": "string",
+        "rulesContext": "string",
+        "sourceVariants": [
+          "string"
+        ],
+        "status": "string",
+        "updatedAt": "string",
+        "vietnameseTerm": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/memory": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "dlcTag": "string",
+          "englishText": "string",
+          "fileId": "string",
+          "id": "number",
+          "projectId": "string",
+          "projectKind": "string",
+          "projectName": "string",
+          "sourceLabel": "string",
+          "sourceScopeKey": "string",
+          "sourceScopeKind": "string",
+          "translationId": "number",
+          "updatedAt": "string",
+          "vietnameseText": "string"
+        }
+      ],
+      "page": "number",
+      "pageSize": "number",
+      "success": "boolean",
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/ops/jobs": {
+    "status": 200,
+    "body": {
+      "data": {
+        "jobs": [],
+        "limit": "number",
+        "longRunningWarningMs": "number",
+        "queueHealth": {
+          "active": "number",
+          "completed": "number",
+          "failed": "number",
+          "waiting": "number"
+        },
+        "total": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/ops/jobs/:id": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/projects": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "author": "null",
+          "description": "string",
+          "id": "string",
+          "isArchived": "boolean",
+          "key": "string",
+          "kind": "string",
+          "name": "string",
+          "namespace": "null",
+          "sourceLocale": "string",
+          "targetLocale": "string",
+          "upstreamUrl": "null"
+        }
+      ],
+      "success": "boolean"
+    }
+  },
+  "GET /api/workspace/queue-status": {
+    "status": 200,
+    "body": {
+      "data": {
+        "activeCount": "number",
+        "activeIds": [],
+        "completedCount": "number",
+        "failedCount": "number",
+        "items": [],
+        "longRunningCount": "number",
+        "longRunningWarningMs": "number",
+        "processingCount": "number",
+        "queuedCount": "number",
+        "summary": {
+          "activeCount": "number",
+          "completedCount": "number",
+          "failedCount": "number",
+          "longRunningCount": "number",
+          "longRunningWarningMs": "number",
+          "orphanedProcessingCount": "number",
+          "processingCount": "number",
+          "queuedCount": "number",
+          "totalActive": "number"
+        },
+        "totalActive": "number",
+        "totalWaiting": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/workspace/strings": {
+    "status": 200,
+    "body": {
+      "countsDeferred": "boolean",
+      "data": [
+        {
+          "aiProcessing": "boolean",
+          "aiProcessingSuggestionId": "null",
+          "aiSuggestion": "null",
+          "confidenceScore": "null",
+          "currentSourceText": "string",
+          "displayStatus": "string",
+          "dlcTag": "string",
+          "englishText": "string",
+          "entryKey": "string",
+          "entryPack": "string",
+          "fileId": "string",
+          "fileSlug": "string",
+          "fileTitle": "string",
+          "hasSuggestions": "boolean",
+          "humanDraftSuggestionId": "null",
+          "humanDraftText": "null",
+          "id": "string",
+          "instanceId": "string",
+          "lastEditedBy": "string",
+          "previousSourceText": "string",
+          "sourceChangeSummary": {
+            "changed": "boolean",
+            "currentText": "string",
+            "missing": "boolean",
+            "previousText": "string"
+          },
+          "sourceContentChanged": "boolean",
+          "sourceId": "null",
+          "sourceImportState": "null",
+          "sourceLabel": "null",
+          "sourceLifecycle": "string",
+          "sourceMissingSince": "null",
+          "sourceScopeKey": "string",
+          "sourceScopeKind": "string",
+          "sourceText": "string",
+          "status": "string",
+          "stringKey": "string",
+          "suggestionCount": "number",
+          "targetImportState": "null",
+          "translatedText": "string",
+          "translationId": "number",
+          "updatedAt": "string",
+          "version": "number",
+          "vietnameseText": "string"
+        }
+      ],
+      "emptyReason": "string",
+      "filteredTotal": "number",
+      "hasMore": "boolean",
+      "nextCursor": "null",
+      "page": "number",
+      "pageSize": "number",
+      "resolvedScope": {
+        "fileId": "string",
+        "fileSlug": "string",
+        "fileTitle": "string",
+        "projectId": "string",
+        "projectKey": "string",
+        "projectName": "string",
+        "sourceLabel": "string",
+        "sourceScopeKey": "string",
+        "sourceScopeKind": "string",
+        "workspaceKind": "string"
+      },
+      "scopeTotal": "number",
+      "success": "boolean",
+      "total": "number",
+      "totalPages": "number"
+    }
+  },
+  "GET /api/workspace/strings/:id": {
+    "status": 200,
+    "body": {
+      "data": {
+        "aiProcessing": "boolean",
+        "aiProcessingSuggestionId": "null",
+        "aiSuggestion": "null",
+        "candidateScores": "null",
+        "candidates": [],
+        "confidenceScore": "null",
+        "currentSourceText": "string",
+        "displayStatus": "string",
+        "dlcTag": "string",
+        "englishText": "string",
+        "entryKey": "string",
+        "entryPack": "string",
+        "evaluationReason": "null",
+        "fileId": "string",
+        "fileSlug": "string",
+        "fileTitle": "string",
+        "glossaryMatches": [],
+        "hasSuggestions": "boolean",
+        "history": [],
+        "humanDraftSuggestionId": "null",
+        "humanDraftText": "null",
+        "id": "string",
+        "instanceId": "string",
+        "lastEditedBy": "string",
+        "lintDismissals": {
+          "codes": [],
+          "forText": "string"
+        },
+        "options": [],
+        "previousSourceText": "string",
+        "projectId": "string",
+        "projectKey": "string",
+        "projectKind": "string",
+        "projectName": "string",
+        "sourceChangeSummary": {
+          "changed": "boolean",
+          "currentText": "string",
+          "missing": "boolean",
+          "previousText": "string"
+        },
+        "sourceContentChanged": "boolean",
+        "sourceId": "null",
+        "sourceImportState": "null",
+        "sourceLabel": "null",
+        "sourceLifecycle": "string",
+        "sourceMissingSince": "null",
+        "sourceScopeKey": "string",
+        "sourceScopeKind": "string",
+        "sourceText": "string",
+        "status": "string",
+        "stringKey": "string",
+        "suggestionCount": "number",
+        "targetImportState": "null",
+        "translatedText": "string",
+        "translationId": "number",
+        "translationMemory": [],
+        "updatedAt": "string",
+        "vectorContext": [],
+        "version": "number",
+        "vietnameseText": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/workspace/strings/:id/semantic-context": {
+    "status": 200,
+    "body": {
+      "data": {
+        "communityReference": [],
+        "glossaryMatches": [],
+        "translationMemory": [],
+        "vectorContext": []
+      },
+      "success": "boolean"
+    }
+  },
+  "GET /api/workspace/strings/:id/suggestions": {
+    "status": 200,
+    "body": {
+      "data": [],
+      "success": "boolean"
+    }
+  },
+  "PATCH /api/glossary/:id": {
+    "status": 200,
+    "body": {
+      "data": {
+        "acceptVariants": [],
+        "ambiguous": "boolean",
+        "caseSensitive": "boolean",
+        "createdAt": "string",
+        "createdBy": "string",
+        "englishTerm": "string",
+        "excludePattern": "null",
+        "excludedReason": "null",
+        "id": "number",
+        "isLocked": "boolean",
+        "projectId": "string",
+        "rulesContext": "null",
+        "sourceVariants": [],
+        "status": "string",
+        "updatedAt": "string",
+        "vietnameseTerm": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "PATCH /api/workspace/suggestions/:id": {
+    "status": 200,
+    "body": {
+      "data": {
+        "completedAt": "null",
+        "createdAt": "string",
+        "createdBy": "string",
+        "errorMessage": "null",
+        "id": "number",
+        "source": "string",
+        "status": "string",
+        "suggestedText": "string",
+        "translationId": "number",
+        "updatedAt": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/ai/rag-quality": {
+    "status": 200,
+    "body": {
+      "data": {
+        "checkedAt": "string",
+        "evaluatedCases": "number",
+        "latestRun": {
+          "createdAt": "string",
+          "evaluatedCases": "number",
+          "id": "number",
+          "metrics": {
+            "approvedEvidenceCoverage": "number",
+            "averageSelectedEvidence": "number",
+            "cacheHitRate": "number",
+            "dictionaryOnlyAutoApproveBlockRate": "number",
+            "latencyP50Ms": "number",
+            "latencyP95Ms": "number",
+            "operationalWarningRate": "number",
+            "qualityWarningRate": "number",
+            "recallAtSelected": "number",
+            "rerankFallbackRate": "number",
+            "rerankRequestedRate": "number",
+            "rerankUsageRate": "number",
+            "sourceLatencyP50Ms": {
+              "approvedMemoryMs": "number",
+              "dictionaryVectorMs": "number",
+              "exactReferenceMs": "number",
+              "gameKnowledgeMs": "number",
+              "glossaryMs": "number",
+              "ragTotalMs": "number",
+              "rerankMs": "number"
+            },
+            "sourceLatencyP95Ms": {
+              "approvedMemoryMs": "number",
+              "dictionaryVectorMs": "number",
+              "exactReferenceMs": "number",
+              "gameKnowledgeMs": "number",
+              "glossaryMs": "number",
+              "ragTotalMs": "number",
+              "rerankMs": "number"
+            },
+            "warningRate": "number"
+          },
+          "retrievalVersion": "string"
+        },
+        "metrics": {
+          "approvedEvidenceCoverage": "number",
+          "averageSelectedEvidence": "number",
+          "cacheHitRate": "number",
+          "dictionaryOnlyAutoApproveBlockRate": "number",
+          "latencyP50Ms": "number",
+          "latencyP95Ms": "number",
+          "operationalWarningRate": "number",
+          "qualityWarningRate": "number",
+          "recallAtSelected": "number",
+          "rerankFallbackRate": "number",
+          "rerankRequestedRate": "number",
+          "rerankUsageRate": "number",
+          "sourceLatencyP50Ms": {
+            "approvedMemoryMs": "number",
+            "dictionaryVectorMs": "number",
+            "exactReferenceMs": "number",
+            "gameKnowledgeMs": "number",
+            "glossaryMs": "number",
+            "ragTotalMs": "number",
+            "rerankMs": "number"
+          },
+          "sourceLatencyP95Ms": {
+            "approvedMemoryMs": "number",
+            "dictionaryVectorMs": "number",
+            "exactReferenceMs": "number",
+            "gameKnowledgeMs": "number",
+            "glossaryMs": "number",
+            "ragTotalMs": "number",
+            "rerankMs": "number"
+          },
+          "warningRate": "number"
+        },
+        "persistedTraces": "number",
+        "requestedLimit": "number",
+        "retrievalVersion": "string",
+        "samples": [
+          {
+            "bestEvidencePreview": "string",
+            "caseId": "number",
+            "caseType": "string",
+            "expectedEvidenceTier": "string",
+            "expectedPreview": "string",
+            "hit": "boolean",
+            "selectedKinds": [],
+            "translationId": "number",
+            "warnings": [
+              "string"
+            ]
+          }
+        ],
+        "seededCases": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/ai/rag-traces/prune": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/dictionary/reference-reindex": {
+    "status": 412,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/dictionary/reference-reindex/failures/clear": {
+    "status": 200,
+    "body": {
+      "data": {
+        "failureSummary": {
+          "byErrorCode": [],
+          "quarantinedFailures": "number",
+          "recentFailures": [],
+          "retryableFailures": "number",
+          "totalFailures": "number"
+        },
+        "removedCount": "number",
+        "removedSourceIds": []
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/dictionary/reference-reindex/failures/retry": {
+    "status": 200,
+    "body": {
+      "data": {
+        "clearedCount": "number",
+        "failureSummary": {
+          "byErrorCode": [],
+          "quarantinedFailures": "number",
+          "recentFailures": [],
+          "retryableFailures": "number",
+          "totalFailures": "number"
+        },
+        "queuedCount": "number",
+        "sourceIds": []
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/dictionary/reference-reindex/reset": {
+    "status": 200,
+    "body": {
+      "data": {
+        "embeddingsDeleted": "number",
+        "failuresDeleted": "number",
+        "queueJobsRemoved": "number",
+        "resetAvailability": {
+          "activeJobs": "number",
+          "blockers": [],
+          "canReset": "boolean",
+          "queuedJobs": "number",
+          "staleActiveJobs": "number",
+          "stopRequestedActiveJobs": "number"
+        },
+        "runsDeleted": "number",
+        "scope": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/dictionary/reference-reindex/runs/:id/resume": {
+    "status": 412,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/dictionary/reference-reindex/runs/:id/stop": {
+    "status": 200,
+    "body": {
+      "data": {
+        "activeJobsSignaled": "number",
+        "cancelRequest": {
+          "jobId": "string",
+          "queueName": "string",
+          "reason": "string",
+          "requestedAt": "string"
+        },
+        "queuedJobsRemoved": "number",
+        "run": "null",
+        "runCancelRequest": {
+          "jobId": "string",
+          "queueName": "string",
+          "reason": "string",
+          "requestedAt": "string"
+        },
+        "runId": "string",
+        "status": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/glossary": {
+    "status": 201,
+    "body": {
+      "data": {
+        "acceptVariants": [],
+        "ambiguous": "boolean",
+        "caseSensitive": "boolean",
+        "createdAt": "string",
+        "createdBy": "string",
+        "englishTerm": "string",
+        "excludePattern": "null",
+        "excludedReason": "null",
+        "id": "number",
+        "isLocked": "boolean",
+        "projectId": "string",
+        "rulesContext": "null",
+        "sourceVariants": [],
+        "status": "string",
+        "updatedAt": "string",
+        "vietnameseTerm": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/glossary/seed-recommended": {
+    "status": 201,
+    "body": {
+      "data": {
+        "affectedRows": [],
+        "alreadyPresent": [],
+        "createdCount": "number",
+        "dryRun": "boolean",
+        "entries": [
+          {
+            "acceptVariants": [],
+            "ambiguous": "boolean",
+            "caseSensitive": "boolean",
+            "createdAt": "string",
+            "createdBy": "string",
+            "englishTerm": "string",
+            "excludePattern": "null",
+            "excludedReason": "null",
+            "id": "number",
+            "isLocked": "boolean",
+            "projectId": "string",
+            "rulesContext": "string",
+            "sourceVariants": [],
+            "status": "string",
+            "updatedAt": "string",
+            "vietnameseTerm": "string"
+          }
+        ],
+        "preservedManual": [],
+        "projectId": "string",
+        "skippedAmbiguous": [
+          {
+            "englishTerm": "string",
+            "reason": "string"
+          }
+        ],
+        "skippedCount": "number",
+        "toInsert": [
+          {
+            "englishTerm": "string",
+            "rulesContext": "string",
+            "vietnameseTerm": "string"
+          }
+        ],
+        "toUpdate": [],
+        "updatedCount": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/ops/jobs/:id/cancel": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/ops/jobs/:id/retry": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/semantic-memory/backfill-approved": {
+    "status": 202,
+    "body": {
+      "data": {
+        "failedCount": "number",
+        "foundMissing": "number",
+        "queuedCount": "number",
+        "requestedLimit": "number",
+        "results": [
+          {
+            "action": "string",
+            "jobId": "string",
+            "queued": "boolean",
+            "status": "string",
+            "translationId": "number"
+          }
+        ]
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/evaluate": {
+    "status": 200,
+    "body": {
+      "data": {
+        "autoApprove": "boolean",
+        "chunkCount": "number",
+        "chunkSize": "number",
+        "clearedEvaluationCount": "number",
+        "eligibleCount": "number",
+        "evaluationMode": "string",
+        "forceApprove": "boolean",
+        "maxLlmOptions": "null",
+        "queuedCount": "number",
+        "requestedCount": "number",
+        "rowTimeoutMs": "null",
+        "runCircuitKey": "null",
+        "skippedCount": "number"
+      },
+      "message": "string",
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/evaluate-single": {
+    "status": 502,
+    "body": {
+      "error": {
+        "code": "string",
+        "message": "string"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/queue-cancel": {
+    "status": 200,
+    "body": {
+      "data": {
+        "activeUntouchedCount": "number",
+        "cancelledCount": "number",
+        "cancelledQueuedCount": "number",
+        "failedSuggestionCount": "number",
+        "orphanedProcessingSuggestionCount": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/strings/:id/approve": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "number",
+        "semanticMemory": {
+          "action": "string",
+          "jobId": "string",
+          "queued": "boolean",
+          "status": "string",
+          "translationId": "number"
+        },
+        "status": "string",
+        "updatedAt": "string",
+        "version": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/strings/:id/generate-ai-suggestion": {
+    "status": 202,
+    "body": {
+      "data": {
+        "created": "boolean",
+        "queued": "boolean",
+        "suggestion": {
+          "completedAt": "null",
+          "createdAt": "string",
+          "createdBy": "string",
+          "errorMessage": "null",
+          "id": "number",
+          "source": "string",
+          "status": "string",
+          "suggestedText": "string",
+          "translationId": "number",
+          "updatedAt": "string"
+        },
+        "translationId": "number"
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/strings/:id/suggestions": {
+    "status": 200,
+    "body": {
+      "data": {
+        "created": "boolean",
+        "suggestion": {
+          "completedAt": "null",
+          "createdAt": "string",
+          "createdBy": "string",
+          "errorMessage": "null",
+          "id": "number",
+          "kind": "string",
+          "optionKey": "string",
+          "originLabels": [
+            "string"
+          ],
+          "rawId": "number",
+          "source": "string",
+          "sourceLabel": "string",
+          "status": "string",
+          "suggestedText": "string",
+          "text": "string",
+          "translationId": "number",
+          "updatedAt": "string"
+        }
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/strings/bulk-approve": {
+    "status": 200,
+    "body": {
+      "data": {
+        "approvedCount": "number",
+        "approvedIds": [
+          "number"
+        ],
+        "previousStatuses": [
+          {
+            "id": "number",
+            "status": "string"
+          }
+        ],
+        "requestedCount": "number",
+        "semanticMemory": {
+          "failedCount": "number",
+          "queuedCount": "number",
+          "results": [
+            {
+              "action": "string",
+              "jobId": "string",
+              "queued": "boolean",
+              "status": "string",
+              "translationId": "number"
+            }
+          ]
+        },
+        "skippedCount": "number",
+        "updated": [
+          {
+            "id": "number",
+            "status": "string",
+            "updatedAt": "string",
+            "version": "number"
+          }
+        ]
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/strings/bulk-unapprove": {
+    "status": 200,
+    "body": {
+      "data": {
+        "requestedCount": "number",
+        "semanticMemory": {
+          "failedCount": "number",
+          "queuedCount": "number",
+          "results": [
+            {
+              "action": "string",
+              "jobId": "string",
+              "queued": "boolean",
+              "status": "string",
+              "translationId": "number"
+            }
+          ]
+        },
+        "skippedCount": "number",
+        "unapprovedCount": "number",
+        "unapprovedIds": [
+          "number"
+        ],
+        "updated": [
+          {
+            "id": "number",
+            "status": "string",
+            "updatedAt": "string",
+            "version": "number"
+          }
+        ]
+      },
+      "success": "boolean"
+    }
+  },
+  "POST /api/workspace/suggestions/:id/approve": {
+    "status": 200,
+    "body": {
+      "data": {
+        "approvedText": "string",
+        "semanticMemory": {
+          "action": "string",
+          "jobId": "string",
+          "queued": "boolean",
+          "status": "string",
+          "translationId": "number"
+        },
+        "status": "string",
+        "suggestionId": "number",
+        "translationId": "number",
+        "updatedAt": "string",
+        "version": "number",
+        "workspaceRow": {
+          "aiProcessing": "boolean",
+          "aiProcessingSuggestionId": "null",
+          "aiSuggestion": "null",
+          "candidateScores": "null",
+          "candidates": [],
+          "confidenceScore": "null",
+          "currentSourceText": "string",
+          "displayStatus": "string",
+          "dlcTag": "string",
+          "englishText": "string",
+          "entryKey": "string",
+          "entryPack": "string",
+          "evaluationReason": "null",
+          "fileId": "string",
+          "fileSlug": "string",
+          "fileTitle": "string",
+          "glossaryMatches": [],
+          "hasSuggestions": "boolean",
+          "history": [
+            {
+              "createdAt": "string",
+              "editSource": "string",
+              "editedBy": "string",
+              "id": "number",
+              "version": "number",
+              "vietnameseText": "string"
+            }
+          ],
+          "humanDraftSuggestionId": "number",
+          "humanDraftText": "string",
+          "id": "string",
+          "instanceId": "string",
+          "lastEditedBy": "string",
+          "lintDismissals": {
+            "codes": [],
+            "forText": "string"
+          },
+          "options": [
+            {
+              "absoluteScore": "null",
+              "autoApproveBlockedReason": "null",
+              "autoApproveEligible": "boolean",
+              "completedAt": "string",
+              "contextPackHash": "null",
+              "createdAt": "string",
+              "createdBy": "string",
+              "deepEvaluateReason": "null",
+              "editSource": "string",
+              "editedBy": "string",
+              "errorMessage": "null",
+              "evaluatedAt": "null",
+              "evaluationJobCreatedAt": "null",
+              "evaluationJobId": "null",
+              "evaluationJobName": "null",
+              "evaluationRunCircuitKey": "null",
+              "evidenceWarnings": [],
+              "groundingWarnings": [],
+              "id": "number",
+              "isNotScored": "boolean",
+              "isRecommended": "boolean",
+              "isScoreStale": "boolean",
+              "kind": "string",
+              "llmFallbackReason": "null",
+              "modelName": "null",
+              "notScoredReason": "null",
+              "operationalWarnings": [],
+              "optionKey": "string",
+              "originLabels": [
+                "string"
+              ],
+              "promptHash": "null",
+              "qualityFallbackReason": "null",
+              "qualityWarnings": [],
+              "rawId": "number",
+              "relativeRank": "null",
+              "riskFlags": [],
+              "rubric": "null",
+              "score": "null",
+              "scorePercent": "null",
+              "scoreRank": "null",
+              "scoreReasoning": "null",
+              "source": "string",
+              "sourceLabel": "string",
+              "status": "string",
+              "suggestedText": "string",
+              "text": "string",
+              "translationId": "number",
+              "updatedAt": "string",
+              "version": "number"
+            }
+          ],
+          "previousSourceText": "string",
+          "projectId": "string",
+          "projectKey": "string",
+          "projectKind": "string",
+          "projectName": "string",
+          "sourceChangeSummary": {
+            "changed": "boolean",
+            "currentText": "string",
+            "missing": "boolean",
+            "previousText": "string"
+          },
+          "sourceContentChanged": "boolean",
+          "sourceId": "null",
+          "sourceImportState": "null",
+          "sourceLabel": "null",
+          "sourceLifecycle": "string",
+          "sourceMissingSince": "null",
+          "sourceScopeKey": "string",
+          "sourceScopeKind": "string",
+          "sourceText": "string",
+          "status": "string",
+          "stringKey": "string",
+          "suggestionCount": "number",
+          "targetImportState": "null",
+          "translatedText": "string",
+          "translationId": "number",
+          "translationMemory": [],
+          "updatedAt": "string",
+          "vectorContext": [],
+          "version": "number",
+          "vietnameseText": "string"
+        }
+      },
+      "success": "boolean"
+    }
+  }
+}

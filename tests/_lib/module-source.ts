@@ -55,6 +55,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'lib/sims-reference.ts': 'lib/sims-reference.ts',
   'lib/translation-review-audit.ts': 'lib/translation-review-audit.ts',
   'lib/workspace-save-text.ts': 'lib/workspace-save-text.ts',
+  'mcp/sims4-hub-mcp-server/src/http-client.ts': 'mcp/sims4-hub-mcp-server/src/http-client.ts',
+  'mcp/sims4-hub-mcp-server/src/index.ts': 'mcp/sims4-hub-mcp-server/src/index.ts',
   'proxy.ts': 'proxy.ts',
   'scripts/archive-superseded-wiki-runs.ts': 'scripts/archive-superseded-wiki-runs.ts',
   'scripts/audit-rag-knowledge-quality.ts': 'scripts/audit-rag-knowledge-quality.ts',

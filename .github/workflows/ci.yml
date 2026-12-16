@@ -61,6 +61,10 @@ jobs:
           if [ "$code" = false ]; then
             echo "Only inert files changed: typecheck, lint and tests are skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: No added lines in an uncharacterized writer file (tests/architecture/untouched-writers.json)
+        if: github.event_name == 'pull_request'
+        # HEAD is the PR merge commit, so its first parent is the base the PR merges into. Plain node, no npm ci.
+        run: node scripts/check-untouched-writers.mjs --base HEAD^1
 
   checks:
     needs: changes
@@ -71,7 +75,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
       - name: Typecheck
@@ -115,7 +119,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - name: Start the TEST Redis
         # A step, not a service container, so W1-03 can add `--requirepass s4hub-test` (services take no command).

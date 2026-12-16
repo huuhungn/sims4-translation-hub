@@ -2,6 +2,7 @@ import { and, desc, eq, sql, count, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions, semanticTranslationMemory } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import { isProtectedStatus } from '@/domain/translation-status';
 
 export async function deleteTranslationHistory(input: {
   historyId: number;
@@ -2014,7 +2015,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     });
 
     // Strict auto-approve never replaces a protected row's text; only forceApprove (explicit best) may.
-    const alreadyProtected = translation.status === 'approved' || translation.status === 'human_edited';
+    const alreadyProtected = isProtectedStatus(translation.status);
     let autoApprovedOptionKey: string | null = null;
     if (input.autoApprove === true && recommendedOption && (!alreadyProtected || input.forceApprove === true)) {
       await autoApproveWorkspaceOption(recommendedOption, input.evaluatedBy, autoApprovePolicy);

@@ -1,0 +1,38 @@
+{
+  "page": "prompts",
+  "polled": [],
+  "steps": [
+    {
+      "step": "open",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/dictionary/reference-reindex",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/ollama/models",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/prompts",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "switch-prompt-model",
+      "requests": []
+    },
+    {
+      "step": "reset-dialog-open",
+      "requests": []
+    },
+    {
+      "step": "reset-dialog-cancel",
+      "requests": []
+    }
+  ]
+}

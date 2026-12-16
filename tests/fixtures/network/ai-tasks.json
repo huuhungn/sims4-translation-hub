@@ -1,0 +1,24 @@
+{
+  "page": "ai-tasks",
+  "polled": [
+    "GET /api/ai/rag-health",
+    "GET /api/ops/jobs?limit=200",
+    "GET /api/workspace/full-translate"
+  ],
+  "steps": [
+    {
+      "step": "open-list",
+      "requests": []
+    },
+    {
+      "step": "open-run",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/ops/jobs/semantic-remove-<id>-<id>",
+          "body": null
+        }
+      ]
+    }
+  ]
+}

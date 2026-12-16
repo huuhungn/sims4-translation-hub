@@ -20,6 +20,7 @@
     "db:studio": "drizzle-kit studio",
     "test": "node scripts/run-tests.mjs",
     "test:db": "node scripts/run-tests.mjs --db",
+    "e2e:capture": "node tests/e2e/capture-network.mjs",
     "test:dictionary-import-hardening": "tsx scripts/test-dictionary-import-hardening.ts",
     "test:knowledge-sync-progress": "tsx scripts/test-knowledge-sync-progress.ts",
     "test:wiki-audit": "tsx scripts/test-wiki-audit.ts",
@@ -130,6 +131,7 @@
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright": "1.65.2",
     "tailwindcss": "^4",
     "typescript": "^5.9.3"
   }

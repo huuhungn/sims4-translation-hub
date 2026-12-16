@@ -3,8 +3,7 @@
   "noFlags": {
     "scripts/ops/ensure-workspace-performance.ts": "Runs main() at import and reads no process.argv: takes no flags, so there is nothing to parse.",
     "scripts/ops/full-game-readiness-report.ts": "Guards main() behind its process.argv[1] check and reads no other argv: takes no flags.",
-    "scripts/ops/redis-auth-probe.ts": "Runs main() at import and reads no process.argv: the probe takes no flags (W1-03).",
-    "scripts/ops/seed-scratch-project.ts": "Guards main() behind require.main and reads no process.argv: the SCRATCH seeder takes no flags."
+    "scripts/ops/redis-auth-probe.ts": "Runs main() at import and reads no process.argv: the probe takes no flags (W1-03)."
   },
   "notCharacterized": {
     "scripts/ops/approve-current-eligible-run.ts": "parseArgs is private and the module calls main() at top level, so importing it would run the approval run against the env DB and hub URL. Same readValue/readNumber parser as the characterized scripts (indexOf only, `--x=y` and unknown flags ignored, write unless --dry-run). Uncovered for W6-05a.",
@@ -14,7 +13,8 @@
     "scripts/ops/glossary-impact-audit.ts": "parseArgs reads process.argv itself and the module calls main() at top level (it also loads .env.local with override). indexOf-only parser: `--x=y` and unknown flags ignored. Uncovered for W6-05b.",
     "scripts/ops/glossary-term-suggestions.ts": "Parsing sits inside main(), which runs at import. Already strict: an unknown flag or a flag without a value throws, `--x=y` is rejected as unknown. Uncovered for W6-05b.",
     "scripts/ops/refresh-graphify-code.py": "Python graph refresh that agents run after code edits, not an app ops CLI: its only flag is --force (a sys.argv membership test), so W6-05's TypeScript cli.ts does not cover it.",
-    "scripts/ops/scratch-stack.ps1": "PowerShell script: param() binding with a ValidateSet command already rejects unknown parameters. Called only by people and executors (docs/ops/scratch-stack.md), never by a task."
+    "scripts/ops/scratch-stack.ps1": "PowerShell script: param() binding with a ValidateSet command already rejects unknown parameters. Called only by people and executors (docs/ops/scratch-stack.md), never by a task.",
+    "scripts/ops/seed-scratch-project.ts": "SCRATCH-only seeder: main() reads its one flag, --page-fixture (W3-09), with process.argv.includes and is guarded by require.main, so there is no parser to call; its _scratch database refusal is covered by tests/mcp-route-shapes.test.ts."
   },
   "outsideCallers": {
     "checked": "2026-12-16 by W3-06 on this PC: Get-ScheduledTask filtered on sims4|translation-hub|s4hub in the task name or action, every non-Microsoft task's action read by hand, and every script (.ps1 .psm1 .mjs .js .ts .cmd .bat .py .sh .vbs) under Documents\\ops outside backups, erp-dev, oneoff and node_modules searched for sims4-translation-hub, SIMS4_HUB_URL, sims4-hub, sims4_hub, s4hub, scripts/ops, npm run ops:, localhost:3000 and 127.0.0.1:3000.",

@@ -37,6 +37,25 @@ drops and recreates `sims4_hub_scratch`, restores with `cmd.exe` redirection (Wi
 binary streams), then runs `npm run db:migrate` against SCRATCH unless `-NoMigrate`. Baselines (`MCP-CHECK`,
 `NET-CHECK`) always pass the pinned `RefactorBase` dump with `-Dump`.
 
+## `NET-CHECK` page captures
+
+`tests/e2e/capture-network.mjs` (W3-09, also `npm run e2e:capture -- <args>`) drives the workspace, prompts and AI
+tasks pages in headless Chromium (Playwright, pinned in `devDependencies`) and compares every `/api/` request and an
+aria snapshot after each scripted step with `tests/fixtures/network/<page>.json` and `<page>.aria.json`. It refuses any
+base but `http://127.0.0.1:3100` before a browser starts (`--self-test`) and reads the admin password only from
+`.env.scratch`. On a fresh pinned restore (`restore -Dump <RefactorBase>`, `up`):
+
+```powershell
+$env:DATABASE_URL = (Select-String '^DATABASE_URL=(.+)$' .env.scratch).Matches[0].Groups[1].Value
+npx tsx scripts/ops/seed-scratch-project.ts --page-fixture
+foreach ($page in 'workspace', 'prompts', 'ai-tasks') { node tests/e2e/capture-network.mjs --page $page --base-url http://127.0.0.1:3100 --check }
+```
+
+Each page runs once, in that order: the workspace session writes and queues the jobs the AI tasks session opens, so a
+second run on the same restore differs, and `--page ai-tasks` alone on a fresh restore fails. `MCP-CHECK` also differs
+after the page sessions: run it on a fresh restore before them, or on its own restore. Ids, times, dates and durations are normalized; timer-driven requests are
+listed once per page under `polled`, the rest once per step, sorted. Without `--check` the fixtures are rewritten.
+
 ## Guard
 
 Every command except `init` and `selftest` first reads `docker compose config` of the scratch file and refuses when:

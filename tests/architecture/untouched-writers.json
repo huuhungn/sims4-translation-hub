@@ -24,7 +24,7 @@
   {
     "file": "scripts/ops/seed-scratch-project.ts",
     "symbol": "main",
-    "tables": ["translations"],
+    "tables": ["translationSuggestions", "translations"],
     "reason": "SCRATCH seeder (W0-13b, extended by W3-09): it refuses every database whose name does not end in _scratch, so it cannot write live rows. That refusal is the characterization.",
     "characterizedBy": "tests/mcp-route-shapes.test.ts"
   },

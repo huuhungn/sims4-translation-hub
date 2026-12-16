@@ -455,7 +455,8 @@ sha); the change commits follow and get the wave's other checks. Merges use `--m
 
 Both checks compare against baselines captured once, so both always run on the same data: SCRATCH restored with
 `scratch-stack.ps1 restore -Dump <RefactorBase dump from W0-06>` (default migrate to the calling worktree's head), then
-`seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). Never the default newest-dump restore: newer dumps
+`seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). `MCP-CHECK` runs on a fresh restore before any
+`NET-CHECK` page session, or on its own restore: the page sessions write. Never the default newest-dump restore: newer dumps
 carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
 without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
 with no code change, and states the cause; a wave PR never edits these fixtures.
@@ -477,9 +478,11 @@ touches a route or service reached by those calls (all W7, W1-07, W8-03a/b, W8-0
 
 On the pinned SCRATCH built from the branch with `seed-scratch-project.ts --page-fixture` (W3-09) applied:
 `node tests/e2e/capture-network.mjs --page <workspace|prompts|ai-tasks> --base-url http://127.0.0.1:3100 --check`
-(from a worktree); the
-normalized request list (URL, method, body) and the normalized Playwright aria snapshot taken at each scripted step
-both equal the committed baseline. Required for W9-01..W9-06 (all lettered sub-waves).
+(from a worktree), run for `--page workspace`, then `prompts`, then `ai-tasks`, once each, on one fresh pinned restore:
+the baselines were captured in that order, the workspace session writes, and the ai-tasks session opens a job it
+queued (alone on a fresh restore it fails with "jobs not settled"). A wave that changes one page still runs the three
+in order. The normalized request list (URL, method, body) and the normalized Playwright aria snapshot taken at each
+scripted step both equal the committed baseline. Required for W9-01..W9-06 (all lettered sub-waves).
 
 ### `FREEZE` (writer freeze around every live baseline and read-back)
 
@@ -1956,6 +1959,16 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Roadmap correction (orchestrator, 2026-12-16): the workspace session also switches the list to `sort=visibility`
   (added by PR #129) and loads the next page with its offset cursor, so the visibility request and its rendered order
   are in the baseline.
+- Roadmap correction (W3-09 executor, 2026-12-16, no scope or data-safety change): (1) the list pages with
+  `page`/`pageSize` query parameters, not a cursor, and 40 rows fit the default page of 50, so the session sets the
+  page size to 10 before it loads page 2. (2) A restore has an empty Redis, so there is no AI task to open: the
+  ai-tasks session opens a semantic-index job the workspace session queued, and `NET-CHECK` runs the three pages once
+  each, in the order workspace, prompts, ai-tasks, on one fresh restore (a second run on the same restore differs,
+  since the workspace session writes). (3) "Switch" on the prompts page switches the prompt model config and the reset
+  dialog is the dictionary vector reset, cancelled. (4) Requests the page sends on a timer (queue status, job list,
+  full-translate state, RAG health) are listed once per page as `polled`; every other request is listed once per step,
+  sorted, since concurrent fetches have no stable order. (5) The seeder's suggestions make `main` a
+  `translationSuggestions` writer, so its `tests/architecture/untouched-writers.json` entry lists that table.
 
 ### W3-10 Route-level writer and refusal characterization for W9-07
 - Type: refactor (tests only); Size: ~350 plus fixtures (split `W3-10a`/`b` by the size rule); Deps: D1 (W0-08a,
@@ -3009,14 +3022,14 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-04c, W9-06; OWNER-NOTIFY: no
 - Goal: plan 3; reset-dialog confirmation phrase logic verbatim.
 - Files: `app/prompts/page.tsx`, `app/prompts/_lib/*`, `components/prompts/*`.
-- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK --page prompts`.
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK` (the three pages in order; this wave changes prompts).
 - Rollback: `REVERT`.
 
 ### W9-06 AI tasks page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-05; OWNER-NOTIFY: no
 - Goal: plan 5; `payload-readers.ts` gets a unit test.
 - Files: `app/ai-tasks/page.tsx`, `app/ai-tasks/_lib/*`.
-- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK --page ai-tasks`.
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK` (the three pages in order; this wave changes ai-tasks).
 - Rollback: `REVERT`.
 
 ### W9-07a Thin API routes: `ai`, `workspace`

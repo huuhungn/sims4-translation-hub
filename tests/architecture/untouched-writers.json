@@ -3,15 +3,15 @@
     "file": "app/api/debug/seed/route.ts",
     "symbol": "seedWorkspace",
     "tables": ["translations"],
-    "reason": "Debug seed route: re-points translations to the seeded project and file. W8-07 deletes the route; deleting lines passes the check.",
-    "characterizedBy": null
+    "reason": "Debug seed route: re-points translations to the seeded project and file. Characterized by W3-10; W8-07 deletes the route.",
+    "characterizedBy": "tests/db/route-writers.db.test.ts"
   },
   {
     "file": "app/api/dictionary/strings/route.ts",
     "symbol": "DELETE",
     "tables": ["translations"],
-    "reason": "Detaches translations from deleted Lot 51 source strings (delete-all and scoped branches). W3-10 characterizes it and sets characterizedBy before W9-07b thins the route.",
-    "characterizedBy": null
+    "reason": "Detaches translations from deleted Lot 51 source strings (delete-all and scoped branches). Characterized by W3-10 before W9-07b thins the route.",
+    "characterizedBy": "tests/db/dictionary-strings-route.db.test.ts"
   },
   {
     "file": "scripts/ops/reevaluate-fallback-scores.ts",
@@ -67,7 +67,7 @@
     "symbol": "deleteProjectCascade",
     "tables": ["translations"],
     "reason": "Deletes every translation of a mod project (refuses non-mod projects) inside the project delete transaction. No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/project-delete.db.test.ts"
   },
   {
     "file": "services/semantic-memory.service.ts",

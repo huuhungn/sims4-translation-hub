@@ -52,7 +52,8 @@ foreach ($page in 'workspace', 'prompts', 'ai-tasks') { node tests/e2e/capture-n
 ```
 
 Each page runs once, in that order: the workspace session writes and queues the jobs the AI tasks session opens, so a
-second run on the same restore differs. Ids, times, dates and durations are normalized; timer-driven requests are
+second run on the same restore differs, and `--page ai-tasks` alone on a fresh restore fails. `MCP-CHECK` also differs
+after the page sessions: run it on a fresh restore before them, or on its own restore. Ids, times, dates and durations are normalized; timer-driven requests are
 listed once per page under `polled`, the rest once per step, sorted. Without `--check` the fixtures are rewritten.
 
 ## Guard

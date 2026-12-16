@@ -455,7 +455,8 @@ sha); the change commits follow and get the wave's other checks. Merges use `--m
 
 Both checks compare against baselines captured once, so both always run on the same data: SCRATCH restored with
 `scratch-stack.ps1 restore -Dump <RefactorBase dump from W0-06>` (default migrate to the calling worktree's head), then
-`seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). Never the default newest-dump restore: newer dumps
+`seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). `MCP-CHECK` runs on a fresh restore before any
+`NET-CHECK` page session, or on its own restore: the page sessions write. Never the default newest-dump restore: newer dumps
 carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
 without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
 with no code change, and states the cause; a wave PR never edits these fixtures.
@@ -477,9 +478,11 @@ touches a route or service reached by those calls (all W7, W1-07, W8-03a/b, W8-0
 
 On the pinned SCRATCH built from the branch with `seed-scratch-project.ts --page-fixture` (W3-09) applied:
 `node tests/e2e/capture-network.mjs --page <workspace|prompts|ai-tasks> --base-url http://127.0.0.1:3100 --check`
-(from a worktree); the
-normalized request list (URL, method, body) and the normalized Playwright aria snapshot taken at each scripted step
-both equal the committed baseline. Required for W9-01..W9-06 (all lettered sub-waves).
+(from a worktree), run for `--page workspace`, then `prompts`, then `ai-tasks`, once each, on one fresh pinned restore:
+the baselines were captured in that order, the workspace session writes, and the ai-tasks session opens a job it
+queued (alone on a fresh restore it fails with "jobs not settled"). A wave that changes one page still runs the three
+in order. The normalized request list (URL, method, body) and the normalized Playwright aria snapshot taken at each
+scripted step both equal the committed baseline. Required for W9-01..W9-06 (all lettered sub-waves).
 
 ### `FREEZE` (writer freeze around every live baseline and read-back)
 
@@ -2993,14 +2996,14 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-04c, W9-06; OWNER-NOTIFY: no
 - Goal: plan 3; reset-dialog confirmation phrase logic verbatim.
 - Files: `app/prompts/page.tsx`, `app/prompts/_lib/*`, `components/prompts/*`.
-- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK --page prompts`.
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK` (the three pages in order; this wave changes prompts).
 - Rollback: `REVERT`.
 
 ### W9-06 AI tasks page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-05; OWNER-NOTIFY: no
 - Goal: plan 5; `payload-readers.ts` gets a unit test.
 - Files: `app/ai-tasks/page.tsx`, `app/ai-tasks/_lib/*`.
-- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK --page ai-tasks`.
+- Verify: `STD`; `MOVE-CHECK`; `NET-CHECK` (the three pages in order; this wave changes ai-tasks).
 - Rollback: `REVERT`.
 
 ### W9-07a Thin API routes: `ai`, `workspace`

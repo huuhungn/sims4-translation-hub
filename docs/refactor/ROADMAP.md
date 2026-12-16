@@ -1823,6 +1823,14 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD`.
 - Acceptance: both pinned; outside-caller flag list committed; `git grep` shows no `spawn`/`exec` of `scripts/ops/`
   and no import of a top-level-`main()` module in `tests/ops-cli-flags.test.ts`.
+- Roadmap correction (W3-06 executor, 2026-12-16): the Files line did not name the files the Steps' parse-only seam
+  and the source scan need. What it says now, for W3-06 only: Files also covers the `export` keyword on the existing
+  `parseArgs` of `evaluation-quality-review.ts`, `full-game-automation-run.ts`, `quality-evaluation-run.ts`,
+  `quality-translate-evaluate-run.ts`, `stale-score-reevaluation-run.ts` and `translation-draft-model-ab.ts` (each already
+  guards `main()`), two `tests/_lib/module-source.ts` keys (`redis-auth-probe.ts`, `seed-scratch-project.ts`) and the
+  FREEZE task inventory note in `docs/refactor/audit/database.md`; the fixtures are `parse-cases.json` (recorded) and
+  `inventory.json` (flag-free, not-characterized and outside-caller lists). Evidence: those six parsers were private;
+  the source scan reads modules only through `readModuleSource` (W0-02a ratchet). No scope, data-safety or SPEC change.
 - Rollback: `REVERT`.
 
 ### W3-07 Slot-pool order characterization
@@ -1901,6 +1909,24 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Acceptance: every scoped route has refusal tests and, if it writes a protected table itself, a DB characterization;
   all green on main before W9-07a-c branch.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-10 executor, 2026-12-16): (1) Scope is 17 route files (`git grep` for `@/db` or
+  `drizzle-orm` imports under `app/api/**/route.ts`); the write handlers among them are `POST /api/debug/seed`,
+  `DELETE /api/dictionary/strings`, `POST /api/ingest/lookup`, `PATCH`/`DELETE /api/packs/[id]`,
+  `POST /api/packs/unmapped/[id]/map`, `DELETE /api/packs/unmapped/[id]`, `POST /api/prompts`,
+  `POST /api/workspace/migrate-imports` and `POST /api/workspace/queue-status`. (2) Step 2: the handlers that write a
+  protected table themselves are `DELETE /api/dictionary/strings` (`tests/db/dictionary-strings-route.db.test.ts`),
+  `POST /api/debug/seed` (re-points rows without a project or file, protected rows included; pinned in
+  `tests/db/route-writers.db.test.ts` although W8-07 deletes it) and `POST /api/workspace/migrate-imports` (already
+  pinned at route level by the W0-09b matrix, not repeated). (3) Step 3: the 404 answers come after a query, so they
+  are pinned in `tests/db/route-writers.db.test.ts`, not in the DB-free `tests/route-refusals.test.ts`. Not every
+  refusal is a 400 today: invalid JSON on `dictionary/strings`, `ingest/lookup`, `prompts` and the map route, and a
+  non-numeric id on both `packs/unmapped` routes, answer 500 `INTERNAL_ERROR`; the tests pin today's bytes. Error
+  bodies are recorded with `NODE_ENV=production` (the live mode; other modes add stack traces). `debug/seed`,
+  `migrate-imports` and `queue-status` have no refusal path. (4) Fixtures: `tests/fixtures/routes/refusals.expected.json`,
+  `route-writers.expected.json`, `dictionary-strings.expected.json`; `characterizedBy` set for the
+  `app/api/dictionary/strings/route.ts` and `app/api/debug/seed/route.ts` entries. (5) Split by the size rule (about
+  480 counted lines): W3-10a holds the DB-free `tests/route-refusals.test.ts`, its fixture and this correction; W3-10b
+  holds the two DB test files, their fixtures and the `characterizedBy` entries.
 
 ### W3-11 Approve-best DB characterization and delegating-writers scan
 - Type: refactor (tests only); Size: ~300 plus fixtures; Deps: D1; Parallel: yes with W3-01..W3-10, W3-12;

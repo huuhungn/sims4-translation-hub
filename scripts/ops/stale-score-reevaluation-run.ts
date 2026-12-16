@@ -128,7 +128,7 @@ function parseEvaluationMode(value: string | null): EvaluationMode {
   return 'quality';
 }
 
-function parseArgs(argv = process.argv.slice(2)): RunArgs {
+export function parseArgs(argv = process.argv.slice(2)): RunArgs {
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     runId: readValue(argv, '--run-id'),

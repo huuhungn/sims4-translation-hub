@@ -1,0 +1,963 @@
+{
+  "wave": "W3-11",
+  "cases": {
+    "suggestion per status": {
+      "request": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "returns": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "requestedCount": 6,
+            "approvedCount": 5,
+            "skippedCount": 1,
+            "approvedIds": [
+              1,
+              2,
+              3,
+              5,
+              6
+            ],
+            "updated": [
+              {
+                "id": 1,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 2,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 3,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 5,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 6,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              }
+            ]
+          }
+        }
+      },
+      "translations": {
+        "pending": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english pending>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Gợi ý pending"
+        },
+        "ai_translated": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english ai_translated>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Gợi ý ai_translated"
+        },
+        "human_edited": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english human_edited>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Gợi ý human_edited"
+        },
+        "approved": {},
+        "rejected": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english rejected>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Gợi ý rejected"
+        },
+        "needs_review": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english needs_review>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Gợi ý needs_review"
+        }
+      },
+      "translationVersions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "version": 2,
+          "vietnameseText": "Gợi ý pending",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "version": 2,
+          "vietnameseText": "Gợi ý ai_translated",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "version": 2,
+          "vietnameseText": "Gợi ý human_edited",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 5,
+          "version": 2,
+          "vietnameseText": "Gợi ý rejected",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 5,
+          "translationId": 6,
+          "version": 2,
+          "vietnameseText": "Gợi ý needs_review",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        }
+      ],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Gợi ý pending",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Gợi ý ai_translated",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Gợi ý human_edited",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Gợi ý approved",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 5,
+          "translationId": 5,
+          "suggestedText": "Gợi ý rejected",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 6,
+          "translationId": 6,
+          "suggestedText": "Gợi ý needs_review",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "source": "ai",
+            "version": 2,
+            "translationId": 1
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "source": "ai",
+            "version": 2,
+            "translationId": 2
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "source": "ai",
+            "version": 2,
+            "translationId": 3
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 5,
+          "details": {
+            "source": "ai",
+            "version": 2,
+            "translationId": 5
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 5,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 6,
+          "details": {
+            "source": "ai",
+            "version": 2,
+            "translationId": 6
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": [
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-1-*",
+          "data": {
+            "translationId": 1,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-2-*",
+          "data": {
+            "translationId": 2,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-3-*",
+          "data": {
+            "translationId": 3,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-5-*",
+          "data": {
+            "translationId": 5,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-6-*",
+          "data": {
+            "translationId": 6,
+            "action": "sync"
+          }
+        }
+      ]
+    },
+    "history per status": {
+      "request": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "returns": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "requestedCount": 6,
+            "approvedCount": 5,
+            "skippedCount": 1,
+            "approvedIds": [
+              1,
+              2,
+              3,
+              5,
+              6
+            ],
+            "updated": [
+              {
+                "id": 1,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 2,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 3,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 5,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              },
+              {
+                "id": 6,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              }
+            ]
+          }
+        }
+      },
+      "translations": {
+        "pending": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english pending>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Lịch sử pending"
+        },
+        "ai_translated": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english ai_translated>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Lịch sử ai_translated"
+        },
+        "human_edited": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english human_edited>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Lịch sử human_edited"
+        },
+        "approved": {},
+        "rejected": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english rejected>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Lịch sử rejected"
+        },
+        "needs_review": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english needs_review>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Lịch sử needs_review"
+        }
+      },
+      "translationVersions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "version": 1,
+          "vietnameseText": "Lịch sử pending",
+          "editedBy": "history-editor",
+          "editSource": "manual",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "version": 1,
+          "vietnameseText": "Lịch sử ai_translated",
+          "editedBy": "history-editor",
+          "editSource": "manual",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "version": 1,
+          "vietnameseText": "Lịch sử human_edited",
+          "editedBy": "history-editor",
+          "editSource": "manual",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "version": 1,
+          "vietnameseText": "Lịch sử approved",
+          "editedBy": "history-editor",
+          "editSource": "manual",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 5,
+          "translationId": 5,
+          "version": 1,
+          "vietnameseText": "Lịch sử rejected",
+          "editedBy": "history-editor",
+          "editSource": "manual",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 6,
+          "translationId": 6,
+          "version": 1,
+          "vietnameseText": "Lịch sử needs_review",
+          "editedBy": "history-editor",
+          "editSource": "manual",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 7,
+          "translationId": 1,
+          "version": 2,
+          "vietnameseText": "Lịch sử pending",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 8,
+          "translationId": 2,
+          "version": 2,
+          "vietnameseText": "Lịch sử ai_translated",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 9,
+          "translationId": 3,
+          "version": 2,
+          "vietnameseText": "Lịch sử human_edited",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 10,
+          "translationId": 5,
+          "version": 2,
+          "vietnameseText": "Lịch sử rejected",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 11,
+          "translationId": 6,
+          "version": 2,
+          "vietnameseText": "Lịch sử needs_review",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        }
+      ],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Lịch sử pending",
+          "source": "tm",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "approve-best@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Lịch sử ai_translated",
+          "source": "tm",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "approve-best@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Lịch sử human_edited",
+          "source": "tm",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "approve-best@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 5,
+          "suggestedText": "Lịch sử rejected",
+          "source": "tm",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "approve-best@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 5,
+          "translationId": 6,
+          "suggestedText": "Lịch sử needs_review",
+          "source": "tm",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "approve-best@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "draft": false,
+            "source": "tm",
+            "created": true,
+            "translationId": 1
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 1,
+          "details": {
+            "source": "tm",
+            "version": 2,
+            "translationId": 1
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "draft": false,
+            "source": "tm",
+            "created": true,
+            "translationId": 2
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 2,
+          "details": {
+            "source": "tm",
+            "version": 2,
+            "translationId": 2
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 5,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "draft": false,
+            "source": "tm",
+            "created": true,
+            "translationId": 3
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 6,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 3,
+          "details": {
+            "source": "tm",
+            "version": 2,
+            "translationId": 3
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 7,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "draft": false,
+            "source": "tm",
+            "created": true,
+            "translationId": 5
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 8,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "source": "tm",
+            "version": 2,
+            "translationId": 5
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 9,
+          "action": "translation.suggestion_created",
+          "entityType": "translation_suggestions",
+          "entityId": 5,
+          "details": {
+            "draft": false,
+            "source": "tm",
+            "created": true,
+            "translationId": 6
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 10,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 5,
+          "details": {
+            "source": "tm",
+            "version": 2,
+            "translationId": 6
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": [
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-1-*",
+          "data": {
+            "translationId": 1,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-2-*",
+          "data": {
+            "translationId": 2,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-3-*",
+          "data": {
+            "translationId": 3,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-5-*",
+          "data": {
+            "translationId": 5,
+            "action": "sync"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-6-*",
+          "data": {
+            "translationId": 6,
+            "action": "sync"
+          }
+        }
+      ]
+    },
+    "skip cases": {
+      "request": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        1,
+        999004
+      ],
+      "returns": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "requestedCount": 8,
+            "approvedCount": 1,
+            "skippedCount": 7,
+            "approvedIds": [
+              7
+            ],
+            "updated": [
+              {
+                "id": 8,
+                "status": "approved",
+                "version": 2,
+                "updatedAt": "<now>"
+              }
+            ]
+          }
+        }
+      },
+      "translations": {
+        "no scores": {},
+        "rank 1 not eligible": {},
+        "pet breed deferral": {},
+        "unparsable option id": {},
+        "history option not listed": {},
+        "suggestion missing": {},
+        "suggestion of another row": {},
+        "suggestion owner": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "approve-best@test",
+          "sourceTextAtLastReview": "<english suggestion owner>",
+          "status": "approved",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Gợi ý của dòng khác"
+        }
+      },
+      "translationVersions": [
+        {
+          "id": 1,
+          "translationId": 8,
+          "version": 2,
+          "vietnameseText": "Gợi ý của dòng khác",
+          "editedBy": "approve-best@test",
+          "editSource": "approve_suggestion",
+          "createdAt": "<now>"
+        }
+      ],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 2,
+          "suggestedText": "Gợi ý không đủ điều kiện",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Gợi ý hạng 2",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Golden Retriever",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 8,
+          "suggestedText": "Gợi ý của dòng khác",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_approved",
+          "entityType": "translation_suggestions",
+          "entityId": 4,
+          "details": {
+            "source": "ai",
+            "version": 2,
+            "translationId": 8
+          },
+          "performedBy": "approve-best@test",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": [
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-sync-8-*",
+          "data": {
+            "translationId": 8,
+            "action": "sync"
+          }
+        }
+      ]
+    },
+    "invalid id refused": {
+      "request": [
+        0
+      ],
+      "returns": {
+        "status": 400,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "Request validation failed."
+          }
+        }
+      },
+      "translations": {},
+      "translationVersions": [],
+      "translationSuggestions": [],
+      "auditLog": [],
+      "queuedJobs": []
+    }
+  }
+}

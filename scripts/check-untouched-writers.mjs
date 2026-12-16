@@ -11,6 +11,10 @@ import { pathToFileURL } from 'node:url';
 
 export const LIST_FILE = 'tests/architecture/untouched-writers.json';
 
+// The list file holds { writers, delegating } (W3-11); before W3-11 it was a bare array of writers, as an older merge
+// base still has it. Both kinds of entry block added lines the same way.
+export const listEntries = (json) => (Array.isArray(json) ? json : [...json.writers, ...json.delegating]);
+
 // `git diff --numstat --no-renames` lines -> { file: added lines }. Binary files ('-') count as 0.
 export function parseNumstat(text) {
   const added = {};
@@ -66,8 +70,8 @@ function main() {
     }
   };
   const baseList = readAtBase(LIST_FILE);
-  const headEntries = existsSync(LIST_FILE) ? JSON.parse(readFileSync(LIST_FILE, 'utf8')) : [];
-  const entries = effectiveEntries(baseList === null ? null : JSON.parse(baseList), headEntries);
+  const headEntries = existsSync(LIST_FILE) ? listEntries(JSON.parse(readFileSync(LIST_FILE, 'utf8'))) : [];
+  const entries = effectiveEntries(baseList === null ? null : listEntries(JSON.parse(baseList)), headEntries);
   const violations = findViolations(entries, added, readAtBase);
   if (violations.length > 0) {
     console.error(`check-untouched-writers: base ${base.slice(0, 12)}\n${violations.map((v) => `  ${v}`).join('\n')}`);

@@ -3,9 +3,10 @@
 // and so does a listed file that no longer has it (drop it from the list). Tests and fixtures are not scanned: they
 // seed approved rows on purpose.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { readSources } from '../_lib/module-source';
 
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -42,7 +43,7 @@ export function filesWithApprovedLiteral(): string[] {
   for (const name of readdirSync(ROOT)) {
     if (SOURCE_FILE.test(name) && statSync(path.join(ROOT, name)).isFile()) files.push(name);
   }
-  return files.filter((file) => APPROVED_LITERAL.test(readFileSync(path.join(ROOT, file), 'utf8'))).sort();
+  return files.filter((file) => APPROVED_LITERAL.test(readSources(file))).sort();
 }
 
 test("status: 'approved' appears only in the allowlisted files", () => {
@@ -51,9 +52,9 @@ test("status: 'approved' appears only in the allowlisted files", () => {
 
 test('the literal pattern matches the forms it guards and not other statuses', () => {
   for (const text of ["status: 'approved'", 'status:"approved"', "{ status : 'approved' }"]) {
-    assert.match(text, APPROVED_LITERAL, text);
+    assert.equal(APPROVED_LITERAL.test(text), true, text);
   }
   for (const text of ["status: 'approved_warning'", "status: 'human_edited'", "approvalStatus: 'pending'", "reviewStatus: 'approved'"]) {
-    assert.doesNotMatch(text, APPROVED_LITERAL, text);
+    assert.equal(APPROVED_LITERAL.test(text), false, text);
   }
 });

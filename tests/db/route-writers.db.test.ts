@@ -1,9 +1,11 @@
 // W3-10 route-level DB characterization (tests/fixtures/routes/route-writers.expected.json):
 // - the refusals that need a database: the 404 answers (and the registry refusal of the map route) of the scoped write
-//   handlers, which refuse only after a query; exact status, content type and body bytes. The DB-free answers are in
-//   tests/route-refusals.test.ts (W3-10a).
+//   handlers, which refuse only after a query; exact status, content type and body bytes, plus every sims_packs and
+//   sims_unmapped_dlcs row (an unrelated one of each is seeded first, so a stray update or delete shows). The DB-free
+//   answers are in tests/route-refusals.test.ts (W3-10a).
 // - `POST /api/debug/seed`, a scoped handler that writes `translations` itself: it re-points every row without a
-//   project or file to the oldest project's first file, protected rows included (W8-07 deletes the route).
+//   project or file (either one missing) to the oldest project's oldest file, protected rows included (W8-07 deletes
+//   the route).
 // The other scoped handlers that write the protected tables themselves: `DELETE /api/dictionary/strings`
 // (tests/db/dictionary-strings-route.db.test.ts) and `POST /api/workspace/migrate-imports` (W0-09b matrix,
 // tests/db/approved-protection-approval.db.test.ts).
@@ -12,7 +14,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { after, test } from 'node:test';
-import { asc, count } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { db } from '@/db';
 import { projectFiles, projects, simsPacks, simsUnmappedDlcs, translations } from '@/db/schema';
@@ -21,7 +23,7 @@ import { DELETE as deletePack, PATCH as patchPack } from '../../app/api/packs/[i
 import { POST as mapUnmappedDlc } from '../../app/api/packs/unmapped/[id]/map/route';
 import { DELETE as deleteUnmappedDlc } from '../../app/api/packs/unmapped/[id]/route';
 import { registerTestDatabaseHooks } from './harness';
-import { seedTranslations } from './seed';
+import { seedProject, seedProjectFile, seedTranslations } from './seed';
 import { PROTECTED_STATUSES, SEED_EDITED_AT, SEED_EDITED_BY, SEEDED_STATUSES, seedTranslationStatuses } from './seed-translation-statuses';
 
 registerTestDatabaseHooks();
@@ -43,10 +45,28 @@ function request(method: string, path: string, body?: unknown): NextRequest {
   });
 }
 
+const SEEDED_TIME = SEED_EDITED_AT.toISOString();
+
+/** One pack and one unmapped DLC that no refusal case names. */
+async function seedUnrelatedRows() {
+  await db.insert(simsPacks).values({
+    packCode: 'SP98',
+    packType: 'stuff_pack',
+    name: 'Unrelated test pack',
+    slug: 'unrelated-test-pack',
+    steamAppId: 9999002,
+    createdAt: SEED_EDITED_AT,
+    updatedAt: SEED_EDITED_AT,
+  });
+  await db
+    .insert(simsUnmappedDlcs)
+    .values({ steamAppId: 9999003, name: 'Unrelated unmapped DLC', lastSeenAt: SEED_EDITED_AT, createdAt: SEED_EDITED_AT, updatedAt: SEED_EDITED_AT });
+}
+
 async function seedUnmappedDlc() {
   const [row] = await db
     .insert(simsUnmappedDlcs)
-    .values({ steamAppId: 9999001, name: 'Unmapped test DLC' })
+    .values({ steamAppId: 9999001, name: 'Unmapped test DLC', lastSeenAt: SEED_EDITED_AT, createdAt: SEED_EDITED_AT, updatedAt: SEED_EDITED_AT })
     .returning();
   return row;
 }
@@ -70,15 +90,25 @@ const CASES: Record<string, () => Promise<Response | Record<string, unknown>>> =
   'POST /api/debug/seed with a project and rows without one': () => debugSeedOutcome(true),
 };
 
-/** Seeds (optionally) a project with one row per status plus one orphan row per status, then calls the seed route. */
+/**
+ * Seeds (optionally) an older project with one row per status and two files, a newer project with its own file, one
+ * orphan row per status and one row with a project but no file; then calls the seed route.
+ */
 async function debugSeedOutcome(withRows: boolean) {
   const names = new Map<string, string>();
   if (withRows) {
     const { project, file } = await seedTranslationStatuses();
+    // Explicit times: the route picks the oldest project and that project's oldest file.
+    await db.update(projects).set({ createdAt: new Date('2026-01-01T00:00:00.000Z') }).where(eq(projects.id, project.id));
+    await db.update(projectFiles).set({ createdAt: new Date('2026-01-01T00:00:00.000Z') }).where(eq(projectFiles.id, file.id));
+    const newerFile = await seedProjectFile(project.id, { createdAt: new Date('2026-01-02T00:00:00.000Z') });
+    const newerProject = await seedProject({ createdAt: new Date('2026-01-03T00:00:00.000Z') });
+    const newerProjectFile = await seedProjectFile(newerProject.id, { createdAt: new Date('2025-12-31T00:00:00.000Z') });
     names.set(project.id, '<project>').set(project.key, '<project-key>').set(project.name, '<project-name>');
     names.set(file.id, '<file>').set(file.slug, '<file-slug>').set(file.title, '<file-title>');
-    await seedTranslations(
-      SEEDED_STATUSES.map((status) => ({
+    names.set(newerFile.id, '<newer-file>').set(newerProject.id, '<newer-project>').set(newerProjectFile.id, '<newer-project-file>');
+    await seedTranslations([
+      ...SEEDED_STATUSES.map((status) => ({
         dlcTag: 'BASE_GAME',
         sourceScopeKind: 'pack' as const,
         status,
@@ -87,7 +117,17 @@ async function debugSeedOutcome(withRows: boolean) {
         lastEditedAt: SEED_EDITED_AT,
         updatedAt: SEED_EDITED_AT,
       })),
-    );
+      {
+        projectId: newerProject.id,
+        dlcTag: 'BASE_GAME',
+        sourceScopeKind: 'pack' as const,
+        status: 'approved' as const,
+        vietnameseText: 'No file approved',
+        lastEditedBy: SEED_EDITED_BY,
+        lastEditedAt: SEED_EDITED_AT,
+        updatedAt: SEED_EDITED_AT,
+      },
+    ]);
   }
   const before = await db.select().from(translations).orderBy(asc(translations.id));
   const response = await seedDebugWorkspace();
@@ -110,7 +150,8 @@ async function debugSeedOutcome(withRows: boolean) {
       const value = now[key as keyof typeof now];
       return [key, value instanceof Date ? '<now>' : names.get(String(value)) ?? value];
     }));
-    return { status: row.status, orphan: row.projectId === null, changed: values };
+    const orphan = row.fileId !== null ? false : row.projectId === null ? 'no project, no file' : 'no file';
+    return { status: row.status, orphan, changed: values };
   });
   const ids = /"id":"([0-9a-f-]{36})"/g;
   return {
@@ -122,12 +163,20 @@ async function debugSeedOutcome(withRows: boolean) {
   };
 }
 
-async function tableCounts() {
-  const [[packs], [unmapped]] = await Promise.all([
-    db.select({ total: count() }).from(simsPacks),
-    db.select({ total: count() }).from(simsUnmappedDlcs),
+/** Every sims_packs and sims_unmapped_dlcs row; a time is kept only when it is still the seeded one. */
+async function packTables() {
+  const keep = (row: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(row).map(([key, value]) => [
+        key,
+        value instanceof Date ? (value.toISOString() === SEEDED_TIME ? SEEDED_TIME : '<changed>') : value,
+      ]),
+    );
+  const [packs, unmapped] = await Promise.all([
+    db.select().from(simsPacks).orderBy(asc(simsPacks.id)),
+    db.select().from(simsUnmappedDlcs).orderBy(asc(simsUnmappedDlcs.id)),
   ]);
-  return { simsPacks: packs.total, simsUnmappedDlcs: unmapped.total };
+  return { simsPacks: packs.map(keep), simsUnmappedDlcs: unmapped.map(keep) };
 }
 
 assert.equal(FIXTURE, 'tests/fixtures/routes/route-writers.expected.json');
@@ -150,15 +199,16 @@ test('the DB refusal cases match the recorded fixture', { skip: UPDATE }, () => 
 
 for (const [name, run] of Object.entries(CASES)) {
   test(`${name}: status, bytes and row changes match the recorded fixture`, async () => {
+    await seedUnrelatedRows();
     const result = await run();
     let outcome: Record<string, unknown>;
     if (result instanceof Response) {
-      // A refusal: nothing written (the counts include rows the case seeded first).
+      // A refusal: nothing written (the tables hold the unrelated rows and any row the case seeded first).
       outcome = {
         status: result.status,
         contentType: result.headers.get('content-type'),
         body: await result.text(),
-        tableCounts: await tableCounts(),
+        packTables: await packTables(),
       };
       assert.ok(result.status >= 400, `${name} answered ${result.status}`);
     } else {

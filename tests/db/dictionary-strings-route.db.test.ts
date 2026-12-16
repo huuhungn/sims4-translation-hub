@@ -1,9 +1,10 @@
 // W3-10 route-level DB characterization of `DELETE /api/dictionary/strings`, the one scoped route handler that writes
 // `translations` itself (W9-07b thins it). Both branches are pinned on seeded rows of every status: delete-all detaches
 // every translation that has a `source_id` (approved and human_edited rows included) and deletes every Lot 51 source
-// row; the scoped branch does that only for the matched source rows. The response bytes and every changed translation
-// column are recorded in tests/fixtures/routes/dictionary-strings.expected.json. Regenerate (only from unchanged route
-// code) with:
+// row; the scoped branch does that only for the matched source rows (pack and, when given, locale; normalized spellings
+// accepted). Protected rows without a source must stay untouched by both branches. The response bytes and every changed
+// translation column are recorded in tests/fixtures/routes/dictionary-strings.expected.json. Regenerate (only from
+// unchanged route code) with:
 //   UPDATE_DICTIONARY_STRINGS_ROUTE_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,8 @@ import { db } from '@/db';
 import { lot51StringSources, translations } from '@/db/schema';
 import { DELETE } from '../../app/api/dictionary/strings/route';
 import { registerTestDatabaseHooks } from './harness';
-import { SEED_EDITED_AT, seedTranslationStatuses } from './seed-translation-statuses';
+import { seedTranslations } from './seed';
+import { SEED_EDITED_AT, SEED_EDITED_BY, seedTranslationStatuses } from './seed-translation-statuses';
 
 registerTestDatabaseHooks();
 
@@ -24,56 +26,84 @@ const PROTECTED = ['approved', 'human_edited'];
 
 type Seeded = Awaited<ReturnType<typeof seedRouteRows>>;
 
-/** One translation per status, each linked to its own English source row, plus one unlinked source in another pack. */
+/**
+ * One translation per status, each linked to its own English source row; a German source for the approved and pending
+ * instance ids, each linked to its own translation; one approved and one human_edited translation without a source;
+ * plus one unlinked source in another pack. Every translation is labelled for the fixture.
+ */
 async function seedRouteRows() {
-  const { rows } = await seedTranslationStatuses();
+  const { file, rows } = await seedTranslationStatuses();
+  const extra = await seedTranslations(
+    (['approved', 'pending', 'approved', 'human_edited'] as const).map((status) => ({
+      projectId: file.projectId,
+      fileId: file.id,
+      dlcTag: 'BASE_GAME',
+      sourceScopeKind: 'pack' as const,
+      status,
+      vietnameseText: `Bản dịch thêm ${status}`,
+      lastEditedBy: SEED_EDITED_BY,
+      lastEditedAt: SEED_EDITED_AT,
+      updatedAt: SEED_EDITED_AT,
+    })),
+  );
+  const byStatus = Object.fromEntries(rows.map((row) => [row.status, row]));
+  const german = [byStatus.approved, byStatus.pending];
+  const source = (instanceId: string, lang: string, pack: string, key: string) => ({
+    instanceId,
+    instanceIdShort: instanceId.slice(-8),
+    value: `Source text ${key}`,
+    pack,
+    lang,
+    contentHash: `content-hash-${key}`,
+    sourceHash: `source-hash-${key}`,
+  });
   const sources = await db
     .insert(lot51StringSources)
     .values([
-      ...rows.map((row, index) => ({
-        instanceId: row.instanceId,
-        instanceIdShort: row.instanceId.slice(-8),
-        value: `Source text ${index + 1}`,
-        pack: 'BASE_GAME',
-        lang: 'English',
-        contentHash: `content-hash-${index + 1}`,
-        sourceHash: `source-hash-${index + 1}`,
-      })),
-      {
-        instanceId: '0xffffffffffffffff',
-        instanceIdShort: 'ffffffff',
-        value: 'Unlinked source text',
-        pack: 'EP01',
-        lang: 'English',
-        contentHash: 'content-hash-unlinked',
-        sourceHash: 'source-hash-unlinked',
-      },
+      ...rows.map((row) => source(row.instanceId, 'English', 'BASE_GAME', row.status)),
+      ...german.map((row) => source(row.instanceId, 'German', 'BASE_GAME', `german-${row.status}`)),
+      source('0xffffffffffffffff', 'English', 'EP01', 'unlinked'),
     ])
     .returning();
-  for (const [index, row] of rows.entries()) {
+  const labels = new Map<number, string>(rows.map((row) => [row.id, row.status]));
+  const sourceNames = new Map<string, string>();
+  const links: Array<[number, string, string]> = [
+    ...rows.map((row): [number, string, string] => [row.id, row.status, row.status]),
+    [extra[0].id, 'german-approved', 'german-approved'],
+    [extra[1].id, 'german-pending', 'german-pending'],
+  ];
+  for (const [index, [translationId, label, key]] of links.entries()) {
+    labels.set(translationId, label);
+    sourceNames.set(sources[index].id, `<source-${label}>`);
     await db
       .update(translations)
-      .set({ sourceId: sources[index].id, sourceContentHashAtLastEdit: `content-hash-${index + 1}`, updatedAt: SEED_EDITED_AT })
-      .where(eq(translations.id, row.id));
+      .set({ sourceId: sources[index].id, sourceContentHashAtLastEdit: `content-hash-${key}`, updatedAt: SEED_EDITED_AT })
+      .where(eq(translations.id, translationId));
   }
-  const byStatus = Object.fromEntries(rows.map((row) => [row.status, row]));
-  return { rows, sources, byStatus };
+  sourceNames.set(sources[sources.length - 1].id, '<source-unlinked>');
+  labels.set(extra[2].id, 'no source, approved').set(extra[3].id, 'no source, human_edited');
+  return { rows, labels, sourceNames, byStatus };
 }
 
 const CASES: Record<string, (seeded: Seeded) => unknown> = {
   'delete-all': () => ({ deleteAll: true }),
-  // Matches the approved row's source (no locale: every language) and the pending row's source (locale given); the
-  // human_edited row's instance id is named with the wrong pack, so its source stays.
+  // Matches the approved row's sources (no locale: English and German) and the pending row's English source only (locale
+  // given, in non-canonical pack and locale spellings); the human_edited row's instance id is named with the wrong pack,
+  // so its source stays.
   scoped: (seeded) => ({
     rows: [
       { instanceId: seeded.byStatus.approved.instanceId, dlcTag: 'BASE_GAME' },
-      { instanceId: seeded.byStatus.pending.instanceId, dlcTag: 'BASE_GAME', locale: 'English' },
+      { instanceId: seeded.byStatus.pending.instanceId, dlcTag: 'base game', locale: 'en-US' },
       { instanceId: seeded.byStatus.human_edited.instanceId, dlcTag: 'EP01' },
     ],
   }),
+  // Wrong pack, then right instance and pack but a locale the instance has no source in.
   'scoped without a match': (seeded) => ({
     deleteAll: false,
-    rows: [{ instanceId: seeded.byStatus.ai_translated.instanceId, dlcTag: 'EP01', locale: 'English' }],
+    rows: [
+      { instanceId: seeded.byStatus.ai_translated.instanceId, dlcTag: 'EP01', locale: 'English' },
+      { instanceId: seeded.byStatus.ai_translated.instanceId, dlcTag: 'BASE_GAME', locale: 'German' },
+    ],
   }),
 };
 
@@ -110,11 +140,8 @@ test('the dictionary-strings cases match the recorded fixture', { skip: UPDATE }
 for (const [name, body] of Object.entries(CASES)) {
   test(`DELETE /api/dictionary/strings ${name}: response and row changes match the fixture`, async () => {
     const seeded = await seedRouteRows();
-    const names = new Map<string, string>();
+    const names = new Map<string, string>(seeded.sourceNames);
     for (const row of seeded.rows) names.set(row.instanceId, `<instance-${row.status}>`);
-    for (const [index, source] of seeded.sources.entries()) {
-      names.set(source.id, index < seeded.rows.length ? `<source-${seeded.rows[index].status}>` : '<source-unlinked>');
-    }
     const before = await db.select().from(translations).orderBy(asc(translations.id));
 
     const response = await DELETE(
@@ -132,7 +159,7 @@ for (const [name, body] of Object.entries(CASES)) {
       const columns = Object.keys(now).filter(
         (key) => JSON.stringify(row[key as keyof typeof row]) !== JSON.stringify(now[key as keyof typeof now]),
       );
-      changed[row.status] = Object.fromEntries(columns.sort().map((key) => [key, now[key as keyof typeof now]]));
+      changed[seeded.labels.get(row.id)!] = Object.fromEntries(columns.sort().map((key) => [key, now[key as keyof typeof now]]));
       if (PROTECTED.includes(row.status)) {
         assert.equal(now.status, row.status, `${row.status} row changed status`);
         assert.equal(now.vietnameseText, row.vietnameseText, `${row.status} row changed vietnamese_text`);

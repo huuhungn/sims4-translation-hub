@@ -1715,6 +1715,12 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
   fails against the old service; `untouched-writers` check passes (W2-05a merged).
 - Acceptance: no ingest path changes the text or status of an approved or human_edited row.
 - Rollback: `REVERT`.
+- Roadmap correction (W2-05b executor, 2026-12-16): Deps now W2-05a and W2-06. After W3-11 the four `delegating`
+  entries of `services/dictionary.service.ts` had `characterizedBy: null`, so the untouched-writers check (list read at
+  the merge base) failed any added line in the service; W2-06 (#159) characterized them first. The new assertion runs
+  on all six cases of the shared test (W2-05a's four plus W2-06's `combined` and `sourcesMissing`); in the expected JSON
+  only the `human_edited` rows of the five target-ingest cases change (`sourcesMissing` runs no target ingest). Scope,
+  data safety and SPEC are unchanged.
 
 ### W2-06 Dictionary ingest delegating entries characterization
 - Type: refactor (tests only); Size: ~50 plus fixture lines; Deps: W2-05a; Parallel: yes with Phase 3 and W2-04;

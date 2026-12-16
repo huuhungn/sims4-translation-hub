@@ -1,8 +1,8 @@
 // Dictionary ingest protection (W2-05a): both ingest paths of services/dictionary.service.ts run against one seeded
 // row per translation status, each with a differing Vietnamese text, once on an unchanged English source and once
 // after an English source change (which runs markTranslationsStaleForChangedSources). Today's outcome is recorded in
-// tests/fixtures/dictionary/ingest-protection.expected.json: an approved row keeps its text and gets a candidate, a
-// human_edited row is overwritten and set to needs_review (W2-05b changes that). W2-06 adds the generic
+// tests/fixtures/dictionary/ingest-protection.expected.json: an approved or (since W2-05b) human_edited row keeps its
+// text and status and gets a candidate; other statuses are overwritten and set to needs_review. W2-06 adds the generic
 // ingestDictionaryPayload entry and a merge_mark_missing source upload (markMissingDictionarySourcesForRun).
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_INGEST_FIXTURE=1 npm run test:db
@@ -199,7 +199,7 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       return Object.fromEntries(seeded.rows.map((row) => [row.status, changedColumns(row, byId.get(row.id))]));
     };
     const returns: Record<string, unknown> = {};
-    // The stale-mark write on its own: the ingest that follows overwrites it on every non-approved row.
+    // The stale-mark write on its own: the ingest that follows overwrites it on every row that is not approved or human_edited.
     const sourceStep: Record<string, unknown> = {};
     if (sourceChange) {
       returns.sourceChange = await changeEnglishSource(seeded.rows);
@@ -224,14 +224,16 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       ids,
     );
 
-    // Today's guard, on every path: an approved row keeps its text and status, and an imported text becomes a suggestion.
-    const approved = seeded.rows.find((row) => row.status === 'approved')!;
-    assert.equal(afterById.get(approved.id)?.vietnameseText, approved.vietnameseText);
-    assert.equal(afterById.get(approved.id)?.status, 'approved');
-    if (name !== 'sourcesMissing') {
-      assert.equal(afterById.get(approved.id)?.lastTargetImportState, 'candidate_added');
-      const suggestions = await db.select().from(translationSuggestions);
-      assert.ok(suggestions.some((s) => s.translationId === approved.id && s.suggestedText === importedText('approved')));
+    // On every path an approved or (since W2-05b) human_edited row keeps its text and status, and an imported text becomes a suggestion.
+    const suggestions = await db.select().from(translationSuggestions);
+    for (const status of ['approved', 'human_edited'] as const) {
+      const row = seeded.rows.find((seededRow) => seededRow.status === status)!;
+      assert.equal(afterById.get(row.id)?.vietnameseText, row.vietnameseText, status);
+      assert.equal(afterById.get(row.id)?.status, status);
+      if (name !== 'sourcesMissing') {
+        assert.equal(afterById.get(row.id)?.lastTargetImportState, 'candidate_added', status);
+        assert.ok(suggestions.some((s) => s.translationId === row.id && s.suggestedText === importedText(status)), status);
+      }
     }
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });

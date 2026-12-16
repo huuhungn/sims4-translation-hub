@@ -1682,6 +1682,18 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Verify: `STD` with `test:db`; expected JSON produced by unchanged code.
 - Acceptance: both paths pinned for every seeded status; the three entries carry `characterizedBy`.
 - Rollback: `REVERT`.
+- Roadmap correction (W2-05a executor, 2026-12-16): (1) step 2's "one more case per path changes the English source"
+  cannot run inside either path: `ingestTranslationDictionaryPayload` drops non-Vietnamese rows and
+  `ingestSimpleVietnameseTranslations` never calls `markTranslationsStaleForChangedSources`, which runs only from the
+  source branch of `upsertDictionaryRecords`. Each source-change case now calls `ingestSourceDictionaryPayload` with a
+  changed English text first, then the path's ingest. (2) Step 1's seeds come from the test itself, not from
+  `seedTranslationStatuses`: both paths match a row through an active English `lot51_string_sources` row and the
+  vanilla project's pack file, which that helper does not create. The test seeds one row for every status in
+  `TRANSLATION_STATUSES` (the helper's four plus `needs_review` and `rejected`) on `BASE_GAME`. (3) Recorded besides
+  step 3's columns: on a source change the approved row keeps text and status but gets a new `updated_at` and
+  `evaluation_reason`, and a `semantic-remove` job is queued for it. (4) The test sets the
+  `DICTIONARY_REFERENCE_VECTOR_LOCALES` and `DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD` schema defaults, since the runner
+  skips env validation and the source branch throws without the first. Scope, data safety and SPEC are unchanged.
 
 ### W2-05b Dictionary ingest keeps `human_edited` rows
 - Type: behavior-change; Size: ~60 plus fixture lines; Deps: W2-05a; Parallel: yes with Phase 3 and W2-04;

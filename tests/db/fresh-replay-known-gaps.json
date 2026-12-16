@@ -2,24 +2,6 @@
   "description": "Known differences between the fresh migration replay (empty DB) and the live catalog of W0-06 (tests/fixtures/db/live-schema-objects.json). tests/db/fresh-replay.db.test.ts ignores exactly these (object and kind; for differs also the live and fresh values) and fails on any other difference, and on an entry that no longer differs. kind: live-only = on live, not built by db/migrations; fresh-only = built by db/migrations, not on live; differs = on both with another definition. The wave in removedBy deletes its entries; W4-03 decides per entry which side moves and leaves the file with an empty gaps list.",
   "gaps": [
     {
-      "object": "index idx_translations_ai_suggestion_trgm",
-      "kind": "live-only",
-      "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",
-      "removedBy": "W4-02"
-    },
-    {
-      "object": "index idx_translations_english_text_trgm",
-      "kind": "live-only",
-      "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",
-      "removedBy": "W4-02"
-    },
-    {
-      "object": "index idx_translations_string_key_trgm",
-      "kind": "live-only",
-      "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",
-      "removedBy": "W4-02"
-    },
-    {
       "object": "index idx_glossary_english_term_trgm",
       "kind": "fresh-only",
       "reason": "Migration 0006 creates it; absent on live (audit/database.md, objects from applied migrations absent on live).",

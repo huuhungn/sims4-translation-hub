@@ -17,6 +17,8 @@ import { ensureDefaultWorkspaceAssignment } from './project.service';
 import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
 import type { SourceScopeKind } from '@/types';
 import { createTranslationSuggestion } from './translation-suggestions.service';
+import { protectedStatusSql, unprotectedStatusSql } from './translation-status-sql';
+import { isProtectedStatus } from '@/domain/translation-status';
 import type {
   IngestTranslationPayloadItem,
   CandidateScore,
@@ -600,7 +602,7 @@ export async function applyBatchGeneratedSuggestion(
         aiSuggestedAt: now,
         ...(nextCandidateScores ? { candidateScores: nextCandidateScores } : {}),
         status: sql`case
-          when ${translations.status} in ('approved', 'human_edited')
+          when ${protectedStatusSql(translations.status)}
             then ${translations.status}
           else 'ai_translated'
         end`,
@@ -656,7 +658,7 @@ export async function markBatchTranslationFailure(
       // The batch may include approved or human-edited rows; a failed AI run must not demote them.
       .where(and(
         eq(translations.id, translationId),
-        sql`${translations.status} not in ('approved', 'human_edited')`
+        unprotectedStatusSql(translations.status)
       ));
 
     // Still written for a skipped protected row: it records that the AI run failed, not a status change.
@@ -706,7 +708,7 @@ export async function applyGeneratedFallbackResult(
         throw new NotFoundError('Translation', translationId);
       }
 
-      const isProtected = existing.status === 'approved' || existing.status === 'human_edited';
+      const isProtected = isProtectedStatus(existing.status);
       const generatedReason = `Fallback generated after low-confidence evaluation. ${input.bestReasoning}`;
       const nextStatus: TranslationStatus = isProtected ? existing.status : 'ai_translated';
       const createdSuggestion = await createTranslationSuggestion({
@@ -798,7 +800,7 @@ export async function applyCandidateEvaluationResult(
         throw new NotFoundError('Translation', translationId);
       }
 
-      const isProtected = existing.status === 'approved' || existing.status === 'human_edited';
+      const isProtected = isProtectedStatus(existing.status);
       const nextStatus: TranslationStatus = isProtected
         ? existing.status
         : 'ai_translated';
@@ -880,7 +882,7 @@ export async function markCandidateEvaluationFailure(
         throw new NotFoundError('Translation', translationId);
       }
 
-      const isProtected = existing.status === 'approved' || existing.status === 'human_edited';
+      const isProtected = isProtectedStatus(existing.status);
 
       await tx
         .update(translations)

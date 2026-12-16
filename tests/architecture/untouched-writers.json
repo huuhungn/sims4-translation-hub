@@ -38,7 +38,7 @@
     "file": "services/dictionary.service.ts",
     "symbol": "markTranslationsStaleForChangedSources",
     "tables": ["translations"],
-    "reason": "Marks translations stale when a dictionary upload changes their English source; called by the ingest. W2-05a pins its outcome per translation status (the source-change cases).",
+    "reason": "Marks translations stale when a dictionary upload changes their English source; called by the ingest. W2-05a pins the changed-source caller (source branch of upsertDictionaryRecords) per translation status, with the stale-mark write recorded before the target ingest; the missing-source caller (merge_mark_missing) is left to W5-09.",
     "characterizedBy": "tests/db/dictionary-ingest-protection.db.test.ts"
   },
   {

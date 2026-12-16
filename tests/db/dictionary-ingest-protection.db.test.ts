@@ -150,7 +150,7 @@ function changedColumns(before: Record<string, unknown>, after: Record<string, u
   return Object.fromEntries(changed.map((key) => [key, after[key]]));
 }
 
-const fixture = UPDATE ? undefined : JSON.parse(readFileSync('tests/fixtures/dictionary/ingest-protection.expected.json', 'utf8'));
+const fixture = UPDATE ? undefined : JSON.parse(readFileSync(FIXTURE, 'utf8'));
 const expected: Record<string, unknown> = fixture?.cases ?? {};
 const recorded: Record<string, unknown> = {};
 
@@ -174,8 +174,17 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
     ]);
     seeded.sources.forEach((source, index) => ids.set(source.id, `<source-${TRANSLATION_STATUSES[index]}>`));
 
+    const changedPerStatus = (rows: Row[]) => {
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return Object.fromEntries(seeded.rows.map((row) => [row.status, changedColumns(row, byId.get(row.id))]));
+    };
     const returns: Record<string, unknown> = {};
-    if (sourceChange) returns.sourceChange = await changeEnglishSource(seeded.rows);
+    // The stale-mark write on its own: the ingest that follows overwrites it on every non-approved row.
+    const sourceStep: Record<string, unknown> = {};
+    if (sourceChange) {
+      returns.sourceChange = await changeEnglishSource(seeded.rows);
+      sourceStep.afterSourceChange = changedPerStatus(await db.select().from(translations).orderBy(asc(translations.id)));
+    }
     returns.ingest = await ingest(seeded.rows);
 
     const after = await db.select().from(translations).orderBy(asc(translations.id));
@@ -184,9 +193,8 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
     recorded[name] = normalize(
       {
         returns,
-        translations: Object.fromEntries(
-          seeded.rows.map((row) => [row.status, changedColumns(row, afterById.get(row.id))]),
-        ),
+        ...sourceStep,
+        translations: changedPerStatus(after),
         insertedTranslations: after.filter((row) => !seededIds.has(row.id)),
         translationVersions: await db.select().from(translationVersions).orderBy(asc(translationVersions.id)),
         translationSuggestions: await db.select().from(translationSuggestions).orderBy(asc(translationSuggestions.id)),
@@ -196,10 +204,13 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       ids,
     );
 
-    // Today's guard, on both paths: an approved row keeps its text and status.
+    // Today's guard, on both paths: an approved row keeps its text and status, and the imported text becomes a suggestion.
     const approved = seeded.rows.find((row) => row.status === 'approved')!;
     assert.equal(afterById.get(approved.id)?.vietnameseText, approved.vietnameseText);
     assert.equal(afterById.get(approved.id)?.status, 'approved');
+    assert.equal(afterById.get(approved.id)?.lastTargetImportState, 'candidate_added');
+    const suggestions = await db.select().from(translationSuggestions);
+    assert.ok(suggestions.some((s) => s.translationId === approved.id && s.suggestedText === importedText('approved')));
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });
 }

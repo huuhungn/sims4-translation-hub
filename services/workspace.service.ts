@@ -40,7 +40,8 @@ import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
-import { isProtectedStatus } from '@/domain/translation-status';
+import { isProtectedStatus, PROTECTED_STATUS_SQL_LIST } from '@/domain/translation-status';
+import { unprotectedStatusSql } from '@/services/translation-status-sql';
 import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } from '@/services/workspace-visibility';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
@@ -3185,13 +3186,14 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
     const includeApproved = input.includeApproved === true;
     const deleteWhere = includeApproved
       ? whereExpr
-      : and(whereExpr, sql`${translations.status} not in ('approved', 'human_edited')`);
+      : and(whereExpr, unprotectedStatusSql(translations.status));
 
     const result = await db.transaction(async (tx) => {
       const [matched] = await tx
         .select({
           total: count(),
-          protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ('approved', 'human_edited'))`,
+          // The column stays at top level: nested in a helper, drizzle would write it table-qualified in this select.
+          protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ${sql.raw(PROTECTED_STATUS_SQL_LIST)})`,
         })
         .from(translations)
         .where(whereExpr);

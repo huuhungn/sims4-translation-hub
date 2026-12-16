@@ -1611,7 +1611,9 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
   assertion to `invokeOllamaChatText`" needs no new line: `scripts/test-ollama-think-default.ts` already asserts
   `think: false` by default and `think: true` on opt-in against the stubbed `/api/chat` fetch bodies, so the PR only
   drops the two `getChatModel` asserts. The think-default rationale comment moves from `getChatModel` to the `think`
-  line of `invokeOllamaChatText`, which pointed at it.
+  line of `invokeOllamaChatText`, which pointed at it. The four removed asserts (two `getChatModel` think-default
+  checks, two not-configured rejects) are behavioural checks whose only target is the deleted helpers, so W2-02 falls
+  under the dead-code exception of "Tests are never weakened" in Shared rules, like the waves listed there.
 
 ### W2-03 Drop `legacy-peer-deps` or register each conflict
 - Type: ops; Size: ~30; Deps: W2-02; Parallel: yes; OWNER-NOTIFY: no

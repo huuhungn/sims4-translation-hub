@@ -9,6 +9,13 @@ import {
 import { getActivePrompts } from './prompt.service';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
+import {
+  CANDIDATE_EVALUATION_PROMPT_TEMPLATE,
+  SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE,
+  TIE_BREAK_PROMPT_TEMPLATE,
+  WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE,
+  WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE,
+} from '@/domain/prompts/templates';
 import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
 import {
   hasStrongApprovedEvidence,
@@ -2456,71 +2463,7 @@ export async function evaluateTranslationCandidates(
     .map((candidate, index) => `[${index}] ${candidate}`)
     .join('\n');
 
-  const evalPrompt = PromptTemplate.fromTemplate(`
-You are evaluating Vietnamese translation candidates for a single Sims 4 source string.
-
-Custom evaluation guidance:
-{customGuidance}
-
-English Source:
-{englishText}
-
-Source Metadata:
-{sourceMeta}
-
-Format Rules:
-{formatRules}
-
-Approved Translation Memory:
-{approvedMemory}
-
-Same-Instance Cross-Locale References:
-{crossLocaleExactReferences}
-
-Dictionary / Reference Context:
-{dictionaryContext}
-
-Quality Hints:
-{qualityHintsText}
-
-Candidate / Upload Memory:
-{candidateMemory}
-
-Relevant Glossary:
-{glossaryText}
-
-Pronoun Guidance:
-{pronounContext}
-
-Candidates:
-{candidatesText}
-
-Rules:
-- Evaluate EVERY candidate.
-- MENTAL RENDER TEST: For each candidate, mentally strip all HTML/XML tags and read the resulting plain text aloud as one sentence. If a word or phrase is repeated (stuttering), or the sentence does not flow naturally, the candidate has a critical fluency defect — score vietnameseNaturalness at 20 or lower.
-- TAG-ADJACENT REDUNDANCY: If Vietnamese text immediately before or after an HTML tag semantically duplicates the content inside that tag, this is a severe stutter. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons". Penalize heavily.
-- REASONING GROUNDING: Your reasoning for each candidate MUST quote ONLY text that literally appears in that candidate string. Never fabricate or substitute translations that are not present. If the candidate says "Bài Học", write "Bài Học" in your reasoning — not "Hướng Dẫn" or any other text.
-- GAME UI TITLE CASE: Vietnamese text inside UI highlight tags (<b>, <i>) representing a button label, menu item, or named feature SHOULD use Title Case (e.g. "Trung Tâm Trợ Giúp"). If the English source itself is Title Case, prefer Vietnamese Title Case too. Reward this; do not penalize it as stiff or overly formal.
-- Preserve source structural separators. If the source uses " - " between label parts, the Vietnamese candidate should keep " - " in the same position.
-- Do not penalize a candidate solely for possible UI width, wrapping, or overflow. Score translation quality, meaning, source-style alignment, and Vietnamese suitability.
-- candidateScores must be returned in the SAME ORDER as the input candidates.
-- winningCandidateIndex must be a zero-based index into the input candidates list.
-- bestScore must exactly match the selected winning candidate score.
-- Do not invent extra candidates or skip any candidate.
-- Only use context or memory if highly relevant. If they appear unrelated, ignore them.
-- Dictionary references are not approved memory and cannot by themselves justify auto-approval.
-- Cross-locale references are reference-only tone/meaning clues and must not justify auto-approval by themselves.
-- Locked glossary terms are authoritative. If a locked glossary term maps to itself, preserving that exact term is correct and must not be penalized as source copy.
-- If a candidate changes, singularizes, or pluralizes a locked glossary term (for example "Sims" to "Sim"), reduce terminologyConsistency and meaningAccuracy.
-- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
-- Prefer candidates that preserve Sims 4 variable and pronoun token structure exactly.
-- If the source contains gender-branch pronoun logic, prefer candidates that keep the branch semantically intact and culturally natural in Vietnamese.
-- A candidate that is identical or nearly identical to the English source is not a Vietnamese translation and must score very low.
-- Score with this rubric from 0 to 100: meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, contextFit.
-- vietnameseNaturalness is the HIGHEST-PRIORITY dimension: a translation that is semantically correct but reads unnaturally to a Vietnamese player is worse than one that is slightly less literal but reads smoothly.
-
-{format_instructions}
-`);
+  const evalPrompt = PromptTemplate.fromTemplate(CANDIDATE_EVALUATION_PROMPT_TEMPLATE);
 
   const parsed = await runEvaluationLlmTaskWithSlot(
     async (signal) => {
@@ -2744,89 +2687,9 @@ export async function evaluateWorkspaceOptionsBatch(
     const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
     const parser = StructuredOutputParser.fromZodSchema(workspaceOptionBatchEvaluationSchema);
 
-    const evalPrompt = PromptTemplate.fromTemplate(`
-Score Vietnamese translation options for one Sims 4 source string. Return raw JSON only.
+    const evalPrompt = PromptTemplate.fromTemplate(WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE);
 
-Custom guidance:
-{customGuidance}
-
-English Source:
-{englishText}
-
-Mode: {promptMode}
-
-Source Metadata:
-{sourceMeta}
-
-Format Rules:
-{formatRules}
-
-Approved Memory:
-{approvedMemory}
-
-Exact/Cross-locale References:
-{crossLocaleExactReferences}
-
-Dictionary References:
-{dictionaryContext}
-
-Locked Glossary:
-{glossaryText}
-
-Quality/Pronoun Hints:
-{qualityHintsText}
-{pronounContext}
-
-Candidate/Upload Memory:
-{candidateMemory}
-
-Options:
-{optionsText}
-
-Hard rules:
-- Evaluate every optionKey exactly once: {validOptionKeys}.
-- Preserve optionKey values exactly. Do not invent, skip, rename, or duplicate keys.
-- Score absolute production quality from 1 to 100 using meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, and contextFit.
-- Return qualityVerdict: excellent (90-100), usable (75-89), weak (50-74), or bad (<50).
-- vietnameseNaturalness is highest priority.
-- HTML tags, Sims placeholders, Â§ literals, and line breaks must be preserved exactly. Gender branches such as {{M0.he}}{{F0.she}} must keep their braces, letter and slot; Vietnamese words inside them are correct, not a format error.
-- Render mentally after stripping tags; repeated words, tag-adjacent duplicated meaning, or awkward flow must score lower.
-- Reasoning must quote only text that literally appears in that option. Do not cite invented Vietnamese text.
-- Preserve source structural separators, especially " - ".
-- Use context, glossary, and pronoun guidance only when relevant.
-- Locked glossary terms are authoritative. Same-as-source locked terms are allowed; changed or pluralized locked terms reduce score.
-- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
-- Dictionary and cross-locale references are reference-only; they cannot by themselves justify auto-approval.
-- In compact modes, prefer direct source meaning, exact dictionary/cross-locale clues, and the option text itself.
-- Source-copy or English-dominant options must score very low.
-- Return raw JSON only. No Markdown fences or backticks.
-
-{format_instructions}
-`);
-
-    const retryEvalPrompt = PromptTemplate.fromTemplate(`
-Return raw JSON scores for the missing optionKey values only: {validOptionKeys}.
-
-English Source:
-{englishText}
-
-Format Rules:
-{formatRules}
-
-Locked Glossary:
-{glossaryText}
-
-Options:
-{optionsText}
-
-Rules:
-- Score 1 to 100 for Vietnamese quality and source meaning.
-- Preserve tags, placeholders, line breaks, and separators. Keep gender branch structure ({{M0.…}}{{F0.…}}) and translate the words inside into Vietnamese.
-- Reasoning must quote only text present in the option.
-- Return every listed optionKey exactly once as optionScores.
-
-{format_instructions}
-`);
+    const retryEvalPrompt = PromptTemplate.fromTemplate(WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE);
 
     const invokeWorkspaceOptionScores = async (
       optionsToScore: typeof llmOptions,
@@ -3264,72 +3127,7 @@ export async function evaluateSingleTranslationText(
   const prompts = await getActivePrompts();
   const parser = StructuredOutputParser.fromZodSchema(singleCandidateEvaluationSchema);
 
-  const evalPrompt = PromptTemplate.fromTemplate(`
-You are evaluating a Vietnamese translation for a single Sims 4 source string.
-
----
-Sims 4 Persona/Style Guide:
-{systemPrompt}
----
-English Source:
-{englishText}
----
-Source Metadata:
-{sourceMeta}
----
-Approved Translation Memory:
-{approvedMemory}
----
-Same-Instance Cross-Locale References:
-{crossLocaleExactReferences}
----
-Dictionary / Reference Context:
-{dictionaryContext}
----
-Quality Hints:
-{qualityHintsText}
----
-Candidate / Upload Memory:
-{candidateMemory}
----
-Relevant Glossary Terms:
-{glossaryText}
----
-Pronoun Advisory:
-{pronounContext}
----
-Translation to Evaluate:
-{vietnameseText}
----
-
-Provide:
-- score as absolute production quality from 1 to 100, not relative to available alternatives.
-- qualityVerdict: excellent (90-100), usable (75-89), weak (50-74), or bad (<50).
-- rubric from 0 to 100 for meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, contextFit.
-- concise reasoning.
-
-Hard rules:
-- If the candidate is identical or nearly identical to the English source, verify if it is a proper noun, brand name, or technical term that SHOULD remain in English (e.g. "Bull Terrier", "The Sims 4").
-  - If it is a generic word or sentence that failed to translate (e.g. "Eat", "This is a book"), it is not Vietnamese and must score very low.
-  - If it is a valid identity translation, evaluate its accuracy and naturalness normally.
-- Vietnamese naturalness matters: a fluent Vietnamese UI string should beat a literal or mixed-English string. vietnameseNaturalness is the HIGHEST-PRIORITY rubric dimension.
-- Do not be lenient because this is the only available Vietnamese option. A weak single option must still get a weak/bad absolute score so it can be found by Low Confidence.
-- If score is 85 or higher, reasoning must cite concrete evidence that the translation is genuinely strong.
-- HTML tags, Sims placeholders, § literals, and line breaks must be preserved exactly. Gender branches such as {{M0.he}}{{F0.she}} must keep their braces, letter and slot; Vietnamese words inside them are correct, not a format error.
-- MENTAL RENDER TEST: Mentally strip all HTML/XML tags and read the plain text aloud as one sentence. If a word or phrase is repeated (stuttering), or the sentence does not flow naturally, score vietnameseNaturalness at 20 or lower.
-- TAG-ADJACENT REDUNDANCY: If Vietnamese text immediately before or after an HTML tag semantically duplicates the content inside that tag, this is a severe fluency defect. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons". Penalize heavily.
-- REASONING GROUNDING: Your reasoning MUST reference ONLY text that actually appears in the candidate string. Never fabricate or substitute translations not present. If the candidate says "Bài Học", write "Bài Học" — not "Hướng Dẫn" or any other text.
-- GAME UI TITLE CASE: Vietnamese text inside <b>/<i> tags representing a button, menu label, or named feature SHOULD use Title Case. If the English source itself is Title Case, prefer Vietnamese Title Case too. Reward this; do not penalize it as stiff or overly formal.
-- Preserve source structural separators. If the source uses " - " between label parts, the Vietnamese candidate should keep " - " in the same position.
-- Do not penalize the candidate solely for possible UI width, wrapping, or overflow. Score translation quality, meaning, source-style alignment, and Vietnamese suitability.
-- Use context, glossary, and pronoun guidance only when relevant.
-- Locked glossary terms are authoritative. If a locked glossary term maps to itself, preserving that exact term is correct and must not be penalized as source copy.
-- If the candidate changes, singularizes, or pluralizes a locked glossary term (for example "Sims" to "Sim"), reduce terminologyConsistency and meaningAccuracy.
-- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
-- Cross-locale references are reference-only tone/meaning clues and must not justify auto-approval by themselves.
-DO NOT provide any other text.
-{format_instructions}
-`);
+  const evalPrompt = PromptTemplate.fromTemplate(SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE);
 
   const parsed = await runEvaluationLlmTaskWithSlot(
     async (signal) => {
@@ -3438,31 +3236,7 @@ async function invokeTieBreakJudge(input: {
 
     const validIds = input.candidates.map((c) => c.id);
 
-    const prompt = PromptTemplate.fromTemplate(`
-You are a native Vietnamese Sims 4 player acting as a tie-breaker judge.
-
-Two or more Vietnamese translations scored almost identically for the same English source string.
-Your job is to pick the single best translation.
-
-English Source:
-{englishText}
-
-Candidates (all scored within a few points of each other):
-{candidatesList}
-
-Decision criteria (in priority order):
-1. Vietnamese naturalness — which sounds most natural to a native speaker?
-2. Sims 4 tone — which best captures the playful, quirky Sims personality?
-3. Meaning accuracy — which most faithfully conveys the English meaning?
-4. Format integrity — which preserves all tags, placeholders, and special characters?
-
-Rules:
-- You MUST pick exactly one winner. No ties allowed.
-- winnerId must be one of: {validIds}
-- Keep reasoning to 1-2 sentences.
-
-{format_instructions}
-`);
+    const prompt = PromptTemplate.fromTemplate(TIE_BREAK_PROMPT_TEMPLATE);
 
     const result = await runEvaluationLlmTaskWithSlot(
       async (signal) => {

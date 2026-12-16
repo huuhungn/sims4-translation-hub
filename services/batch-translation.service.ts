@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { env } from '@/lib/env';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
+import { BATCH_TRANSLATION_PROMPT_TEMPLATE } from '@/domain/prompts/templates';
 import {
   getAiJobLlmTimeoutMs,
   getAiJobOllamaChatQueueTimeoutMs,
@@ -336,30 +337,7 @@ export async function generateBatchTranslations(
     }
   );
 
-  const prompt = PromptTemplate.fromTemplate(`
-You are batch-translating English strings for The Sims 4 into Vietnamese.
-
-Generation guidance:
-{customGuidance}
-
-Rules:
-- Translate every item.
-- Preserve all game tags exactly, including placeholders like {{0.SimName}}, XML tags, and formatting tokens.
-- Gender branches such as {{M0.he}}{{F0.she}} keep their braces, letter and slot, but translate the words inside into Vietnamese.
-- Preserve HTML attributes, URLs, CSS classes, Sims literals, line breaks, trademarks, pack/product names, and official-looking feature titles unless glossary context says otherwise.
-- Keep tone consistent across the whole batch.
-- Use approved memory and glossary entries only when they are clearly relevant and improve consistency.
-- Treat same-instance cross-locale references and dictionary references as context clues only; they are not approved Vietnamese memory.
-- Cross-locale references can help tone, Simlish, and meaning, but they must not be copied or used as approval evidence by themselves.
-- Game knowledge (wiki/tuning) only explains what a term means in the game; never copy its English wording.
-- If Context Matches look unrelated, weak, or noisy, ignore them and translate naturally.
-- Return one result per input item and preserve the same order.
-
-Items:
-{itemsText}
-
-{format_instructions}
-`);
+  const prompt = PromptTemplate.fromTemplate(BATCH_TRANSLATION_PROMPT_TEMPLATE);
 
   const itemsText = items
     .map(

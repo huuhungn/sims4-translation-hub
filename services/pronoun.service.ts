@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
+import { PRONOUN_PREDICTION_PROMPT_TEMPLATE } from '@/domain/prompts/templates';
 import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import pronounReplacements from '@/data/pronoun-replacements.json';
@@ -29,24 +30,7 @@ export async function predictVietnamesePronoun(
 ): Promise<VietnamesePronounPrediction> {
   const parser = StructuredOutputParser.fromZodSchema(pronounPredictionSchema);
 
-  const prompt = PromptTemplate.fromTemplate(`
-You are a Vietnamese localization specialist for The Sims 4.
-
-Task:
-- Read the English context.
-- Use the candidate English pronoun forms below as the semantic signal.
-- Return the most culturally appropriate Vietnamese pronoun set for the sentence context.
-- Prefer natural Vietnamese that fits social relationship, tone, and speaker intent.
-- Do not output raw Sims 4 token syntax here. This is semantic guidance only.
-
-English context:
-{englishContext}
-
-Pronoun forms:
-{pronouns}
-
-{format_instructions}
-`);
+  const prompt = PromptTemplate.fromTemplate(PRONOUN_PREDICTION_PROMPT_TEMPLATE);
 
   const formattedPrompt = await prompt.format({
     englishContext,

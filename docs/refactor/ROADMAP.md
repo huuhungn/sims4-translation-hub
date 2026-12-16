@@ -558,7 +558,10 @@ message, and do not delete other dumps or databases to make room.
    C:/Users/User/dev/lab/sims4-translation-hub/.env`. Before this step, any key the new compose requires with
    `${VAR:?}` and the gate row lists (D1: `REDIS_PASSWORD`) is already in `.env` (gate-specific step, written during
    the freeze, never printed); otherwise `config` aborts. Run `LIVE-COMPOSE config` before and after the checkout
-   change and diff: only keys changed by merged waves may differ.
+   change and diff: only keys changed by merged waves may differ. The resolved config holds secrets (`ADMIN_PASSWORD`,
+   URL credentials, and from D1 `REDIS_PASSWORD` in the redis command, the redis env and every `REDIS_URL`): redact
+   both outputs before printing, diffing on screen or pasting into a PR or issue, with
+   `sed -E '/--requirepass/{n;s/- .*/- <redacted>/};s/((PASSWORD|SECRET|TOKEN|KEY)[A-Z_]*: ).+/\1<redacted>/;s#(://[^:/@]*:)[^@]+@#\1<redacted>@#'`.
 5. Apply gate-specific steps (secrets in `.env`; a Redis restart is `LIVE-COMPOSE up -d --no-deps --no-build
    --force-recreate redis`) listed on the gate row, then `LIVE-COMPOSE up -d --no-deps --no-build web worker`.
    `--no-deps` is mandatory on every live `up`/`start`/`restart`: until W1-02 ships, tracked `web` and `worker` list
@@ -1286,6 +1289,13 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
   the redis healthcheck reports `healthy` in all three compose files.
 - Rollback: `REVERT`, remove `REDIS_PASSWORD` from `.env` and restore its previous `REDIS_URL` value (saved, unprinted,
   before step 3c), recreate redis, web, worker with the same `--no-deps` commands.
+- Roadmap correction (executor, 2026-12-14): every Redis consumer goes through `getRedisConnection` (ioredis reads the
+  password from the URL), so no consumer code, `lib/env.ts` default or MCP file changes; the password-less defaults now
+  fail with `NOAUTH`. SCRATCH reads its own `SCRATCH_REDIS_PASSWORD` (written by `scratch-stack.ps1 init`; an older
+  `.env.scratch` needs `down`, which skips the guard for such a file, then `init -Force`). The step-2 and step-3d probes are one committed script,
+  `scripts/ops/redis-auth-probe.ts` (run with `docker exec <container> npx tsx scripts/ops/redis-auth-probe.ts`, or on
+  the host): PING, `getJobCounts()` of the 7 real queues, one no-op job on `s4hub-probe` then `obliterate`, and
+  `NOAUTH` for the same URL without the password. CI also checks `NOAUTH` on its TEST Redis.
 
 ### W1-04 Remove `baseUrl` from `workspace-bulk-ai` job data
 - Type: security-fix; Size: ~60; Deps: W0-01; Parallel: yes with W1-01, W1-02, W1-05 (not W1-03: `lib/queue.ts`);

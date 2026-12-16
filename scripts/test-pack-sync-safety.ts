@@ -110,13 +110,15 @@ const protectionCases: Array<{ label: string; existing: SimsPack; next: NewSimsP
   {
     label: 'missing incoming fields keep the existing value; Steam metadata kept when the incoming row has none',
     existing: existingPack,
-    next: incomingPack,
+    next: { ...incomingPack, headerImage: null, description: undefined },
     expected: {
       ...incomingPack,
       steamAppId: 1222670,
       releaseDate: '2015-03-31',
+      headerImage: 'https://img/old-header.jpg',
       customStoreUrl: 'https://store/old',
       capsuleImage: 'https://img/old-capsule.jpg',
+      description: 'Old description',
       priceFinal: 3999,
       priceCurrency: 'USD',
       syncSource: 'steam',
@@ -158,7 +160,7 @@ const protectionCases: Array<{ label: string; existing: SimsPack; next: NewSimsP
   {
     label: 'manual rows keep name, slug, Steam id, header image, store URL and source',
     existing: { ...existingPack, syncSource: 'manual', rawMetadata: null } as SimsPack,
-    next: { ...incomingPack, steamAppId: 555 },
+    next: { ...incomingPack, steamAppId: 555, customStoreUrl: 'https://store/new' },
     expected: {
       ...incomingPack,
       name: 'Get to Work (edited)',

@@ -10,7 +10,7 @@ RUN apk add --no-cache libc6-compat
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci --legacy-peer-deps
+RUN npm ci
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
@@ -27,12 +27,14 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+RUN addgroup -S nodejs && adduser -S nextjs -G nodejs && chown nextjs:nodejs /app
 
 # Install production dependencies for worker execution. `tsx` is a production
-# dependency because the worker entrypoint is TypeScript.
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force
+# dependency because the worker entrypoint is TypeScript. Installing as nextjs
+# gives node_modules the runtime owner without a `chown -R` layer that copies it.
+COPY --chown=nextjs:nodejs package.json package-lock.json ./
+USER nextjs
+RUN npm ci --omit=dev && npm cache clean --force
 
 # Next standalone output for the web process.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
@@ -52,10 +54,6 @@ COPY --from=builder --chown=nextjs:nodejs /app/types ./types
 COPY --from=builder --chown=nextjs:nodejs /app/workers ./workers
 COPY --from=builder --chown=nextjs:nodejs /app/run-worker.ts ./run-worker.ts
 COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
-
-RUN chown -R nextjs:nodejs /app
-
-USER nextjs
 
 EXPOSE 3000
 

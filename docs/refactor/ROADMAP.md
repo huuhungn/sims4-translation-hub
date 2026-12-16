@@ -1627,6 +1627,12 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Roadmap correction (orchestrator, 2026-12-16): the D1-scope summary in #98 (issuecomment-7759454522) deferred "Node
   digest pin and MCP npm audit -> W2-03 scope", but this section never contained them. They are W2-04's scope, with
   the CI token hardening deferred from W0-01 (issuecomment-7700429299); W2-03 stays as written above.
+- Roadmap correction (W2-03 executor, 2026-12-16): `.npmrc` is not tracked (only the main checkout has it, as the
+  W2-01 note says), so the PR drops the flag from `Dockerfile` and `ci.yml`, and the line `legacy-peer-deps=true` is
+  deleted from the main checkout's `.npmrc` after merge. The flagless `npm ci` is clean and re-resolving without the flag
+  leaves `package-lock.json` byte-identical, so the lockfile is not edited. The PR also carries the ops F17 item the
+  W2-01 note assigned here: the runner stage runs `npm ci` as `nextjs` after a non-recursive `chown` of `/app`, and the
+  `RUN chown -R nextjs:nodejs /app` layer is gone; the image check compares file owners under `/app` and the size.
 
 ### W2-04 Pin base image digests, MCP `npm audit`, CI token hardening
 - Type: ops; Size: ~120 plus the MCP lockfile; Deps: W2-03; Parallel: yes with Phase 3 and W2-05a/b; OWNER-NOTIFY: no

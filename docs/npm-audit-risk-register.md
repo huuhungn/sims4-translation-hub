@@ -34,6 +34,10 @@ major; all three are frozen or would need their own verified pass:
 
 - 2026-12-16 (W2-01): removed the unused `langchain`, `@langchain/community` and `@langchain/openai` packages and
   their tree (`@langchain/classic`, `@langchain/langgraph*`, `openai` and others, 28 packages).
+- 2026-12-16 (W2-03): dropped `legacy-peer-deps` from the `Dockerfile` and CI; the untracked `.npmrc` line in the
+  main checkout is removed after merge (recorded in #98). A plain `npm ci` in a throwaway copy succeeds with no
+  `ERESOLVE`, `npm ls --all` reports only unmet optional dependencies, and `npm install --package-lock-only` without
+  the flag leaves `package-lock.json` byte-identical, so no peer conflict remains to register.
 - Bumped `next` and `eslint-config-next` to `16.2.6`.
 - Ran `npm audit fix` without force.
 - Cleared the prior high-severity production audit findings from `next`, `langsmith`, and `fast-xml-builder`.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { env } from '@/lib/env';
-import { StructuredOutputParser } from '@langchain/core/output_parsers';
-import { PromptTemplate } from '@langchain/core/prompts';
+import { createJsonOutputParser } from '@/domain/prompts/json-output-parser';
+import { renderPromptTemplate } from '@/domain/prompts/render';
 import { BATCH_TRANSLATION_PROMPT_TEMPLATE } from '@/domain/prompts/templates';
 import {
   getAiJobLlmTimeoutMs,
@@ -305,7 +305,7 @@ export async function generateBatchTranslations(
   );
 
   const prompts = await getActivePrompts();
-  const parser = StructuredOutputParser.fromZodSchema(batchTranslationSchema);
+  const parser = createJsonOutputParser(batchTranslationSchema);
 
   let completedContexts = 0;
   const items = await mapWithConcurrency(
@@ -337,8 +337,6 @@ export async function generateBatchTranslations(
     }
   );
 
-  const prompt = PromptTemplate.fromTemplate(BATCH_TRANSLATION_PROMPT_TEMPLATE);
-
   const itemsText = items
     .map(
       (item, index) => `
@@ -369,7 +367,7 @@ ${item.gameKnowledgeContext}
     )
     .join('\n\n');
 
-  const formattedPrompt = await prompt.format({
+  const formattedPrompt = renderPromptTemplate(BATCH_TRANSLATION_PROMPT_TEMPLATE, {
     customGuidance: prompts.fallbackPrompt,
     itemsText,
     format_instructions: parser.getFormatInstructions(),

@@ -27,6 +27,8 @@ export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_con
 // Same values as WORKSPACE_CONTENT_FILTERS in services/workspace.service.ts; long_target and same_as_source run on the server.
 export const WORKSPACE_CONTENT_FILTER_OPTIONS = ['all', 'empty', 'has_content', 'long_target', 'same_as_source'] as const;
 export type WorkspaceContentFilter = (typeof WORKSPACE_CONTENT_FILTER_OPTIONS)[number];
+export const WORKSPACE_SORT_OPTIONS = ['default', 'visibility'] as const;
+export type WorkspaceSort = (typeof WORKSPACE_SORT_OPTIONS)[number];
 export interface WorkspaceOptionProject {
   id: string;
   key: string;
@@ -103,6 +105,10 @@ function normalizeContentFilter(value: string | null): WorkspaceContentFilter {
   return WORKSPACE_CONTENT_FILTER_OPTIONS.find((option) => option === value) ?? 'all';
 }
 
+function normalizeSort(value: string | null): WorkspaceSort {
+  return WORKSPACE_SORT_OPTIONS.find((option) => option === value) ?? 'default';
+}
+
 function sortPackFiles(files: WorkspaceOptionFile[]): WorkspaceOptionFile[] {
   return [...files].sort((left, right) => {
     if (left.sourceScopeKey === DEFAULT_PACK_TAG) return -1;
@@ -124,12 +130,14 @@ export function useWorkspaceScope() {
   const sourceParam = searchParams.get('source');
   const aiScoreParam = searchParams.get('aiScore');
   const contentParam = searchParams.get('content');
+  const sortParam = searchParams.get('sort');
   const queryParam = searchParams.get('q');
   const [initialQuickFilters] = useState(() => ({
     status: normalizeStatusFilter(statusParam),
     source: normalizeSourceFilter(sourceParam),
     aiScore: normalizeAiScoreFilter(aiScoreParam),
     content: normalizeContentFilter(contentParam),
+    sort: normalizeSort(sortParam),
     search: queryParam?.trim() ?? '',
   }));
   const [optionsLoading, setOptionsLoading] = useState(true);
@@ -141,6 +149,7 @@ export function useWorkspaceScope() {
   const [sourceFilter, setSourceFilterState] = useState<WorkspaceSourceFilter>(() => initialQuickFilters.source);
   const [aiScoreFilter, setAiScoreFilterState] = useState<WorkspaceAiScoreFilter>(() => initialQuickFilters.aiScore);
   const [contentFilter, setContentFilterState] = useState<WorkspaceContentFilter>(() => initialQuickFilters.content);
+  const [sortOrder, setSortOrder] = useState<WorkspaceSort>(() => initialQuickFilters.sort);
   const [appliedSearchQuery, setAppliedSearchQuery] = useState(() => initialQuickFilters.search);
   const [searchQuery, setSearchQuery] = useState(() => initialQuickFilters.search);
   const searchSyncTimeoutRef = useRef<number | null>(null);
@@ -451,7 +460,7 @@ export function useWorkspaceScope() {
   const isEmptyModScope = workspaceKind === 'mod' && !optionsLoading && !optionsError && !hasProjectsForSelectedKind;
   const scopeKey =
     selectedProjectId && selectedFileId
-      ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${sourceFilter}:${aiScoreFilter}:${contentFilter}:${appliedSearchQuery}`
+      ? `${workspaceKind}:${selectedProjectId}:${selectedFileId}:${selectedPackKeys.join(',')}:${statusFilter}:${sourceFilter}:${aiScoreFilter}:${contentFilter}:${sortOrder}:${appliedSearchQuery}`
       : null;
 
   return {
@@ -475,6 +484,8 @@ export function useWorkspaceScope() {
     setAiScoreFilter,
     contentFilter,
     setContentFilter,
+    sortOrder,
+    setSortOrder,
     clearFilters,
     searchQuery,
     setSearchQuery,

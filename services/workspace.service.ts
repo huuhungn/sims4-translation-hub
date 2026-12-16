@@ -8,8 +8,10 @@ import {
   projects,
   translationVersions,
   auditLog,
+  gameStringContexts,
 } from '@/db/schema';
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import type { PgSelect } from 'drizzle-orm/pg-core';
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
@@ -38,12 +40,16 @@ import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
+import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } from '@/services/workspace-visibility';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
+import { listLintDismissals } from '@/services/lint-dismissal.service';
+import type { LintDismissals } from '@/lib/lint-dismissal';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
 export { WORKSPACE_CONTENT_FILTERS, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
+export { WORKSPACE_SORTS, type WorkspaceSort } from '@/services/workspace-visibility';
 
 export interface WorkspaceListOptions {
   projectId?: string;
@@ -53,6 +59,8 @@ export interface WorkspaceListOptions {
   sourceState?: WorkspaceSourceStateFilter;
   aiScore?: WorkspaceAiScoreFilter;
   content?: WorkspaceContentFilter;
+  /** 'visibility' lists the strings players see most first; its cursor is the row offset. Default keeps the stored order. */
+  sort?: WorkspaceSort;
   editorId?: string;
   search?: string;
   cursor?: string;
@@ -185,6 +193,8 @@ export interface WorkspaceDetail extends WorkspaceListItem {
     createdAt: Date;
   }>;
   options: WorkspaceOptionDto[];
+  /** Lint warnings a reviewer dismissed that still hold for the saved text (see lib/lint-dismissal.ts). */
+  lintDismissals: LintDismissals;
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;
@@ -1455,7 +1465,13 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
 }> {
   const page = getPage(options.page);
   const pageSize = getPageSize(options.limit ?? options.pageSize);
-  const offset = (page - 1) * pageSize;
+  const visibilitySort = options.sort === 'visibility';
+  const offset = (visibilitySort ? parseVisibilityOffset(options.cursor) : null) ?? (page - 1) * pageSize;
+  // Joined only for the visibility sort, so the default query stays as it was.
+  const withVisibilityJoin = <T extends PgSelect>(query: T, key: SQLWrapper): T =>
+    (visibilitySort ? query.leftJoin(gameStringContexts, eq(gameStringContexts.stringKey, key)) : query) as T;
+  const visibilityOrder = (scope: SQLWrapper, text: SQLWrapper) =>
+    visibilitySort ? [desc(buildVisibilityScoreSql({ scope, text, contexts: gameStringContexts.contexts }))] : [];
 
 	  try {
 	    const resolvedScope = await resolveWorkspaceAssignment({
@@ -1500,7 +1516,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         }
 
         const approvedWhere = and(...whereClauses);
-        const rowsQuery = db
+        const rowsBase = db
           .select({
             id: translations.id,
             sourceId: translations.sourceId,
@@ -1542,8 +1558,15 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           .from(translations)
           .leftJoin(lot51StringSources, eq(translations.sourceId, lot51StringSources.id))
           .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
+          .$dynamic();
+        const rowsQuery = withVisibilityJoin(rowsBase, translations.instanceId)
           .where(approvedWhere)
-          .orderBy(asc(translations.sourceScopeKey), asc(translations.instanceId), asc(translations.id))
+          .orderBy(
+            ...visibilityOrder(translations.sourceScopeKey, translations.englishText),
+            asc(translations.sourceScopeKey),
+            asc(translations.instanceId),
+            asc(translations.id)
+          )
           .limit(pageSize + 1)
           .offset(offset);
 
@@ -1559,7 +1582,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         const inferredTotal = offset + visibleRows.length + (hasMore ? 1 : 0);
         const filteredTotal = deferCounts ? inferredTotal : Number(filteredCountRows[0]?.total ?? 0);
         const lastRow = visibleRows.at(-1);
-        const nextCursor = hasMore && lastRow?.sourcePack && lastRow.sourceInstanceId && lastRow.dictionarySourceId
+        const nextCursor = hasMore && visibilitySort
+          ? String(offset + visibleRows.length)
+          : hasMore && lastRow?.sourcePack && lastRow.sourceInstanceId && lastRow.dictionarySourceId
           ? encodeWorkspaceSourceCursor({
               pack: lastRow.sourcePack,
               instanceId: lastRow.sourceInstanceId,
@@ -1602,7 +1627,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       // per-row subqueries are joined for one page instead of every string in the packs.
       const sourceOnlyFilters =
         !options.status && !options.sourceState && !options.aiScore && !options.content && !options.search?.trim();
-      const pageSourceIds = sourceOnlyFilters
+      // Known cost: the visibility sort scores every row of the scope (about 1.2 s a page on 167k rows), so it cannot
+      // pick the page's source ids first; a stored score would fix that.
+      const pageSourceIds = sourceOnlyFilters && !visibilitySort
         ? (
             await db
               .select({ id: lot51StringSources.id })
@@ -1615,7 +1642,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
           ).map((row) => row.id)
         : null;
 
-      const rowsQuery = db
+      const rowsBase = db
         .select({
           id: translations.id,
           sourceId: translations.sourceId,
@@ -1657,8 +1684,15 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         .from(lot51StringSources)
         .innerJoin(projectFiles, buildVanillaSourceFileJoin(resolvedScope))
         .leftJoin(translations, buildVanillaTargetJoinForSource(resolvedScope))
+        .$dynamic();
+      const rowsQuery = withVisibilityJoin(rowsBase, lot51StringSources.instanceId)
         .where(pageSourceIds ? inArray(lot51StringSources.id, pageSourceIds) : visibleWithCursor)
-        .orderBy(asc(lot51StringSources.pack), asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
+        .orderBy(
+          ...visibilityOrder(lot51StringSources.pack, lot51StringSources.value),
+          asc(lot51StringSources.pack),
+          asc(lot51StringSources.instanceId),
+          asc(lot51StringSources.id)
+        )
         .limit(pageSize + 1)
         .offset(pageSourceIds ? 0 : pageOffset);
 
@@ -1687,7 +1721,9 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
       const filteredTotal = deferCounts ? inferredTotal : Number(filteredCountRows[0]?.total ?? 0);
       const total = filteredTotal;
       const lastRow = visibleRows.at(-1);
-      const nextCursor = hasMore && lastRow
+      const nextCursor = hasMore && visibilitySort
+        ? String(offset + visibleRows.length)
+        : hasMore && lastRow
         ? encodeWorkspaceSourceCursor({
             pack: lastRow.sourcePack,
             instanceId: lastRow.sourceInstanceId,
@@ -1739,7 +1775,7 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
     const legacyOffset = legacyCursor && Number.isFinite(legacyCursor) ? Math.max(0, legacyCursor) : offset;
 
     const deferCounts = options.deferCounts === true;
-    const rowsQuery = db
+    const rowsBase = db
       .select({
         id: translations.id,
         sourceId: translations.sourceId,
@@ -1787,8 +1823,13 @@ export async function listWorkspaceStrings(options: WorkspaceListOptions = {}): 
         )
       )
       .leftJoin(projectFiles, eq(translations.fileId, projectFiles.id))
+      .$dynamic();
+    const rowsQuery = withVisibilityJoin(rowsBase, translations.instanceId)
       .where(visibleWhere)
-      .orderBy(asc(translations.id))
+      .orderBy(
+        ...visibilityOrder(translations.sourceScopeKey, translations.englishText),
+        asc(translations.id)
+      )
       .limit(pageSize + (deferCounts ? 1 : 0))
       .offset(legacyOffset);
     const [rows, scopeCountRows, filteredCountRows] = deferCounts
@@ -2249,6 +2290,7 @@ export async function getWorkspaceStringById(
         vectorContext: vectorContext ?? [],
         history: [],
         options: [],
+        lintDismissals: { forText: '', codes: [] },
         glossaryMatches,
         translationMemory:
           (translationMemory ?? []).map((match) => ({
@@ -2273,7 +2315,8 @@ export async function getWorkspaceStringById(
         instanceId: translations.instanceId,
         dlcTag: translations.dlcTag,
         stringKey: translations.stringKey,
-        sourceText: sql<string>`coalesce(${lot51StringSources.value}, ${translations.englishText})`,
+        // The current source (lot51, else the project's own source string, else the stored text): lint dismissals hash it.
+        sourceText: currentSourceTextAtReviewSql() as SQL<string>,
         sourceTextAtLastReview: translations.sourceTextAtLastReview,
         sourceLifecycle: sql<string>`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active')`,
         sourceImportState: sql<string | null>`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState})`,
@@ -2384,6 +2427,11 @@ export async function getWorkspaceStringById(
       vectorContext: vectorContext ?? [],
       history: history ?? [],
       options: workspaceOptions,
+      lintDismissals: await listLintDismissals({
+        translationId: rowId.id,
+        sourceText,
+        targetText: row.vietnameseText ?? '',
+      }),
       glossaryMatches: glossaryMatches ?? [],
       translationMemory:
         (translationMemory ?? []).map((match) => ({

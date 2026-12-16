@@ -260,7 +260,7 @@ function isNonTranslatableProtectedOrSymbolCopy(sourceText: string, targetText: 
     .replace(/<[^>]+>/gu, ' ')
     .replace(/\{[^}]+\}/gu, ' ')
     .replace(/%\w+/gu, ' ')
-    .replace(/\[[^\]]+\]/gu, ' ')
+    .replace(/\[[^\[\]\s]+\]/gu, ' ')
     .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ');
   const words = getLatinWords(withoutProtected);
   if (words.length === 0) return true;
@@ -287,7 +287,7 @@ function isProtectedOnlyExactCopy(sourceText: string, targetText: string): boole
     .replace(/<[^>]+>/gu, ' ')
     .replace(/\{[^}]+\}/gu, ' ')
     .replace(/%\w+/gu, ' ')
-    .replace(/\[[^\]]+\]/gu, ' ')
+    .replace(/\[[^\[\]\s]+\]/gu, ' ')
     .replace(/\\r\\n|\\n|\\r|\r\n|\n|\r/g, ' ')
     .trim();
   return withoutProtected.length === 0;
@@ -429,6 +429,7 @@ export function classifyApprovedQualityRow(input: {
     vietnameseTerm: entry.vietnameseTerm,
   }));
   const safety = inspectTranslationCandidate(input.row.englishText, targetText, { glossaryMatches });
+  // Lint dismissals are intentionally not passed: the sweep reads only protected syntax and glossary, never lint.
   const reviewAudit = buildTranslationReviewAudit({
     sourceText: input.row.englishText,
     targetText,

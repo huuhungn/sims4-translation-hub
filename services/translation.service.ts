@@ -18,6 +18,7 @@ import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/si
 import type { SourceScopeKind } from '@/types';
 import { createTranslationSuggestion } from './translation-suggestions.service';
 import { protectedStatusSql, unprotectedStatusSql } from './translation-status-sql';
+import { isProtectedStatus } from '@/domain/translation-status';
 import type {
   IngestTranslationPayloadItem,
   CandidateScore,
@@ -707,7 +708,7 @@ export async function applyGeneratedFallbackResult(
         throw new NotFoundError('Translation', translationId);
       }
 
-      const isProtected = existing.status === 'approved' || existing.status === 'human_edited';
+      const isProtected = isProtectedStatus(existing.status);
       const generatedReason = `Fallback generated after low-confidence evaluation. ${input.bestReasoning}`;
       const nextStatus: TranslationStatus = isProtected ? existing.status : 'ai_translated';
       const createdSuggestion = await createTranslationSuggestion({

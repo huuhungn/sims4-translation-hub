@@ -153,16 +153,28 @@ const runtimeByScenario: Record<string, Record<string, unknown>> = {
   valid_quality: { evaluationMode: 'quality' },
   valid_deep: { evaluationMode: 'deep' },
   missing_option: { evaluationMode: 'quality' },
+  missing_option_deep: { evaluationMode: 'deep' },
+  valid_balanced: { evaluationMode: 'balanced' },
+  valid_latency: { evaluationMode: 'latency' },
   malformed: { evaluationMode: 'quality' },
-  timeout: { evaluationMode: 'quality', llmTimeoutMs: 20, retryLlmTimeoutMs: 20 },
+  // Distinct values show which runtime field reaches the batch call and which the retry calls.
+  timeout: { evaluationMode: 'quality', llmTimeoutMs: 20, retryLlmTimeoutMs: 30 },
 };
+// Scenarios that reuse another scenario's recorded replies.
+const replyKeyByScenario: Record<string, string> = {
+  missing_option_deep: 'missing_option',
+  valid_balanced: 'valid_quality',
+  valid_latency: 'valid_quality',
+};
+// A broken timeout wiring falls back to the 12 h getter value and hangs the stubbed call: fail fast instead.
+const REPLAY_TEST_OPTIONS = { timeout: 10_000 };
 
 const workspaceRuns: Record<string, Awaited<ReturnType<typeof withReplayedChat>>> = {};
 
 for (const [scenario, runtime] of Object.entries(runtimeByScenario)) {
-  test(`evaluateWorkspaceOptionsBatch replay: ${scenario}`, async () => {
+  test(`evaluateWorkspaceOptionsBatch replay: ${scenario}`, REPLAY_TEST_OPTIONS, async () => {
     const { evaluateWorkspaceOptionsBatch } = await loadEvaluation();
-    const run = await withReplayedChat(workspaceReplies[scenario], () =>
+    const run = await withReplayedChat(workspaceReplies[replyKeyByScenario[scenario] ?? scenario], () =>
       evaluateWorkspaceOptionsBatch(translation, options, runtime, buildContextPack)
     );
     workspaceRuns[scenario] = run;
@@ -175,44 +187,59 @@ for (const [scenario, runtime] of Object.entries(runtimeByScenario)) {
 }
 
 for (const scenario of ['valid', 'missing_candidate', 'malformed']) {
-  test(`evaluateTranslationCandidates replay: ${scenario}`, async () => {
+  test(`evaluateTranslationCandidates replay: ${scenario}`, REPLAY_TEST_OPTIONS, async () => {
     const { evaluateTranslationCandidates } = await loadEvaluation();
     const run = await withReplayedChat(candidateReplies[scenario], () =>
       evaluateTranslationCandidates(translation, buildContextPack)
     );
     for (const call of run.calls) assert.equal(call.format, 'json');
+    // A parse failure carries the parser's and V8's wording, which W5-07/W5-08 change: pin only that it was rejected.
+    if (scenario === 'malformed') assert.ok('error' in run.result, 'a malformed reply is rejected');
     checkSnapshot('candidates', scenario, {
-      result: stripVolatile(run.result),
+      result: scenario === 'malformed' ? { rejected: true } : stripVolatile(run.result),
       chatCalls: run.calls.map(summarizeCall),
     });
   });
 }
 
+// The tests below read the replay runs above; a missing one (name filter, earlier failure) fails with this message.
+function ranScenario(scenario: string) {
+  const run = workspaceRuns[scenario];
+  assert.ok(run, `replay scenario ${scenario} must run first`);
+  return run;
+}
+
 test('auto-approve decision: only the strong winner of a complete reply is eligible', () => {
   const eligible = (scenario: string) => {
-    const { result } = workspaceRuns[scenario] as { result: { value: Array<{ optionKey: string; result: { autoApproveEligible: boolean } }> } };
+    const { result } = ranScenario(scenario) as { result: { value: Array<{ optionKey: string; result: { autoApproveEligible: boolean } }> } };
     return result.value.filter((option) => option.result.autoApproveEligible).map((option) => option.optionKey);
   };
-  for (const scenario of ['valid_quality', 'valid_deep', 'missing_option']) assert.deepEqual(eligible(scenario), ['SUG-11']);
+  for (const scenario of ['valid_quality', 'valid_deep', 'missing_option', 'missing_option_deep']) assert.deepEqual(eligible(scenario), ['SUG-11']);
   for (const scenario of ['malformed', 'timeout']) assert.deepEqual(eligible(scenario), []);
 });
 
 // Behavioural replacements for the timeout, think and numPredict text asserts of scripts/test-evaluation-guards.ts.
 test('workspace batch fetch bodies: format json, thinking only in deep mode, answer budgets', async () => {
   const { THINKING_TOKEN_ALLOWANCE } = await import('../lib/thinking-budget');
-  const quality = workspaceRuns.valid_quality.calls;
-  const deep = workspaceRuns.valid_deep.calls;
-  const retried = workspaceRuns.missing_option.calls;
-  assert.ok(quality.length === 1 && deep.length === 1 && retried.length === 2, 'scenarios ran first');
-  for (const run of Object.values(workspaceRuns)) {
-    for (const call of run.calls) assert.equal(call.format, 'json');
+  const deep = ranScenario('valid_deep').calls;
+  const retried = ranScenario('missing_option').calls;
+  const retriedDeep = ranScenario('missing_option_deep').calls;
+  assert.ok(deep.length === 1 && retried.length === 2 && retriedDeep.length === 2);
+  for (const scenario of Object.keys(runtimeByScenario)) {
+    for (const call of ranScenario(scenario).calls) assert.equal(call.format, 'json');
   }
-  assert.equal(quality[0].think, false);
-  assert.equal(quality[0].options.num_predict, 2800);
+  for (const scenario of ['valid_quality', 'valid_balanced', 'valid_latency']) {
+    const calls = ranScenario(scenario).calls;
+    assert.equal(calls.length, 1, scenario);
+    assert.equal(calls[0].think, false, scenario);
+    assert.equal(calls[0].options.num_predict, 2800, scenario);
+  }
   assert.equal(deep[0].think, true);
   assert.equal(deep[0].options.num_predict, 2800 + THINKING_TOKEN_ALLOWANCE);
   assert.equal(retried[1].think, false);
   assert.equal(retried[1].options.num_predict, 900);
+  assert.equal(retriedDeep[1].think, true);
+  assert.equal(retriedDeep[1].options.num_predict, 900 + THINKING_TOKEN_ALLOWANCE);
 });
 
 test('workspace batch timeouts: quality and deep use the AI job timeout, latency is capped', async () => {
@@ -227,9 +254,11 @@ test('workspace batch timeouts: quality and deep use the AI job timeout, latency
   assert.equal(getEvaluationWorkspaceRetryLlmTimeoutMs('quality'), jobTimeoutMs);
   assert.equal(getEvaluationWorkspaceRetryLlmTimeoutMs('deep'), jobTimeoutMs);
   assert.equal(getEvaluationWorkspaceRetryLlmTimeoutMs('latency'), Math.min(jobTimeoutMs, 45_000));
-  // runtime.llmTimeoutMs reaches the chat call: each hung call is aborted by the 20 ms evaluation timeout.
-  const timedOut = workspaceRuns.timeout;
-  assert.ok(timedOut.calls.length > 0);
+  // runtime.llmTimeoutMs reaches the batch call and runtime.retryLlmTimeoutMs the retry calls.
+  const timedOut = ranScenario('timeout');
+  assert.ok(timedOut.calls.length > 1);
   assert.equal(timedOut.aborted.length, timedOut.calls.length);
-  for (const reason of timedOut.aborted) assert.ok(reason.includes('timed out after 20ms'), reason);
+  const [batchReason, ...retryReasons] = timedOut.aborted;
+  assert.ok(batchReason.includes('timed out after 20ms'), batchReason);
+  for (const reason of retryReasons) assert.ok(reason.includes('timed out after 30ms'), reason);
 });

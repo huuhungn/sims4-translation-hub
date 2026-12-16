@@ -167,7 +167,7 @@
   },
   "malformed": {
     "result": {
-      "error": "Failed to parse. Text: \"I think the first option is best, score about ninety\". Error: SyntaxError: Unexpected token 'I', \"I think th\"... is not valid JSON\n\nTroubleshooting URL: https://docs.langchain.com/oss/javascript/langchain/errors/OUTPUT_PARSING_FAILURE/\n"
+      "rejected": true
     },
     "chatCalls": [
       {

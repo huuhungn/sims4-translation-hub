@@ -12,7 +12,8 @@ export function resetSeedBudget(): void {
   seededRows = 0;
 }
 
-function spend(rows: number): void {
+/** Count rows a test inserts directly (not through a builder here) against the budget. */
+export function spend(rows: number): void {
   seededRows += rows;
   if (seededRows > MAX_SEED_ROWS) {
     throw new Error(`DB test seeds: more than ${MAX_SEED_ROWS} rows in one test.`);

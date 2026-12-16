@@ -1789,6 +1789,17 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD` with `test:db`.
 - Acceptance: approved-only, lifecycle, recency-wins, empty-drop, test mode and bundle instance all pinned.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-04 executor, 2026-12-16; no change to scope, data safety or SPEC): (1) no source lifecycle is
+  called "superseded" or "retired" in the code: `loadStblExportRows` keeps a row only when its source has
+  `coalesce(source_lifecycle, 'active') = 'active'`, and the only other value the code writes is `missing`. The test
+  seeds `missing`, an arbitrary `retired`, no source, a source in another scope, and a `sourceId` whose lot51 row is
+  `missing` while a project source string for the key is active (the lot51 row decides). (2) "Recency wins" is not
+  reachable in the export: `preflightStblEntries` reports every duplicate key but the last as a `duplicate_key` error,
+  so `exportWorkspaceStbl` and `exportWorkspacePackageBundle` throw `ValidationError`. The test pins that block and
+  that preflight keeps the newest row of a key (order `instanceId`, `updatedAt`, `id`: the older row carries a
+  protected-syntax mismatch that would show as a warning if it were kept). (3) The fixture also pins
+  `exportWorkspacePackage` (single-file package instance) and `exportWorkspaceModOverride` normal and test mode, with
+  the package date stamp normalized; `human_edited` rows are not exported (approved only).
 
 ### W3-05 Dictionary parser and pack-sync characterization (no DB)
 - Type: refactor (tests plus `export` keywords); Size: ~300 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

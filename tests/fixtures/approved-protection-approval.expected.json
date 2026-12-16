@@ -45,26 +45,19 @@
         "reason": "explicit approve of a suggestion: its text replaces the row text, as for approved"
       }
     },
-    "finalizeWorkspaceOptionEvaluations autoApprove": {
-      "human_edited": {
-        "keeps": "none",
-        "reason": "the alreadyApproved guard checks only approved: strict auto-approve replaces human_edited text with the recommended option; proposed H-track follow-up (#98)"
-      }
-    },
     "finalizeWorkspaceOptionEvaluations autoApprove forceApprove": {
       "approved": {
         "keeps": "none",
-        "reason": "forceApprove (bulk evaluate_approve) passes the alreadyApproved guard and replaces the text"
+        "reason": "forceApprove (bulk evaluate_approve) passes the protected-status guard and replaces the text"
       },
       "human_edited": {
         "keeps": "none",
-        "reason": "the alreadyApproved guard checks only approved: auto-approve replaces human_edited text"
+        "reason": "forceApprove (bulk evaluate_approve) passes the protected-status guard and replaces the text"
       }
     }
   },
   "targets": {
-    "POST /api/workspace/migrate-imports": "W8-05: the route skips only approved rows, so its repair UPDATE targets the human_edited row too. Today that UPDATE fails before any write (a JS Date in a raw sql template is sent as Date.toString(), which Postgres rejects), the transaction rolls back and the route answers 500, so no row changes; a fix of that bug must come with the W8-05 guard or this test fails on the human_edited row",
-    "finalizeWorkspaceOptionEvaluations autoApprove": "proposed H-track follow-up (#98): strict auto-approve must skip human_edited rows unless forceApprove"
+    "POST /api/workspace/migrate-imports": "W8-05: the route skips only approved rows, so its repair UPDATE targets the human_edited row too. Today that UPDATE fails before any write (a JS Date in a raw sql template is sent as Date.toString(), which Postgres rejects), the transaction rolls back and the route answers 500, so no row changes; a fix of that bug must come with the W8-05 guard or this test fails on the human_edited row"
   },
   "writers": {
     "approveWorkspaceString": {
@@ -1339,8 +1332,8 @@
         "human_edited": {
           "translationId": 4,
           "recommendedOptionKey": "suggestion:4",
-          "autoApprovedOptionKey": "suggestion:4",
-          "approvalStatus": "approved",
+          "autoApprovedOptionKey": null,
+          "approvalStatus": "skipped",
           "blockedReason": null,
           "closeTie": false
         }
@@ -1448,13 +1441,7 @@
           "confidenceScore": 10,
           "evaluatedAt": "<now>",
           "evaluationReason": "seeded score",
-          "lastEditedAt": "<now>",
-          "lastEditedBy": "approver@test",
-          "sourceTextAtLastReview": "<english-human_edited>",
-          "status": "approved",
-          "updatedAt": "<now>",
-          "version": 2,
-          "vietnameseText": "Gợi ý human_edited"
+          "updatedAt": "<now>"
         }
       },
       "insertedTranslations": [],
@@ -1473,15 +1460,6 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Gợi ý ai_translated",
-          "editedBy": "approver@test",
-          "editSource": "approve_suggestion",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 3,
-          "translationId": 4,
-          "version": 2,
-          "vietnameseText": "Gợi ý human_edited",
           "editedBy": "approver@test",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
@@ -1651,19 +1629,6 @@
           },
           "performedBy": "approver@test",
           "createdAt": "<now>"
-        },
-        {
-          "id": 7,
-          "action": "translation.suggestion_approved",
-          "entityType": "translation_suggestions",
-          "entityId": 4,
-          "details": {
-            "source": "ai",
-            "version": 2,
-            "translationId": 4
-          },
-          "performedBy": "approver@test",
-          "createdAt": "<now>"
         }
       ],
       "queuedJobs": [
@@ -1682,15 +1647,6 @@
           "id": "semantic-sync-2-*",
           "data": {
             "translationId": 2,
-            "action": "sync"
-          }
-        },
-        {
-          "queue": "semantic-index",
-          "name": "semantic-index",
-          "id": "semantic-sync-4-*",
-          "data": {
-            "translationId": 4,
             "action": "sync"
           }
         }

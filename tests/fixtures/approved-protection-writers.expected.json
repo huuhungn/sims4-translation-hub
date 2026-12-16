@@ -4,11 +4,11 @@
     "autosaveWorkspaceString": {
       "approved": {
         "keeps": "none",
-        "reason": "explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; the new version row holds only the new text, so the old text survives only if an earlier version row holds it; proposed H-track follow-up W1-12 (#98)"
+        "reason": "explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; the old text stays in a version row (W1-12 writes one first when none holds it)"
       },
       "human_edited": {
         "keeps": "none",
-        "reason": "explicit human edit of that row: new text and last_edited_*, version row written"
+        "reason": "explicit human edit of that row: new text and last_edited_*, version row written; the old text stays in a version row (W1-12 writes one first when none holds it)"
       }
     }
   },

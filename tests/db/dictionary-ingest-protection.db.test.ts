@@ -150,7 +150,8 @@ function changedColumns(before: Record<string, unknown>, after: Record<string, u
   return Object.fromEntries(changed.map((key) => [key, after[key]]));
 }
 
-const fixture = UPDATE ? undefined : JSON.parse(readFileSync(FIXTURE, 'utf8'));
+// The literal path (same as FIXTURE) lets tests/text-assert-ratchet.test.ts resolve this read as a fixture read.
+const fixture = UPDATE ? undefined : JSON.parse(readFileSync('tests/fixtures/dictionary/ingest-protection.expected.json', 'utf8'));
 const expected: Record<string, unknown> = fixture?.cases ?? {};
 const recorded: Record<string, unknown> = {};
 

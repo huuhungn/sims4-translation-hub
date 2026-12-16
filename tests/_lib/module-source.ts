@@ -87,7 +87,12 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/batch-translation.service.ts': 'services/batch-translation.service.ts',
   'services/context.service.ts': 'services/context.service.ts',
   'services/dictionary-reference-memory.service.ts': 'services/dictionary-reference-memory.service.ts',
-  'services/evaluation.service.ts': 'services/evaluation.service.ts',
+  'services/evaluation.service.ts': [
+    'services/evaluation.service.ts',
+    'domain/evaluation/schemas.ts',
+    'domain/evaluation/llm-output-parse.ts',
+    'domain/evaluation/known-term-policies.ts',
+  ],
   'services/game-knowledge.service.ts': 'services/game-knowledge.service.ts',
   'services/generation.service.ts': 'services/generation.service.ts',
   'services/glossary-impact-audit.service.ts': 'services/glossary-impact-audit.service.ts',

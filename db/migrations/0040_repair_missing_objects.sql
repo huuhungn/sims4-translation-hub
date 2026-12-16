@@ -18,6 +18,8 @@ CREATE INDEX IF NOT EXISTS "idx_semantic_translation_memory_vietnamese_text_trgm
   ON "semantic_translation_memory" USING gin ("vietnamese_text" gin_trgm_ops);
 --> statement-breakpoint
 -- 0020 partial HNSW index absent on live (dictionary ANN queries scan without it). Same memory cap as 0020.
+-- No current query uses it (their ORDER BY adds updated_at); a query that starts using it must SET LOCAL
+-- hnsw.ef_search to at least its candidate limit (default 40) or enable hnsw.iterative_scan, or recall drops.
 SET maintenance_work_mem = '32MB';
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw"
@@ -34,7 +36,7 @@ CREATE INDEX IF NOT EXISTS "idx_semantic_translation_memory_vietnamese_text"
   ON "semantic_translation_memory" USING btree ("vietnamese_text");
 --> statement-breakpoint
 -- 0028/0031 FKs: live has them under the drizzle-kit names (63-byte truncated where Postgres truncates).
--- Rename only where the migration name exists; on live it does not.
+-- Rename only where the migration name exists; on live it does not. A DB holding both names keeps the drizzle one.
 DO $$
 DECLARE r record;
 BEGIN
@@ -48,7 +50,11 @@ BEGIN
     ('game_knowledge_source_observations', 'fk_gkso_import_run_id',
       'game_knowledge_source_observations_import_run_id_source_import_')
   ) AS t(table_name, old_name, new_name) LOOP
-    IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = r.table_name::regclass AND conname = r.old_name) THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = r.table_name::regclass AND conname = r.old_name) THEN
+      CONTINUE;
+    ELSIF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = r.table_name::regclass AND conname = r.new_name) THEN
+      EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', r.table_name, r.old_name);
+    ELSE
       EXECUTE format('ALTER TABLE %I RENAME CONSTRAINT %I TO %I', r.table_name, r.old_name, r.new_name);
     END IF;
   END LOOP;

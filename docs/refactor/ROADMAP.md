@@ -1672,6 +1672,13 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Acceptance: no unpinned image in `Dockerfile`, the three compose files or CI; every critical and high MCP advisory
   fixed or in the register; checkout keeps no token; the Postgres decision recorded.
 - Rollback: `REVERT` (the MCP lockfile restores with `npm ci` in the MCP folder).
+- Roadmap correction (W2-04 executor, 2026-12-16): no `cloudflared` container or image exists on this PC (the
+  `tunnel` profile is not running), so there is no live digest to copy. The pin uses the registry digest that
+  `cloudflare/cloudflared:latest` resolves to today, which is release `2026.12.0`, and names that version tag instead
+  of `latest` so the tag and digest agree. The CI `db` job also starts Redis with a `docker run ... redis:7-alpine`
+  step (not a service container); it gets the same Redis pin, since the acceptance covers every image in CI. Step 1's
+  "digest the current `:local` build used" is the current `node:24-alpine` index: its amd64 layers equal the first
+  four layers of `:local`. No scope, data-safety or SPEC change.
 
 ### W2-05a Dictionary ingest protection DB characterization
 - Type: refactor (tests only); Size: ~250 plus fixtures; Deps: D1; Parallel: yes with Phase 3 and W2-04; OWNER-NOTIFY:

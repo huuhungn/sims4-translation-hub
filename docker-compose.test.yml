@@ -7,7 +7,7 @@ name: s4hub-test
 
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -23,7 +23,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     # Fixed, non-secret password for this throwaway loopback Redis (TEST_REDIS_URL in scripts/run-tests.mjs and CI).
     command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "s4hub-test"]
     environment:

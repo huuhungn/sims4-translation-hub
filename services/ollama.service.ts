@@ -7,7 +7,6 @@ import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import { OllamaError } from '@/lib/errors';
 import { TtlCache } from '@/lib/ttl-cache';
 import { getRedisConnection } from '@/lib/queue';
-import { ChatOllama } from '@langchain/ollama';
 
 export type ChatProviderName = 'ollama' | 'openmodel' | '9router';
 
@@ -1062,83 +1061,6 @@ export async function verifyModelExists(modelName: string): Promise<void> {
   }
 }
 
-let chatModelCache: {
-  instance: ChatOllama;
-  modelName: string;
-  baseUrl: string;
-  timeoutMs: number;
-  maxRetries: number;
-  useFallbackBaseUrls: boolean;
-  numPredict?: number;
-  format?: string | Record<string, unknown>;
-  think?: boolean;
-} | null = null;
-
-/**
- * Creates and returns a configured LangChain ChatOllama instance.
- * The instance is cached and reused across calls for the same model config.
- * Performs a defensive check to ensure the model exists before initialization.
- */
-export async function getChatModel(options: {
-  timeoutMs?: number;
-  maxRetries?: number;
-  useFallbackBaseUrls?: boolean;
-  numPredict?: number;
-  modelName?: string;
-  format?: string | Record<string, unknown>;
-  think?: boolean;
-} = {}): Promise<ChatOllama> {
-  const modelName = options.modelName?.trim() || env.OLLAMA_CHAT_MODEL;
-  await verifyModelExists(modelName);
-  const timeoutMs = Math.max(5_000, options.timeoutMs ?? env.OLLAMA_TIMEOUT_MS);
-  const maxRetries = Math.max(0, options.maxRetries ?? 2);
-  const useFallbackBaseUrls = options.useFallbackBaseUrls !== false;
-  const numPredict = options.numPredict;
-  const format = options.format;
-  // Thinking models (gemma4, qwen3) think by default in Ollama: ~2,000 extra tokens per call and empty answers. Opt in only.
-  // Models with named levels (gpt-oss: low/medium/high) cannot turn it off; Ollama then uses their lowest level.
-  const think = options.think ?? false;
-
-  if (
-    chatModelCache &&
-    chatModelCache.modelName === modelName &&
-    chatModelCache.baseUrl === env.OLLAMA_BASE_URL &&
-    chatModelCache.timeoutMs === timeoutMs &&
-    chatModelCache.maxRetries === maxRetries &&
-    chatModelCache.useFallbackBaseUrls === useFallbackBaseUrls &&
-    chatModelCache.numPredict === numPredict &&
-    chatModelCache.format === format &&
-    chatModelCache.think === think
-  ) {
-    return chatModelCache.instance;
-  }
-
-  const instance = new ChatOllama({
-    baseUrl: env.OLLAMA_BASE_URL,
-    model: modelName,
-    temperature: 0.1, // Low temperature for deterministic evaluation
-    numPredict,
-    format,
-    think,
-    maxRetries,
-    fetch: createOllamaFetch(timeoutMs, { useFallbackBaseUrls }),
-  });
-
-  chatModelCache = {
-    instance,
-    modelName,
-    baseUrl: env.OLLAMA_BASE_URL,
-    timeoutMs,
-    maxRetries,
-    useFallbackBaseUrls,
-    numPredict,
-    format,
-    think,
-  };
-
-  return instance;
-}
-
 export async function invokeOllamaChatText(input: {
   prompt: string;
   timeoutMs?: number;
@@ -1166,7 +1088,9 @@ export async function invokeOllamaChatText(input: {
       model: modelName,
       stream: false,
       format: input.format,
-      think: input.think ?? false, // see getChatModel: thinking is opt-in
+      // Thinking models (gemma4, qwen3) think by default in Ollama: ~2,000 extra tokens per call and empty answers. Opt in only.
+      // Models with named levels (gpt-oss: low/medium/high) cannot turn it off; Ollama then uses their lowest level.
+      think: input.think ?? false,
       messages: [
         {
           role: 'user',
@@ -1490,43 +1414,6 @@ function getResolvedOllamaChatModelName(input: ConfiguredChatInput): string {
 
 export function getConfiguredEvaluationChatModelName(): string {
   return getConfiguredChatRuntimeModelName(getEvaluationChatModelName());
-}
-
-let rerankModelCache: {
-  instance: ChatOllama;
-  modelName: string;
-  baseUrl: string;
-} | null = null;
-
-/**
- * Creates and returns a configured LangChain ChatOllama instance for the reranker model.
- */
-export async function getRerankModel(): Promise<ChatOllama> {
-  await verifyModelExists(env.OLLAMA_RERANK_MODEL);
-
-  if (
-    rerankModelCache &&
-    rerankModelCache.modelName === env.OLLAMA_RERANK_MODEL &&
-    rerankModelCache.baseUrl === env.OLLAMA_BASE_URL
-  ) {
-    return rerankModelCache.instance;
-  }
-
-  const instance = new ChatOllama({
-    baseUrl: env.OLLAMA_BASE_URL,
-    model: env.OLLAMA_RERANK_MODEL,
-    temperature: 0.0, // Reranking must be deterministic
-    maxRetries: 2,
-    fetch: createOllamaFetch(),
-  });
-
-  rerankModelCache = {
-    instance,
-    modelName: env.OLLAMA_RERANK_MODEL,
-    baseUrl: env.OLLAMA_BASE_URL,
-  };
-
-  return instance;
 }
 
 function computeCosineSimilarity(a: ArrayLike<number>, b: ArrayLike<number>): number {

@@ -97,7 +97,6 @@
   },
   "dependencies": {
     "@langchain/core": "^1.1.40",
-    "@langchain/ollama": "^1.2.6",
     "bullmq": "^5.74.2",
     "clsx": "^2.1.1",
     "dotenv": "^17.4.2",

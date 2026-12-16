@@ -1146,7 +1146,10 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   collapse to `<data-key>`. Besides the LLM-backed routes, these fixtures pin an error shape: `POST
   /api/ai/rag-traces/prune` (403, the SCRATCH web does not set `SIMS4_MCP_ENABLE_WRITES`), `GET /api/ops/jobs/:id`
   and its `cancel`/`retry` (404 on a missing job id, because a real job's state races the worker), and the
-  reindex `runs/:id/resume` (412, the embedding preflight). `runs/:id/stop` and the failure `clear`/`retry`/`reset`
+  reindex start `POST /api/dictionary/reference-reindex` and `runs/:id/resume` (412, the embedding preflight). An
+  empty array pins no item shape: `GET /api/workspace/strings/:id/suggestions` is captured on the `read` row, which
+  has no options, so the `listWorkspaceOptions` item shape is not pinned (the create response's `suggestion` is);
+  W7-05 compares that item shape by hand before and after its move. `runs/:id/stop` and the failure `clear`/`retry`/`reset`
   calls use a run or source id that matches nothing, so they change no restored row. `restore` keeps the scratch Redis volume, so `MCP-CHECK` runs on
   a fresh stack: `down`, `restore -Dump <RefactorBase>`, `up`, `seed-scratch-project.ts`, then `--check`.
   Process state also feeds some shapes (`GET /api/ai/rag-health` fills its per-source cache stats after earlier

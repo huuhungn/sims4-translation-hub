@@ -23,6 +23,7 @@ export type TranslationLintCode =
   | 'encoding_damage'
   | 'syntax_mismatch'
   | 'stray_angle_bracket'
+  | 'typographic_dash'
   | StandardsLintCode;
 
 export type TranslationLintIssue = {
@@ -33,6 +34,29 @@ export type TranslationLintIssue = {
   /** English terms from data/translation-standards.json that the issue is about. */
   terms?: string[];
 };
+
+/**
+ * Style-level warnings a reviewer may dismiss on one row. Everything else is a hard defect or a review blocker:
+ * encoding_damage (U+FFFD boxes), syntax_mismatch and stray_angle_bracket (the game cuts the text or misreads tags), and the
+ * technical text hygiene codes (not_nfc, lookalike_characters, invisible_characters).
+ */
+export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLintCode>([
+  'double_space',
+  'edge_whitespace',
+  'space_before_punctuation',
+  'end_punctuation',
+  'first_letter_case',
+  'number_mismatch',
+  'repeated_word',
+  'malformed_vi_syllable',
+  'tone_mark_placement',
+  'english_branch',
+  'untranslated_english',
+  'typographic_dash',
+  'english_term_left',
+  'forbidden_term',
+  'proper_name_translated',
+]);
 
 type Segment = { text: string; isProtected: boolean };
 
@@ -149,6 +173,37 @@ function canonicalNumbers(signedToken: string): string[] {
   return [Number.isFinite(value) ? String(value) : `raw:${token}`];
 }
 
+// A line starts or ends at the text's edges and at real or literal (\\n, \\r) line breaks.
+const LINE_START = /(?:^|\n|\r|\\n|\\r)$/;
+const LINE_END = /^(?:$|\n|\r|\\n|\\r)/;
+const NUMBER_END = /(?:\d|\{\d+\.(?:Number|Money)\})$/;
+const NUMBER_START = /^(?:\d|\{\d+\.(?:Number|Money)\})/;
+const CUT_OFF_NEXT = /^(?:[.,!?;:)\]\u2019\u201d\u2026]|["'](?:$|[\s.,!?;:]))/u;
+
+/**
+ * Replaces the long dashes AI output copies from English (em dash, en dash) with the keyboard "-": " - " between
+ * clauses, "-" in ranges (1883-1920) and joined names (Đen-Trắng), "- " at a line start, and one "-" per dash in rules
+ * of several dashes.
+ */
+export function normalizeTypographicDashes(text: string): string {
+  return text.replace(/([ \t]*)([\u2013\u2014]+)([ \t]*)/g, (match, before: string, dashes: string, after: string, offset: number) => {
+    if (dashes.length > 1) return before + '-'.repeat(dashes.length) + after;
+    // Tags next to the dash do not count as text: "<b>\u2014Hi" starts a line.
+    const prev = text.slice(0, offset).replace(/(?:<[^<>]*>)+$/, '');
+    const next = text.slice(offset + match.length).replace(/^(?:<[^<>]*>)+/, '');
+    const tight = !before && !after;
+    if (NUMBER_END.test(prev) && NUMBER_START.test(next)) return before + '-' + after;
+    // A minus sign: "-20%" stays joined to its number.
+    if (!after && /^\d/.test(next) && (before || !/[\p{L}\p{N}]$/u.test(prev))) return before + '-';
+    if (dashes === '\u2013' && tight && /\p{L}$/u.test(prev) && /^\p{L}/u.test(next)) return '-';
+    // A word cut off before an ellipsis or closing mark ("devi-...") keeps the dash on the word.
+    if (!before && /\p{L}$/u.test(prev) && CUT_OFF_NEXT.test(next)) return '-' + after;
+    if (LINE_START.test(prev)) return LINE_END.test(next) ? '-' : '- ';
+    if (LINE_END.test(next)) return ' -';
+    return ' - ';
+  });
+}
+
 function extractNumbers(text: string): string[] {
   return [...visibleText(text).matchAll(/(?:(?<![\p{L}\p{N}])[-\u2212])?\d+(?:[.,]\d+)*/gu)].flatMap((match) => canonicalNumbers(match[0])).sort();
 }
@@ -197,7 +252,7 @@ const VI_DOT_BELOW = String.fromCharCode(0x323);
 const VI_MARKED_LETTER = /[ăâêôơưđ]/;
 const VI_ALPHABET_ONLY = /^[a-zăâêôơưđ]+$/;
 const VI_VOWEL_RUN = /^[aăâeêioôơuưy]*/;
-const VI_FORMAT_TOKEN = /%\w+|\[[^\[\]]+\]/g;
+const VI_FORMAT_TOKEN = /%\w+|\[[^\[\]\s]+\]/g;
 // Longest first, so "ngh" wins over "ng" and "ch" over "c".
 const VI_ONSETS = ['ngh', 'ch', 'gh', 'gi', 'kh', 'ng', 'nh', 'ph', 'qu', 'th', 'tr', 'b', 'c', 'd', 'đ', 'g', 'h', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'x'];
 const VI_CODAS = new Set(['', 'c', 'ch', 'm', 'n', 'ng', 'nh', 'p', 't']);
@@ -236,7 +291,7 @@ function isMalformedVietnameseSyllable(word: string): boolean {
 // Old-style tone placement in the open syllables oa, oe and uy ("hoà", "thuỷ"); this project writes the tone on the first vowel.
 // "qu" + y keeps its tone ("quý": the u belongs to qu), and any letter after the pair makes a closed syllable ("hoàn", "thuyền").
 // Format tokens (%s, [token]) are matched first and returned unchanged.
-const OLD_TONE_PATTERN = /(%\w+|\[[^\[\]]+\])|(?:([oO])([àáảãạèéẻẽẹÀÁẢÃẠÈÉẺẼẸ])|(?<![qQ])([uU])([ỳýỷỹỵỲÝỶỸỴ]))(?![\p{L}\p{M}])/gu;
+const OLD_TONE_PATTERN = /(%\w+|\[[^\[\]\s]+\])|(?:([oO])([àáảãạèéẻẽẹÀÁẢÃẠÈÉẺẼẸ])|(?<![qQ])([uU])([ỳýỷỹỵỲÝỶỸỴ]))(?![\p{L}\p{M}])/gu;
 
 function moveToneToFirstVowel(text: string): string {
   return text.replace(OLD_TONE_PATTERN, (match, token?: string, o?: string, oMarked?: string, u?: string, uMarked?: string) => {
@@ -460,6 +515,14 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     });
   }
 
+  if (/[\u2013\u2014]/.test(target)) {
+    issues.push({
+      code: 'typographic_dash',
+      message: 'Uses a long dash (\u2014 or \u2013) that players cannot type; write "-" instead.',
+      fixed: normalizeTypographicDashes(target),
+    });
+  }
+
   if (testOutsideProtected(target, / {2,}/) && !testOutsideProtected(source, / {2,}/)) {
     issues.push({ code: 'double_space', message: 'Contains repeated spaces.', fixed: replaceOutsideProtected(target, / {2,}/g, ' ') });
   }
@@ -579,11 +642,13 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   return issues;
 }
 
-/** Applies every automatic fix, re-linting after each one so fixes never overwrite each other. */
-export function applyTranslationLintFixes(sourceText: string, targetText: string): string {
+/** Applies every automatic fix except those of `skipCodes` (dismissed warnings), re-linting after each one so fixes never overwrite each other. */
+export function applyTranslationLintFixes(sourceText: string, targetText: string, skipCodes: readonly string[] = []): string {
   let current = targetText;
   for (let pass = 0; pass < 12; pass += 1) {
-    const next = lintTranslation(sourceText, current).find((issue) => issue.fixed !== undefined && issue.fixed !== current);
+    const next = lintTranslation(sourceText, current).find(
+      (issue) => issue.fixed !== undefined && issue.fixed !== current && !skipCodes.includes(issue.code)
+    );
     if (next?.fixed === undefined) return current;
     current = next.fixed;
   }

@@ -1,7 +1,7 @@
 import { sourceHasTerm, targetHasTerm, type GlossaryMatchRule } from './glossary-matching';
 import { compareProtectedSyntax } from './protected-syntax';
 import { decodeSimsText } from './textUtils';
-import { lintTranslation, type TranslationLintIssue } from './translation-lint';
+import { DISMISSABLE_LINT_CODES, lintTranslation, type TranslationLintIssue } from './translation-lint';
 import { restateStandardsFinding } from './translation-standards';
 
 export type ReviewGlossaryEntry = {
@@ -51,6 +51,8 @@ export type TranslationReviewAudit = {
   reviewBlockers: string[];
   /** Non-blocking style warnings; never added to reviewBlockers. */
   lint: TranslationLintIssue[];
+  /** Lint warnings a reviewer dismissed for this exact text; kept so the dismissal can be undone. */
+  lintDismissed: TranslationLintIssue[];
 };
 
 export function buildProtectedSyntaxAudit(sourceText: string, targetText: string): ProtectedSyntaxAudit {
@@ -148,10 +150,16 @@ export function buildTranslationReviewAudit(input: {
   sourceText: string;
   targetText: string;
   glossaryEntries?: ReviewGlossaryEntry[];
+  /** Lint codes dismissed for this exact source and target text; they are moved out of `lint` and never block. */
+  dismissedLintCodes?: readonly string[];
 }): TranslationReviewAudit {
   const protectedSyntax = buildProtectedSyntaxAudit(input.sourceText, input.targetText);
   const glossaryAudit = buildGlossaryAudit(input.sourceText, input.targetText, input.glossaryEntries ?? []);
-  const lint = lintTranslation(input.sourceText, input.targetText);
+  const allLint = lintTranslation(input.sourceText, input.targetText);
+  const dismissed = new Set(input.dismissedLintCodes ?? []);
+  // Blockers (encoding_damage below) are not in the dismissable list, so a stored dismissal never hides them.
+  const isDismissed = (issue: TranslationLintIssue) => dismissed.has(issue.code) && DISMISSABLE_LINT_CODES.has(issue.code);
+  const lint = allLint.filter((issue) => !isDismissed(issue));
   const reviewBlockers = [
     ...(protectedSyntax.status === 'mismatch' ? ['format_mismatch'] : []),
     ...glossaryAudit.lockedMissing.map((entry) => `locked_glossary_missing:${entry.englishTerm}`),
@@ -164,5 +172,6 @@ export function buildTranslationReviewAudit(input: {
     glossaryAudit,
     reviewBlockers,
     lint,
+    lintDismissed: allLint.filter(isDismissed),
   };
 }

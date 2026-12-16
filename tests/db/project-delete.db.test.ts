@@ -1,7 +1,7 @@
 // Mod-project delete characterization (W3-12): `deleteProjectCascade` (services/project.service.ts, behind
-// `DELETE /api/projects/[projectId]`) on a seeded mod project with one translation per status, each with a version
-// row, a suggestion and a semantic-memory row, next to a second mod project that must stay untouched. Today's outcome
-// (approved and human_edited rows deleted too, no archive) and the route refusals are recorded from unchanged code in
+// `DELETE /api/projects/[projectId]`) on a seeded mod project with two files and one translation per status, each with
+// a version row, a suggestion and a semantic-memory row, next to a second mod project that must stay untouched. Today's outcome
+// (approved and human_edited rows deleted too, no archive), the route success response and its refusals are recorded from unchanged code in
 // tests/fixtures/project-delete.expected.json; W8-14 changes the delete, and its fixture diff is the review item.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_PROJECT_DELETE_FIXTURE=1 npm run test:db
@@ -26,7 +26,8 @@ import { deleteProjectCascade } from '@/services/project.service';
 import { registerTestDatabaseHooks } from './harness';
 import { recordQueuedJobs } from './queue-recorder';
 import { seedProject, seedProjectFile, seedTranslations } from './seed';
-import { SEED_EDITED_AT, SEED_EDITED_BY, SEEDED_STATUSES } from './seed-translation-statuses';
+import { SEED_EDITED_AT, SEED_EDITED_BY } from './seed-translation-statuses';
+import { TRANSLATION_STATUSES } from '@/types';
 
 registerTestDatabaseHooks();
 
@@ -34,19 +35,25 @@ const FIXTURE = 'tests/fixtures/project-delete.expected.json';
 const UPDATE = process.env.UPDATE_PROJECT_DELETE_FIXTURE === '1';
 const MISSING_PROJECT_ID = '00000000-0000-4000-8000-000000000000';
 
-/** One project with a file, two source strings and one translation per status, each with a version, suggestion and memory row. */
+/**
+ * One project with two files, one source string per file and one translation per status (spread over both files),
+ * each translation with a version, suggestion and memory row.
+ */
 async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
   const project = await seedProject({ kind, key: `${label}-key`, name: `Project ${label}` });
-  const file = await seedProjectFile(project.id, {
-    slug: `${label}-file`,
-    title: `File ${label}`,
-    sourceScopeKind: 'mod_file',
-    sourceScopeKey: `${label}-scope`,
-  });
+  const seedFile = (n: number) =>
+    seedProjectFile(project.id, {
+      slug: `${label}-file-${n}`,
+      title: `File ${label} ${n}`,
+      sourceScopeKind: 'mod_file',
+      sourceScopeKey: `${label}-scope`,
+    });
+  // In turn, so the file ids follow the slugs.
+  const files = [await seedFile(1), await seedFile(2)];
   await db.insert(projectSourceStrings).values(
     [1, 2].map((n) => ({
       projectId: project.id,
-      fileId: file.id,
+      fileId: files[n - 1].id,
       instanceId: `0x${label}000${n}`,
       instanceIdShort: `${label}000${n}`,
       sourceLocale: 'en',
@@ -57,9 +64,9 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
     })),
   );
   const rows = await seedTranslations(
-    SEEDED_STATUSES.map((status) => ({
+    TRANSLATION_STATUSES.map((status, i) => ({
       projectId: project.id,
-      fileId: file.id,
+      fileId: files[i % 2].id,
       instanceId: `0x${label}-${status}`,
       englishText: `English ${label} ${status}`,
       sourceScopeKind: 'mod_file' as const,
@@ -89,7 +96,7 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
       englishText: row.englishText,
       vietnameseText: row.vietnameseText!,
       projectId: project.id,
-      fileId: file.id,
+      fileId: row.fileId,
       projectKind: kind,
       // Set explicitly: the fresh migration replay has no default here (W0-08b gap), live has 'BASE_GAME'.
       sourceScopeKind: 'mod_file' as const,
@@ -98,7 +105,7 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
       sourceHash: `hash-${label}-${row.status}`,
     })),
   );
-  return { project, file };
+  return { project, files };
 }
 
 async function readTables() {
@@ -171,7 +178,7 @@ async function callDelete(projectId: string) {
 assert.equal(FIXTURE, 'tests/fixtures/project-delete.expected.json');
 const fixture = UPDATE ? undefined : JSON.parse(readFileSync('tests/fixtures/project-delete.expected.json', 'utf8'));
 const recorded: Record<string, unknown> = {};
-const CASES = ['delete', 'refuseMissingProject', 'refuseVanillaProject'];
+const CASES = ['delete', 'deleteThroughRoute', 'refuseMissingProject', 'refuseVanillaProject'];
 
 after(() => {
   if (!UPDATE) return;
@@ -191,7 +198,10 @@ test('deleteProjectCascade removes every row of the mod project, approved and hu
   const doomed = await seedProjectRows('doomed', 'mod');
   const kept = await seedProjectRows('kept', 'mod');
   const names = new Map([[doomed.project.id, '<project-doomed>'], [kept.project.id, '<project-kept>']]);
-  const ids = new Map([...names, [doomed.file.id, '<file-doomed>'], [kept.file.id, '<file-kept>']]);
+  const ids = new Map([
+    ...names,
+    ...[doomed, kept].flatMap(({ files }, p) => files.map((file, f) => [file.id, `<file-${p ? 'kept' : 'doomed'}-${f + 1}>`] as const)),
+  ]);
   const before = await countsByProject(names);
   const keptBefore = await readTables();
 
@@ -212,7 +222,15 @@ test('deleteProjectCascade removes every row of the mod project, approved and hu
     const left = new Set(tables[table].map((row) => row.id));
     assert.deepEqual(tables[table], keptBefore[table].filter((row) => left.has(row.id)), `${table} rows left changed`);
   }
-  assert.deepEqual((await countsByProject(names)).translationStatuses, { '<project-kept>': [...SEEDED_STATUSES] });
+  assert.deepEqual((await countsByProject(names)).translationStatuses, { '<project-kept>': [...TRANSLATION_STATUSES] });
+});
+
+// The route's success bytes, so a later change to the DELETE contract (W8-14 confirmation token) diffs against them.
+test('DELETE deletes a mod project and returns the cascade summary', async () => {
+  const doomed = await seedProjectRows('route', 'mod');
+  const response = await callDelete(doomed.project.id);
+  assert.equal((await readTables()).projects.length, 0);
+  check('deleteThroughRoute', { ...response, body: response.body.replaceAll(doomed.project.id, '<project-route>') }, new Map());
 });
 
 test('DELETE refuses a missing project with 404 and deletes nothing', async () => {

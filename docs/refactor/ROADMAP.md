@@ -330,7 +330,7 @@ Status table.
   PR never moves code. Each behaviour PR carries a test that shows the old and the new behaviour.
 - **Tests are never weakened** (SPEC constraint 8). A text assert may be re-pointed through `readModuleSource` or
   replaced by a behavioural test in the same PR; the ratchet from W0-02a only goes down. One exception, stated here so
-  reviewers do not flag it: when a wave deletes dead code (W0-11a/b, W1-08, W6-09a-c, W6-10a-c), a text assert whose only
+  reviewers do not flag it: when a wave deletes dead code (W0-11a/b, W1-08, W1-09, W6-09a-c, W6-10a-c), a text assert whose only
   target is the deleted code goes with it; there is no behaviour left to test. The PR lists each removed assert.
 - **No live writes** (SPEC constraint 2). No step of any wave writes `translations`, `translation_versions`,
   `translation_suggestions` or `semantic_translation_memory` on the live DB, and no runtime verify uses the live stack.
@@ -2505,7 +2505,7 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
 - Every writer of those four tables that a wave moved or edited was characterized first (W0-09a-c matrix, W1-06,
   W9-07 characterizations, or a test named in `characterizedBy`); every other writer is listed with its reason in
   `tests/architecture/untouched-writers.json`, and the W0-09d CI check is green on main. Every unguarded writer the
-  matrix recorded is closed by a merged Phase 1 H-track row (W1-07, W1-08 and any `W1-09`...).
+  matrix recorded is closed by a merged Phase 1 H-track row (W1-07, W1-08, W1-09 and any `W1-10`...).
 - SPEC G6 sizes: `wc -l app/workspace/page.tsx` under 1,500; no file under `services/<context>/` over 1,000 lines
   (`wc -l` over `services/*/` in the W10-01 report).
 - The 45 MCP tools keep names, input schemas, defaults and output shapes: `tools-list` snapshots and route-shape

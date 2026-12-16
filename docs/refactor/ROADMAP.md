@@ -2320,6 +2320,17 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   claim lists the grep result), which stay in the service for W5-04c. `test-evaluation-guards` imports the moved domain
   functions directly; its env stubs stay until W5-04c.
 - Verify / Acceptance / Rollback: as W5-04a.
+- Roadmap correction (2026-12-16, at execution): (1) `toCandidateScore` stays in the service: its `metadata` parameter
+  is typed `ReturnType<typeof buildEvaluationMetadata>` from `lib/evaluation-metadata`, which `domain/` may not import;
+  `candidate-policy.ts` starts with `getCandidateScorePercent` only and W5-04c adds the env functions. (2)
+  `deterministicBlockedEvaluation` (inside the `inspectTranslationCandidate` range) calls `finalizeCandidateEvaluation`,
+  so it stays in the service with it. (3) `SCORE_WEIGHTS` moves into `safety.ts` with `weightedRubricScore`, its only
+  user ("pure helpers"). (4) `EvaluationGlossaryMatch` and `EvaluationSafetyOptions`, which W5-04a left in the service,
+  move verbatim into `deterministic-checks.ts`; a separate type-only commit then declares `EvaluationGlossaryMatch` by
+  its two fields (`{ englishTerm: string; vietnameseTerm: string }`, the same fields `Pick<AiContextPack[...]>` gave)
+  so the file imports no service type. Without it every deterministic check and `inspectTranslationCandidate` would
+  have to stay in the service. The service still passes `contextPack.glossaryMatches` to these functions, so the
+  compiler keeps checking the two shapes agree.
 
 ### W5-04c Env threshold as a parameter for the candidate policy
 - Type: refactor; Size: ~150; Deps: W5-04b; Parallel: as W5-04a; OWNER-NOTIFY: no

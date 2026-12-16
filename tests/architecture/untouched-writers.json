@@ -1,0 +1,107 @@
+[
+  {
+    "file": "app/api/debug/seed/route.ts",
+    "symbol": "seedWorkspace",
+    "tables": ["translations"],
+    "reason": "Debug seed route: re-points translations to the seeded project and file. W8-07 deletes the route; deleting lines passes the check.",
+    "characterizedBy": null
+  },
+  {
+    "file": "app/api/dictionary/strings/route.ts",
+    "symbol": "DELETE",
+    "tables": ["translations"],
+    "reason": "Detaches translations from deleted Lot 51 source strings (delete-all and scoped branches). W3-10 characterizes it and sets characterizedBy before W9-07b thins the route.",
+    "characterizedBy": null
+  },
+  {
+    "file": "scripts/ops/reevaluate-fallback-scores.ts",
+    "symbol": "markLegacyFallbackScoresNotScored",
+    "tables": ["translations"],
+    "reason": "One-off ops repair: rewrites candidate scores, confidence and evaluation reason of legacy fallback rows, not text or status. The check blocks the whole file, so W6-05b and W6-05c need a DB characterization merged first (see their roadmap entries); W3-06 only calls its exported flag parser.",
+    "characterizedBy": null
+  },
+  {
+    "file": "scripts/ops/seed-scratch-project.ts",
+    "symbol": "main",
+    "tables": ["translations"],
+    "reason": "SCRATCH seeder (W0-13b, extended by W3-09): it refuses every database whose name does not end in _scratch, so it cannot write live rows. That refusal is the characterization.",
+    "characterizedBy": "tests/mcp-route-shapes.test.ts"
+  },
+  {
+    "file": "services/dictionary.service.ts",
+    "symbol": "ingestSimpleVietnameseTranslations",
+    "tables": ["translationSuggestions", "translationVersions", "translations"],
+    "reason": "Ingest of simple Vietnamese uploads. dictionary.service.ts is not split (SPEC non-goal, checked in W10-01) and no wave edits this path.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/dictionary.service.ts",
+    "symbol": "markTranslationsStaleForChangedSources",
+    "tables": ["translations"],
+    "reason": "Marks translations stale when a dictionary upload changes their English source; called by the ingest. W5-09 characterizes the ingest (tests/db/dictionary-ingest.db.test.ts) and may set characterizedBy.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/dictionary.service.ts",
+    "symbol": "upsertDictionaryRecords",
+    "tables": ["translationSuggestions", "translationVersions", "translations"],
+    "reason": "Dictionary upload upsert (merge and merge_mark_missing). dictionary.service.ts is not split (SPEC non-goal); W5-09 characterizes the ingest (tests/db/dictionary-ingest.db.test.ts) and may set characterizedBy.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/dlc-context.service.ts",
+    "symbol": "backfillRows",
+    "tables": ["translations"],
+    "reason": "Backfills dlcTag and categoryTag only, never text or status. No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/project-source.service.ts",
+    "symbol": "markProjectTranslationsStale",
+    "tables": ["translations"],
+    "reason": "Sets the evaluation reason of a mod project's translations when its source changes. No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/project.service.ts",
+    "symbol": "deleteProjectCascade",
+    "tables": ["translations"],
+    "reason": "Deletes every translation of a mod project (refuses non-mod projects) inside the project delete transaction. No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/semantic-memory.service.ts",
+    "symbol": "bulkDeleteSemanticMemoryByTestScopePrefix",
+    "tables": ["semanticTranslationMemory"],
+    "reason": "Deletes semantic memory rows of a test scope prefix (MCP test cleanup). No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/semantic-memory.service.ts",
+    "symbol": "bulkDeleteSemanticMemoryRecords",
+    "tables": ["semanticTranslationMemory"],
+    "reason": "Admin bulk delete of semantic memory rows by id. No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/semantic-memory.service.ts",
+    "symbol": "deleteSemanticMemoryRecord",
+    "tables": ["semanticTranslationMemory"],
+    "reason": "Admin delete of one semantic memory row. No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/semantic-memory.service.ts",
+    "symbol": "removeSemanticMemoryByTranslationId",
+    "tables": ["semanticTranslationMemory"],
+    "reason": "Removes the memory row of a translation (semantic-remove queue job). No wave moves or edits it.",
+    "characterizedBy": null
+  },
+  {
+    "file": "services/semantic-memory.service.ts",
+    "symbol": "syncSemanticMemoryForTranslation",
+    "tables": ["semanticTranslationMemory", "translations"],
+    "reason": "Semantic-index queue job: upserts the memory row of an approved translation and stamps its source review snapshot, never text or status. No wave moves or edits it.",
+    "characterizedBy": null
+  }
+]

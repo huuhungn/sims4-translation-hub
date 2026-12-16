@@ -3138,12 +3138,13 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
         .where(whereExpr);
 
       const skippedProtected = includeApproved ? 0 : Number(matched?.protectedTotal ?? 0);
-      const deleteCount = Number(matched?.total ?? 0) - skippedProtected;
-      if (deleteCount === 0) {
+      if (Number(matched?.total ?? 0) - skippedProtected === 0) {
         return { deletedCount: 0, skippedProtected };
       }
 
-      await tx.delete(translations).where(deleteWhere);
+      // Count what the DELETE removed: rows can change status between the count above and this statement.
+      const deleted = await tx.delete(translations).where(deleteWhere).returning({ id: translations.id });
+      const deleteCount = deleted.length;
 
       await tx.insert(auditLog).values({
         action: 'workspace.bulk_delete_filtered',

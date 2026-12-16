@@ -171,6 +171,7 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
       for (const search of [undefined, 'needle']) {
         const label = JSON.stringify({ fileId: fileId ?? null, status: status ?? null, search: search ?? null });
         const statements = recordingDb((statement) => {
+          if (statement.op === 'delete') return [{ id: 1 }, { id: 2 }];
           if (statement.op !== 'select') return [];
           if (statement.table === translations) return [{ total: 3, protectedTotal: 1 }];
           if (statement.table === projectFiles) return [fileScope];
@@ -220,6 +221,8 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
 test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the counted WHERE and skips nothing', async () => {
   const fileScope = scope();
   const statements = recordingDb((statement) => {
+    // The DELETE removes 2 of the 3 counted rows (one changed in between): deletedCount reports the DELETE.
+    if (statement.op === 'delete') return [{ id: 1 }, { id: 2 }];
     if (statement.op !== 'select') return [];
     if (statement.table === translations) return [{ total: 3, protectedTotal: 1 }];
     if (statement.table === projectFiles) return [fileScope];
@@ -227,7 +230,7 @@ test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the count
   });
   assert.deepEqual(
     await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: fileScope.fileId, includeApproved: true }),
-    { deletedCount: 3, skippedProtected: 0 }
+    { deletedCount: 2, skippedProtected: 0 }
   );
   const [count] = statements.filter((s) => s.op === 'select' && s.table === translations);
   const [deleted] = statements.filter((s) => s.op === 'delete' && s.table === translations);

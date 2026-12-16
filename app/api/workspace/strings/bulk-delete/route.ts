@@ -24,6 +24,8 @@ const scopeDeleteSchema = z.object({
     })
     .optional()
     .default({}),
+  // Approved and human_edited rows are kept unless this is true; the workspace page never sends it.
+  includeApproved: z.boolean().optional(),
 });
 
 const bulkDeleteSchema = z.union([idDeleteSchema, scopeDeleteSchema]);
@@ -45,6 +47,7 @@ export async function POST(request: NextRequest) {
           fileId: body.filters.fileId,
           status: body.filters.status,
           search: body.filters.search,
+          includeApproved: body.includeApproved,
         });
 
       return NextResponse.json({
@@ -52,6 +55,7 @@ export async function POST(request: NextRequest) {
         data: {
           deletedIds: [],
           deletedCount: result.deletedCount,
+          skippedProtected: result.skippedProtected,
         },
       });
     }

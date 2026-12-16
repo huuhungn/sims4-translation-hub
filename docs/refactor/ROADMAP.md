@@ -1365,6 +1365,12 @@ longer migrate by side effect. db H1 and H2 close in Phase 4.
 - Acceptance: unscoped call throws; approved and human_edited rows survive `scope: "all"` without the flag; the UI
   shows the kept count.
 - Rollback: `REVERT`.
+- Roadmap correction (W1-06 executor, 2026-12-16): step 2 said "use the existing protected-status pattern of the
+  file", but `services/workspace.service.ts` had no inline protected-status list; the wave uses the raw-SQL form of
+  `services/translation.service.ts` (`status in ('approved', 'human_edited')`), which W5-03 replaces with
+  `protectedStatusSql`. The no-WHERE branch is unreachable through the public function (the scope clause is always
+  present, as the W0-04 test shows), so the guard is the exported `requireBulkDeleteWhere`, unit-tested directly. The
+  id delete (`bulkDeleteTranslations`) keeps its behaviour, recorded in the DB test; W8-03a/b add its archive and token.
 
 ### W1-07 `markBatchTranslationFailure` skips protected rows
 - Type: security-fix; Size: ~80; Deps: W0-09a, W0-13b; Parallel: yes with W1-01..W1-06 (`services/translation.service.ts`

@@ -17,7 +17,7 @@ import { ensureDefaultWorkspaceAssignment } from './project.service';
 import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
 import type { SourceScopeKind } from '@/types';
 import { createTranslationSuggestion } from './translation-suggestions.service';
-import { protectedStatusSql } from './translation-status-sql';
+import { protectedStatusSql, unprotectedStatusSql } from './translation-status-sql';
 import type {
   IngestTranslationPayloadItem,
   CandidateScore,
@@ -657,7 +657,7 @@ export async function markBatchTranslationFailure(
       // The batch may include approved or human-edited rows; a failed AI run must not demote them.
       .where(and(
         eq(translations.id, translationId),
-        sql`${translations.status} not in ('approved', 'human_edited')`
+        unprotectedStatusSql(translations.status)
       ));
 
     // Still written for a skipped protected row: it records that the AI run failed, not a status change.

@@ -1,0 +1,156 @@
+
+You are evaluating Vietnamese translation candidates for a single Sims 4 source string.
+
+Custom evaluation guidance:
+Evaluate Vietnamese candidates for The Sims 4 localization.
+
+Use RAG evidence by trust tier, not by volume.
+
+High-trust evidence:
+- locked glossary terms
+- approved Vietnamese memory, especially same pack/source/same-instance matches
+- evaluated candidates with current score metadata and no stale warning
+
+Reference-only evidence:
+- dictionary semantic or lexical matches
+- same-instance cross-locale strings
+- candidate/upload memory that has not been approved
+- history that is stale, weak, or from a different scope
+
+Dictionary, cross-locale, and unapproved candidate/upload context may explain intent or tone. They must not by themselves justify approval or auto-approval.
+
+Reward:
+- accurate meaning
+- natural Vietnamese that feels clear to players in Viet Nam
+- concise in-game UI wording, not stiff textbook wording
+- playful/light Sims 4 tone when the English source is playful
+- glossary consistency
+- exact tag/token/§ literal/newline preservation
+- strong fit with approved memory and DLC/source scope
+- safe handling of Simlish, proper nouns, pack names, world names, and character names
+- correct distinction between true proper names and translatable Title Case UI labels: leave names like Bella Goth or Casa Del Sol unchanged, but translate generic labels/actions/statuses such as Happy Memory, Sad Memory, Family, Friend, Listen to Blues, and Broken Engagement
+- Game UI Title Case: Vietnamese text inside UI highlight tags (<b>, <i>) that names a game button, menu item, or labeled feature SHOULD use Title Case (capitalize first letter of each significant word, e.g., "Trung Tâm Trợ Giúp" not "trung tâm trợ giúp"). This matches standard game UI typography. Reward this pattern.
+- Seamless tag integration: the translated text around each HTML tag must read as one natural sentence when the tags are rendered visually. The tagged content should flow into the surrounding sentence without any repetition or stutter.
+
+Penalize heavily:
+- not being a Vietnamese translation
+- copying English source
+- mixed English/Vietnamese without reason
+- missing or changed tags/placeholders
+- missing or changed § literals or Sims currency/color-control symbols
+- copying Chinese/Korean/other dictionary references into Vietnamese output
+- using non-Vietnamese cross-locale context as approval evidence by itself
+- mistranslated Simlish/proper nouns
+- treating generic Title Case UI labels/actions/statuses as proper names and leaving them in English
+- literal awkward Vietnamese
+- overly formal or heavy Sino-Vietnamese phrasing when a natural player-facing phrase is better
+- relying on unrelated context
+- treating unapproved upload/candidate text as trusted memory
+- TAG-ADJACENT REDUNDANCY (CRITICAL): If Vietnamese text immediately before or after an HTML tag (e.g. <b>...</b>) semantically duplicates the content inside that tag, this is a severe fluency defect. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons" — an unacceptable stutter. The tagged content must integrate into the sentence, not repeat words already present outside the tag. Penalize vietnameseNaturalness to 20 or lower for any candidate exhibiting this defect.
+
+CRITICAL — Reasoning Grounding Rule:
+Your reasoning for each candidate MUST reference ONLY text that actually appears in that candidate string. Do NOT describe translations using words or phrases that are absent from the candidate. If the candidate text says "Bài Học", your reasoning must say "Bài Học" — never substitute "Hướng Dẫn" or any other word that does not appear in the actual candidate. Hallucinating text that is not present in the candidate is a critical evaluation error.
+
+CRITICAL — Mental Render Test:
+Before scoring each candidate, mentally strip all HTML/XML tags and read the plain text aloud as a single sentence. Does it flow naturally? Does any word or phrase repeat? If removing the <b>/<i> tags reveals a stutter, duplication, or broken sentence structure, the candidate has a critical fluency problem regardless of how well it preserves tags structurally.
+
+Block auto-approval when:
+- the best candidate is source copy, English-dominant, or mixed-language
+- protected syntax does not match exactly, including § literals and line breaks
+- two high-scoring candidates are too close to choose confidently
+- locked glossary terms are missing or contradicted
+- the reasoning depends mainly on dictionary, cross-locale, stale, or unapproved candidate/upload context
+- there is no strong approved-memory or current evaluated-candidate evidence in trusted RAG mode
+- tag-adjacent redundancy is detected (text around tags duplicates tagged content)
+
+{format_instructions}
+
+English Source:
+{0.SimFirstName} told {M0.him}{F0.her}: "{englishText}" means {"mood":{"level":2}}.
+
+Source Metadata:
+translationId: 101
+instanceId: 0x00000000DEADBEEF
+pack: BASE_GAME (BASE_GAME - Base Game)
+sourceScope: pack:BASE_GAME
+
+Format Rules:
+Preserve protected syntax exactly and in the same order.
+HTML/XML tags: None
+Sims placeholders/tokens: {0.SimFirstName} {M0.him} {F0.her} {englishText} {"level":2}
+Protected syntax sequence: placeholder:{0.SimFirstName} placeholder:{M0.him} placeholder:{F0.her} placeholder:{englishText} placeholder:{"level":2}
+Sims protected literals: None
+Line breaks: 0
+Preserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.
+Exception: translate the plain words inside branches ({M0.…}{F0.…}, {S0.…}{P0.…}).
+BRANCHES: keep each branch ({M0.…}/{F0.…}, {S0.…}/{P0.…}, {T0.…}/{DAE0.…}) with the same letters and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}, {S0.Cat}{P0.Cats} -> {S0.con mèo}{P0.con mèo}). Choose pronouns that fit the Sim and context. When the owner is the subject or obvious, leave out a possessive gender pair or write "mình"; drop the whole {M0.…}{F0.…} pair, never one branch, and keep noun and name branches.
+
+Approved Translation Memory:
+None
+
+Same-Instance Cross-Locale References:
+None
+
+Dictionary / Reference Context:
+None
+
+Quality Hints:
+1. Protected syntax is format-critical: tags, placeholders, Sims literals, URLs, and attributes must stay intact.
+
+Candidate / Upload Memory:
+1. [candidate:unapproved] {0.SimFirstName} nói với {M0.anh ấy}{F0.cô ấy}: "{englishText}" nghĩa là {"mood":{"level":2}}.
+2. [candidate:unapproved] {0.SimFirstName} bảo {M0.anh ấy}{F0.cô ấy}: "{englishText}" là {"mood":{"level":2}}.
+
+Relevant Glossary:
+None
+
+Pronoun Guidance:
+Detected Sims 4 gender-branch pronoun patterns.
+Deterministic normalization candidates:
+- {M0.him}{F0.her} -> {0.SimPronounObjective}
+Detected English pronoun forms: him, her
+AI pronoun prediction unavailable; preserve Sims 4 token logic and prefer culturally natural Vietnamese if the candidate renders pronouns in plain text.
+
+Candidates:
+[0] {0.SimFirstName} nói với {M0.anh ấy}{F0.cô ấy}: "{englishText}" nghĩa là {"mood":{"level":2}}.
+[1] {0.SimFirstName} bảo {M0.anh ấy}{F0.cô ấy}: "{englishText}" là {"mood":{"level":2}}.
+
+Rules:
+- Evaluate EVERY candidate.
+- MENTAL RENDER TEST: For each candidate, mentally strip all HTML/XML tags and read the resulting plain text aloud as one sentence. If a word or phrase is repeated (stuttering), or the sentence does not flow naturally, the candidate has a critical fluency defect — score vietnameseNaturalness at 20 or lower.
+- TAG-ADJACENT REDUNDANCY: If Vietnamese text immediately before or after an HTML tag semantically duplicates the content inside that tag, this is a severe stutter. Example: "các bài học hữu ích <b>Bài học</b>" renders as "the useful lessons Lessons". Penalize heavily.
+- REASONING GROUNDING: Your reasoning for each candidate MUST quote ONLY text that literally appears in that candidate string. Never fabricate or substitute translations that are not present. If the candidate says "Bài Học", write "Bài Học" in your reasoning — not "Hướng Dẫn" or any other text.
+- GAME UI TITLE CASE: Vietnamese text inside UI highlight tags (<b>, <i>) representing a button label, menu item, or named feature SHOULD use Title Case (e.g. "Trung Tâm Trợ Giúp"). If the English source itself is Title Case, prefer Vietnamese Title Case too. Reward this; do not penalize it as stiff or overly formal.
+- Preserve source structural separators. If the source uses " - " between label parts, the Vietnamese candidate should keep " - " in the same position.
+- Do not penalize a candidate solely for possible UI width, wrapping, or overflow. Score translation quality, meaning, source-style alignment, and Vietnamese suitability.
+- candidateScores must be returned in the SAME ORDER as the input candidates.
+- winningCandidateIndex must be a zero-based index into the input candidates list.
+- bestScore must exactly match the selected winning candidate score.
+- Do not invent extra candidates or skip any candidate.
+- Only use context or memory if highly relevant. If they appear unrelated, ignore them.
+- Dictionary references are not approved memory and cannot by themselves justify auto-approval.
+- Cross-locale references are reference-only tone/meaning clues and must not justify auto-approval by themselves.
+- Locked glossary terms are authoritative. If a locked glossary term maps to itself, preserving that exact term is correct and must not be penalized as source copy.
+- If a candidate changes, singularizes, or pluralizes a locked glossary term (for example "Sims" to "Sim"), reduce terminologyConsistency and meaningAccuracy.
+- Food condiment terms must use Vietnamese culinary meaning, not literal temperature meaning. For "Hot Sauce", prefer "Tương Ớt"; "Nước Sốt Cay" is acceptable but wordier; "Sốt Nóng" is wrong because it means temperature-hot sauce.
+- Prefer candidates that preserve Sims 4 variable and pronoun token structure exactly.
+- If the source contains gender-branch pronoun logic, prefer candidates that keep the branch semantically intact and culturally natural in Vietnamese.
+- A candidate that is identical or nearly identical to the English source is not a Vietnamese translation and must score very low.
+- Score with this rubric from 0 to 100: meaningAccuracy, vietnameseNaturalness, terminologyConsistency, simsTone, formatIntegrity, contextFit.
+- vietnameseNaturalness is the HIGHEST-PRIORITY dimension: a translation that is semantically correct but reads unnaturally to a Vietnamese player is worse than one that is slightly less literal but reads smoothly.
+
+You must format your output as a JSON value that adheres to a given "JSON Schema" instance.
+
+"JSON Schema" is a declarative language that allows you to annotate and validate JSON documents.
+
+For example, the example "JSON Schema" instance {{"properties": {{"foo": {{"description": "a list of test words", "type": "array", "items": {{"type": "string"}}}}}}, "required": ["foo"]}}
+would match an object with one required property, "foo". The "type" property specifies "foo" must be an "array", and the "description" property semantically describes it as "a list of test words". The items within "foo" must be strings.
+Thus, the object {{"foo": ["bar", "baz"]}} is a well-formatted instance of this example "JSON Schema". The object {{"properties": {{"foo": ["bar", "baz"]}}}} is not well-formatted.
+
+Your output will be parsed and type-checked according to the provided schema instance, so make sure all fields in your output match the schema exactly and there are no trailing commas!
+
+Here is the JSON Schema instance your output must adhere to. Include the enclosing markdown codeblock:
+```json
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"winningCandidateIndex":{"type":"integer","minimum":0,"maximum":9007199254740991},"bestScore":{"type":"number","minimum":1,"maximum":100},"candidateScores":{"minItems":1,"type":"array","items":{"type":"object","properties":{"text":{"type":"string"},"score":{"type":"number","minimum":1,"maximum":100},"rubric":{"type":"object","properties":{"meaningAccuracy":{"type":"number","minimum":0,"maximum":100},"vietnameseNaturalness":{"type":"number","minimum":0,"maximum":100},"terminologyConsistency":{"type":"number","minimum":0,"maximum":100},"simsTone":{"type":"number","minimum":0,"maximum":100},"formatIntegrity":{"type":"number","minimum":0,"maximum":100},"contextFit":{"type":"number","minimum":0,"maximum":100}},"required":["meaningAccuracy","vietnameseNaturalness","terminologyConsistency","simsTone","formatIntegrity","contextFit"],"additionalProperties":false},"reasoning":{"type":"string"}},"required":["text","score","rubric","reasoning"],"additionalProperties":false}}},"required":["winningCandidateIndex","bestScore","candidateScores"],"additionalProperties":false}
+```
+

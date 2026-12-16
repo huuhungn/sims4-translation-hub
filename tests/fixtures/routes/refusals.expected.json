@@ -1,0 +1,125 @@
+{
+  "wave": "W3-10",
+  "cases": {
+    "DELETE /api/dictionary/strings empty body": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\"}}"
+    },
+    "DELETE /api/dictionary/strings empty rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\"}}"
+    },
+    "DELETE /api/dictionary/strings deleteAll false without rows": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\"}}"
+    },
+    "DELETE /api/dictionary/strings blank instanceId": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\"}}"
+    },
+    "DELETE /api/dictionary/strings invalid JSON": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"An unexpected error occurred\"}}"
+    },
+    "POST /api/ingest/lookup empty body": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Payload must include a non-empty instanceIds string array.\"}}"
+    },
+    "POST /api/ingest/lookup empty items": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Payload must include a non-empty instanceIds string array.\"}}"
+    },
+    "POST /api/ingest/lookup blank instanceId": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Payload must include a non-empty instanceIds string array.\"}}"
+    },
+    "POST /api/ingest/lookup invalid JSON": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"An unexpected error occurred\"}}"
+    },
+    "PATCH /api/packs/[id] non-numeric id": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"id\"],\"code\":\"invalid_type\",\"message\":\"Invalid input: expected number, received NaN\"}]}}"
+    },
+    "PATCH /api/packs/[id] zero id": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"id\"],\"code\":\"too_small\",\"message\":\"Too small: expected number to be >0\"}]}}"
+    },
+    "PATCH /api/packs/[id] unknown pack type": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"packType\"],\"code\":\"invalid_value\",\"message\":\"Invalid option: expected one of \\\"base_game\\\"|\\\"expansion\\\"|\\\"game_pack\\\"|\\\"stuff_pack\\\"|\\\"kit\\\"|\\\"creator_kit\\\"|\\\"extra_content\\\"|\\\"unknown\\\"\"}]}}"
+    },
+    "PATCH /api/packs/[id] blank name": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"name\"],\"code\":\"too_small\",\"message\":\"Too small: expected string to have >=1 characters\"}]}}"
+    },
+    "PATCH /api/packs/[id] invalid JSON": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INVALID_JSON\",\"message\":\"Request body must be valid JSON.\"}}"
+    },
+    "DELETE /api/packs/[id] non-numeric id": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"id\"],\"code\":\"invalid_type\",\"message\":\"Invalid input: expected number, received NaN\"}]}}"
+    },
+    "DELETE /api/packs/[id] negative id": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"id\"],\"code\":\"too_small\",\"message\":\"Too small: expected number to be >0\"}]}}"
+    },
+    "POST /api/packs/unmapped/[id]/map non-numeric id": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"An unexpected error occurred.\"}}"
+    },
+    "POST /api/packs/unmapped/[id]/map missing packCode": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"packCode\"],\"code\":\"invalid_type\",\"message\":\"Invalid input: expected string, received undefined\"}]}}"
+    },
+    "POST /api/packs/unmapped/[id]/map unknown pack type": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\",\"message\":\"Request validation failed.\",\"details\":[{\"path\":[\"packType\"],\"code\":\"invalid_value\",\"message\":\"Invalid option: expected one of \\\"base_game\\\"|\\\"expansion\\\"|\\\"game_pack\\\"|\\\"stuff_pack\\\"|\\\"kit\\\"|\\\"creator_kit\\\"|\\\"extra_content\\\"|\\\"unknown\\\"\"}]}}"
+    },
+    "POST /api/packs/unmapped/[id]/map invalid JSON": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"An unexpected error occurred.\"}}"
+    },
+    "DELETE /api/packs/unmapped/[id] non-numeric id": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"An unexpected error occurred.\"}}"
+    },
+    "POST /api/prompts empty body": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"Invalid payload\",\"details\":{\"_errors\":[],\"modelName\":{\"_errors\":[\"Invalid input: expected string, received undefined\"]},\"evaluationPrompt\":{\"_errors\":[\"Invalid input: expected string, received undefined\"]},\"fallbackPrompt\":{\"_errors\":[\"Invalid input: expected string, received undefined\"]}}}"
+    },
+    "POST /api/prompts short prompts": {
+      "status": 400,
+      "contentType": "application/json",
+      "body": "{\"error\":\"Invalid payload\",\"details\":{\"_errors\":[],\"evaluationPrompt\":{\"_errors\":[\"Too small: expected string to have >=10 characters\"]},\"fallbackPrompt\":{\"_errors\":[\"Too small: expected string to have >=10 characters\"]}}}"
+    },
+    "POST /api/prompts invalid JSON": {
+      "status": 500,
+      "contentType": "application/json",
+      "body": "{\"success\":false,\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"An unexpected error occurred\"}}"
+    }
+  }
+}

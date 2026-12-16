@@ -56,7 +56,7 @@ function readIds(args: string[]): number[] {
     .filter((value) => Number.isInteger(value) && value > 0);
 }
 
-function parseArgs(argv = process.argv.slice(2)): QualityReviewArgs {
+export function parseArgs(argv = process.argv.slice(2)): QualityReviewArgs {
   return {
     profile: readValue(argv, '--profile') ?? 'quality-small',
     limit: Math.max(1, Math.min(500, readNumber(argv, '--limit', 50))),

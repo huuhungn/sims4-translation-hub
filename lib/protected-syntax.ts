@@ -40,8 +40,9 @@ export interface ProtectedSyntaxRepairResult {
   comparison: ProtectedSyntaxComparison;
 }
 
+// [PH], [simFirstName]: a bracket is a token only without spaces; [Insert a joke here] is prose players read.
 const PROTECTED_SYNTAX_PATTERN =
-  /<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]]+\]|§(?:[0-9][0-9,.]*|[A-Za-z!?\-+*_#])?/g;
+  /<\/?[a-zA-Z][^<>]*>|\{[^{}]+\}|%%|%\w+|\[[^\[\]\s]+\]|§(?:[0-9][0-9,.]*|[A-Za-z!?\-+*_#])?/g;
 
 const LINE_BREAK_UNIT_PATTERN = /\\r\\n|\\n|\\r|\r\n|\n|\r/g;
 const LINE_BREAK_GROUP_PATTERN = /(?:(?:\\r\\n|\\n|\\r|\r\n|\n|\r))+/g;
@@ -448,6 +449,20 @@ export function repairGeneratedProtectedSyntax(
           break;
         }
       }
+    }
+  }
+
+  // A bracket token translated into words ([REDACTED] -> [ĐÃ XÓA]) is no longer a token: when the source has no spaced
+  // bracket notes of its own, every spaced bracket in the candidate is such a token, so put the source tokens back in order.
+  const decodedSource = decodeSimsText(sourceText);
+  const lostTokens = extractProtectedSyntax(sourceText).filter(
+    (item) => item.kind === 'token' && item.text.startsWith('[') && !repaired.includes(item.text)
+  );
+  const spacedBrackets = [...repaired.matchAll(/\[[^[\]]*\s[^[\]]*\]/g)];
+  if (lostTokens.length > 0 && !/\[[^[\]]*\s[^[\]]*\]/.test(decodedSource) && spacedBrackets.length === lostTokens.length) {
+    for (let index = spacedBrackets.length - 1; index >= 0; index -= 1) {
+      const match = spacedBrackets[index];
+      repaired = repaired.slice(0, match.index) + lostTokens[index].text + repaired.slice(match.index + match[0].length);
     }
   }
 

@@ -1,12 +1,14 @@
 // SPEC constraint 2: every drizzle writer of the four protected tables is either characterized by the protection
 // matrix (W0-09a-c, W1-06) or listed with a reason in tests/architecture/untouched-writers.json. A new writer anywhere
 // fails here until it is characterized or listed; scripts/check-untouched-writers.mjs blocks edits to listed files.
+// A function that writes only by calling such a writer (directly or through another one) is listed too, under
+// `delegating` (W3-11), and blocks edits to its file the same way until characterizedBy is set.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import { effectiveEntries, findViolations, LIST_FILE, moduleStem, parseNumstat } from '../../scripts/check-untouched-writers.mjs';
+import { effectiveEntries, findViolations, LIST_FILE, listEntries, moduleStem, parseNumstat } from '../../scripts/check-untouched-writers.mjs';
 import { readSources } from '../_lib/module-source';
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -52,7 +54,10 @@ const MATRIX: Record<string, string> = {
 };
 
 type Entry = { file: string; symbol: string; tables: string[]; reason: string; characterizedBy: string | null };
-const ENTRIES = JSON.parse(readSources(LIST_FILE)) as Entry[];
+type Delegating = { file: string; symbol: string; calls: string[]; characterizedBy: string | null };
+const LIST = JSON.parse(readSources(LIST_FILE)) as { writers: Entry[]; delegating: Delegating[] };
+const ENTRIES = LIST.writers;
+const DELEGATING = LIST.delegating;
 
 // The outermost named function around a node (a nested `const run = async (tx) => ...` reports its parent), or
 // '<module>' for top-level code.
@@ -84,19 +89,84 @@ function scanWriters(file: string, text: string): Map<string, string[]> {
   return new Map([...found].map(([key, tables]) => [key, [...tables].sort()]));
 }
 
+const scannedFiles = () => execFileSync('git', ['ls-files', '--', ...SCANNED_DIRS], { cwd: ROOT, encoding: 'utf8' })
+  .split('\n')
+  .filter((f) => /\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(f));
+
 function scanRepo(): Map<string, string[]> {
-  const files = execFileSync('git', ['ls-files', '--', ...SCANNED_DIRS], { cwd: ROOT, encoding: 'utf8' })
-    .split('\n')
-    .filter((f) => /\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(f));
   const all = new Map<string, string[]>();
-  for (const file of files) {
+  for (const file of scannedFiles()) {
     const text = readSources(file);
     if (/\.(insert|update|delete)\(/.test(text)) for (const [key, tables] of scanWriters(file, text)) all.set(key, tables);
   }
   return all;
 }
 
-const keyOf = (entry: Entry) => `${entry.file}#${entry.symbol}`;
+// A module specifier as a repo path without extension; package imports give null.
+function resolveModule(from: string, spec: string): string | null {
+  if (spec.startsWith('@/')) return moduleStem(spec.slice(2));
+  return spec.startsWith('.') ? moduleStem(path.posix.join(path.posix.dirname(from), spec)) : null;
+}
+
+// Every call to a plain or namespace-qualified name, as [`file#caller`, `module#callee`]. A name comes from a named
+// import (renamed or not), a namespace import, `const { a } = await import(...)`, or else the file itself.
+// shortcut: re-exports and function values passed around are not followed; a move wave that leaves a re-export shim
+// updates the moved entries' paths here.
+function scanCalls(file: string, text: string): Array<[string, string]> {
+  const named = new Map<string, string>();
+  const namespaces = new Map<string, string>();
+  const calls: ts.CallExpression[] = [];
+  const bind = (mod: string | null, local: string, imported: string) => mod && named.set(local, `${mod}#${imported}`);
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.importClause?.namedBindings) {
+      const mod = resolveModule(file, node.moduleSpecifier.text);
+      const bindings = node.importClause.namedBindings;
+      if (ts.isNamespaceImport(bindings)) { if (mod) namespaces.set(bindings.name.text, mod); }
+      else for (const el of bindings.elements) bind(mod, el.name.text, (el.propertyName ?? el.name).getText());
+    } else if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer
+      && ts.isAwaitExpression(node.initializer) && ts.isCallExpression(node.initializer.expression)
+      && node.initializer.expression.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [spec] = node.initializer.expression.arguments;
+      const mod = spec && ts.isStringLiteral(spec) ? resolveModule(file, spec.text) : null;
+      for (const el of node.name.elements) if (ts.isIdentifier(el.name)) bind(mod, el.name.text, (el.propertyName ?? el.name).getText());
+    } else if (ts.isCallExpression(node)) calls.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
+  const out: Array<[string, string]> = [];
+  for (const call of calls) {
+    const callee = call.expression;
+    let target: string | undefined;
+    if (ts.isIdentifier(callee)) target = named.get(callee.text) ?? `${moduleStem(file)}#${callee.text}`;
+    else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && namespaces.has(callee.expression.text)) {
+      target = `${namespaces.get(callee.expression.text)}#${callee.name.text}`;
+    }
+    if (target) out.push([`${file}#${writerSymbol(call)}`, target]);
+  }
+  return out;
+}
+
+// Functions that write the four tables only by calling a writer, directly or through another such function, mapped to
+// the names they call. A caller that is itself a matrix or listed writer stays out: its own entry covers its outcome.
+function findDelegating(calls: Array<[string, string]>, writerKeys: Set<string>): Map<string, string[]> {
+  const stemKey = (key: string) => `${moduleStem(key.split('#')[0])}#${key.split('#')[1]}`;
+  const targets = new Set([...writerKeys].map(stemKey));
+  const found = new Map<string, Set<string>>();
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [caller, callee] of calls) {
+      if (!targets.has(callee) || writerKeys.has(caller) || stemKey(caller) === callee) continue;
+      const names = found.get(caller) ?? new Set<string>();
+      if (names.has(callee.split('#')[1])) continue;
+      found.set(caller, names.add(callee.split('#')[1]));
+      targets.add(stemKey(caller));
+      grew = true;
+    }
+  }
+  return new Map([...found].map(([key, names]) => [key, [...names].sort()]));
+}
+
+const keyOf = (entry: { file: string; symbol: string }) => `${entry.file}#${entry.symbol}`;
 
 test('the scanner finds every writer form and names its outermost function', () => {
   const sample = [
@@ -128,13 +198,52 @@ test('every writer of the four tables is in the matrix or in untouched-writers.j
   for (const [key, entry] of listed) assert.deepEqual(entry.tables, scanned.get(key), `${key} tables`);
 });
 
-test('every untouched entry has a reason and a characterizedBy that is null or an existing test naming its module', () => {
-  const keys = ENTRIES.map(keyOf);
-  assert.deepEqual(keys, [...keys].sort(), 'entries sorted by file#symbol');
-  assert.equal(new Set(keys).size, keys.length, 'no duplicate entries');
-  for (const entry of ENTRIES) {
-    assert.deepEqual(Object.keys(entry).sort(), ['characterizedBy', 'file', 'reason', 'symbol', 'tables'], keyOf(entry));
-    assert.ok(entry.reason.trim().length > 20, `${keyOf(entry)} needs a reason`);
+test('the call scanner resolves imports and follows delegation through other functions', () => {
+  const files: Record<string, string> = {
+    'services/w.ts': 'export async function write() {}\nexport async function viaSameFile() { await write(); }',
+    'services/a.ts': "import { write as w } from './w';\nexport async function renamed() { await w(); }",
+    'app/api/x/route.ts': "import * as svc from '@/services/w';\nexport async function POST() { return svc.write(); }",
+    'scripts/y.ts': "async function main() { const { renamed } = await import('../services/a'); await renamed(); }\nmain();",
+    'lib/z.ts': "import { other } from '@/services/w';\nexport function write() {}\nexport const unrelated = () => { other(); write(); };",
+  };
+  const calls = Object.entries(files).flatMap(([file, text]) => scanCalls(file, text));
+  assert.deepEqual(Object.fromEntries(findDelegating(calls, new Set(['services/w.ts#write']))), {
+    'services/w.ts#viaSameFile': ['write'],
+    'services/a.ts#renamed': ['write'],
+    'app/api/x/route.ts#POST': ['write'],
+    'scripts/y.ts#main': ['renamed'],
+    'scripts/y.ts#<module>': ['main'],
+  });
+  // A caller that is a writer itself is not delegating.
+  assert.deepEqual([...findDelegating(calls, new Set(['services/w.ts#write', 'services/a.ts#renamed'])).keys()].sort(), [
+    'app/api/x/route.ts#POST', 'scripts/y.ts#<module>', 'scripts/y.ts#main', 'services/w.ts#viaSameFile',
+  ]);
+});
+
+test('every function that writes only through a writer is in the delegating list', () => {
+  const writerKeys = new Set([...Object.keys(MATRIX), ...ENTRIES.map(keyOf)]);
+  // Test scripts call writers on purpose; listing them would block edits to the tests themselves.
+  const files = scannedFiles().filter((file) => !file.startsWith('scripts/test-'));
+  const found = findDelegating(files.flatMap((file) => scanCalls(file, readSources(file))), writerKeys);
+  const listed = new Map(DELEGATING.map((entry) => [keyOf(entry), entry]));
+  const missing = [...found.keys()].filter((key) => !listed.has(key)).sort();
+  assert.deepEqual(missing, [], `list these delegating writers under "delegating" in ${LIST_FILE}`);
+  const stale = [...listed.keys()].filter((key) => !found.has(key));
+  assert.deepEqual(stale, [], 'these delegating entries call no writer any more: update or drop them');
+  for (const [key, entry] of listed) assert.deepEqual(entry.calls, found.get(key), `${key} calls`);
+});
+
+test('every list entry is sorted, has its fields and a characterizedBy that is null or an existing test naming its module', () => {
+  assert.deepEqual(Object.keys(LIST).sort(), ['delegating', 'writers']);
+  assert.equal(listEntries(LIST).length, ENTRIES.length + DELEGATING.length);
+  for (const [list, fields] of [[ENTRIES, ['characterizedBy', 'file', 'reason', 'symbol', 'tables']], [DELEGATING, ['calls', 'characterizedBy', 'file', 'symbol']]] as const) {
+    const keys = list.map(keyOf);
+    assert.deepEqual(keys, [...keys].sort(), 'entries sorted by file#symbol');
+    assert.equal(new Set(keys).size, keys.length, 'no duplicate entries');
+    for (const entry of list) assert.deepEqual(Object.keys(entry).sort(), fields, keyOf(entry));
+  }
+  for (const entry of [...ENTRIES, ...DELEGATING]) {
+    if ('reason' in entry) assert.ok(entry.reason.trim().length > 20, `${keyOf(entry)} needs a reason`);
     if (entry.characterizedBy !== null) {
       assert.ok(/\.test\.ts$/.test(entry.characterizedBy), `${keyOf(entry)} characterizedBy is a test file`);
       const text = readSources(entry.characterizedBy);

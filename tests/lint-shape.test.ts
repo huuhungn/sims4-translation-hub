@@ -14,6 +14,10 @@ assert.match(lintTranslation(longSource, padded).find((issue) => issue.code === 
 // Sources under 40 visible characters are skipped: labels legitimately change length.
 assert.ok(!codes('Offer to Tell Fortune', 'Xem Bói').includes('length_ratio'));
 assert.ok(!codes('Tired', 'Mệt Mỏi Rã Rời Cả Người').includes('length_ratio'));
+const source39 = 'Sims who garden every day grow happier.'; // 39 visible characters
+assert.equal([...source39].length, 39);
+assert.ok(!codes(source39, 'Vui.').includes('length_ratio'), 'just under the 40-character floor');
+assert.ok(codes(`${source39}!`, 'Vui.').includes('length_ratio'), 'at the 40-character floor');
 
 // Protected syntax does not count toward the length.
 const tagged = '{0.SimFirstName} has learned everything there is to know about {1.SimFirstName}:\n\n{2.String}';

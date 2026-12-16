@@ -125,7 +125,8 @@ const LENGTH_RATIO_LOW = 0.5;
 const LENGTH_RATIO_HIGH = 2.5;
 
 function visibleLength(text: string): number {
-  return visibleText(text).replace(/\s+/g, ' ').trim().length;
+  // Code points, so an emoji counts once.
+  return [...visibleText(text).replace(/\s+/g, ' ').trim()].length;
 }
 
 /** VI/EN visible length ratio when it is far outside what approved rows show, else null. */

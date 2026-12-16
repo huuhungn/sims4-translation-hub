@@ -25,7 +25,8 @@ registerTestDatabaseHooks();
 
 const FIXTURE = 'tests/fixtures/stbl/expected-export.json';
 const UPDATE = process.env.UPDATE_STBL_EXPORT_FIXTURE === '1';
-const expected: Record<string, unknown> = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+// The path stays a literal: tests/text-assert-ratchet.test.ts counts a read through a variable as a production read.
+const expected: Record<string, unknown> = JSON.parse(readFileSync('tests/fixtures/stbl/expected-export.json', 'utf8'));
 const recorded: Record<string, unknown> = {};
 
 // Fixed ids, so the package instance (a hash of project id and file slug) is pinned in the fixture.

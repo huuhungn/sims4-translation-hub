@@ -19,15 +19,13 @@ import {
   preflightWorkspaceStbl,
 } from '@/services/workspace.service';
 import { registerTestDatabaseHooks } from './harness';
-import { seedProject, seedProjectFile, seedTranslations } from './seed';
+import { seedProject, seedProjectFile, seedTranslations, spend } from './seed';
 
 registerTestDatabaseHooks();
 
 const FIXTURE = 'tests/fixtures/stbl/expected-export.json';
 const UPDATE = process.env.UPDATE_STBL_EXPORT_FIXTURE === '1';
-const expected: Record<string, unknown> = UPDATE
-  ? {}
-  : JSON.parse(readFileSync('tests/fixtures/stbl/expected-export.json', 'utf8'));
+const expected: Record<string, unknown> = JSON.parse(readFileSync(FIXTURE, 'utf8'));
 const recorded: Record<string, unknown> = {};
 
 // Fixed ids, so the package instance (a hash of project id and file slug) is pinned in the fixture.
@@ -41,7 +39,8 @@ function check(name: string, actual: unknown) {
 
 after(() => {
   if (UPDATE) {
-    writeFileSync(FIXTURE, `${JSON.stringify(recorded, null, 2)}\n`);
+    // Merge, so a filtered or partly failed run keeps the keys it did not record; drop a removed key by hand.
+    writeFileSync(FIXTURE, `${JSON.stringify({ ...expected, ...recorded }, null, 2)}\n`);
     return;
   }
   assert.deepEqual(Object.keys(recorded).sort(), Object.keys(expected).sort(), 'fixture keys');
@@ -59,7 +58,7 @@ function resources(binary: Uint8Array) {
 }
 
 // "_20261216" (export date) and "_g<version>" change from run to run.
-const stableFilename = (filename: string) => filename.replace(/_\d{8}(_g[^-.]+)?(?=(-TEST)?\.package$)/, '_<stamp>');
+const stableFilename = (filename: string) => filename.replace(/_\d{8}(_g[^-]+?)?(?=(-TEST)?\.package$)/, '_<stamp>');
 
 async function errorOf(run: () => Promise<unknown>) {
   try {
@@ -76,6 +75,7 @@ async function seedSources(
   file: FileRow,
   rows: Array<{ instanceId: string; text: string; scopeKey?: string; lifecycle?: string }>,
 ) {
+  spend(rows.length);
   await db.insert(projectSourceStrings).values(
     rows.map((row) => ({
       projectId: file.projectId,
@@ -93,6 +93,7 @@ async function seedSources(
 }
 
 async function seedLot51(instanceId: string, value: string, lifecycle: string) {
+  spend(1);
   const [row] = await db
     .insert(lot51StringSources)
     .values({

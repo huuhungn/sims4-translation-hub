@@ -103,25 +103,26 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W1-11 | Harden: workspace string deletes refuse approved and human_edited rows | security-fix | merged | #138 |
 | W1-12 | Harden: autosave keeps the previous protected text in a version row | security-fix | merged | #139 |
 | D1 | Deploy gate 1 (Phases 0-1) | ops | deployed 896fb35f35d3a7a7b429f7f56172f8d68bc21043 | - |
-| W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
-| W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
-| W2-03 | Drop `legacy-peer-deps` or register each conflict | ops | todo | - |
-| W2-04 | Pin base image digests, MCP `npm audit`, CI token hardening | ops | todo | - |
-| W2-05a | Dictionary ingest protection DB characterization | refactor | todo | - |
-| W2-05b | Dictionary ingest keeps `human_edited` rows | behavior-change | todo | - |
-| W3-01 | Golden fixtures for the 7 prompt templates | refactor | todo | - |
-| W3-02 | Evaluation flow LLM-replay test | refactor | todo | - |
-| W3-03 | Workspace scope and freshness SQL snapshots, list/count DB test | refactor | todo | - |
-| W3-04 | DB-backed STBL export characterization | refactor | todo | - |
-| W3-05 | Dictionary parser and pack-sync characterization (no DB) | refactor | todo | - |
-| W3-06 | Env loader and ops CLI flag characterization | refactor | todo | - |
-| W3-07 | Slot-pool order characterization | refactor | todo | - |
-| W3-08 | Dictionary-reference runs, reset and failures DB characterization | refactor | todo | - |
-| W3-09 | Network capture script and baselines for the page splits | refactor | todo | - |
-| W3-10 | Route-level writer and refusal characterization for W9-07 | refactor | todo | - |
-| W3-11 | Approve-best DB characterization and delegating-writers scan | refactor | todo | - |
-| W3-12 | Mod-project delete DB characterization | refactor | todo | - |
-| D2 | Deploy gate 2 (Phases 2-3) | ops | todo | - |
+| W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | merged | #149 (W2-01a; W2-01b #150 open, no deployed change) |
+| W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | merged | #158 |
+| W2-03 | Drop `legacy-peer-deps` or register each conflict | ops | merged | #162 |
+| W2-04 | Pin base image digests, MCP `npm audit`, CI token hardening | ops | merged | #164 |
+| W2-05a | Dictionary ingest protection DB characterization | refactor | merged | #157 |
+| W2-05b | Dictionary ingest keeps `human_edited` rows | behavior-change | merged | #160 |
+| W2-06 | Dictionary ingest delegating entries characterization | refactor | merged | #159 |
+| W3-01 | Golden fixtures for the 7 prompt templates | refactor | merged | #144 |
+| W3-02 | Evaluation flow LLM-replay test | refactor | merged | #151 |
+| W3-03 | Workspace scope and freshness SQL snapshots, list/count DB test | refactor | merged | #147, #154 |
+| W3-04 | DB-backed STBL export characterization | refactor | merged | #148 |
+| W3-05 | Dictionary parser and pack-sync characterization (no DB) | refactor | merged | #146 |
+| W3-06 | Env loader and ops CLI flag characterization | refactor | merged | #143 |
+| W3-07 | Slot-pool order characterization | refactor | merged | #163 |
+| W3-08 | Dictionary-reference runs, reset and failures DB characterization | refactor | merged | #155 |
+| W3-09 | Network capture script and baselines for the page splits | refactor | merged | #161 |
+| W3-10 | Route-level writer and refusal characterization for W9-07 | refactor | merged | #152, #153 |
+| W3-11 | Approve-best DB characterization and delegating-writers scan | refactor | merged | #156 |
+| W3-12 | Mod-project delete DB characterization | refactor | merged | #145 |
+| D2 | Deploy gate 2 (Phases 2-3) | ops | deployed f84bd660970be65737905ba2625377f1c345c7cc | - |
 | W4-01 | `sims_pack_type` enum repair and orphan `0012` removal | db-schema | todo | - |
 | W4-02 | Trigram indexes as a migration | db-schema | todo | - |
 | W4-03 | Repair migration for objects proven missing (conditional) | db-schema | todo | - |

@@ -2380,6 +2380,19 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   `ingestSimpleVietnameseTranslations` as well as the `upsertDictionaryRecords` merge and `merge_mark_missing` runs,
   now including `FP`/`EC` pack keys (the `extra_content` label exists after W4-01). It extends W2-05a's seeds instead
   of writing new ones and does not repeat W2-05a's per-status protection cases.
+- Roadmap correction (W5-09 executor, 2026-12-16): (1) Files: `tests/db/dictionary-ingest.db.test.ts` and
+  `tests/fixtures/dictionary/ingest.expected.json` (new); "extends W2-05a's seeds" is done by moving W2-05a's
+  `seedIngestRows` verbatim into `tests/db/seed-dictionary-ingest.ts`, generalized to a list of (pack, status) specs
+  with W2-05a's call as the default (its fixture stays byte-identical). The W3-05 CSV samples are not used: the ingest
+  functions take already-mapped rows, and the browser CSV stage stays uncharacterized as the W3-05 correction says.
+  (2) The dictionary ingest path writes no `sims_pack_type` value (pack keys are text in `lot51_string_sources` and
+  `project_files`; only `syncSimsPacks` writes the enum), so FP/EC keys never needed W4-01; the test still runs on
+  `FP01` and `EC01`. (3) One scenario: a merge source upload (unchanged, changed and new keys), a
+  `merge_mark_missing` upload of one run over 2 chunks (nothing is marked before the final chunk; it marks only the
+  left-out keys of the packs the run saw, so the unsent `EC01` pack stays active), then
+  `ingestTranslationDictionaryPayload` and `ingestSimpleVietnameseTranslations` (a missing source is an orphan).
+  Recorded after each step: source lifecycle and seeded translation changes; at the end `source_import_runs`, inserted
+  translations, versions, suggestions, audit rows and queued jobs. Approved and human_edited rows keep text and status.
 
 ### D3 Deploy gate 3
 - Type: ops (live deploy); Deps: every W4-*, W5-* row merged or skipped (W4-05 done); OWNER-NOTIFY: yes

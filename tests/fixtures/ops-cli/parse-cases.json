@@ -61,7 +61,13 @@
       "--row-timeout-ms=7": {},
       "--bogus 1": {},
       "--dryrun": {},
-      "--limit=50 --dryrun": {}
+      "--limit=50 --dryrun": {},
+      "--repair --dry-run": {
+        "repair": true
+      },
+      "--dry-run --repair": {
+        "repair": true
+      }
     }
   },
   "scripts/ops/approved-warning-review.ts": {
@@ -169,8 +175,10 @@
       },
       "--evaluate-chunk-size=7": {},
       "--evaluation-mode": {},
-      "--evaluation-mode 7": {},
-      "--evaluation-mode=7": {},
+      "--evaluation-mode deep": {
+        "evaluationMode": "deep"
+      },
+      "--evaluation-mode=deep": {},
       "--include-approved-warnings": {
         "includeApprovedWarnings": true
       },
@@ -289,8 +297,10 @@
       },
       "--chunk-size=7": {},
       "--evaluation-mode": {},
-      "--evaluation-mode 7": {},
-      "--evaluation-mode=7": {},
+      "--evaluation-mode deep": {
+        "evaluationMode": "deep"
+      },
+      "--evaluation-mode=deep": {},
       "--filter-json": {},
       "--filter-json 7": {
         "filterJson": "7"
@@ -342,8 +352,10 @@
       },
       "--run-id=7": {},
       "--selection": {},
-      "--selection 7": {},
-      "--selection=7": {},
+      "--selection approved": {
+        "selection": "approved"
+      },
+      "--selection=approved": {},
       "--start-after-id": {},
       "--start-after-id 7": {
         "startAfterId": 7
@@ -416,8 +428,10 @@
       },
       "--evaluate-chunk-size=7": {},
       "--evaluation-mode": {},
-      "--evaluation-mode 7": {},
-      "--evaluation-mode=7": {},
+      "--evaluation-mode deep": {
+        "evaluationMode": "deep"
+      },
+      "--evaluation-mode=deep": {},
       "--interval-ms": {},
       "--interval-ms 7": {
         "intervalMs": 1000
@@ -572,7 +586,13 @@
       "--timeout-ms=7": {},
       "--bogus 1": {},
       "--dryrun": {},
-      "--limit=50 --dryrun": {}
+      "--limit=50 --dryrun": {},
+      "--queue --dry-run": {
+        "queue": true
+      },
+      "--dry-run --queue": {
+        "queue": true
+      }
     }
   },
   "scripts/ops/stale-score-reevaluation-run.ts": {
@@ -606,8 +626,10 @@
       },
       "--chunk-size=7": {},
       "--evaluation-mode": {},
-      "--evaluation-mode 7": {},
-      "--evaluation-mode=7": {},
+      "--evaluation-mode deep": {
+        "evaluationMode": "deep"
+      },
+      "--evaluation-mode=deep": {},
       "--interval-ms": {},
       "--interval-ms 7": {
         "intervalMs": 1000
@@ -658,8 +680,10 @@
       },
       "--run-id=7": {},
       "--status": {},
-      "--status 7": {},
-      "--status=7": {},
+      "--status approved": {
+        "status": "approved"
+      },
+      "--status=approved": {},
       "--stop-after-window": {
         "stopAfterWindow": true
       },

@@ -1,4 +1,5 @@
 {
+  "scope": "Every .ts, .ps1 and .py file directly under scripts/ops. scripts/live-evaluation-regression.ts (npm ops:evaluation-regression, an indexOf parser) lives outside scripts/ops and is out of scope for W6-05 until it moves there.",
   "noFlags": {
     "scripts/ops/ensure-workspace-performance.ts": "Runs main() at import and reads no process.argv: takes no flags, so there is nothing to parse.",
     "scripts/ops/full-game-readiness-report.ts": "Guards main() behind its process.argv[1] check and reads no other argv: takes no flags.",
@@ -12,6 +13,7 @@
     "scripts/ops/capture-mcp-route-shapes.ts": "SCRATCH-only capture tool (W0-13b): main(argv) parses inline and baseUrlArg is private; its --base-url refusal is covered by its own --self-test and tests/mcp-route-shapes.test.ts.",
     "scripts/ops/glossary-impact-audit.ts": "parseArgs reads process.argv itself and the module calls main() at top level (it also loads .env.local with override). indexOf-only parser: `--x=y` and unknown flags ignored. Uncovered for W6-05b.",
     "scripts/ops/glossary-term-suggestions.ts": "Parsing sits inside main(), which runs at import. Already strict: an unknown flag or a flag without a value throws, `--x=y` is rejected as unknown. Uncovered for W6-05b.",
+    "scripts/ops/refresh-graphify-code.py": "Python graph refresh that agents run after code edits, not an app ops CLI: its only flag is --force (a sys.argv membership test), so W6-05's TypeScript cli.ts does not cover it.",
     "scripts/ops/scratch-stack.ps1": "PowerShell script: param() binding with a ValidateSet command already rejects unknown parameters. Called only by people and executors (docs/ops/scratch-stack.md), never by a task."
   },
   "outsideCallers": {
@@ -20,7 +22,12 @@
       {
         "name": "\\Sims4Hub-DbBackup",
         "script": "scripts/ops/backup-db.ps1",
-        "flags": ["-Slim", "-Keep", "-StartDb", "-VerifyRestore"]
+        "flags": [
+          "-Slim",
+          "-Keep",
+          "-StartDb",
+          "-VerifyRestore"
+        ]
       }
     ],
     "scripts": []

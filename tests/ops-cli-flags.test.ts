@@ -39,6 +39,19 @@ const PARSERS: Record<string, (argv: string[]) => unknown> = {
 // The audit's F1 example (`--limit=50 --dryrun`) and plain unknown flags.
 const UNKNOWN_CASES = [['--bogus', '1'], ['--dryrun'], ['--limit=50', '--dryrun']];
 
+// Enum flags map any unknown value (such as '7') back to the default, so they get a valid non-default value.
+const VALUE_SAMPLES: Record<string, string> = {
+  '--evaluation-mode': 'deep',
+  '--selection': 'approved',
+  '--status': 'approved',
+};
+
+// Flags that only matter together with another one: `--dry-run` must keep a write mode from writing.
+const COMBO_CASES: Record<string, string[][]> = {
+  'scripts/ops/approved-quality-sweep.ts': [['--repair', '--dry-run'], ['--dry-run', '--repair']],
+  'scripts/ops/reevaluate-fallback-scores.ts': [['--queue', '--dry-run'], ['--dry-run', '--queue']],
+};
+
 type Outcome = Record<string, unknown>;
 
 function run(parse: (argv: string[]) => unknown, argv: string[]): Outcome {
@@ -62,13 +75,20 @@ function flagsOf(script: string): string[] {
   return [...new Set(readModuleSource(script).match(/'--[a-z][a-z0-9-]*'/g) ?? [])].map((s) => s.slice(1, -1)).sort();
 }
 
+function singleFlagCases(flag: string): string[][] {
+  const value = VALUE_SAMPLES[flag] ?? '7';
+  return [[flag], [flag, value], [`${flag}=${value}`]];
+}
+
 function characterize(script: string, parse: (argv: string[]) => unknown) {
   const defaults = run(parse, []);
   const cases: Record<string, Outcome> = {};
   for (const flag of flagsOf(script)) {
-    for (const argv of [[flag], [flag, '7'], [`${flag}=7`]]) cases[argv.join(' ')] = diff(defaults, run(parse, argv));
+    for (const argv of singleFlagCases(flag)) cases[argv.join(' ')] = diff(defaults, run(parse, argv));
   }
-  for (const argv of UNKNOWN_CASES) cases[argv.join(' ')] = diff(defaults, run(parse, argv));
+  for (const argv of [...UNKNOWN_CASES, ...(COMBO_CASES[script] ?? [])]) {
+    cases[argv.join(' ')] = diff(defaults, run(parse, argv));
+  }
   return { defaults, cases };
 }
 
@@ -96,18 +116,32 @@ const inventory = JSON.parse(
   readFileSync(path.join(__dirname, 'fixtures', 'ops-cli', 'inventory.json'), 'utf8'),
 ) as Inventory;
 
-test('each reachable ops parser gives the recorded options for missing, `--x y`, `--x=y` and unknown flags', () => {
-  const actual = withPinnedEnv(() =>
+function characterizeAll() {
+  return withPinnedEnv(() =>
     Object.fromEntries(Object.entries(PARSERS).map(([script, parse]) => [script, characterize(script, parse)])),
   );
+}
+
+test('each reachable ops parser gives the recorded options for missing, `--x y`, `--x=y` and unknown flags', () => {
+  const actual = characterizeAll();
   if (UPDATE) writeFileSync(CASES_FILE, `${JSON.stringify(actual, null, 2)}\n`);
   const expected = JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'ops-cli', 'parse-cases.json'), 'utf8'));
   assert.deepEqual(actual, expected);
 });
 
+// A flag that changes nothing alone is invisible to the fixture unless a combo case records it with its partner.
+test('every characterized flag changes the options alone or appears in a combo case', () => {
+  for (const [script, { cases }] of Object.entries(characterizeAll())) {
+    for (const flag of flagsOf(script)) {
+      const blind = singleFlagCases(flag).every((argv) => JSON.stringify(cases[argv.join(' ')]) === '{}');
+      if (blind) assert.ok(COMBO_CASES[script]?.some((argv) => argv.includes(flag)), `${script}: ${flag} has no visible case`);
+    }
+  }
+});
+
 test('every ops script is characterized, flag-free or listed as not characterized with a reason', () => {
   const scripts = readdirSync(path.join(ROOT, 'scripts', 'ops'))
-    .filter((name) => /\.(ts|ps1)$/.test(name))
+    .filter((name) => /\.(ts|ps1|py)$/.test(name))
     .map((name) => `scripts/ops/${name}`)
     .sort();
   const groups = [Object.keys(PARSERS), Object.keys(inventory.noFlags), Object.keys(inventory.notCharacterized)];
@@ -132,8 +166,12 @@ test('outside callers use only parameters their scripts declare', () => {
   assert.ok(inventory.outsideCallers.checked.length > 20);
   for (const task of inventory.outsideCallers.scheduledTasks) {
     assert.ok(existsSync(path.join(ROOT, task.script)), `${task.name}: ${task.script} is missing`);
-    // PowerShell binds named parameters strictly; this pins that each one the task passes still exists.
-    const params = readFileSync(path.join(ROOT, 'scripts', 'ops', path.basename(task.script)), 'utf8').toLowerCase();
-    for (const flag of task.flags) assert.ok(params.includes(`$${flag.slice(1).toLowerCase()}`), `${task.name}: ${flag}`);
+    // PowerShell binds named parameters strictly; this pins that each one the task passes is still declared.
+    const source = readFileSync(path.join(ROOT, 'scripts', 'ops', path.basename(task.script)), 'utf8');
+    const params = /^param\(([\s\S]*?)^\)/im.exec(source)?.[1];
+    assert.ok(params, `${task.script}: no param() block`);
+    for (const flag of task.flags) {
+      assert.ok(new RegExp(`\\]\\$${flag.slice(1)}\\b`, 'i').test(params), `${task.name}: ${flag}`);
+    }
   }
 });

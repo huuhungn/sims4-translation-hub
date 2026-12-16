@@ -41,7 +41,7 @@ function main() {
   const entries = JSON.parse(readFileSync(LIST_FILE, 'utf8'));
   const existsAtBase = (file) => {
     try {
-      git('cat-file', '-e', `${base}:${file}`);
+      execFileSync('git', ['cat-file', '-e', `${base}:${file}`], { stdio: 'ignore' });
       return true;
     } catch {
       return false;

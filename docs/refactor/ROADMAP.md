@@ -2298,6 +2298,17 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   only if a runtime import reaches it; type-only files are erased by `tsx`).
 - Acceptance: domain files follow the `domain/` import rule (Phase 5 intro).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): (1) No `contracts/evaluation-context.ts`: no moved block uses
+  `RagRetrievalBudgetProfile` (only `EVALUATION_RAG_BUDGET_PROFILE`, which stays), and the only declarations that need
+  `AiContextPack` are `EvaluationGlossaryMatch` and `EvaluationSafetyOptions`, whose type tree is far over 150 lines,
+  so those two stay in the service for W7-04. (2) The moved `extractNumberField` calls `escapeRegExp`, which sits in
+  the W5-04b range, so `escapeRegExp` moves here into `llm-output-parse.ts` and the service imports it back. (3) The
+  first block splits at those two types: `schemas.ts` holds `rubricSchema` through `LlmEvaluationDraft` (including
+  `reconcileWorkspaceOptionBatchScores`), `llm-output-parse.ts` holds `extractModelTextContent` through
+  `parseWorkspaceOptionBatchEvaluationOutput`. (4) Moved lines stay verbatim: names the service still needs are exported
+  by one `export { ... }` list at the end of each domain file. (5) `tests/_lib/module-source.ts`: the
+  `services/evaluation.service.ts` key now lists the service plus the three domain files (`test-rag-quality-lab`
+  asserts known-term policy text).
 
 ### W5-04b `domain/evaluation/`: deterministic checks, safety, candidate policy
 - Type: pure-move; Size: block moves plus ~80; Deps: W5-04a; Parallel: as W5-04a; OWNER-NOTIFY: no

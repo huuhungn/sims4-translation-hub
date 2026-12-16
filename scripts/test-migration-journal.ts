@@ -8,7 +8,7 @@ import test from 'node:test';
 
 type JournalEntry = { idx: number; tag: string; when: number };
 
-// Known problems on main (docs/refactor/audit/database.md H1, H2). Nothing may be added here; W4-01 removes the orphan.
+// Known problems on main (docs/refactor/audit/database.md H1, H2). Nothing may be added here; W4-01 removed the orphan.
 const KNOWN_BACKWARD = [
   '0014_motionless_vance_astro',
   '0016_colorful_roxanne_simpson',
@@ -16,7 +16,7 @@ const KNOWN_BACKWARD = [
   '0025_pink_hex',
   '0026_lowly_venus',
 ];
-const KNOWN_ORPHAN_SQL = ['0012_rename_freepack.sql'];
+const KNOWN_ORPHAN_SQL: string[] = [];
 
 function findJournalProblems(entries: JournalEntry[], sqlFiles: string[]) {
   const backward: string[] = [];
@@ -84,6 +84,14 @@ test('a journal entry without its .sql file fails', () => {
 });
 
 test('a fixed known problem must leave the allow-list', () => {
-  const withoutOrphan = sqlFiles.filter((file) => !KNOWN_ORPHAN_SQL.includes(file));
-  assert.throws(() => checkAgainstAllowList(findJournalProblems(journal.entries, withoutOrphan)), /journal entry/);
+  // Dropping a backward entry (and its file) fixes it without moving any other entry; the allow-list still names it.
+  const fixed = KNOWN_BACKWARD[0];
+  const entries = journal.entries.filter((entry) => entry.tag !== fixed);
+  const files = sqlFiles.filter((file) => file !== `${fixed}.sql`);
+  assert.throws(() => checkAgainstAllowList(findJournalProblems(entries, files)), /backward/);
+});
+
+test('the orphan 0012 rename is gone and its guarded repair is in the journal', () => {
+  assert.ok(!sqlFiles.includes('0012_rename_freepack.sql'));
+  assert.ok(journal.entries.some((entry) => entry.tag === '0038_sims_pack_type_extra_content'));
 });

@@ -40,6 +40,8 @@ import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
+import { isProtectedStatus, PROTECTED_STATUS_SQL_LIST } from '@/domain/translation-status';
+import { unprotectedStatusSql } from '@/services/translation-status-sql';
 import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } from '@/services/workspace-visibility';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
@@ -2738,7 +2740,7 @@ export async function autosaveWorkspaceString(
       // overwrite, so keep it in a version row first: in its own version slot when free, else in the next one.
       const previousText = existing.vietnameseText;
       // A same-text autosave needs no kept row: its own version row holds that text.
-      const protectedStatus = existing.status === 'approved' || existing.status === 'human_edited';
+      const protectedStatus = isProtectedStatus(existing.status);
       if (protectedStatus && previousText && previousText !== normalizedText) {
         // Bounded read: when no row holds the text, the only row left to match is the (unique) own version slot.
         const versions = await tx
@@ -3017,10 +3019,6 @@ export async function unapproveWorkspaceString(
 const PROTECTED_DELETE_MESSAGE =
   'Approved and human-edited strings cannot be deleted. Unapprove the string (or change its status) first.';
 
-function isProtectedFromDelete(status: string): boolean {
-  return status === 'approved' || status === 'human_edited';
-}
-
 export async function deleteWorkspaceString(
   id: number,
   editedBy: string
@@ -3046,7 +3044,7 @@ export async function deleteWorkspaceString(
         throw new NotFoundError('Workspace string', id);
       }
 
-      if (isProtectedFromDelete(existing.status)) {
+      if (isProtectedStatus(existing.status)) {
         throw new ValidationError(PROTECTED_DELETE_MESSAGE);
       }
 
@@ -3121,7 +3119,7 @@ export async function bulkDeleteTranslations(
       }
 
       // One protected row refuses the whole request: nothing is deleted.
-      const protectedCount = existing.filter((row) => isProtectedFromDelete(row.status)).length;
+      const protectedCount = existing.filter((row) => isProtectedStatus(row.status)).length;
       if (protectedCount > 0) {
         throw new ValidationError(
           `${protectedCount} of the selected strings are approved or human-edited and cannot be deleted. ` +
@@ -3188,13 +3186,14 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
     const includeApproved = input.includeApproved === true;
     const deleteWhere = includeApproved
       ? whereExpr
-      : and(whereExpr, sql`${translations.status} not in ('approved', 'human_edited')`);
+      : and(whereExpr, unprotectedStatusSql(translations.status));
 
     const result = await db.transaction(async (tx) => {
       const [matched] = await tx
         .select({
           total: count(),
-          protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ('approved', 'human_edited'))`,
+          // The column stays at top level: nested in a helper, drizzle would write it table-qualified in this select.
+          protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ${sql.raw(PROTECTED_STATUS_SQL_LIST)})`,
         })
         .from(translations)
         .where(whereExpr);

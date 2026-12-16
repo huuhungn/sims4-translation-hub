@@ -23,6 +23,7 @@ import {
   PACK_OPTIONS,
 } from '@/lib/sims-reference';
 import { decodeSimsText } from '@/lib/textUtils';
+import { isProtectedStatus } from '@/domain/translation-status';
 import { env } from '@/lib/env';
 import { scheduleSemanticRemoval } from './semantic-memory.service';
 import {
@@ -287,11 +288,6 @@ function dedupeEnglishSourceRows<T extends { instanceId: string; pack: string; l
 function isVietnameseLocale(value: string): boolean {
   const normalized = String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
   return normalized === 'vietnamese' || normalized === 'vi' || normalized === 'vivn';
-}
-
-// Rows an ingest never overwrites: the imported text becomes a candidate instead (W5-03 replaces this with isProtectedStatus).
-function isIngestProtectedStatus(status: string | null | undefined): boolean {
-  return status === 'approved' || status === 'human_edited';
 }
 
 function normalizePage(value?: number): number {
@@ -1539,7 +1535,8 @@ export async function upsertDictionaryRecords(
               }
             }
 
-            if (existing && isIngestProtectedStatus(existing.status)) {
+            // An ingest never overwrites a protected row: the imported text becomes a candidate instead.
+            if (existing && isProtectedStatus(existing.status)) {
               protectedApprovedCount += 1;
               candidateAddedCount += 1;
               if (candidateTexts.length > 0) {
@@ -2547,7 +2544,7 @@ export async function ingestSimpleVietnameseTranslations(
             continue;
           }
 
-          if (isIngestProtectedStatus(existing.status)) {
+          if (isProtectedStatus(existing.status)) {
             protectedApprovedCount += 1;
             candidateAddedCount += 1;
             suggestionRecordsByTranslationId.set(existing.id, row.allRecords);

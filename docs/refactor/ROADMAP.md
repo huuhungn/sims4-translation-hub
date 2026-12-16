@@ -2261,6 +2261,18 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Verify: `STD` with `test:db` (W0-09a-c matrix green, expected JSON unchanged).
 - Acceptance: no inline protected-status list left outside the module.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): (1) the `domain/` import rule forbids `drizzle-orm` under `domain/`,
+  so `domain/translation-status.ts` holds `PROTECTED_STATUSES`, `isProtectedStatus()` and the SQL list text
+  `PROTECTED_STATUS_SQL_LIST`, and the drizzle helpers `protectedStatusSql(column)` and its `not in` twin
+  `unprotectedStatusSql(column)` sit in `services/translation-status-sql.ts`, beside `services/workspace-review-signal-sql.ts`.
+  (2) In a single-table select list drizzle writes a top-level column as `"status"` but a column inside a nested SQL
+  object as `"translations"."status"`, so the `protectedTotal` count filter of `bulkDeleteWorkspaceStringsByFilter`
+  keeps the column at top level and inlines only `PROTECTED_STATUS_SQL_LIST`; `tests/translation-status.test.ts` pins
+  the `.toSQL()` text of every SQL form against the old copies. (3) `services/evaluation.service.ts` held no inline copy.
+  (4) The module-local helpers `isProtectedFromDelete` (workspace deletes) and `isIngestProtectedStatus` (dictionary
+  ingest) are each removed in one commit with their callers. (5) `tests/architecture/approved-status-literal.test.ts`
+  scans production source only (not `tests/` or `*.test.ts`, which seed approved rows); its allowlist today is
+  `services/translation-suggestions.service.ts` and `services/workspace.service.ts`.
 
 ### W5-04a `domain/evaluation/`: schemas, output parse, known-term data
 - Type: pure-move; Size: block moves plus ~80; Deps: W5-03, W5-00, D2 (W3-02 inside); Parallel: yes with W5-01,

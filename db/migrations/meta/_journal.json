@@ -267,6 +267,13 @@
       "when": 1779544800000,
       "tag": "0037_translation_lint_dismissals",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1779631200000,
+      "tag": "0038_sims_pack_type_extra_content",
+      "breakpoints": true
     }
   ]
 }

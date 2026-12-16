@@ -2,6 +2,8 @@ import { and, desc, eq, sql, count, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions, semanticTranslationMemory } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
+import { isProtectedStatus } from '@/domain/translation-status';
+import { protectedStatusSql } from './translation-status-sql';
 
 export async function deleteTranslationHistory(input: {
   historyId: number;
@@ -2014,7 +2016,7 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
     });
 
     // Strict auto-approve never replaces a protected row's text; only forceApprove (explicit best) may.
-    const alreadyProtected = translation.status === 'approved' || translation.status === 'human_edited';
+    const alreadyProtected = isProtectedStatus(translation.status);
     let autoApprovedOptionKey: string | null = null;
     if (input.autoApprove === true && recommendedOption && (!alreadyProtected || input.forceApprove === true)) {
       await autoApproveWorkspaceOption(recommendedOption, input.evaluatedBy, autoApprovePolicy);
@@ -2177,7 +2179,7 @@ export async function createTranslationSuggestion(input: {
         updateData.aiSuggestion = suggestedText;
         updateData.aiSuggestedAt = now;
         updateData.evaluationReason = input.evaluationReason ?? 'AI suggestion created.';
-        if (translation.status !== 'approved' && translation.status !== 'human_edited') {
+        if (!isProtectedStatus(translation.status)) {
           updateData.status = 'ai_translated';
         }
       }
@@ -2392,7 +2394,7 @@ export async function completeProcessingAiSuggestion(input: {
           aiSuggestion: suggestedText,
           aiSuggestedAt: now,
           status: sql`case
-            when ${translations.status} in ('approved', 'human_edited')
+            when ${protectedStatusSql(translations.status)}
               then ${translations.status}
             else 'ai_translated'
           end`,

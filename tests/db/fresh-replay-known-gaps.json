@@ -2,14 +2,6 @@
   "description": "Known differences between the fresh migration replay (empty DB) and the live catalog of W0-06 (tests/fixtures/db/live-schema-objects.json). tests/db/fresh-replay.db.test.ts ignores exactly these (object and kind; for differs also the live and fresh values) and fails on any other difference, and on an entry that no longer differs. kind: live-only = on live, not built by db/migrations; fresh-only = built by db/migrations, not on live; differs = on both with another definition. The wave in removedBy deletes its entries; W4-03 decides per entry which side moves and leaves the file with an empty gaps list.",
   "gaps": [
     {
-      "object": "enum sims_pack_type",
-      "kind": "differs",
-      "live": "base_game, expansion, game_pack, stuff_pack, kit, creator_kit, extra_content, unknown",
-      "fresh": "base_game, expansion, game_pack, stuff_pack, kit, creator_kit, free_pack, unknown",
-      "reason": "Fresh has the label free_pack where live has extra_content: the live enum was renamed by hand and the orphan 0012 rename is not in the journal (audit/database.md H2).",
-      "removedBy": "W4-01"
-    },
-    {
       "object": "index idx_translations_ai_suggestion_trgm",
       "kind": "live-only",
       "reason": "Built on live by scripts/ensure-workspace-performance.ts, in no migration (audit/database.md M7).",

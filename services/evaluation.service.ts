@@ -9,6 +9,8 @@ import {
 import { getActivePrompts } from './prompt.service';
 import { StructuredOutputParser } from '@langchain/core/output_parsers';
 import { PromptTemplate } from '@langchain/core/prompts';
+import { createJsonOutputParser } from '@/domain/prompts/json-output-parser';
+import { renderPromptTemplate } from '@/domain/prompts/render';
 import {
   CANDIDATE_EVALUATION_PROMPT_TEMPLATE,
   SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE,
@@ -2457,17 +2459,15 @@ export async function evaluateTranslationCandidates(
     forceSkipGameKnowledge: true,
   });
   const prompts = await getActivePrompts();
-  const parser = StructuredOutputParser.fromZodSchema(candidateEvaluationSchema);
+  const parser = createJsonOutputParser(candidateEvaluationSchema);
 
   const candidatesText = translation.candidates
     .map((candidate, index) => `[${index}] ${candidate}`)
     .join('\n');
 
-  const evalPrompt = PromptTemplate.fromTemplate(CANDIDATE_EVALUATION_PROMPT_TEMPLATE);
-
   const parsed = await runEvaluationLlmTaskWithSlot(
     async (signal) => {
-      const formattedPrompt = await evalPrompt.format({
+      const formattedPrompt = renderPromptTemplate(CANDIDATE_EVALUATION_PROMPT_TEMPLATE, {
           customGuidance: prompts.evaluationPrompt,
           englishText: translation.englishText,
           sourceMeta: contextPack.sourceMeta,

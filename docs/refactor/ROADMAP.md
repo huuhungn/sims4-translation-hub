@@ -68,41 +68,41 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 
 | Wave | Title | Type | Status | PR |
 |---|---|---|---|---|
-| W0-00 | Program setup: `refactor-base` tag, tracking issue, OWNER-NOTIFY thread | ops | todo | - |
-| W0-01 | One `npm test` runner, forced dead service URLs, CI on push to main | refactor | todo | - |
-| W0-02a | `readModuleSource` helper, ratchet, first half of call sites | refactor | todo | - |
-| W0-02b | `readModuleSource`: remaining call sites, no-raw-read check on | refactor | todo | - |
-| W0-03 | Typecheck scripts, tests, `proxy.ts`, `run-worker.ts`, MCP | refactor | todo | - |
-| W0-04 | Behavioural `proxy()` auth test and never-empty WHERE test | refactor | todo | - |
-| W0-05 | STBL, package and STBL XML golden fixtures | refactor | todo | - |
-| W0-06 | Read-only live facts, pinned baseline dump, live schema object list | ops | todo | - |
-| W0-07 | Migration journal test (no DB) | refactor | todo | - |
-| W0-08a | Test DB harness, guard and `test:db` | ops | todo | - |
-| W0-08b | Fresh-DB replay check and CI `db` job | ops | todo | - |
-| W0-08r | Fresh-path repair (only if the fresh replay aborts) | refactor | todo | - |
-| W0-09a | Protection matrix: `translation.service` writers | refactor | todo | - |
-| W0-09b | Protection matrix: workspace and suggestion approval, `migrate-imports` | refactor | todo | - |
-| W0-09c | Protection matrix: remaining workspace and suggestion writers | refactor | todo | - |
-| W0-09d | Untouched-writers list and CI check | refactor | todo | - |
-| W0-10 | Node 24 everywhere | ops | todo | - |
-| W0-11a | Delete the three dead `translations` writers | refactor | todo | - |
-| W0-11b | Delete dead `recordSuggestionEvaluationScore` | refactor | todo | - |
-| W0-12 | SCRATCH stack and DB-rollback rehearsal | ops | todo | - |
-| W0-13a | MCP `tools/list` contract snapshot | refactor | todo | - |
-| W0-13b | MCP route response-shape fixtures | refactor | todo | - |
-| W1-01 | Delete `reset-vietnamese-targets.ts` | security-fix | todo | - |
-| W1-02 | Safe defaults in tracked `docker-compose.yml` | security-fix | todo | - |
-| W1-03 | Redis password for every consumer | security-fix | todo | - |
-| W1-04 | Remove `baseUrl` from `workspace-bulk-ai` job data | security-fix | todo | - |
-| W1-05 | Migrate gate and `db:push` removal | behavior-change | todo | - |
-| W1-06 | Bulk delete: unscoped branch throws, `scope: "all"` keeps protected rows | security-fix | todo | - |
-| W1-07 | `markBatchTranslationFailure` skips protected rows | security-fix | todo | - |
-| W1-08 | Delete `scripts/qa/check-glossary-violations.ts` | security-fix | todo | - |
-| W1-09 | Harden: delete the deprecated translation override route and `overrideTranslation` | security-fix | todo | - |
-| W1-10 | Strict auto-approve skips `human_edited` rows unless `forceApprove` | security-fix | todo | - |
-| W1-11 | Harden: workspace string deletes refuse approved and human_edited rows | security-fix | todo | - |
-| W1-12 | Harden: autosave keeps the previous protected text in a version row | security-fix | todo | - |
-| D1 | Deploy gate 1 (Phases 0-1) | ops | todo | - |
+| W0-00 | Program setup: `refactor-base` tag, tracking issue, OWNER-NOTIFY thread | ops | merged | - |
+| W0-01 | One `npm test` runner, forced dead service URLs, CI on push to main | refactor | merged | #99 |
+| W0-02a | `readModuleSource` helper, ratchet, first half of call sites | refactor | merged | #108 |
+| W0-02b | `readModuleSource`: remaining call sites, no-raw-read check on | refactor | merged | #114 |
+| W0-03 | Typecheck scripts, tests, `proxy.ts`, `run-worker.ts`, MCP | refactor | merged | #100 |
+| W0-04 | Behavioural `proxy()` auth test and never-empty WHERE test | refactor | merged | #106 |
+| W0-05 | STBL, package and STBL XML golden fixtures | refactor | merged | #105 |
+| W0-06 | Read-only live facts, pinned baseline dump, live schema object list | ops | merged | #101 |
+| W0-07 | Migration journal test (no DB) | refactor | merged | #104 |
+| W0-08a | Test DB harness, guard and `test:db` | ops | merged | #109, #110 |
+| W0-08b | Fresh-DB replay check and CI `db` job | ops | merged | #115 |
+| W0-08r | Fresh-path repair (only if the fresh replay aborts) | refactor | skipped: the fresh replay completed in W0-08a, no repair needed | - |
+| W0-09a | Protection matrix: `translation.service` writers | refactor | merged | #123 |
+| W0-09b | Protection matrix: workspace and suggestion approval, `migrate-imports` | refactor | merged | #132 |
+| W0-09c | Protection matrix: remaining workspace and suggestion writers | refactor | merged | #134 |
+| W0-09d | Untouched-writers list and CI check | refactor | merged | #136 |
+| W0-10 | Node 24 everywhere | ops | merged | #117 |
+| W0-11a | Delete the three dead `translations` writers | refactor | merged | #120 |
+| W0-11b | Delete dead `recordSuggestionEvaluationScore` | refactor | merged | #119 |
+| W0-12 | SCRATCH stack and DB-rollback rehearsal | ops | merged | #111 |
+| W0-13a | MCP `tools/list` contract snapshot | refactor | merged | #103 |
+| W0-13b | MCP route response-shape fixtures | refactor | merged | #124, #125 |
+| W1-01 | Delete `reset-vietnamese-targets.ts` | security-fix | merged | #113 |
+| W1-02 | Safe defaults in tracked `docker-compose.yml` | security-fix | merged | #116 |
+| W1-03 | Redis password for every consumer | security-fix | merged | #122 |
+| W1-04 | Remove `baseUrl` from `workspace-bulk-ai` job data | security-fix | merged | #107 |
+| W1-05 | Migrate gate and `db:push` removal | behavior-change | merged | #121 |
+| W1-06 | Bulk delete: unscoped branch throws, `scope: "all"` keeps protected rows | security-fix | merged | #133 |
+| W1-07 | `markBatchTranslationFailure` skips protected rows | security-fix | merged | #135 |
+| W1-08 | Delete `scripts/qa/check-glossary-violations.ts` | security-fix | merged | #112 |
+| W1-09 | Harden: delete the deprecated translation override route and `overrideTranslation` | security-fix | merged | #131 |
+| W1-10 | Strict auto-approve skips `human_edited` rows unless `forceApprove` | security-fix | merged | #137 |
+| W1-11 | Harden: workspace string deletes refuse approved and human_edited rows | security-fix | merged | #138 |
+| W1-12 | Harden: autosave keeps the previous protected text in a version row | security-fix | merged | #139 |
+| D1 | Deploy gate 1 (Phases 0-1) | ops | deployed 896fb35f35d3a7a7b429f7f56172f8d68bc21043 | - |
 | W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | todo | - |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | todo | - |
 | W2-03 | Drop `legacy-peer-deps` or register each conflict | ops | todo | - |

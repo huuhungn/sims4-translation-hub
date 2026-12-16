@@ -973,6 +973,22 @@ committed, SCRATCH working, live facts and baseline dump recorded.
   `alreadyApproved && !forceApprove` refusal; add the `migrate-imports` route behaviour as it is (guards only
   `approved`), marked as the W8-05 target. Same assertions and recording as W0-09a.
 - Verify / Acceptance / Rollback: as W0-09a.
+- Roadmap correction (W0-09b executor, 2026-12-16): the W0-09a "keeps bytes" rule cannot hold for a writer whose
+  purpose is to change the status of the row it is called on (approve, unapprove, bulk approve and unapprove, bulk
+  undo). For those rows the test holds `vietnamese_text` byte for byte and records the status and `last_edited_*`
+  change; a protected row a writer skips or refuses keeps all four columns. Suggestion approval
+  (`approveTranslationSuggestion`, and `finalizeWorkspaceOptionEvaluations` auto-approve with and without
+  `forceApprove`) replaces the text by design and is recorded only. Each exception is in `PROTECTED_ROW_RULES` with its
+  reason, and in the fixture. Found on the way: (1) the `alreadyApproved && !forceApprove` refusal checks only
+  `approved`, so strict auto-approve replaces a `human_edited` row's text with the recommended option (its version row
+  holds only the new text; `workers/evaluation.worker.ts` does not filter statuses before it); posted in #98 as a
+  proposed H-track follow-up, shaped like W1-07. (2) `migrate-imports` skips only `approved`, but its repair UPDATE
+  passes a JS `Date` in a raw `sql` template, which reaches Postgres as `Date.toString()` and is rejected in every time
+  zone, so the route answers 500 and rolls back whenever a row needs repair. The matrix records that and holds the
+  `human_edited` row to all four columns, so fixing that bug without the W8-05 guard fails this test. (3) The runner
+  sets `SKIP_ENV_VALIDATION=1`, so `env.AUTO_APPROVE_MIN_SCORE_PERCENT` has no schema default in tests and strict
+  auto-approve could never approve; the test pins the default (95). The fixture regenerates with
+  `UPDATE_APPROVED_PROTECTION_APPROVAL_FIXTURE=1`, separate from the W0-09a variable.
 
 ### W0-09c Protection matrix: remaining workspace and suggestion writers
 - Type: refactor (tests only); Size: ~380 plus fixtures (if over budget, split along the file boundary into W0-09c1 and

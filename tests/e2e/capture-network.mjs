@@ -18,7 +18,7 @@ const IDLE_MS = 1500;
 const SETTLE_MS = 1000;
 
 // Only the SCRATCH web may be driven: the ops default (SIMS4_HUB_URL, then localhost:3000) is the live stack.
-function baseUrlRefusal(baseUrl) {
+export function baseUrlRefusal(baseUrl) {
   if (!baseUrl) return `--base-url is required and must be ${SCRATCH_BASE_URL}`;
   if (baseUrl.replace(/\/+$/, '') !== SCRATCH_BASE_URL) return `base ${baseUrl} is not the SCRATCH web ${SCRATCH_BASE_URL}`;
   return null;
@@ -37,13 +37,14 @@ const TEXT_RULES = [
   [/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, '<time>'],
   [/\d{1,2}\/\d{1,2}\/\d{4}/g, '<date>'],
   [/\b\d{1,2}:\d{2}(:\d{2})?\b/g, '<clock>'],
-  [/\b\d+ (giây|phút|giờ|ngày|tuần|tháng|năm) trước\b/g, '<ago>'],
-  [/\b(vài giây trước|vừa xong)\b/g, '<ago>'],
-  [/\b\d+(\.\d+)? ?(ms|giây|s)\b/g, '<duration>'],
+  // Letter-aware edges (`u` flag): `\b` treats Vietnamese letters as non-word, so `2 sẽ` would read as a duration.
+  [/(?<![\p{L}\d])\d+ (giây|phút|giờ|ngày|tuần|tháng|năm) trước(?![\p{L}\d])/gu, '<ago>'],
+  [/(?<![\p{L}\d])(vài giây trước|vừa xong)(?![\p{L}\d])/gu, '<ago>'],
+  [/(?<![\p{L}\d])\d+(\.\d+)? ?(ms|giây|s)(?![\p{L}\d])/gu, '<duration>'],
   [/(Ms\\*"?: ?)\d+/g, '$1<duration>'], // `"totalMs": 5` in the job detail's JSON views
 ];
 
-function normalizeText(text) {
+export function normalizeText(text) {
   return TEXT_RULES.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text);
 }
 
@@ -58,10 +59,11 @@ function normalizeValue(value, key = '') {
   return typeof value === 'string' ? normalizeText(value) : value;
 }
 
-function normalizeRequest(method, url, body) {
+export function normalizeRequest(method, url, body) {
   const parsed = new URL(url);
-  // `/api/` paths hold no digits of their own: every digit run is a row id, `target:<id>` or a job id.
-  const pathname = decodeURIComponent(parsed.pathname).replace(/\d+/g, '<id>');
+  // Ids are whole digit segments, `target:<id>` or `semantic-remove-<id>-<id>`; digits inside a name (`lot51`) stay.
+  const pathname = decodeURIComponent(parsed.pathname).replace(/(?<=[/:-])\d+(?=[/-]|$)/g, '<id>');
+  const origin = parsed.origin === SCRATCH_BASE_URL ? '' : parsed.origin; // another host with the same path differs
   const query = [...parsed.searchParams].map(([k, v]) => `${k}=${ID_KEY.test(k) ? '<id>' : normalizeText(v)}`).sort();
   let normalizedBody = null;
   try {
@@ -69,7 +71,7 @@ function normalizeRequest(method, url, body) {
   } catch {
     normalizedBody = normalizeText(body);
   }
-  return { method, url: `${pathname}${query.length ? `?${query.join('&')}` : ''}`, body: normalizedBody };
+  return { method, url: `${origin}${pathname}${query.length ? `?${query.join('&')}` : ''}`, body: normalizedBody };
 }
 
 // One entry per distinct request, sorted: requests a step fires concurrently have no stable order, and a retried or
@@ -93,7 +95,8 @@ async function runSession(browser, pageName, password) {
   assert.equal(login.status(), 200, 'scratch admin login');
   const page = await context.newPage();
   await page.clock.install(); // time runs as usual until a step pauses it for the snapshot
-  const tracker = { inflight: 0, lastActivity: Date.now(), step: null, steps: [], polled: new Set() };
+  // `requests` collects across step boundaries: one that starts after a snapshot counts in the next step, not nowhere.
+  const tracker = { inflight: 0, lastActivity: Date.now(), requests: [], steps: [], polled: new Set() };
   const isApi = (request) => new URL(request.url()).pathname.startsWith('/api/');
   const isPolled = (request) => SESSIONS[pageName].polled.some((pattern) => pattern.test(request.url().replace(SCRATCH_BASE_URL, '')));
   const settle = (request) => {
@@ -106,26 +109,29 @@ async function runSession(browser, pageName, password) {
     const entry = normalizeRequest(request.method(), request.url(), request.postData());
     if (isPolled(request)) return void tracker.polled.add(`${entry.method} ${entry.url}`);
     tracker.lastActivity = Date.now();
-    tracker.step.requests.push(entry);
+    tracker.requests.push(entry);
   });
   page.on('requestfinished', (request) => isApi(request) && settle(request));
   page.on('requestfailed', (request) => isApi(request) && settle(request));
 
   const step = async (name, action) => {
-    tracker.step = { step: name, requests: [] };
     await action();
     await waitUntil(page, () => Date.now() - tracker.lastActivity >= IDLE_MS, 'step network idle');
     // pauseAt only moves forward; 500 ms covers the evaluate round trip. Timers due in that jump fire once.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500));
     await waitUntil(page, () => tracker.inflight === 0, 'no request in flight');
     await page.waitForTimeout(SETTLE_MS);
+    await waitUntil(page, () => tracker.inflight === 0, 'no request in flight after the render wait');
     const snapshot = await page.locator('body').ariaSnapshot();
+    const requests = tracker.requests.splice(0);
     await page.clock.resume();
-    tracker.steps.push({ step: name, requests: distinctSorted(tracker.step.requests), aria: normalizeText(snapshot).split('\n') });
-    console.log(`  ${name}: ${tracker.step.requests.length} requests`);
+    tracker.steps.push({ step: name, requests: distinctSorted(requests), aria: normalizeText(snapshot).split('\n') });
+    console.log(`  ${name}: ${requests.length} requests`);
   };
   await SESSIONS[pageName].run({ page, context, step });
+  await page.waitForTimeout(IDLE_MS);
   await context.close();
+  if (tracker.requests.length) throw new Error(`requests after the last step: ${JSON.stringify(tracker.requests)}`);
   return {
     network: { page: pageName, polled: [...tracker.polled].sort(), steps: tracker.steps.map(({ step: s, requests }) => ({ step: s, requests })) },
     aria: { page: pageName, steps: tracker.steps.map(({ step: s, aria }) => ({ step: s, aria })) },

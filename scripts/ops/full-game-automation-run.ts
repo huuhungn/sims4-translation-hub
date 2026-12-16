@@ -220,7 +220,7 @@ function parseMaxLlmOptions(raw: string | null): number | null {
   return Math.max(1, Math.min(12, Math.floor(parsed)));
 }
 
-function parseArgs(argv = process.argv.slice(2)): RunArgs {
+export function parseArgs(argv = process.argv.slice(2)): RunArgs {
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     runId: readValue(argv, '--run-id'),

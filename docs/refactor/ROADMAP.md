@@ -1826,6 +1826,14 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD`.
 - Acceptance: both pinned; outside-caller flag list committed; `git grep` shows no `spawn`/`exec` of `scripts/ops/`
   and no import of a top-level-`main()` module in `tests/ops-cli-flags.test.ts`.
+- Roadmap correction (W3-06 executor, 2026-12-16): the Files line did not name the files the Steps' parse-only seam
+  and the source scan need. What it says now, for W3-06 only: Files also covers the `export` keyword on the existing
+  `parseArgs` of `evaluation-quality-review.ts`, `full-game-automation-run.ts`, `quality-evaluation-run.ts`,
+  `quality-translate-evaluate-run.ts`, `stale-score-reevaluation-run.ts` and `translation-draft-model-ab.ts` (each already
+  guards `main()`), two `tests/_lib/module-source.ts` keys (`redis-auth-probe.ts`, `seed-scratch-project.ts`) and the
+  FREEZE task inventory note in `docs/refactor/audit/database.md`; the fixtures are `parse-cases.json` (recorded) and
+  `inventory.json` (flag-free, not-characterized and outside-caller lists). Evidence: those six parsers were private;
+  the source scan reads modules only through `readModuleSource` (W0-02a ratchet). No scope, data-safety or SPEC change.
 - Rollback: `REVERT`.
 
 ### W3-07 Slot-pool order characterization

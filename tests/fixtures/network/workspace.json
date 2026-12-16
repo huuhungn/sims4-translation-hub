@@ -1,0 +1,320 @@
+{
+  "page": "workspace",
+  "polled": [
+    "POST /api/workspace/queue-status"
+  ],
+  "steps": [
+    {
+      "step": "open",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/glossary?pageSize=200&projectId=<id>&status=accepted",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/glossary?pageSize=200&status=accepted",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/options",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=50&page=1&pageSize=50&projectId=<id>",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "filter-ai-suggested",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=50&page=1&pageSize=50&projectId=<id>&status=ai_suggested",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "select-row-08",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "edit-draft",
+      "requests": []
+    },
+    {
+      "step": "save-draft",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "/api/workspace/strings/target:<id>/suggestions?fileId=<id>&projectId=<id>",
+          "body": {
+            "source": "human",
+            "suggestedText": "Bản nháp thử trang 08",
+            "targetLocale": "Vietnamese"
+          }
+        }
+      ]
+    },
+    {
+      "step": "approve",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "/api/workspace/suggestions/<id>/approve",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "unapprove",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "/api/workspace/strings/<id>/unapprove",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "bulk-approve-3",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=50&page=1&pageSize=50&projectId=<id>&status=ai_suggested",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "/api/workspace/strings/bulk-approve",
+          "body": {
+            "ids": [
+              "<id>",
+              "<id>",
+              "<id>"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "bulk-undo",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=50&page=1&pageSize=50&projectId=<id>&status=ai_suggested",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "/api/workspace/strings/bulk-approve/revert",
+          "body": {
+            "entries": [
+              {
+                "approvedVersion": 2,
+                "id": "<id>",
+                "previousStatus": "ai_translated"
+              },
+              {
+                "approvedVersion": 2,
+                "id": "<id>",
+                "previousStatus": "ai_translated"
+              },
+              {
+                "approvedVersion": 4,
+                "id": "<id>",
+                "previousStatus": "needs_review"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "step": "filter-all",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=50&page=1&pageSize=50&projectId=<id>",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "sort-visibility",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=50&page=1&pageSize=50&projectId=<id>&sort=visibility",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "page-size-10",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=10&page=1&pageSize=10&projectId=<id>&sort=visibility",
+          "body": null
+        }
+      ]
+    },
+    {
+      "step": "next-page",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/semantic-context?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>/suggestions",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings/target:<id>?fileId=<id>&projectId=<id>",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "/api/workspace/strings?fileId=<id>&limit=10&page=2&pageSize=10&projectId=<id>&sort=visibility",
+          "body": null
+        }
+      ]
+    }
+  ]
+}

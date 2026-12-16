@@ -215,7 +215,8 @@ function loadPrivate(
   return moduleObject.exports.__private as Record<string, (...args: never[]) => Promise<unknown>>;
 }
 
-const quietConsole = { ...console, log: () => {}, warn: () => {}, error: () => {} };
+const loggedErrors: unknown[][] = [];
+const quietConsole = { ...console, log: () => {}, warn: () => {}, error: (...args: unknown[]) => loggedErrors.push(args) };
 const noFetch = () => {
   throw new Error('freshness SQL test: no HTTP');
 };
@@ -298,7 +299,7 @@ test('the score freshness SQL copies send the recorded SQL', async () => {
       },
       { console: quietConsole, fetch: noFetch, process: fakeProcess }
     );
-    assert.equal(await exit, 0, 'the dry run finished');
+    assert.equal(await exit, 0, `the dry run failed: ${loggedErrors.map((args) => args.join(' ')).join('; ')}`);
     copies[`${label}, main dry run`] = only(queries, label);
     queries.length = 0;
     const freshness = await getFreshness();

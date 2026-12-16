@@ -1587,6 +1587,9 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
   `.dockerignore` and the audit register. W2-01b: the `.agent/` untrack, its `.gitignore` line and `docs/mcp.md`; it
   cannot split further, so it waits for an orchestrator ruling on the size budget (#98). `.npmrc` is not tracked
   (only the main checkout has it), so the verify runs `npm ci --legacy-peer-deps` with the flag on the command line.
+  Ops F17's `Dockerfile` `chown -R nextjs:nodejs /app` layer (use `COPY --chown` on the runner's `npm ci` stage) is
+  out of W2-01a because `Dockerfile` is not in its Files; W2-03 takes it, since it already edits that `npm ci` line.
+  W2-02 depends on W2-01a only; W2-01b blocks nothing but the Phase 2 deploy row.
 
 ### W2-02 Remove `ChatOllama` helpers and `@langchain/ollama`
 - Type: refactor; Size: ~200; Deps: W2-01; Parallel: yes with Phase 3 except W3-07; OWNER-NOTIFY: no

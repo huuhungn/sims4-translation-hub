@@ -5,7 +5,7 @@ Last reviewed: 2026-12-16 (refactor wave W2-01, root package only; the MCP serve
 ## Current Residual Findings
 
 `npm audit` on the root package: 14 findings, 2 high, 12 moderate, 0 critical (`npm audit --omit=dev`: 10, 2 high,
-8 moderate). Removing `langchain`, `@langchain/community` and `@langchain/openai` (W2-01) did not change the count:
+8 moderate); the Package column names all 14. Removing `langchain`, `@langchain/community` and `@langchain/openai` (W2-01) did not change the count:
 none of the findings came only through them. Every remaining fix npm offers is a semver-major change.
 
 | Package | Severity | Advisory | Path | Runtime | Reachable | Decision |
@@ -16,8 +16,8 @@ none of the findings came only through them. Every remaining fix npm offers is a
 | `glob` 7.2.3 | moderate | GHSA-c6wh-w8c3-cv3g (`ignore` bypass when root contains braces) | `exceljs` -> `archiver` -> `archiver-utils`; `exceljs` -> `unzipper` -> `rimraf` | yes | no: both parents are on the unused streaming paths above | keep |
 | `rimraf` 2.7.1 | moderate | through `glob` | `exceljs` -> `unzipper` | yes | no (unused streaming reader) | keep |
 | `uuid` 8.3.2 | moderate | GHSA-w5hq-g745-h8pq (v3/v5/v6 with `buf`) | `exceljs` -> `uuid` | yes | no: `exceljs` calls only `v4()` without a buffer | keep |
-| `semver` 7.7.4 | moderate | GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) | `bullmq` -> `semver` | yes | no user input: `bullmq` compares Redis server version strings | keep; the fix is `bullmq` 6.x, and `bullmq` 5.x is frozen for the refactor program |
-| `esbuild` <=0.24.2, `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` | moderate | GHSA-67mh-4wv8-2f99 (dev server) | `drizzle-kit` -> `@esbuild-kit/esm-loader` | no (dev) | no: the migration CLI never starts the esbuild dev server | keep; the fix is `drizzle-kit@0.18.1`, and `drizzle-kit` 0.31.x is frozen |
+| `bullmq`, `semver` 7.7.4 | moderate | GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) | `bullmq` -> `semver` | yes | no user input: `bullmq` compares Redis server version strings | keep; the fix is `bullmq` 6.x, and `bullmq` 5.x is frozen for the refactor program |
+| `drizzle-kit`, `esbuild` <=0.24.2, `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` | moderate | GHSA-67mh-4wv8-2f99 (dev server) | `drizzle-kit` -> `@esbuild-kit/esm-loader` | no (dev) | no: the migration CLI never starts the esbuild dev server | keep; the fix is `drizzle-kit@0.18.1`, and `drizzle-kit` 0.31.x is frozen |
 
 ## Decision
 

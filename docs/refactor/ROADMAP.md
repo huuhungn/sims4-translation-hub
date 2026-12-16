@@ -1604,6 +1604,14 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Verify: `STD`.
 - Acceptance: think-default assertions run against fetch bodies; no caller of the deleted helpers.
 - Rollback: `REVERT`, `npm ci`.
+- Roadmap correction (W2-02 executor, 2026-12-16): `scripts/test-local-ai-optional.ts` also calls both helpers
+  (`assert.rejects(ollama.getChatModel(), ...)` and `getRerankModel()`), so it joins the Files line; its two rejects
+  go with the deleted code, and the same not-configured guard stays asserted on the live paths in that file
+  (`invokeOllamaChatText` for the chat model, `rerankWithCrossEncoder` for the rerank model). The step "move each
+  assertion to `invokeOllamaChatText`" needs no new line: `scripts/test-ollama-think-default.ts` already asserts
+  `think: false` by default and `think: true` on opt-in against the stubbed `/api/chat` fetch bodies, so the PR only
+  drops the two `getChatModel` asserts. The think-default rationale comment moves from `getChatModel` to the `think`
+  line of `invokeOllamaChatText`, which pointed at it.
 
 ### W2-03 Drop `legacy-peer-deps` or register each conflict
 - Type: ops; Size: ~30; Deps: W2-02; Parallel: yes; OWNER-NOTIFY: no

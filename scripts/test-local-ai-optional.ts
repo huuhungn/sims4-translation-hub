@@ -26,10 +26,8 @@ async function main() {
 
   await assert.rejects(ollama.verifyModelExists(''), expected);
   await assert.rejects(ollama.verifyModelExists('   '), expected);
-  await assert.rejects(ollama.getChatModel(), expected);
   await assert.rejects(ollama.rerankWithCrossEncoder({ query: 'q', passages: ['p'] }), expected);
   await assert.rejects(ollama.invokeOllamaChatText({ prompt: 'hi' }), expected);
-  await assert.rejects(ollama.getRerankModel(), expected);
   await assert.rejects(context.embedTextWithOllama('hi'), expected);
   await assert.rejects(context.embedBatchWithOllama(['hi']), expected);
 

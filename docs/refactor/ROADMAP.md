@@ -1890,6 +1890,18 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD` with `test:db`.
 - Acceptance: runs, reset and failure paths pinned and green.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-08 executor, 2026-12-16): the reset function is `resetDictionaryReferenceVectorIndex` (not
+  `resetDictionaryVectorIndex`); its scopes are `selected`, `run`, `pack`, `locale`, `model` and `all`, all pinned.
+  "Small vectors" cannot go through the real column: `embedding` is `vector(4096)` and
+  `validateDictionaryEmbeddingVector` requires `EMBEDDING_VECTOR_DIMENSIONS`, so seeded and stubbed vectors are full
+  length (rows are read back with `vector_dims`, not the values). The failure writer
+  `recordDictionaryReferenceIndexFailure` is private, so failures are recorded through the indexer
+  (`reindexDictionaryReferenceBatch` with a `globalThis.fetch` Ollama stub: a valid vector, a non-finite vector, and a
+  503), plus a third run that pins the quarantine skip (the test turns the recorded non-finite row into another
+  non-retryable code first, because a non-finite row whose message names no `raw_preserve` attempt is not a
+  quarantine). The `stopping` branch of `requestDictionaryReferenceReindexRunStop` and the
+  stale-stop queue activity use a processor-less BullMQ `Worker` (`getNextJob`) to make a job active. Fixtures are
+  `tests/fixtures/dictionary-reference/{runs,reset,failures}.expected.json`. No scope or data-safety change.
 
 ### W3-09 Network capture script and baselines for the page splits
 - Type: refactor (test tooling); Size: ~350 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

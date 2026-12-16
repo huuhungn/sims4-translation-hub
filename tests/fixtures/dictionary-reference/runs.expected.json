@@ -88,7 +88,6 @@
       "failures": [],
       "runs": [
         {
-          "id": 1,
           "runId": "w3-08-run",
           "status": "queued",
           "mode": "new",
@@ -129,7 +128,6 @@
   },
   "runningProgress": [
     {
-      "id": 1,
       "runId": "w3-08-run",
       "status": "running",
       "mode": "new",
@@ -403,7 +401,6 @@
   },
   "markedFailed": [
     {
-      "id": 1,
       "runId": "w3-08-run",
       "status": "completed",
       "mode": "new",
@@ -427,7 +424,6 @@
       "updatedAt": "<set>"
     },
     {
-      "id": 3,
       "runId": "w3-08-second",
       "status": "failed",
       "mode": "new",

@@ -5,7 +5,7 @@
 // Regenerate the fixtures (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_REFERENCE_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { after, afterEach, beforeEach, test } from 'node:test';
 import { Worker } from 'bullmq';
 import { asc, sql } from 'drizzle-orm';
@@ -61,13 +61,17 @@ type Area = (typeof AREAS)[number];
 const fixturePath = (area: Area) => `tests/fixtures/dictionary-reference/${area}.expected.json`;
 const UPDATE = process.env.UPDATE_DICTIONARY_REFERENCE_FIXTURE === '1';
 const expected = Object.fromEntries(
-  AREAS.map((area) => [area, UPDATE ? {} : JSON.parse(readFileSync(`tests/fixtures/dictionary-reference/${area}.expected.json`, 'utf8'))]),
+  AREAS.map((area) => [area, UPDATE ? {} : JSON.parse(readFileSync(fixturePath(area), 'utf8'))]),
 ) as Record<Area, Record<string, unknown>>;
 const recorded: Record<Area, Record<string, unknown>> = { runs: {}, reset: {}, failures: {} };
 
 after(() => {
   if (!UPDATE) return;
-  for (const area of AREAS) writeFileSync(fixturePath(area), `${JSON.stringify(recorded[area], null, 2)}\n`);
+  // Merge into the file, so a filtered or interrupted run does not drop the cases it did not record.
+  for (const area of AREAS) {
+    const previous = existsSync(fixturePath(area)) ? JSON.parse(readFileSync(fixturePath(area), 'utf8')) : {};
+    writeFileSync(fixturePath(area), `${JSON.stringify({ ...previous, ...recorded[area] }, null, 2)}\n`);
+  }
 });
 
 const TIME_KEYS = new Set(['createdAt', 'updatedAt', 'startedAt', 'completedAt', 'firstSeenAt', 'lastSeenAt', 'requestedAt']);
@@ -153,7 +157,7 @@ async function seedFailure(n: number, model: string, runId: string, retryable: b
   });
 }
 
-/** Table contents without ids that depend on serial order across tables, and without the 4096 vector values. */
+/** Table contents without serial ids (they shift when a statement is rewritten) and without the 4096 vector values. */
 async function readTables() {
   const embeddings = await db
     .select({
@@ -175,7 +179,9 @@ async function readTables() {
     .from(dictionaryReferenceIndexFailures)
     .orderBy(asc(dictionaryReferenceIndexFailures.sourceId), asc(dictionaryReferenceIndexFailures.embeddingModel));
   const runs = await db.select().from(dictionaryReferenceIndexRuns).orderBy(asc(dictionaryReferenceIndexRuns.runId));
-  return { embeddings, failures, runs, jobs: await recordQueuedJobs() };
+  // pin's JSON copy drops undefined keys, so this removes the id from the record.
+  const withoutId = <T extends { id: number }>(row: T) => ({ ...row, id: undefined });
+  return { embeddings, failures: failures.map(withoutId), runs: runs.map(withoutId), jobs: await recordQueuedJobs() };
 }
 
 // A worker with no processor, used only to move a queued job to `active` (or `failed`) the way a running worker would.
@@ -356,7 +362,8 @@ test('failures: indexer records, quarantines, lists, clears and retries', async 
       all: await listDictionaryReferenceIndexFailures(),
       quarantined: await listDictionaryReferenceIndexFailures({ retryable: false }),
       byCode: await listDictionaryReferenceIndexFailures({ errorCode: 'embedding_provider_unavailable', limit: 1 }),
-      byPack: await listDictionaryReferenceIndexFailures({ pack: 'EP01', locale: 'English', runId: 'w3-08-fail-2' }),
+      byPack: await listDictionaryReferenceIndexFailures({ pack: 'EP01', locale: 'English' }),
+      localeMiss: await listDictionaryReferenceIndexFailures({ locale: 'French' }),
       none: await listDictionaryReferenceIndexFailures({ sourceIds: [src(1)] }),
     });
 
@@ -366,10 +373,16 @@ test('failures: indexer records, quarantines, lists, clears and retries', async 
       after: await readTables(),
     });
 
+    // Retry picks sources by the filter, then clears every failure row of those sources (any model or run) and
+    // requeues them, quarantined rows included.
+    await seedFailure(6, OTHER_MODEL, 'w3-08-other', true, 'EP01', 'English');
+    await seedFailure(5, MODEL, 'w3-08-quarantine', false, 'BaseGame', 'English');
     pin('failures', 'retry', {
       unscoped: await outcome(() => retryDictionaryReferenceIndexFailures({})),
       noMatch: await outcome(() => retryDictionaryReferenceIndexFailures({ runId: 'no-such-run' })),
-      byPack: await outcome(() => retryDictionaryReferenceIndexFailures({ pack: 'EP01' })),
+      byRun: await outcome(() => retryDictionaryReferenceIndexFailures({ runId: 'w3-08-fail-3' })),
+      afterByRun: await readTables(),
+      quarantined: await outcome(() => retryDictionaryReferenceIndexFailures({ retryable: false })),
       after: await readTables(),
     });
   } finally {

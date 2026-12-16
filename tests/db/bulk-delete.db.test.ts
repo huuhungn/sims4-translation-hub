@@ -1,4 +1,5 @@
-// Workspace bulk delete on real Postgres: the scope delete (`scope: "all"` in the route) and the id delete.
+// Workspace bulk delete on real Postgres: the scope delete (`scope: "all"` in the route) keeps approved and
+// human_edited rows unless `includeApproved` is passed (W1-06); the id delete removes the selected rows.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asc, eq } from 'drizzle-orm';
@@ -19,20 +20,28 @@ async function remainingStatuses(fileId: string) {
   return rows.map((row) => row.status);
 }
 
-test('scope delete without a status filter deletes every row in the file scope, protected rows included', async () => {
+test('scope delete without a status filter keeps approved and human_edited rows and reports them', async () => {
   const { file } = await seedTranslationStatuses();
   const result = await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: file.id });
-  assert.deepEqual(result, { deletedCount: 4 });
+  assert.deepEqual(result, { deletedCount: 2, skippedProtected: 2 });
+  assert.deepEqual(await remainingStatuses(file.id), ['approved', 'human_edited']);
+});
+
+test('scope delete with status filter approved deletes nothing and reports the approved row as kept', async () => {
+  const { file } = await seedTranslationStatuses();
+  const result = await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: file.id, status: 'approved' });
+  assert.deepEqual(result, { deletedCount: 0, skippedProtected: 1 });
+  assert.deepEqual(await remainingStatuses(file.id), ['ai_translated', 'approved', 'human_edited', 'pending']);
+});
+
+test('scope delete with includeApproved deletes every row in the file scope', async () => {
+  const { file } = await seedTranslationStatuses();
+  const result = await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: file.id, includeApproved: true });
+  assert.deepEqual(result, { deletedCount: 4, skippedProtected: 0 });
   assert.deepEqual(await remainingStatuses(file.id), []);
 });
 
-test('scope delete with status filter approved deletes the approved row', async () => {
-  const { file } = await seedTranslationStatuses();
-  const result = await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: file.id, status: 'approved' });
-  assert.deepEqual(result, { deletedCount: 1 });
-  assert.deepEqual(await remainingStatuses(file.id), ['ai_translated', 'human_edited', 'pending']);
-});
-
+// Unchanged by W1-06: the id delete removes exactly the rows the user selected (W8-03a/b add the archive and token).
 test('id delete removes the selected rows, protected rows included', async () => {
   const { file, rows } = await seedTranslationStatuses();
   const ids = rows.filter((row) => row.status === 'approved' || row.status === 'human_edited').map((row) => row.id);

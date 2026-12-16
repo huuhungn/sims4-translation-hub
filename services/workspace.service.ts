@@ -3101,36 +3101,49 @@ export async function bulkDeleteTranslations(
   }
 }
 
+/** A delete without WHERE would empty the whole table: refuse it instead of running it. */
+export function requireBulkDeleteWhere(where: SQL | undefined): SQL {
+  if (!where) throw new Error('Refusing a workspace bulk delete without a scope');
+  return where;
+}
+
 export async function bulkDeleteWorkspaceStringsByFilter(input: {
   editedBy: string;
   fileId?: string;
   status?: TranslationStatus;
   search?: string;
-}): Promise<{ deletedCount: number }> {
+  includeApproved?: boolean;
+}): Promise<{ deletedCount: number; skippedProtected: number }> {
   try {
     const resolvedScope = await resolveWorkspaceAssignment({ fileId: input.fileId });
-    const whereExpr = buildWorkspaceWhereClause({
-      resolvedScope,
-      status: input.status,
-      search: input.search,
-    });
+    const whereExpr = requireBulkDeleteWhere(
+      buildWorkspaceWhereClause({
+        resolvedScope,
+        status: input.status,
+        search: input.search,
+      })
+    );
+    const includeApproved = input.includeApproved === true;
+    const deleteWhere = includeApproved
+      ? whereExpr
+      : and(whereExpr, sql`${translations.status} not in ('approved', 'human_edited')`);
 
     const result = await db.transaction(async (tx) => {
-      const [toDelete] = await tx
-        .select({ total: count() })
+      const [matched] = await tx
+        .select({
+          total: count(),
+          protectedTotal: sql<number>`count(*) filter (where ${translations.status} in ('approved', 'human_edited'))`,
+        })
         .from(translations)
         .where(whereExpr);
 
-      const deleteCount = Number(toDelete?.total ?? 0);
+      const skippedProtected = includeApproved ? 0 : Number(matched?.protectedTotal ?? 0);
+      const deleteCount = Number(matched?.total ?? 0) - skippedProtected;
       if (deleteCount === 0) {
-        return { deletedCount: 0 };
+        return { deletedCount: 0, skippedProtected };
       }
 
-      if (whereExpr) {
-        await tx.delete(translations).where(whereExpr);
-      } else {
-        await tx.delete(translations);
-      }
+      await tx.delete(translations).where(deleteWhere);
 
       await tx.insert(auditLog).values({
         action: 'workspace.bulk_delete_filtered',
@@ -3138,6 +3151,8 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
         entityId: null,
         details: {
           deletedCount: deleteCount,
+          skippedProtected,
+          includeApproved,
           scope: {
             fileId: input.fileId ?? null,
             status: input.status ?? null,
@@ -3147,7 +3162,7 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
         performedBy: input.editedBy,
       });
 
-      return { deletedCount: deleteCount };
+      return { deletedCount: deleteCount, skippedProtected };
     });
 
     return result;

@@ -1,6 +1,7 @@
 // Pins the WHERE every bulk-delete path sends today, without a database. The where builders inside
 // services/workspace.service.ts are module-private, so the two bulk-delete functions run against a recording fake of
-// `db` and each captured WHERE is rendered with drizzle's `.toSQL()`. W1-06 flips the recorded unscoped behaviour.
+// `db` and each captured WHERE is rendered with drizzle's `.toSQL()`. Since W1-06 the scope delete keeps approved and
+// human_edited rows unless `includeApproved` is passed.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import type { SQL } from 'drizzle-orm';
@@ -11,6 +12,7 @@ import {
   buildWorkspaceScopeWhere,
   bulkDeleteTranslations,
   bulkDeleteWorkspaceStringsByFilter,
+  requireBulkDeleteWhere,
 } from '../services/workspace.service';
 import { PROJECT_KINDS, SOURCE_SCOPE_KINDS, TRANSLATION_STATUSES, type ResolvedWorkspaceScope } from '../types';
 
@@ -39,6 +41,8 @@ function scope(overrides: Partial<ResolvedWorkspaceScope> = {}): ResolvedWorkspa
     ...overrides,
   };
 }
+
+const KEEP_PROTECTED = `"translations"."status" not in ('approved', 'human_edited')`;
 
 const SCOPE_COLUMNS =
   '"translations"."project_id" = $1 and "translations"."file_id" = $2 and ' +
@@ -168,7 +172,7 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
         const label = JSON.stringify({ fileId: fileId ?? null, status: status ?? null, search: search ?? null });
         const statements = recordingDb((statement) => {
           if (statement.op !== 'select') return [];
-          if (statement.table === translations) return [{ total: 3 }];
+          if (statement.table === translations) return [{ total: 3, protectedTotal: 1 }];
           if (statement.table === projectFiles) return [fileScope];
           if (statement.table === projects) return [{ ...defaultScope, id: defaultScope.projectId }];
           if (statement.table === lot51StringSources) return [];
@@ -176,19 +180,27 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
         });
 
         assert.deepEqual(await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId, status, search }), {
-          deletedCount: 3,
+          deletedCount: 2,
+          skippedProtected: 1,
         });
 
         const deletes = statements.filter((s) => s.op === 'delete' && s.table === translations);
         assert.equal(deletes.length, 1, label);
-        // Recorded as today: the no-WHERE `tx.delete(translations)` branch exists in the code but is never taken,
-        // because the scope clause is always present. Without fileId the scope is the default workspace assignment.
+        // The scope clause is always present (requireBulkDeleteWhere refuses a missing one). Without fileId the scope
+        // is the default workspace assignment.
         assert.ok(deletes[0].where, `${label}: delete without WHERE`);
         assertNamesScope(deletes[0].where, fileId ? fileScope : defaultScope, label);
 
-        const { sql, params } = render(deletes[0].where);
+        const counts = statements.filter((s) => s.op === 'select' && s.table === translations);
+        assert.equal(counts.length, 1, label);
+        const { sql, params } = render(counts[0].where);
+        // The delete runs the counted WHERE plus the protected-status exclusion.
+        assert.equal(
+          render(deletes[0].where).sql,
+          `${sql.replace(' where ', ' where (')} and ${KEEP_PROTECTED})`,
+          `${label}: delete WHERE is the count WHERE without approved and human_edited rows`
+        );
         if (status === undefined) {
-          // Recorded as today (W1-06 flips it): with no status filter nothing excludes approved or human_edited rows.
           assert.doesNotMatch(sql, /"translations"\."status"/, label);
         } else {
           assert.match(sql, /"translations"\."status"/, label);
@@ -199,12 +211,32 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
         } else {
           assert.match(sql, /"translations"\."english_text" ilike/, label);
         }
-
-        const counts = statements.filter((s) => s.op === 'select' && s.table === translations);
-        assert.equal(counts.length, 1, label);
-        assert.equal(render(counts[0].where).sql, sql, `${label}: count and delete use the same WHERE`);
         mock.restoreAll();
       }
     }
   }
+});
+
+test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the counted WHERE and skips nothing', async () => {
+  const fileScope = scope();
+  const statements = recordingDb((statement) => {
+    if (statement.op !== 'select') return [];
+    if (statement.table === translations) return [{ total: 3, protectedTotal: 1 }];
+    if (statement.table === projectFiles) return [fileScope];
+    return [];
+  });
+  assert.deepEqual(
+    await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: fileScope.fileId, includeApproved: true }),
+    { deletedCount: 3, skippedProtected: 0 }
+  );
+  const [count] = statements.filter((s) => s.op === 'select' && s.table === translations);
+  const [deleted] = statements.filter((s) => s.op === 'delete' && s.table === translations);
+  assert.equal(render(deleted.where).sql, render(count.where).sql);
+  assertNamesScope(deleted.where, fileScope, 'includeApproved');
+});
+
+test('requireBulkDeleteWhere refuses a missing WHERE', () => {
+  assert.throws(() => requireBulkDeleteWhere(undefined), /without a scope/);
+  const where = buildWorkspaceScopeWhere(scope());
+  assert.equal(requireBulkDeleteWhere(where), where);
 });

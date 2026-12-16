@@ -19,6 +19,11 @@ const SCANNED_DIRS = ['app', 'components', 'contracts', 'db', 'domain', 'hooks',
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|tsx|jsx)$/;
 const APPROVED_LITERAL = /\bstatus\s*:\s*['"]approved['"]/;
 
+// Same test-file rules as scripts/run-tests.mjs discoverTests: *.test.* anywhere, plus scripts/test-*.ts.
+function isTestFile(rel: string, name: string): boolean {
+  return /\.test\.[jt]sx?$/.test(name) || (rel === 'scripts' && /^test-.*\.ts$/.test(name));
+}
+
 function walk(rel: string, out: string[]) {
   const abs = path.join(ROOT, rel);
   let entries;
@@ -31,7 +36,7 @@ function walk(rel: string, out: string[]) {
     const child = `${rel}/${entry.name}`;
     if (entry.isDirectory()) {
       if (!entry.name.startsWith('.') && entry.name !== 'node_modules') walk(child, out);
-    } else if (entry.isFile() && SOURCE_FILE.test(entry.name) && !/\.test\.[jt]sx?$/.test(entry.name)) {
+    } else if (entry.isFile() && SOURCE_FILE.test(entry.name) && !isTestFile(rel, entry.name)) {
       out.push(child);
     }
   }

@@ -20,3 +20,7 @@ Rules:
 - If `graphify-out/wiki/index.md` exists, navigate it instead of reading raw files
 - After modifying code files in this session, run `python scripts/ops/refresh-graphify-code.py` to keep the graph current
 - After substantial code changes, run `codegraph sync` to refresh the CodeGraph index before relying on CodeGraph answers
+
+## Database backups
+
+- Back up the database only with `scripts/ops/backup-db.ps1` (see `docs/ops/db-backup-restore.md`). Never write plain `pg_dump` or `.sql` dumps into `D:\dev-cold`: they bypass verification and rotation (`-Keep`, `-KeepTotal`) and fill the disk.

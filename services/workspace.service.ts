@@ -3078,6 +3078,8 @@ export async function bulkDeleteTranslations(
         })
         .from(translations)
         .where(inArray(translations.id, uniqueIds))
+        // Same lock order for every caller, so overlapping selections cannot deadlock.
+        .orderBy(asc(translations.id))
         .for('update');
 
       if (existing.length === 0) {

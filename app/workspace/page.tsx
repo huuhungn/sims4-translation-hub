@@ -5149,7 +5149,7 @@ function WorkspacePageContent() {
       title: deleteEntireScope ? 'Xóa tất cả chuỗi trong phạm vi?' : 'Xóa các chuỗi đã chọn?',
       description: deleteEntireScope
         ? `${totalItems} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn, trừ các chuỗi đã duyệt hoặc đã sửa tay (được giữ lại).`
-        : `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn. Nếu trong số đó có chuỗi đã duyệt hoặc đã sửa tay, lệnh xóa bị từ chối và không chuỗi nào bị xóa; hãy bỏ duyệt chuỗi đó trước.`,
+        : `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn. Nếu trong số đó có chuỗi đã duyệt hoặc đã sửa tay, lệnh xóa bị từ chối và không chuỗi nào bị xóa; hãy bỏ chọn chuỗi đó, hoặc bỏ duyệt hay đổi trạng thái của nó trước.`,
       confirmLabel: deleteEntireScope ? 'Xóa tất cả trong phạm vi' : 'Xóa các chuỗi đã chọn',
       tone: 'danger',
     });

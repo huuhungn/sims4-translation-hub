@@ -2685,9 +2685,7 @@ export async function evaluateWorkspaceOptionsBatch(
   if (llmOptions.length > 0) {
     const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
     const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
-    const parser = StructuredOutputParser.fromZodSchema(workspaceOptionBatchEvaluationSchema);
-
-    const evalPrompt = PromptTemplate.fromTemplate(WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE);
+    const parser = createJsonOutputParser(workspaceOptionBatchEvaluationSchema);
 
     const retryEvalPrompt = PromptTemplate.fromTemplate(WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE);
 
@@ -2787,7 +2785,7 @@ export async function evaluateWorkspaceOptionsBatch(
               validOptionKeys: validLlmOptionKeys.join(', '),
               format_instructions: parser.getFormatInstructions(),
             };
-            const prompt = await evalPrompt.format(promptInput);
+            const prompt = renderPromptTemplate(WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE, promptInput);
             return invokeConfiguredChatTextWithSlot(
               {
                 prompt,

@@ -77,7 +77,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
+      - run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Typecheck scripts, tests, proxy.ts and run-worker.ts
@@ -125,7 +125,7 @@ jobs:
         # A step, not a service container: services take no command, and Redis needs `--requirepass` (same as
         # docker-compose.test.yml; fixed, non-secret password of a throwaway loopback Redis).
         run: docker run -d --name s4hub-test-redis -p 127.0.0.1:56379:6379 redis:7-alpine redis-server --requirepass s4hub-test
-      - run: npm ci --legacy-peer-deps  # same as the Dockerfile and the local .npmrc
+      - run: npm ci
       - name: Migrate the empty DB with db/migrate.ts
         env:
           DATABASE_URL: postgres://postgres:postgres@127.0.0.1:55432/sims4_hub_test

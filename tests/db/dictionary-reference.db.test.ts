@@ -6,7 +6,7 @@
 //   UPDATE_DICTIONARY_REFERENCE_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { after, afterEach, test } from 'node:test';
+import { after, afterEach, beforeEach, test } from 'node:test';
 import { Worker } from 'bullmq';
 import { asc, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -190,6 +190,12 @@ async function takeNextJob() {
 afterEach(async () => {
   await worker?.close();
   worker = null;
+});
+// resetTestData empties the queues but not the stop requests (lib/job-cancellation.ts keys, with a TTL), so a request
+// left by an earlier test or run would show up in the queue activity.
+beforeEach(async () => {
+  const keys = await getRedisConnection().keys('ops:job-cancel:*');
+  if (keys.length > 0) await getRedisConnection().del(...keys);
 });
 
 const cancellation = async (jobId: string) =>

@@ -284,7 +284,7 @@
     "queuedJobs": 0,
     "blockingActiveJobs": 1,
     "blockingQueuedJobs": 0,
-    "stopRequestedActiveJobs": 1,
+    "stopRequestedActiveJobs": 0,
     "staleStopRequestedActiveJobs": 0
   },
   "resetBlocked": {

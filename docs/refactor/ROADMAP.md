@@ -1776,6 +1776,15 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD`.
 - Acceptance: pinned; text-assert baseline lowered for pack-sync.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-05 executor, 2026-12-16): the "dictionary parser" is two service functions fed by the shared
+  CSV reader: each sample goes through `parseTabularArrayBuffer` (`lib/tabular-upload.ts`), then
+  `parseDictionaryUploadPayload` (source upload, rows mapped as `app/api/ingest/source/route.ts` maps them) or
+  `parseSimpleVietnameseRows`. The fixtures are `source.csv`, `vietnamese.tsv`, `bom.csv`, `broken-row.csv`,
+  `hex-keys.csv` plus `short-row.csv` (a row with fewer fields makes `parseTabularArrayBuffer` reject the whole file on
+  delimiter detection, so the per-row error cases and that rejection need separate files) and one `expected.json`. A
+  new `.gitattributes` line marks `tests/fixtures/dictionary/**` `-text` so the CRLF, LF and BOM bytes are identical on
+  Windows checkouts and in CI. `scripts/test-pack-sync-safety.ts` drops the 13 source regexes that only described the
+  three helpers (77 to 64 text asserts); the regexes on other code stay.
 
 ### W3-06 Env loader and ops CLI flag characterization
 - Type: refactor (tests only); Size: ~300; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

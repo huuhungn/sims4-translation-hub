@@ -1,0 +1,7 @@
+Key,Pack,Locale,Source Text
+0x0000ABCD,BG,ENG_US,Hello {0.SimFirstName}
+0x0000ABCE,EP01,ENG_US,"Quoted, with comma"
+0x0000ABCF,ep01,eng_us,"Two
+lines with {M0.he}{F0.she}"
+0x0000ABCD,BG,ENG_US,Hello again (same key and pack wins last)
+0x0000ABD0,,,  Keeps   inner   spaces  

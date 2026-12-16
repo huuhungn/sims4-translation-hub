@@ -1930,6 +1930,16 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Roadmap correction (orchestrator, 2026-12-16): the workspace session also switches the list to `sort=visibility`
   (added by PR #129) and loads the next page with its offset cursor, so the visibility request and its rendered order
   are in the baseline.
+- Roadmap correction (W3-09 executor, 2026-12-16, no scope or data-safety change): (1) the list pages with
+  `page`/`pageSize` query parameters, not a cursor, and 40 rows fit the default page of 50, so the session sets the
+  page size to 10 before it loads page 2. (2) A restore has an empty Redis, so there is no AI task to open: the
+  ai-tasks session opens a semantic-index job the workspace session queued, and `NET-CHECK` runs the three pages once
+  each, in the order workspace, prompts, ai-tasks, on one fresh restore (a second run on the same restore differs,
+  since the workspace session writes). (3) "Switch" on the prompts page switches the prompt model config and the reset
+  dialog is the dictionary vector reset, cancelled. (4) Requests the page sends on a timer (queue status, job list,
+  full-translate state, RAG health) are listed once per page as `polled`; every other request is listed once per step,
+  sorted, since concurrent fetches have no stable order. (5) The seeder's suggestions make `main` a
+  `translationSuggestions` writer, so its `tests/architecture/untouched-writers.json` entry lists that table.
 
 ### W3-10 Route-level writer and refusal characterization for W9-07
 - Type: refactor (tests only); Size: ~350 plus fixtures (split `W3-10a`/`b` by the size rule); Deps: D1 (W0-08a,

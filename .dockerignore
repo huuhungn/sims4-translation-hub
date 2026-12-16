@@ -1,4 +1,5 @@
 node_modules
+**/node_modules
 .next
 .git
 .env
@@ -26,3 +27,23 @@ test_ws*.ts
 .traerules
 CLAUDE.md
 README.md
+
+# Local data, graph caches and docs: never read by the build or the image.
+# Sims4_XML is mounted read-only at runtime (docker-compose.yml).
+Sims4_XML
+.codegraph
+graphify-out
+.omc
+.codex
+.clinerules
+.roo
+.kilocode
+.aevum
+.ruff_cache
+.mcp.json
+docs
+design-system
+tools
+session_analysis_report.md
+g_The Sims 4.ini
+UNDERSTAND.md

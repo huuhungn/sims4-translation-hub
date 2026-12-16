@@ -1,5 +1,7 @@
 // Local f-string renderer that replaces LangChain's `PromptTemplate.fromTemplate(...).format(...)` with the same
 // output: `{name}` is a variable, `{{` and `}}` are literal braces, and substituted values are never re-parsed.
+// Render errors drop LangChain's INVALID_PROMPT_INPUT troubleshooting suffix on purpose: the templates are fixed
+// constants and every call site passes every variable (the golden tests render each site), so none can reach a job.
 
 type TemplateNode = { type: 'literal'; text: string } | { type: 'variable'; name: string };
 

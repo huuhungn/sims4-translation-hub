@@ -417,6 +417,11 @@ its "FREEZE task inventory" subsection (W3-06, or a docs PR after `FREEZE` step 
 - Other callers seen running (not tasks): the MCP server `node mcp\sims4-hub-mcp-server\dist\index.js` from the main
   checkout. It reaches the DB only through web, so `FREEZE` step 4 (web stopped) covers it. No `ops:*` or
   `tsx scripts/` process was running.
+- W3-06 outside-caller check (2026-12-16): the same filter and search, plus a read of every non-Microsoft task's
+  action, find no new task and no supervisor: `\Sims4Hub-DbBackup` is still the only task, and no script under
+  `Documents\ops` runs an ops CLI (`npm run ops:*` or `scripts/ops/*.ts`). The list, with the flags the task passes
+  (`-Slim -Keep 2 -StartDb -VerifyRestore`, checked against the `backup-db.ps1` params by `tests/ops-cli-flags.test.ts`),
+  is `outsideCallers` in `tests/fixtures/ops-cli/inventory.json`.
 
 ### Pinned baseline dump (RefactorBase)
 

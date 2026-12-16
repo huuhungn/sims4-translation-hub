@@ -1812,6 +1812,18 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Verify: `STD`.
 - Acceptance: pinned; text-assert baseline lowered for pack-sync.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-05 executor, 2026-12-16): the "dictionary parser" is two service functions,
+  `parseDictionaryUploadPayload` (source upload, rows mapped as `app/api/ingest/source/route.ts` maps them) and
+  `parseSimpleVietnameseRows`; `expected.json` pins only their output. The upload itself reads files in the browser
+  (`parseUploadCsv` and `buildParsedResult` in `components/UploadCenterPage.tsx`: exact header check, trim only), not
+  through `parseTabularArrayBuffer`, which only the converter and project file import use. The test uses
+  `parseTabularArrayBuffer` as a vehicle to turn the samples into rows; the five samples (`source.csv`,
+  `vietnamese.tsv`, `bom.csv`, `broken-row.csv`, `hex-keys.csv`) give the same parser output through the browser
+  reader's Papa config, checked once at review. The browser CSV stage stays uncharacterized: pinning it needs its code
+  moved out of the component, and SPEC rules out splitting `UploadCenterPage` in this program. A new `.gitattributes`
+  line marks `tests/fixtures/dictionary/**` `-text` so the CRLF, LF and BOM bytes are identical on Windows checkouts
+  and in CI. `scripts/test-pack-sync-safety.ts` drops the 13 source regexes that only described the
+  three helpers (77 to 64 text asserts); the regexes on other code stay.
 
 ### W3-06 Env loader and ops CLI flag characterization
 - Type: refactor (tests only); Size: ~300; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

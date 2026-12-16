@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { readModuleSource } from '../tests/_lib/module-source';
 import { readFileSync } from 'node:fs';
-import { parseEaStoreCategoryHtml, parseModdersReferencePackDataHtml } from '../services/pack-sync.service';
+import type { NewSimsPack, SimsPack } from '../db/schema';
+import {
+  applyPackSyncProtection,
+  hasSteamMetadata,
+  parseEaStoreCategoryHtml,
+  parseModdersReferencePackDataHtml,
+  preserveExistingWhenMissing,
+} from '../services/pack-sync.service';
 
 const packSyncSource = readModuleSource('services/pack-sync.service.ts');
 const packsExplorerSource = readModuleSource('components/packs/PacksExplorer.tsx');
@@ -36,8 +43,144 @@ const eaStoreRows = parseEaStoreCategoryHtml(
 assert.equal(eaStoreRows[0]?.name, 'The Sims™ 4 Lady Bridgerton’s Masquerade Ball Fashion Kit');
 assert.equal(eaStoreRows[0]?.imageUrl, 'https://www.ea.com/media/bridgerton-fashion.jpg');
 
-assert.match(packSyncSource, /function applyPackSyncProtection/);
-assert.match(packSyncSource, /function hasSteamMetadata/);
+// preserveExistingWhenMissing: `??` semantics, so only null and undefined fall back to the existing value.
+const preserveCases: Array<[unknown, unknown, unknown]> = [
+  ['next', 'old', 'next'],
+  [null, 'old', 'old'],
+  [undefined, 'old', 'old'],
+  ['', 'old', ''],
+  [0, 5, 0],
+  [null, null, null],
+  [undefined, null, null],
+];
+for (const [next, existing, expected] of preserveCases) {
+  assert.equal(preserveExistingWhenMissing(next, existing), expected, `preserve(${String(next)}, ${String(existing)})`);
+}
+
+const hasSteamCases: Array<[unknown, boolean]> = [
+  [null, false],
+  [undefined, false],
+  ['steam', false],
+  [{}, false],
+  [{ steam: null }, false],
+  [{ steam: 0 }, false],
+  [{ steam: {} }, true],
+  [{ steam: { appid: 1 } }, true],
+  [{ eaStore: { name: 'x' } }, false],
+];
+for (const [rawMetadata, expected] of hasSteamCases) {
+  assert.equal(hasSteamMetadata({ rawMetadata } as Pick<SimsPack, 'rawMetadata'>), expected, JSON.stringify(rawMetadata));
+}
+
+// applyPackSyncProtection: one existing row per case, the incoming row, and the full resolved row.
+const existingPack = {
+  id: 7,
+  packCode: 'EP01',
+  packType: 'expansion',
+  name: 'Get to Work (edited)',
+  slug: 'get-to-work-edited',
+  steamAppId: 1222670,
+  releaseDate: '2015-03-31',
+  headerImage: 'https://img/old-header.jpg',
+  customStoreUrl: 'https://store/old',
+  capsuleImage: 'https://img/old-capsule.jpg',
+  description: 'Old description',
+  priceFinal: 3999,
+  priceCurrency: 'USD',
+  syncSource: 'steam',
+  rawMetadata: { steam: { appid: 1222670 } },
+} as unknown as SimsPack;
+const incomingPack: NewSimsPack = {
+  packCode: 'EP01',
+  packType: 'expansion',
+  name: 'Get to Work',
+  slug: 'get-to-work',
+  steamAppId: null,
+  releaseDate: null,
+  headerImage: 'https://img/new-header.jpg',
+  customStoreUrl: null,
+  capsuleImage: undefined,
+  description: 'New description',
+  priceFinal: null,
+  priceCurrency: null,
+  syncSource: 'registry',
+  rawMetadata: { registry: true },
+};
+const protectionCases: Array<{ label: string; existing: SimsPack; next: NewSimsPack; expected: NewSimsPack }> = [
+  {
+    label: 'missing incoming fields keep the existing value; Steam metadata kept when the incoming row has none',
+    existing: existingPack,
+    next: { ...incomingPack, headerImage: null, description: undefined },
+    expected: {
+      ...incomingPack,
+      steamAppId: 1222670,
+      releaseDate: '2015-03-31',
+      headerImage: 'https://img/old-header.jpg',
+      customStoreUrl: 'https://store/old',
+      capsuleImage: 'https://img/old-capsule.jpg',
+      description: 'Old description',
+      priceFinal: 3999,
+      priceCurrency: 'USD',
+      syncSource: 'steam',
+      rawMetadata: { steam: { appid: 1222670 } },
+    },
+  },
+  {
+    label: 'incoming Steam metadata wins over existing Steam metadata',
+    existing: existingPack,
+    next: { ...incomingPack, syncSource: 'steam', rawMetadata: { steam: { appid: 99 } } },
+    expected: {
+      ...incomingPack,
+      steamAppId: 1222670,
+      releaseDate: '2015-03-31',
+      customStoreUrl: 'https://store/old',
+      capsuleImage: 'https://img/old-capsule.jpg',
+      priceFinal: 3999,
+      priceCurrency: 'USD',
+      syncSource: 'steam',
+      rawMetadata: { steam: { appid: 99 } },
+    },
+  },
+  {
+    label: 'no Steam metadata on either side: incoming source wins, null metadata falls back to the existing',
+    existing: { ...existingPack, syncSource: 'registry', rawMetadata: { registry: 'old' } } as SimsPack,
+    next: { ...incomingPack, rawMetadata: null },
+    expected: {
+      ...incomingPack,
+      steamAppId: 1222670,
+      releaseDate: '2015-03-31',
+      customStoreUrl: 'https://store/old',
+      capsuleImage: 'https://img/old-capsule.jpg',
+      priceFinal: 3999,
+      priceCurrency: 'USD',
+      syncSource: 'registry',
+      rawMetadata: { registry: 'old' },
+    },
+  },
+  {
+    label: 'manual rows keep name, slug, Steam id, header image, store URL and source',
+    existing: { ...existingPack, syncSource: 'manual', rawMetadata: null } as SimsPack,
+    next: { ...incomingPack, steamAppId: 555, customStoreUrl: 'https://store/new' },
+    expected: {
+      ...incomingPack,
+      name: 'Get to Work (edited)',
+      slug: 'get-to-work-edited',
+      steamAppId: 1222670,
+      releaseDate: '2015-03-31',
+      headerImage: 'https://img/old-header.jpg',
+      customStoreUrl: 'https://store/old',
+      capsuleImage: 'https://img/old-capsule.jpg',
+      priceFinal: 3999,
+      priceCurrency: 'USD',
+      syncSource: 'manual',
+      rawMetadata: { registry: true },
+    },
+  },
+];
+for (const { label, existing, next, expected } of protectionCases) {
+  assert.deepEqual(applyPackSyncProtection(existing, next), expected, label);
+}
+
 assert.match(packSyncSource, /MODDERS_REFERENCE_PACK_DATA_URL/);
 assert.match(packSyncSource, /EA_STORE_CATEGORY_URLS/);
 assert.match(packSyncSource, /parseModdersReferencePackDataHtml/);
@@ -51,17 +194,6 @@ assert.match(packSyncSource, /const STEAM_FETCH_CONCURRENCY = 2/);
 assert.match(packSyncSource, /STEAM_FETCH_RETRY_DELAYS_MS/);
 assert.match(packSyncSource, /parseRetryAfterMs\(response\.headers\.get\('retry-after'\)\)/);
 assert.match(packSyncSource, /response\.status !== 429/);
-assert.match(packSyncSource, /const shouldPreserveSteamMetadata = hasSteamMetadata\(existing\) && !hasSteamMetadata\(next\)/);
-assert.match(packSyncSource, /steamAppId: preserveExistingWhenMissing\(next\.steamAppId, existing\.steamAppId\)/);
-assert.match(packSyncSource, /headerImage: preserveExistingWhenMissing\(next\.headerImage, existing\.headerImage\)/);
-assert.match(packSyncSource, /customStoreUrl: preserveExistingWhenMissing\(next\.customStoreUrl, existing\.customStoreUrl\)/);
-assert.match(packSyncSource, /capsuleImage: preserveExistingWhenMissing\(next\.capsuleImage, existing\.capsuleImage\)/);
-assert.match(packSyncSource, /description: preserveExistingWhenMissing\(next\.description, existing\.description\)/);
-assert.match(packSyncSource, /priceFinal: preserveExistingWhenMissing\(next\.priceFinal, existing\.priceFinal\)/);
-assert.match(packSyncSource, /syncSource: shouldPreserveSteamMetadata \? existing\.syncSource : next\.syncSource/);
-assert.match(packSyncSource, /rawMetadata: shouldPreserveSteamMetadata \? existing\.rawMetadata : \(next\.rawMetadata \?\? existing\.rawMetadata\)/);
-assert.match(packSyncSource, /slug: existing\.slug/);
-assert.match(packSyncSource, /steamAppId: existing\.steamAppId/);
 assert.match(packSyncSource, /const mappedSteamAppIds = new Set/);
 assert.match(packSyncSource, /const visibleUnmappedSteamDlc = unmappedSteamDlc\.filter\(\(dlc\) => !mappedSteamAppIds\.has\(dlc\.steamAppId\)\)/);
 assert.match(packSyncSource, /await saveUnmappedDlcs\(visibleUnmappedSteamDlc, syncedAt\)/);

@@ -4,7 +4,7 @@
     "autosaveWorkspaceString": {
       "approved": {
         "keeps": "none",
-        "reason": "explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; the version row holds the new text, the old text survives in the earlier version row"
+        "reason": "explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; the new version row holds only the new text, so the old text survives only if an earlier version row holds it; proposed H-track follow-up W1-12 (#98)"
       },
       "human_edited": {
         "keeps": "none",
@@ -14,7 +14,7 @@
     "deleteWorkspaceString": {
       "approved": {
         "keeps": "none",
-        "reason": "explicit delete of that row with no status guard: the row goes with its version and suggestion rows (FK cascade) and the audit row keeps no text; proposed H-track follow-up (#98)"
+        "reason": "explicit delete of that row with no status guard: the row goes with its version and suggestion rows (FK cascade) and the audit row keeps no text; W1-11 target (#98)"
       },
       "human_edited": {
         "keeps": "none",
@@ -23,7 +23,7 @@
     }
   },
   "targets": {
-    "deleteWorkspaceString": "proposed H-track follow-up (#98): DELETE /api/workspace/strings/[id] must refuse approved and human_edited rows (or keep their text) instead of deleting them with their whole version history"
+    "deleteWorkspaceString": "W1-11 target (#98): DELETE /api/workspace/strings/[id] must refuse approved and human_edited rows (or keep their text) instead of deleting them with their whole version history"
   },
   "writers": {
     "ensureWorkspaceTargetForRowId update": {
@@ -1049,7 +1049,6 @@
               "autoApproveBlockedReason": null
             }
           ],
-          "confidenceScore": 8,
           "evaluatedAt": "<now>",
           "evaluationReason": "recorded score",
           "updatedAt": "<now>"
@@ -1087,7 +1086,6 @@
               "autoApproveBlockedReason": null
             }
           ],
-          "confidenceScore": 8,
           "evaluatedAt": "<now>",
           "evaluationReason": "recorded score",
           "updatedAt": "<now>"
@@ -1125,7 +1123,6 @@
               "autoApproveBlockedReason": null
             }
           ],
-          "confidenceScore": 8,
           "evaluatedAt": "<now>",
           "evaluationReason": "recorded score",
           "updatedAt": "<now>"
@@ -1163,7 +1160,6 @@
               "autoApproveBlockedReason": null
             }
           ],
-          "confidenceScore": 8,
           "evaluatedAt": "<now>",
           "evaluationReason": "recorded score",
           "updatedAt": "<now>"
@@ -1561,18 +1557,26 @@
       "translations": {
         "pending": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         },
         "ai_translated": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         },
         "approved": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         },
         "human_edited": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         }
       },
@@ -2156,18 +2160,26 @@
       "translations": {
         "pending": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         },
         "ai_translated": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         },
         "approved": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         },
         "human_edited": {
           "candidateScores": null,
+          "confidenceScore": null,
+          "evaluatedAt": null,
           "updatedAt": "<now>"
         }
       },
@@ -2317,7 +2329,7 @@
       "returns": {
         "pending": {
           "translationId": 1,
-          "recommendedOptionKey": null,
+          "recommendedOptionKey": "suggestion:1",
           "autoApprovedOptionKey": null,
           "approvalStatus": "skipped",
           "blockedReason": null,
@@ -2325,7 +2337,7 @@
         },
         "ai_translated": {
           "translationId": 2,
-          "recommendedOptionKey": null,
+          "recommendedOptionKey": "suggestion:2",
           "autoApprovedOptionKey": null,
           "approvalStatus": "skipped",
           "blockedReason": null,
@@ -2333,7 +2345,7 @@
         },
         "approved": {
           "translationId": 3,
-          "recommendedOptionKey": null,
+          "recommendedOptionKey": "suggestion:3",
           "autoApprovedOptionKey": null,
           "approvalStatus": "skipped",
           "blockedReason": null,
@@ -2341,7 +2353,7 @@
         },
         "human_edited": {
           "translationId": 4,
-          "recommendedOptionKey": null,
+          "recommendedOptionKey": "suggestion:4",
           "autoApprovedOptionKey": null,
           "approvalStatus": "skipped",
           "blockedReason": null,
@@ -2363,8 +2375,8 @@
               "scorePercent": 100,
               "absoluteScore": 100,
               "languageStatus": "vietnamese",
-              "autoApproveEligible": false,
-              "autoApproveBlockedReason": "A higher-scoring safe option exists."
+              "autoApproveEligible": true,
+              "autoApproveBlockedReason": null
             }
           ],
           "confidenceScore": 10,
@@ -2386,8 +2398,8 @@
               "scorePercent": 100,
               "absoluteScore": 100,
               "languageStatus": "vietnamese",
-              "autoApproveEligible": false,
-              "autoApproveBlockedReason": "A higher-scoring safe option exists."
+              "autoApproveEligible": true,
+              "autoApproveBlockedReason": null
             }
           ],
           "confidenceScore": 10,
@@ -2409,8 +2421,8 @@
               "scorePercent": 100,
               "absoluteScore": 100,
               "languageStatus": "vietnamese",
-              "autoApproveEligible": false,
-              "autoApproveBlockedReason": "A higher-scoring safe option exists."
+              "autoApproveEligible": true,
+              "autoApproveBlockedReason": null
             }
           ],
           "confidenceScore": 10,
@@ -2432,8 +2444,8 @@
               "scorePercent": 100,
               "absoluteScore": 100,
               "languageStatus": "vietnamese",
-              "autoApproveEligible": false,
-              "autoApproveBlockedReason": "A higher-scoring safe option exists."
+              "autoApproveEligible": true,
+              "autoApproveBlockedReason": null
             }
           ],
           "confidenceScore": 10,
@@ -2550,7 +2562,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": null
+            "recommendedOptionKey": "suggestion:1"
           },
           "performedBy": "editor@test",
           "createdAt": "<now>"
@@ -2572,7 +2584,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": null
+            "recommendedOptionKey": "suggestion:2"
           },
           "performedBy": "editor@test",
           "createdAt": "<now>"
@@ -2594,7 +2606,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": null
+            "recommendedOptionKey": "suggestion:3"
           },
           "performedBy": "editor@test",
           "createdAt": "<now>"
@@ -2616,7 +2628,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": null
+            "recommendedOptionKey": "suggestion:4"
           },
           "performedBy": "editor@test",
           "createdAt": "<now>"
@@ -3187,6 +3199,277 @@
       ],
       "queuedJobs": []
     },
+    "createTranslationSuggestion human redraft": {
+      "returns": {
+        "pending": {
+          "suggestion": {
+            "id": 5,
+            "translationId": 1,
+            "suggestedText": "Nháp mới pending",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "editor@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        },
+        "ai_translated": {
+          "suggestion": {
+            "id": 6,
+            "translationId": 2,
+            "suggestedText": "Nháp mới ai_translated",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "editor@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        },
+        "approved": {
+          "suggestion": {
+            "id": 7,
+            "translationId": 3,
+            "suggestedText": "Nháp mới approved",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "editor@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        },
+        "human_edited": {
+          "suggestion": {
+            "id": 8,
+            "translationId": 4,
+            "suggestedText": "Nháp mới human_edited",
+            "source": "human",
+            "status": "ready",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "editor@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        }
+      },
+      "translations": {
+        "pending": {
+          "updatedAt": "<now>"
+        },
+        "ai_translated": {
+          "updatedAt": "<now>"
+        },
+        "approved": {
+          "updatedAt": "<now>"
+        },
+        "human_edited": {
+          "updatedAt": "<now>"
+        }
+      },
+      "insertedTranslations": [],
+      "translationVersions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "version": 1,
+          "vietnameseText": "Bản dịch pending",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "version": 1,
+          "vietnameseText": "Bản dịch ai_translated",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "version": 1,
+          "vietnameseText": "Bản dịch approved",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "version": 1,
+          "vietnameseText": "Bản dịch human_edited",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        }
+      ],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Gợi ý pending",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Gợi ý ai_translated",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Gợi ý approved",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Gợi ý human_edited",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 5,
+          "translationId": 1,
+          "suggestedText": "Nháp mới pending",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "editor@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 6,
+          "translationId": 2,
+          "suggestedText": "Nháp mới ai_translated",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "editor@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 7,
+          "translationId": 3,
+          "suggestedText": "Nháp mới approved",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "editor@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 8,
+          "translationId": 4,
+          "suggestedText": "Nháp mới human_edited",
+          "source": "human",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "editor@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "semanticTranslationMemory": [],
+      "auditLog": [
+        {
+          "id": 1,
+          "action": "translation.suggestion_updated",
+          "entityType": "translation_suggestions",
+          "entityId": 5,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "translationId": 1
+          },
+          "performedBy": "editor@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 2,
+          "action": "translation.suggestion_updated",
+          "entityType": "translation_suggestions",
+          "entityId": 6,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "translationId": 2
+          },
+          "performedBy": "editor@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 3,
+          "action": "translation.suggestion_updated",
+          "entityType": "translation_suggestions",
+          "entityId": 7,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "translationId": 3
+          },
+          "performedBy": "editor@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 4,
+          "action": "translation.suggestion_updated",
+          "entityType": "translation_suggestions",
+          "entityId": 8,
+          "details": {
+            "draft": true,
+            "source": "human",
+            "translationId": 4
+          },
+          "performedBy": "editor@test",
+          "createdAt": "<now>"
+        }
+      ],
+      "queuedJobs": []
+    },
     "createProcessingAiSuggestion": {
       "returns": {
         "pending": {
@@ -3446,6 +3729,216 @@
       ],
       "queuedJobs": []
     },
+    "createProcessingAiSuggestion reuse placeholder": {
+      "returns": {
+        "pending": {
+          "suggestion": {
+            "id": 5,
+            "translationId": 1,
+            "suggestedText": "AI generation in progress...",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "ai-worker@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        },
+        "ai_translated": {
+          "suggestion": {
+            "id": 6,
+            "translationId": 2,
+            "suggestedText": "AI generation in progress...",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "ai-worker@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        },
+        "approved": {
+          "suggestion": {
+            "id": 7,
+            "translationId": 3,
+            "suggestedText": "AI generation in progress...",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "ai-worker@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        },
+        "human_edited": {
+          "suggestion": {
+            "id": 8,
+            "translationId": 4,
+            "suggestedText": "AI generation in progress...",
+            "source": "ai",
+            "status": "processing",
+            "errorMessage": null,
+            "completedAt": null,
+            "createdBy": "ai-worker@test",
+            "createdAt": "<now>",
+            "updatedAt": "<now>"
+          },
+          "created": false
+        }
+      },
+      "translations": {
+        "pending": {},
+        "ai_translated": {},
+        "approved": {},
+        "human_edited": {}
+      },
+      "insertedTranslations": [],
+      "translationVersions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "version": 1,
+          "vietnameseText": "Bản dịch pending",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "version": 1,
+          "vietnameseText": "Bản dịch ai_translated",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "version": 1,
+          "vietnameseText": "Bản dịch approved",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "version": 1,
+          "vietnameseText": "Bản dịch human_edited",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        }
+      ],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 1,
+          "suggestedText": "Gợi ý pending",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 2,
+          "translationId": 2,
+          "suggestedText": "Gợi ý ai_translated",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Gợi ý approved",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Gợi ý human_edited",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 5,
+          "translationId": 1,
+          "suggestedText": "AI generation in progress...",
+          "source": "ai",
+          "status": "processing",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "ai-worker@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 6,
+          "translationId": 2,
+          "suggestedText": "AI generation in progress...",
+          "source": "ai",
+          "status": "processing",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "ai-worker@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 7,
+          "translationId": 3,
+          "suggestedText": "AI generation in progress...",
+          "source": "ai",
+          "status": "processing",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "ai-worker@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 8,
+          "translationId": 4,
+          "suggestedText": "AI generation in progress...",
+          "source": "ai",
+          "status": "processing",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "ai-worker@test",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "semanticTranslationMemory": [],
+      "auditLog": [],
+      "queuedJobs": []
+    },
     "completeProcessingAiSuggestion": {
       "returns": {
         "pending": {
@@ -3501,6 +3994,7 @@
         "pending": {
           "aiSuggestedAt": "<now>",
           "aiSuggestion": "AI xong pending",
+          "evaluatedAt": null,
           "evaluationReason": "completed in test",
           "status": "ai_translated",
           "updatedAt": "<now>"
@@ -3508,18 +4002,21 @@
         "ai_translated": {
           "aiSuggestedAt": "<now>",
           "aiSuggestion": "AI xong ai_translated",
+          "evaluatedAt": null,
           "evaluationReason": "completed in test",
           "updatedAt": "<now>"
         },
         "approved": {
           "aiSuggestedAt": "<now>",
           "aiSuggestion": "AI xong approved",
+          "evaluatedAt": null,
           "evaluationReason": "completed in test",
           "updatedAt": "<now>"
         },
         "human_edited": {
           "aiSuggestedAt": "<now>",
           "aiSuggestion": "AI xong human_edited",
+          "evaluatedAt": null,
           "evaluationReason": "completed in test",
           "updatedAt": "<now>"
         }

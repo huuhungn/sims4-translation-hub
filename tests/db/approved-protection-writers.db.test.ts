@@ -38,6 +38,9 @@ import { normalizeJobId, recordQueuedJobs } from './queue-recorder';
 import { PROTECTED_STATUSES, SEED_EDITED_AT, SEED_EDITED_BY, seedTranslationStatuses } from './seed-translation-statuses';
 
 registerTestDatabaseHooks();
+// The runner sets SKIP_ENV_VALIDATION, so lib/env.ts hands back raw process.env without the schema default; without
+// it `score >= undefined` is false and finalize could never recommend a candidate here, unlike on live.
+process.env.AUTO_APPROVE_MIN_SCORE_PERCENT ??= '95';
 
 const FIXTURE = 'tests/fixtures/approved-protection-writers.expected.json';
 const UPDATE = process.env.UPDATE_APPROVED_PROTECTION_WRITERS_FIXTURE === '1';
@@ -52,7 +55,8 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
     approved: {
       keeps: 'none',
       reason: 'explicit human edit of that row: new text, status stays approved, last_edited_* name the editor; the ' +
-        'version row holds the new text, the old text survives in the earlier version row',
+        'new version row holds only the new text, so the old text survives only if an earlier version row holds it; ' +
+        'proposed H-track follow-up W1-12 (#98)',
     },
     human_edited: { keeps: 'none', reason: 'explicit human edit of that row: new text and last_edited_*, version row written' },
   },
@@ -60,7 +64,7 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
     approved: {
       keeps: 'none',
       reason: 'explicit delete of that row with no status guard: the row goes with its version and suggestion rows ' +
-        '(FK cascade) and the audit row keeps no text; proposed H-track follow-up (#98)',
+        '(FK cascade) and the audit row keeps no text; W1-11 target (#98)',
     },
     human_edited: { keeps: 'none', reason: 'explicit delete of that row with no status guard, as for approved' },
   },
@@ -69,7 +73,7 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
 // Recorded outcomes a later wave is expected to change; the fixture diff of that wave is the review item.
 const TARGETS: Record<string, string> = {
   deleteWorkspaceString:
-    'proposed H-track follow-up (#98): DELETE /api/workspace/strings/[id] must refuse approved and human_edited rows ' +
+    'W1-11 target (#98): DELETE /api/workspace/strings/[id] must refuse approved and human_edited rows ' +
     '(or keep their text) instead of deleting them with their whole version history',
 };
 
@@ -81,9 +85,13 @@ type Writer = {
   run: (seeded: Seeded) => Promise<unknown>;
 };
 
-/** The W0-09a seeds plus one ready AI suggestion and one manual version row per seeded translation. */
+/**
+ * The W0-09a seeds plus one ready AI suggestion and one manual version row per seeded translation. Every row also gets
+ * an evaluation time and confidence score, so a writer that resets or overwrites them shows in the fixture.
+ */
 async function seedWriterRows() {
   const seeded = await seedTranslationStatuses();
+  await db.update(translations).set({ evaluatedAt: SEED_EDITED_AT, confidenceScore: 50 });
   const suggestions = await db
     .insert(translationSuggestions)
     .values(seeded.rows.map((row) => ({ translationId: row.id, suggestedText: `Gợi ý ${row.status}`, source: 'ai' as const })))
@@ -231,7 +239,34 @@ const WRITERS: Record<string, Writer> = {
     run: eachRow((row) =>
       createTranslationSuggestion({ translationId: row.id, suggestedText: `Nháp ${row.status}`, source: 'human', createdBy: EDITOR })),
   },
+  'createTranslationSuggestion human redraft': {
+    // The editor's earlier draft on each row: a human create with new text takes the update branch, not the insert.
+    setup: async (seeded) => {
+      await db.insert(translationSuggestions).values(seeded.rows.map((row) => ({
+        translationId: row.id,
+        suggestedText: `Nháp cũ ${row.status}`,
+        source: 'human' as const,
+        createdBy: EDITOR,
+      })));
+    },
+    run: eachRow((row) =>
+      createTranslationSuggestion({ translationId: row.id, suggestedText: `Nháp mới ${row.status}`, source: 'human', createdBy: EDITOR })),
+  },
   createProcessingAiSuggestion: { run: eachRow((row) => createProcessingAiSuggestion({ translationId: row.id, createdBy: WORKER })) },
+  'createProcessingAiSuggestion reuse placeholder': {
+    // A failed placeholder of the same worker on each row: the create reuses it instead of inserting.
+    setup: async (seeded) => {
+      await db.insert(translationSuggestions).values(seeded.rows.map((row) => ({
+        translationId: row.id,
+        suggestedText: 'AI generation in progress...',
+        source: 'ai' as const,
+        status: 'failed' as const,
+        errorMessage: 'earlier failure',
+        createdBy: WORKER,
+      })));
+    },
+    run: eachRow((row) => createProcessingAiSuggestion({ translationId: row.id, createdBy: WORKER })),
+  },
   completeProcessingAiSuggestion: {
     setup: seedProcessingSuggestions,
     run: eachRow((row, seeded) =>

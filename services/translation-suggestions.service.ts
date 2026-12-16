@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions, semanticTranslationMemory } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { isProtectedStatus } from '@/domain/translation-status';
+import { protectedStatusSql } from './translation-status-sql';
 
 export async function deleteTranslationHistory(input: {
   historyId: number;
@@ -2393,7 +2394,7 @@ export async function completeProcessingAiSuggestion(input: {
           aiSuggestion: suggestedText,
           aiSuggestedAt: now,
           status: sql`case
-            when ${translations.status} in ('approved', 'human_edited')
+            when ${protectedStatusSql(translations.status)}
               then ${translations.status}
             else 'ai_translated'
           end`,

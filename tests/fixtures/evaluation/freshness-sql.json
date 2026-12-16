@@ -1,0 +1,60 @@
+{
+  "wave": "W3-03",
+  "inputs": {
+    "evaluationVersion": "sims4-eval-v3.0",
+    "promptHash": "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+    "modelName": "eval-model-under-test"
+  },
+  "copies": {
+    "services/rag-health.service.ts getScoreFreshnessHealth, prompt hash loaded": {
+      "sql": "\n    select\n      count(distinct t.id)::int as translations_with_scores,\n      count(score)::int as candidate_scores,\n      count(score) filter (where \n        coalesce(score ->> 'evaluationVersion', '') <> $1\n        or coalesce(score ->> 'promptHash', '') <> $2\n        or coalesce(score ->> 'modelName', '') <> $3\n      )::int as stale_candidate_scores,\n      count(distinct t.id) filter (where \n        coalesce(score ->> 'evaluationVersion', '') <> $4\n        or coalesce(score ->> 'promptHash', '') <> $5\n        or coalesce(score ->> 'modelName', '') <> $6\n      )::int as stale_translations_estimate\n    from \"translations\" t\n    cross join lateral jsonb_array_elements(t.candidate_scores) as score\n    where t.candidate_scores is not null\n      and jsonb_typeof(t.candidate_scores) = 'array'\n  ",
+      "params": [
+        "sims4-eval-v3.0",
+        "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+        "eval-model-under-test",
+        "sims4-eval-v3.0",
+        "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+        "eval-model-under-test"
+      ]
+    },
+    "services/rag-health.service.ts getScoreFreshnessHealth, prompt load failed": {
+      "sql": "\n    select\n      count(distinct t.id)::int as translations_with_scores,\n      count(score)::int as candidate_scores,\n      count(score) filter (where \n        coalesce(score ->> 'evaluationVersion', '') <> $1\n        or coalesce(score ->> 'modelName', '') <> $2\n      )::int as stale_candidate_scores,\n      count(distinct t.id) filter (where \n        coalesce(score ->> 'evaluationVersion', '') <> $3\n        or coalesce(score ->> 'modelName', '') <> $4\n      )::int as stale_translations_estimate\n    from \"translations\" t\n    cross join lateral jsonb_array_elements(t.candidate_scores) as score\n    where t.candidate_scores is not null\n      and jsonb_typeof(t.candidate_scores) = 'array'\n  ",
+      "params": [
+        "sims4-eval-v3.0",
+        "eval-model-under-test",
+        "sims4-eval-v3.0",
+        "eval-model-under-test"
+      ]
+    },
+    "scripts/ops/full-game-readiness-report.ts getScoreFreshnessSummary": {
+      "sql": "\n    with score_rows as (\n      select\n        t.id,\n        score,\n        (\n    coalesce(score ->> 'evaluationVersion', '') <> $1\n    or coalesce(score ->> 'promptHash', '') <> $2\n    or coalesce(score ->> 'modelName', '') <> $3\n  ) as is_stale,\n        (\n    coalesce(score ->> 'scoreStatus', '') = 'not_scored'\n    or coalesce(score ->> 'llmFallbackReason', '') <> ''\n    or coalesce(score ->> 'qualityFallbackReason', '') <> ''\n  ) as is_not_scored,\n        (\n    coalesce(score ->> 'scoreStatus', 'scored') <> 'not_scored'\n  ) as is_scored,\n        (\n    \n    coalesce(score ->> 'scoreStatus', 'scored') <> 'not_scored'\n  \n    and not (\n    coalesce(score ->> 'evaluationVersion', '') <> $4\n    or coalesce(score ->> 'promptHash', '') <> $5\n    or coalesce(score ->> 'modelName', '') <> $6\n  )\n  ) as is_fresh_scored,\n        (\n    coalesce(score ->> 'modelName', '') = 'gemma4:latest'\n    or score::text ilike '%gemma4:latest%'\n  ) as is_legacy\n      from \"translations\" t\n      cross join lateral jsonb_array_elements(t.candidate_scores) as score\n      where t.candidate_scores is not null\n        and jsonb_typeof(t.candidate_scores) = 'array'\n    ),\n    translation_flags as (\n      select\n        id,\n        count(score)::int as score_count,\n        bool_or(is_stale) as has_stale,\n        bool_or(is_not_scored) as has_not_scored,\n        bool_or(is_scored) as has_scored,\n        bool_or(is_fresh_scored) as has_fresh_scored,\n        bool_or(is_legacy) as has_legacy\n      from score_rows\n      group by id\n    )\n    select\n      count(distinct id)::int as translations_with_scores,\n      coalesce(sum(score_count), 0)::int as candidate_scores,\n      (select count(*)::int from score_rows where is_stale) as stale_candidate_scores,\n      count(*) filter (where has_stale)::int as stale_translations_estimate,\n      count(*) filter (where has_fresh_scored)::int as translations_with_fresh_scored_candidate,\n      count(*) filter (where not has_fresh_scored)::int as translations_without_fresh_scored_candidate,\n      (select count(*)::int from score_rows where is_not_scored) as not_scored_scores,\n      count(*) filter (where has_not_scored)::int as not_scored_translations_estimate,\n      count(*) filter (where not has_scored)::int as translations_without_scored_candidate,\n      (select count(*)::int from score_rows where is_legacy) as legacy_gemma_latest_scores,\n      count(*) filter (where has_legacy)::int as legacy_gemma_latest_translations_estimate,\n      count(*) filter (where has_legacy and not has_fresh_scored)::int as legacy_gemma_latest_translations_without_fresh_score\n    from translation_flags\n  ",
+      "params": [
+        "sims4-eval-v3.0",
+        "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+        "eval-model-under-test",
+        "sims4-eval-v3.0",
+        "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+        "eval-model-under-test"
+      ]
+    },
+    "scripts/ops/approve-current-eligible-run.ts listEligibleRows, main dry run": {
+      "sql": "\n    select\n      target.id,\n      target.status,\n      target.english_text as \"englishText\",\n      best_score.value ->> 'id' as \"scoreId\",\n      case\n        when best_score.value ->> 'score' ~ '^[0-9]+(\\.[0-9]+)?$'\n          then (best_score.value ->> 'score')::float\n        else null\n      end as \"scorePercent\",\n      best_score.value ->> 'modelName' as \"modelName\"\n    from translations target\n    cross join lateral jsonb_array_elements(coalesce(target.candidate_scores, '[]'::jsonb)) as best_score(value)\n    where target.status <> 'approved'\n      and coalesce(best_score.value ->> 'evaluationVersion', '') = $1\n      and coalesce(best_score.value ->> 'promptHash', '') = $2\n      and coalesce(best_score.value ->> 'modelName', '') = $3\n      and coalesce((best_score.value ->> 'autoApproveEligible')::boolean, false) = true\n      and case\n        when best_score.value ->> 'rank' ~ '^[0-9]+$'\n          then (best_score.value ->> 'rank')::int = 1\n        else false\n      end\n      \n    order by target.id asc\n    limit $4\n  ",
+      "params": [
+        "sims4-eval-v3.0",
+        "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+        "eval-model-under-test",
+        500
+      ]
+    },
+    "scripts/ops/approve-current-eligible-run.ts listEligibleRows, start after id": {
+      "sql": "\n    select\n      target.id,\n      target.status,\n      target.english_text as \"englishText\",\n      best_score.value ->> 'id' as \"scoreId\",\n      case\n        when best_score.value ->> 'score' ~ '^[0-9]+(\\.[0-9]+)?$'\n          then (best_score.value ->> 'score')::float\n        else null\n      end as \"scorePercent\",\n      best_score.value ->> 'modelName' as \"modelName\"\n    from translations target\n    cross join lateral jsonb_array_elements(coalesce(target.candidate_scores, '[]'::jsonb)) as best_score(value)\n    where target.status <> 'approved'\n      and coalesce(best_score.value ->> 'evaluationVersion', '') = $1\n      and coalesce(best_score.value ->> 'promptHash', '') = $2\n      and coalesce(best_score.value ->> 'modelName', '') = $3\n      and coalesce((best_score.value ->> 'autoApproveEligible')::boolean, false) = true\n      and case\n        when best_score.value ->> 'rank' ~ '^[0-9]+$'\n          then (best_score.value ->> 'rank')::int = 1\n        else false\n      end\n      and target.id > $4\n    order by target.id asc\n    limit $5\n  ",
+      "params": [
+        "sims4-eval-v3.0",
+        "3eac2d08bb4c1f440c8262fe79aa2b0ebb53a8bc9f2a10cd76853b9d923512e6",
+        "eval-model-under-test",
+        41,
+        25
+      ]
+    }
+  }
+}

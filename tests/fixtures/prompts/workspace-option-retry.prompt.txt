@@ -1,0 +1,50 @@
+
+Return raw JSON scores for the missing optionKey values only: opt_1, opt_2.
+
+English Source:
+{0.SimFirstName} told {M0.him}{F0.her}: "{englishText}" means {"mood":{"level":2}}.
+
+Format Rules:
+Preserve protected syntax exactly and in the same order.
+HTML/XML tags: None
+Sims placeholders/tokens: {0.SimFirstName} {M0.him} {F0.her} {englishText} {"level":2}
+Protected syntax sequence: placeholder:{0.SimFirstName} placeholder:{M0.him} placeholder:{F0.her} placeholder:{englishText} placeholder:{"level":2}
+Sims protected literals: None
+Line breaks: 0
+Preserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.
+Exception: translate the plain words inside branches ({M0.…}{F0.…}, {S0.…}{P0.…}).
+BRANCHES: keep each branch ({M0.…}/{F0.…}, {S0.…}/{P0.…}, {T0.…}/{DAE0.…}) with the same letters and slot, but write the Vietnamese words inside (e.g. {M0.he}{F0.she} -> {M0.cậu ấy}{F0.cô ấy}, {M0.his}{F0.her} -> {M0.của cậu ấy}{F0.của cô ấy}, {S0.Cat}{P0.Cats} -> {S0.con mèo}{P0.con mèo}). Choose pronouns that fit the Sim and context. When the owner is the subject or obvious, leave out a possessive gender pair or write "mình"; drop the whole {M0.…}{F0.…} pair, never one branch, and keep noun and name branches.
+
+Locked Glossary:
+None
+
+Options:
+[1] optionKey=opt_1
+Source: history
+VI: {0.SimFirstName} bảo {M0.anh ấy}{F0.cô ấy}: "{englishText}" là {"mood":{"level":2}}.
+
+[2] optionKey=opt_2
+Source: AI {draft}
+VI: {0.SimFirstName} nói với {M0.anh ấy}{F0.cô ấy}: "{englishText}" nghĩa là {"mood":{"level":2}}.
+
+Rules:
+- Score 1 to 100 for Vietnamese quality and source meaning.
+- Preserve tags, placeholders, line breaks, and separators. Keep gender branch structure ({M0.…}{F0.…}) and translate the words inside into Vietnamese.
+- Reasoning must quote only text present in the option.
+- Return every listed optionKey exactly once as optionScores.
+
+You must format your output as a JSON value that adheres to a given "JSON Schema" instance.
+
+"JSON Schema" is a declarative language that allows you to annotate and validate JSON documents.
+
+For example, the example "JSON Schema" instance {{"properties": {{"foo": {{"description": "a list of test words", "type": "array", "items": {{"type": "string"}}}}}}, "required": ["foo"]}}
+would match an object with one required property, "foo". The "type" property specifies "foo" must be an "array", and the "description" property semantically describes it as "a list of test words". The items within "foo" must be strings.
+Thus, the object {{"foo": ["bar", "baz"]}} is a well-formatted instance of this example "JSON Schema". The object {{"properties": {{"foo": ["bar", "baz"]}}}} is not well-formatted.
+
+Your output will be parsed and type-checked according to the provided schema instance, so make sure all fields in your output match the schema exactly and there are no trailing commas!
+
+Here is the JSON Schema instance your output must adhere to. Include the enclosing markdown codeblock:
+```json
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"optionScores":{"anyOf":[{"type":"array","items":{"type":"object","properties":{"optionKey":{"type":"string","minLength":1},"score":{"type":"number","minimum":1,"maximum":100},"rubric":{"type":"object","properties":{"meaningAccuracy":{"type":"number","minimum":0,"maximum":100},"vietnameseNaturalness":{"type":"number","minimum":0,"maximum":100},"terminologyConsistency":{"type":"number","minimum":0,"maximum":100},"simsTone":{"type":"number","minimum":0,"maximum":100},"formatIntegrity":{"type":"number","minimum":0,"maximum":100},"contextFit":{"type":"number","minimum":0,"maximum":100}},"required":["meaningAccuracy","vietnameseNaturalness","terminologyConsistency","simsTone","formatIntegrity","contextFit"],"additionalProperties":false},"reasoning":{"type":"string"},"qualityVerdict":{"type":"string","enum":["excellent","usable","weak","bad"]}},"required":["score","rubric","reasoning"],"additionalProperties":false}},{"type":"object","propertyNames":{"type":"string"},"additionalProperties":{"type":"object","properties":{"optionKey":{"type":"string","minLength":1},"score":{"type":"number","minimum":1,"maximum":100},"rubric":{"type":"object","properties":{"meaningAccuracy":{"type":"number","minimum":0,"maximum":100},"vietnameseNaturalness":{"type":"number","minimum":0,"maximum":100},"terminologyConsistency":{"type":"number","minimum":0,"maximum":100},"simsTone":{"type":"number","minimum":0,"maximum":100},"formatIntegrity":{"type":"number","minimum":0,"maximum":100},"contextFit":{"type":"number","minimum":0,"maximum":100}},"required":["meaningAccuracy","vietnameseNaturalness","terminologyConsistency","simsTone","formatIntegrity","contextFit"],"additionalProperties":false},"reasoning":{"type":"string"},"qualityVerdict":{"type":"string","enum":["excellent","usable","weak","bad"]}},"required":["score","rubric","reasoning"],"additionalProperties":false}}]}},"required":["optionScores"],"additionalProperties":false}
+```
+

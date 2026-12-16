@@ -31,22 +31,22 @@
     "file": "services/dictionary.service.ts",
     "symbol": "ingestSimpleVietnameseTranslations",
     "tables": ["translationSuggestions", "translationVersions", "translations"],
-    "reason": "Ingest of simple Vietnamese uploads. dictionary.service.ts is not split (SPEC non-goal, checked in W10-01) and no wave edits this path.",
-    "characterizedBy": null
+    "reason": "Ingest of simple Vietnamese uploads. dictionary.service.ts is not split (SPEC non-goal, checked in W10-01). W2-05a pins its outcome per translation status; W2-05b edits its protection check.",
+    "characterizedBy": "tests/db/dictionary-ingest-protection.db.test.ts"
   },
   {
     "file": "services/dictionary.service.ts",
     "symbol": "markTranslationsStaleForChangedSources",
     "tables": ["translations"],
-    "reason": "Marks translations stale when a dictionary upload changes their English source; called by the ingest. W5-09 characterizes the ingest (tests/db/dictionary-ingest.db.test.ts) and may set characterizedBy.",
-    "characterizedBy": null
+    "reason": "Marks translations stale when a dictionary upload changes their English source; called by the ingest. W2-05a pins its outcome per translation status (the source-change cases).",
+    "characterizedBy": "tests/db/dictionary-ingest-protection.db.test.ts"
   },
   {
     "file": "services/dictionary.service.ts",
     "symbol": "upsertDictionaryRecords",
     "tables": ["translationSuggestions", "translationVersions", "translations"],
-    "reason": "Dictionary upload upsert (merge and merge_mark_missing). dictionary.service.ts is not split (SPEC non-goal); W5-09 characterizes the ingest (tests/db/dictionary-ingest.db.test.ts) and may set characterizedBy.",
-    "characterizedBy": null
+    "reason": "Dictionary upload upsert (merge and merge_mark_missing). dictionary.service.ts is not split (SPEC non-goal). W2-05a pins its target outcome per translation status; W2-05b edits its protection check; W5-09 adds the remaining ingest cases.",
+    "characterizedBy": "tests/db/dictionary-ingest-protection.db.test.ts"
   },
   {
     "file": "services/dlc-context.service.ts",

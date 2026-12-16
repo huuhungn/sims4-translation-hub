@@ -653,8 +653,13 @@ export async function markBatchTranslationFailure(
         evaluationReason: reason,
         updatedAt: now,
       })
-      .where(eq(translations.id, translationId));
+      // The batch may include approved or human-edited rows; a failed AI run must not demote them.
+      .where(and(
+        eq(translations.id, translationId),
+        sql`${translations.status} not in ('approved', 'human_edited')`
+      ));
 
+    // Still written for a skipped protected row: it records that the AI run failed, not a status change.
     await db.insert(auditLog).values({
       action: 'translation.batch_ai_failed',
       entityType: 'translations',

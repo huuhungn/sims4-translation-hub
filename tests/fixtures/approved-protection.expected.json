@@ -1,8 +1,6 @@
 {
   "wave": "W0-09a",
-  "keepsBytesExempt": {
-    "markBatchTranslationFailure": "W1-07 target: sets status needs_review filtered only by id; the batch-translate worker calls it for every row listTranslationsForBatchTranslation returned, which has no status filter"
-  },
+  "keepsBytesExempt": {},
   "writers": {
     "upsertIngestedTranslation": {
       "returns": {
@@ -448,16 +446,8 @@
           "status": "needs_review",
           "updatedAt": "<now>"
         },
-        "approved": {
-          "evaluationReason": "batch failed",
-          "status": "needs_review",
-          "updatedAt": "<now>"
-        },
-        "human_edited": {
-          "evaluationReason": "batch failed",
-          "status": "needs_review",
-          "updatedAt": "<now>"
-        }
+        "approved": {},
+        "human_edited": {}
       },
       "insertedTranslations": [],
       "translationVersions": [],

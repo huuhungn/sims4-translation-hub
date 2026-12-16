@@ -289,6 +289,11 @@ function isVietnameseLocale(value: string): boolean {
   return normalized === 'vietnamese' || normalized === 'vi' || normalized === 'vivn';
 }
 
+// Rows an ingest never overwrites: the imported text becomes a candidate instead (W5-03 replaces this with isProtectedStatus).
+function isIngestProtectedStatus(status: string | null | undefined): boolean {
+  return status === 'approved' || status === 'human_edited';
+}
+
 function normalizePage(value?: number): number {
   if (!value || Number.isNaN(value) || value < 1) {
     return 1;
@@ -1534,7 +1539,7 @@ export async function upsertDictionaryRecords(
               }
             }
 
-            if (existing?.status === 'approved') {
+            if (existing && isIngestProtectedStatus(existing.status)) {
               protectedApprovedCount += 1;
               candidateAddedCount += 1;
               if (candidateTexts.length > 0) {
@@ -2542,7 +2547,7 @@ export async function ingestSimpleVietnameseTranslations(
             continue;
           }
 
-          if (existing.status === 'approved') {
+          if (isIngestProtectedStatus(existing.status)) {
             protectedApprovedCount += 1;
             candidateAddedCount += 1;
             suggestionRecordsByTranslationId.set(existing.id, row.allRecords);

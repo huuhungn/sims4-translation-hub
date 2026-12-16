@@ -1,8 +1,8 @@
 // Dictionary ingest protection (W2-05a): both ingest paths of services/dictionary.service.ts run against one seeded
 // row per translation status, each with a differing Vietnamese text, once on an unchanged English source and once
 // after an English source change (which runs markTranslationsStaleForChangedSources). Today's outcome is recorded in
-// tests/fixtures/dictionary/ingest-protection.expected.json: an approved row keeps its text and gets a candidate, a
-// human_edited row is overwritten and set to needs_review (W2-05b changes that). W2-06 adds the generic
+// tests/fixtures/dictionary/ingest-protection.expected.json: an approved or (since W2-05b) human_edited row keeps its
+// text and status and gets a candidate; other statuses are overwritten and set to needs_review. W2-06 adds the generic
 // ingestDictionaryPayload entry and a merge_mark_missing source upload (markMissingDictionarySourcesForRun).
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_INGEST_FIXTURE=1 npm run test:db
@@ -233,6 +233,12 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       const suggestions = await db.select().from(translationSuggestions);
       assert.ok(suggestions.some((s) => s.translationId === approved.id && s.suggestedText === importedText('approved')));
     }
+    // W2-05b: a human_edited row is protected the same way on every path.
+    const humanEdited = seeded.rows.find((row) => row.status === 'human_edited')!;
+    assert.deepEqual(
+      [afterById.get(humanEdited.id)?.vietnameseText, afterById.get(humanEdited.id)?.status],
+      [humanEdited.vietnameseText, 'human_edited'],
+    );
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });
 }

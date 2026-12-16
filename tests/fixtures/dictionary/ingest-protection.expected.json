@@ -7,17 +7,17 @@
           "receivedCount": 6,
           "processedCount": 6,
           "insertedCount": 0,
-          "updatedCount": 5,
+          "updatedCount": 4,
           "sourceInsertedCount": 0,
           "sourceUpdatedCount": 0,
           "changedCount": 0,
           "unchangedCount": 0,
           "missingCount": 0,
           "targetInsertedCount": 0,
-          "targetUpdatedCount": 5,
+          "targetUpdatedCount": 4,
           "targetUnchangedCount": 0,
-          "protectedApprovedCount": 1,
-          "candidateAddedCount": 1,
+          "protectedApprovedCount": 2,
+          "candidateAddedCount": 2,
           "staleMarkedCount": 0,
           "pendingVectorRefresh": false,
           "orphanCount": 0,
@@ -51,16 +51,9 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
-          "lastEditedAt": "<now>",
-          "lastEditedBy": "dictionary-import",
           "lastTargetImportRunId": "<target-run>",
-          "lastTargetImportState": "changed",
-          "lastTargetImportedAt": "<now>",
-          "sourceLabel": "Base Game Strings",
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited"
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
         },
         "approved": {
           "lastTargetImportRunId": "<target-run>",
@@ -113,15 +106,6 @@
         },
         {
           "id": 3,
-          "translationId": 3,
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited",
-          "editedBy": "dictionary-import",
-          "editSource": "dictionary_import",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
           "translationId": 5,
           "version": 2,
           "vietnameseText": "Bản nhập rejected",
@@ -130,7 +114,7 @@
           "createdAt": "<now>"
         },
         {
-          "id": 5,
+          "id": 4,
           "translationId": 6,
           "version": 2,
           "vietnameseText": "Bản nhập needs_review",
@@ -243,17 +227,17 @@
           "receivedCount": 6,
           "processedCount": 6,
           "insertedCount": 0,
-          "updatedCount": 5,
+          "updatedCount": 4,
           "sourceInsertedCount": 0,
           "sourceUpdatedCount": 0,
           "changedCount": 0,
           "unchangedCount": 0,
           "missingCount": 0,
           "targetInsertedCount": 0,
-          "targetUpdatedCount": 5,
+          "targetUpdatedCount": 4,
           "targetUnchangedCount": 0,
-          "protectedApprovedCount": 1,
-          "candidateAddedCount": 1,
+          "protectedApprovedCount": 2,
+          "candidateAddedCount": 2,
           "staleMarkedCount": 0,
           "pendingVectorRefresh": false,
           "orphanCount": 0,
@@ -319,19 +303,11 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
-          "englishText": "Changed English source human_edited",
-          "lastEditedAt": "<now>",
-          "lastEditedBy": "dictionary-import",
+          "evaluationReason": "Source English changed; translation requires review.",
           "lastTargetImportRunId": "<target-run>",
-          "lastTargetImportState": "changed",
+          "lastTargetImportState": "candidate_added",
           "lastTargetImportedAt": "<now>",
-          "sourceContentHashAtLastEdit": "105defa1901d1d8faf2c2fc6c7bf58703c93c19e50e0c2a077495a09fd17f4a7",
-          "sourceLabel": "Base Game Strings",
-          "sourceTextAtLastReview": "Changed English source human_edited",
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited"
+          "updatedAt": "<now>"
         },
         "approved": {
           "evaluationReason": "Source English changed; translation requires review.",
@@ -392,15 +368,6 @@
         },
         {
           "id": 3,
-          "translationId": 3,
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited",
-          "editedBy": "dictionary-import",
-          "editSource": "dictionary_import",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
           "translationId": 5,
           "version": 2,
           "vietnameseText": "Bản nhập rejected",
@@ -409,7 +376,7 @@
           "createdAt": "<now>"
         },
         {
-          "id": 5,
+          "id": 4,
           "translationId": 6,
           "version": 2,
           "vietnameseText": "Bản nhập needs_review",
@@ -608,10 +575,10 @@
           "receivedCount": 6,
           "processedCount": 6,
           "targetInsertedCount": 0,
-          "targetUpdatedCount": 5,
+          "targetUpdatedCount": 4,
           "targetUnchangedCount": 0,
-          "protectedApprovedCount": 1,
-          "candidateAddedCount": 1,
+          "protectedApprovedCount": 2,
+          "candidateAddedCount": 2,
           "matchedSourceCount": 6,
           "orphanCount": 0,
           "invalidCount": 0,
@@ -626,6 +593,14 @@
             },
             "orphanSamples": [],
             "protectedApprovedSamples": [
+              {
+                "translationId": 3,
+                "instanceId": "0x000000000000A052",
+                "pack": "BASE_GAME",
+                "existingText": "Bản dịch human_edited",
+                "importedText": "Bản nhập human_edited",
+                "message": "Approved translation preserved; imported text added as a candidate."
+              },
               {
                 "translationId": 4,
                 "instanceId": "0x000000000000A053",
@@ -650,14 +625,6 @@
                 "pack": "BASE_GAME",
                 "previousText": "Bản dịch ai_translated",
                 "importedText": "Bản nhập ai_translated",
-                "message": "Existing needs-review translation updated from import."
-              },
-              {
-                "translationId": 3,
-                "instanceId": "0x000000000000A052",
-                "pack": "BASE_GAME",
-                "previousText": "Bản dịch human_edited",
-                "importedText": "Bản nhập human_edited",
                 "message": "Existing needs-review translation updated from import."
               },
               {
@@ -697,7 +664,7 @@
                 "instanceId": "0x000000000000A052",
                 "pack": "BASE_GAME",
                 "importedText": "Bản nhập human_edited",
-                "message": "Human import candidate attached to updated translation."
+                "message": "Candidate added for approved translation."
               },
               {
                 "translationId": 4,
@@ -751,16 +718,9 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
-          "lastEditedAt": "<now>",
-          "lastEditedBy": "vietnamese-simple-import",
           "lastTargetImportRunId": "<target-run>",
-          "lastTargetImportState": "changed",
-          "lastTargetImportedAt": "<now>",
-          "sourceLabel": "Base Game Strings",
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited"
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
         },
         "approved": {
           "lastTargetImportRunId": "<target-run>",
@@ -813,15 +773,6 @@
         },
         {
           "id": 3,
-          "translationId": 3,
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited",
-          "editedBy": "vietnamese-simple-import",
-          "editSource": "vietnamese_simple_import",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
           "translationId": 5,
           "version": 2,
           "vietnameseText": "Bản nhập rejected",
@@ -830,7 +781,7 @@
           "createdAt": "<now>"
         },
         {
-          "id": 5,
+          "id": 4,
           "translationId": 6,
           "version": 2,
           "vietnameseText": "Bản nhập needs_review",
@@ -943,10 +894,10 @@
           "receivedCount": 6,
           "processedCount": 6,
           "targetInsertedCount": 0,
-          "targetUpdatedCount": 5,
+          "targetUpdatedCount": 4,
           "targetUnchangedCount": 0,
-          "protectedApprovedCount": 1,
-          "candidateAddedCount": 1,
+          "protectedApprovedCount": 2,
+          "candidateAddedCount": 2,
           "matchedSourceCount": 6,
           "orphanCount": 0,
           "invalidCount": 0,
@@ -961,6 +912,14 @@
             },
             "orphanSamples": [],
             "protectedApprovedSamples": [
+              {
+                "translationId": 3,
+                "instanceId": "0x000000000000A052",
+                "pack": "BASE_GAME",
+                "existingText": "Bản dịch human_edited",
+                "importedText": "Bản nhập human_edited",
+                "message": "Approved translation preserved; imported text added as a candidate."
+              },
               {
                 "translationId": 4,
                 "instanceId": "0x000000000000A053",
@@ -985,14 +944,6 @@
                 "pack": "BASE_GAME",
                 "previousText": "Bản dịch ai_translated",
                 "importedText": "Bản nhập ai_translated",
-                "message": "Existing needs-review translation updated from import."
-              },
-              {
-                "translationId": 3,
-                "instanceId": "0x000000000000A052",
-                "pack": "BASE_GAME",
-                "previousText": "Bản dịch human_edited",
-                "importedText": "Bản nhập human_edited",
                 "message": "Existing needs-review translation updated from import."
               },
               {
@@ -1032,7 +983,7 @@
                 "instanceId": "0x000000000000A052",
                 "pack": "BASE_GAME",
                 "importedText": "Bản nhập human_edited",
-                "message": "Human import candidate attached to updated translation."
+                "message": "Candidate added for approved translation."
               },
               {
                 "translationId": 4,
@@ -1118,19 +1069,11 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
-          "englishText": "Changed English source human_edited",
-          "lastEditedAt": "<now>",
-          "lastEditedBy": "vietnamese-simple-import",
+          "evaluationReason": "Source English changed; translation requires review.",
           "lastTargetImportRunId": "<target-run>",
-          "lastTargetImportState": "changed",
+          "lastTargetImportState": "candidate_added",
           "lastTargetImportedAt": "<now>",
-          "sourceContentHashAtLastEdit": "105defa1901d1d8faf2c2fc6c7bf58703c93c19e50e0c2a077495a09fd17f4a7",
-          "sourceLabel": "Base Game Strings",
-          "sourceTextAtLastReview": "Changed English source human_edited",
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited"
+          "updatedAt": "<now>"
         },
         "approved": {
           "evaluationReason": "Source English changed; translation requires review.",
@@ -1191,15 +1134,6 @@
         },
         {
           "id": 3,
-          "translationId": 3,
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited",
-          "editedBy": "vietnamese-simple-import",
-          "editSource": "vietnamese_simple_import",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
           "translationId": 5,
           "version": 2,
           "vietnameseText": "Bản nhập rejected",
@@ -1208,7 +1142,7 @@
           "createdAt": "<now>"
         },
         {
-          "id": 5,
+          "id": 4,
           "translationId": 6,
           "version": 2,
           "vietnameseText": "Bản nhập needs_review",
@@ -1407,17 +1341,17 @@
           "receivedCount": 6,
           "processedCount": 6,
           "insertedCount": 0,
-          "updatedCount": 5,
+          "updatedCount": 4,
           "sourceInsertedCount": 0,
           "sourceUpdatedCount": 0,
           "changedCount": 0,
           "unchangedCount": 0,
           "missingCount": 0,
           "targetInsertedCount": 0,
-          "targetUpdatedCount": 5,
+          "targetUpdatedCount": 4,
           "targetUnchangedCount": 0,
-          "protectedApprovedCount": 1,
-          "candidateAddedCount": 1,
+          "protectedApprovedCount": 2,
+          "candidateAddedCount": 2,
           "staleMarkedCount": 0,
           "pendingVectorRefresh": false,
           "orphanCount": 0,
@@ -1451,16 +1385,9 @@
           "vietnameseText": "Bản nhập ai_translated"
         },
         "human_edited": {
-          "lastEditedAt": "<now>",
-          "lastEditedBy": "dictionary-import",
           "lastTargetImportRunId": "<target-run>",
-          "lastTargetImportState": "changed",
-          "lastTargetImportedAt": "<now>",
-          "sourceLabel": "Base Game Strings",
-          "status": "needs_review",
-          "updatedAt": "<now>",
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited"
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
         },
         "approved": {
           "lastTargetImportRunId": "<target-run>",
@@ -1513,15 +1440,6 @@
         },
         {
           "id": 3,
-          "translationId": 3,
-          "version": 2,
-          "vietnameseText": "Bản nhập human_edited",
-          "editedBy": "dictionary-import",
-          "editSource": "dictionary_import",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
           "translationId": 5,
           "version": 2,
           "vietnameseText": "Bản nhập rejected",
@@ -1530,7 +1448,7 @@
           "createdAt": "<now>"
         },
         {
-          "id": 5,
+          "id": 4,
           "translationId": 6,
           "version": 2,
           "vietnameseText": "Bản nhập needs_review",

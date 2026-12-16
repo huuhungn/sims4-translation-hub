@@ -17,6 +17,7 @@ import { ensureDefaultWorkspaceAssignment } from './project.service';
 import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
 import type { SourceScopeKind } from '@/types';
 import { createTranslationSuggestion } from './translation-suggestions.service';
+import { protectedStatusSql } from './translation-status-sql';
 import type {
   IngestTranslationPayloadItem,
   CandidateScore,
@@ -600,7 +601,7 @@ export async function applyBatchGeneratedSuggestion(
         aiSuggestedAt: now,
         ...(nextCandidateScores ? { candidateScores: nextCandidateScores } : {}),
         status: sql`case
-          when ${translations.status} in ('approved', 'human_edited')
+          when ${protectedStatusSql(translations.status)}
             then ${translations.status}
           else 'ai_translated'
         end`,

@@ -1723,6 +1723,13 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
   workers` lists exactly these 7 and 6 sites (table in the PR body).
 - Acceptance: 7 templates plus 6 format-instruction outputs pinned byte for byte, brace cases included.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-01 executor, 2026-12-16): (1) Files adds `tests/fixtures/prompts/.gitattributes` (`*.txt
+  -text`): this repo has no `.gitattributes` and `core.autocrlf=true` checkouts would turn the LF fixtures into CRLF
+  and fail the byte compare on Windows. (2) All 7 sites are reachable only through an LLM call, so every prompt is the
+  recorded `/api/chat` body; the runner's dead DB makes the context pack fall back to its empty sections, which the
+  fixtures include. The tie-break swapped pass is pinned too (8 prompt fixtures). (3) The 6 schemas are module-private,
+  so each format-instruction fixture is the tail of a recorded prompt (every template ends with
+  `{format_instructions}` and a newline); sites 3 and 4 share one fixture and the test checks both against it.
 
 ### W3-02 Evaluation flow LLM-replay test
 - Type: refactor (tests plus one optional seam); Size: ~400 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

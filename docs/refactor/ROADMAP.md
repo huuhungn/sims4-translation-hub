@@ -1448,7 +1448,7 @@ Any further unguarded writer recorded by W0-09c gets its own Phase 1 row (`W1-10
 before D1.
 
 ### W1-10 Strict auto-approve skips `human_edited` rows unless `forceApprove`
-- Type: security-fix; Size: ~30 plus fixture lines; Deps: W0-09b; Parallel: yes with W1-11, W1-12 (no shared code file;
+- Type: security-fix; Size: ~30 plus fixture lines; Deps: W0-09b; Parallel: yes with W1-11 (#138) and the proposed #98 follow-up W1-12 (no shared code file;
   `services/translation-suggestions.service.ts` is claimed by this wave only); OWNER-NOTIFY: no
 - Goal: SPEC constraint 2, the gap W0-09b recorded, closed before D1 (approved by the orchestrator in #98 from the
   W0-09b proposal). `finalizeWorkspaceOptionEvaluations` refused strict auto-approve (`autoApprove: true` without

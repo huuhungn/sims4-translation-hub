@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import { findViolations, LIST_FILE, parseNumstat } from '../../scripts/check-untouched-writers.mjs';
+import { effectiveEntries, findViolations, LIST_FILE, moduleStem, parseNumstat } from '../../scripts/check-untouched-writers.mjs';
 import { readSources } from '../_lib/module-source';
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -128,7 +128,7 @@ test('every writer of the four tables is in the matrix or in untouched-writers.j
   for (const [key, entry] of listed) assert.deepEqual(entry.tables, scanned.get(key), `${key} tables`);
 });
 
-test('every untouched entry has a reason and a characterizedBy that is null or an existing test', () => {
+test('every untouched entry has a reason and a characterizedBy that is null or an existing test naming its module', () => {
   const keys = ENTRIES.map(keyOf);
   assert.deepEqual(keys, [...keys].sort(), 'entries sorted by file#symbol');
   assert.equal(new Set(keys).size, keys.length, 'no duplicate entries');
@@ -137,7 +137,8 @@ test('every untouched entry has a reason and a characterizedBy that is null or a
     assert.ok(entry.reason.trim().length > 20, `${keyOf(entry)} needs a reason`);
     if (entry.characterizedBy !== null) {
       assert.ok(/\.test\.ts$/.test(entry.characterizedBy), `${keyOf(entry)} characterizedBy is a test file`);
-      assert.doesNotThrow(() => readSources(entry.characterizedBy as string), `${entry.characterizedBy} exists`);
+      const text = readSources(entry.characterizedBy);
+      assert.ok(text.includes(moduleStem(entry.file)), `${entry.characterizedBy} does not name ${moduleStem(entry.file)}`);
     }
   }
 });
@@ -155,15 +156,38 @@ test('check-untouched-writers blocks added lines in a listed file until a merged
   const numstat = parseNumstat('3\t0\tservices/project.service.ts\n0\t5\tapp/api/debug/seed/route.ts\n-\t-\tpublic/x.png\n4\t1\tlib/env.ts\n');
   assert.deepEqual(numstat, { 'services/project.service.ts': 3, 'app/api/debug/seed/route.ts': 0, 'public/x.png': 0, 'lib/env.ts': 4 });
   const entry = (file: string, characterizedBy: string | null): Entry => ({ file, symbol: 's', tables: ['translations'], reason: 'r', characterizedBy });
-  const atBase = new Set(['tests/db/old.db.test.ts']);
-  const exists = (p: string) => atBase.has(p);
+  const atBase: Record<string, string> = {
+    'tests/db/old.db.test.ts': "import { deleteProjectCascade } from '@/services/project.service';",
+    'tests/mcp-route-shapes.test.ts': "import { scratchDatabaseRefusal } from '../scripts/ops/seed-scratch-project';",
+  };
+  const read = (p: string) => atBase[p] ?? null;
   // An added line in a listed file without a characterization fails.
-  assert.equal(findViolations([entry('services/project.service.ts', null)], numstat, exists).length, 1);
+  assert.equal(findViolations([entry('services/project.service.ts', null)], numstat, read).length, 1);
   // A deletion-only change (dead-code waves) and an unlisted file pass.
-  assert.deepEqual(findViolations([entry('app/api/debug/seed/route.ts', null)], numstat, exists), []);
-  assert.deepEqual(findViolations([entry('services/dlc-context.service.ts', null)], numstat, exists), []);
+  assert.deepEqual(findViolations([entry('app/api/debug/seed/route.ts', null)], numstat, read), []);
+  assert.deepEqual(findViolations([entry('services/dlc-context.service.ts', null)], numstat, read), []);
   // characterizedBy passes only when the test exists at the merge base, not when the same PR adds it.
-  assert.deepEqual(findViolations([entry('services/project.service.ts', 'tests/db/old.db.test.ts')], numstat, exists), []);
-  const [late] = findViolations([entry('services/project.service.ts', 'tests/db/new.db.test.ts')], numstat, exists);
+  assert.deepEqual(findViolations([entry('services/project.service.ts', 'tests/db/old.db.test.ts')], numstat, read), []);
+  const [late] = findViolations([entry('services/project.service.ts', 'tests/db/new.db.test.ts')], numstat, read);
   assert.ok(late.includes('does not exist at the merge base'), late);
+  // An old test that does not import the writer's module does not characterize it.
+  const [unrelated] = findViolations([entry('services/project.service.ts', 'tests/mcp-route-shapes.test.ts')], numstat, read);
+  assert.ok(unrelated.includes('does not name services/project.service'), unrelated);
+});
+
+test('check-untouched-writers reads the list at the merge base, so the PR cannot unblock a file by editing it', () => {
+  const numstat = { 'services/project.service.ts': 3 };
+  const read = (p: string) => (p === 'tests/db/old.db.test.ts' ? "from '@/services/project.service'" : null);
+  const base: Entry = { file: 'services/project.service.ts', symbol: 'deleteProjectCascade', tables: ['translations'], reason: 'r', characterizedBy: null };
+  // The head points characterizedBy at an old test: the base value (null) still applies.
+  const edited = effectiveEntries([base], [{ ...base, characterizedBy: 'tests/db/old.db.test.ts' }]);
+  assert.equal(findViolations(edited, numstat, read).length, 1);
+  // The head drops the entry (for example, moves it into MATRIX): the base entry still applies.
+  assert.equal(findViolations(effectiveEntries([base], []), numstat, read).length, 1);
+  // An entry the PR adds applies with its head value; with no list at the base, the head list applies.
+  const added: Entry = { ...base, symbol: 'newWriter' };
+  assert.equal(effectiveEntries([base], [base, added]).length, 2);
+  assert.deepEqual(effectiveEntries(null, [added]), [added]);
+  // A characterization merged earlier (the base value is set) passes.
+  assert.deepEqual(findViolations(effectiveEntries([{ ...base, characterizedBy: 'tests/db/old.db.test.ts' }], [base]), numstat, read), []);
 });

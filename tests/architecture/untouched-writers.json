@@ -17,7 +17,7 @@
     "file": "scripts/ops/reevaluate-fallback-scores.ts",
     "symbol": "markLegacyFallbackScoresNotScored",
     "tables": ["translations"],
-    "reason": "One-off ops repair: rewrites candidate scores, confidence and evaluation reason of legacy fallback rows, not text or status. No wave edits its write path; W3-06 only calls its exported flag parser.",
+    "reason": "One-off ops repair: rewrites candidate scores, confidence and evaluation reason of legacy fallback rows, not text or status. The check blocks the whole file, so W6-05b and W6-05c need a DB characterization merged first (see their roadmap entries); W3-06 only calls its exported flag parser.",
     "characterizedBy": null
   },
   {

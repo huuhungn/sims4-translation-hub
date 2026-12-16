@@ -1,9 +1,11 @@
 // SPEC constraint 2: a PR may not add lines to a file listed in tests/architecture/untouched-writers.json while any
 // of its entries has `characterizedBy: null`. A set `characterizedBy` must name a test that already exists at the
-// merge base, so a characterization merges in an earlier PR than the edit (SPEC constraint 7). Deleting lines passes.
+// merge base and names the writer's module, so a characterization merges in an earlier PR than the edit (SPEC
+// constraint 7). The list itself is read at the merge base, so a PR cannot unblock a file by editing the list.
+// Deleting lines passes (accepted risk, see the W0-09d roadmap correction).
 // Usage: node scripts/check-untouched-writers.mjs [--base <rev>]   (default base: git merge-base origin/main HEAD)
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -19,15 +21,33 @@ export function parseNumstat(text) {
   return added;
 }
 
-// entries: the JSON list; added: parseNumstat output; existsAtBase(path): whether the path exists at the base.
-export function findViolations(entries, added, existsAtBase) {
+// The import path a test uses for a writer's module: the file path without its extension.
+export const moduleStem = (file) => file.replace(/\.[cm]?[jt]sx?$/, '');
+
+// The entries in force: every base entry with its base value (also when the PR drops or edits it), plus entries
+// the PR adds. baseEntries is null when the list does not exist at the base yet.
+export function effectiveEntries(baseEntries, headEntries) {
+  if (!baseEntries) return headEntries;
+  const key = (entry) => `${entry.file}#${entry.symbol}`;
+  const atBase = new Set(baseEntries.map(key));
+  return [...baseEntries, ...headEntries.filter((entry) => !atBase.has(key(entry)))];
+}
+
+// entries: effectiveEntries output; added: parseNumstat output; readAtBase(path): the file text at the base or null.
+export function findViolations(entries, added, readAtBase) {
   const violations = [];
   for (const entry of entries) {
     if (!added[entry.file]) continue;
+    const where = `${entry.file} (${entry.symbol})`;
     if (entry.characterizedBy === null) {
-      violations.push(`${entry.file} (${entry.symbol}): +${added[entry.file]} lines, but the writer has no characterization test`);
-    } else if (!existsAtBase(entry.characterizedBy)) {
-      violations.push(`${entry.file} (${entry.symbol}): characterizedBy ${entry.characterizedBy} does not exist at the merge base; merge it in an earlier PR`);
+      violations.push(`${where}: +${added[entry.file]} lines, but the writer has no characterization test`);
+      continue;
+    }
+    const text = readAtBase(entry.characterizedBy);
+    if (text === null) {
+      violations.push(`${where}: characterizedBy ${entry.characterizedBy} does not exist at the merge base; merge it in an earlier PR`);
+    } else if (!text.includes(moduleStem(entry.file))) {
+      violations.push(`${where}: characterizedBy ${entry.characterizedBy} does not name ${moduleStem(entry.file)} at the merge base`);
     }
   }
   return violations;
@@ -38,16 +58,17 @@ function main() {
   const baseArg = process.argv.indexOf('--base');
   const base = git('rev-parse', baseArg > -1 ? process.argv[baseArg + 1] : git('merge-base', 'origin/main', 'HEAD'));
   const added = parseNumstat(git('diff', '--numstat', '--no-renames', base, 'HEAD'));
-  const entries = JSON.parse(readFileSync(LIST_FILE, 'utf8'));
-  const existsAtBase = (file) => {
+  const readAtBase = (file) => {
     try {
-      execFileSync('git', ['cat-file', '-e', `${base}:${file}`], { stdio: 'ignore' });
-      return true;
+      return execFileSync('git', ['show', `${base}:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     } catch {
-      return false;
+      return null;
     }
   };
-  const violations = findViolations(entries, added, existsAtBase);
+  const baseList = readAtBase(LIST_FILE);
+  const headEntries = existsSync(LIST_FILE) ? JSON.parse(readFileSync(LIST_FILE, 'utf8')) : [];
+  const entries = effectiveEntries(baseList === null ? null : JSON.parse(baseList), headEntries);
+  const violations = findViolations(entries, added, readAtBase);
   if (violations.length > 0) {
     console.error(`check-untouched-writers: base ${base.slice(0, 12)}\n${violations.map((v) => `  ${v}`).join('\n')}`);
     console.error(`Add a DB characterization test in an earlier PR and set characterizedBy in ${LIST_FILE}.`);

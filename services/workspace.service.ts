@@ -40,6 +40,7 @@ import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
+import { isProtectedStatus } from '@/domain/translation-status';
 import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } from '@/services/workspace-visibility';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
@@ -2738,7 +2739,7 @@ export async function autosaveWorkspaceString(
       // overwrite, so keep it in a version row first: in its own version slot when free, else in the next one.
       const previousText = existing.vietnameseText;
       // A same-text autosave needs no kept row: its own version row holds that text.
-      const protectedStatus = existing.status === 'approved' || existing.status === 'human_edited';
+      const protectedStatus = isProtectedStatus(existing.status);
       if (protectedStatus && previousText && previousText !== normalizedText) {
         // Bounded read: when no row holds the text, the only row left to match is the (unique) own version slot.
         const versions = await tx

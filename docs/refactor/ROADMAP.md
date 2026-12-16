@@ -1993,6 +1993,19 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
 - Acceptance: approve-best pinned for every seeded status and skip case; delegating writers listed and enforced;
   `bulkApproveHighestScoredTranslations` has `characterizedBy` set to the new test.
 - Rollback: `REVERT`.
+- Roadmap correction (W3-11 executor, 2026-12-16): (1) "outside the matrix writers' own file group" is applied as:
+  every function in the scanned directories (`scripts/test-*` excluded: tests call writers on purpose) that calls a
+  matrix or listed writer, directly or through another delegating function, unless the caller is itself a matrix or
+  listed writer (its own entry covers its outcome). `finalizeWorkspaceOptionEvaluations` is such a matrix writer and
+  reaches `approveTranslationSuggestion` only through `autoApproveWorkspaceOption`, so it is not listed and
+  `autoApproveWorkspaceOption` is. (2) The list file becomes `{ "writers": [...], "delegating": [...] }`;
+  `check-untouched-writers.mjs` also reads the bare array an older merge base has. (3) The test drives the route
+  handler, so `POST /api/workspace/strings/bulk-approve-best` is characterized with the service; the route schema
+  refuses ids that are not positive integers (pinned as a 400 case), so the service's own id filter is pinned by one
+  direct call. (4) The scan lists 64 delegating functions; the null entries gate 36 files no null writer entry
+  gated before (the four workers, most workspace routes, `services/approved-consistency.service.ts`), and keep
+  `services/dictionary.service.ts` gated after W2-05a. Waves whose Files line names such a file (W2-05b, W5-03, W7-11,
+  W8-03b, W8-11, W8-14, and the W9-07 globs) need a characterization merged first; flagged in the tracking issue.
 
 ### W3-12 Mod-project delete DB characterization
 - Type: refactor (tests only); Size: ~200 plus fixtures; Deps: D1; Parallel: yes with W3-01..W3-11; OWNER-NOTIFY: no

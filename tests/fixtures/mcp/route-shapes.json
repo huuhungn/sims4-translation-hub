@@ -41,6 +41,10 @@
           "id": "string",
           "instanceId": "string",
           "lastEditedBy": "string",
+          "lintDismissals": {
+            "codes": [],
+            "forText": "string"
+          },
           "options": [],
           "previousSourceText": "string",
           "projectId": "string",
@@ -2164,6 +2168,10 @@
         "id": "string",
         "instanceId": "string",
         "lastEditedBy": "string",
+        "lintDismissals": {
+          "codes": [],
+          "forText": "string"
+        },
         "options": [],
         "previousSourceText": "string",
         "projectId": "string",
@@ -2831,6 +2839,10 @@
           "id": "string",
           "instanceId": "string",
           "lastEditedBy": "string",
+          "lintDismissals": {
+            "codes": [],
+            "forText": "string"
+          },
           "options": [
             {
               "absoluteScore": "null",

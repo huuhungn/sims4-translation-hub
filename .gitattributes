@@ -1,0 +1,2 @@
+# Dictionary parser fixtures pin CRLF, LF and BOM bytes: never convert their line endings.
+tests/fixtures/dictionary/** -text

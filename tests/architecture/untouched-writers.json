@@ -67,7 +67,7 @@
     "symbol": "deleteProjectCascade",
     "tables": ["translations"],
     "reason": "Deletes every translation of a mod project (refuses non-mod projects) inside the project delete transaction. No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/project-delete.db.test.ts"
   },
   {
     "file": "services/semantic-memory.service.ts",

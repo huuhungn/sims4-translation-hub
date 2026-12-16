@@ -1,0 +1,116 @@
+{
+  "_comment": "Recorded /api/chat message contents replayed in order by tests/evaluation-flow.test.ts. An object is sent as its JSON text; a string is sent as is. A scenario with null hangs every chat call until the caller aborts it.",
+  "valid_quality": [
+    {
+      "optionScores": [
+        {
+          "optionKey": "opt_1",
+          "score": 94,
+          "rubric": {
+            "meaningAccuracy": 95,
+            "vietnameseNaturalness": 94,
+            "terminologyConsistency": 96,
+            "simsTone": 92,
+            "formatIntegrity": 100,
+            "contextFit": 93
+          },
+          "reasoning": "\"Tương Ớt\" is the locked culinary term and reads naturally.",
+          "qualityVerdict": "excellent"
+        },
+        {
+          "optionKey": "opt_2",
+          "score": 80,
+          "rubric": {
+            "meaningAccuracy": 85,
+            "vietnameseNaturalness": 76,
+            "terminologyConsistency": 70,
+            "simsTone": 80,
+            "formatIntegrity": 100,
+            "contextFit": 80
+          },
+          "reasoning": "\"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+          "qualityVerdict": "usable"
+        }
+      ]
+    }
+  ],
+  "valid_deep": [
+    {
+      "optionScores": [
+        {
+          "optionKey": "opt_1",
+          "score": 94,
+          "rubric": {
+            "meaningAccuracy": 95,
+            "vietnameseNaturalness": 94,
+            "terminologyConsistency": 96,
+            "simsTone": 92,
+            "formatIntegrity": 100,
+            "contextFit": 93
+          },
+          "reasoning": "\"Tương Ớt\" is the locked culinary term and reads naturally.",
+          "qualityVerdict": "excellent"
+        },
+        {
+          "optionKey": "opt_2",
+          "score": 80,
+          "rubric": {
+            "meaningAccuracy": 85,
+            "vietnameseNaturalness": 76,
+            "terminologyConsistency": 70,
+            "simsTone": 80,
+            "formatIntegrity": 100,
+            "contextFit": 80
+          },
+          "reasoning": "\"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+          "qualityVerdict": "usable"
+        }
+      ]
+    }
+  ],
+  "missing_option": [
+    {
+      "optionScores": [
+        {
+          "optionKey": "opt_1",
+          "score": 94,
+          "rubric": {
+            "meaningAccuracy": 95,
+            "vietnameseNaturalness": 94,
+            "terminologyConsistency": 96,
+            "simsTone": 92,
+            "formatIntegrity": 100,
+            "contextFit": 93
+          },
+          "reasoning": "\"Tương Ớt\" is the locked culinary term and reads naturally.",
+          "qualityVerdict": "excellent"
+        }
+      ]
+    },
+    {
+      "optionScores": [
+        {
+          "optionKey": "opt_1",
+          "score": 80,
+          "rubric": {
+            "meaningAccuracy": 85,
+            "vietnameseNaturalness": 76,
+            "terminologyConsistency": 70,
+            "simsTone": 80,
+            "formatIntegrity": 100,
+            "contextFit": 80
+          },
+          "reasoning": "\"Nước Sốt Cay\" keeps the meaning but is wordier than the locked term.",
+          "qualityVerdict": "usable"
+        }
+      ]
+    }
+  ],
+  "malformed": [
+    "I think the first option is best, score about ninety",
+    "I think the first option is best, score about ninety",
+    "I think the first option is best, score about ninety",
+    "I think the first option is best, score about ninety"
+  ],
+  "timeout": null
+}

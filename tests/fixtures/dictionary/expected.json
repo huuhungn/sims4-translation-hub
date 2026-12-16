@@ -1,0 +1,201 @@
+{
+  "source.csv": {
+    "receivedCount": 5,
+    "processedCount": 4,
+    "invalidCount": 0,
+    "errorsSample": [],
+    "records": [
+      {
+        "instanceId": "0x0000ABCD",
+        "instanceIdShort": "0000ABCD",
+        "value": "Hello again (same key and pack wins last)",
+        "pack": "BG",
+        "lang": "ENG_US",
+        "contentHash": "77c88f6f8e04a1009911d739522cb47b80b4bd33dc73916bbd00a30e495683dd",
+        "sourceHash": "525108dbb577eb66ae06a1fdcf29379cd1860b8c4013c653b429dc1f4127a986"
+      },
+      {
+        "instanceId": "0x0000ABCE",
+        "instanceIdShort": "0000ABCE",
+        "value": "Quoted, with comma",
+        "pack": "EP01",
+        "lang": "ENG_US",
+        "contentHash": "770c74e57b6f1749bf1dd7c771e2757c8da4ec117bddf7678e6d89c129a90fb2",
+        "sourceHash": "375c5ea5ed9b7ba0e03d44955e5f2243272dbe5b8165e9077aa80b7bfce5b101"
+      },
+      {
+        "instanceId": "0x0000ABCF",
+        "instanceIdShort": "0000ABCF",
+        "value": "Two\nlines with {M0.he}{F0.she}",
+        "pack": "EP01",
+        "lang": "eng_us",
+        "contentHash": "94cd46b9a2c779a074f44d809327fa93182074af2183abbffc925c2a46a4c979",
+        "sourceHash": "60e29b6a44610470f6cb1bd557e9aff34c6755b9fe11efd39ae684b326ea3bdc"
+      },
+      {
+        "instanceId": "0x0000ABD0",
+        "instanceIdShort": "0000ABD0",
+        "value": "  Keeps   inner   spaces  ",
+        "pack": "BASE_GAME",
+        "lang": "English",
+        "contentHash": "65148438f7f10b99b28674721626aed54a4bcb8148531c0c818e41dc786bacad",
+        "sourceHash": "a1db7b58860ad464cf2cd5c91ac550fedee5a4703ef517a867cecbbb4e63bed7"
+      }
+    ]
+  },
+  "vietnamese.tsv": {
+    "receivedCount": 4,
+    "invalidCount": 0,
+    "errorsSample": [],
+    "exactDuplicateSkippedCount": 1,
+    "keysWithVariantCount": 1,
+    "variantRecordCount": 2,
+    "variantSamples": [
+      {
+        "index": 2,
+        "instanceId": "0x00001111",
+        "variantCount": 2,
+        "variants": [
+          "Xin chào {0.SimFirstName}",
+          "Chào {0.SimFirstName}"
+        ]
+      }
+    ],
+    "records": [
+      {
+        "index": 2,
+        "instanceId": "0x00001111",
+        "instanceIdShort": "00001111",
+        "text": "Xin chào {0.SimFirstName}"
+      },
+      {
+        "index": 1,
+        "instanceId": "0x00001112",
+        "instanceIdShort": "00001112",
+        "text": "Nhà \"Mới\""
+      },
+      {
+        "index": 3,
+        "instanceId": "0x00001111",
+        "instanceIdShort": "00001111",
+        "text": "Chào {0.SimFirstName}"
+      }
+    ]
+  },
+  "bom.csv": {
+    "receivedCount": 2,
+    "invalidCount": 0,
+    "errorsSample": [],
+    "exactDuplicateSkippedCount": 0,
+    "keysWithVariantCount": 0,
+    "variantRecordCount": 0,
+    "variantSamples": [],
+    "records": [
+      {
+        "index": 0,
+        "instanceId": "0x00002222",
+        "instanceIdShort": "00002222",
+        "text": "Lô đất"
+      },
+      {
+        "index": 1,
+        "instanceId": "0x00002223",
+        "instanceIdShort": "00002223",
+        "text": "Câu có \"ngoặc kép\""
+      }
+    ]
+  },
+  "broken-row.csv": {
+    "receivedCount": 5,
+    "invalidCount": 3,
+    "errorsSample": [
+      {
+        "index": 0,
+        "reason": "Key is required."
+      },
+      {
+        "index": 1,
+        "reason": "Translated Text is required."
+      },
+      {
+        "index": 2,
+        "reason": "Translated Text is required."
+      }
+    ],
+    "exactDuplicateSkippedCount": 0,
+    "keysWithVariantCount": 0,
+    "variantRecordCount": 0,
+    "variantSamples": [],
+    "records": [
+      {
+        "index": 3,
+        "instanceId": "0x00003335",
+        "instanceIdShort": "00003335",
+        "text": "Dòng hợp lệ"
+      },
+      {
+        "index": 4,
+        "instanceId": "0xAE",
+        "instanceIdShort": "AE",
+        "text": "Khóa không phải hex"
+      }
+    ]
+  },
+  "hex-keys.csv": {
+    "receivedCount": 6,
+    "invalidCount": 0,
+    "errorsSample": [],
+    "exactDuplicateSkippedCount": 0,
+    "keysWithVariantCount": 1,
+    "variantRecordCount": 2,
+    "variantSamples": [
+      {
+        "index": 0,
+        "instanceId": "0x0000ABCD",
+        "variantCount": 2,
+        "variants": [
+          "một",
+          "hai"
+        ]
+      }
+    ],
+    "records": [
+      {
+        "index": 0,
+        "instanceId": "0x0000ABCD",
+        "instanceIdShort": "0000ABCD",
+        "text": "một"
+      },
+      {
+        "index": 1,
+        "instanceId": "0x0000ABCD",
+        "instanceIdShort": "0000ABCD",
+        "text": "hai"
+      },
+      {
+        "index": 2,
+        "instanceId": "0xABCD",
+        "instanceIdShort": "ABCD",
+        "text": "ba"
+      },
+      {
+        "index": 3,
+        "instanceId": "0x43981",
+        "instanceIdShort": "43981",
+        "text": "bốn"
+      },
+      {
+        "index": 4,
+        "instanceId": "0x1234567890ABCDEF",
+        "instanceIdShort": "1234567890ABCDEF",
+        "text": "năm"
+      },
+      {
+        "index": 5,
+        "instanceId": "0xF",
+        "instanceIdShort": "F",
+        "text": "sáu"
+      }
+    ]
+  }
+}

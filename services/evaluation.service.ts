@@ -7,8 +7,6 @@ import {
   invokeConfiguredChatTextWithSlot,
 } from './ollama.service';
 import { getActivePrompts } from './prompt.service';
-import { StructuredOutputParser } from '@langchain/core/output_parsers';
-import { PromptTemplate } from '@langchain/core/prompts';
 import { createJsonOutputParser } from '@/domain/prompts/json-output-parser';
 import { renderPromptTemplate } from '@/domain/prompts/render';
 import {
@@ -3222,7 +3220,7 @@ async function invokeTieBreakJudge(input: {
   candidates: TieBreakCandidate[];
 }): Promise<TieBreakResult | null> {
   try {
-    const parser = StructuredOutputParser.fromZodSchema(tieBreakSchema);
+    const parser = createJsonOutputParser(tieBreakSchema);
 
     const candidatesList = input.candidates
       .map((c) => `[${c.id}] (${c.scorePercent}%) ${c.text}`)
@@ -3230,11 +3228,9 @@ async function invokeTieBreakJudge(input: {
 
     const validIds = input.candidates.map((c) => c.id);
 
-    const prompt = PromptTemplate.fromTemplate(TIE_BREAK_PROMPT_TEMPLATE);
-
     const result = await runEvaluationLlmTaskWithSlot(
       async (signal) => {
-        const formattedPrompt = await prompt.format({
+        const formattedPrompt = renderPromptTemplate(TIE_BREAK_PROMPT_TEMPLATE, {
             englishText: input.englishText,
             candidatesList,
             validIds: validIds.join(', '),

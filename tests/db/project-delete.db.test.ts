@@ -46,7 +46,7 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
       slug: `${label}-file-${n}`,
       title: `File ${label} ${n}`,
       sourceScopeKind: 'mod_file',
-      sourceScopeKey: `${label}-scope`,
+      sourceScopeKey: `${label}-scope-${n}`,
     });
   // In turn, so the file ids follow the slugs.
   const files = [await seedFile(1), await seedFile(2)];
@@ -60,7 +60,7 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
       text: `Source ${label} ${n}`,
       contentHash: `hash-${label}-${n}`,
       sourceScopeKind: 'mod_file' as const,
-      sourceScopeKey: `${label}-scope`,
+      sourceScopeKey: files[n - 1].sourceScopeKey,
     })),
   );
   const rows = await seedTranslations(
@@ -70,7 +70,7 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
       instanceId: `0x${label}-${status}`,
       englishText: `English ${label} ${status}`,
       sourceScopeKind: 'mod_file' as const,
-      sourceScopeKey: `${label}-scope`,
+      sourceScopeKey: files[i % 2].sourceScopeKey,
       status,
       vietnameseText: `Bản dịch ${label} ${status}`,
       lastEditedBy: SEED_EDITED_BY,
@@ -100,7 +100,7 @@ async function seedProjectRows(label: string, kind: 'mod' | 'vanilla') {
       projectKind: kind,
       // Set explicitly: the fresh migration replay has no default here (W0-08b gap), live has 'BASE_GAME'.
       sourceScopeKind: 'mod_file' as const,
-      sourceScopeKey: `${label}-scope`,
+      sourceScopeKey: row.sourceScopeKey,
       embeddingModel: 'test-model',
       sourceHash: `hash-${label}-${row.status}`,
     })),

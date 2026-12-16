@@ -10,21 +10,9 @@
         "keeps": "none",
         "reason": "explicit human edit of that row: new text and last_edited_*, version row written"
       }
-    },
-    "deleteWorkspaceString": {
-      "approved": {
-        "keeps": "none",
-        "reason": "explicit delete of that row with no status guard: the row goes with its version and suggestion rows (FK cascade) and the audit row keeps no text; W1-11 target (#98)"
-      },
-      "human_edited": {
-        "keeps": "none",
-        "reason": "explicit delete of that row with no status guard, as for approved"
-      }
     }
   },
-  "targets": {
-    "deleteWorkspaceString": "W1-11 target (#98): DELETE /api/workspace/strings/[id] must refuse approved and human_edited rows (or keep their text) instead of deleting them with their whole version history"
-  },
+  "targets": {},
   "writers": {
     "ensureWorkspaceTargetForRowId update": {
       "returns": {
@@ -587,23 +575,65 @@
           "replacement": null
         },
         "approved": {
-          "id": 3,
-          "replacement": null
+          "error": "ValidationError: Approved and human-edited strings cannot be deleted. Unapprove the string (or change its status) first."
         },
         "human_edited": {
-          "id": 4,
-          "replacement": null
+          "error": "ValidationError: Approved and human-edited strings cannot be deleted. Unapprove the string (or change its status) first."
         }
       },
       "translations": {
         "pending": "deleted",
         "ai_translated": "deleted",
-        "approved": "deleted",
-        "human_edited": "deleted"
+        "approved": {},
+        "human_edited": {}
       },
       "insertedTranslations": [],
-      "translationVersions": [],
-      "translationSuggestions": [],
+      "translationVersions": [
+        {
+          "id": 3,
+          "translationId": 3,
+          "version": 1,
+          "vietnameseText": "Bản dịch approved",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "version": 1,
+          "vietnameseText": "Bản dịch human_edited",
+          "editedBy": "seed-editor",
+          "editSource": "manual",
+          "createdAt": "2026-01-02T03:04:05.000Z"
+        }
+      ],
+      "translationSuggestions": [
+        {
+          "id": 3,
+          "translationId": 3,
+          "suggestedText": "Gợi ý approved",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": 4,
+          "translationId": 4,
+          "suggestedText": "Gợi ý human_edited",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
       "semanticTranslationMemory": [],
       "auditLog": [
         {
@@ -631,32 +661,6 @@
           },
           "performedBy": "editor@test",
           "createdAt": "<now>"
-        },
-        {
-          "id": 3,
-          "action": "workspace.delete",
-          "entityType": "translations",
-          "entityId": 3,
-          "details": {
-            "fileId": "<file>",
-            "projectId": "<project>",
-            "instanceId": "<instance-approved>"
-          },
-          "performedBy": "editor@test",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 4,
-          "action": "workspace.delete",
-          "entityType": "translations",
-          "entityId": 4,
-          "details": {
-            "fileId": "<file>",
-            "projectId": "<project>",
-            "instanceId": "<instance-human_edited>"
-          },
-          "performedBy": "editor@test",
-          "createdAt": "<now>"
         }
       ],
       "queuedJobs": [
@@ -675,24 +679,6 @@
           "id": "semantic-remove-2-*",
           "data": {
             "translationId": 2,
-            "action": "remove"
-          }
-        },
-        {
-          "queue": "semantic-index",
-          "name": "semantic-index",
-          "id": "semantic-remove-3-*",
-          "data": {
-            "translationId": 3,
-            "action": "remove"
-          }
-        },
-        {
-          "queue": "semantic-index",
-          "name": "semantic-index",
-          "id": "semantic-remove-4-*",
-          "data": {
-            "translationId": 4,
             "action": "remove"
           }
         }

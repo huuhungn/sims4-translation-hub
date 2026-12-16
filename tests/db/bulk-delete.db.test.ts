@@ -1,5 +1,5 @@
 // Workspace bulk delete on real Postgres: the scope delete (`scope: "all"` in the route) keeps approved and
-// human_edited rows unless `includeApproved` is passed (W1-06); the id delete removes the selected rows.
+// human_edited rows unless `includeApproved` is passed (W1-06); the id delete refuses protected rows (W1-11).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { asc, eq } from 'drizzle-orm';
@@ -41,11 +41,23 @@ test('scope delete with includeApproved deletes every row in the file scope', as
   assert.deepEqual(await remainingStatuses(file.id), []);
 });
 
-// Unchanged by W1-06: the id delete removes exactly the rows the user selected (W8-03a/b add the archive and token).
-test('id delete removes the selected rows, protected rows included', async () => {
+// W1-11: a selection with an approved or human_edited row is refused as a whole; before W1-11 those rows were deleted.
+test('id delete refuses a selection that holds protected rows and deletes nothing', async () => {
   const { file, rows } = await seedTranslationStatuses();
-  const ids = rows.filter((row) => row.status === 'approved' || row.status === 'human_edited').map((row) => row.id);
+  await assert.rejects(
+    bulkDeleteTranslations(rows.map((row) => row.id), 'tester'),
+    (error: Error) => error.name === 'ValidationError' && /2 of the selected strings are approved or human-edited/.test(error.message),
+  );
+  assert.deepEqual(await remainingStatuses(file.id), ['ai_translated', 'approved', 'human_edited', 'pending']);
+  const approved = rows.filter((row) => row.status === 'approved').map((row) => row.id);
+  await assert.rejects(bulkDeleteTranslations(approved, 'tester'), { name: 'ValidationError' });
+  assert.deepEqual(await remainingStatuses(file.id), ['ai_translated', 'approved', 'human_edited', 'pending']);
+});
+
+test('id delete removes the selected unprotected rows', async () => {
+  const { file, rows } = await seedTranslationStatuses();
+  const ids = rows.filter((row) => row.status === 'pending' || row.status === 'ai_translated').map((row) => row.id);
   const result = await bulkDeleteTranslations(ids, 'tester');
   assert.equal(result.deletedCount, 2);
-  assert.deepEqual(await remainingStatuses(file.id), ['ai_translated', 'pending']);
+  assert.deepEqual(await remainingStatuses(file.id), ['approved', 'human_edited']);
 });

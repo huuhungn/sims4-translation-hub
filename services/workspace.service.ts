@@ -2980,12 +2980,20 @@ export async function unapproveWorkspaceString(
   }
 }
 
+const PROTECTED_DELETE_MESSAGE =
+  'Approved and human-edited strings cannot be deleted. Unapprove the string (or change its status) first.';
+
+function isProtectedFromDelete(status: string): boolean {
+  return status === 'approved' || status === 'human_edited';
+}
+
 export async function deleteWorkspaceString(
   id: number,
   editedBy: string
 ): Promise<{ id: number; replacement: WorkspaceDetail | null }> {
   try {
     const result = await db.transaction(async (tx) => {
+      // FOR UPDATE: the status checked below cannot change before the DELETE runs.
       const [existing] = await tx
         .select({
           id: translations.id,
@@ -2993,13 +3001,19 @@ export async function deleteWorkspaceString(
           sourceId: translations.sourceId,
           fileId: translations.fileId,
           projectId: translations.projectId,
+          status: translations.status,
         })
         .from(translations)
         .where(eq(translations.id, id))
-        .limit(1);
+        .limit(1)
+        .for('update');
 
       if (!existing) {
         throw new NotFoundError('Workspace string', id);
+      }
+
+      if (isProtectedFromDelete(existing.status)) {
+        throw new ValidationError(PROTECTED_DELETE_MESSAGE);
       }
 
       await tx.delete(translations).where(eq(translations.id, id));
@@ -3038,7 +3052,7 @@ export async function deleteWorkspaceString(
       replacement,
     };
   } catch (error) {
-    if (error instanceof NotFoundError) throw error;
+    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
     throw new DatabaseError(`Failed to delete workspace string #${id}`, error);
   }
 }
@@ -3060,12 +3074,25 @@ export async function bulkDeleteTranslations(
           instanceId: translations.instanceId,
           fileId: translations.fileId,
           projectId: translations.projectId,
+          status: translations.status,
         })
         .from(translations)
-        .where(inArray(translations.id, uniqueIds));
+        .where(inArray(translations.id, uniqueIds))
+        // Same lock order for every caller, so overlapping selections cannot deadlock.
+        .orderBy(asc(translations.id))
+        .for('update');
 
       if (existing.length === 0) {
         return { deletedIds: [], deletedCount: 0 };
+      }
+
+      // One protected row refuses the whole request: nothing is deleted.
+      const protectedCount = existing.filter((row) => isProtectedFromDelete(row.status)).length;
+      if (protectedCount > 0) {
+        throw new ValidationError(
+          `${protectedCount} of the selected strings are approved or human-edited and cannot be deleted. ` +
+            'Unapprove them (or change their status) first.'
+        );
       }
 
       const deletedIds = existing.map((row) => row.id);
@@ -3097,6 +3124,7 @@ export async function bulkDeleteTranslations(
     await scheduleSemanticRemovalBatch(result.deletedIds);
     return result;
   } catch (error) {
+    if (error instanceof ValidationError) throw error;
     throw new DatabaseError('Failed to bulk delete workspace strings', error);
   }
 }

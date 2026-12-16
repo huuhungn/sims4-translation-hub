@@ -60,22 +60,11 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
     },
     human_edited: { keeps: 'none', reason: 'explicit human edit of that row: new text and last_edited_*, version row written' },
   },
-  deleteWorkspaceString: {
-    approved: {
-      keeps: 'none',
-      reason: 'explicit delete of that row with no status guard: the row goes with its version and suggestion rows ' +
-        '(FK cascade) and the audit row keeps no text; W1-11 target (#98)',
-    },
-    human_edited: { keeps: 'none', reason: 'explicit delete of that row with no status guard, as for approved' },
-  },
 };
 
 // Recorded outcomes a later wave is expected to change; the fixture diff of that wave is the review item.
-const TARGETS: Record<string, string> = {
-  deleteWorkspaceString:
-    'W1-11 target (#98): DELETE /api/workspace/strings/[id] must refuse approved and human_edited rows ' +
-    '(or keep their text) instead of deleting them with their whole version history',
-};
+// deleteWorkspaceString left this list in W1-11: it now refuses approved and human_edited rows.
+const TARGETS: Record<string, string> = {};
 
 type Seeded = Awaited<ReturnType<typeof seedWriterRows>>;
 type Row = Seeded['rows'][number];

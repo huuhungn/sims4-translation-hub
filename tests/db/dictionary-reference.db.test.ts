@@ -59,9 +59,11 @@ const OTHER_MODEL = 'w3-08-other-embed';
 const AREAS = ['runs', 'reset', 'failures'] as const;
 type Area = (typeof AREAS)[number];
 const fixturePath = (area: Area) => `tests/fixtures/dictionary-reference/${area}.expected.json`;
+// The read keeps its path literal: tests/text-assert-ratchet.test.ts counts a readFileSync without one as a source read.
+const readFixture = (area: Area) => JSON.parse(readFileSync(`tests/fixtures/dictionary-reference/${area}.expected.json`, 'utf8'));
 const UPDATE = process.env.UPDATE_DICTIONARY_REFERENCE_FIXTURE === '1';
 const expected = Object.fromEntries(
-  AREAS.map((area) => [area, UPDATE ? {} : JSON.parse(readFileSync(fixturePath(area), 'utf8'))]),
+  AREAS.map((area) => [area, UPDATE ? {} : readFixture(area)]),
 ) as Record<Area, Record<string, unknown>>;
 const recorded: Record<Area, Record<string, unknown>> = { runs: {}, reset: {}, failures: {} };
 
@@ -69,7 +71,7 @@ after(() => {
   if (!UPDATE) return;
   // Merge into the file, so a filtered or interrupted run does not drop the cases it did not record.
   for (const area of AREAS) {
-    const previous = existsSync(fixturePath(area)) ? JSON.parse(readFileSync(fixturePath(area), 'utf8')) : {};
+    const previous = existsSync(fixturePath(area)) ? readFixture(area) : {};
     writeFileSync(fixturePath(area), `${JSON.stringify({ ...previous, ...recorded[area] }, null, 2)}\n`);
   }
 });

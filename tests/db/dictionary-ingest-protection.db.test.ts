@@ -199,7 +199,7 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       return Object.fromEntries(seeded.rows.map((row) => [row.status, changedColumns(row, byId.get(row.id))]));
     };
     const returns: Record<string, unknown> = {};
-    // The stale-mark write on its own: the ingest that follows overwrites it on every non-approved row.
+    // The stale-mark write on its own: the ingest that follows overwrites it on every row that is not approved or human_edited.
     const sourceStep: Record<string, unknown> = {};
     if (sourceChange) {
       returns.sourceChange = await changeEnglishSource(seeded.rows);
@@ -224,21 +224,17 @@ for (const [name, [sourceChange, ingest]] of Object.entries(CASES)) {
       ids,
     );
 
-    // Today's guard, on every path: an approved row keeps its text and status, and an imported text becomes a suggestion.
-    const approved = seeded.rows.find((row) => row.status === 'approved')!;
-    assert.equal(afterById.get(approved.id)?.vietnameseText, approved.vietnameseText);
-    assert.equal(afterById.get(approved.id)?.status, 'approved');
-    if (name !== 'sourcesMissing') {
-      assert.equal(afterById.get(approved.id)?.lastTargetImportState, 'candidate_added');
-      const suggestions = await db.select().from(translationSuggestions);
-      assert.ok(suggestions.some((s) => s.translationId === approved.id && s.suggestedText === importedText('approved')));
+    // On every path an approved or (since W2-05b) human_edited row keeps its text and status, and an imported text becomes a suggestion.
+    const suggestions = await db.select().from(translationSuggestions);
+    for (const status of ['approved', 'human_edited'] as const) {
+      const row = seeded.rows.find((seededRow) => seededRow.status === status)!;
+      assert.equal(afterById.get(row.id)?.vietnameseText, row.vietnameseText, status);
+      assert.equal(afterById.get(row.id)?.status, status);
+      if (name !== 'sourcesMissing') {
+        assert.equal(afterById.get(row.id)?.lastTargetImportState, 'candidate_added', status);
+        assert.ok(suggestions.some((s) => s.translationId === row.id && s.suggestedText === importedText(status)), status);
+      }
     }
-    // W2-05b: a human_edited row is protected the same way on every path.
-    const humanEdited = seeded.rows.find((row) => row.status === 'human_edited')!;
-    assert.deepEqual(
-      [afterById.get(humanEdited.id)?.vietnameseText, afterById.get(humanEdited.id)?.status],
-      [humanEdited.vietnameseText, 'human_edited'],
-    );
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });
 }

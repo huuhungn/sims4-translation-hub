@@ -1,0 +1,472 @@
+{
+  "create": {
+    "job": {
+      "id": "dictionary-reference-index-reindex_all-w3-08-run-root",
+      "name": "dictionary-reference-index",
+      "data": {
+        "action": "reindex_all",
+        "limit": 2,
+        "runId": "w3-08-run",
+        "mode": "new"
+      }
+    },
+    "run": {
+      "runId": "w3-08-run",
+      "status": "queued",
+      "mode": "new",
+      "localeScope": "English",
+      "packScope": null,
+      "cursor": null,
+      "currentSourceId": null,
+      "batchSize": 2,
+      "totalSources": 3,
+      "fetched": 0,
+      "processed": 0,
+      "indexed": 0,
+      "skipped": 0,
+      "removed": 0,
+      "failed": 0,
+      "progressPercent": 0,
+      "lastError": null,
+      "stoppedReason": null,
+      "startedAt": null,
+      "completedAt": null,
+      "createdAt": "<set>",
+      "updatedAt": "<set>"
+    },
+    "jobs": [
+      {
+        "queue": "dictionary-reference-index",
+        "name": "dictionary-reference-index",
+        "id": "dictionary-reference-index-reindex_all-w3-08-run-root",
+        "data": {
+          "action": "reindex_all",
+          "limit": 2,
+          "runId": "w3-08-run",
+          "mode": "new"
+        }
+      }
+    ]
+  },
+  "createWhileQueued": {
+    "job": {
+      "id": "dictionary-reference-index-reindex_all-w3-08-run-root",
+      "name": "dictionary-reference-index",
+      "data": {
+        "action": "reindex_all",
+        "limit": 2,
+        "runId": "w3-08-run",
+        "mode": "new"
+      }
+    },
+    "run": {
+      "runId": "w3-08-run",
+      "status": "queued",
+      "mode": "new",
+      "localeScope": "English",
+      "packScope": null,
+      "cursor": null,
+      "currentSourceId": null,
+      "batchSize": 2,
+      "totalSources": 3,
+      "fetched": 0,
+      "processed": 0,
+      "indexed": 0,
+      "skipped": 0,
+      "removed": 0,
+      "failed": 0,
+      "progressPercent": 0,
+      "lastError": null,
+      "stoppedReason": null,
+      "startedAt": null,
+      "completedAt": null,
+      "createdAt": "<set>",
+      "updatedAt": "<set>"
+    },
+    "tables": {
+      "embeddings": [],
+      "failures": [],
+      "runs": [
+        {
+          "id": 1,
+          "runId": "w3-08-run",
+          "status": "queued",
+          "mode": "new",
+          "localeScope": "English",
+          "packScope": null,
+          "cursor": null,
+          "currentSourceId": null,
+          "batchSize": 2,
+          "totalSources": 3,
+          "fetched": 0,
+          "processed": 0,
+          "indexed": 0,
+          "skipped": 0,
+          "removed": 0,
+          "failed": 0,
+          "lastError": null,
+          "stoppedReason": null,
+          "startedAt": null,
+          "completedAt": null,
+          "createdAt": "<set>",
+          "updatedAt": "<set>"
+        }
+      ],
+      "jobs": [
+        {
+          "queue": "dictionary-reference-index",
+          "name": "dictionary-reference-index",
+          "id": "dictionary-reference-index-reindex_all-w3-08-run-root",
+          "data": {
+            "action": "reindex_all",
+            "limit": 2,
+            "runId": "w3-08-run",
+            "mode": "new"
+          }
+        }
+      ]
+    }
+  },
+  "runningProgress": [
+    {
+      "id": 1,
+      "runId": "w3-08-run",
+      "status": "running",
+      "mode": "new",
+      "localeScope": "English",
+      "packScope": null,
+      "cursor": null,
+      "currentSourceId": "00000000-0000-4000-8000-000000000002",
+      "batchSize": 2,
+      "totalSources": 3,
+      "fetched": 0,
+      "processed": 0,
+      "indexed": 0,
+      "skipped": 0,
+      "removed": 0,
+      "failed": 0,
+      "lastError": null,
+      "stoppedReason": null,
+      "startedAt": "<set>",
+      "completedAt": null,
+      "createdAt": "<set>",
+      "updatedAt": "<set>"
+    }
+  ],
+  "batchQueued": {
+    "runId": "w3-08-run",
+    "status": "queued",
+    "mode": "new",
+    "localeScope": "English",
+    "packScope": null,
+    "cursor": "00000000-0000-4000-8000-000000000002",
+    "currentSourceId": "00000000-0000-4000-8000-000000000002",
+    "batchSize": 2,
+    "totalSources": 3,
+    "fetched": 2,
+    "processed": 2,
+    "indexed": 1,
+    "skipped": 1,
+    "removed": 0,
+    "failed": 0,
+    "progressPercent": 66.67,
+    "lastError": null,
+    "stoppedReason": null,
+    "startedAt": "<set>",
+    "completedAt": null,
+    "createdAt": "<set>",
+    "updatedAt": "<set>"
+  },
+  "stopQueued": {
+    "stop": {
+      "runId": "w3-08-run",
+      "status": "stopped",
+      "activeJobsSignaled": 0,
+      "queuedJobsRemoved": 1,
+      "cancelRequest": {
+        "queueName": "dictionary-reference-index",
+        "jobId": "reindex-run:w3-08-run",
+        "reason": "Dictionary reference reindex run stop requested by user.",
+        "requestedAt": "<set>"
+      },
+      "runCancelRequest": {
+        "queueName": "dictionary-reference-index",
+        "jobId": "reindex-run:w3-08-run",
+        "reason": "Dictionary reference reindex run stop requested by user.",
+        "requestedAt": "<set>"
+      },
+      "run": {
+        "runId": "w3-08-run",
+        "status": "stopped",
+        "mode": "new",
+        "localeScope": "English",
+        "packScope": null,
+        "cursor": "00000000-0000-4000-8000-000000000002",
+        "currentSourceId": "00000000-0000-4000-8000-000000000002",
+        "batchSize": 2,
+        "totalSources": 3,
+        "fetched": 2,
+        "processed": 2,
+        "indexed": 1,
+        "skipped": 1,
+        "removed": 0,
+        "failed": 0,
+        "progressPercent": 66.67,
+        "lastError": null,
+        "stoppedReason": "Dictionary reference reindex stopped before another batch started.",
+        "startedAt": "<set>",
+        "completedAt": "<set>",
+        "createdAt": "<set>",
+        "updatedAt": "<set>"
+      }
+    },
+    "runCancellation": {
+      "queueName": "dictionary-reference-index",
+      "jobId": "reindex-run:w3-08-run",
+      "reason": "Dictionary reference reindex run stop requested by user.",
+      "requestedAt": "<set>"
+    },
+    "jobs": []
+  },
+  "resume": {
+    "job": {
+      "id": "dictionary-reference-index-reindex_all-w3-08-run-00000000-0000-4000-8000-000000000002",
+      "name": "dictionary-reference-index",
+      "data": {
+        "action": "reindex_all",
+        "limit": 2,
+        "runId": "w3-08-run",
+        "cursor": "00000000-0000-4000-8000-000000000002",
+        "mode": "new"
+      }
+    },
+    "run": {
+      "runId": "w3-08-run",
+      "status": "queued",
+      "mode": "new",
+      "localeScope": "English",
+      "packScope": null,
+      "cursor": "00000000-0000-4000-8000-000000000002",
+      "currentSourceId": "00000000-0000-4000-8000-000000000002",
+      "batchSize": 2,
+      "totalSources": 3,
+      "fetched": 2,
+      "processed": 2,
+      "indexed": 1,
+      "skipped": 1,
+      "removed": 0,
+      "failed": 0,
+      "progressPercent": 66.67,
+      "lastError": null,
+      "stoppedReason": null,
+      "startedAt": "<set>",
+      "completedAt": null,
+      "createdAt": "<set>",
+      "updatedAt": "<set>"
+    },
+    "jobs": [
+      {
+        "queue": "dictionary-reference-index",
+        "name": "dictionary-reference-index",
+        "id": "dictionary-reference-index-reindex_all-w3-08-run-00000000-0000-4000-8000-000000000002",
+        "data": {
+          "action": "reindex_all",
+          "limit": 2,
+          "runId": "w3-08-run",
+          "cursor": "00000000-0000-4000-8000-000000000002",
+          "mode": "new"
+        }
+      }
+    ]
+  },
+  "activityActive": {
+    "activeJobs": 1,
+    "queuedJobs": 0,
+    "blockingActiveJobs": 1,
+    "blockingQueuedJobs": 0,
+    "stopRequestedActiveJobs": 1,
+    "staleStopRequestedActiveJobs": 0
+  },
+  "resetBlocked": {
+    "error": {
+      "name": "AppError",
+      "message": "Dictionary vector reset is blocked: Dictionary reindex queue is busy: 1 active, 0 queued.",
+      "statusCode": 412,
+      "code": "PRECONDITION_FAILED"
+    }
+  },
+  "stopActive": {
+    "stop": {
+      "runId": "w3-08-run",
+      "status": "stopping",
+      "activeJobsSignaled": 1,
+      "queuedJobsRemoved": 0,
+      "cancelRequest": {
+        "queueName": "dictionary-reference-index",
+        "jobId": "dictionary-reference-index-reindex_all-w3-08-run-00000000-0000-4000-8000-000000000002",
+        "reason": "Dictionary reference reindex active batch stop requested by user.",
+        "requestedAt": "<set>"
+      },
+      "runCancelRequest": {
+        "queueName": "dictionary-reference-index",
+        "jobId": "reindex-run:w3-08-run",
+        "reason": "Dictionary reference reindex run stop requested by user.",
+        "requestedAt": "<set>"
+      },
+      "run": {
+        "runId": "w3-08-run",
+        "status": "stopping",
+        "mode": "new",
+        "localeScope": "English",
+        "packScope": null,
+        "cursor": "00000000-0000-4000-8000-000000000002",
+        "currentSourceId": "00000000-0000-4000-8000-000000000002",
+        "batchSize": 2,
+        "totalSources": 3,
+        "fetched": 2,
+        "processed": 2,
+        "indexed": 1,
+        "skipped": 1,
+        "removed": 0,
+        "failed": 0,
+        "progressPercent": 66.67,
+        "lastError": null,
+        "stoppedReason": "Dictionary reference reindex stop requested; waiting for active Docker worker batch to abort.",
+        "startedAt": "<set>",
+        "completedAt": null,
+        "createdAt": "<set>",
+        "updatedAt": "<set>"
+      }
+    },
+    "jobCancellation": {
+      "queueName": "dictionary-reference-index",
+      "jobId": "dictionary-reference-index-reindex_all-w3-08-run-00000000-0000-4000-8000-000000000002",
+      "reason": "Dictionary reference reindex active batch stop requested by user.",
+      "requestedAt": "<set>"
+    }
+  },
+  "activityStaleStop": {
+    "activeJobs": 1,
+    "queuedJobs": 0,
+    "blockingActiveJobs": 0,
+    "blockingQueuedJobs": 0,
+    "stopRequestedActiveJobs": 1,
+    "staleStopRequestedActiveJobs": 1
+  },
+  "batchCompleted": {
+    "runId": "w3-08-run",
+    "status": "completed",
+    "mode": "new",
+    "localeScope": "English",
+    "packScope": null,
+    "cursor": "00000000-0000-4000-8000-000000000002",
+    "currentSourceId": "00000000-0000-4000-8000-000000000002",
+    "batchSize": 2,
+    "totalSources": 3,
+    "fetched": 3,
+    "processed": 3,
+    "indexed": 2,
+    "skipped": 1,
+    "removed": 0,
+    "failed": 0,
+    "progressPercent": 100,
+    "lastError": null,
+    "stoppedReason": null,
+    "startedAt": "<set>",
+    "completedAt": "<set>",
+    "createdAt": "<set>",
+    "updatedAt": "<set>"
+  },
+  "batchPaused": {
+    "runId": "w3-08-second",
+    "status": "paused",
+    "mode": "new",
+    "localeScope": "English",
+    "packScope": null,
+    "cursor": "00000000-0000-4000-8000-000000000001",
+    "currentSourceId": "00000000-0000-4000-8000-000000000001",
+    "batchSize": 2,
+    "totalSources": 0,
+    "fetched": 2,
+    "processed": 7,
+    "indexed": 1,
+    "skipped": 1,
+    "removed": 0,
+    "failed": 5,
+    "progressPercent": 0,
+    "lastError": "fetch failed",
+    "stoppedReason": "paused after 5 failures",
+    "startedAt": null,
+    "completedAt": "<set>",
+    "createdAt": "<set>",
+    "updatedAt": "<set>"
+  },
+  "markedFailed": [
+    {
+      "id": 1,
+      "runId": "w3-08-run",
+      "status": "completed",
+      "mode": "new",
+      "localeScope": "English",
+      "packScope": null,
+      "cursor": "00000000-0000-4000-8000-000000000002",
+      "currentSourceId": "00000000-0000-4000-8000-000000000002",
+      "batchSize": 2,
+      "totalSources": 3,
+      "fetched": 3,
+      "processed": 3,
+      "indexed": 2,
+      "skipped": 1,
+      "removed": 0,
+      "failed": 0,
+      "lastError": null,
+      "stoppedReason": null,
+      "startedAt": "<set>",
+      "completedAt": "<set>",
+      "createdAt": "<set>",
+      "updatedAt": "<set>"
+    },
+    {
+      "id": 3,
+      "runId": "w3-08-second",
+      "status": "failed",
+      "mode": "new",
+      "localeScope": "English",
+      "packScope": null,
+      "cursor": "00000000-0000-4000-8000-000000000001",
+      "currentSourceId": "00000000-0000-4000-8000-000000000001",
+      "batchSize": 2,
+      "totalSources": 0,
+      "fetched": 2,
+      "processed": 7,
+      "indexed": 1,
+      "skipped": 1,
+      "removed": 0,
+      "failed": 5,
+      "lastError": "worker crashed",
+      "stoppedReason": "worker crashed",
+      "startedAt": null,
+      "completedAt": "<set>",
+      "createdAt": "<set>",
+      "updatedAt": "<set>"
+    }
+  ],
+  "refusals": {
+    "stopBlank": {
+      "error": {
+        "name": "AppError",
+        "message": "runId is required to stop a dictionary reindex run.",
+        "statusCode": 400,
+        "code": "RUN_ID_REQUIRED"
+      }
+    },
+    "resumeBlank": {
+      "error": {
+        "name": "AppError",
+        "message": "runId is required to resume a dictionary reindex run.",
+        "statusCode": 400,
+        "code": "RUN_ID_REQUIRED"
+      }
+    }
+  }
+}

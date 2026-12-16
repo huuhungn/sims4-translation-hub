@@ -343,6 +343,7 @@ type WorkspaceBulkDeleteResponse = {
   data?: {
     deletedIds?: number[];
     deletedCount: number;
+    skippedProtected?: number;
   };
   error?: { message?: string };
 };
@@ -5485,7 +5486,13 @@ function WorkspacePageContent() {
           setHistoryStack([]);
           setFutureStack([]);
           refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-          setSuccessMessage(`Đã xóa ${payload.data.deletedCount} chuỗi trên toàn bộ phạm vi Không gian dịch.`);
+          const skippedProtected = payload.data.skippedProtected ?? 0;
+          setSuccessMessage(
+            `Đã xóa ${payload.data.deletedCount} chuỗi trên toàn bộ phạm vi Không gian dịch.` +
+              (skippedProtected > 0
+                ? ` Giữ lại ${skippedProtected} chuỗi đã duyệt hoặc đã sửa tay (không xóa hàng loạt được).`
+                : '')
+          );
         } else {
           applyBulkRemoval((payload.data.deletedIds ?? []).map((id) => `target:${id}`));
           setSuccessMessage(`Đã xóa ${payload.data.deletedCount} chuỗi đã chọn.`);

@@ -1753,6 +1753,16 @@ Tests only (W3-05 also exports three private helpers). Each must merge before th
   offset cursor from `parseVisibilityOffset`). The `.toSQL()` combinations include `sort=visibility` with and without a
   pack filter, and the list DB test pins one visibility-sorted page and its `nextCursor` beside the default order
   (`tests/db/workspace-visibility.db.test.ts` from #129 already covers the score; do not duplicate it).
+- Roadmap correction (W3-03 executor, 2026-12-16): the list and count builders are built inside
+  `listWorkspaceStrings`/`countWorkspaceStrings`, and the freshness SQL copies sit in module-private functions
+  (`getScoreFreshnessHealth`, `getScoreFreshnessSummary`, `listEligibleRows`), two of them in ops scripts, and
+  `approve-current-eligible-run.ts` runs `main()` on import, so there is no builder to call `.toSQL()` on. The test
+  records the SQL text and params the real `db` sends through a fake postgres.js transport (the same text `.toSQL()`
+  gives), and loads the three private functions by transpiling their module source (through `readModuleSource`)
+  with stubbed prompt, model, ops, fs and env imports; the approve script runs as a `--dry-run` with no HTTP. The
+  rag-health copy is pinned twice (prompt hash loaded, prompt load failed), the approve copy with and without
+  `--start-after-id`. Scope unchanged; no production code edited. Split by the size rule: W3-03a (the SQL test and
+  both fixtures, 324 counted lines) and W3-03b (`tests/db/workspace-list.db.test.ts`, 213 lines).
 
 ### W3-04 DB-backed STBL export characterization
 - Type: refactor (tests only); Size: ~300 plus fixtures; Deps: D1; Parallel: yes; OWNER-NOTIFY: no

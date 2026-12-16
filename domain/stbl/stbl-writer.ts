@@ -1,3 +1,7 @@
+import { parseStblKey } from './instance-key';
+
+export { parseStblKey };
+
 export interface StblExportEntry {
   instance_id: string;
   text: string;
@@ -13,36 +17,6 @@ export function normalizeStblText(value: string): string {
   }
 
   return value.replace(/\r/g, '').replace(/\n/g, '\\n');
-}
-
-export function parseStblKey(value: string): number {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error('STBL entry is missing an instance_id.');
-  }
-
-  const normalized = trimmed.toLowerCase();
-  let parsed: number;
-
-  if (normalized.startsWith('0x')) {
-    parsed = Number.parseInt(normalized.slice(2), 16);
-  } else if (/^[0-9a-f]+$/i.test(trimmed)) {
-    parsed = Number.parseInt(trimmed, 16);
-  } else if (/^\d+$/.test(trimmed)) {
-    parsed = Number.parseInt(trimmed, 10);
-  } else {
-    throw new Error(`Unsupported STBL instance_id format: '${value}'.`);
-  }
-
-  if (!Number.isFinite(parsed) || Number.isNaN(parsed)) {
-    throw new Error(`Unable to parse STBL instance_id: '${value}'.`);
-  }
-
-  if (parsed < 0 || parsed > 0xffffffff) {
-    throw new Error(`STBL instance_id is out of 32-bit range: '${value}'.`);
-  }
-
-  return parsed >>> 0;
 }
 
 export function writeStbl(entries: StblExportEntry[]): Uint8Array {

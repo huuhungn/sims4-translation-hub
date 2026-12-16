@@ -4,6 +4,7 @@ import { XMLParser, XMLBuilder } from 'fast-xml-parser';
 import { parseTabularArrayBuffer } from '@/lib/tabular-upload';
 import { decodeSimsText, encodeSimsText } from '@/lib/textUtils';
 import { preflightStblEntries } from '@/lib/stbl-preflight';
+import { toHexInstanceId } from '@/domain/stbl/instance-key';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for large files
@@ -31,27 +32,6 @@ type StblXmlRoot = {
 // ---------------------------------------------------------------------------
 function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, error: { message } }, { status });
-}
-
-/** Convert a decimal string or raw number to 0xHHHHHHHH hex */
-function toHexInstanceId(value: string): string {
-  const trimmed = value.trim();
-
-  // Already hex — normalise to 0x + 8-char uppercase
-  if (/^0x[0-9a-fA-F]+$/i.test(trimmed)) {
-    return '0x' + trimmed.slice(2).toUpperCase().padStart(8, '0');
-  }
-
-  // Pure decimal number
-  if (/^\d+$/.test(trimmed)) {
-    const num = Number(trimmed);
-    if (Number.isFinite(num) && num >= 0 && num <= 0xFFFFFFFF) {
-      return '0x' + (num >>> 0).toString(16).toUpperCase().padStart(8, '0');
-    }
-  }
-
-  // Passthrough (arbitrary text key — keep as-is)
-  return trimmed;
 }
 
 function buildStblXml(rows: { key: string; text: string }[]): string {

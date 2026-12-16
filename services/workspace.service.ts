@@ -3018,10 +3018,6 @@ export async function unapproveWorkspaceString(
 const PROTECTED_DELETE_MESSAGE =
   'Approved and human-edited strings cannot be deleted. Unapprove the string (or change its status) first.';
 
-function isProtectedFromDelete(status: string): boolean {
-  return status === 'approved' || status === 'human_edited';
-}
-
 export async function deleteWorkspaceString(
   id: number,
   editedBy: string
@@ -3047,7 +3043,7 @@ export async function deleteWorkspaceString(
         throw new NotFoundError('Workspace string', id);
       }
 
-      if (isProtectedFromDelete(existing.status)) {
+      if (isProtectedStatus(existing.status)) {
         throw new ValidationError(PROTECTED_DELETE_MESSAGE);
       }
 
@@ -3122,7 +3118,7 @@ export async function bulkDeleteTranslations(
       }
 
       // One protected row refuses the whole request: nothing is deleted.
-      const protectedCount = existing.filter((row) => isProtectedFromDelete(row.status)).length;
+      const protectedCount = existing.filter((row) => isProtectedStatus(row.status)).length;
       if (protectedCount > 0) {
         throw new ValidationError(
           `${protectedCount} of the selected strings are approved or human-edited and cannot be deleted. ` +

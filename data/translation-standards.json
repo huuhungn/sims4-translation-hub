@@ -397,6 +397,10 @@
     {
       "en": "Gemology",
       "vi": "Ngọc Học",
+      "sourceVariants": [
+        "Gemologist",
+        "Gemologists"
+      ],
       "forbidden": [
         "đá quý học"
       ],

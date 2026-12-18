@@ -119,6 +119,7 @@ assert.deepEqual(codes('a fresh pain au chocolat', 'một chiếc pain au chocol
 assert.deepEqual(codes('Gemology Skill', 'Kỹ Năng Đá Quý Học'), ['forbidden_term']);
 assert.match(finding('Likes Gemology', 'Thích đá quý học', 'forbidden_term')?.message ?? '', /"đá quý học" for "Gemology" \(use "Ngọc Học"\)/);
 assert.deepEqual(codes('Gemology Skill', 'Kỹ Năng Ngọc Học'), []);
+assert.deepEqual(codes('for any budding gemologist', 'cho bất kỳ nhà đá quý học mới vào nghề'), ['forbidden_term']);
 assert.deepEqual(codes('Cut Gemstone at a Gemology Table', 'Cắt Đá Quý tại Bàn Ngọc Học'), []);
 // One finding per replaced spelling: the Grim Reaper entry does not repeat the Reaper one.
 assert.deepEqual(findStandardsIssues('The Grim Reaper is here', 'Thần Chết ở đây', reaperRule).find((item) => item.code === 'forbidden_term')?.terms, ['Reaper']);

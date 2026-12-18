@@ -115,6 +115,11 @@ assert.deepEqual(codes('Chocolate Syrup', 'Siro Chocolate'), ['english_term_left
 // Names that only contain the word stay English: #TeamChocolate and pain au chocolat.
 assert.deepEqual(codes('#TeamVanilla or #TeamChocolate', '#TeamVanilla hoặc #TeamChocolate'), []);
 assert.deepEqual(codes('a fresh pain au chocolat', 'một chiếc pain au chocolat mới ra lò'), []);
+// Gemology: the skill is Ngọc Học; the old "Đá Quý Học" is flagged, gemstones stay "đá quý".
+assert.deepEqual(codes('Gemology Skill', 'Kỹ Năng Đá Quý Học'), ['forbidden_term']);
+assert.match(finding('Likes Gemology', 'Thích đá quý học', 'forbidden_term')?.message ?? '', /"đá quý học" for "Gemology" \(use "Ngọc Học"\)/);
+assert.deepEqual(codes('Gemology Skill', 'Kỹ Năng Ngọc Học'), []);
+assert.deepEqual(codes('Cut Gemstone at a Gemology Table', 'Cắt Đá Quý tại Bàn Ngọc Học'), []);
 // One finding per replaced spelling: the Grim Reaper entry does not repeat the Reaper one.
 assert.deepEqual(findStandardsIssues('The Grim Reaper is here', 'Thần Chết ở đây', reaperRule).find((item) => item.code === 'forbidden_term')?.terms, ['Reaper']);
 // A replaced spelling inside another source term's standard spelling is that term's wording: "Thực Tập Sinh Thần Chết"

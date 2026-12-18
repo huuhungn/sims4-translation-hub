@@ -56,6 +56,11 @@ assert.deepEqual(codes('The Reaper Career', 'Sự Nghiệp Thần Chết'), []);
 assert.deepEqual(codes('The Grim Reaper is here', 'Thần Chết ở đây'), []);
 assert.deepEqual(codes('Play with a Grimtern', 'Chơi với một Thực Tập Sinh Thần Chết'), []);
 assert.deepEqual(codes('The Grim Reaper is here', 'Grim Reaper ở đây'), ['english_term_left']);
+assert.deepEqual(codes('Two Reapers arrive', 'Hai Reapers đến'), ['english_term_left']);
+// The term stays case-sensitive, so lowercase placeholders such as "reaper_GEN01" are not flagged.
+assert.deepEqual(codes('reaper_GEN01 outfit', 'reaper_GEN01 outfit'), []);
+// The book series "Reapers Creepers" keeps its English title.
+assert.deepEqual(codes('Reapers Creepers: Training Manual Installment', 'Reapers Creepers: Tập Hướng Dẫn Huấn Luyện'), []);
 // The term mechanics below use the replaced Reaper rule as synthetic data, so they no longer depend on that decision.
 const reaperRule = compileTranslationStandards({
   version: 1,

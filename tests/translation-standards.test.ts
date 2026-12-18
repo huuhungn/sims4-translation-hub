@@ -105,11 +105,16 @@ assert.deepEqual(codes('Chocolate Milk', 'Sữa Sô-cô-la'), ['forbidden_term']
 assert.deepEqual(codes('Chocolate Milk', 'Sữa Socola'), ['forbidden_term']);
 assert.deepEqual(codes('Bring chocolates', 'Mang sôcôla'), ['forbidden_term']);
 assert.deepEqual(codes('Learn To Make Chocolatey Treat', 'Học Cách Làm Bánh Ngọt Socola'), ['forbidden_term']);
+assert.deepEqual(codes('Chocolate Milk', 'Sữa so co la'), ['forbidden_term']);
+assert.match(finding('Chocolate Milk', 'Sữa Socola', 'forbidden_term')?.message ?? '', /"socola" for "Chocolate" \(use "Sô Cô La"\)/);
+// A replaced spelling is only flagged when the source has the word: a Chocoberry name may say anything.
+assert.deepEqual(codes('Chocoberry Muffin', 'Bánh Socola Việt Quất'), []);
 assert.deepEqual(codes('Chocolate Milk', 'Sữa Sô Cô La'), []);
 assert.deepEqual(codes('A cup of chocolate.', 'Một cốc sô cô la.'), []);
 assert.deepEqual(codes('Chocolate Syrup', 'Siro Chocolate'), ['english_term_left']);
 // Names that only contain the word stay English: #TeamChocolate and pain au chocolat.
 assert.deepEqual(codes('#TeamVanilla or #TeamChocolate', '#TeamVanilla hoặc #TeamChocolate'), []);
+assert.deepEqual(codes('a fresh pain au chocolat', 'một chiếc pain au chocolat mới ra lò'), []);
 // One finding per replaced spelling: the Grim Reaper entry does not repeat the Reaper one.
 assert.deepEqual(findStandardsIssues('The Grim Reaper is here', 'Thần Chết ở đây', reaperRule).find((item) => item.code === 'forbidden_term')?.terms, ['Reaper']);
 // A replaced spelling inside another source term's standard spelling is that term's wording: "Thực Tập Sinh Thần Chết"

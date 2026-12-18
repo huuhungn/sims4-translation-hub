@@ -384,8 +384,13 @@
       ],
       "forbidden": [
         "sô-cô-la",
+        "sô cô-la",
         "socola",
-        "sôcôla"
+        "sôcôla",
+        "sôcola",
+        "socôla",
+        "so co la",
+        "so-co-la"
       ],
       "note": "Owner decision 2026-12-18 (R16z8y): Sô Cô La in names and labels, sô cô la in prose."
     }

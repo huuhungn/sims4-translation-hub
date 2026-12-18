@@ -374,6 +374,20 @@
     {
       "en": "Romantically Reserved",
       "vi": "Lãng Mạn Thận Trọng"
+    },
+    {
+      "en": "Chocolate",
+      "vi": "Sô Cô La",
+      "sourceVariants": [
+        "Chocolates",
+        "Chocolatey"
+      ],
+      "forbidden": [
+        "sô-cô-la",
+        "socola",
+        "sôcôla"
+      ],
+      "note": "Owner decision 2026-12-18 (R16z8y): Sô Cô La in names and labels, sô cô la in prose."
     }
   ],
   "keepEnglish": {

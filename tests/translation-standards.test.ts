@@ -100,6 +100,16 @@ assert.deepEqual(codes('Open your Inventory', 'Mở hành trang của bạn'), [
 assert.match(finding('Club Perks', 'Phúc Lợi Câu Lạc Bộ', 'forbidden_term')?.message ?? '', /"phúc lợi" for "Perk" \(use "Đặc Quyền"\)/);
 assert.deepEqual(codes('Club Perks', 'Đặc Quyền Câu Lạc Bộ'), []);
 assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'), ['forbidden_term', 'proper_name_translated']);
+// Chocolate: hyphenated and joined spellings are replaced; the spaced standard passes in names and prose.
+assert.deepEqual(codes('Chocolate Milk', 'Sữa Sô-cô-la'), ['forbidden_term']);
+assert.deepEqual(codes('Chocolate Milk', 'Sữa Socola'), ['forbidden_term']);
+assert.deepEqual(codes('Bring chocolates', 'Mang sôcôla'), ['forbidden_term']);
+assert.deepEqual(codes('Learn To Make Chocolatey Treat', 'Học Cách Làm Bánh Ngọt Socola'), ['forbidden_term']);
+assert.deepEqual(codes('Chocolate Milk', 'Sữa Sô Cô La'), []);
+assert.deepEqual(codes('A cup of chocolate.', 'Một cốc sô cô la.'), []);
+assert.deepEqual(codes('Chocolate Syrup', 'Siro Chocolate'), ['english_term_left']);
+// Names that only contain the word stay English: #TeamChocolate and pain au chocolat.
+assert.deepEqual(codes('#TeamVanilla or #TeamChocolate', '#TeamVanilla hoặc #TeamChocolate'), []);
 // One finding per replaced spelling: the Grim Reaper entry does not repeat the Reaper one.
 assert.deepEqual(findStandardsIssues('The Grim Reaper is here', 'Thần Chết ở đây', reaperRule).find((item) => item.code === 'forbidden_term')?.terms, ['Reaper']);
 // A replaced spelling inside another source term's standard spelling is that term's wording: "Thực Tập Sinh Thần Chết"

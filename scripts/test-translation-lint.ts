@@ -258,6 +258,8 @@ assert.ok(!codes('Use -> here', 'Dùng -> ở đây').includes('stray_angle_brac
 assert.ok(codes('Ask "who is it?"', 'Hỏi \\"ai vậy?\\"').includes('escaped_quote'));
 assert.equal(fixFor('Ask "who is it?"', 'Hỏi \\"ai vậy?\\"', 'escaped_quote'), 'Hỏi "ai vậy?"');
 assert.equal(fixFor("It's", "Của \\'nó\\'", 'escaped_quote'), "Của 'nó'");
+assert.equal(fixFor('Ask "x"', 'Hỏi \\\\"x"', 'escaped_quote'), 'Hỏi "x"', 'every backslash before the quote goes in one fix');
+assert.equal(applyTranslationLintFixes('Line\\n"Hi"', 'Dòng\\n\\"Chào\\"'), 'Dòng\\n"Chào"', 'a literal \\n stays');
 assert.ok(!codes('Ask "who is it?"', 'Hỏi "ai vậy?"').includes('escaped_quote'));
 assert.ok(!codes('Path \\"x\\"', 'Đường dẫn \\"x\\"').includes('escaped_quote'));
 assert.ok(!codes('Line one\\nLine two', 'Dòng một\\nDòng hai').includes('escaped_quote'));

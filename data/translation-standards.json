@@ -92,20 +92,17 @@
     },
     {
       "en": "Reaper",
-      "vi": "Grim Reaper",
+      "vi": "Thần Chết",
       "caseSensitive": true,
-      "acceptVariants": [
-        "Reaper"
+      "sourceVariants": [
+        "Reapers"
       ],
-      "forbidden": [
-        "thần chết"
-      ],
-      "note": "R3 standard 2026-12: the Grim Reaper keeps its English name. Owner decision 2026-12-14 (round R12): Reaper by meaning, \"Grim Reaper\" for the character and \"Reaper\" for the career and its job holders, so a source with only \"Reaper\" accepts either; a source with \"Grim Reaper\" still needs \"Grim Reaper\" through the Grim Reaper entry."
+      "note": "Owner decision 2026-12-16 (glossary 398): a reaper, the reaper role and the Reaper career are Thần Chết (Sự Nghiệp Thần Chết). Replaces the R3/R12 rule that kept the English name."
     },
     {
       "en": "Grim Reaper",
-      "vi": "Grim Reaper",
-      "note": "Kept English; the Reaper entry flags \"thần chết\"."
+      "vi": "Thần Chết",
+      "note": "Owner decision 2026-12-16 (glossary 20): the Grim Reaper is Thần Chết, same as Reaper."
     },
     {
       "en": "Llama",
@@ -141,7 +138,7 @@
       "sourceVariants": [
         "Grimterns"
       ],
-      "note": "Owner decision 2026-12-14 (data thread T5), matching approved rows. Its standard spelling contains \"thần chết\", which the Reaper entry forbids; a replaced spelling inside another term's standard spelling is not flagged when the source has that term."
+      "note": "Owner decision 2026-12-14 (data thread T5), matching approved rows."
     },
     {
       "en": "Thanatology",

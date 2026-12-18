@@ -393,6 +393,18 @@
         "so-co-la"
       ],
       "note": "Owner decision 2026-12-18 (R16z8y): Sô Cô La in names and labels, sô cô la in prose."
+    },
+    {
+      "en": "Gemology",
+      "vi": "Ngọc Học",
+      "sourceVariants": [
+        "Gemologist",
+        "Gemologists"
+      ],
+      "forbidden": [
+        "đá quý học"
+      ],
+      "note": "Decision 2026-12-17 (QA wave 8-9), applied hub-wide 2026-12-19 (R16z8aa): the skill is Ngọc Học and the table is Bàn Ngọc Học."
     }
   ],
   "keepEnglish": {

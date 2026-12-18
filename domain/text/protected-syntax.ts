@@ -374,10 +374,13 @@ function splitAtAnchors(items: ProtectedSyntaxItem[]): { anchors: string[]; segm
   const grouped = new Map<string, ProtectedSyntaxItem[]>();
   const open: Array<{ name: string; at: number }> = [];
   let tokens = 0;
+  let path = '';
   for (const item of items) {
     if (item.kind === 'placeholder') {
-      const segment = `${tokens}:${open.map((tag) => tag.at).join(',')}`;
-      grouped.set(segment, [...(grouped.get(segment) ?? []), item]);
+      const segment = `${tokens}:${path}`;
+      const group = grouped.get(segment) ?? [];
+      group.push(item);
+      grouped.set(segment, group);
       continue;
     }
     const tag = item.kind === 'tag' ? TAG_NAME_PATTERN.exec(item.text) : null;
@@ -389,6 +392,7 @@ function splitAtAnchors(items: ProtectedSyntaxItem[]): { anchors: string[]; segm
         const depth = open.map((entry) => entry.name).lastIndexOf(name);
         if (depth >= 0) open.length = depth;
       }
+      path = open.map((entry) => entry.at).join(',');
     }
     anchors.push(syntaxKey(item));
   }
@@ -402,14 +406,17 @@ const SIM_TOKEN_PATTERN = /^\{(\d+)\.Sim\w*(?:\|\w+)?\}$/;
 // plain gender or verb group may be left out (Vietnamese drops a repeated possessive), a {0.SimPronoun…} token may be
 // left out or replaced by a plain M/F gender group of its slot, and a gender group with different words for M and F of
 // a Sim slot of the source may be added (English hardcodes "his" or "their"; a source branch that lost its brace is
-// replaced by such a group). Everything else must match the source exactly.
+// replaced by such a group). A pair is added only when no gender group or pronoun token of the source is left out
+// anywhere, so a dropped pair cannot come back as another slot's pair or in another place. Everything else must match.
 function placeholdersMatchLoosely(sourceItems: ProtectedSyntaxItem[], candidateItems: ProtectedSyntaxItem[]): boolean {
   const source = splitAtAnchors(sourceItems);
   const candidate = splitAtAnchors(candidateItems);
   if (!sequencesMatch(source.anchors, candidate.anchors)) return false;
 
   const simSlots = new Set(sourceItems.flatMap((item) => SIM_TOKEN_PATTERN.exec(item.text)?.[1] ?? []));
-  return [...new Set([...source.segments.keys(), ...candidate.segments.keys()])].every((segment) => {
+  const added: string[] = [];
+  let leftOut = 0;
+  const segmentsFit = [...new Set([...source.segments.keys(), ...candidate.segments.keys()])].every((segment) => {
     const extras = [...(candidate.segments.get(segment) ?? [])];
     const missing: PlaceholderUnit[] = [];
     // Required units claim candidate units first, so an optional unit with the same key cannot take a required one's match.
@@ -427,14 +434,16 @@ function placeholdersMatchLoosely(sourceItems: ProtectedSyntaxItem[], candidateI
       if (index >= 0) slots.splice(index, 1);
       return index >= 0;
     };
-    const extrasFit = extras.every(
-      (extra) =>
-        consume(pronounSlots, extra.genderSlot) ||
-        consume(loneSlots, extra.genderSlot) ||
-        (extra.addableSlot !== null && simSlots.has(extra.addableSlot))
-    );
+    const extrasFit = extras.every((extra) => {
+      if (consume(pronounSlots, extra.genderSlot) || consume(loneSlots, extra.genderSlot)) return true;
+      if (extra.addableSlot === null) return false;
+      added.push(extra.addableSlot);
+      return true;
+    });
+    leftOut += pronounSlots.length + missing.filter((unit) => unit.genderSlot !== null).length;
     return extrasFit && loneSlots.length === 0;
   });
+  return segmentsFit && (added.length === 0 || (leftOut === 0 && added.every((slot) => simSlots.has(slot))));
 }
 
 function tagsNest(tags: string[]): boolean {
@@ -449,14 +458,18 @@ function tagsNest(tags: string[]): boolean {
   return open.length === 0;
 }
 
-// A source that nests its tags wrongly (<b><i>..</b></i>) may be translated with the nesting fixed: the same tags in
-// the order the candidate has them. Any other tag reorder stays a mismatch, and so does breaking a well-formed source.
+// A source that nests its tags wrongly (<b><i>..</b></i>) may be translated with the nesting fixed: the same tags, the
+// opening ones in the same order and the closing ones in the order the candidate has them. Any other tag reorder stays a
+// mismatch, and so does breaking a well-formed source.
 function withFixedTagNesting(sourceItems: ProtectedSyntaxItem[], candidateItems: ProtectedSyntaxItem[]): ProtectedSyntaxItem[] {
   const sourceTags = sourceItems.filter((item) => item.kind === 'tag');
   const candidateTags = candidateItems.filter((item) => item.kind === 'tag');
   const sourceKeys = sourceTags.map(syntaxKey);
   const candidateKeys = candidateTags.map(syntaxKey);
   const sameTags = sourceKeys.length === candidateKeys.length && diffSequence(sourceKeys, candidateKeys).length === 0;
+  const opening = (tags: ProtectedSyntaxItem[]) => tags.filter((item) => !item.text.startsWith('</')).map(syntaxKey);
+  // Only the order of the closing tags may change; swapping the opening ones changes what is shown in bold or italic.
+  if (!sequencesMatch(opening(sourceTags), opening(candidateTags))) return sourceItems;
   if (!sameTags || tagsNest(sourceTags.map((item) => item.text)) || !tagsNest(candidateTags.map((item) => item.text))) {
     return sourceItems;
   }
@@ -515,6 +528,26 @@ export function compareProtectedSyntax(sourceText: string, candidateText: string
       candidate: extractSimsLiterals(candidateText),
     },
   };
+}
+
+// A candidate that lost the |xxUpper of a sentence-start placeholder would show it in lower case. When a placeholder
+// occurs as often as in the source, the occurrences are paired in order and the modifier is put back; otherwise it is not guessed.
+function restoreDroppedXxUpper(sourceItems: ProtectedSyntaxItem[], text: string): string {
+  const hasModifier = (item: ProtectedSyntaxItem) => /\|xxupper\}$/i.test(item.text);
+  const plain = (item: ProtectedSyntaxItem) => item.kind === 'placeholder' && matchBranch(item) === null;
+  const candidateItems = extractProtectedSyntax(text).filter(plain);
+  const fixes: Array<{ from: ProtectedSyntaxItem; to: ProtectedSyntaxItem }> = [];
+  for (const key of new Set(sourceItems.filter((item) => plain(item) && hasModifier(item)).map(syntaxKey))) {
+    const sourceGroup = sourceItems.filter((item) => plain(item) && syntaxKey(item) === key);
+    const candidateGroup = candidateItems.filter((item) => syntaxKey(item) === key);
+    if (sourceGroup.length !== candidateGroup.length) continue;
+    sourceGroup.forEach((item, at) => {
+      if (hasModifier(item) && !hasModifier(candidateGroup[at])) fixes.push({ from: candidateGroup[at], to: item });
+    });
+  }
+  return fixes
+    .sort((left, right) => right.from.index - left.from.index)
+    .reduce((fixed, { from, to }) => fixed.slice(0, from.index) + to.text + fixed.slice(from.index + from.text.length), text);
 }
 
 export function repairGeneratedProtectedSyntax(
@@ -576,6 +609,7 @@ export function repairGeneratedProtectedSyntax(
     }
   }
 
+  repaired = restoreDroppedXxUpper(sourceItems, repaired);
   repaired = normalizeLineBreakGroupsFromSource(sourceText, repaired);
 
   return {

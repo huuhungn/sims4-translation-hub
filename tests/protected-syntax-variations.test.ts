@@ -14,7 +14,17 @@ assert.equal(matches('{0.SimPronounSubjective} is here', '{0.SimPronounObjective
 assert.equal(matches('{0.SimFirstName} is here', '{1.SimFirstName|xxUpper} ở đây'), false);
 assert.equal(matches('{0.SimFirstName} is here', 'Ở đây'), false);
 assert.equal(matches('{1.Number} apples', '{2.Number|xxUpper} táo'), false);
-// A repair keeps the capital modifier the translator wrote.
+// A repair keeps the capital modifier the translator wrote, and puts back one the translator lost.
+assert.equal(repairGeneratedProtectedSyntax('{0.SimPronounSubjective|xxUpper} won', '{0.SimPronounSubjective} thắng').text, '{0.SimPronounSubjective|xxUpper} thắng');
+assert.equal(
+  repairGeneratedProtectedSyntax('{0.SimPronounSubjective|xxUpper} won, {0.SimPronounSubjective} sat', '{0.SimPronounSubjective} thắng, {0.SimPronounSubjective} ngồi').text,
+  '{0.SimPronounSubjective|xxUpper} thắng, {0.SimPronounSubjective} ngồi'
+);
+assert.equal(
+  repairGeneratedProtectedSyntax('{0.SimPronounSubjective|xxUpper} won, {0.SimPronounSubjective} sat', '{0.SimPronounSubjective} thắng').text,
+  '{0.SimPronounSubjective} thắng',
+  'a placeholder that occurs less often is not guessed'
+);
 assert.equal(repairGeneratedProtectedSyntax('{0.SimPronounSubjective} won', '{0.SimPronounSubjective|xxUpper} thắng').text, '{0.SimPronounSubjective|xxUpper} thắng');
 
 // Gender branch letters in lowercase or mixed case are the same branches as uppercase ones.
@@ -35,6 +45,13 @@ assert.equal(matches('{0.SimPronounSubjective} lost his keys', '{0.SimPronounSub
 assert.equal(matches('Boss told {M0.him}{F0.her) off, said {0.SimFirstName}', 'Sếp mắng {M0.cậu ấy}{F0.cô ấy}, {0.SimFirstName} nói'), true);
 // The added pair needs a Sim slot of the source, two branches, and words that differ between them.
 assert.equal(matches('{0.SimFirstName} lost his keys', '{0.SimFirstName} làm mất chìa khóa của {M2.cậu ấy}{F2.cô ấy}'), false, 'slot the source lacks');
+// A pair of the source that is left out cannot come back as another slot's pair, in another place, or across a tag or token.
+assert.equal(matches('{0.SimFirstName} gives {M0.his}{F0.her} book to {1.SimFirstName}', '{0.SimFirstName} đưa sách của {M1.anh}{F1.cô} cho {1.SimFirstName}'), false, 'swapped slot');
+assert.equal(matches('{0.SimFirstName} {1.SimFirstName} {0.SimPronounObjective}', '{0.SimFirstName} {1.SimFirstName} {M1.anh}{F1.cô}'), false, 'pronoun of another Sim');
+assert.equal(matches('<b>{M0.he}{F0.she}</b> {0.SimFirstName}', '<b></b> {0.SimFirstName} {M0.anh}{F0.cô}'), false, 'pair moved out of a tag');
+assert.equal(matches('{M0.he}{F0.she} <b>x</b> {0.SimFirstName}', '<b>{M0.anh}{F0.cô} x</b> {0.SimFirstName}'), false, 'pair moved into a tag');
+assert.equal(matches('{0.SimFirstName} {M0.he}{F0.she} %s', '{0.SimFirstName} %s {M0.anh}{F0.cô}'), false, 'pair moved across a token');
+assert.equal(matches('{0.SimFirstName} {M0.he}{F0.she} left', '{0.SimFirstName} đi, {M0.anh}{F0.cô} đã {M0.đi}{F0.về}'), true, 'kept pair plus an added one');
 assert.equal(matches('{0.Number} lost his keys', '{0.Number} làm mất chìa khóa của {M0.cậu ấy}{F0.cô ấy}'), false, 'a number is no Sim');
 assert.equal(matches('{0.SimFirstName} lost his keys', '{0.SimFirstName} làm mất chìa khóa của {M0.cậu ấy}'), false, 'lone branch');
 assert.equal(matches('{0.SimFirstName} lost his keys', '{0.SimFirstName} làm mất chìa khóa của {M0.cậu ấy}{M0.cô ấy}'), false, 'two M branches');
@@ -51,6 +68,7 @@ assert.equal(matches('You <i><b>BETTER</i></b> pay', 'Bạn <i><b>NÊN</i></b> t
 assert.equal(matches('You <i><b>BETTER</i></b> pay', 'Bạn <i>NÊN</i> trả'), false, 'a tag lost');
 assert.equal(matches('You <i><b>BETTER</i></b> pay', 'Bạn <i><b><u>NÊN</u></b></i> trả'), false, 'a tag added');
 assert.equal(matches('<b>a</b><i>b</i>', '<i>b</i><b>a</b>'), false, 'tag order of a well-formed source');
+assert.equal(matches('<i>A<b>B {0.SimFirstName}</i>C</b>', '<b>A</b><i>B</i> C {0.SimFirstName}'), false, 'opening tags swapped');
 assert.equal(matches('<b>Hot</b> tub', 'Bồn <b>nóng'), false, 'unclosed tag');
 
 // Placeholders may move past a whole tag pair, but never into or out of one, nor across a token.
@@ -59,12 +77,14 @@ assert.equal(matches(attracted, '{1.SimFirstName} thấy {0.SimPronounObjective}
 assert.equal(matches('<b>{0.SimFirstName}</b> won', '<b></b>{0.SimFirstName} thắng'), false);
 assert.equal(matches('<b></b>{0.SimFirstName} won', '<b>{0.SimFirstName}</b> thắng'), false);
 assert.equal(matches('{0.String} %s {1.String}', '{0.String} {1.String} %s'), false);
+assert.equal(matches('{0.SimFirstName}<br>won', '<br>{0.SimFirstName} thắng'), true, 'a break tag is not a pair');
 assert.equal(matches(attracted, 'Họ thấy {0.SimPronounObjective} <b>Rất Hấp Dẫn</b>.'), false, 'name lost');
 
 // A line break at the very start or end is whitespace; breaks between words still count.
 assert.equal(matches('aerosolSmlFragranceGEN_01\r\n', 'aerosolSmlFragranceGEN_01'), true);
 assert.equal(matches("<font color='{1.String}'> {0.String} </font>\r\n", "<font color='{1.String}'> {0.String} </font>"), true);
 assert.equal(matches('Hello', '\\nXin chào\\n'), true);
+assert.equal(matches('Hello\\n', 'Xin chào\n'), true, 'a break at the edge counts however it is written');
 assert.equal(matches('Line one\\nLine two', 'Dòng một Dòng hai'), false);
 assert.equal(matches('Line one\\nLine two\\n', 'Dòng một Dòng hai'), false);
 assert.equal(matches('Line one\\nLine two', 'Dòng một\\n\\nDòng hai'), false);

@@ -151,7 +151,7 @@ assert.match(workspacePerformanceScriptSource, /'lot51_string_sources'/);
 assert.match(workspacePerformanceScriptSource, /await sql\.unsafe\(`analyze \$\{table\}`\)/);
 assert.match(readModuleSource('app/api/workspace/strings/[id]/route.ts'), /vietnameseText: z\.string\(\)\.refine/);
 assert.doesNotMatch(readModuleSource('app/api/workspace/strings/[id]/route.ts'), /vietnameseText: z\.string\(\)\.trim\(\)\.min\(1\)/);
-assert.match(workspaceServiceSource, /normalizeWorkspaceVietnameseTextForSave\(vietnameseText, existing\.englishText\)/);
+assert.match(workspaceServiceSource, /normalizeWorkspaceVietnameseTextForSave\(vietnameseText, source\?\.value \?\? existing\.englishText\)/);
 assert.match(readModuleSource('lib/workspace-save-text.ts'), /replace\(\/\\r\\n\/g, '\\n'\)/);
 assert.match(workspaceServiceSource, /vietnameseText: normalizedText/);
 assert.match(readFileSync('docs/evaluation-live-regression.md', 'utf8'), /AI Tasks Workspace Navigation Check/);

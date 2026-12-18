@@ -2720,6 +2720,7 @@ export async function autosaveWorkspaceString(
           status: translations.status,
           version: translations.version,
           englishText: translations.englishText,
+          sourceId: translations.sourceId,
           vietnameseText: translations.vietnameseText,
           lastEditedBy: translations.lastEditedBy,
         })
@@ -2733,7 +2734,11 @@ export async function autosaveWorkspaceString(
         throw new NotFoundError('Workspace string', id);
       }
 
-      const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText, existing.englishText);
+      // Edge spaces follow the live source: english_text is the snapshot from the row's first import.
+      const [source] = existing.sourceId
+        ? await tx.select({ value: lot51StringSources.value }).from(lot51StringSources).where(eq(lot51StringSources.id, existing.sourceId)).limit(1)
+        : [];
+      const normalizedText = normalizeWorkspaceVietnameseTextForSave(vietnameseText, source?.value ?? existing.englishText);
       let nextVersion = existing.version + 1;
 
       // An approved or human-edited text no version row holds (imported rows, older writers) would be lost by the

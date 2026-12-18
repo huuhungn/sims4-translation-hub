@@ -50,15 +50,37 @@ assert.deepEqual(finding('Open your Inventory', 'Mở Inventory của bạn', 'e
 assert.match(finding('Open your Inventory', 'Mở Inventory của bạn', 'english_term_left')?.message ?? '', /"Inventory" \(use "Kho Đồ"\)/);
 // The English idiom excluded by the term is not the term ("a lot of" is not a Lot).
 assert.deepEqual(codes('Buy a lot of food', 'Mua a lot of đồ ăn'), []);
+// Reaper, Grim Reaper and the Reaper career are "Thần Chết" (owner decision 2026-12-16, glossary 20 and 398).
+assert.deepEqual(codes('Become a Reaper', 'Trở thành một Thần Chết'), []);
+assert.deepEqual(codes('The Reaper Career', 'Sự Nghiệp Thần Chết'), []);
+assert.deepEqual(codes('The Grim Reaper is here', 'Thần Chết ở đây'), []);
+assert.deepEqual(codes('Play with a Grimtern', 'Chơi với một Thực Tập Sinh Thần Chết'), []);
+assert.deepEqual(codes('The Grim Reaper is here', 'Grim Reaper ở đây'), ['english_term_left']);
+assert.deepEqual(codes('Two Reapers arrive', 'Hai Reapers đến'), ['english_term_left']);
+// The term stays case-sensitive, so lowercase placeholders such as "reaper_GEN01" are not flagged.
+assert.deepEqual(codes('reaper_GEN01 outfit', 'reaper_GEN01 outfit'), []);
+// The book series "Reapers Creepers" keeps its English title.
+assert.deepEqual(codes('Reapers Creepers: Training Manual Installment', 'Reapers Creepers: Tập Hướng Dẫn Huấn Luyện'), []);
+// The term mechanics below use the replaced Reaper rule as synthetic data, so they no longer depend on that decision.
+const reaperRule = compileTranslationStandards({
+  version: 1,
+  terms: [
+    { en: 'Reaper', vi: 'Grim Reaper', caseSensitive: true, acceptVariants: ['Reaper'], forbidden: ['thần chết'] },
+    { en: 'Grim Reaper', vi: 'Grim Reaper' },
+    { en: 'Grimtern', vi: 'Thực Tập Sinh Thần Chết', sourceVariants: ['Grimterns'] },
+  ],
+  keepEnglish: {},
+});
+const rc = (source: string, target: string) => findStandardsIssues(source, target, reaperRule).map((item) => item.code);
 // English allowed by the standards does not count: the term's own spelling and kept-English names.
-assert.deepEqual(codes("The Reaper's Rewards", 'Phần Thưởng Của Grim Reaper'), []);
-// Reaper by meaning (owner decision 2026-12-14): a source with only "Reaper" accepts the career wording "Reaper" as well
-// as "Grim Reaper", but a source with "Grim Reaper" still needs "Grim Reaper".
-assert.deepEqual(codes('Become a Reaper', 'Trở thành một Reaper'), []);
-assert.deepEqual(codes('The Reaper Career', 'Sự Nghiệp Reaper'), []);
-assert.deepEqual(codes('The Grim Reaper is here', 'Reaper ở đây'), ['proper_name_translated']);
-assert.deepEqual(codes('The Grim Reaper is here', 'Grim Reaper ở đây'), []);
-assert.deepEqual(codes('Become a Reaper', 'Trở thành một Thần Chết'), ['forbidden_term']);
+assert.deepEqual(rc("The Reaper's Rewards", 'Phần Thưởng Của Grim Reaper'), []);
+// An accepted variant: a source with only "Reaper" accepts "Reaper" as well as "Grim Reaper", but a source with
+// "Grim Reaper" still needs "Grim Reaper".
+assert.deepEqual(rc('Become a Reaper', 'Trở thành một Reaper'), []);
+assert.deepEqual(rc('The Reaper Career', 'Sự Nghiệp Reaper'), []);
+assert.deepEqual(rc('The Grim Reaper is here', 'Reaper ở đây'), ['proper_name_translated']);
+assert.deepEqual(rc('The Grim Reaper is here', 'Grim Reaper ở đây'), []);
+assert.deepEqual(rc('Become a Reaper', 'Trở thành một Thần Chết'), ['forbidden_term']);
 assert.deepEqual(codes('Thanatology Skill', 'Kỹ Năng Tử Học'), []);
 assert.deepEqual(codes('Thanatology Skill', 'Kỹ Năng Tử Thần Học'), ['forbidden_term']);
 assert.deepEqual(codes('Thanatology Skill', 'Kỹ Năng Thanatology'), ['english_term_left']);
@@ -78,16 +100,16 @@ assert.deepEqual(codes('Open your Inventory', 'Mở hành trang của bạn'), [
 assert.match(finding('Club Perks', 'Phúc Lợi Câu Lạc Bộ', 'forbidden_term')?.message ?? '', /"phúc lợi" for "Perk" \(use "Đặc Quyền"\)/);
 assert.deepEqual(codes('Club Perks', 'Đặc Quyền Câu Lạc Bộ'), []);
 assert.deepEqual(codes('Feed the llamas', 'Cho lạc đà ăn'), ['forbidden_term', 'proper_name_translated']);
-// One finding per replaced spelling: the Grim Reaper entry no longer repeats the Reaper one.
-assert.deepEqual(finding('The Grim Reaper is here', 'Thần Chết ở đây', 'forbidden_term')?.terms, ['Reaper']);
-// A replaced spelling inside another source term's standard spelling is that term's wording: the Grimtern (owner
-// decision 2026-12-14) is "Thực Tập Sinh Thần Chết", so its "thần chết" is not the forbidden spelling for "Reaper".
-assert.deepEqual(codes('Play with a Grimtern', 'Chơi với một Thực Tập Sinh Thần Chết'), []);
-assert.deepEqual(codes('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), []);
-assert.deepEqual(codes('Ask the Grimterns about the Reaper', 'Hỏi các Thực Tập Sinh Thần Chết về Grim Reaper'), []);
+// One finding per replaced spelling: the Grim Reaper entry does not repeat the Reaper one.
+assert.deepEqual(findStandardsIssues('The Grim Reaper is here', 'Thần Chết ở đây', reaperRule).find((item) => item.code === 'forbidden_term')?.terms, ['Reaper']);
+// A replaced spelling inside another source term's standard spelling is that term's wording: "Thực Tập Sinh Thần Chết"
+// for "Grimtern" is not the forbidden "thần chết" for "Reaper".
+assert.deepEqual(rc('Play with a Grimtern', 'Chơi với một Thực Tập Sinh Thần Chết'), []);
+assert.deepEqual(rc('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), []);
+assert.deepEqual(rc('Ask the Grimterns about the Reaper', 'Hỏi các Thực Tập Sinh Thần Chết về Grim Reaper'), []);
 // ...but a lone "Thần Chết" next to it is still flagged, and so is the wording when the source has no Grimtern.
-assert.deepEqual(codes('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Thần Chết'), ['forbidden_term']);
-assert.deepEqual(codes('An intern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), ['forbidden_term']);
+assert.deepEqual(rc('A Grimtern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Thần Chết'), ['forbidden_term']);
+assert.deepEqual(rc('An intern meets the Reaper', 'Một Thực Tập Sinh Thần Chết gặp Grim Reaper'), ['forbidden_term']);
 assert.deepEqual(codes('Meet the Grimtern', 'Gặp Grimtern'), ['english_term_left']);
 // Only when the source has the term: "khu đất" is fine for other words.
 assert.deepEqual(codes('Wide field', 'Khu đất rộng'), []);
@@ -116,7 +138,7 @@ assert.deepEqual(codes('Visit Willow Creek', 'ĐẾN LẠCH LIỄU'), ['proper_n
 // A term without caseSensitive still matches in any case.
 assert.deepEqual(codes('Feed the llamas', 'Cho LLAMA ăn'), []);
 // A replaced spelling is wrong in any case, even for a case-sensitive term ("Reaper").
-assert.deepEqual(codes('The Reaper is here', 'Thần Chết ở đây'), ['forbidden_term']);
+assert.deepEqual(rc('The Reaper is here', 'Thần Chết ở đây'), ['forbidden_term']);
 assert.equal(targetHasTerm('Đến willow creek', 'Willow Creek'), true);
 assert.equal(targetHasTerm('Đến willow creek', 'Willow Creek', [], true), false);
 assert.equal(targetHasTerm('Hai sim', 'Sims', ['Sim'], true), false);

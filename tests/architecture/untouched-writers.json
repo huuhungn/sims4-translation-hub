@@ -75,35 +75,35 @@
     "symbol": "bulkDeleteSemanticMemoryByTestScopePrefix",
     "tables": ["semanticTranslationMemory"],
     "reason": "Deletes semantic memory rows of a test scope prefix (MCP test cleanup). No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/semantic-memory-writers.db.test.ts"
   },
   {
     "file": "services/semantic-memory.service.ts",
     "symbol": "bulkDeleteSemanticMemoryRecords",
     "tables": ["semanticTranslationMemory"],
     "reason": "Admin bulk delete of semantic memory rows by id. No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/semantic-memory-writers.db.test.ts"
   },
   {
     "file": "services/semantic-memory.service.ts",
     "symbol": "deleteSemanticMemoryRecord",
     "tables": ["semanticTranslationMemory"],
     "reason": "Admin delete of one semantic memory row. No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/semantic-memory-writers.db.test.ts"
   },
   {
     "file": "services/semantic-memory.service.ts",
     "symbol": "removeSemanticMemoryByTranslationId",
     "tables": ["semanticTranslationMemory"],
     "reason": "Removes the memory row of a translation (semantic-remove queue job). No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/semantic-memory-writers.db.test.ts"
   },
   {
     "file": "services/semantic-memory.service.ts",
     "symbol": "syncSemanticMemoryForTranslation",
     "tables": ["semanticTranslationMemory", "translations"],
     "reason": "Semantic-index queue job: upserts the memory row of an approved translation and stamps its source review snapshot, never text or status. No wave moves or edits it.",
-    "characterizedBy": null
+    "characterizedBy": "tests/db/semantic-memory-writers.db.test.ts"
   }
 ],
 "delegating": [

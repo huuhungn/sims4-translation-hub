@@ -103,7 +103,8 @@ jobs:
         # Starts the MCP server over stdio with a dead hub URL; installed by the MCP typecheck step above.
         run: npm --prefix mcp/sims4-hub-mcp-server test
       - name: Dead code report (informational)
-        # Lists unused files, exports and dependencies; knip.json names the entry files it cannot see. Never fails on findings.
+        # Lists unused files, exports and dependencies; knip.json names the entry files it cannot see. Never fails the job.
+        continue-on-error: true
         run: npx knip --no-exit-code
 
   db:

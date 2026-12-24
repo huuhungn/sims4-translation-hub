@@ -49,6 +49,7 @@ yarn-error.log*
 .codex/
 .codex-run/
 .codegraph/
+.agent/
 .agentMemory/
 .aevum/
 .waylog/

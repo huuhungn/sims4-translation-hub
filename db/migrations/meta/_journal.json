@@ -281,6 +281,13 @@
       "when": 1779717600000,
       "tag": "0039_translations_trigram_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1779804000000,
+      "tag": "0040_repair_missing_objects",
+      "breakpoints": true
     }
   ]
 }

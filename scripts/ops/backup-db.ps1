@@ -24,11 +24,20 @@
     5. with -Keep N (N > 0): delete older verified dumps that share this run's <Topic>_<Purpose>_ prefix beyond
        the N newest (this run's dump always counts as kept), with their companion files (<dump>.sha256 and the
        like). Nothing else in the destination is touched. A rotation error is logged as "OK, rotation failed" and
-       the script exits with code 3; the new dump itself is good.
+       the script exits with code 3; the new dump itself is good;
+    6. with -KeepTotal N (N > 0, default 3) and a full (not -Slim) run with -VerifyRestore: after step 5, delete older
+       verified FULL dumps
+       of this Topic of any Purpose beyond the N newest across all purposes (this run's dump always counts as kept),
+       with their companion files. Newest means the yyyy-MM-dd date in the name, then the file's LastWriteTime.
+       Slim dumps, unverified dumps, .bad files, other topics and any other file are never touched, and a -Slim run
+       never applies this cap, and neither does a full run without -VerifyRestore (a dump checked only by its table of
+       contents, for example a truncated one on a full disk, must not delete dumps that passed a restore check; the
+       log line says keep-total=skipped(no-verify-restore)). A cap error is handled like a rotation error (exit code 3).
+       A -Keep larger than -KeepTotal is pointless for a full run, so it logs a warning.
   Every run appends one line (date, file, size, sha256, kept and deleted files, or the failure) to
-  <Dest>\<Topic>_backup.log. With -Keep 0 (the default) nothing is ever deleted. It does not register a
-  scheduled task; see docs/ops/db-backup-restore.md.
-  Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation failed.
+  <Dest>\<Topic>_backup.log. With -Keep 0 (the default) no per-series rotation happens, but the total cap (-KeepTotal) still applies to full runs with
+  -VerifyRestore; -KeepTotal 0 disables it. It does not register a scheduled task; see docs/ops/db-backup-restore.md.
+  Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation or the total cap failed.
 
 .PARAMETER Slim
   Skip the data of semantic_translation_memory, dictionary_reference_embeddings and game_knowledge_base (rebuildable
@@ -38,6 +47,11 @@
   referenced rows, so before dumping the script lists them from the source catalog (a NOT NULL referencing column
   stops the run) and writes <dump>.slim-fixups.sql: one UPDATE per key that sets the referencing columns to NULL.
   Restore a slim dump as pre-data, data, that file, post-data. The file is rotated and renamed together with its dump.
+
+.PARAMETER KeepTotal
+  Cap on the number of verified full dumps of this Topic across all purposes (default 3, 0 = no cap), applied by full
+  runs with -VerifyRestore only (a run without it skips the cap and logs keep-total=skipped(no-verify-restore)). Per-purpose series (PreDeploy, RefactorBase...) never rotate each other, so without this cap every new
+  purpose adds dumps forever. Slim dumps are not counted and never deleted by it (see step 6 above).
 
 .PARAMETER SelfTest
   Runs the rotation selection against a temp folder of fake files, prints the result and exits without touching
@@ -62,6 +76,7 @@ param(
     [switch]$VerifyRestore,
     [switch]$Slim,
     [ValidateRange(0, 1000)][int]$Keep = 0,
+    [ValidateRange(0, 1000)][int]$KeepTotal = 3,
     [switch]$StartDb,
     [switch]$SelfTest
 )
@@ -98,6 +113,28 @@ function Get-RotationPlan([string]$Directory, [string]$Topic, [string]$Purpose, 
         Kept       = @($CurrentName) + @($newestFirst | Select-Object -First ($Keep - 1) | ForEach-Object { $_.Name })
         Delete     = @($newestFirst | Select-Object -Skip ($Keep - 1))
         Unverified = @($unverified | ForEach-Object { $_.Name })
+    }
+}
+
+# Decides what the total cap keeps and deletes: verified FULL dumps (purpose without the "Slim" suffix, any letter
+# case) of this topic, any purpose. Versions of different purposes are not comparable, so newest is the date in the
+# name, then LastWriteTime. The current dump is never a candidate. Unverified files, .bad files, slim dumps and other
+# topics are ignored. KeepTotal 0 disables the cap. Purpose has no underscore (see the Purpose parameter pattern), so the name match is unambiguous.
+function Get-TotalCapPlan([string]$Directory, [string]$Topic, [string]$CurrentName, [int]$KeepTotal) {
+    $namePattern = '^' + [regex]::Escape("${Topic}_") + '([A-Za-z0-9-]+)_(\d{4}-\d{2}-\d{2})_v\d+\.dump$'
+    $verified = @()
+    foreach ($item in (Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue)) {
+        if ($item.Name -match $namePattern -and $item.Name -ne $CurrentName -and
+            -not $Matches[1].EndsWith('Slim', [System.StringComparison]::OrdinalIgnoreCase) -and
+            (Test-Path -LiteralPath "$($item.FullName).sha256")) {
+            $verified += [pscustomobject]@{ Name = $item.Name; FullName = $item.FullName; Date = $Matches[2]; Written = $item.LastWriteTime }
+        }
+    }
+    if ($KeepTotal -eq 0) { return [pscustomobject]@{ Kept = @($CurrentName); Delete = @() } }
+    $newestFirst = @($verified | Sort-Object -Property @{ Expression = 'Date'; Descending = $true }, @{ Expression = 'Written'; Descending = $true })
+    return [pscustomobject]@{
+        Kept   = @($CurrentName) + @($newestFirst | Select-Object -First ($KeepTotal - 1) | ForEach-Object { $_.Name })
+        Delete = @($newestFirst | Select-Object -Skip ($KeepTotal - 1))
     }
 }
 
@@ -205,6 +242,52 @@ if ($SelfTest) {
             'Sims4Hub_DbBackup_2026-12-01_v1.dump', 'Sims4Hub_DbBackup_2026-12-01_v1.dump.sha256',
             'Other_DbBackupSlim_2026-12-01_v1.dump', 'Other_DbBackupSlim_2026-12-01_v1.dump.sha256', 'export.csv'
         ) 'files left after rotation (the .slim-fixups.sql of a rotated dump goes with it)'
+
+        Write-Host '[selftest] total cap across purposes'
+        $cur = 'Sims4Hub_PreDeploy_2026-12-14_v1.dump'
+        $capFiles = @(
+            $cur,
+            'Sims4Hub_RefactorBase_2026-12-14_v1.dump', 'Sims4Hub_PreMigration_2026-12-10_v3.dump',
+            'Sims4Hub_PreDeploy_2026-12-07_v1.dump', 'Sims4Hub_dbbackup_2026-12-01_v1.dump', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump')
+        $capRoot = Join-Path $root 'cap'
+        New-Item -ItemType Directory -Path $capRoot | Out-Null
+        foreach ($n in $capFiles) { Set-Content -LiteralPath (Join-Path $capRoot $n) -Value 'x'; Set-Content -LiteralPath (Join-Path $capRoot "$n.sha256") -Value 'x' }
+        # Same date as the current dump; the current dump is never a candidate, so this one is simply the newest candidate.
+        (Get-Item -LiteralPath (Join-Path $capRoot 'Sims4Hub_RefactorBase_2026-12-14_v1.dump')).LastWriteTime = (Get-Date).AddHours(-1)
+        # Not touched by the cap: slim (any case), unverified, .bad, other topic, other file, companion files.
+        foreach ($n in @('Sims4Hub_PreDeploySlim_2026-11-01_v1.dump', 'Sims4Hub_DbBackupSLIM_2026-11-01_v1.dump', 'Other_PreDeploy_2026-11-01_v1.dump')) {
+            Set-Content -LiteralPath (Join-Path $capRoot $n) -Value 'x'; Set-Content -LiteralPath (Join-Path $capRoot "$n.sha256") -Value 'x'
+        }
+        foreach ($n in @('Sims4Hub_PreMigration_2026-11-02_v1.dump', 'Sims4Hub_PreMigration_2026-11-03_v1.dump.bad', 'export.csv', 'Sims4Hub_PreDeploySlim_2026-11-01_v1.dump.slim-fixups.sql')) {
+            Set-Content -LiteralPath (Join-Path $capRoot $n) -Value 'x'
+        }
+        $capBefore = @(Get-ChildItem -LiteralPath $capRoot -File | ForEach-Object { $_.Name })
+        $plan = Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3
+        Assert-Same $plan.Kept @($cur, 'Sims4Hub_RefactorBase_2026-12-14_v1.dump', 'Sims4Hub_PreMigration_2026-12-10_v3.dump') 'KeepTotal 3 keeps the 3 newest across purposes (date, then write time)'
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @('Sims4Hub_PreDeploy_2026-12-07_v1.dump', 'Sims4Hub_dbbackup_2026-12-01_v1.dump', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump') 'older full dumps of any purpose are delete candidates only'
+        $plan = Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 1
+        Assert-Same $plan.Kept @($cur) 'KeepTotal 1 keeps only the current dump'
+        if ($plan.Delete | Where-Object { $_.Name -eq $cur }) { throw 'SELFTEST FAIL the current dump is a delete candidate of the total cap' }
+        foreach ($old in (Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3).Delete) { [void](Remove-RotatedDump $capRoot $old) }
+        $capLeft = @(Get-ChildItem -LiteralPath $capRoot -File | ForEach-Object { $_.Name })
+        $capGone = @($capBefore | Where-Object { $capLeft -notcontains $_ })
+        Assert-Same $capGone @('Sims4Hub_PreDeploy_2026-12-07_v1.dump', 'Sims4Hub_PreDeploy_2026-12-07_v1.dump.sha256', 'Sims4Hub_dbbackup_2026-12-01_v1.dump', 'Sims4Hub_dbbackup_2026-12-01_v1.dump.sha256', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump.sha256') 'applying the cap removes only old full dumps with their .sha256; slim, unverified, .bad, other topic and other files stay'
+        Assert-Same @((Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3).Delete) @() 'a second run with the cap met deletes nothing'
+        Assert-Same @((Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 0).Delete) @() 'KeepTotal 0 disables the cap: nothing is a delete candidate'
+
+        # Two non-current candidates with the same date and the keep boundary between them: the one written later is kept.
+        # The later one sorts last by name, so a name-order tie-break would pick the other one.
+        $tieRoot = Join-Path $root 'tie'
+        New-Item -ItemType Directory -Path $tieRoot | Out-Null
+        $tieCur = 'Sims4Hub_PreDeploy_2026-12-14_v1.dump'
+        $tieOld = 'Sims4Hub_PreA_2026-12-10_v1.dump'
+        $tieNew = 'Sims4Hub_PreZ_2026-12-10_v1.dump'
+        foreach ($n in @($tieCur, $tieOld, $tieNew)) { Set-Content -LiteralPath (Join-Path $tieRoot $n) -Value 'x'; Set-Content -LiteralPath (Join-Path $tieRoot "$n.sha256") -Value 'x' }
+        (Get-Item -LiteralPath (Join-Path $tieRoot $tieOld)).LastWriteTime = (Get-Date).AddHours(-2)
+        (Get-Item -LiteralPath (Join-Path $tieRoot $tieNew)).LastWriteTime = (Get-Date).AddHours(-1)
+        $plan = Get-TotalCapPlan $tieRoot 'Sims4Hub' $tieCur 2
+        Assert-Same $plan.Kept @($tieCur, $tieNew) 'same date: the dump written later is kept (LastWriteTime tie-break)'
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @($tieOld) 'same date: the dump written earlier is deleted'
 
         Write-Host '[selftest] slim fixups from a fake foreign key list'
         Assert-Same (Get-SlimFixups @(
@@ -444,6 +527,8 @@ try {
     $kept = @($fileName)
     $deleted = @()
     $unverified = @()
+    $totalKept = @()
+    $totalDeleted = @()
     if ($Keep -gt 0) {
         try {
             $plan = Get-RotationPlan $Dest $Topic $Purpose $fileName $Keep
@@ -461,8 +546,30 @@ try {
             $rotationError = $_.Exception.Message
         }
     }
+    # The total cap is for full runs with -VerifyRestore only: a slim run must never delete a full dump, and a dump checked
+    # only by its table of contents (a truncated one can pass it) must not delete dumps that passed a restore check.
+    # A cap error is reported like a rotation error, but a rotation error before it does not stop the cap.
+    $capLog = if ($Slim) { 'keep-total=n/a(slim)' } elseif ($KeepTotal -eq 0) { 'keep-total=0' } else { 'keep-total=skipped(no-verify-restore)' }
+    if (-not $Slim -and $KeepTotal -gt 0 -and $Keep -gt $KeepTotal) {
+        Write-Warning "-Keep $Keep is larger than -KeepTotal ${KeepTotal}: the total cap keeps at most $KeepTotal full dumps, so -Keep cannot keep more."
+        $capLog += ' keep-exceeds-keep-total'
+    }
+    if (-not $Slim -and $KeepTotal -gt 0 -and $VerifyRestore) {
+        try {
+            $cap = Get-TotalCapPlan $Dest $Topic $fileName $KeepTotal
+            $totalKept = $cap.Kept
+            foreach ($old in $cap.Delete) {
+                $count = Remove-RotatedDump $Dest $old
+                $totalDeleted += $old.Name
+                Write-Host "[backup-db] total cap rotated out $($old.Name) ($count companion file(s))"
+            }
+        } catch {
+            $rotationError = (@($rotationError, $_.Exception.Message) | Where-Object { $_ }) -join '; '
+        }
+        $capLog = ('keep-total={0} total-kept=[{1}] total-deleted=[{2}]' -f $KeepTotal, ($totalKept -join ','), ($totalDeleted -join ',')) + $(if ($Keep -gt $KeepTotal) { ' keep-exceeds-keep-total' } else { '' })
+    }
 
-    $summary = "file={0} bytes={1} sha256={2} slim={3} keep={4} kept=[{5}] deleted=[{6}] unverified-left=[{7}]" -f $file, $size, $sha, [bool]$Slim, $Keep, ($kept -join ','), ($deleted -join ','), ($unverified -join ',')
+    $summary = "file={0} bytes={1} sha256={2} slim={3} keep={4} kept=[{5}] deleted=[{6}] unverified-left=[{7}] {8}" -f $file, $size, $sha, [bool]$Slim, $Keep, ($kept -join ','), ($deleted -join ','), ($unverified -join ','), $capLog
     if ($rotationError) {
         Write-RunLog "OK, rotation failed: $rotationError $summary"
         Write-Warning "Backup OK, but rotation failed: $rotationError"

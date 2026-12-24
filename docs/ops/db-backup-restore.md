@@ -2,14 +2,14 @@
 
 `scripts/ops/backup-db.ps1` dumps the hub database to `D:\dev-cold` and checks the dump. It only reads the hub
 database; with `-VerifyRestore` it also restores into a throwaway database and drops it afterwards.
-`-Slim` skips the data of the regenerable vector tables, `-Keep N` trims old dumps and `-StartDb` brings the
+`-Slim` skips the data of the regenerable vector tables, `-Keep N` trims old dumps of one series, `-KeepTotal N` caps all full dumps and `-StartDb` brings the
 database container up (and down again) by itself, so the whole thing can run unattended from a scheduled task.
 
 ## File naming
 
 `<Topic>_<Purpose>_<YYYY-MM-DD>_v<N>.dump`, for example `Sims4Hub_DbBackup_2026-12-14_v1.dump`.
 `N` starts at 1 and goes up for each extra dump on the same day, so nothing is overwritten. Each dump gets a
-`<file>.sha256` next to it. By default old dumps are never deleted; `-Keep N` (below) rotates them. A slim dump
+`<file>.sha256` next to it. `-Keep N` (below) rotates one series; `-KeepTotal N` (default 3) caps the verified full dumps of the topic across all purposes. A slim dump
 (`-Slim`) always goes into its own series: the purpose gets a `Slim` suffix (`DbBackup` becomes `DbBackupSlim`,
 `BeforeImport` becomes `BeforeImportSlim`), so rotation can never touch full dumps. A purpose that already ends in
 `Slim` (in any letter case) is rejected without `-Slim`, and `-Slim` does not append a second suffix to it.
@@ -18,7 +18,7 @@ The `.sha256` is written last, after the table of contents check and the restore
 with a `.sha256` is a verified dump. A dump whose restore check failed is renamed to `<file>.bad`.
 
 Every run appends one line to `<Dest>\Sims4Hub_backup.log` (`<Topic>_backup.log`): date, file, size in bytes,
-sha256, whether it was slim, `-Keep`, the dumps kept and the dumps deleted, or `FAILED` with the reason.
+sha256, whether it was slim, `-Keep`, the dumps kept and the dumps deleted, `-KeepTotal` with the dumps the total cap kept and deleted, or `FAILED` with the reason.
 
 ## Run by hand
 
@@ -56,7 +56,7 @@ fixups file, then `--section=post-data`.
 
 ### Rotation (`-Keep N`)
 
-`-Keep 0` (the default) keeps everything. With `-Keep N` the script, only after the new dump passed the table of
+`-Keep 0` (the default) keeps everything in the series; `-KeepTotal` (default 3, full runs with `-VerifyRestore`, see the next section) still caps the full dumps across purposes. With `-Keep N` the script, only after the new dump passed the table of
 contents check (and the restore check when `-VerifyRestore` is set), deletes verified dumps (those that have a
 `.sha256`) with the same `<Topic>_<Purpose>_` prefix beyond the `N` newest, together with their companion files
 (`<dump>.sha256`). This run's dump always counts as one of the `N`. A dump without a `.sha256` (for example a
@@ -67,6 +67,24 @@ dump is written before the old ones are removed, so the disk needs room for `N +
 
 If rotation itself fails after a good backup, the log line starts with `OK, rotation failed` and the script exits
 with code 3 (the new dump is fine; the old ones were not all removed).
+
+### Total cap (`-KeepTotal N`)
+
+Every purpose is its own series, so `-Keep` never trims `PreDeploy` against `RefactorBase` and the destination fills
+up (a full dump is about 9.7 GB). `-KeepTotal N` (default 3, range 0 to 1000) therefore also caps all verified full
+dumps of this run's `<Topic>`, whatever their purpose. It runs after the per-series rotation, only after a full
+(not `-Slim`) dump that was checked with `-VerifyRestore` (a dump that passed only the table of contents check, for
+example a truncated one on a full disk, must not delete dumps that passed a restore check), and keeps the `N` newest, ordered by the `yyyy-MM-dd` date in the file name and then by the
+file's last write time (version numbers of different purposes are not comparable). This run's dump always counts as
+one of the `N`; older ones are deleted with their companion files. Never touched: slim dumps (a purpose ending in
+`Slim`, any letter case; they have their own series and `-Keep`), dumps without a `.sha256`, `.bad` files, other
+topics and any other file. A slim run never applies the cap, so it can never delete a full dump; a full run without `-VerifyRestore` skips it
+and logs `keep-total=skipped(no-verify-restore)` (a slim run logs `keep-total=n/a(slim)`). `-KeepTotal 0` turns the
+cap off. `-Keep` larger than `-KeepTotal` cannot keep more than `-KeepTotal` full dumps: the script warns and adds
+`keep-exceeds-keep-total` to the log line. A cap failure is handled like a rotation failure (`OK, rotation failed`, exit code 3).
+
+Back up the database only through this script. Do not write plain `pg_dump` or `.sql` dumps into `D:\dev-cold`: they
+bypass the verification and both rotations, and a plain dump of this database is about 25 GB.
 
 ### Unattended run (`-StartDb`)
 
@@ -79,7 +97,7 @@ cannot hang the start. The dump, the restore, `pg_restore --list` and the `psql`
 database create and drop) have none; they rely on the scheduled task's 2-hour limit (see below). If Docker itself does not answer, the script writes a `FAILED` line to the log and exits with
 code 2.
 
-Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation failed.
+Exit codes: 0 ok, 1 backup failed, 2 Docker unreachable, 3 backup ok but rotation or the total cap failed.
 
 ### Self-check of the rotation selection
 
@@ -89,7 +107,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\backup-db.ps1 -S
 
 Builds a temp folder of fake files (the new dump, older verified dumps, a partial dump without `.sha256`, a `.bad`
 dump, a full-series dump, another topic, a csv), checks what rotation keeps and deletes (including `-Keep 1` with a
-differently written destination path, and the `.slim-fixups.sql` companions), applies it, checks the fixup statements
+differently written destination path, and the `.slim-fixups.sql` companions), applies it, checks the total cap
+(mixed purposes, ordering by date then write time with a same-date tie-break between two candidates, slim, unverified, `.bad`, other-topic and other files untouched,
+the current dump never a delete candidate, `-KeepTotal 0` deleting nothing), checks the fixup statements
 generated from a fake foreign key list (including the NOT NULL refusal), checks the Slim purpose guard in any letter
 case, and prints `[selftest] PASSED`. It never
 touches Docker or the real destination.

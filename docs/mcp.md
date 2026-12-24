@@ -6,16 +6,19 @@ This repo uses MCP for local developer/admin workflows around the Sims 4 Transla
 
 - `next-devtools`: official Next.js development MCP server, used for runtime logs, route metadata, and framework diagnostics.
 - `sims4-hub`: local stdio MCP server in `mcp/sims4-hub-mcp-server`. It calls the existing Next.js API over HTTP.
-- `agent-memory`: project-specific long-term agent memory server installed under `.agent/skills/agent-memory`.
+- `agent-memory`: optional project-specific long-term agent memory server, installed locally under
+  `.agent/skills/agent-memory`. `.agent/` is git-ignored: each checkout installs it (see Agent Memory below).
 
-The canonical config is the root `.mcp.json`. `.agent/mcp_config.json` mirrors the same strict JSON for clients that read the Antigravity-style path.
+The canonical config is the root `.mcp.json`. A local `.agent/mcp_config.json` may mirror the same strict JSON for clients that read the Antigravity-style path.
 
 ## Sims 4 Hub MCP Server
+
+The commands below use `$RepoRoot` for the checkout path (for example `$RepoRoot = git rev-parse --show-toplevel`).
 
 Install and build:
 
 ```powershell
-Set-Location C:\Users\VET\sims4-translation-hub\mcp\sims4-hub-mcp-server
+Set-Location $RepoRoot\mcp\sims4-hub-mcp-server
 npm install
 npm run build
 ```
@@ -96,7 +99,7 @@ Useful workflows:
 Install:
 
 ```powershell
-Set-Location C:\Users\VET\sims4-translation-hub
+Set-Location $RepoRoot
 git clone --depth 1 https://github.com/webzler/agentMemory.git .agent\skills\agent-memory
 Set-Location .agent\skills\agent-memory
 npm install
@@ -106,14 +109,14 @@ npm run compile
 Start:
 
 ```powershell
-Set-Location C:\Users\VET\sims4-translation-hub\.agent\skills\agent-memory
-npm run start-server sims4-translation-hub C:\Users\VET\sims4-translation-hub
+Set-Location $RepoRoot\.agent\skills\agent-memory
+npm run start-server sims4-translation-hub $RepoRoot
 ```
 
 Dashboard:
 
 ```powershell
-npm run start-dashboard C:\Users\VET\sims4-translation-hub
+npm run start-dashboard $RepoRoot
 ```
 
 Dashboard URL: `http://localhost:3333`.
@@ -133,13 +136,13 @@ Do not store secrets, full database dumps, raw upload files, or large generated 
 Validate config:
 
 ```powershell
-Get-Content C:\Users\VET\sims4-translation-hub\.mcp.json -Raw | ConvertFrom-Json | Out-Null
+Get-Content $RepoRoot\.mcp.json -Raw | ConvertFrom-Json | Out-Null
 ```
 
 Run MCP Inspector from the repo root:
 
 ```powershell
-npx @modelcontextprotocol/inspector node C:\Users\VET\sims4-translation-hub\mcp\sims4-hub-mcp-server\dist\index.js
+npx @modelcontextprotocol/inspector node $RepoRoot\mcp\sims4-hub-mcp-server\dist\index.js
 ```
 
 Minimum tool checks:

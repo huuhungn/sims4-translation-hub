@@ -29,7 +29,7 @@ const ESCAPED_BREAK = String.raw`\\[nr]`;
 const BEFORE_WORD = String.raw`(?:(?<![\p{L}\p{N}_])|(?<=${ESCAPED_BREAK}))`;
 const AFTER_WORD = String.raw`(?![\p{L}\p{N}_])`;
 
-function escapeRegExp(value: string): string {
+export function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 

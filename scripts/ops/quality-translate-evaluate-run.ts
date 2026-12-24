@@ -21,7 +21,7 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
-import { readNumber, readValue } from './_lib/cli';
+import { parseFlags, readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
 import { compactPreview, REPORT_DIR, timestampSlug, topLines, writeReportPair } from './_lib/reports';
 import { createdAfter, getJobRunCircuitKey, intersects, LIVE_STATUSES, loadRunState, runStatePath, saveRunState, TERMINAL_STATUSES } from './_lib/run-state';
@@ -192,7 +192,14 @@ function parseEvaluationMode(raw: string | null): EvaluationMode {
   return 'quality';
 }
 
-export function parseArgs(argv = process.argv.slice(2)): RunArgs {
+export function parseArgs(args = process.argv.slice(2)): RunArgs {
+  const argv = parseFlags(
+    args,
+    ['--base-url', '--run-id', '--resume', '--limit', '--window-size', '--translate-chunk-size',
+     '--evaluate-chunk-size', '--row-timeout-ms', '--evaluation-mode', '--timeout-ms', '--interval-ms', '--report',
+     '--json-report', '--draft-model'],
+    ['--poll', '--stop-after-window', '--clear-stop', '--retry-failed'],
+  );
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     runId: readValue(argv, '--run-id'),
@@ -203,14 +210,14 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     evaluateChunkSize: Math.max(1, Math.min(50, readNumber(argv, '--evaluate-chunk-size') ?? DEFAULT_EVALUATE_CHUNK_SIZE)),
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
     evaluationMode: parseEvaluationMode(readValue(argv, '--evaluation-mode')),
-    poll: argv.includes('--poll'),
-    stopAfterWindow: argv.includes('--stop-after-window'),
+    poll: argv.has('--poll'),
+    stopAfterWindow: argv.has('--stop-after-window'),
     timeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, readNumber(argv, '--timeout-ms') ?? 12 * 60 * 60_000)),
     intervalMs: Math.max(1000, Math.min(60_000, readNumber(argv, '--interval-ms') ?? 5000)),
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
-    clearStop: argv.includes('--clear-stop'),
-    retryFailed: argv.includes('--retry-failed'),
+    clearStop: argv.has('--clear-stop'),
+    retryFailed: argv.has('--retry-failed'),
     draftModelName: readValue(argv, '--draft-model'),
   };
 }

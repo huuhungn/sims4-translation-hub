@@ -12,6 +12,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadEnvWithLocal, printDbTarget } from '../../lib/env-loader';
+import { parseFlags, readValue } from './_lib/cli';
 
 loadEnvWithLocal();
 printDbTarget();
@@ -20,22 +21,13 @@ function csvCell(value: string | number | null): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
 }
 
-const FLAGS = ['--project', '--limit', '--output', '--min-occurrences', '--min-rows', '--min-case-ratio', '--min-share'];
-
 async function main() {
-  const args = process.argv.slice(2);
-  // every flag takes a value
-  for (let index = 0; index < args.length; index += 2) {
-    if (!FLAGS.includes(args[index])) throw new Error(`Unknown argument "${args[index]}". Flags: ${FLAGS.join(', ')}`);
-    if (args[index + 1] === undefined || FLAGS.includes(args[index + 1])) throw new Error(`${args[index]} needs a value`);
-  }
-  const getValue = (name: string): string | undefined => {
-    const index = args.indexOf(name);
-    return index === -1 ? undefined : args[index + 1];
-  };
-  const getNumber = (name: string, max = Infinity): number | undefined => {
-    const value = getValue(name);
-    if (value === undefined) return undefined;
+  const flags = parseFlags(process.argv.slice(2), [
+    '--project', '--limit', '--output', '--min-occurrences', '--min-rows', '--min-case-ratio', '--min-share',
+  ]);
+  const getNumber = (name: Parameters<typeof flags.get>[0], max = Infinity): number | undefined => {
+    const value = readValue(flags, name);
+    if (value === null) return undefined;
     const parsed = Number(value);
     if (!Number.isFinite(parsed) || parsed < 0 || parsed > max) throw new Error(`${name} needs a number between 0 and ${max}`);
     return parsed;
@@ -49,7 +41,7 @@ async function main() {
   const { mineGlossaryCandidates } = await import('../../lib/glossary-term-miner');
 
   // SELECT only: glossary.service resolveProjectId would create the default project when it is missing
-  const requestedProject = getValue('--project');
+  const requestedProject = readValue(flags, '--project');
   const [project] = await db
     .select({ id: projects.id })
     .from(projects)
@@ -82,7 +74,7 @@ async function main() {
     console.log(`${String(index + 1).padStart(3)}. ${c.term} | ${c.rows} strings, ${c.occurrences}x, case ${c.caseRatio} | ${vi}`);
   }
 
-  const output = getValue('--output');
+  const output = readValue(flags, '--output');
   if (output) {
     const lines = [
       'term,category,occurrences,source,sample_context,vietnamese,vi_share,rows,case_ratio',

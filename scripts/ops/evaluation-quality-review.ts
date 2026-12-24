@@ -5,7 +5,7 @@ import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import type { CandidateScore } from '../../types';
-import { readIds, readValue } from './_lib/cli';
+import { type Flags, parseFlags, readIds, readValue } from './_lib/cli';
 import { compactPreview, REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
 
 type QualityReviewArgs = {
@@ -38,12 +38,13 @@ const HARD_BLOCKER_FLAGS = new Set([
   'grounding_hallucination',
 ]);
 
-function readNumber(args: string[], name: string, fallback: number): number {
-  const parsed = Number(readValue(args, name));
+function readNumber<Name extends string>(flags: Flags<Name>, name: NoInfer<Name>, fallback: number): number {
+  const parsed = Number(readValue(flags, name));
   return Number.isFinite(parsed) ? Math.floor(parsed) : fallback;
 }
 
-export function parseArgs(argv = process.argv.slice(2)): QualityReviewArgs {
+export function parseArgs(args = process.argv.slice(2)): QualityReviewArgs {
+  const argv = parseFlags(args, ['--profile', '--limit', '--ids', '--report']);
   return {
     profile: readValue(argv, '--profile') ?? 'quality-small',
     limit: Math.max(1, Math.min(500, readNumber(argv, '--limit', 50))),

@@ -18,7 +18,7 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
-import { readNumber, readValue } from './_lib/cli';
+import { parseFlags, readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
 import { compactPreview, REPORT_DIR, timestampSlug, topLines, writeReportPair } from './_lib/reports';
 import { getJobRunCircuitKey, intersects, loadRunState, runStatePath, saveRunState, TERMINAL_STATUSES } from './_lib/run-state';
@@ -116,7 +116,13 @@ function parseEvaluationMode(value: string | null): EvaluationMode {
   return 'quality';
 }
 
-export function parseArgs(argv = process.argv.slice(2)): RunArgs {
+export function parseArgs(args = process.argv.slice(2)): RunArgs {
+  const argv = parseFlags(
+    args,
+    ['--base-url', '--run-id', '--resume', '--limit', '--status', '--window-size', '--chunk-size',
+     '--row-timeout-ms', '--evaluation-mode', '--timeout-ms', '--interval-ms', '--report', '--json-report'],
+    ['--poll', '--stop-after-window', '--legacy-gemma-latest-only'],
+  );
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     runId: readValue(argv, '--run-id'),
@@ -127,13 +133,13 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     chunkSize: Math.max(1, Math.min(100, readNumber(argv, '--chunk-size') ?? DEFAULT_CHUNK_SIZE)),
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
     evaluationMode: parseEvaluationMode(readValue(argv, '--evaluation-mode')),
-    poll: argv.includes('--poll'),
-    stopAfterWindow: argv.includes('--stop-after-window'),
+    poll: argv.has('--poll'),
+    stopAfterWindow: argv.has('--stop-after-window'),
     timeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, readNumber(argv, '--timeout-ms') ?? 12 * 60 * 60_000)),
     intervalMs: Math.max(1000, Math.min(60_000, readNumber(argv, '--interval-ms') ?? 5000)),
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
-    legacyGemmaLatestOnly: argv.includes('--legacy-gemma-latest-only'),
+    legacyGemmaLatestOnly: argv.has('--legacy-gemma-latest-only'),
   };
 }
 

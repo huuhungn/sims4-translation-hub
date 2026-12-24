@@ -10,7 +10,7 @@ import type { CandidateScore } from '../../types';
 import {
   HARD_BLOCKERS,
 } from '../../domain/approval-policy/ops-guards';
-import { readNumber, readValue } from './_lib/cli';
+import { parseFlags, readNumber, readValue } from './_lib/cli';
 import { authHeaders } from './_lib/hub-client';
 import { REPORT_DIR, timestampSlug } from './_lib/reports';
 import { intersects, TERMINAL_STATUSES } from './_lib/run-state';
@@ -88,7 +88,12 @@ function uniqueValues(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
 }
 
-export function parseArgs(argv = process.argv.slice(2)): Args {
+export function parseArgs(args = process.argv.slice(2)): Args {
+  const argv = parseFlags(
+    args,
+    ['--models', '--base-url', '--limit', '--chunk-size', '--evaluate-chunk-size', '--row-timeout-ms',
+     '--timeout-ms', '--interval-ms', '--report', '--json-report'],
+  );
   const models = uniqueValues((readValue(argv, '--models') ?? process.env.OLLAMA_CHAT_MODEL ?? '').split(','));
   if (models.length === 0) {
     throw new Error('Pass --models <a,b> or set OLLAMA_CHAT_MODEL.');

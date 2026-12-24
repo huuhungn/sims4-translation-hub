@@ -16,6 +16,7 @@ import {
   WORKSPACE_BULK_AI_QUEUE_NAME,
   getRedisConnection,
 } from '@/lib/queue';
+import { parseFlags } from './_lib/cli';
 
 const REAL_QUEUES = [
   EVALUATION_QUEUE_NAME,
@@ -29,6 +30,7 @@ const REAL_QUEUES = [
 const PROBE_QUEUE = 's4hub-auth-probe';
 
 async function main() {
+  parseFlags(process.argv.slice(2), []);
   const connection = getRedisConnection();
   if (!connection.options.password) throw new Error('REDIS_URL carries no password');
   console.log(`PING (authenticated): ${await connection.ping()}`);

@@ -2,6 +2,8 @@
 // The program's only scratch seeder: it refuses any DATABASE_URL whose database name does not end in `_scratch`.
 // Usage, from a worktree: DATABASE_URL=<SCRATCH url> npx tsx scripts/ops/seed-scratch-project.ts [--page-fixture]
 // --page-fixture also seeds the NET-CHECK page project (W3-09) and leaves the W0-13b project as it is.
+import { parseFlags } from './_lib/cli';
+
 export const SEED_PROJECT_KEY = 'scratch-mcp-capture';
 export const SEED_FILE_SLUG = 'scratch-mcp-capture-file';
 // A mod project: the workspace lists a `mod_file` file from `translations`, while a vanilla pack file lists the
@@ -64,6 +66,7 @@ export function scratchDatabaseRefusal(url: string | undefined): string | null {
 }
 
 async function main(): Promise<void> {
+  const flags = parseFlags(process.argv.slice(2), [], ['--page-fixture']);
   const refusal = scratchDatabaseRefusal(process.env.DATABASE_URL);
   if (refusal) throw new Error(`[seed-scratch-project] refused: ${refusal}.`);
 
@@ -110,7 +113,7 @@ async function main(): Promise<void> {
   });
   if (result) console.log(JSON.stringify({ ...result, seeded: true }));
 
-  if (process.argv.includes('--page-fixture')) {
+  if (flags.has('--page-fixture')) {
     const { translationSuggestions } = await import('../../db/schema');
     const [page] = await db.select({ id: projects.id }).from(projects).where(eq(projects.key, PAGE_FIXTURE_PROJECT_KEY));
     if (page) {

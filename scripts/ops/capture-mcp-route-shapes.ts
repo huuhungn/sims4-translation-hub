@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseFlags, readValue } from './_lib/cli';
 import { SEED_PROJECT_KEY, seedEnglishText, type SeedRole } from './seed-scratch-project';
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -86,15 +87,10 @@ export function diffShapes(expected: unknown, actual: unknown, at = ''): string[
 }
 
 // Only the SCRATCH web may be called: the ops default (SIMS4_HUB_URL, then localhost:3000) is the live stack.
-export function baseUrlRefusal(baseUrl: string | undefined): string | null {
+export function baseUrlRefusal(baseUrl: string | null | undefined): string | null {
   if (!baseUrl) return `--base-url is required and must be ${SCRATCH_BASE_URL}`;
   if (baseUrl.replace(/\/+$/, '') !== SCRATCH_BASE_URL) return `base ${baseUrl} is not the SCRATCH web ${SCRATCH_BASE_URL}`;
   return null;
-}
-
-function baseUrlArg(argv: readonly string[]): string | undefined {
-  const at = argv.indexOf('--base-url');
-  return at >= 0 ? argv[at + 1] : undefined;
 }
 
 type Query = Record<string, string | number | Array<string | number> | undefined>;
@@ -237,9 +233,9 @@ function selfTest(): void {
   }) as typeof fetch;
   try {
     const cases = [[], ['--base-url', 'http://127.0.0.1:3000'], ['--base-url', 'http://localhost:3000'],
-      ['--base-url', 'http://127.0.0.1:3100.evil'], ['--base-url']];
+      ['--base-url', 'http://127.0.0.1:3100.evil'], ['--base-url=http://127.0.0.1:3000']];
     for (const argv of cases) {
-      const refusal = baseUrlRefusal(baseUrlArg(argv));
+      const refusal = baseUrlRefusal(readValue(parseFlags(argv, ['--base-url']), '--base-url'));
       assert.ok(refusal, `refused: ${JSON.stringify(argv)}`);
       console.log(`[self-test] refused ${JSON.stringify(argv)}: ${refusal}`);
     }
@@ -252,15 +248,16 @@ function selfTest(): void {
 }
 
 async function main(argv: readonly string[]): Promise<void> {
-  if (argv.includes('--list')) {
+  const flags = parseFlags(argv, ['--base-url'], ['--list', '--count-calls', '--self-test', '--check']);
+  if (flags.has('--list')) {
     const calls = readMcpRouteCalls();
     for (const key of distinctRouteKeys(calls)) console.log(key);
-    if (argv.includes('--count-calls')) console.log(`calls: ${calls.length}`);
+    if (flags.has('--count-calls')) console.log(`calls: ${calls.length}`);
     return;
   }
-  if (argv.includes('--self-test')) return selfTest();
+  if (flags.has('--self-test')) return selfTest();
 
-  const refusal = baseUrlRefusal(baseUrlArg(argv));
+  const refusal = baseUrlRefusal(readValue(flags, '--base-url'));
   if (refusal) throw new Error(`[capture-mcp-route-shapes] refused: ${refusal}.`);
   const password = /^ADMIN_PASSWORD=(.+)$/m.exec(readFileSync(path.join(ROOT, '.env.scratch'), 'utf8'))?.[1]?.trim();
   if (!password) throw new Error('.env.scratch has no ADMIN_PASSWORD; run scripts/ops/scratch-stack.ps1 init.');
@@ -270,7 +267,7 @@ async function main(argv: readonly string[]): Promise<void> {
   assert.deepEqual(Object.keys(sorted), keys, 'the capture plan must call every MCP route');
 
   const fixturePath = path.join(ROOT, FIXTURE);
-  if (!argv.includes('--check')) {
+  if (!flags.has('--check')) {
     writeFileSync(fixturePath, `${JSON.stringify(sorted, null, 2)}\n`);
     console.log(`[capture-mcp-route-shapes] wrote ${FIXTURE} (${keys.length} routes)`);
     return;

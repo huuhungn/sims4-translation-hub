@@ -33,7 +33,7 @@ import {
   statePath,
   writeRunState,
 } from '../../services/full-translate/run-state';
-import { readNumber, readValue } from './_lib/cli';
+import { parseFlags, readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
 import { compactPreview, timestampSlug, writeReportPair } from './_lib/reports';
 import { createdAfter, intersects, LIVE_STATUSES } from './_lib/run-state';
@@ -208,7 +208,14 @@ function parseMaxLlmOptions(raw: string | null): number | null {
   return Math.max(1, Math.min(12, Math.floor(parsed)));
 }
 
-export function parseArgs(argv = process.argv.slice(2)): RunArgs {
+export function parseArgs(args = process.argv.slice(2)): RunArgs {
+  const argv = parseFlags(
+    args,
+    ['--base-url', '--run-id', '--resume', '--limit', '--start-after-id', '--window-size', '--translate-chunk-size',
+     '--evaluate-chunk-size', '--max-llm-options', '--row-timeout-ms', '--evaluation-mode', '--timeout-ms',
+     '--interval-ms', '--deep-review-limit', '--report', '--json-report'],
+    ['--poll', '--clear-stop', '--stop-after-window', '--include-approved-warnings'],
+  );
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
     runId: readValue(argv, '--run-id'),
@@ -221,12 +228,12 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     maxLlmOptions: parseMaxLlmOptions(readValue(argv, '--max-llm-options')),
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
     evaluationMode: parseEvaluationMode(readValue(argv, '--evaluation-mode')),
-    poll: argv.includes('--poll'),
-    clearStop: argv.includes('--clear-stop'),
-    stopAfterWindow: argv.includes('--stop-after-window'),
+    poll: argv.has('--poll'),
+    clearStop: argv.has('--clear-stop'),
+    stopAfterWindow: argv.has('--stop-after-window'),
     timeoutMs: Math.max(60_000, readNumber(argv, '--timeout-ms') ?? 2 * 60 * 60_000),
     intervalMs: Math.max(1000, readNumber(argv, '--interval-ms') ?? 5000),
-    includeApprovedWarnings: argv.includes('--include-approved-warnings'),
+    includeApprovedWarnings: argv.has('--include-approved-warnings'),
     deepReviewLimit: Math.max(0, Math.min(50, readNumber(argv, '--deep-review-limit') ?? 0)),
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
@@ -486,7 +493,7 @@ async function selectRows(
   }
 
   if (includeApprovedWarnings) {
-    const warningReport = await buildApprovedWarningReviewReport();
+    const warningReport = await buildApprovedWarningReviewReport({ reportPath: null });
     const approvedRows = await loadRowsByIds(warningReport.rows.map((row) => row.translationId).filter((id) => !liveQueuedIds.has(id)));
     for (const row of approvedRows) {
       addSelection(selected, seen, row, 'approved_warning_evidence', 'Approved warning row is included for evidence refresh only.', freshness);
@@ -850,7 +857,7 @@ async function buildReportModel(state: RunState) {
       sourcePreview: row.sourcePreview,
       workspaceHref: `/workspace?focusTranslationId=${row.id}&focusSource=full_game_automation`,
     }));
-  const approvedWarningReport: ApprovedWarningReviewReport | null = await buildApprovedWarningReviewReport().catch(() => null);
+  const approvedWarningReport: ApprovedWarningReviewReport | null = await buildApprovedWarningReviewReport({ reportPath: null }).catch(() => null);
 
   return {
     runId: state.runId,

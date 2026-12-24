@@ -586,7 +586,7 @@ export default function ProjectsPage() {
 
         <AdminWorkflowSteps steps={projectWorkflowSteps} />
 
-        <AdminInfoCallout title="Vòng đời dự án và phạm vi xóa" tone="slate">
+        <AdminInfoCallout title="Vòng đời dự án và phạm vi xóa" tone="slate" className="text-foreground/80">
           Mỗi dự án sở hữu các tệp mod đã nhập, chuỗi nguồn và bản dịch của dự án. Xóa dự án chỉ gỡ dữ liệu thuộc dự án đó; các dòng Từ điển chung, thuật ngữ trong bảng thuật ngữ, bộ nhớ ngữ nghĩa của phạm vi khác và thao tác chỉ mục vector của từ điển vẫn nằm ở trang riêng.
         </AdminInfoCallout>
 

@@ -308,7 +308,7 @@ export function ConverterPage() {
           </p>
         </section>
 
-        <AdminInfoCallout title="Quy tắc mã hóa và XML" tone="slate">
+        <AdminInfoCallout title="Quy tắc mã hóa và XML" tone="slate" className="text-foreground/80">
           Công cụ chuyển đổi giữ nguyên thẻ Sims, placeholder và Instance ID để bạn soát. Khi xuất XML, văn bản được escape an toàn cho STBL; khi nhập XML, văn bản được giải mã lại thành các dòng bảng tính mà không đổi nghĩa bản tiếng Anh.
         </AdminInfoCallout>
 

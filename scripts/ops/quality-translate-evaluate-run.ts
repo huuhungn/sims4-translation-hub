@@ -14,6 +14,14 @@ import {
 } from '../../services/dictionary-reference-memory.service';
 import { buildApprovedQualityAudit } from './approved-quality-sweep';
 import type { CandidateScore } from '../../types';
+import {
+  bestScored,
+  HARD_BLOCKERS,
+  hasHardBlocker,
+  isNotScored,
+  normalizeCandidateScores,
+  scorePercent,
+} from '../../domain/approval-policy/ops-guards';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type RunPhase = 'translate' | 'evaluate';
@@ -177,16 +185,6 @@ const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused']
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 const QUALITY_STOP_FAILURE_RATE = 0.1;
 const QUALITY_STOP_NOT_SCORED_RATE = 0.2;
-const HARD_BLOCKERS = new Set([
-  'source_copy',
-  'english_dominant',
-  'mixed_language',
-  'format_mismatch',
-  'empty_translation',
-  'literal_mistranslation',
-  'grounding_hallucination',
-  'glossary_locked_missing',
-]);
 
 function readValue(args: string[], name: string): string | null {
   const index = args.indexOf(name);
@@ -356,45 +354,10 @@ function compactPreview(value: string, max = 140): string {
   return normalized.length <= max ? normalized : `${normalized.slice(0, max - 1)}...`;
 }
 
-function normalizeCandidateScores(value: unknown): CandidateScore[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((score): score is CandidateScore => {
-    if (!score || typeof score !== 'object') return false;
-    const record = score as Partial<CandidateScore>;
-    return typeof record.id === 'string' && typeof record.text === 'string' && typeof record.score === 'number';
-  });
-}
-
 function normalizeCandidates(value: unknown): string[] {
   return Array.isArray(value)
     ? value.map((item) => String(item).trim()).filter(Boolean)
     : [];
-}
-
-function scorePercent(score: CandidateScore): number | null {
-  if (score.scoreStatus === 'not_scored') return null;
-  if (typeof score.absoluteScore === 'number' && Number.isFinite(score.absoluteScore)) return score.absoluteScore;
-  if (typeof score.scorePercent === 'number' && Number.isFinite(score.scorePercent)) return score.scorePercent;
-  if (typeof score.score === 'number' && Number.isFinite(score.score)) return score.score <= 10 ? score.score * 10 : score.score;
-  return null;
-}
-
-function isNotScored(score: CandidateScore): boolean {
-  const rawScore = scorePercent({ ...score, scoreStatus: 'scored' });
-  return score.scoreStatus === 'not_scored' ||
-    (Boolean(score.llmFallbackReason || score.qualityFallbackReason) && rawScore !== null && rawScore <= 1);
-}
-
-function hasHardBlocker(score: CandidateScore): boolean {
-  if ((score.riskFlags ?? []).some((flag) => HARD_BLOCKERS.has(String(flag)))) return true;
-  if (score.formatStatus === 'mismatch') return true;
-  return score.languageStatus === 'english' || score.languageStatus === 'source_copy';
-}
-
-function bestScored(scores: CandidateScore[]): CandidateScore | null {
-  return [...scores]
-    .filter((score) => !isNotScored(score))
-    .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0] ?? null;
 }
 
 function hasGoodScoredCandidate(row: RunRow): boolean {

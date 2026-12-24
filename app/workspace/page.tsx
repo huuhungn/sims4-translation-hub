@@ -69,6 +69,7 @@ import {
   WorkspaceListRow,
   type WorkspaceAiQueueState as WorkspaceRowAiQueueState,
 } from '@/components/workspace/WorkspaceListRow';
+import { ApprovedAuditFindings } from '@/components/workspace/ApprovedAuditFindings';
 import { ApprovedConsistencyPanel } from '@/components/workspace/ApprovedConsistencyPanel';
 import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import { WorkspaceProgressOverlay } from '@/components/workspace/WorkspaceProgressOverlay';
@@ -2194,7 +2195,8 @@ function WorkspacePageContent() {
     setDetail,
   } = useWorkspaceDetail({
     selectedId,
-    selectedPreview,
+    // Without a preview the text of the row before stays in the editor until this one has loaded.
+    selectedPreview: selectedPreview ?? (focusedExternalItem?.id === selectedId ? focusedExternalItem : null),
     projectId: selectedProjectId,
     fileId: selectedFileId,
     refreshToken: detailRefreshToken,
@@ -2395,6 +2397,7 @@ function WorkspacePageContent() {
   const [approvedAuditEvaluating, setApprovedAuditEvaluating] = useState(false);
   const [approvedAudit, setApprovedAudit] = useState<ApprovedQualityAuditResponse['data'] | null>(null);
   const [approvedAuditError, setApprovedAuditError] = useState<string | null>(null);
+  const [approvedAuditReason, setApprovedAuditReason] = useState<string | null>(null);
   const [approvedQualityActionsOpen, setApprovedQualityActionsOpen] = useState(false);
   const [savingSuggestion, setSavingSuggestion] = useState(false);
   const [approvingSuggestionId, setApprovingSuggestionId] = useState<number | null>(null);
@@ -5617,6 +5620,41 @@ function WorkspacePageContent() {
   handleApproveSuggestionRef.current = handleApproveSuggestion;
   handleBulkApproveRef.current = handleBulkApprove;
 
+  const draftBlocksMove = () => {
+    const unsaved = draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current;
+    if (unsaved) setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
+    return unsaved;
+  };
+  const draftBlocksMoveRef = useRef(draftBlocksMove);
+  draftBlocksMoveRef.current = draftBlocksMove;
+
+  /** Opens a row of the audit above the list, whatever the filters show. A row of another project brings its scope along. */
+  const openAuditRow = async (translationId: number) => {
+    if (draftBlocksMove()) return;
+    try {
+      const url = `/api/workspace/focus?focusTranslationId=${translationId}`;
+      const response = await fetch(url, { cache: 'no-store' });
+      const payload = await readJsonResponse<WorkspaceFocusResponse>(response, url);
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(getErrorMessageFromPayload(payload, 'Không mở được dòng này.'));
+      }
+      // Typed while the row was loading.
+      if (pageJumpRef.current || draftBlocksMoveRef.current()) return;
+
+      const { item, rowId } = payload.data;
+      setErrorMessage(null);
+      setFocusedExternalItem(item);
+      setSelectedId(rowId);
+      setHighlightedExternalRowId(rowId);
+      if (item.projectId !== selectedProjectId) {
+        skipNextFocusScopeResetRef.current = true;
+        router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, item), { scroll: false });
+      }
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Không mở được dòng này.');
+    }
+  };
+
   /** Goes on to the pages after (or before) this one when it holds no row to move to. */
   const startPageJump = (direction: 1 | -1, unapprovedOnly: boolean) => {
     if (pageJumpRef.current || !loadedWorkspacePage) return;
@@ -5746,15 +5784,10 @@ function WorkspacePageContent() {
         }
       }
 
-      const draftBlocksMove = () => {
-        const unsaved = draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current;
-        if (unsaved) setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
-        return unsaved;
-      };
       const goToRow = (nextItem: WorkspaceListItem) => {
         event.preventDefault();
         if (pageJumpRef.current) return;
-        if (!draftBlocksMove()) setSelectedId(nextItem.id);
+        if (!draftBlocksMoveRef.current()) setSelectedId(nextItem.id);
       };
       const rowKeyAction = getWorkspaceRowKeyAction(event, {
         modalOpen: replaceModalOpen,
@@ -5808,7 +5841,7 @@ function WorkspacePageContent() {
           const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
           const nextIndex = findNextUnapprovedIndex(safeItems, currentIndex, shortcut.direction);
           if (nextIndex !== null) goToRow(safeItems[nextIndex]);
-          else if (!draftBlocksMove()) startPageJumpRef.current(shortcut.direction, true);
+          else if (!draftBlocksMoveRef.current()) startPageJumpRef.current(shortcut.direction, true);
         } else if (!selectedId) {
           return;
         } else if (shortcut.type === 'copy-source') {
@@ -6871,13 +6904,13 @@ function WorkspacePageContent() {
                           </button>
                         </div>
                         {approvedAudit ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {approvedAudit.topReasons.slice(0, 5).map((item) => (
-                              <span key={item.reason} className="rounded-full border border-amber-300 bg-white px-2 py-0.5 font-bold">
-                                {item.reason.replaceAll('_', ' ')}: {item.count}
-                              </span>
-                            ))}
-                          </div>
+                          <ApprovedAuditFindings
+                            topReasons={approvedAudit.topReasons}
+                            findings={approvedAudit.findings}
+                            openReason={approvedAuditReason}
+                            onOpenReason={setApprovedAuditReason}
+                            onOpenRow={(translationId) => void openAuditRow(translationId)}
+                          />
                         ) : (
                           <div className="mt-2 text-amber-900/80">
                             Quét các dòng đã duyệt để tìm cảnh báo theo quy tắc trước khi chấm điểm lại.

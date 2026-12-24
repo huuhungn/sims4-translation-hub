@@ -12,6 +12,8 @@ import {
 } from '../../domain/approval-policy/ops-guards';
 import { readNumber, readValue } from './_lib/cli';
 import { authHeaders } from './_lib/hub-client';
+import { REPORT_DIR, timestampSlug } from './_lib/reports';
+import { intersects, TERMINAL_STATUSES } from './_lib/run-state';
 
 type Args = {
   baseUrl: string;
@@ -78,11 +80,9 @@ type Report = {
 };
 
 const EDITOR_ID = 'admin@sims4.local';
-const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_BASE_URL = 'http://localhost:3000';
 const DEFAULT_LIMIT = 50;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
-const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 
 function uniqueValues(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
@@ -169,10 +169,6 @@ async function waitForQueueIdle(args: Args): Promise<void> {
     console.log(`[translation-draft-ab] waiting for ${live.length} live AI job(s).`);
     await new Promise((resolve) => setTimeout(resolve, args.intervalMs));
   }
-}
-
-function intersects(job: OpsJobRow, ids: Set<number>): boolean {
-  return (job.translationIds ?? []).some((id) => ids.has(id));
 }
 
 async function waitForJobs(args: Args, kind: OpsJobKind, targetIds: number[], sinceMs: number): Promise<OpsJobRow[]> {
@@ -458,7 +454,7 @@ async function main() {
     throw new Error('No eligible needs-review/not-translated rows found for A/B testing.');
   }
   const ids = rows.map((row) => row.id);
-  const runId = `draft-ab-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const runId = `draft-ab-${timestampSlug()}`;
   const generated: ModelSuggestion[] = [];
 
   for (const model of args.models) {

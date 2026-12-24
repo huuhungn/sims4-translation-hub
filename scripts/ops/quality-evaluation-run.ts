@@ -1,6 +1,5 @@
 import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, gt, inArray, like } from 'drizzle-orm';
 import { db } from '../../db';
@@ -16,8 +15,10 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
-import { readNumber, readValue } from './_lib/cli';
+import { readIds, readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
+import { compactPreview, REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
+import { getJobRunCircuitKey, intersects, loadRunState, runStatePath, saveRunState, TERMINAL_STATUSES } from './_lib/run-state';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type SelectionMode = 'approved' | 'needs-review' | 'ids' | 'filter-json';
@@ -84,20 +85,9 @@ type QualityRunRow = {
 
 const EDITOR_ID = 'admin@sims4.local';
 const STATE_DIR = path.join('.omx', 'state', 'quality-eval-runs');
-const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_WINDOW_SIZE = 50;
 const DEFAULT_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
-const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
-
-function readIds(args: string[]): number[] {
-  const raw = readValue(args, '--ids');
-  if (!raw) return [];
-  return raw
-    .split(',')
-    .map((value) => Number(value.trim()))
-    .filter((value) => Number.isInteger(value) && value > 0);
-}
 
 function parseSelection(value: string | null, ids: number[]): SelectionMode {
   if (ids.length > 0) return 'ids';
@@ -112,7 +102,7 @@ function parseEvaluationMode(args: string[]): EvaluationMode {
 }
 
 export function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
-  const ids = readIds(argv);
+  const ids = readIds(argv, '--ids');
   const selection = parseSelection(readValue(argv, '--selection'), ids);
   return {
     baseUrl: (readValue(argv, '--base-url') ?? process.env.SIMS4_HUB_URL ?? 'http://localhost:3000').replace(/\/+$/, ''),
@@ -135,21 +125,12 @@ export function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
   };
 }
 
-function statePath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.json`);
-}
-
 function defaultReportPath(runId: string): string {
   return path.join(REPORT_DIR, `quality-eval-run-${runId}.md`);
 }
 
 function increment(map: Map<string, number>, key: string) {
   map.set(key, (map.get(key) ?? 0) + 1);
-}
-
-function compactPreview(value: string, max = 120): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  return normalized.length <= max ? normalized : `${normalized.slice(0, max - 1)}...`;
 }
 
 function parseFilterJson(raw: string | null): Record<string, unknown> {
@@ -208,18 +189,8 @@ async function loadRunRows(ids: number[]): Promise<QualityRunRow[]> {
     .where(inArray(translations.id, ids));
 }
 
-async function loadState(runId: string): Promise<QualityRunState> {
-  return JSON.parse(await readFile(statePath(runId), 'utf8')) as QualityRunState;
-}
-
-async function saveState(state: QualityRunState): Promise<void> {
-  await mkdir(STATE_DIR, { recursive: true });
-  state.updatedAt = new Date().toISOString();
-  await writeFile(statePath(state.runId), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-}
-
 async function createState(args: QualityRunArgs): Promise<QualityRunState> {
-  const runId = args.runId ?? `quality-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
+  const runId = args.runId ?? `quality-${timestampSlug()}-${randomUUID().slice(0, 8)}`;
   const selectedIds = await selectTranslationIds(args);
   const now = new Date().toISOString();
   return {
@@ -244,16 +215,6 @@ async function createState(args: QualityRunArgs): Promise<QualityRunState> {
     inFlightRunCircuitKey: null,
     reportPath: args.reportPath ?? defaultReportPath(runId),
   };
-}
-
-function intersects(job: OpsJobRow, ids: Set<number>): boolean {
-  return (job.translationIds ?? []).some((id) => ids.has(id));
-}
-
-function getJobRunCircuitKey(job: OpsJobRow): string | null {
-  if (!job.data || typeof job.data !== 'object' || Array.isArray(job.data)) return null;
-  const value = (job.data as { runCircuitKey?: unknown }).runCircuitKey;
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
 }
 
 async function listWindowJobs(ids: number[], runCircuitKey: string | null): Promise<OpsJobRow[]> {
@@ -304,7 +265,7 @@ async function pollWindow(args: QualityRunArgs, state: QualityRunState): Promise
       state.inFlightIds = [];
       state.inFlightRunCircuitKey = null;
       state.lastWindowFinishedAt = new Date().toISOString();
-      await saveState(state);
+      await saveRunState(STATE_DIR, state);
       return;
     }
 
@@ -342,7 +303,7 @@ async function queueNextWindow(args: QualityRunArgs, state: QualityRunState): Pr
   state.inFlightRunCircuitKey = runCircuitKey;
   state.nextIndex += windowIds.length;
   state.lastWindowStartedAt = new Date().toISOString();
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
   console.log(
     `[quality-eval-run] queued window ids=${windowIds.join(',')} requested=${queued.requestedCount} ` +
       `eligible=${queued.eligibleCount} queued=${queued.queuedCount} skipped=${queued.skippedCount} runCircuitKey=${runCircuitKey}`
@@ -388,7 +349,7 @@ function collectReportStats(rows: QualityRunRow[]) {
           : hasHardBlocker(best)
             ? 'best_candidate_hard_blocker'
             : `best_score_${Math.round(bestScorePercent ?? 0)}`,
-        preview: compactPreview(row.englishText),
+        preview: compactPreview(row.englishText, 120),
       });
     }
   }
@@ -405,7 +366,6 @@ async function writeReport(state: QualityRunState): Promise<void> {
   const rows = await loadRunRows(state.queuedIds);
   const stats = collectReportStats(rows);
   const reportPath = state.reportPath ?? defaultReportPath(state.runId);
-  await mkdir(path.dirname(reportPath), { recursive: true });
   const lines = [
     '# Quality Evaluation Run',
     '',
@@ -447,17 +407,17 @@ async function writeReport(state: QualityRunState): Promise<void> {
       : ['- none']),
     '',
   ];
-  await writeFile(reportPath, `${lines.join('\n')}\n`, 'utf8');
+  await writeReportFile(reportPath, `${lines.join('\n')}\n`);
   state.reportPath = reportPath;
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
 }
 
 async function main() {
   loadLocalEnvFile();
   printDbTarget();
   const args = parseArgs();
-  const state = args.resume ? await loadState(args.resume) : await createState(args);
-  await saveState(state);
+  const state = args.resume ? await loadRunState<QualityRunState>(STATE_DIR, args.resume) : await createState(args);
+  await saveRunState(STATE_DIR, state);
 
   if (state.inFlightIds.length > 0 && args.poll) {
     await pollWindow(args, state);
@@ -472,7 +432,7 @@ async function main() {
   }
 
   await writeReport(state);
-  console.log(`[quality-eval-run] state=${statePath(state.runId)}`);
+  console.log(`[quality-eval-run] state=${runStatePath(STATE_DIR, state.runId)}`);
   console.log(`[quality-eval-run] report=${state.reportPath}`);
 }
 

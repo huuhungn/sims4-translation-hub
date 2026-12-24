@@ -25,7 +25,7 @@
   --ring: 47 125 225;              /* Sims-blue */
 
   /* Primary */
-  --primary: 47 125 225;           /* #2F7DE1 */
+  --primary: 38 112 208;           /* #2670D0, 4.87:1 with white text */
   --primary-foreground: 255 255 255;
 
   /* Secondary */
@@ -422,6 +422,11 @@ body {
   --color-emerald-100: oklch(95% 0.052 163.051);
   --color-emerald-200: oklch(90.5% 0.093 164.15);
   --color-emerald-300: oklch(84.5% 0.143 164.978);
+}
+
+/* --primary is a button colour; as text on a dark card it only reaches 3.4:1. */
+.dark .text-primary {
+  color: rgb(var(--ring));
 }
 
 /* Single-use text colors that sit on dark or saturated backgrounds. */

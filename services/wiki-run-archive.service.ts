@@ -4,12 +4,10 @@ import { sourceImportRuns } from '@/db/schema';
 import {
   asObject,
   getArchiveWikiRunBucket as getWikiRunBucket,
-  getArchiveWikiRunFingerprint as getWikiRunFingerprint,
+  getWikiRunFingerprint,
   readString,
   type WikiRunRow,
 } from '@/domain/knowledge/wiki-run-fingerprint';
-
-export { getWikiRunFingerprint };
 
 export type WikiRunArchiveOptions = {
   dryRun?: boolean;

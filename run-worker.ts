@@ -5,6 +5,9 @@ import { WORKER_REGISTRY, type AnyWorker, type ProcessQueue } from './workers/re
 
 type UnknownJob = Job<unknown, unknown, string>;
 
+// Less than the worker's `stop_grace_period: 60s` in docker-compose.yml, so the process exits before Docker's hard kill.
+const SHUTDOWN_TIMEOUT_MS = 50_000;
+
 const ALL_PROCESS_QUEUES: ProcessQueue[] = WORKER_REGISTRY.map((entry) => entry.queue);
 const LOCAL_SAFE_PROCESS_QUEUES: ProcessQueue[] = WORKER_REGISTRY.filter((entry) => entry.localSafe).map(
   (entry) => entry.queue
@@ -228,13 +231,43 @@ async function main() {
     console.log(`[Worker Bootstrap] Registered ${entry.label} worker.`);
   }
 
-  const gracefulShutdown = async () => {
-    console.log('Shutting down worker...');
-    await Promise.all(
-      startedWorkers.map(({ worker }) => worker.close())
-    );
+  const [{ getRedisConnection }, { db }] = await Promise.all([import('./lib/queue'), import('./db')]);
 
-    process.exit(0);
+  let shuttingDown = false;
+  const gracefulShutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log('Shutting down worker...');
+
+    const open = new Set<string>();
+    let exitCode = 0;
+    const close = async (label: string, closeResource: () => Promise<unknown>) => {
+      open.add(label);
+      try {
+        await closeResource();
+      } catch (error) {
+        exitCode = 1;
+        console.error(`[Worker Shutdown] Failed to close ${label}.`, error);
+      }
+      open.delete(label);
+    };
+
+    // A job that is still running keeps its lock until it expires; then BullMQ's stalled check handles the job.
+    setTimeout(() => {
+      console.error(
+        `[Worker Shutdown] Still open after ${SHUTDOWN_TIMEOUT_MS / 1000}s: ${[...open].join(', ')}. Exiting.`
+      );
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+
+    // Running jobs need Redis and the DB, so these close last.
+    await Promise.all(startedWorkers.map(({ label, worker }) => close(`${label} worker`, () => worker.close())));
+    await Promise.all([
+      close('Redis', () => getRedisConnection().quit()),
+      close('DB pool', () => db.$client.end({ timeout: 5 })),
+    ]);
+
+    process.exit(exitCode);
   };
 
   process.on('SIGTERM', gracefulShutdown);

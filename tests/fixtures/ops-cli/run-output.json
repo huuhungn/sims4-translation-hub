@@ -1,0 +1,505 @@
+{
+  "approve-current-eligible-run": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/strings/bulk-approve-best",
+        "headers": {
+          "x-editor-id": "codex@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "ids": [
+            101,
+            102
+          ]
+        }
+      }
+    ],
+    "stdout": [
+      "[approve-current-eligible] eligible=2 approved=2 dryRun=no",
+      "[approve-current-eligible] report=.omx/reports/approve-current-eligible-2026-01-02T03-04-05-678Z.md",
+      "[approve-current-eligible] json=.omx/reports/approve-current-eligible-2026-01-02T03-04-05-678Z.json"
+    ],
+    "files": {
+      ".omx/reports/approve-current-eligible-2026-01-02T03-04-05-678Z.json": "{\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"dryRun\": false,\n  \"limit\": 5,\n  \"startAfterId\": null,\n  \"freshness\": {\n    \"evaluationVersion\": \"sims4-eval-v3.0\",\n    \"promptHash\": \"6e8f191aabacba76374b7af092191bd24d19d7341634bcdc969bf7b2d01269a5\",\n    \"modelName\": \"eval-model\"\n  },\n  \"eligibleCount\": 2,\n  \"requestedCount\": 2,\n  \"approvedCount\": 2,\n  \"skippedCount\": 0,\n  \"approvedIds\": [\n    101,\n    102\n  ],\n  \"rows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"approvedPeerId\": 1101,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"c101\",\n          \"text\": \"Tặng {0.SimFirstName} lá thư số 101\",\n          \"score\": 9.1,\n          \"scoreStatus\": \"scored\",\n          \"evaluationVersion\": \"old\"\n        },\n        {\n          \"id\": \"d101\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1010,\n      \"translationId\": 101,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"model\": \"fake\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"approvedPeerId\": 1102,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"d102\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1020,\n      \"translationId\": 102,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"model\": \"fake\"\n    }\n  ],\n  \"markdownPath\": \".omx/reports/approve-current-eligible-2026-01-02T03-04-05-678Z.md\",\n  \"jsonPath\": \".omx/reports/approve-current-eligible-2026-01-02T03-04-05-678Z.json\"\n}\n",
+      ".omx/reports/approve-current-eligible-2026-01-02T03-04-05-678Z.md": "# Approve Current Eligible Run\n\nGenerated: 2026-01-02T03:04:05.678Z\nDry run: no\nLimit: 5\nStart after ID: none\n\n## Freshness\n\n- Evaluation version: sims4-eval-v3.0\n- Prompt hash: 6e8f191aabacba76374b7af092191bd24d19d7341634bcdc969bf7b2d01269a5\n- Model: eval-model\n\n## Summary\n\n- Current rank-1 eligible rows: 2\n- Requested through guarded bulk approve API: 2\n- Approved: 2\n- Skipped by guard: 0\n\n## Rows\n\n- #101 approved: score=unknown option=undefined source=Give {0.SimFirstName} the very very very very very very very very very very very very very very v...\n- #102 approved: score=unknown option=undefined source=Give {0.SimFirstName} the very very very very very very very very very very very very very very v...\n\n## Notes\n\n- This fast-lane never calls LLMs and never writes directly to the database.\n- Approval is delegated to /api/workspace/strings/bulk-approve-best, so existing hard guards and semantic sync behavior remain authoritative.\n- Use this after evaluation/stale-score runs to convert already-scored safe rows without another LLM pass.\n"
+    }
+  },
+  "approve-current-eligible-run, password and report paths": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/strings/bulk-approve-best",
+        "headers": {
+          "authorization": "Basic YWRtaW46bm90LWEtcmVhbC1wYXNzd29yZA==",
+          "x-editor-id": "codex@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "ids": [
+            101,
+            102
+          ]
+        }
+      }
+    ],
+    "stdout": [
+      "[approve-current-eligible] eligible=2 approved=2 dryRun=no",
+      "[approve-current-eligible] report=out/a.md",
+      "[approve-current-eligible] json=other/a.json"
+    ],
+    "files": {
+      "other/a.json": "{\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"dryRun\": false,\n  \"limit\": 500,\n  \"startAfterId\": 7,\n  \"freshness\": {\n    \"evaluationVersion\": \"sims4-eval-v3.0\",\n    \"promptHash\": \"6e8f191aabacba76374b7af092191bd24d19d7341634bcdc969bf7b2d01269a5\",\n    \"modelName\": \"eval-model\"\n  },\n  \"eligibleCount\": 2,\n  \"requestedCount\": 2,\n  \"approvedCount\": 2,\n  \"skippedCount\": 0,\n  \"approvedIds\": [\n    101,\n    102\n  ],\n  \"rows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"approvedPeerId\": 1101,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"c101\",\n          \"text\": \"Tặng {0.SimFirstName} lá thư số 101\",\n          \"score\": 9.1,\n          \"scoreStatus\": \"scored\",\n          \"evaluationVersion\": \"old\"\n        },\n        {\n          \"id\": \"d101\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1010,\n      \"translationId\": 101,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"model\": \"fake\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"approvedPeerId\": 1102,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"d102\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1020,\n      \"translationId\": 102,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"model\": \"fake\"\n    }\n  ],\n  \"markdownPath\": \"out/a.md\",\n  \"jsonPath\": \"other/a.json\"\n}\n",
+      "out/a.md": "# Approve Current Eligible Run\n\nGenerated: 2026-01-02T03:04:05.678Z\nDry run: no\nLimit: 500\nStart after ID: 7\n\n## Freshness\n\n- Evaluation version: sims4-eval-v3.0\n- Prompt hash: 6e8f191aabacba76374b7af092191bd24d19d7341634bcdc969bf7b2d01269a5\n- Model: eval-model\n\n## Summary\n\n- Current rank-1 eligible rows: 2\n- Requested through guarded bulk approve API: 2\n- Approved: 2\n- Skipped by guard: 0\n\n## Rows\n\n- #101 approved: score=unknown option=undefined source=Give {0.SimFirstName} the very very very very very very very very very very very very very very v...\n- #102 approved: score=unknown option=undefined source=Give {0.SimFirstName} the very very very very very very very very very very very very very very v...\n\n## Notes\n\n- This fast-lane never calls LLMs and never writes directly to the database.\n- Approval is delegated to /api/workspace/strings/bulk-approve-best, so existing hard guards and semantic sync behavior remain authoritative.\n- Use this after evaluation/stale-score runs to convert already-scored safe rows without another LLM pass.\n"
+    }
+  },
+  "approved-memory-propagation-run": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/strings/bulk-approve",
+        "headers": {
+          "x-editor-id": "codex@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "ids": [
+            101,
+            102
+          ]
+        }
+      },
+      {
+        "method": "PATCH",
+        "url": "http://127.0.0.1:1/api/workspace/strings/101",
+        "headers": {
+          "x-editor-id": "codex@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "vietnameseText": "Tặng {0.SimFirstName} lá thư số 101"
+        }
+      },
+      {
+        "method": "PATCH",
+        "url": "http://127.0.0.1:1/api/workspace/strings/102",
+        "headers": {
+          "x-editor-id": "codex@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "vietnameseText": "Tặng {0.SimFirstName} lá thư số 102"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/strings/bulk-approve",
+        "headers": {
+          "x-editor-id": "codex@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "ids": [
+            101,
+            102
+          ]
+        }
+      }
+    ],
+    "stdout": [
+      "[approved-memory-propagation] exact=2 approved=2 dryRun=no",
+      "[approved-memory-propagation] source-memory-candidates=2 applied=2 approved=2 skipped=0",
+      "[approved-memory-propagation] report=.omx/reports/approved-memory-propagation-2026-01-02T03-04-05-678Z.md",
+      "[approved-memory-propagation] json=.omx/reports/approved-memory-propagation-2026-01-02T03-04-05-678Z.json"
+    ],
+    "files": {
+      ".omx/reports/approved-memory-propagation-2026-01-02T03-04-05-678Z.json": "{\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"dryRun\": false,\n  \"limit\": 500,\n  \"startAfterId\": null,\n  \"exactMatchCount\": 2,\n  \"approvedCount\": 2,\n  \"skippedCount\": 0,\n  \"sourceMemoryCandidateCount\": 2,\n  \"sourceMemoryAppliedCount\": 2,\n  \"sourceMemoryApprovedCount\": 2,\n  \"sourceMemorySkippedCount\": 0,\n  \"exactRows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"approvedPeerId\": 1101,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"c101\",\n          \"text\": \"Tặng {0.SimFirstName} lá thư số 101\",\n          \"score\": 9.1,\n          \"scoreStatus\": \"scored\",\n          \"evaluationVersion\": \"old\"\n        },\n        {\n          \"id\": \"d101\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1010,\n      \"translationId\": 101,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"model\": \"fake\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"approvedPeerId\": 1102,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"d102\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1020,\n      \"translationId\": 102,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"model\": \"fake\"\n    }\n  ],\n  \"sourceMemoryRows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"approvedPeerId\": 1101,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"c101\",\n          \"text\": \"Tặng {0.SimFirstName} lá thư số 101\",\n          \"score\": 9.1,\n          \"scoreStatus\": \"scored\",\n          \"evaluationVersion\": \"old\"\n        },\n        {\n          \"id\": \"d101\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1010,\n      \"translationId\": 101,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"model\": \"fake\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"englishText\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"english_text\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very long letter\",\n      \"vietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"currentVietnameseText\": \"Bản cũ\",\n      \"approvedVietnameseText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"approvedPeerId\": 1102,\n      \"approvedPeerUpdatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"candidateScores\": [\n        {\n          \"id\": \"d102\",\n          \"text\": \"Bản khác\",\n          \"score\": 0,\n          \"scoreStatus\": \"not_scored\",\n          \"llmFallbackReason\": \"timeout\",\n          \"evaluationVersion\": \"old\"\n        }\n      ],\n      \"count\": 2,\n      \"suggestionId\": 1020,\n      \"translationId\": 102,\n      \"suggestedText\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"model\": \"fake\"\n    }\n  ],\n  \"markdownPath\": \".omx/reports/approved-memory-propagation-2026-01-02T03-04-05-678Z.md\",\n  \"jsonPath\": \".omx/reports/approved-memory-propagation-2026-01-02T03-04-05-678Z.json\"\n}\n",
+      ".omx/reports/approved-memory-propagation-2026-01-02T03-04-05-678Z.md": "# Approved Memory Propagation Run\n\nGenerated: 2026-01-02T03:04:05.678Z\nDry run: no\nLimit: 500\nStart after ID: none\n\n## Summary\n\n- Exact source+Vietnamese approved-memory matches: 2\n- Approved via Workspace bulk approve API: 2\n- Skipped: 0\n- Source-only approved-memory candidates sampled: 2\n- Source-only rows patched via Workspace API: 2\n- Source-only rows approved after patch: 2\n- Source-only rows skipped: 0\n\n## Exact Matches\n\n- #101 matched approved #1101: Give {0.SimFirstName} the very very very very very very very very very very very very v... -> Tặng {0.SimFirstName} lá thư số 101\n- #102 matched approved #1102: Give {0.SimFirstName} the very very very very very very very very very very very very v... -> Tặng {0.SimFirstName} lá thư số 102\n\n## Source-Only Approved Memory Candidates\n\n- #101 source matches approved #1101: Give {0.SimFirstName} the very very very very very very very very very very very very v...\n  - current: Bản cũ\n  - approved memory: Tặng {0.SimFirstName} lá thư số 101\n- #102 source matches approved #1102: Give {0.SimFirstName} the very very very very very very very very very very very very v...\n  - current: Bản cũ\n  - approved memory: Tặng {0.SimFirstName} lá thư số 102\n\n## Notes\n\n- This run never calls LLMs and never writes directly to the database.\n- Exact propagation approves only rows whose source text and Vietnamese text already match an approved row.\n- Source-only rows are report-only by default.\n- With --apply-source-memory, source-only propagation copies the single approved Vietnamese variant for an exact source match through the Workspace PATCH API, then approves through the Workspace bulk approve API.\n- Source-only propagation skips rows whose approved memory text does not preserve protected syntax exactly.\n"
+    }
+  },
+  "approved-quality-sweep": {
+    "exitCode": null,
+    "requests": [],
+    "stdout": [
+      "{\n  \"dryRun\": true,\n  \"repair\": false,\n  \"auditedCount\": 2,\n  \"passedCount\": 0,\n  \"flaggedCount\": 2,\n  \"severeCount\": 0,\n  \"warningCount\": 2,\n  \"repairQueuedCount\": 0,\n  \"reapprovedCount\": 0,\n  \"manualReviewCount\": 0,\n  \"failedCount\": 0,\n  \"topReasons\": [\n    {\n      \"reason\": \"missing_candidate_score\",\n      \"count\": 1\n    },\n    {\n      \"reason\": \"stale_candidate_score\",\n      \"count\": 1\n    }\n  ],\n  \"examples\": [\n    {\n      \"translationId\": 101,\n      \"severity\": \"warning\",\n      \"reasons\": [\n        \"stale_candidate_score\"\n      ],\n      \"severeReasons\": [],\n      \"warningReasons\": [\n        \"stale_candidate_score\"\n      ],\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\",\n      \"approvedPreview\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"languageStatus\": \"vietnamese\",\n      \"formatStatus\": \"pass\",\n      \"riskFlags\": [],\n      \"lockedMissing\": [],\n      \"autoApproveBlockedReason\": null,\n      \"staleCandidateScore\": true,\n      \"needsRepair\": false\n    },\n    {\n      \"translationId\": 102,\n      \"severity\": \"warning\",\n      \"reasons\": [\n        \"missing_candidate_score\"\n      ],\n      \"severeReasons\": [],\n      \"warningReasons\": [\n        \"missing_candidate_score\"\n      ],\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\",\n      \"approvedPreview\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"languageStatus\": \"vietnamese\",\n      \"formatStatus\": \"pass\",\n      \"riskFlags\": [],\n      \"lockedMissing\": [],\n      \"autoApproveBlockedReason\": null,\n      \"staleCandidateScore\": false,\n      \"needsRepair\": false\n    }\n  ],\n  \"repairDetails\": [],\n  \"reportPath\": \".omx/reports/approved-quality-sweep-2026-01-02T03-04-05-678Z.md\",\n  \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n}"
+    ],
+    "files": {
+      ".omx/reports/approved-quality-sweep-2026-01-02T03-04-05-678Z.md": "# Approved Quality Sweep\n\nStarted: 2026-01-02T03:04:05.678Z\nFinished: 2026-01-02T03:04:05.678Z\nMode: audit (dry-run)\n\n## Counts\n\n- Audited: 2\n- Passed: 0\n- Flagged: 2\n- Severe: 0\n- Warnings only: 2\n- Repair queued: 0\n- Reapproved: 0\n- Manual review: 0\n- Failed: 0\n\n## Top Reasons\n\n- missing_candidate_score: 1\n- stale_candidate_score: 1\n\n## Repair Details\n\n- none\n\n\n## Examples\n\n### #101 (warning)\nReasons: stale_candidate_score\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\nApproved: Tặng {0.SimFirstName} lá thư số 101\n\n### #102 (warning)\nReasons: missing_candidate_score\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\nApproved: Tặng {0.SimFirstName} lá thư số 102\n\n"
+    }
+  },
+  "approved-warning-review": {
+    "exitCode": null,
+    "requests": [],
+    "stdout": [
+      "{\n  \"auditedCount\": 2,\n  \"warningCount\": 2,\n  \"severeCount\": 0,\n  \"categoryCounts\": [\n    {\n      \"category\": \"score_metadata_only\",\n      \"count\": 2\n    }\n  ],\n  \"recommendedActionCounts\": [\n    {\n      \"action\": \"quality_evaluate\",\n      \"count\": 2\n    }\n  ],\n  \"markdownPath\": \"out/warnings.md\",\n  \"jsonPath\": \"out/warnings.json\"\n}"
+    ],
+    "files": {
+      "out/warnings.json": "{\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"auditedCount\": 2,\n  \"warningCount\": 2,\n  \"severeCount\": 0,\n  \"categoryCounts\": [\n    {\n      \"category\": \"score_metadata_only\",\n      \"count\": 2\n    }\n  ],\n  \"recommendedActionCounts\": [\n    {\n      \"action\": \"quality_evaluate\",\n      \"count\": 2\n    }\n  ],\n  \"reasonCounts\": [\n    {\n      \"reason\": \"missing_candidate_score\",\n      \"count\": 1\n    },\n    {\n      \"reason\": \"stale_candidate_score\",\n      \"count\": 1\n    }\n  ],\n  \"rows\": [\n    {\n      \"translationId\": 101,\n      \"reasons\": [\n        \"stale_candidate_score\"\n      ],\n      \"reviewCategory\": \"score_metadata_only\",\n      \"recommendedAction\": \"quality_evaluate\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\",\n      \"approvedPreview\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"candidateScoreState\": \"stale\",\n      \"workspaceHref\": \"/workspace?focusTranslationId=101&focusSource=approved_warning_review\",\n      \"languageStatus\": \"vietnamese\",\n      \"formatStatus\": \"pass\",\n      \"riskFlags\": [],\n      \"lockedMissing\": [],\n      \"note\": \"Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\"\n    },\n    {\n      \"translationId\": 102,\n      \"reasons\": [\n        \"missing_candidate_score\"\n      ],\n      \"reviewCategory\": \"score_metadata_only\",\n      \"recommendedAction\": \"quality_evaluate\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\",\n      \"approvedPreview\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"candidateScoreState\": \"missing\",\n      \"workspaceHref\": \"/workspace?focusTranslationId=102&focusSource=approved_warning_review\",\n      \"languageStatus\": \"vietnamese\",\n      \"formatStatus\": \"pass\",\n      \"riskFlags\": [],\n      \"lockedMissing\": [],\n      \"note\": \"Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\"\n    }\n  ],\n  \"markdownPath\": \"out/warnings.md\",\n  \"jsonPath\": \"out/warnings.json\"\n}\n",
+      "out/warnings.md": "# Approved Warning Review\n\nGenerated: 2026-01-02T03:04:05.678Z\n\n## Counts\n\n- Audited: 2\n- Warnings: 2\n- Severe: 0\n\n## Categories\n\n- score_metadata_only: 2\n\n## Recommended Actions\n\n- quality_evaluate: 2\n\n## Reasons\n\n- missing_candidate_score: 1\n- stale_candidate_score: 1\n\n## Rows\n\n### #101 - score_metadata_only\nReasons: stale_candidate_score\nAction: quality_evaluate\nScore state: stale\nWorkspace: /workspace?focusTranslationId=101&focusSource=approved_warning_review\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\nApproved: Tặng {0.SimFirstName} lá thư số 101\nLocked missing: none\nNote: Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\n\n### #102 - score_metadata_only\nReasons: missing_candidate_score\nAction: quality_evaluate\nScore state: missing\nWorkspace: /workspace?focusTranslationId=102&focusSource=approved_warning_review\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\nApproved: Tặng {0.SimFirstName} lá thư số 102\nLocked missing: none\nNote: Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\n\n"
+    }
+  },
+  "evaluation-quality-review": {
+    "exitCode": null,
+    "requests": [],
+    "stdout": [
+      "{\n  \"profile\": \"quality-small\",\n  \"reviewedRows\": 2,\n  \"reportPath\": \".omx/reports/evaluation-quality-review-2026-01-02T03-04-05-678Z.md\"\n}"
+    ],
+    "files": {
+      ".omx/reports/evaluation-quality-review-2026-01-02T03-04-05-678Z.md": "# Evaluation Quality Review\n\nGenerated: 2026-01-02T03:04:05.678Z\nProfile: quality-small\nRows reviewed: 2\nKnown sample targets present: none\n\n## Score Distribution\n\n- 90-100: 1\n- 75-89: 0\n- 50-74: 0\n- 0-49: 0\n- not_scored: 1\n\n## Hard Blockers\n\n- none\n\n## Operational Warnings\n\n- none\n\n## Row Review\n\n### #101\n\n- Scope: undefined\n- Status: needs_review\n- Best option: c101 (91/100)\n- Mode: unknown\n- Hard blockers: none\n- Grounding warnings: none\n- Operational warnings: none\n- Recommended next action: No action required unless human review disagrees with the score.\n- Source: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very ver...\n- Best text: Tặng {0.SimFirstName} lá thư số 101\n\n### #102\n\n- Scope: undefined\n- Status: needs_review\n- Best option: none (not scored)\n- Mode: unknown\n- Hard blockers: none\n- Grounding warnings: none\n- Operational warnings: none\n- Recommended next action: Deep Evaluate or generate a new AI suggestion; no scored candidate is available.\n- Source: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very ver...\n- Best text: Tặng {0.SimFirstName} lá thư số 102\n"
+    }
+  },
+  "full-game-readiness-report": {
+    "exitCode": 0,
+    "requests": [],
+    "stdout": [
+      "[full-game-readiness] report=.omx/reports/full-game-readiness-2026-01-02T03-04-05-678Z.md",
+      "[full-game-readiness] json=.omx/reports/full-game-readiness-2026-01-02T03-04-05-678Z.json",
+      "[full-game-readiness] ready=no"
+    ],
+    "files": {
+      ".omx/reports/full-game-readiness-2026-01-02T03-04-05-678Z.json": "{\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"readyForFullAutomation\": false,\n  \"scoreFreshness\": {\n    \"translationsWithScores\": 0,\n    \"candidateScores\": 0,\n    \"staleCandidateScores\": 0,\n    \"staleTranslationsEstimate\": 0,\n    \"translationsWithFreshScoredCandidate\": 0,\n    \"translationsWithoutFreshScoredCandidate\": 0,\n    \"notScoredScores\": 0,\n    \"notScoredTranslationsEstimate\": 0,\n    \"translationsWithoutScoredCandidate\": 0,\n    \"legacyGemmaLatestScores\": 0,\n    \"legacyGemmaLatestTranslationsEstimate\": 0,\n    \"legacyGemmaLatestTranslationsWithoutFreshScore\": 0\n  },\n  \"approvedAudit\": {\n    \"auditedCount\": 2,\n    \"severeApprovedFindings\": 0,\n    \"warningCount\": 2\n  },\n  \"queueHealth\": {\n    \"queues\": []\n  },\n  \"latestQualityRun\": {\n    \"path\": null,\n    \"runId\": null,\n    \"selectedCount\": 0,\n    \"scoredCount\": 0,\n    \"notScoredCount\": 0,\n    \"failedCount\": 0,\n    \"manualReviewRows\": 0,\n    \"currentManualReviewRows\": 0,\n    \"currentManualReviewSampleIds\": []\n  },\n  \"knowledgeSummary\": [\n    {\n      \"sourceLabel\": \"unknown\",\n      \"sourceConfidence\": \"unknown\",\n      \"chunks\": 0,\n      \"embeddedChunks\": 0,\n      \"latestUpdatedAt\": null,\n      \"latestRevisionAt\": null\n    },\n    {\n      \"sourceLabel\": \"unknown\",\n      \"sourceConfidence\": \"unknown\",\n      \"chunks\": 0,\n      \"embeddedChunks\": 0,\n      \"latestUpdatedAt\": null,\n      \"latestRevisionAt\": null\n    }\n  ],\n  \"fanonReferenceChunks\": 0,\n  \"gates\": [\n    {\n      \"name\": \"Rows without fresh scored candidate below 1%\",\n      \"ok\": false,\n      \"detail\": \"0 / 0 row(s) lack a current scored candidate (0.0%); historical stale score entries: 0.\"\n    },\n    {\n      \"name\": \"Rows without scored candidate below 1% and no active legacy-only evidence\",\n      \"ok\": false,\n      \"detail\": \"0 row(s) have no scored candidate (0.0%); 0 deferred/not-scored option score(s); 0 row(s) have legacy gemma4:latest evidence without fresh score.\"\n    },\n    {\n      \"name\": \"Approved sweep has 0 severe\",\n      \"ok\": true,\n      \"detail\": \"0 severe approved finding(s).\"\n    },\n    {\n      \"name\": \"Bulk quality run manual-review rows are resolved by current evidence\",\n      \"ok\": true,\n      \"detail\": \"0 current manual-review row(s) remain from 0 originally reported; sample IDs: none.\"\n    },\n    {\n      \"name\": \"Queues idle and no failed jobs\",\n      \"ok\": false,\n      \"detail\": \"active=undefined, waiting=undefined, failed=undefined.\"\n    }\n  ],\n  \"recommendation\": \"Not ready for unattended full-game approval. Continue stale-score re-evaluation, legacy not-scored cleanup, and manual-review evidence triage first.\"\n}\n",
+      ".omx/reports/full-game-readiness-2026-01-02T03-04-05-678Z.md": "# Full Game Automation Readiness\n\nGenerated: 2026-01-02T03:04:05.678Z\nReady: no\n\n## Gates\n\n- BLOCKED | Rows without fresh scored candidate below 1%: 0 / 0 row(s) lack a current scored candidate (0.0%); historical stale score entries: 0.\n- BLOCKED | Rows without scored candidate below 1% and no active legacy-only evidence: 0 row(s) have no scored candidate (0.0%); 0 deferred/not-scored option score(s); 0 row(s) have legacy gemma4:latest evidence without fresh score.\n- PASS | Approved sweep has 0 severe: 0 severe approved finding(s).\n- PASS | Bulk quality run manual-review rows are resolved by current evidence: 0 current manual-review row(s) remain from 0 originally reported; sample IDs: none.\n- BLOCKED | Queues idle and no failed jobs: active=undefined, waiting=undefined, failed=undefined.\n\n## Score Freshness\n\n- candidate scores: 0\n- historical stale candidate scores: 0\n- stale translations estimate: 0\n- translations with fresh scored candidate: 0\n- translations without fresh scored candidate: 0\n- not-scored scores: 0\n- translations without scored candidate: 0\n- historical legacy gemma4:latest scores: 0\n- legacy rows without fresh score: 0\n\n## Knowledge Context\n\n- unknown / unknown: 0 / 0 embedded, latest revision n/a\n- unknown / unknown: 0 / 0 embedded, latest revision n/a\n- fanon reference chunks: 0\n\n## Recommendation\n\nNot ready for unattended full-game approval. Continue stale-score re-evaluation, legacy not-scored cleanup, and manual-review evidence triage first.\n\n"
+    }
+  },
+  "full-game-automation-run": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101,
+            102
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "full-game:full-game-2026-01-02T03-04-05-678Z-00000000:window:1"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/strings/bulk-approve-best",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "ids": [
+            101,
+            102
+          ]
+        }
+      }
+    ],
+    "stdout": [
+      "[full-game-automation] queued window 1: ids=2, translate=0, runCircuitKey=full-game:full-game-2026-01-02T03-04-05-678Z-00000000:window:1",
+      "[full-game-automation] queued quality evaluation window 1: requested=2, eligible=2, queued=2, skipped=0",
+      "[full-game-automation] state=.omx/state/full-game-automation-runs/full-game-2026-01-02T03-04-05-678Z-00000000.json",
+      "[full-game-automation] report=.omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.md",
+      "[full-game-automation] json=.omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.json"
+    ],
+    "files": {
+      ".omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.json": "{\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"auditedCount\": 2,\n  \"warningCount\": 2,\n  \"severeCount\": 0,\n  \"categoryCounts\": [\n    {\n      \"category\": \"score_metadata_only\",\n      \"count\": 2\n    }\n  ],\n  \"recommendedActionCounts\": [\n    {\n      \"action\": \"quality_evaluate\",\n      \"count\": 2\n    }\n  ],\n  \"reasonCounts\": [\n    {\n      \"reason\": \"missing_candidate_score\",\n      \"count\": 1\n    },\n    {\n      \"reason\": \"stale_candidate_score\",\n      \"count\": 1\n    }\n  ],\n  \"rows\": [\n    {\n      \"translationId\": 101,\n      \"reasons\": [\n        \"stale_candidate_score\"\n      ],\n      \"reviewCategory\": \"score_metadata_only\",\n      \"recommendedAction\": \"quality_evaluate\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\",\n      \"approvedPreview\": \"Tặng {0.SimFirstName} lá thư số 101\",\n      \"candidateScoreState\": \"stale\",\n      \"workspaceHref\": \"/workspace?focusTranslationId=101&focusSource=approved_warning_review\",\n      \"languageStatus\": \"vietnamese\",\n      \"formatStatus\": \"pass\",\n      \"riskFlags\": [],\n      \"lockedMissing\": [],\n      \"note\": \"Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\"\n    },\n    {\n      \"translationId\": 102,\n      \"reasons\": [\n        \"missing_candidate_score\"\n      ],\n      \"reviewCategory\": \"score_metadata_only\",\n      \"recommendedAction\": \"quality_evaluate\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\",\n      \"approvedPreview\": \"Tặng {0.SimFirstName} lá thư số 102\",\n      \"candidateScoreState\": \"missing\",\n      \"workspaceHref\": \"/workspace?focusTranslationId=102&focusSource=approved_warning_review\",\n      \"languageStatus\": \"vietnamese\",\n      \"formatStatus\": \"pass\",\n      \"riskFlags\": [],\n      \"lockedMissing\": [],\n      \"note\": \"Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\"\n    }\n  ],\n  \"markdownPath\": \".omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.md\",\n  \"jsonPath\": \".omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.json\"\n}\n",
+      ".omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.md": "# Approved Warning Review\n\nGenerated: 2026-01-02T03:04:05.678Z\n\n## Counts\n\n- Audited: 2\n- Warnings: 2\n- Severe: 0\n\n## Categories\n\n- score_metadata_only: 2\n\n## Recommended Actions\n\n- quality_evaluate: 2\n\n## Reasons\n\n- missing_candidate_score: 1\n- stale_candidate_score: 1\n\n## Rows\n\n### #101 - score_metadata_only\nReasons: stale_candidate_score\nAction: quality_evaluate\nScore state: stale\nWorkspace: /workspace?focusTranslationId=101&focusSource=approved_warning_review\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\nApproved: Tặng {0.SimFirstName} lá thư số 101\nLocked missing: none\nNote: Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\n\n### #102 - score_metadata_only\nReasons: missing_candidate_score\nAction: quality_evaluate\nScore state: missing\nWorkspace: /workspace?focusTranslationId=102&focusSource=approved_warning_review\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very very...\nApproved: Tặng {0.SimFirstName} lá thư số 102\nLocked missing: none\nNote: Approved text has no current matching score; re-evaluate for evidence, not because text is known bad.\n\n",
+      ".omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"full-game-2026-01-02T03-04-05-678Z-00000000\",\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"selectedCount\": 2,\n  \"processedCount\": 2,\n  \"pendingFutureCount\": 0,\n  \"nextIndex\": 2,\n  \"queuedTranslateCount\": 0,\n  \"queuedEvaluationCount\": 2,\n  \"queuedDeepEvaluateCount\": 0,\n  \"maxLlmOptions\": null,\n  \"approvedCount\": 2,\n  \"skippedApprovalCount\": 0,\n  \"failedJobCount\": 0,\n  \"stopReason\": null,\n  \"bucketCounts\": {\n    \"stale_or_not_scored\": 2\n  },\n  \"actionCounts\": {\n    \"approved\": 2\n  },\n  \"windows\": [\n    {\n      \"index\": 1,\n      \"ids\": [\n        101,\n        102\n      ],\n      \"translateIds\": [],\n      \"evaluateIds\": [\n        101,\n        102\n      ],\n      \"deepEvaluateIds\": [],\n      \"approvedIds\": [\n        101,\n        102\n      ],\n      \"skippedIds\": [],\n      \"actionCounts\": {\n        \"approved\": 2\n      },\n      \"notScoredCount\": 1,\n      \"hardBlockerCount\": 0,\n      \"failedJobCount\": 0,\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    }\n  ],\n  \"approvedIds\": [\n    101,\n    102\n  ],\n  \"skippedIds\": [],\n  \"manualReviewRows\": [],\n  \"pendingFutureRows\": [],\n  \"approvedWarningReview\": {\n    \"warningCount\": 2,\n    \"severeCount\": 0,\n    \"recommendedActionCounts\": [\n      {\n        \"action\": \"quality_evaluate\",\n        \"count\": 2\n      }\n    ],\n    \"markdownPath\": \".omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.md\",\n    \"jsonPath\": \".omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.json\"\n  }\n}\n",
+      ".omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.md": "# Full Game Automation Run\n\nRun ID: full-game-2026-01-02T03-04-05-678Z-00000000\nGenerated: 2026-01-02T03:04:05.678Z\nSelected rows: 2\nProcessed rows: 2\nPending future rows: 0\nNext index: 2\nQueued translate rows: 0\nQueued evaluate rows: 2\nQueued Deep Evaluate rows: 0\nMax LLM options per quality row: default\nApproved rows: 2\nSkipped approval rows: 0\nFailed jobs: 0\nStop reason: none\n\n## Buckets\n\n- stale_or_not_scored: 2\n\n## Actions\n\n- approved: 2\n\n## Windows\n\n- Window 1: ids=2, translated=0, deep=0, approved=2, skipped=0, failedJobs=0\n\n## Approved IDs\n\n- 101, 102\n\n## Skipped IDs\n\n- none\n\n## Rows Needing Review\n\n- none\n\n## Pending Future Rows\n\n- none\n\n## Approved Warning Review\n\n- warnings: 2\n- severe: 0\n- report: .omx/reports/approved-warning-review-2026-01-02T03-04-05-678Z.md\n- quality_evaluate: 2\n\n",
+      ".omx/state/full-game-automation-runs/full-game-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"full-game-2026-01-02T03-04-05-678Z-00000000\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"selectedRows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"bucket\": \"stale_or_not_scored\",\n      \"shouldTranslate\": false,\n      \"reason\": \"Row needs fresh scored evidence before approval trust.\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"bucket\": \"stale_or_not_scored\",\n      \"shouldTranslate\": false,\n      \"reason\": \"Row needs fresh scored evidence before approval trust.\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    }\n  ],\n  \"nextIndex\": 2,\n  \"windowSize\": 25,\n  \"translateChunkSize\": 3,\n  \"evaluateChunkSize\": 1,\n  \"maxLlmOptions\": null,\n  \"rowTimeoutMs\": 180000,\n  \"evaluationMode\": \"quality\",\n  \"includeApprovedWarnings\": false,\n  \"deepReviewLimit\": 0,\n  \"inFlightWindow\": null,\n  \"queuedTranslateIds\": [],\n  \"queuedEvaluationIds\": [\n    101,\n    102\n  ],\n  \"queuedDeepEvaluateIds\": [],\n  \"approvedIds\": [\n    101,\n    102\n  ],\n  \"skippedApprovalIds\": [],\n  \"failedJobIds\": [],\n  \"windows\": [\n    {\n      \"index\": 1,\n      \"ids\": [\n        101,\n        102\n      ],\n      \"translateIds\": [],\n      \"evaluateIds\": [\n        101,\n        102\n      ],\n      \"deepEvaluateIds\": [],\n      \"approvedIds\": [\n        101,\n        102\n      ],\n      \"skippedIds\": [],\n      \"actionCounts\": {\n        \"approved\": 2\n      },\n      \"notScoredCount\": 1,\n      \"hardBlockerCount\": 0,\n      \"failedJobCount\": 0,\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    }\n  ],\n  \"consecutiveHighNotScoredWindows\": 1,\n  \"stopReason\": null,\n  \"reportPath\": \".omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.md\",\n  \"jsonReportPath\": \".omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.json\"\n}\n"
+    }
+  },
+  "quality-evaluation-run": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "quality-2026-01-02T03-04-05-678Z-00000000:window-1"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            102
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "quality-2026-01-02T03-04-05-678Z-00000000:window-2"
+        }
+      }
+    ],
+    "stdout": [
+      "[quality-eval-run] queued window ids=101 requested=1 eligible=1 queued=1 skipped=0 runCircuitKey=quality-2026-01-02T03-04-05-678Z-00000000:window-1",
+      "[quality-eval-run] window 1/1 terminal; queue jobs matched=1 runCircuitKey=quality-2026-01-02T03-04-05-678Z-00000000:window-1",
+      "[quality-eval-run] state=.omx/state/quality-eval-runs/quality-2026-01-02T03-04-05-678Z-00000000.json",
+      "[quality-eval-run] report=.omx/reports/quality-eval-run-quality-2026-01-02T03-04-05-678Z-00000000.md",
+      "[quality-eval-run] queued window ids=102 requested=1 eligible=1 queued=1 skipped=0 runCircuitKey=quality-2026-01-02T03-04-05-678Z-00000000:window-2",
+      "[quality-eval-run] window 1/1 terminal; queue jobs matched=1 runCircuitKey=quality-2026-01-02T03-04-05-678Z-00000000:window-2",
+      "[quality-eval-run] state=.omx/state/quality-eval-runs/quality-2026-01-02T03-04-05-678Z-00000000.json",
+      "[quality-eval-run] report=.omx/reports/quality-eval-run-quality-2026-01-02T03-04-05-678Z-00000000.md"
+    ],
+    "files": {
+      ".omx/reports/quality-eval-run-quality-2026-01-02T03-04-05-678Z-00000000.md": "# Quality Evaluation Run\n\nRun ID: quality-2026-01-02T03-04-05-678Z-00000000\nGenerated: 2026-01-02T03:04:05.678Z\nSelection: ids\nStart after ID: none\nSelected rows: 2\nQueued rows: 2\nCompleted rows: 2\nFailed rows: 0\nIn-flight rows: 0\nNext index: 2\nMode: quality\nWindow size: 1\nChunk size: 1\n\n## Score State\n\n- Scored rows: 1\n- Not scored rows: 1\n\n## Timeout Leaders\n\n- none\n\n## Not Scored Reasons\n\n- timeout: 2\n\n## Hard Blockers\n\n- none\n\n## Rows Needing Manual Review\n\n- #102: not_scored | Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very ver...\n\n",
+      ".omx/state/quality-eval-runs/quality-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"quality-2026-01-02T03-04-05-678Z-00000000\",\n  \"selection\": \"ids\",\n  \"filterJson\": null,\n  \"startAfterId\": null,\n  \"selectedIds\": [\n    101,\n    102\n  ],\n  \"queuedIds\": [\n    101,\n    102\n  ],\n  \"completedIds\": [\n    101,\n    102\n  ],\n  \"failedIds\": [],\n  \"inFlightIds\": [],\n  \"nextIndex\": 2,\n  \"windowSize\": 1,\n  \"chunkSize\": 1,\n  \"rowTimeoutMs\": 180000,\n  \"evaluationMode\": \"quality\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"lastWindowStartedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"lastWindowFinishedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"inFlightRunCircuitKey\": null,\n  \"reportPath\": \".omx/reports/quality-eval-run-quality-2026-01-02T03-04-05-678Z-00000000.md\"\n}\n"
+    }
+  },
+  "quality-translate-evaluate-run": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:1/api/tags",
+        "headers": {},
+        "body": {}
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/batch-translate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            102
+          ],
+          "chunkSize": 5,
+          "draftModelName": null
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            102
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "quality-te-2026-01-02T03-04-05-678Z-00000000:window-1"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:1/api/tags",
+        "headers": {},
+        "body": {}
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "quality-te-2026-01-02T03-04-05-678Z-00000000:window-2"
+        }
+      }
+    ],
+    "stdout": [
+      "[quality-translate-eval] queued window 1: ids=1, translateAccepted=1, translateSkipped=0, runCircuitKey=quality-te-2026-01-02T03-04-05-678Z-00000000:window-1",
+      "[quality-translate-eval] window 1 translate: 1/1 ids terminal, terminalJobs=1/1",
+      "[quality-translate-eval] queued evaluation window 1: requested=1, eligible=1, queued=1, skipped=0",
+      "[quality-translate-eval] window 1 evaluate: 1/1 ids terminal, terminalJobs=1/1",
+      "[quality-translate-eval] state=.omx/state/quality-translate-eval-runs/quality-te-2026-01-02T03-04-05-678Z-00000000.json",
+      "[quality-translate-eval] report=.omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.md",
+      "[quality-translate-eval] json=.omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.json",
+      "[quality-translate-eval] queued window 2: ids=1, translateAccepted=0, translateSkipped=0, runCircuitKey=quality-te-2026-01-02T03-04-05-678Z-00000000:window-2",
+      "[quality-translate-eval] queued evaluation window 2: requested=1, eligible=1, queued=1, skipped=0",
+      "[quality-translate-eval] window 2 evaluate: 1/1 ids terminal, terminalJobs=1/1",
+      "[quality-translate-eval] state=.omx/state/quality-translate-eval-runs/quality-te-2026-01-02T03-04-05-678Z-00000000.json",
+      "[quality-translate-eval] report=.omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.md",
+      "[quality-translate-eval] json=.omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.json"
+    ],
+    "files": {
+      ".omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"quality-te-2026-01-02T03-04-05-678Z-00000000\",\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"selectedCount\": 2,\n  \"nextIndex\": 2,\n  \"translatedCount\": 1,\n  \"evaluationQueuedCount\": 2,\n  \"evaluationCompletedCount\": 2,\n  \"evaluationFailedCount\": 0,\n  \"scoredCount\": 1,\n  \"notScoredCount\": 1,\n  \"stopReason\": null,\n  \"buckets\": {\n    \"needs_review_missing_or_weak\": 1,\n    \"needs_review_score_cleanup\": 1\n  },\n  \"timeoutLeaders\": {},\n  \"rawTimeoutCounts\": {},\n  \"circuitOpenCounts\": {},\n  \"dictionaryVectorHealth\": {\n    \"indexedSources\": 1,\n    \"dictionaryRows\": 2,\n    \"coveragePercent\": 50,\n    \"embeddingModel\": \"embed\",\n    \"currentRunStatus\": null,\n    \"currentRunDisplay\": \"none\",\n    \"staleQueuedRunRecord\": false,\n    \"activeJobs\": 0,\n    \"queuedJobs\": 0,\n    \"rawTimeouts\": 0,\n    \"circuitOpens\": 0,\n    \"circuitOpenShare\": null,\n    \"interpretation\": \"No dictionary vector timeout events were observed in queued evaluation evidence.\",\n    \"error\": null\n  },\n  \"modelAvailability\": {\n    \"checkedAt\": \"2026-01-02T03:04:05.678Z\",\n    \"ok\": true,\n    \"baseUrl\": \"http://127.0.0.1:1\",\n    \"requiredModels\": [\n      \"eval-model\"\n    ],\n    \"availableModels\": [\n      \"model-a\",\n      \"model-b\",\n      \"draft-model\",\n      \"eval-model\"\n    ],\n    \"missingModels\": [],\n    \"error\": null\n  },\n  \"hardBlockers\": {\n    \"timeout\": 1\n  },\n  \"windows\": [\n    {\n      \"index\": 1,\n      \"ids\": [\n        102\n      ],\n      \"translateIds\": [\n        102\n      ],\n      \"evaluateIds\": [\n        102\n      ],\n      \"translatedCount\": 1,\n      \"evaluationCompletedCount\": 1,\n      \"evaluationFailedCount\": 0,\n      \"scoredCount\": 0,\n      \"notScoredCount\": 1,\n      \"timeoutLeaders\": {},\n      \"rawTimeoutCounts\": {},\n      \"circuitOpenCounts\": {},\n      \"hardBlockers\": {\n        \"timeout\": 1\n      },\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    },\n    {\n      \"index\": 2,\n      \"ids\": [\n        101\n      ],\n      \"translateIds\": [],\n      \"evaluateIds\": [\n        101\n      ],\n      \"translatedCount\": 0,\n      \"evaluationCompletedCount\": 1,\n      \"evaluationFailedCount\": 0,\n      \"scoredCount\": 1,\n      \"notScoredCount\": 0,\n      \"timeoutLeaders\": {},\n      \"rawTimeoutCounts\": {},\n      \"circuitOpenCounts\": {},\n      \"hardBlockers\": {},\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    }\n  ],\n  \"manualReviewRows\": [\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"reason\": \"not_scored_or_no_score\",\n      \"preview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    }\n  ]\n}\n",
+      ".omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.md": "# Quality Translate + Evaluate Run\n\nRun ID: quality-te-2026-01-02T03-04-05-678Z-00000000\nGenerated: 2026-01-02T03:04:05.678Z\nSelected rows: 2\nNext index: 2\nTranslated rows: 1\nEvaluation queued rows: 2\nEvaluation completed rows: 2\nEvaluation failed rows: 0\nScored rows: 1\nNot scored rows: 1\nStop reason: none\nModel preflight: ok\n\n## Buckets\n\n- needs_review_missing_or_weak: 1\n- needs_review_score_cleanup: 1\n\n## Raw Timeout Counts\n\n- none\n\n## Circuit Open Counts\n\n- none\n\n## Dictionary Vector Health\n\n- indexed sources: 1 / 2\n- coverage: 50.00%\n- embedding model: embed\n- current reindex run: none\n- stale queued run record: no\n- queue: active 0, queued 0\n- dictionary_vector_lexical raw timeouts: 0\n- dictionary_vector_lexical circuit opens: 0\n- circuit-open share: n/a\n- interpretation: No dictionary vector timeout events were observed in queued evaluation evidence.\n\n## Model Availability\n\n- checked: 2026-01-02T03:04:05.678Z\n- base URL: http://127.0.0.1:1\n- required: eval-model\n- missing: none\n- available: model-a, model-b, draft-model, eval-model\n\n## Hard Blockers / Not Scored Reasons\n\n- timeout: 1\n\n## Windows\n\n- Window 1: ids=1, translated=1, evalCompleted=1, failed=0, scored=0, notScored=1\n- Window 2: ids=1, translated=0, evalCompleted=1, failed=0, scored=1, notScored=0\n\n## Rows Needing Manual Review\n\n- #102 (needs_review) not_scored_or_no_score: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\n\n",
+      ".omx/state/quality-translate-eval-runs/quality-te-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"quality-te-2026-01-02T03-04-05-678Z-00000000\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"selectedRows\": [\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"bucket\": \"needs_review_missing_or_weak\",\n      \"shouldTranslate\": true,\n      \"reason\": \"Needs review/not translated row has missing or weak usable candidates.\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    },\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"bucket\": \"needs_review_score_cleanup\",\n      \"shouldTranslate\": false,\n      \"reason\": \"Needs review row has missing/not-scored/fallback evaluation evidence.\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    }\n  ],\n  \"nextIndex\": 2,\n  \"windowSize\": 1,\n  \"translateChunkSize\": 5,\n  \"evaluateChunkSize\": 1,\n  \"rowTimeoutMs\": 180000,\n  \"evaluationMode\": \"quality\",\n  \"queuedTranslateIds\": [\n    102\n  ],\n  \"queuedEvaluationIds\": [\n    102,\n    101\n  ],\n  \"translatedIds\": [\n    102\n  ],\n  \"evaluationCompletedIds\": [\n    102,\n    101\n  ],\n  \"evaluationFailedIds\": [],\n  \"inFlightWindow\": null,\n  \"windows\": [\n    {\n      \"index\": 1,\n      \"ids\": [\n        102\n      ],\n      \"translateIds\": [\n        102\n      ],\n      \"evaluateIds\": [\n        102\n      ],\n      \"translatedCount\": 1,\n      \"evaluationCompletedCount\": 1,\n      \"evaluationFailedCount\": 0,\n      \"scoredCount\": 0,\n      \"notScoredCount\": 1,\n      \"timeoutLeaders\": {},\n      \"rawTimeoutCounts\": {},\n      \"circuitOpenCounts\": {},\n      \"hardBlockers\": {\n        \"timeout\": 1\n      },\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    },\n    {\n      \"index\": 2,\n      \"ids\": [\n        101\n      ],\n      \"translateIds\": [],\n      \"evaluateIds\": [\n        101\n      ],\n      \"translatedCount\": 0,\n      \"evaluationCompletedCount\": 1,\n      \"evaluationFailedCount\": 0,\n      \"scoredCount\": 1,\n      \"notScoredCount\": 0,\n      \"timeoutLeaders\": {},\n      \"rawTimeoutCounts\": {},\n      \"circuitOpenCounts\": {},\n      \"hardBlockers\": {},\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    }\n  ],\n  \"consecutiveHighNotScoredWindows\": 0,\n  \"stopReason\": null,\n  \"lastModelAvailability\": {\n    \"checkedAt\": \"2026-01-02T03:04:05.678Z\",\n    \"ok\": true,\n    \"baseUrl\": \"http://127.0.0.1:1\",\n    \"requiredModels\": [\n      \"eval-model\"\n    ],\n    \"availableModels\": [\n      \"model-a\",\n      \"model-b\",\n      \"draft-model\",\n      \"eval-model\"\n    ],\n    \"missingModels\": [],\n    \"error\": null\n  },\n  \"reportPath\": \".omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.md\",\n  \"jsonReportPath\": \".omx/reports/quality-translate-eval-run-quality-te-2026-01-02T03-04-05-678Z-00000000.json\"\n}\n"
+    }
+  },
+  "stale-score-reevaluation-run": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "stale-score-2026-01-02T03-04-05-678Z-00000000:window-1"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "content-type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            102
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "stale-score-2026-01-02T03-04-05-678Z-00000000:window-2"
+        }
+      }
+    ],
+    "stdout": [
+      "[stale-score-run] queued window ids=101 requested=1 eligible=1 queued=1 skipped=0 cleared=0 runCircuitKey=stale-score-2026-01-02T03-04-05-678Z-00000000:window-1",
+      "[stale-score-run] window 1/1 terminal; queue jobs matched=1 runCircuitKey=stale-score-2026-01-02T03-04-05-678Z-00000000:window-1",
+      "[stale-score-run] state=.omx/state/stale-score-runs/stale-score-2026-01-02T03-04-05-678Z-00000000.json",
+      "[stale-score-run] report=.omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.md",
+      "[stale-score-run] json=.omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.json",
+      "[stale-score-run] queued window ids=102 requested=1 eligible=1 queued=1 skipped=0 cleared=0 runCircuitKey=stale-score-2026-01-02T03-04-05-678Z-00000000:window-2",
+      "[stale-score-run] window 1/1 terminal; queue jobs matched=1 runCircuitKey=stale-score-2026-01-02T03-04-05-678Z-00000000:window-2",
+      "[stale-score-run] state=.omx/state/stale-score-runs/stale-score-2026-01-02T03-04-05-678Z-00000000.json",
+      "[stale-score-run] report=.omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.md",
+      "[stale-score-run] json=.omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.json"
+    ],
+    "files": {
+      ".omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"stale-score-2026-01-02T03-04-05-678Z-00000000\",\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"status\": \"all\",\n  \"legacyGemmaLatestOnly\": false,\n  \"selectedCount\": 2,\n  \"queuedCount\": 2,\n  \"completedCount\": 2,\n  \"failedCount\": 0,\n  \"inFlightCount\": 0,\n  \"nextIndex\": 2,\n  \"evaluationMode\": \"quality\",\n  \"staleRowsAfterCount\": 2,\n  \"notScoredRowsCount\": 2,\n  \"legacyGemmaLatestRowsAfterCount\": 0,\n  \"selectedStaleScoreCount\": 3,\n  \"selectedLegacyGemmaLatestRows\": 0,\n  \"timeoutLeaders\": {},\n  \"hardBlockers\": {},\n  \"manualReviewCategoryCounts\": {\n    \"needs_deep_evaluate\": 1\n  },\n  \"manualReviewRows\": [\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"category\": \"needs_deep_evaluate\",\n      \"reason\": \"not_scored_or_no_score\",\n      \"scorePercent\": null,\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    }\n  ],\n  \"staleRowsAfter\": [\n    101,\n    102\n  ],\n  \"notScoredRows\": [\n    101,\n    102\n  ],\n  \"legacyGemmaLatestRowsAfter\": [],\n  \"selectedRows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"staleScoreCount\": 2,\n      \"notScoredCount\": 1,\n      \"legacyGemmaLatestEvidence\": false,\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\",\n      \"queued\": true,\n      \"completed\": true,\n      \"failed\": false,\n      \"currentStaleAfterRun\": true,\n      \"currentNotScoredAfterRun\": true,\n      \"previouslySelected\": true\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"staleScoreCount\": 1,\n      \"notScoredCount\": 1,\n      \"legacyGemmaLatestEvidence\": false,\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\",\n      \"queued\": true,\n      \"completed\": true,\n      \"failed\": false,\n      \"currentStaleAfterRun\": true,\n      \"currentNotScoredAfterRun\": true,\n      \"previouslySelected\": true\n    }\n  ]\n}\n",
+      ".omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.md": "# Stale Score Re-Evaluation Run\n\nRun ID: stale-score-2026-01-02T03-04-05-678Z-00000000\nGenerated: 2026-01-02T03:04:05.678Z\nStatus filter: all\nLegacy gemma4:latest only: no\nSelected rows: 2\nSelected stale scores: 3\nQueued rows: 2\nCompleted rows: 2\nFailed rows: 0\nIn-flight rows: 0\nNext index: 2\nMode: quality\n\n## Current Score State For Queued Rows\n\n- rows still lacking fresh scored candidate: 2\n- not-scored rows: 2\n- legacy gemma4:latest rows: 0\n\n## Timeout Leaders\n\n- none\n\n## Hard Blockers\n\n- none\n\n## Manual Review Categories\n\n- needs_deep_evaluate: 1\n\n## Rows Needing Manual Review\n\n- #102 [needs_review] needs_deep_evaluate not_scored_or_no_score: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\n\n",
+      ".omx/state/stale-score-runs/stale-score-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"stale-score-2026-01-02T03-04-05-678Z-00000000\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"selectedRows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"staleScoreCount\": 2,\n      \"notScoredCount\": 1,\n      \"legacyGemmaLatestEvidence\": false,\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"staleScoreCount\": 1,\n      \"notScoredCount\": 1,\n      \"legacyGemmaLatestEvidence\": false,\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    }\n  ],\n  \"nextIndex\": 2,\n  \"queuedIds\": [\n    101,\n    102\n  ],\n  \"completedIds\": [\n    101,\n    102\n  ],\n  \"failedIds\": [],\n  \"inFlightIds\": [],\n  \"inFlightRunCircuitKey\": null,\n  \"windowSize\": 1,\n  \"chunkSize\": 1,\n  \"rowTimeoutMs\": 180000,\n  \"evaluationMode\": \"quality\",\n  \"status\": \"all\",\n  \"legacyGemmaLatestOnly\": false,\n  \"reportPath\": \".omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.md\",\n  \"jsonReportPath\": \".omx/reports/stale-score-run-stale-score-2026-01-02T03-04-05-678Z-00000000.json\"\n}\n"
+    }
+  },
+  "translation-draft-model-ab": {
+    "exitCode": 0,
+    "requests": [
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:1/api/tags",
+        "headers": {},
+        "body": {}
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/batch-translate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101,
+            102
+          ],
+          "chunkSize": 5,
+          "draftModelName": "model-a"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/batch-translate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101,
+            102
+          ],
+          "chunkSize": 5,
+          "draftModelName": "model-b"
+        }
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:1/api/workspace/evaluate",
+        "headers": {
+          "x-editor-id": "admin@sims4.local",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "translationIds": [
+            101,
+            102
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 180000,
+          "evaluationMode": "quality",
+          "runCircuitKey": "draft-ab-2026-01-02T03-04-05-678Z"
+        }
+      }
+    ],
+    "stdout": [
+      "[translation-draft-ab] generating 2 row(s) with model-a.",
+      "[translation-draft-ab] batch_translate: 2/2 ids terminal.",
+      "[translation-draft-ab] generating 2 row(s) with model-b.",
+      "[translation-draft-ab] batch_translate: 2/2 ids terminal.",
+      "[translation-draft-ab] evaluating 2 row(s) with quality evaluator.",
+      "[translation-draft-ab] evaluation: 2/2 ids terminal.",
+      "[translation-draft-ab] report=.omx/reports/translation-draft-model-ab-draft-ab-2026-01-02T03-04-05-678Z.md",
+      "[translation-draft-ab] json=.omx/reports/translation-draft-model-ab-draft-ab-2026-01-02T03-04-05-678Z.json"
+    ],
+    "files": {
+      ".omx/reports/translation-draft-model-ab-draft-ab-2026-01-02T03-04-05-678Z.json": "{\n  \"runId\": \"draft-ab-2026-01-02T03-04-05-678Z\",\n  \"generatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"models\": [\n    \"model-a\",\n    \"model-b\"\n  ],\n  \"selectedCount\": 2,\n  \"evaluatedCount\": 2,\n  \"rowReports\": [\n    {\n      \"translationId\": 101,\n      \"status\": \"needs_review\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\",\n      \"byModel\": [\n        {\n          \"modelName\": \"model-a\",\n          \"suggestionId\": null,\n          \"suggestionPreview\": null,\n          \"scorePercent\": null,\n          \"scoreStatus\": \"missing\",\n          \"hardBlockers\": [],\n          \"protectedSyntax\": null,\n          \"languageStatus\": null,\n          \"recommendedAction\": \"missing_candidate\"\n        },\n        {\n          \"modelName\": \"model-b\",\n          \"suggestionId\": null,\n          \"suggestionPreview\": null,\n          \"scorePercent\": null,\n          \"scoreStatus\": \"missing\",\n          \"hardBlockers\": [],\n          \"protectedSyntax\": null,\n          \"languageStatus\": null,\n          \"recommendedAction\": \"missing_candidate\"\n        }\n      ]\n    },\n    {\n      \"translationId\": 102,\n      \"status\": \"needs_review\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\",\n      \"byModel\": [\n        {\n          \"modelName\": \"model-a\",\n          \"suggestionId\": null,\n          \"suggestionPreview\": null,\n          \"scorePercent\": null,\n          \"scoreStatus\": \"missing\",\n          \"hardBlockers\": [],\n          \"protectedSyntax\": null,\n          \"languageStatus\": null,\n          \"recommendedAction\": \"missing_candidate\"\n        },\n        {\n          \"modelName\": \"model-b\",\n          \"suggestionId\": null,\n          \"suggestionPreview\": null,\n          \"scorePercent\": null,\n          \"scoreStatus\": \"missing\",\n          \"hardBlockers\": [],\n          \"protectedSyntax\": null,\n          \"languageStatus\": null,\n          \"recommendedAction\": \"missing_candidate\"\n        }\n      ]\n    }\n  ],\n  \"aggregate\": {\n    \"model-a\": {\n      \"generated\": 0,\n      \"scored\": 0,\n      \"notScored\": 0,\n      \"hardBlocked\": 0,\n      \"protectedSyntaxFailures\": 0,\n      \"averageScorePercent\": null\n    },\n    \"model-b\": {\n      \"generated\": 0,\n      \"scored\": 0,\n      \"notScored\": 0,\n      \"hardBlocked\": 0,\n      \"protectedSyntaxFailures\": 0,\n      \"averageScorePercent\": null\n    }\n  }\n}\n",
+      ".omx/reports/translation-draft-model-ab-draft-ab-2026-01-02T03-04-05-678Z.md": "# Translation Draft Model A/B Report\n\nRun ID: draft-ab-2026-01-02T03-04-05-678Z\nGenerated: 2026-01-02T03:04:05.678Z\nSelected rows: 2\nModels: model-a, model-b\n\n## Aggregate\n\n- model-a: generated=0, scored=0, notScored=0, hardBlocked=0, protectedSyntaxFailures=0, avgScore=n/a\n- model-b: generated=0, scored=0, notScored=0, hardBlocked=0, protectedSyntaxFailures=0, avgScore=n/a\n\n## Rows\n\n### #101 (needs_review)\n\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\n\n- model-a: score=missing, action=missing_candidate, blockers=none, suggestion=none\n- model-b: score=missing, action=missing_candidate, blockers=none, suggestion=none\n\n### #102 (needs_review)\n\nSource: Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\n\n- model-a: score=missing, action=missing_candidate, blockers=none, suggestion=none\n- model-b: score=missing, action=missing_candidate, blockers=none, suggestion=none\n\n"
+    }
+  }
+}

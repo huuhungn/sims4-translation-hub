@@ -1,8 +1,8 @@
 // W1-03 Redis auth probe (SCRATCH, then live in D1). Run where REDIS_URL is set: inside the web or worker container
 // (`docker exec <c> npx tsx scripts/ops/redis-auth-probe.ts`) or on the host. It never touches Postgres and never adds
 // a job to a real queue: it PINGs through getRedisConnection(), reads getJobCounts() of every real queue, runs one
-// no-op job on the probe queue `s4hub-probe` (then obliterates it), and checks that the same URL without its password
-// gets NOAUTH. Prints no secret. Exit 0 only when every check passes.
+// no-op job on its own queue `s4hub-auth-probe` (then obliterates it; `s4hub-probe` belongs to the SCRATCH worker), and
+// checks that the same URL without its password gets NOAUTH. Prints no secret. Exit 0 only when every check passes.
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import IORedis from 'ioredis';
 
@@ -26,7 +26,7 @@ const REAL_QUEUES = [
   DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
   KNOWLEDGE_SYNC_QUEUE_NAME,
 ];
-const PROBE_QUEUE = 's4hub-probe';
+const PROBE_QUEUE = 's4hub-auth-probe';
 
 async function main() {
   const connection = getRedisConnection();

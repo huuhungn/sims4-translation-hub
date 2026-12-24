@@ -2586,6 +2586,14 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   (`markLegacyFallbackScoresNotScored`, `characterizedBy: null`) and the CI check blocks added lines in the whole
   file. Either merge a DB characterization of that writer and set `characterizedBy` in an earlier tests-only PR, or
   leave this file out of the wave.
+- Split (W6-05b, 2026-12-25, characterize-first rule): W3-06 pins only the flags of the scripts whose parser can be
+  called, and nothing pinned the requests, state files and report files this wave moves. **W6-05b1** (tests only) adds
+  `tests/ops-run-output.test.ts`: one small run of `main()` per script against fakes, with the hub requests, console
+  lines, exit code and every file under `.omx` recorded in `tests/fixtures/ops-cli/run-output.json`. **W6-05b2** is the
+  refactor; that fixture and the W3-06 ones stay unchanged in it.
+- Roadmap correction (W6-05b, 2026-12-25): `scripts/ops/reevaluate-fallback-scores.ts` stays out of the wave (the
+  second choice above). W6-05b2 waits for W6-06, which holds the env loader lines of the same scripts; the W6-06
+  `Parallel` line already keeps the two apart.
 
 ### W6-05c Strict flag parsing in `scripts/ops/_lib/cli.ts`
 - Type: behavior-change (unknown flags exit 2); Size: ~120; Deps: W6-05b; Parallel: yes; OWNER-NOTIFY: no
@@ -2647,6 +2655,15 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   confirm the job finished or returned to the queue and the process exited inside the grace period.
 - Acceptance: clean exit within 60 s; old behaviour (hard kill) shown in the test's first commit.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-25): the compose keys also set the worker `command` to `node --import tsx run-worker.ts`
+  instead of `npm run worker`. The `tsx` CLI sends SIGKILL to its child when the child does not answer SIGTERM within
+  about 60 ms, so a busy worker is still killed at once with `init` and the grace period alone. Evidence in the SCRATCH
+  worker container, one script that blocks the event loop for 300 ms at a time: `tsx` exits 143 after 77 ms and the
+  handler never runs; `node --import tsx` runs the handler and exits 0. Extra files: `workers/registry.ts`,
+  `workers/scratch-probe.worker.ts` (the probe queue), `tests/run-worker-shutdown.test.ts`,
+  `tests/worker-registry.test.ts`, `Dockerfile` (two comments). The worker now listens on `s4hub-probe` on SCRATCH, so
+  `scripts/ops/redis-auth-probe.ts` (W1-03) uses its own queue `s4hub-auth-probe`; the MCP `expectedWorkerCommand` hint
+  names both commands.
 
 ### W6-08 Compose env anchor and env schema parity
 - Type: ops; Size: ~150; Deps: W6-07b; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no

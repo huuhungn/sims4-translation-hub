@@ -6416,7 +6416,7 @@ function WorkspacePageContent() {
             >
               {activeErrorMessage}
               {activeErrorMessage === listErrorForDisplay ? (
-                <button type="button" onClick={refreshList} className={cn(compactActionButtonBase, actionButtonVariants.outline)}>
+                <button type="button" onClick={refreshList} className={cn(compactActionButtonBase, actionButtonVariants.outline, 'normal-case tracking-normal')}>
                   Tải lại danh sách
                 </button>
               ) : null}

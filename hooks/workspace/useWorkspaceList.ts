@@ -118,7 +118,7 @@ export function getFailedListState(input: { hasItems: boolean; timedOut: boolean
       ? input.error.message
       : 'Không tải được danh sách chuỗi.';
   return input.hasItems
-    ? { kind: 'ready', refreshError: `${message} Đang giữ trang đã tải gần nhất, có thể không khớp bộ lọc hay số trang đang chọn.` }
+    ? { kind: 'ready', refreshError: `${message.replace(/[.\s]+$/, '')}. Đang giữ trang đã tải gần nhất, có thể không khớp bộ lọc hay số trang đang chọn.` }
     : { kind: 'error', message };
 }
 

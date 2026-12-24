@@ -8,7 +8,7 @@ import { getFailedListState } from '../hooks/workspace/useWorkspaceList';
 test('a failed reload keeps the loaded rows usable and says that they are old', () => {
   const state = getFailedListState({ hasItems: true, timedOut: false, error: new Error('HTTP 500') });
   assert.equal(state.kind, 'ready');
-  assert.match(state.kind === 'ready' ? (state.refreshError ?? '') : '', /^HTTP 500 .*Đang giữ trang đã tải gần nhất/);
+  assert.match(state.kind === 'ready' ? (state.refreshError ?? '') : '', /^HTTP 500\. Đang giữ trang đã tải gần nhất/);
 });
 
 test('a reload that times out names the timeout', () => {

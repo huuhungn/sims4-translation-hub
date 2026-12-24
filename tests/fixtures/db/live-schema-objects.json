@@ -1,6 +1,6 @@
 {
   "capturedAt": "2026-12-14T11:48:41Z",
-  "source": "live sims4_translation_hub, read-only (W0-06); dump Sims4Hub_RefactorBase_2026-12-14_v1.dump; constraint definitions and column defaults from a schema-only restore of that dump (same object names)",
+  "source": "live sims4_translation_hub, read-only (W0-06); dump Sims4Hub_RefactorBase_2026-12-14_v1.dump; constraint definitions and column defaults from a schema-only restore of that dump (same object names); plus the 5 indexes from migrations 0006 and 0020 that W4-03 (0040) builds on live in W4-05 (expected post-apply catalog)",
   "enums": [
     {
       "name": "project_kind",
@@ -2915,6 +2915,11 @@
       "definition": "CREATE INDEX idx_dictionary_reference_embeddings_pack_locale ON public.dictionary_reference_embeddings USING btree (pack, locale)"
     },
     {
+      "name": "idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw",
+      "table": "dictionary_reference_embeddings",
+      "definition": "CREATE INDEX idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw ON public.dictionary_reference_embeddings USING hnsw (((subvector(embedding, 1, 512))::vector(512)) vector_cosine_ops) WHERE ((embedding_model = 'qwen3-embedding:8b'::text) AND (embedding_input_version = 'dictionary-embedding-text-hygiene-v8-qwen3-4096'::text))"
+    },
+    {
       "name": "idx_dictionary_reference_embeddings_source_hash",
       "table": "dictionary_reference_embeddings",
       "definition": "CREATE INDEX idx_dictionary_reference_embeddings_source_hash ON public.dictionary_reference_embeddings USING btree (source_hash)"
@@ -3155,6 +3160,11 @@
       "definition": "CREATE INDEX idx_glossary_english_term ON public.glossary USING btree (english_term)"
     },
     {
+      "name": "idx_glossary_english_term_trgm",
+      "table": "glossary",
+      "definition": "CREATE INDEX idx_glossary_english_term_trgm ON public.glossary USING gin (english_term gin_trgm_ops)"
+    },
+    {
       "name": "idx_glossary_project_id",
       "table": "glossary",
       "definition": "CREATE INDEX idx_glossary_project_id ON public.glossary USING btree (project_id)"
@@ -3163,6 +3173,11 @@
       "name": "idx_glossary_vietnamese_term",
       "table": "glossary",
       "definition": "CREATE INDEX idx_glossary_vietnamese_term ON public.glossary USING btree (vietnamese_term)"
+    },
+    {
+      "name": "idx_glossary_vietnamese_term_trgm",
+      "table": "glossary",
+      "definition": "CREATE INDEX idx_glossary_vietnamese_term_trgm ON public.glossary USING gin (vietnamese_term gin_trgm_ops)"
     },
     {
       "name": "uq_glossary_project_english",
@@ -3440,6 +3455,11 @@
       "definition": "CREATE INDEX idx_semantic_translation_memory_english_text ON public.semantic_translation_memory USING btree (english_text)"
     },
     {
+      "name": "idx_semantic_translation_memory_english_text_trgm",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_english_text_trgm ON public.semantic_translation_memory USING gin (english_text gin_trgm_ops)"
+    },
+    {
       "name": "idx_semantic_translation_memory_file_id",
       "table": "semantic_translation_memory",
       "definition": "CREATE INDEX idx_semantic_translation_memory_file_id ON public.semantic_translation_memory USING btree (file_id)"
@@ -3468,6 +3488,11 @@
       "name": "idx_semantic_translation_memory_vietnamese_text",
       "table": "semantic_translation_memory",
       "definition": "CREATE INDEX idx_semantic_translation_memory_vietnamese_text ON public.semantic_translation_memory USING btree (vietnamese_text)"
+    },
+    {
+      "name": "idx_semantic_translation_memory_vietnamese_text_trgm",
+      "table": "semantic_translation_memory",
+      "definition": "CREATE INDEX idx_semantic_translation_memory_vietnamese_text_trgm ON public.semantic_translation_memory USING gin (vietnamese_text gin_trgm_ops)"
     },
     {
       "name": "semantic_translation_memory_pkey",

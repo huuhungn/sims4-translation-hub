@@ -13,12 +13,13 @@ import {
   getFullTranslateJobRunId,
   getFullTranslateSnapshot,
   readState,
+  RUN_ID_PATTERN,
 } from './shared';
 
 export const dynamic = 'force-dynamic';
 
 const requestSchema = z.object({
-  runId: z.string().trim().min(1).max(120).optional(),
+  runId: z.string().trim().regex(RUN_ID_PATTERN).optional(),
   resumeLatest: z.boolean().optional().default(true),
   clearStop: z.boolean().optional().default(false),
   startAfterId: z.number().int().positive().nullable().optional(),

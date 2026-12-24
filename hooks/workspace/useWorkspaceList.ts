@@ -1,64 +1,10 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ResolvedWorkspaceScope, TranslationStatus, WorkspaceEmptyReason } from '@/types';
-
-export type WorkspaceDisplayStatus =
-  | 'not_translated'
-  | 'draft'
-  | 'ai_suggested'
-  | 'needs_review'
-  | 'approved'
-  | 'rejected';
-
-export interface WorkspaceListItemHook {
-  id: string;
-  translationId: number | null;
-  sourceId: string | null;
-  entryKey: string;
-  entryPack: string;
-  sourceText: string;
-  sourceLifecycle: 'active' | 'missing';
-  sourceImportState?: string | null;
-  targetImportState?: string | null;
-  sourceMissingSince: string | null;
-  sourceContentChanged: boolean;
-  previousSourceText: string | null;
-  currentSourceText: string;
-  sourceChangeSummary: {
-    changed: boolean;
-    missing: boolean;
-    previousText: string | null;
-    currentText: string;
-  };
-  translatedText: string;
-  instanceId: string;
-  dlcTag: string;
-  sourceScopeKind: string;
-  sourceScopeKey: string;
-  sourceLabel: string | null;
-  stringKey: string | null;
-  englishText: string;
-  vietnameseText: string;
-  aiSuggestion: string | null;
-  status: TranslationStatus;
-  displayStatus: WorkspaceDisplayStatus;
-  hasSuggestions: boolean;
-  aiProcessing: boolean;
-  aiProcessingSuggestionId: number | null;
-  humanDraftSuggestionId: number | null;
-  humanDraftText: string | null;
-  suggestionCount: number;
-  confidenceScore: number | null;
-  version: number;
-  lastEditedBy: string;
-  updatedAt: string;
-  fileId: string | null;
-  fileSlug: string | null;
-  fileTitle: string | null;
-}
+import type { ResolvedWorkspaceScope, WorkspaceEmptyReason } from '@/types';
+import type { WorkspaceListItem } from '@/contracts/workspace';
 
 type WorkspaceListResponse = {
   success: boolean;
-  data?: WorkspaceListItemHook[];
+  data?: WorkspaceListItem[];
   total?: number;
   filteredTotal?: number;
   scopeTotal?: number;
@@ -74,7 +20,7 @@ type WorkspaceListResponse = {
 };
 
 type LoadedWorkspaceListResponse = WorkspaceListResponse & {
-  data: WorkspaceListItemHook[];
+  data: WorkspaceListItem[];
   resolvedScope: ResolvedWorkspaceScope;
 };
 
@@ -332,7 +278,7 @@ export function useWorkspaceList(input: {
   const contentKey = input.content ?? 'all';
   const sortKey = input.sort ?? 'default';
   const listModeKey = input.deferCounts ? 'deferred-counts' : 'counted';
-  const [items, setItems] = useState<WorkspaceListItemHook[]>([]);
+  const [items, setItems] = useState<WorkspaceListItem[]>([]);
   /** A new object for every page that finished loading, so a caller can wait for the next load. */
   const [loadedPage, setLoadedPage] = useState<{ page: number } | null>(null);
   const [totalItems, setTotalItems] = useState(0);
@@ -355,7 +301,7 @@ export function useWorkspaceList(input: {
   const currentCountScopeKeyRef = useRef<string | null>(null);
   const pendingCountKeyRef = useRef<string | null>(null);
   const exactCountsRef = useRef<ExactWorkspaceCounts | null>(null);
-  const itemsRef = useRef<WorkspaceListItemHook[]>([]);
+  const itemsRef = useRef<WorkspaceListItem[]>([]);
   const emptyReasonRef = useRef<WorkspaceEmptyReason>('none');
   const hasMountedRefreshRef = useRef(false);
   const lastRefreshScopeKeyRef = useRef<string | null>(null);
@@ -780,7 +726,7 @@ export function useWorkspaceList(input: {
     []
   );
   const replaceItem = useCallback(
-    (id: string, patch: Partial<WorkspaceListItemHook>) =>
+    (id: string, patch: Partial<WorkspaceListItem>) =>
       startTransition(() => {
         const patchEntries = Object.entries(patch);
         if (patchEntries.length === 0) return;
@@ -790,7 +736,7 @@ export function useWorkspaceList(input: {
           const nextItems = current.map((item) => {
             if (item.id !== id) return item;
             const hasPatchChange = patchEntries.some(
-              ([key, value]) => item[key as keyof WorkspaceListItemHook] !== value
+              ([key, value]) => item[key as keyof WorkspaceListItem] !== value
             );
             if (!hasPatchChange) return item;
             changed = true;

@@ -6,12 +6,13 @@ import {
   getFullTranslateJobRunId,
   getFullTranslateSnapshot,
   writeStopRequest,
+  RUN_ID_PATTERN,
 } from '../shared';
 
 export const dynamic = 'force-dynamic';
 
 const stopSchema = z.object({
-  runId: z.string().trim().min(1).max(120).optional(),
+  runId: z.string().trim().regex(RUN_ID_PATTERN).optional(),
   reason: z.string().trim().max(500).optional(),
 });
 

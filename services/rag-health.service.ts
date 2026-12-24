@@ -9,7 +9,7 @@ import {
   semanticTranslationMemory,
   translations,
 } from '@/db/schema';
-import { AppError, DatabaseError } from '@/lib/errors';
+import { AppError, DatabaseError, getErrorMessage } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { getEvaluationChatModelName, isDedicatedEvaluationChatModel } from '@/lib/evaluation-model';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
@@ -2025,10 +2025,3 @@ function buildRecommendations(input: {
   return dedupeStrings(recommendations);
 }
 
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
-}

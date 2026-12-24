@@ -132,6 +132,14 @@ test('an existing CLI state file in the old location is listed and summarized; s
   assert.equal(summary?.jsonReportPath, path.join('.omx', 'reports', 'custom.json'));
 });
 
+test('a state file whose run id could leave the folder is not listed', async () => {
+  await writeRunState({ runId: 'listed-1' });
+  writeFileSync(path.join(path.dirname(statePath('listed-1')), 'foreign.json'), JSON.stringify({ runId: '../foreign' }));
+  const ids = (await listRunStates()).map((entry) => entry.state.runId);
+  assert.ok(ids.includes('listed-1'));
+  assert.ok(!ids.includes('../foreign'));
+});
+
 test('runId normalization is unchanged', () => {
   assert.equal(normalizeFullTranslateRunId('  run 1/x  '), 'run_1_x');
   assert.equal(normalizeFullTranslateRunId('ok:id_-1'), 'ok:id_-1');

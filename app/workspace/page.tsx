@@ -50,10 +50,8 @@ import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bul
 import type {
   CandidateScore,
   ProjectKind,
-  ResolvedWorkspaceScope,
   TranslationStatus,
   TranslationSuggestionSource,
-  TranslationSuggestionSourceExtended,
 } from '@/types';
 import { findSourceTermRanges, findTargetTermRanges, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
 import { normalizePronounTokens } from '@/lib/pronoun-patterns';
@@ -84,13 +82,12 @@ import {
   useWorkspaceScope,
   type WorkspaceAiScoreFilter,
   type WorkspaceContentFilter,
-  type WorkspaceDisplayStatus,
   type WorkspaceFilter,
   type WorkspaceSort,
   type WorkspaceSourceFilter,
 } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
-import { useWorkspaceList, type WorkspaceListItemHook } from '@/hooks/workspace/useWorkspaceList';
+import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
 import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
@@ -113,450 +110,33 @@ import {
 } from '@/lib/translation-review-audit';
 import { applyTranslationLintFixes, DISMISSABLE_LINT_CODES } from '@/lib/translation-lint';
 import type { LintDismissals } from '@/lib/lint-dismissal';
+import {
+  normalizeDisplayStatus,
+  type WorkspaceDisplayStatus,
+  type WorkspaceListItem,
+  type WorkspaceDetail,
+  type WorkspaceMutationResponse,
+  type WorkspaceFocusResponse,
+  type WorkspaceBulkApproveResponse,
+  type WorkspaceBulkApprovalRevertResponse,
+  type WorkspaceBulkUnapproveResponse,
+  type WorkspaceDeleteResponse,
+  type WorkspaceEvaluateResponse,
+  type ApprovedQualityAuditResponse,
+  type WorkspaceBatchTranslateResponse,
+  type WorkspaceBulkDeleteResponse,
+  type WorkspaceQueueCancelResponse,
+  type WorkspaceMemoryDeleteResponse,
+  type WorkspaceSyncResponse,
+  type WorkspaceSuggestionCreateResponse,
+  type WorkspaceSuggestionApproveResponse,
+  type WorkspaceSingleEvaluationResponse,
+  type WorkspaceEvaluationClearResponse,
+  type WorkspaceSuggestionDeleteResponse,
+} from '@/contracts/workspace';
+import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 
 
-
-type WorkspaceListItem = {
-  id: string;
-  translationId: number | null;
-  sourceId: string | null;
-  entryKey: string;
-  entryPack: string;
-  sourceText: string;
-  sourceLifecycle: 'active' | 'missing';
-  sourceImportState?: string | null;
-  targetImportState?: string | null;
-  sourceMissingSince: string | null;
-  sourceContentChanged: boolean;
-  previousSourceText: string | null;
-  currentSourceText: string;
-  sourceChangeSummary: {
-    changed: boolean;
-    missing: boolean;
-    previousText: string | null;
-    currentText: string;
-  };
-  translatedText: string;
-  instanceId: string;
-  dlcTag: string;
-  sourceScopeKind: string;
-  sourceScopeKey: string;
-  sourceLabel: string | null;
-  stringKey: string | null;
-  englishText: string;
-  vietnameseText: string;
-  aiSuggestion: string | null;
-  status: TranslationStatus;
-  displayStatus: 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
-  hasSuggestions: boolean;
-  aiProcessing: boolean;
-  aiProcessingSuggestionId: number | null;
-  humanDraftSuggestionId: number | null;
-  humanDraftText: string | null;
-  suggestionCount: number;
-  confidenceScore: number | null;
-  version: number;
-  lastEditedBy: string;
-  updatedAt: string;
-  fileId: string | null;
-  fileSlug: string | null;
-  fileTitle: string | null;
-};
-
-type WorkspaceDetail = WorkspaceListItem & {
-  projectId: string | null;
-  projectKey: string | null;
-  projectName: string | null;
-  projectKind: ProjectKind | null;
-  evaluationReason: string | null;
-  candidates: string[];
-  candidateScores: CandidateScore[] | null;
-  vectorContext: Array<{
-    memoryId: number;
-    englishText: string;
-    vietnameseText: string;
-    distance: number;
-    sourceLabel: string | null;
-    instanceId: string;
-    dlcTag: string | null;
-  }>;
-  history: Array<{
-    id: number;
-    version: number;
-    vietnameseText: string;
-    editedBy: string;
-    editSource: string;
-    createdAt: string;
-  }>;
-  options: WorkspaceSuggestion[];
-  lintDismissals?: LintDismissals;
-  glossaryMatches: Array<{
-    id: number;
-    englishTerm: string;
-    vietnameseTerm: string;
-    rulesContext: string | null;
-    isLocked?: boolean;
-  }>;
-  translationMemory: Array<{
-    memoryId: number;
-    translationId: number;
-    englishText: string;
-    vietnameseText: string;
-    dlcTag: string | null;
-    sourceLabel?: string | null;
-    distance: number;
-  }>;
-};
-
-type WorkspaceMutationResponse = {
-  success: boolean;
-  data?: {
-    id: number;
-    rowId?: string;
-    translationId?: number;
-    status: TranslationStatus;
-    version: number;
-    updatedAt: string;
-    workspaceRow?: WorkspaceDetail;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceFocusResponse = {
-  success: boolean;
-  data?: {
-    rowId: string;
-    item: WorkspaceListItemHook & {
-      projectId?: string | null;
-      projectKind?: ProjectKind | null;
-    };
-    matchedBy: string;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceBatchTransitionItem = {
-  id: number;
-  status: TranslationStatus;
-  version: number;
-  updatedAt: string;
-};
-
-type WorkspaceBulkApproveResponse = {
-  success: boolean;
-  data?: {
-    requestedCount: number;
-    approvedCount: number;
-    skippedCount: number;
-    approvedIds: number[];
-    updated: WorkspaceBatchTransitionItem[];
-    previousStatuses?: Array<{ id: number; status: TranslationStatus }>;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceBulkApprovalRevertResponse = {
-  success: boolean;
-  data?: {
-    requestedCount: number;
-    revertedCount: number;
-    skippedCount: number;
-    revertedIds: number[];
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceBulkUnapproveResponse = {
-  success: boolean;
-  data?: {
-    requestedCount: number;
-    unapprovedCount: number;
-    skippedCount: number;
-    unapprovedIds: number[];
-    updated: WorkspaceBatchTransitionItem[];
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceDeleteResponse = {
-  success: boolean;
-  data?: {
-    id: number;
-    replacement: WorkspaceDetail | null;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceEvaluateResponse = {
-  success: boolean;
-  data?: {
-    requestedCount: number;
-    eligibleCount: number;
-    queuedCount: number;
-    skippedCount: number;
-    clearedEvaluationCount?: number;
-    chunkCount?: number;
-    bulkQueued?: boolean;
-    bulkJobId?: string;
-    autoApprove?: boolean;
-    forceApprove?: boolean;
-    rowTimeoutMs?: number | null;
-    evaluationMode?: CandidateScore['evaluationMode'];
-  };
-  error?: { message?: string };
-};
-
-type ApprovedQualityFinding = {
-  translationId: number;
-  severity: 'pass' | 'warning' | 'severe';
-  reasons: string[];
-  severeReasons: string[];
-  warningReasons: string[];
-  sourcePreview: string;
-  approvedPreview: string;
-  languageStatus: string;
-  formatStatus: string;
-  riskFlags: string[];
-  lockedMissing: string[];
-  autoApproveBlockedReason: string | null;
-  staleCandidateScore: boolean;
-  needsRepair: boolean;
-};
-
-type ApprovedQualityAuditResponse = {
-  success: boolean;
-  data?: {
-    auditedCount: number;
-    passedCount: number;
-    flaggedCount: number;
-    severeCount: number;
-    warningCount: number;
-    topReasons: Array<{ reason: string; count: number }>;
-    findings: ApprovedQualityFinding[];
-    generatedAt: string;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceBatchTranslateResponse = {
-  success: boolean;
-  data?: {
-    acceptedCount: number;
-    acceptedIds: number[];
-    skippedCount: number;
-    chunkCount: number;
-    bulkQueued?: boolean;
-    bulkJobId?: string;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceBulkDeleteResponse = {
-  success: boolean;
-  data?: {
-    deletedIds?: number[];
-    deletedCount: number;
-    skippedProtected?: number;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceQueueCancelResponse = {
-  success: boolean;
-  data?: {
-    cancelledQueuedCount?: number;
-    cancelledCount: number;
-    activeUntouchedCount?: number;
-    failedSuggestionCount?: number;
-    orphanedProcessingSuggestionCount?: number;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceMemoryDeleteResponse = {
-  success: boolean;
-  data?: {
-    id: number;
-    translationId: number;
-    englishText: string;
-    vietnameseText: string;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceSyncResponse = {
-  success: boolean;
-  data?: {
-    resolvedScope: ResolvedWorkspaceScope;
-    syncedCount: number;
-    insertedCount: number;
-    updatedCount: number;
-    scopeTotalAfterSync: number;
-    workspaceRowCount: number;
-    assignment: {
-      projectId: string;
-      fileId: string;
-      fileSlug: string | null;
-      fileTitle: string | null;
-    };
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceSuggestion = {
-  id: number;
-  rawId?: number;
-  optionKey?: string;
-  kind?: 'suggestion' | 'history';
-  translationId: number;
-  suggestedText: string;
-  text?: string;
-  source: TranslationSuggestionSourceExtended;
-  sourceLabel?: string;
-  originLabels?: string[];
-  status: 'ready' | 'processing' | 'failed';
-  errorMessage: string | null;
-  completedAt: string | null;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  version?: number | null;
-  editedBy?: string | null;
-  editSource?: string | null;
-  warningOverrideReason?: string | null;
-  scoreStatus?: CandidateScore['scoreStatus'];
-  isNotScored?: boolean;
-  notScoredReason?: string | null;
-  score?: number | null;
-  scorePercent?: number | null;
-  absoluteScore?: number | null;
-  relativeRank?: number | null;
-  qualityVerdict?: CandidateScore['qualityVerdict'];
-  scoreReasoning?: string | null;
-  scoreRank?: number | null;
-  isRecommended?: boolean;
-  rubric?: CandidateScore['rubric'];
-  riskFlags?: CandidateScore['riskFlags'];
-  groundingWarnings?: CandidateScore['groundingWarnings'];
-  languageStatus?: CandidateScore['languageStatus'];
-  formatStatus?: CandidateScore['formatStatus'];
-  autoApproveEligible?: boolean;
-  autoApproveBlockedReason?: string | null;
-  evaluationVersion?: string;
-  promptHash?: string | null;
-  modelName?: string | null;
-  contextPackHash?: string | null;
-  evaluatedAt?: string | null;
-  isScoreStale?: boolean;
-  ragTrustLevel?: CandidateScore['ragTrustLevel'];
-  ragEvidenceSummary?: string;
-  evidenceWarnings?: string[];
-  qualityWarnings?: string[];
-  operationalWarnings?: string[];
-  rerankUsed?: boolean;
-  retrievalVersion?: string;
-  contextCompleteness?: CandidateScore['contextCompleteness'];
-  contextProfile?: CandidateScore['contextProfile'];
-  contextBuildMs?: number;
-  ragOnlyMs?: number;
-  llmEvalMs?: number;
-  retryMs?: number;
-  evaluationMode?: CandidateScore['evaluationMode'];
-  evaluationJobId?: string | null;
-  evaluationJobName?: string | null;
-  evaluationJobCreatedAt?: string | null;
-  evaluationRunCircuitKey?: string | null;
-  thinkingEnabled?: boolean;
-  deepEvaluateReason?: string | null;
-  llmFallbackReason?: string | null;
-  qualityFallbackReason?: string | null;
-  evaluationState?: 'queued' | 'evaluating' | 'failed' | 'completed';
-  evaluationError?: string | null;
-};
-
-type WorkspaceSuggestionCreateResponse = {
-  success: boolean;
-  data?: {
-    suggestion: WorkspaceSuggestion;
-    created: boolean;
-    queued?: boolean;
-    translationId?: number;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceSuggestionApproveResponse = {
-  success: boolean;
-  data?: {
-    translationId: number;
-    suggestionId: number;
-    status: TranslationStatus;
-    version: number;
-    updatedAt: string;
-    approvedText: string;
-    workspaceRow?: WorkspaceDetail;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceSingleEvaluationResponse = {
-  success: boolean;
-  data?: {
-    score: number;
-    scorePercent?: number;
-    absoluteScore?: number;
-    relativeRank?: number | null;
-    qualityVerdict?: CandidateScore['qualityVerdict'];
-    reasoning: string;
-    rubric?: CandidateScore['rubric'];
-    riskFlags?: CandidateScore['riskFlags'];
-    languageStatus?: CandidateScore['languageStatus'];
-    formatStatus?: CandidateScore['formatStatus'];
-    autoApproveEligible?: boolean;
-    autoApproveBlockedReason?: string | null;
-    evaluationVersion?: string;
-    promptHash?: string | null;
-    modelName?: string | null;
-    contextPackHash?: string | null;
-    evaluatedAt?: string | null;
-    ragTrustLevel?: CandidateScore['ragTrustLevel'];
-    ragEvidenceSummary?: string;
-    evidenceWarnings?: string[];
-    qualityWarnings?: string[];
-    operationalWarnings?: string[];
-    rerankUsed?: boolean;
-    retrievalVersion?: string;
-    contextCompleteness?: CandidateScore['contextCompleteness'];
-    suggestion?: WorkspaceSuggestion | null;
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceEvaluationClearResponse = {
-  success: boolean;
-  data?: {
-    translationId: number;
-    clearedCount: number;
-    option?: WorkspaceSuggestion;
-    options?: WorkspaceSuggestion[];
-  };
-  error?: { message?: string };
-};
-
-type WorkspaceSuggestionDeleteResponse = {
-  success: boolean;
-  data?: {
-    deletedId: number;
-    translationId: number;
-    workspaceRow?: WorkspaceDetail;
-    displayStatus?: WorkspaceDisplayStatus;
-    suggestionCount?: number;
-    humanDraftSuggestionId?: number | null;
-    humanDraftText?: string | null;
-    hasSuggestions?: boolean;
-  };
-  error?: { message?: string };
-};
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 type InsightTab = 'glossary' | 'memory';
@@ -1501,17 +1081,6 @@ function upsertWorkspaceOption(options: WorkspaceSuggestion[], option: Workspace
   return [option, ...options.filter((existing) => getWorkspaceOptionKey(existing) !== optionKey)];
 }
 
-function normalizeDisplayStatus(value: unknown): WorkspaceDisplayStatus {
-  return value === 'not_translated' ||
-    value === 'draft' ||
-    value === 'ai_suggested' ||
-    value === 'needs_review' ||
-    value === 'approved' ||
-    value === 'rejected'
-    ? value
-    : 'not_translated';
-}
-
 function isWorkspaceOptionApproved(detail: WorkspaceDetail | null, option: WorkspaceSuggestion | null | undefined): boolean {
   if (!detail || !option) return false;
   return (
@@ -1946,7 +1515,7 @@ function renderDiffText(
 function buildResolvedFocusScopedHref(
   pathname: string,
   currentSearchParams: string,
-  item: WorkspaceListItemHook & { projectId?: string | null; projectKind?: ProjectKind | null }
+  item: WorkspaceListItem & { projectId?: string | null; projectKind?: ProjectKind | null }
 ): string {
   const currentParams = new URLSearchParams(currentSearchParams);
   const params = new URLSearchParams();
@@ -2029,7 +1598,7 @@ function WorkspacePageContent() {
   const [listRefreshToken, setListRefreshToken] = useState(0);
   const [detailRefreshToken, setDetailRefreshToken] = useState(0);
   const [suggestionsRefreshToken, setSuggestionsRefreshToken] = useState(0);
-  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItemHook | null>(null);
+  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItem | null>(null);
   const [highlightedExternalRowId, setHighlightedExternalRowId] = useState<string | null>(null);
   const {
     optionsLoading,
@@ -2185,7 +1754,7 @@ function WorkspacePageContent() {
     clearSelection: clearSelectionState,
     handleInteraction: selectionHandleInteraction,
     handleCheckboxInteraction: selectionHandleCheckboxInteraction,
-  } = useWorkspaceSelection<WorkspaceListItemHook>({
+  } = useWorkspaceSelection<WorkspaceListItem>({
     items,
     processingIds,
     preserveMissingSelectedId: true,
@@ -6029,9 +5598,9 @@ function WorkspacePageContent() {
     totalItems,
     workspaceScreenState,
   ]);
-  const computeWorkspaceItemKey = useCallback((_: number, item: WorkspaceListItemHook) => item.id, []);
+  const computeWorkspaceItemKey = useCallback((_: number, item: WorkspaceListItem) => item.id, []);
   const renderWorkspaceListItem = useCallback(
-    (index: number, item: WorkspaceListItemHook) => {
+    (index: number, item: WorkspaceListItem) => {
       const rowIsProcessing = processingIdSet.has(item.id);
       const rowIsUnsaved = pendingTextOverrides[item.id] !== undefined;
       const rowQueueItem =

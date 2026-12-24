@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { env } from '@/lib/env';
+import { getErrorMessage } from '@/lib/errors';
 import {
   createOllamaFetch,
   getConfiguredChatProviderOrder,
@@ -10,11 +11,6 @@ import { getEvaluationChatModelName } from '@/lib/evaluation-model';
 import { getTranslationDraftModelName, getTranslationDraftProfile } from '@/lib/translation-draft-model';
 
 export const dynamic = 'force-dynamic';
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
 
 export async function GET() {
   const activeEmbeddingModel = env.OLLAMA_EMBED_MODEL.toLowerCase();

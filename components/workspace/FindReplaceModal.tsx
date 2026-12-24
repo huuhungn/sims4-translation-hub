@@ -58,7 +58,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
         </p>
 
         <div className="space-y-4">
-          <label className="space-y-2">
+          <label className="block space-y-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Tìm gì</span>
             <input
               value={findWhat}
@@ -69,7 +69,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
             />
           </label>
 
-          <label className="space-y-2">
+          <label className="block space-y-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Thay bằng</span>
             <input
               value={replaceWith}

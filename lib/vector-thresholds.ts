@@ -1,4 +1,3 @@
-export const MIN_VECTOR_SIMILARITY = 0.75;
 export const MAX_VECTOR_DISTANCE = 0.25;
 
 export function isRelevantVectorDistance(distance: number | null | undefined): boolean {

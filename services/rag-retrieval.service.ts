@@ -1447,25 +1447,6 @@ export function hasStrongApprovedEvidence(evidence: RagEvidenceItem[]): boolean 
   });
 }
 
-export function getRagTrustLevel(evidence: RagEvidenceItem[]): RagTrustLevel {
-  if (evidence.some((item) => item.trustLevel === 'critical')) return 'critical';
-  if (hasStrongApprovedEvidence(evidence)) return 'high';
-  if (evidence.some((item) => item.kind === 'approved_memory')) return 'medium';
-  if (evidence.some((item) => item.kind === 'dictionary' || item.kind === 'exact_reference')) return 'reference';
-  return 'candidate';
-}
-
-export function buildRagEvidenceSummary(evidence: RagEvidenceItem[]): string {
-  if (evidence.length === 0) return 'No RAG evidence selected.';
-  const counts = evidence.reduce<Record<string, number>>((acc, item) => {
-    acc[item.kind] = (acc[item.kind] ?? 0) + 1;
-    return acc;
-  }, {});
-  return Object.entries(counts)
-    .map(([kind, count]) => `${kind}:${count}`)
-    .join(' | ');
-}
-
 function matchesExpectedEvidence(expectedVietnameseText: string, evidence: RagEvidenceItem[]): boolean {
   const expected = normalizeText(expectedVietnameseText);
   if (!expected) return false;

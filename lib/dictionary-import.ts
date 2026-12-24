@@ -1,8 +1,4 @@
-import {
-  buildDictionaryTemplateRows as buildReferenceDictionaryTemplateRows,
-  DEFAULT_LOCALE_NAME,
-  DEFAULT_PACK_TAG,
-} from './sims-reference';
+import { buildDictionaryTemplateRows as buildReferenceDictionaryTemplateRows } from './sims-reference';
 
 export interface DictionaryTemplateRow {
   Key: string;
@@ -34,14 +30,4 @@ export function buildDictionaryTemplateCsv(): string {
 
 export function buildDictionaryTemplateRows(): DictionaryTemplateRow[] {
   return [...DICTIONARY_TEMPLATE_ROWS];
-}
-
-export function getDefaultDictionaryFallbacks(): {
-  locale: string;
-  packTag: string;
-} {
-  return {
-    locale: DEFAULT_LOCALE_NAME,
-    packTag: DEFAULT_PACK_TAG,
-  };
 }

@@ -153,7 +153,7 @@ Minimum tool checks:
 - `sims4_ai_runtime_diagnose` with `limit: 5`
 - `sims4_workspace_search_strings` with `limit: 5`
 - `sims4_workspace_get_queue_status`
-- `sims4_dictionary_search` with a small query
+- `sims4_dictionary_search` with a query of at least 3 characters
 - `sims4_dictionary_reference_status`
 - `sims4_memory_search_semantic` with `pageSize: 5`
 - `sims4_ops_list_jobs` with `limit: 10`

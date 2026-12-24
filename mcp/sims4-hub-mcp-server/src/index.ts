@@ -386,7 +386,7 @@ server.registerTool(
       interpretation: {
         activeJobsAreNotCancelledByStopQueued: true,
         longRunningJobsShouldBeInvestigatedButNotAutoFailed: true,
-        expectedWorkerCommand: 'npm run worker',
+        expectedWorkerCommand: 'node --import tsx run-worker.ts (Docker) or npm run worker (local)',
       },
     };
 

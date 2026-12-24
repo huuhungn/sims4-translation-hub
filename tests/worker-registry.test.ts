@@ -2,6 +2,7 @@
 // the log labels, the "Registered ... worker." names and the local-safe default that `run-worker.ts` hard-coded before,
 // and each row must load the worker of its own BullMQ queue with today's options.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import type { AnyWorker } from '../workers/registry';
@@ -70,6 +71,17 @@ test('the worker registry keeps the selectors, order, labels and local-safe defa
     WORKER_REGISTRY.map(({ queue, logLabel, label, localSafe }) => ({ queue, logLabel, label, localSafe })),
     BEFORE
   );
+});
+
+test('the probe row is there only with SCRATCH_PROBE_QUEUE=1', async () => {
+  const probeRows = (env: Record<string, string>) =>
+    execFileSync(
+      process.execPath,
+      ['--import', 'tsx', '-e', "console.log(require('./workers/registry').WORKER_REGISTRY.length)"],
+      { env: { ...process.env, SCRATCH_PROBE_QUEUE: '', ...env }, encoding: 'utf8' }
+    ).trim();
+  assert.equal(probeRows({}), String(BEFORE.length));
+  assert.equal(probeRows({ SCRATCH_PROBE_QUEUE: '1' }), String(BEFORE.length + 1));
 });
 
 test('each registry row loads the worker of its queue with the same BullMQ options', async () => {

@@ -69,10 +69,15 @@ services:
   worker:
     image: sims4-translation-hub:scratch
     pull_policy: never
-    command: [ "npm", "run", "worker" ]
+    command: [ "node", "--import", "tsx", "run-worker.ts" ]
+    init: true
+    stop_grace_period: 60s
     env_file:
       - .env.scratch
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # Enables the `s4hub-probe` queue of workers/scratch-probe.worker.ts; never set it on the live stack.
+      SCRATCH_PROBE_QUEUE: "1"
     depends_on:
       db:
         condition: service_healthy

@@ -35,8 +35,8 @@ import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
 import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
-import { buildModOverride, checkModOverride, englishTables, overrideFilename } from '@/scripts/release/mod-override';
-import { readStbl, stripTestMarker, type StblResource } from '@/scripts/release/package-readback';
+import { buildModOverride, checkModOverride, englishTables, overrideFilename } from '@/domain/stbl/mod-override';
+import { readStbl, stripTestMarker, type StblResource } from '@/domain/stbl/package-readback';
 import { getLoadedGameVersion } from './game-string-context.service';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
@@ -1300,7 +1300,7 @@ export async function exportWorkspacePackage(fileId: string, testMode = false): 
 }
 
 /**
- * A mod's translation as an override of the mod's own English tables (scripts/release/mod-override.ts). The hub does
+ * A mod's translation as an override of the mod's own English tables (domain/stbl/mod-override.ts). The hub does
  * not store a mod's table group and instance, so they come from the mod's .package uploaded with the request.
  */
 export async function exportWorkspaceModOverride(

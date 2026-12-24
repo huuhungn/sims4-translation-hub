@@ -9,7 +9,7 @@ import type { RagEvidenceItem, RagRetrievalResult } from '../services/rag-retrie
 import type { WorkspaceOptionDto } from '../services/translation-suggestions.service';
 
 process.env.SKIP_ENV_VALIDATION = '1';
-process.env.AUTO_APPROVE_MIN_SCORE_PERCENT = '95';
+process.env.AUTO_APPROVE_MIN_SCORE_PERCENT = '99';
 process.env.RAG_TRUST_MIN_MEMORY_ROWS = '50';
 process.env.RAG_TRUST_MIN_EVAL_CASES = '50';
 process.env.RAG_TRUST_MIN_RECALL_AT_SELECTED = '0.6';
@@ -22,17 +22,23 @@ process.env.EVALUATION_CHAT_MODEL = '';
 
 async function main() {
   const {
-    applyCandidateCloseTiePolicy,
+    applyCandidateCloseTiePolicy: serviceApplyCandidateCloseTiePolicy,
     compactContextPackForEvaluation,
     EVALUATION_RAG_BUDGET_PROFILE,
     EvaluationTimeoutError,
-    finalizeCandidateEvaluation,
+    finalizeCandidateEvaluation: serviceFinalizeCandidateEvaluation,
     getEvaluationPromptMode,
     parseWorkspaceOptionBatchEvaluationOutput,
     reconcileWorkspaceOptionBatchScores,
     resolveConsistentTieBreakResults,
     withEvaluationLlmTimeout,
   } = await import('../services/evaluation.service');
+  const {
+    applyCandidateCloseTiePolicy,
+    finalizeCandidateEvaluation: finalizeCandidateEvaluationAt,
+  } = await import('../domain/evaluation/candidate-policy');
+  const finalizeCandidateEvaluation: typeof serviceFinalizeCandidateEvaluation = (englishText, vietnameseText, draft, options) =>
+    finalizeCandidateEvaluationAt(englishText, vietnameseText, draft, 95, options);
   const { validateReasoningGroundingWithMetadata } = await import('../domain/evaluation/deterministic-checks');
   const { inspectTranslationCandidate, shouldUseDeterministicWorkspaceScore } = await import('../domain/evaluation/safety');
   const {
@@ -1033,7 +1039,7 @@ async function main() {
   assert.equal(compareProtectedSyntax('Line one.\r\nLine two.', 'Dòng một. Dòng hai.').matches, false);
   assert.equal(repairGeneratedProtectedSyntax('Line one.\r\nLine two.', 'Dòng một.\nDòng hai.').changed, false);
 
-  const tiedScores = applyCandidateCloseTiePolicy([
+  const closeTieCandidates: Parameters<typeof applyCandidateCloseTiePolicy>[0] = [
     {
       id: 'A',
       text: goodVietnamese,
@@ -1060,11 +1066,30 @@ async function main() {
       autoApproveEligible: true,
       autoApproveBlockedReason: null,
     },
-  ]);
+  ];
+  const tiedScores = applyCandidateCloseTiePolicy(closeTieCandidates, 95);
   assert.equal(tiedScores[0].autoApproveEligible, false);
   assert.equal(tiedScores[1].autoApproveEligible, false);
   assert.ok(tiedScores[0].riskFlags?.includes('close_tie'));
   assert.ok(tiedScores[1].riskFlags?.includes('close_tie'));
+
+  // The service wrappers pass env.AUTO_APPROVE_MIN_SCORE_PERCENT to the domain policy and return the same result.
+  const envMinScorePercent = Number(process.env.AUTO_APPROVE_MIN_SCORE_PERCENT);
+  for (const score of [10, 9.5, 9.4]) {
+    const draft = { ...perfectDraft, score };
+    assert.deepEqual(
+      serviceFinalizeCandidateEvaluation(source, goodVietnamese, draft),
+      finalizeCandidateEvaluationAt(source, goodVietnamese, draft, envMinScorePercent)
+    );
+  }
+  assert.deepEqual(
+    serviceApplyCandidateCloseTiePolicy(closeTieCandidates),
+    applyCandidateCloseTiePolicy(closeTieCandidates, envMinScorePercent)
+  );
+  const thresholdDraft = { ...perfectDraft, score: 9.5 };
+  assert.equal(finalizeCandidateEvaluationAt(source, goodVietnamese, thresholdDraft, 95).autoApproveEligible, true);
+  assert.equal(finalizeCandidateEvaluationAt(source, goodVietnamese, thresholdDraft, 96).autoApproveEligible, false);
+  assert.deepEqual(applyCandidateCloseTiePolicy(closeTieCandidates, 99), closeTieCandidates);
 
   await assert.rejects(
     withEvaluationLlmTimeout(() => new Promise(() => undefined), 20, 'unit test timeout'),

@@ -168,6 +168,8 @@ const replyKeyByScenario: Record<string, string> = {
 };
 // A broken timeout wiring falls back to the 12 h getter value and hangs the stubbed call: fail fast instead.
 const REPLAY_TEST_OPTIONS = { timeout: 10_000 };
+// Imported before the first test, so a slow import on a busy machine does not count against that limit.
+test.before(async () => { await loadEvaluation(); });
 
 const workspaceRuns: Record<string, Awaited<ReturnType<typeof withReplayedChat>>> = {};
 

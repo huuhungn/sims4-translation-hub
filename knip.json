@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/etl/embed-knowledge-base.ts",
+        "scripts/etl/extract-glossary-candidates.ts",
+        "scripts/etl/parse-wiki-dump.ts",
+        "scripts/ops/redis-auth-probe.ts",
+        "tests/db/setup.ts"
+      ]
+    },
+    "mcp/sims4-hub-mcp-server": {}
+  }
+}

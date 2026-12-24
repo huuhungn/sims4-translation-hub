@@ -2709,7 +2709,9 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   imported only by that page). One file of 677 lines cannot fit the budget, so W6-09c3 needs an orchestrator size ruling
   before merge, like W2-01b. `npx knip` reports 0 unused files only after W6-09c3, with the W6-09c2 `knip.json` naming
   the entry files that default knip cannot see (the MCP server, spawned or hand-run scripts, `tests/db/setup.ts`).
-  W6-10a and W6-10b depend on W6-09c1 and W6-09c2 only; W6-09c3 blocks only D4.
+  W6-10a and W6-10b depend on W6-09c1 and W6-09c2 only; W6-09c3 blocks only D4. The `knip.json` entries
+  `embed-knowledge-base.ts` and `extract-glossary-candidates.ts` are provisional: the owner question of deadcode F8
+  (are they still run by hand?) is open, so a "0 unused files" report does not prove these two are alive.
 
 ### W6-10a Delete dead exports: translation and suggestion services
 - Type: refactor (dead code); Size: ~-250; Deps: W6-09c, W6-01; Parallel: yes with W6-10b; OWNER-NOTIFY: no

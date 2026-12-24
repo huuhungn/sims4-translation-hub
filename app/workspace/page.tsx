@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
 import { findRowToOpen } from '@/lib/workspace-open-row';
+import { getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
 import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
@@ -644,6 +645,11 @@ type DraftHistoryEntry = {
 };
 
 const EDITOR_ID = 'admin@sims4.local';
+
+function getJumpEndMessage(jump: Pick<PageJump, 'direction' | 'unapprovedOnly'>): string {
+  if (!jump.unapprovedOnly) return 'Đã duyệt. Đây là dòng cuối của danh sách.';
+  return jump.direction === 1 ? 'Không còn dòng chưa duyệt nào phía sau.' : 'Không còn dòng chưa duyệt nào phía trước.';
+}
 const quickFilterOptions: WorkspaceFilter[] = ['all', 'not_translated', 'draft', 'ai_suggested', 'needs_review', 'approved'];
 const sourceFilterOptions: WorkspaceSourceFilter[] = [
   'all',
@@ -2079,6 +2085,7 @@ function WorkspacePageContent() {
     totalItems,
     scopeTotal,
     page: workspacePage,
+    loadedPage: loadedWorkspacePage,
     pageSize: workspacePageSize,
     totalPages: workspaceTotalPages,
     countsExact,
@@ -2412,6 +2419,7 @@ function WorkspacePageContent() {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [pageJumping, setPageJumping] = useState(false);
   // Undo for the last bulk approve, shown only while its own success message is on screen.
   const [bulkApproveUndo, setBulkApproveUndo] = useState<{ entries: BulkApprovalUndoEntry[]; message: string } | null>(null);
   const [undoingBulkApprove, setUndoingBulkApprove] = useState(false);
@@ -2736,7 +2744,7 @@ function WorkspacePageContent() {
   const detailAiBusy = isQueueItemBusy(detailQueueItem) || isDetailProcessing;
   const detailEvaluationBusy = isEvaluationQueueItemBusy(detailQueueItem);
   const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem);
-  const detailMutationLocked = detailAiBusy;
+  const detailMutationLocked = detailAiBusy || pageJumping;
   const evaluateOptionsLabel =
     evaluatingSuggestionId === -1
       ? 'Đang xếp hàng…'
@@ -3212,11 +3220,45 @@ function WorkspacePageContent() {
     }
   }, [detail, draftText, loadDraftBaseline, resetDraftHistory, selectedId]);
 
+  // A move to the next unapproved row that waits for another page. `from` and `fromState` are what the list showed at
+  // the start. Until it ends the draft, the ticks and the open row are locked: the landing would drop a change to them.
+  const pageJumpRef = useRef<(PageJump & { from: { page: number }; fromState: typeof listState }) | null>(null);
+  const setPageJump = useCallback((jump: typeof pageJumpRef.current) => {
+    pageJumpRef.current = jump;
+    setPageJumping(jump !== null);
+  }, []);
+  useEffect(() => {
+    setPageJump(null);
+  }, [aiScoreFilter, contentFilter, deferredSearchQuery, scopeKey, setPageJump, sortOrder, sourceFilter, statusFilter, workspacePageSize]);
+
   // After the draft effect above: a rename here changes its ref, and it must not see that with the old selection.
   const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
   useEffect(() => {
     const openRowInList = items.some((item) => item.id === selectedId);
     if (openRowInList) rowsWithOpenRowRef.current = items;
+
+    const jump = pageJumpRef.current;
+    const loadFailed = listState.kind === 'error' || (listState.kind === 'ready' && Boolean(listState.refreshError));
+    if (jump && loadFailed && listState !== jump.fromState) {
+      setPageJump(null);
+    } else if (jump && loadedWorkspacePage && loadedWorkspacePage !== jump.from && loadedWorkspacePage.page === workspacePage) {
+      const step = getPageJumpStep(jump, { rows: items, page: workspacePage, totalPages: workspaceTotalPages });
+      if ('page' in step) {
+        setPageJump({ ...jump, page: step.page, pagesLeft: jump.pagesLeft - 1, from: loadedWorkspacePage, fromState: listState });
+        setWorkspacePage(step.page);
+        return;
+      }
+      setPageJump(null);
+      if ('open' in step) {
+        setSelectedId(step.open);
+        return;
+      }
+      setSuccessMessage(
+        step.stop === 'limit'
+          ? `Đã xem ${PAGE_JUMP_LIMIT} trang mà chưa gặp dòng chưa duyệt. Bấm lại để tìm tiếp, hoặc lọc theo trạng thái cho nhanh.`
+          : getJumpEndMessage(jump)
+      );
+    }
 
     if (listState.kind !== 'ready' && listState.kind !== 'empty') {
       return;
@@ -3240,7 +3282,19 @@ function WorkspacePageContent() {
         setSelectedId(nextId);
       }
     }
-  }, [focusedExternalItem?.id, items, listState.kind, renameRow, selectedId, setSelectedId]);
+  }, [
+    focusedExternalItem?.id,
+    items,
+    listState,
+    loadedWorkspacePage,
+    renameRow,
+    selectedId,
+    setPageJump,
+    setSelectedId,
+    setWorkspacePage,
+    workspacePage,
+    workspaceTotalPages,
+  ]);
 
   useEffect(() => {
     listLoadingRef.current = initialListLoading;
@@ -3732,9 +3786,10 @@ function WorkspacePageContent() {
     (nextPage: number) => {
       const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
       clearSelection();
+      setPageJump(null);
       setWorkspacePage(safePage);
     },
-    [clearSelection, setWorkspacePage, workspaceTotalPages]
+    [clearSelection, setPageJump, setWorkspacePage, workspaceTotalPages]
   );
 
   const applyPageJumpValue = useCallback(() => {
@@ -4558,6 +4613,7 @@ function WorkspacePageContent() {
     index: number,
     isCheckboxClick = false
   ) => {
+    if (pageJumpRef.current) return;
     if (isCheckboxClick) {
       setAllWorkspaceSelected(false);
     }
@@ -4565,11 +4621,13 @@ function WorkspacePageContent() {
   }, [selectionHandleInteraction]);
 
   const handleCheckboxInteraction = useCallback((id: string, index: number) => {
+    if (pageJumpRef.current) return;
     setAllWorkspaceSelected(false);
     selectionHandleCheckboxInteraction(id, index);
   }, [selectionHandleCheckboxInteraction]);
 
   const toggleSelectAllVisible = useCallback(() => {
+    if (pageJumpRef.current) return;
     setAllWorkspaceSelected(false);
 
     if (allVisibleSelected) {
@@ -4582,6 +4640,7 @@ function WorkspacePageContent() {
   }, [allVisibleSelected, selectableVisibleItemIds, setSelectedIds]);
 
   const selectAllAcrossWorkspace = () => {
+    if (pageJumpRef.current) return;
     if (totalItems <= 0) {
       return;
     }
@@ -5558,6 +5617,39 @@ function WorkspacePageContent() {
   handleApproveSuggestionRef.current = handleApproveSuggestion;
   handleBulkApproveRef.current = handleBulkApprove;
 
+  /** Goes on to the pages after (or before) this one when it holds no row to move to. */
+  const startPageJump = (direction: 1 | -1, unapprovedOnly: boolean) => {
+    if (pageJumpRef.current || !loadedWorkspacePage) return;
+    // After a failed load the rows are still those of the page before it.
+    const { page: shownPage } = loadedWorkspacePage;
+    // Under a filter the rows saved or approved here leave this page at the next load and rows of the next page slide
+    // into their place, so this page is loaded again first.
+    const page = direction === 1 && hasActiveWorkspaceFilter ? shownPage : shownPage + direction;
+    const jump = {
+      direction,
+      unapprovedOnly,
+      page,
+      pagesLeft: PAGE_JUMP_LIMIT,
+      seen: new Set(itemsRef.current.map(pageJumpRowKey)),
+      from: loadedWorkspacePage,
+      fromState: listState,
+    };
+    if (page < 1 || page > workspaceTotalPages || (unapprovedOnly && statusFilter === 'approved')) {
+      setSuccessMessage(getJumpEndMessage(jump));
+      return;
+    }
+    if (selectedIds.length > 0 || allWorkspaceSelected) {
+      setErrorMessage('Dòng tiếp theo nằm ở trang khác. Hãy bỏ chọn các dòng đang tích rồi chuyển, vì sang trang sẽ mất các dấu tích.');
+      return;
+    }
+    setPageJump(jump);
+    setErrorMessage(null);
+    if (page === workspacePage) refreshList();
+    else setWorkspacePage(page);
+  };
+  const startPageJumpRef = useRef(startPageJump);
+  startPageJumpRef.current = startPageJump;
+
   const selectNextWorkspaceRow = useCallback(() => {
     const currentSelectedId = selectedIdRef.current;
     const safeItems = itemsRef.current;
@@ -5565,6 +5657,8 @@ function WorkspacePageContent() {
     const currentIndex = safeItems.findIndex((item) => item.id === currentSelectedId);
     if (currentIndex >= 0 && currentIndex < safeItems.length - 1) {
       setSelectedId(safeItems[currentIndex + 1].id);
+    } else if (currentIndex >= 0) {
+      startPageJumpRef.current(1, false);
     }
   }, [setSelectedId]);
 
@@ -5652,13 +5746,15 @@ function WorkspacePageContent() {
         }
       }
 
+      const draftBlocksMove = () => {
+        const unsaved = draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current;
+        if (unsaved) setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
+        return unsaved;
+      };
       const goToRow = (nextItem: WorkspaceListItem) => {
         event.preventDefault();
-        if (draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current) {
-          setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
-          return;
-        }
-        setSelectedId(nextItem.id);
+        if (pageJumpRef.current) return;
+        if (!draftBlocksMove()) setSelectedId(nextItem.id);
       };
       const rowKeyAction = getWorkspaceRowKeyAction(event, {
         modalOpen: replaceModalOpen,
@@ -5702,15 +5798,17 @@ function WorkspacePageContent() {
 
       const shortcut = getWorkspaceShortcutAction(event, {
         modalOpen: replaceModalOpen,
-        inOtherEditable: isEditableTarget && !inDraftTextarea,
+        inOtherEditable: isEditableTarget && !inDraftTextarea && !isCheckbox,
       });
       if (shortcut) {
         event.preventDefault();
         if (shortcut.type === 'jump-unapproved') {
+          if (pageJumpRef.current) return;
           const safeItems = itemsRef.current;
           const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
           const nextIndex = findNextUnapprovedIndex(safeItems, currentIndex, shortcut.direction);
           if (nextIndex !== null) goToRow(safeItems[nextIndex]);
+          else if (!draftBlocksMove()) startPageJumpRef.current(shortcut.direction, true);
         } else if (!selectedId) {
           return;
         } else if (shortcut.type === 'copy-source') {
@@ -7671,7 +7769,9 @@ function WorkspacePageContent() {
                         onKeyUp={(event) => rememberDraftSelection(event.currentTarget)}
                         onSelect={(event) => rememberDraftSelection(event.currentTarget)}
                         spellCheck={false}
-                        disabled={savingSuggestion || detailMutationLocked}
+                        disabled={savingSuggestion || detailAiBusy}
+                        // Read-only, not disabled: the focus stays here for the row that opens next.
+                        readOnly={pageJumping}
                         placeholder="Soạn gợi ý bản dịch mới tại đây…"
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />

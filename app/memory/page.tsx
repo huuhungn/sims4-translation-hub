@@ -516,7 +516,7 @@ export default function MemoryPage() {
               ) : null}
 
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-border text-sm">
+                <table className="min-w-[760px] w-full divide-y divide-border text-sm">
                   <thead className="bg-card text-left text-xs uppercase tracking-[0.18em] text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">

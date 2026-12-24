@@ -666,7 +666,7 @@ export default function DictionaryExplorerPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm text-foreground/80">
+              <table className="min-w-[760px] w-full text-left text-sm text-foreground/80">
                 <thead className="text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">

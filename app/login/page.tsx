@@ -67,7 +67,7 @@ export default function LoginPage() {
                 <p className="text-sm font-semibold text-muted-foreground">Không gian Việt hóa riêng tư</p>
               </div>
             </div>
-            <p className="text-5xl font-black tracking-tight text-foreground">
+            <p className="text-balance text-5xl font-black tracking-tight text-foreground">
               Quyền quản trị cho công việc dịch.
             </p>
             <p className="mt-5 text-lg font-medium leading-8 text-muted-foreground">

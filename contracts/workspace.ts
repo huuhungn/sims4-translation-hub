@@ -1,10 +1,25 @@
-import type { CandidateScore, ProjectKind, ResolvedWorkspaceScope, TranslationStatus } from '@/types';
+import type { CandidateScore, ProjectKind, ResolvedWorkspaceScope, SourceScopeKind, TranslationStatus } from '@/types';
+import type { GlossaryMatchRule } from '@/lib/glossary-matching';
 import type { LintDismissals } from '@/lib/lint-dismissal';
-import type { WorkspaceDisplayStatus } from '@/hooks/workspace/useWorkspaceScope';
-import type { WorkspaceListItemHook } from '@/hooks/workspace/useWorkspaceList';
 import type { WorkspaceSuggestion } from './workspace-options';
 
-export type WorkspaceListItem = {
+// Workspace DTOs declared once for the service, the API routes, the hooks and the page. `TDate` is `Date` where the
+// service builds a value and `string` in the JSON that the page and hooks read.
+
+export type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
+
+export function normalizeDisplayStatus(value: unknown): WorkspaceDisplayStatus {
+  return value === 'not_translated' ||
+    value === 'draft' ||
+    value === 'ai_suggested' ||
+    value === 'needs_review' ||
+    value === 'approved' ||
+    value === 'rejected'
+    ? value
+    : 'not_translated';
+}
+
+export interface WorkspaceListItemOf<TDate> {
   id: string;
   translationId: number | null;
   sourceId: string | null;
@@ -14,7 +29,7 @@ export type WorkspaceListItem = {
   sourceLifecycle: 'active' | 'missing';
   sourceImportState?: string | null;
   targetImportState?: string | null;
-  sourceMissingSince: string | null;
+  sourceMissingSince: TDate | null;
   sourceContentChanged: boolean;
   previousSourceText: string | null;
   currentSourceText: string;
@@ -27,7 +42,7 @@ export type WorkspaceListItem = {
   translatedText: string;
   instanceId: string;
   dlcTag: string;
-  sourceScopeKind: string;
+  sourceScopeKind: SourceScopeKind;
   sourceScopeKey: string;
   sourceLabel: string | null;
   stringKey: string | null;
@@ -35,7 +50,7 @@ export type WorkspaceListItem = {
   vietnameseText: string;
   aiSuggestion: string | null;
   status: TranslationStatus;
-  displayStatus: 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
+  displayStatus: WorkspaceDisplayStatus;
   hasSuggestions: boolean;
   aiProcessing: boolean;
   aiProcessingSuggestionId: number | null;
@@ -45,13 +60,13 @@ export type WorkspaceListItem = {
   confidenceScore: number | null;
   version: number;
   lastEditedBy: string;
-  updatedAt: string;
+  updatedAt: TDate;
   fileId: string | null;
   fileSlug: string | null;
   fileTitle: string | null;
-};
+}
 
-export type WorkspaceDetail = WorkspaceListItem & {
+export interface WorkspaceDetailOf<TDate, TOption> extends WorkspaceListItemOf<TDate> {
   projectId: string | null;
   projectKey: string | null;
   projectName: string | null;
@@ -74,17 +89,18 @@ export type WorkspaceDetail = WorkspaceListItem & {
     vietnameseText: string;
     editedBy: string;
     editSource: string;
-    createdAt: string;
+    createdAt: TDate;
   }>;
-  options: WorkspaceSuggestion[];
-  lintDismissals?: LintDismissals;
+  options: TOption[];
+  /** Lint warnings a reviewer dismissed that still hold for the saved text (see lib/lint-dismissal.ts). */
+  lintDismissals: LintDismissals;
   glossaryMatches: Array<{
     id: number;
     englishTerm: string;
     vietnameseTerm: string;
     rulesContext: string | null;
     isLocked?: boolean;
-  }>;
+  } & GlossaryMatchRule>;
   translationMemory: Array<{
     memoryId: number;
     translationId: number;
@@ -94,6 +110,14 @@ export type WorkspaceDetail = WorkspaceListItem & {
     sourceLabel?: string | null;
     distance: number;
   }>;
+}
+
+/** A workspace row as the list and detail routes send it. */
+export type WorkspaceListItem = WorkspaceListItemOf<string>;
+
+/** The row detail as the page and hooks hold it; a detail patched on the page may lack `lintDismissals`. */
+export type WorkspaceDetail = Omit<WorkspaceDetailOf<string, WorkspaceSuggestion>, 'lintDismissals'> & {
+  lintDismissals?: LintDismissals;
 };
 
 export type WorkspaceMutationResponse = {
@@ -114,7 +138,7 @@ export type WorkspaceFocusResponse = {
   success: boolean;
   data?: {
     rowId: string;
-    item: WorkspaceListItemHook & {
+    item: WorkspaceListItem & {
       projectId?: string | null;
       projectKind?: ProjectKind | null;
     };

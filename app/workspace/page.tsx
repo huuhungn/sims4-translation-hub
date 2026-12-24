@@ -82,13 +82,12 @@ import {
   useWorkspaceScope,
   type WorkspaceAiScoreFilter,
   type WorkspaceContentFilter,
-  type WorkspaceDisplayStatus,
   type WorkspaceFilter,
   type WorkspaceSort,
   type WorkspaceSourceFilter,
 } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
-import { useWorkspaceList, type WorkspaceListItemHook } from '@/hooks/workspace/useWorkspaceList';
+import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
 import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
@@ -111,27 +110,29 @@ import {
 } from '@/lib/translation-review-audit';
 import { applyTranslationLintFixes, DISMISSABLE_LINT_CODES } from '@/lib/translation-lint';
 import type { LintDismissals } from '@/lib/lint-dismissal';
-import type {
-  WorkspaceListItem,
-  WorkspaceDetail,
-  WorkspaceMutationResponse,
-  WorkspaceFocusResponse,
-  WorkspaceBulkApproveResponse,
-  WorkspaceBulkApprovalRevertResponse,
-  WorkspaceBulkUnapproveResponse,
-  WorkspaceDeleteResponse,
-  WorkspaceEvaluateResponse,
-  ApprovedQualityAuditResponse,
-  WorkspaceBatchTranslateResponse,
-  WorkspaceBulkDeleteResponse,
-  WorkspaceQueueCancelResponse,
-  WorkspaceMemoryDeleteResponse,
-  WorkspaceSyncResponse,
-  WorkspaceSuggestionCreateResponse,
-  WorkspaceSuggestionApproveResponse,
-  WorkspaceSingleEvaluationResponse,
-  WorkspaceEvaluationClearResponse,
-  WorkspaceSuggestionDeleteResponse,
+import {
+  normalizeDisplayStatus,
+  type WorkspaceDisplayStatus,
+  type WorkspaceListItem,
+  type WorkspaceDetail,
+  type WorkspaceMutationResponse,
+  type WorkspaceFocusResponse,
+  type WorkspaceBulkApproveResponse,
+  type WorkspaceBulkApprovalRevertResponse,
+  type WorkspaceBulkUnapproveResponse,
+  type WorkspaceDeleteResponse,
+  type WorkspaceEvaluateResponse,
+  type ApprovedQualityAuditResponse,
+  type WorkspaceBatchTranslateResponse,
+  type WorkspaceBulkDeleteResponse,
+  type WorkspaceQueueCancelResponse,
+  type WorkspaceMemoryDeleteResponse,
+  type WorkspaceSyncResponse,
+  type WorkspaceSuggestionCreateResponse,
+  type WorkspaceSuggestionApproveResponse,
+  type WorkspaceSingleEvaluationResponse,
+  type WorkspaceEvaluationClearResponse,
+  type WorkspaceSuggestionDeleteResponse,
 } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 
@@ -1080,17 +1081,6 @@ function upsertWorkspaceOption(options: WorkspaceSuggestion[], option: Workspace
   return [option, ...options.filter((existing) => getWorkspaceOptionKey(existing) !== optionKey)];
 }
 
-function normalizeDisplayStatus(value: unknown): WorkspaceDisplayStatus {
-  return value === 'not_translated' ||
-    value === 'draft' ||
-    value === 'ai_suggested' ||
-    value === 'needs_review' ||
-    value === 'approved' ||
-    value === 'rejected'
-    ? value
-    : 'not_translated';
-}
-
 function isWorkspaceOptionApproved(detail: WorkspaceDetail | null, option: WorkspaceSuggestion | null | undefined): boolean {
   if (!detail || !option) return false;
   return (
@@ -1525,7 +1515,7 @@ function renderDiffText(
 function buildResolvedFocusScopedHref(
   pathname: string,
   currentSearchParams: string,
-  item: WorkspaceListItemHook & { projectId?: string | null; projectKind?: ProjectKind | null }
+  item: WorkspaceListItem & { projectId?: string | null; projectKind?: ProjectKind | null }
 ): string {
   const currentParams = new URLSearchParams(currentSearchParams);
   const params = new URLSearchParams();
@@ -1608,7 +1598,7 @@ function WorkspacePageContent() {
   const [listRefreshToken, setListRefreshToken] = useState(0);
   const [detailRefreshToken, setDetailRefreshToken] = useState(0);
   const [suggestionsRefreshToken, setSuggestionsRefreshToken] = useState(0);
-  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItemHook | null>(null);
+  const [focusedExternalItem, setFocusedExternalItem] = useState<WorkspaceListItem | null>(null);
   const [highlightedExternalRowId, setHighlightedExternalRowId] = useState<string | null>(null);
   const {
     optionsLoading,
@@ -1764,7 +1754,7 @@ function WorkspacePageContent() {
     clearSelection: clearSelectionState,
     handleInteraction: selectionHandleInteraction,
     handleCheckboxInteraction: selectionHandleCheckboxInteraction,
-  } = useWorkspaceSelection<WorkspaceListItemHook>({
+  } = useWorkspaceSelection<WorkspaceListItem>({
     items,
     processingIds,
     preserveMissingSelectedId: true,
@@ -5608,9 +5598,9 @@ function WorkspacePageContent() {
     totalItems,
     workspaceScreenState,
   ]);
-  const computeWorkspaceItemKey = useCallback((_: number, item: WorkspaceListItemHook) => item.id, []);
+  const computeWorkspaceItemKey = useCallback((_: number, item: WorkspaceListItem) => item.id, []);
   const renderWorkspaceListItem = useCallback(
-    (index: number, item: WorkspaceListItemHook) => {
+    (index: number, item: WorkspaceListItem) => {
       const rowIsProcessing = processingIdSet.has(item.id);
       const rowIsUnsaved = pendingTextOverrides[item.id] !== undefined;
       const rowQueueItem =

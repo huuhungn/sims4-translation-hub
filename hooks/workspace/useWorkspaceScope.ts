@@ -3,14 +3,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ProjectKind, ResolvedWorkspaceScope, TranslationStatus } from '@/types';
 import { DEFAULT_PACK_TAG, getPackDisplayName } from '@/lib/sims-reference';
 import { buildWorkspaceScopedHref, getWorkspaceScopeSearchParams } from '@/lib/workspace-url';
-
-export type WorkspaceDisplayStatus =
-  | 'not_translated'
-  | 'draft'
-  | 'ai_suggested'
-  | 'needs_review'
-  | 'approved'
-  | 'rejected';
+import type { WorkspaceDisplayStatus } from '@/contracts/workspace';
 
 export type WorkspaceFilter = 'all' | TranslationStatus | WorkspaceDisplayStatus;
 export type WorkspaceSourceFilter =

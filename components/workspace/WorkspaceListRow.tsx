@@ -5,10 +5,10 @@ import { AlertTriangle, Copy, Hourglass, Languages, Loader2, MoveHorizontal } fr
 import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { TranslationStatus } from '@/types';
+import { normalizeDisplayStatus, type WorkspaceDisplayStatus } from '@/contracts/workspace';
 import { getReviewSignals } from './review-signals';
 import { SearchHits } from './SearchHits';
 
-type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
 export type WorkspaceAiQueueState = 'idle' | 'queued' | 'generating' | 'evaluating' | 'failed';
 type WorkspaceAiTaskKind = 'generation' | 'evaluation' | 'batch_translate';
 
@@ -29,17 +29,6 @@ const displayStatusPillClassNames: Record<WorkspaceDisplayStatus, string> = {
   approved: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-700',
   rejected: 'border-rose-400/45 bg-rose-500/15 text-rose-700',
 };
-
-function normalizeDisplayStatus(status: unknown): WorkspaceDisplayStatus {
-  return status === 'not_translated' ||
-    status === 'draft' ||
-    status === 'ai_suggested' ||
-    status === 'needs_review' ||
-    status === 'approved' ||
-    status === 'rejected'
-    ? status
-    : 'not_translated';
-}
 
 type WorkspaceRowItem = {
   id: string;

@@ -2637,6 +2637,13 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   confirm the job finished or returned to the queue and the process exited inside the grace period.
 - Acceptance: clean exit within 60 s; old behaviour (hard kill) shown in the test's first commit.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-25): the compose keys also set the worker `command` to `node --import tsx run-worker.ts`
+  instead of `npm run worker`. The `tsx` CLI sends SIGKILL to its child when the child does not answer SIGTERM within
+  about 60 ms, so a busy worker is still killed at once with `init` and the grace period alone. Evidence in the SCRATCH
+  worker container, one script that blocks the event loop for 300 ms at a time: `tsx` exits 143 after 77 ms and the
+  handler never runs; `node --import tsx` runs the handler and exits 0. Extra files: `workers/registry.ts`,
+  `workers/scratch-probe.worker.ts` (the probe queue), `tests/run-worker-shutdown.test.ts`,
+  `tests/worker-registry.test.ts`, `Dockerfile` (two comments).
 
 ### W6-08 Compose env anchor and env schema parity
 - Type: ops; Size: ~150; Deps: W6-07b; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no

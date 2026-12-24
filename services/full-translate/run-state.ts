@@ -52,8 +52,9 @@ export type FullTranslateStopRequest = {
   requestedBy: string;
 };
 
-// The characters normalizeFullTranslateRunId leaves. A run id becomes a file name, so nothing else may reach a path.
-export const RUN_ID_PATTERN = /^[a-zA-Z0-9:_-]{1,120}$/;
+// What normalizeFullTranslateRunId leaves. A run id becomes a file name, so nothing else may reach a path, and a CLI
+// argument, so it never starts like a flag.
+export const RUN_ID_PATTERN = /^(?!-)[a-zA-Z0-9:_-]{1,120}$/;
 
 function runFile(dir: string, runId: string, prefix: string, suffix: string): string {
   if (!RUN_ID_PATTERN.test(runId)) throw new Error('Invalid full-translate run id.');
@@ -193,5 +194,5 @@ export function createUiFullTranslateRunId(): string {
 export function normalizeFullTranslateRunId(value: string | null | undefined): string {
   const trimmed = value?.trim();
   const fallback = createUiFullTranslateRunId();
-  return (trimmed || fallback).replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 120);
+  return (trimmed || fallback).replace(/[^a-zA-Z0-9:_-]/g, '_').replace(/^-/, '_').slice(0, 120);
 }

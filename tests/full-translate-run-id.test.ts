@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NextRequest } from 'next/server';
+import type { OpsJobRow } from '../services/ops.service';
+import { getFullTranslateJobRunId } from '../app/api/workspace/full-translate/shared';
 import { POST as startRun } from '../app/api/workspace/full-translate/route';
 import { POST as stopRun } from '../app/api/workspace/full-translate/stop/route';
 import {
@@ -15,19 +17,25 @@ import {
   stopRequestPath,
 } from '../services/full-translate/run-state';
 
-const BAD_IDS = ['../../../etc/passwd', '..', 'a/b', 'a\\b', 'run.1', 'run 1', 'run-1\n', 'a'.repeat(121)];
+const BAD_IDS = ['../../../etc/passwd', '..', 'a/b', 'a\\b', 'run.1', 'run 1', 'run-1\n', '--json-report', 'a'.repeat(121)];
 const PATH_HELPERS = { statePath, stopRequestPath, defaultReportPath, defaultJsonReportPath };
 
 for (const [name, helper] of Object.entries(PATH_HELPERS)) {
   test(`${name} refuses an id that is not a plain file name`, () => {
     for (const id of [...BAD_IDS, '']) assert.throws(() => helper(id), /Invalid full-translate run id/, id);
-    for (const id of [createUiFullTranslateRunId(), normalizeFullTranslateRunId('../x y'), 'ok:id_-1']) {
+    for (const id of [createUiFullTranslateRunId(), normalizeFullTranslateRunId('../x y'), normalizeFullTranslateRunId('--json-report'), 'ok:id_-1']) {
       assert.ok(helper(id).includes(id));
     }
   });
 }
 
-test('a job that carries such an id has no stop request, so the status page still loads', async () => {
+test('the id of a job is the one its worker uses, so a stop request reaches the run', () => {
+  const job = (runId: string) => ({ data: { runId } }) as unknown as OpsJobRow;
+  assert.equal(getFullTranslateJobRunId(job('my.run')), normalizeFullTranslateRunId('my.run'));
+  assert.equal(getFullTranslateJobRunId(job('  ')), null);
+});
+
+test('such an id has no stop request', async () => {
   assert.equal(await readStopRequest('../x'), null);
 });
 

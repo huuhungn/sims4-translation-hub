@@ -5612,7 +5612,9 @@ function WorkspacePageContent() {
         return;
       }
 
-      if (key === 'escape' && !replaceModalOpen && !isEditableTarget) {
+      // Focus stays on a checkbox after a tick; Escape there unticks as well.
+      const isCheckbox = target instanceof HTMLInputElement && target.type === 'checkbox';
+      if (key === 'escape' && !replaceModalOpen && (!isEditableTarget || isCheckbox)) {
         if (selectedIds.length > 0) {
           // The open row stays open, so an unsaved draft in it stays too.
           event.preventDefault();

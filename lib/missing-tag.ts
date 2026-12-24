@@ -1,8 +1,8 @@
 import { compareProtectedSyntax, extractProtectedSyntax, syntaxKey } from './protected-syntax';
 
-/** The first tag of the English text, in its order, that the draft does not have yet; null when the tags already match. */
+/** The first tag of the English text, in its order, that the draft does not have yet; null when none is missing. */
 export function getNextMissingTag(sourceText: string, draft: string): string | null {
-  if (compareProtectedSyntax(sourceText, draft).matches) return null;
+  if (compareProtectedSyntax(sourceText, draft).missing.length === 0) return null;
   const left = extractProtectedSyntax(draft).map(syntaxKey);
   const missing: string[] = [];
   for (const item of extractProtectedSyntax(sourceText)) {

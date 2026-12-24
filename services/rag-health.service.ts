@@ -13,6 +13,7 @@ import { AppError, DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { getEvaluationChatModelName, isDedicatedEvaluationChatModel } from '@/lib/evaluation-model';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
+import { staleScoreSql } from '@/domain/evaluation/freshness';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '@/lib/evaluation-metadata';
 import {
   DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
@@ -1921,15 +1922,10 @@ async function getScoreFreshnessHealth(): Promise<RagHealthReport['scoreFreshnes
     console.warn('[RAGHealth] Failed to load active evaluation prompt for score freshness.', error);
   }
 
-  const stalePredicate = promptHash
-    ? sql`
-        coalesce(score ->> 'evaluationVersion', '') <> ${EVALUATION_VERSION}
-        or coalesce(score ->> 'promptHash', '') <> ${promptHash}
-        or coalesce(score ->> 'modelName', '') <> ${evaluationModelName}
-      `
-    : sql`
-        coalesce(score ->> 'evaluationVersion', '') <> ${EVALUATION_VERSION}
-        or coalesce(score ->> 'modelName', '') <> ${evaluationModelName}
+  // A failed prompt load (null hash) drops the prompt-hash condition and keeps the version and model ones.
+  const freshness = { evaluationVersion: EVALUATION_VERSION, promptHash, modelName: evaluationModelName };
+  const stalePredicate = sql`
+        ${staleScoreSql(sql, 'score', freshness, '\n        or ')}
       `;
 
   const rows = await db.execute<{

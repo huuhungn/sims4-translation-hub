@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
+import { freshScoreSql } from '../../domain/evaluation/freshness';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
@@ -172,9 +173,7 @@ async function listEligibleRows(args: RunArgs, freshness: Awaited<ReturnType<typ
     from translations target
     cross join lateral jsonb_array_elements(coalesce(target.candidate_scores, '[]'::jsonb)) as best_score(value)
     where target.status <> 'approved'
-      and coalesce(best_score.value ->> 'evaluationVersion', '') = ${freshness.evaluationVersion}
-      and coalesce(best_score.value ->> 'promptHash', '') = ${freshness.promptHash}
-      and coalesce(best_score.value ->> 'modelName', '') = ${freshness.modelName}
+      and ${freshScoreSql(sql, 'best_score.value', freshness, '\n      and ')}
       and coalesce((best_score.value ->> 'autoApproveEligible')::boolean, false) = true
       and case
         when best_score.value ->> 'rank' ~ '^[0-9]+$'

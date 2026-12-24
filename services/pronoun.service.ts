@@ -45,10 +45,6 @@ export async function predictVietnamesePronoun(
   return await parser.parse(rawOutput);
 }
 
-export function previewPronounNormalization(text: string) {
-  return normalizePronounTokens(text);
-}
-
 function extractPronounForms(source: string): string[] {
   const matches = source.match(/\{[MF]\d+\.([^}]+)\}/g) ?? [];
   const forms = matches

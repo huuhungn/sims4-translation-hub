@@ -2,8 +2,8 @@
 // row per translation status, each with a differing Vietnamese text, once on an unchanged English source and once
 // after an English source change (which runs markTranslationsStaleForChangedSources). Today's outcome is recorded in
 // tests/fixtures/dictionary/ingest-protection.expected.json: an approved or (since W2-05b) human_edited row keeps its
-// text and status and gets a candidate; other statuses are overwritten and set to needs_review. W2-06 adds the generic
-// ingestDictionaryPayload entry and a merge_mark_missing source upload (markMissingDictionarySourcesForRun).
+// text and status and gets a candidate; other statuses are overwritten and set to needs_review. W2-06 adds a
+// merge_mark_missing source upload (markMissingDictionarySourcesForRun).
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_INGEST_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
@@ -13,7 +13,6 @@ import { asc } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import {
-  ingestDictionaryPayload,
   ingestSimpleVietnameseTranslations,
   ingestSourceDictionaryPayload,
   ingestTranslationDictionaryPayload,
@@ -65,13 +64,6 @@ const ingestSimple = (rows: Row[]) =>
     { importRunId: TARGET_RUN_ID },
   );
 
-// W2-06: the generic entry, which takes source and target rows in one payload; here Vietnamese rows only.
-const ingestCombined = (rows: Row[]) =>
-  ingestDictionaryPayload(
-    rows.map((row) => ({ instance_id: row.instanceId, text: importedText(row.status), pack: PACK, locale: 'Vietnamese' })),
-    { importRunId: TARGET_RUN_ID },
-  );
-
 // W2-06: a final merge_mark_missing source upload of one unrelated string in the same pack and locale, so every
 // seeded source is missing from it and markMissingDictionarySourcesForRun marks it and its translation.
 const markSourcesMissing = () =>
@@ -87,7 +79,6 @@ const CASES: Record<string, [boolean, (rows: Row[]) => Promise<unknown>]> = {
   dictionaryAfterSourceChange: [true, ingestDictionary],
   simple: [false, ingestSimple],
   simpleAfterSourceChange: [true, ingestSimple],
-  combined: [false, ingestCombined],
   sourcesMissing: [false, markSourcesMissing],
 };
 

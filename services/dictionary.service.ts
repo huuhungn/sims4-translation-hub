@@ -1749,41 +1749,6 @@ export async function upsertDictionaryRecords(
   }
 }
 
-export async function ingestDictionaryPayload(
-  payload: unknown,
-  options: DictionaryUploadOptions = {}
-): Promise<DictionaryUploadResult> {
-  const parsed = parseDictionaryUploadPayload(payload, options);
-
-  if (parsed.receivedCount === 0 && parsed.processedCount === 0) {
-    throw new ValidationError(parsed.errorsSample[0]?.reason ?? 'Invalid upload payload.');
-  }
-
-  const upsert = await upsertDictionaryRecords(parsed.records, options);
-
-  return {
-    receivedCount: parsed.receivedCount,
-    processedCount: parsed.processedCount,
-    insertedCount: upsert.insertedCount,
-    updatedCount: upsert.updatedCount,
-    sourceInsertedCount: upsert.sourceInsertedCount,
-    sourceUpdatedCount: upsert.sourceUpdatedCount,
-    changedCount: upsert.changedCount,
-    unchangedCount: upsert.unchangedCount,
-    missingCount: upsert.missingCount,
-    targetInsertedCount: upsert.targetInsertedCount,
-    targetUpdatedCount: upsert.targetUpdatedCount,
-    targetUnchangedCount: upsert.targetUnchangedCount,
-    protectedApprovedCount: upsert.protectedApprovedCount,
-    candidateAddedCount: upsert.candidateAddedCount,
-    staleMarkedCount: upsert.staleMarkedCount,
-    pendingVectorRefresh: upsert.pendingVectorRefresh,
-    orphanCount: upsert.orphanCount,
-    invalidCount: parsed.invalidCount + upsert.errorsSample.length,
-    errorsSample: [...parsed.errorsSample, ...upsert.errorsSample].slice(0, 20),
-  };
-}
-
 function buildLocaleSpecificUploadResult(
   parsed: DictionaryUploadParseResult,
   acceptedRecords: DictionaryUploadRecord[],
@@ -1995,10 +1960,6 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
   } catch (error) {
     throw new DatabaseError('Failed to search dictionary strings', error);
   }
-}
-
-export function formatHexDictionaryKey(value: string): string {
-  return toHexDisplay(value);
 }
 
 export interface SimpleVietnameseUploadRow {

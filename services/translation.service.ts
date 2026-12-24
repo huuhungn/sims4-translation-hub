@@ -9,7 +9,6 @@ import {
   inArray,
   sql,
   count,
-  desc,
 } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { resolveTranslationContextTags } from './dlc-context.service';
@@ -30,9 +29,6 @@ import type {
   EvaluationLanguageStatus,
   EvaluationRiskFlag,
   TranslationStatus,
-  TranslationGroup,
-  TranslationOption,
-  PaginatedResult,
 } from '@/types';
 
 export interface CanonicalIngestItem {
@@ -142,39 +138,6 @@ export function normalizeIngestPayload(
 }
 
 // ─── Public API ─────────────────────────────────────────────
-
-/**
- * Find InstanceIDs that have multiple translation candidates (duplicates)
- * which haven't been evaluated yet. This is the entry point for the
- * AI evaluation pipeline — equivalent to the "Lấy IDs Cần Xử Lý"
- * node in the original n8n workflow.
- *
- * @param limit - Maximum number of InstanceIDs to return per batch
- * @returns Array of InstanceIDs ready for evaluation
- */
-export async function findDuplicateInstanceIds(limit: number = 10): Promise<string[]> {
-  try {
-    const result = await db
-      .select({
-        instanceId: translations.instanceId,
-        dlcTag: translations.dlcTag,
-        fileId: translations.fileId,
-      })
-      .from(translations)
-      .where(eq(translations.status, 'pending'))
-      .groupBy(translations.instanceId, translations.dlcTag, translations.fileId)
-      .having(sql`count(${translations.instanceId}) > 1`)
-      .orderBy(sql`min(${translations.originalRow}) asc`)
-      .limit(limit);
-
-    return result.map((row) => `${row.instanceId}|${row.dlcTag}|${row.fileId ?? 'none'}`);
-  } catch (error) {
-    throw new DatabaseError(
-      'Failed to query duplicate InstanceIDs',
-      error
-    );
-  }
-}
 
 export async function resolveDefaultWorkspaceAssignment(): Promise<{
   projectId: string;
@@ -357,60 +320,6 @@ export async function upsertProjectSourceProjection(
   } catch (error) {
     if (error instanceof ValidationError) throw error;
     throw new DatabaseError(`Failed to project project source for InstanceID '${input.instanceId}'`, error);
-  }
-}
-
-/**
- * Fetch all translation candidates for a given InstanceID and
- * group them into the structured format expected by the AI evaluator.
- * Equivalent to the "Code (Nhóm dữ liệu)" node in n8n.
- *
- * @param instanceId - The Sims 4 string identifier to look up
- * @returns A TranslationGroup with labeled options (A, B, C...)
- */
-export async function getTranslationGroup(
-  instanceId: string,
-  options?: {
-    dlcTag?: string | null;
-    fileId?: string | null;
-  }
-): Promise<TranslationGroup | null> {
-  try {
-    const normalizedDlcTag = normalizePackTag(options?.dlcTag) || null;
-    const rows = await db
-      .select()
-      .from(translations)
-      .where(
-        and(
-          eq(translations.instanceId, instanceId),
-          ...(normalizedDlcTag ? [eq(translations.dlcTag, normalizedDlcTag)] : []),
-          ...(options?.fileId ? [eq(translations.fileId, options.fileId)] : []),
-          eq(translations.status, 'pending')
-        )
-      )
-      .orderBy(translations.originalRow);
-
-    if (rows.length === 0) return null;
-
-    const vietnameseOptions: TranslationOption[] = rows.map((row, index) => ({
-      id: String.fromCharCode(65 + index), // A, B, C, D...
-      text: row.vietnameseText.trim(),
-      translationId: row.id,
-      originalRow: row.originalRow,
-    }));
-
-    return {
-      instanceId,
-      projectId: rows[0].projectId,
-      fileId: rows[0].fileId,
-      englishText: rows[0].englishText.trim(),
-      vietnameseOptions,
-    };
-  } catch (error) {
-    throw new DatabaseError(
-      `Failed to fetch translations for InstanceID '${instanceId}'`,
-      error
-    );
   }
 }
 
@@ -896,53 +805,6 @@ export async function markCandidateEvaluationFailure(
   } catch (error) {
     if (error instanceof NotFoundError) throw error;
     throw new DatabaseError(`Failed to mark candidate evaluation failure for translation #${translationId}`, error);
-  }
-}
-
-/**
- * Retrieve a paginated list of translations filtered by status.
- * Powers the dashboard's evaluation review queue.
- */
-export async function listTranslations(
-  options: {
-    status?: TranslationStatus;
-    page?: number;
-    pageSize?: number;
-  } = {}
-): Promise<PaginatedResult<typeof translations.$inferSelect>> {
-  const { status, page = 1, pageSize = 20 } = options;
-  const offset = (page - 1) * pageSize;
-
-  try {
-    const whereClause = status
-      ? eq(translations.status, status)
-      : undefined;
-
-    const [data, totalResult] = await Promise.all([
-      db
-        .select()
-        .from(translations)
-        .where(whereClause)
-        .orderBy(desc(translations.updatedAt))
-        .limit(pageSize)
-        .offset(offset),
-      db
-        .select({ total: count() })
-        .from(translations)
-        .where(whereClause),
-    ]);
-
-    const total = totalResult[0]?.total ?? 0;
-
-    return {
-      data,
-      total,
-      page,
-      pageSize,
-      totalPages: Math.ceil(total / pageSize),
-    };
-  } catch (error) {
-    throw new DatabaseError('Failed to list translations', error);
   }
 }
 

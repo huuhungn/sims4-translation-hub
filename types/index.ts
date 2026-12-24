@@ -202,30 +202,7 @@ export interface IngestTranslationPayloadItem {
   options: string[];
 }
 
-export interface TranslationOption {
-  id: string; // A, B, C...
-  text: string;
-  translationId: number;
-  originalRow: number | null;
-}
-
-export interface TranslationGroup {
-  instanceId: string;
-  projectId: string | null;
-  fileId: string | null;
-  englishText: string;
-  vietnameseOptions: TranslationOption[];
-}
-
 export interface PaginationParams {
   page: number;
   pageSize: number;
-}
-
-export interface PaginatedResult<T> {
-  data: T[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
 }

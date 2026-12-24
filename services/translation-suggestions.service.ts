@@ -1,6 +1,6 @@
-import { and, desc, eq, sql, count, ne } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { auditLog, translationSuggestions, translations, translationVersions, semanticTranslationMemory } from '@/db/schema';
+import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { isProtectedStatus } from '@/domain/translation-status';
 import { protectedStatusSql } from './translation-status-sql';
@@ -519,86 +519,6 @@ function attachOptionScore<TOption extends BaseWorkspaceOptionRow>(
   };
 }
 
-function attachSuggestionScore(
-  suggestion: BaseSuggestionRow,
-  scoring: {
-    candidateScores: unknown;
-    confidenceScore: number | null;
-    evaluationReason: string | null;
-    aiSuggestion: string | null;
-  },
-  freshness: EvaluationFreshnessContext | null = null
-): TranslationSuggestionDto {
-  const option = toSuggestionOption(suggestion);
-  const scored = attachOptionScore(option, scoring, freshness);
-  return {
-    id: suggestion.id,
-    translationId: suggestion.translationId,
-    suggestedText: suggestion.suggestedText,
-    source: suggestion.source,
-    status: suggestion.status,
-    errorMessage: suggestion.errorMessage,
-    completedAt: suggestion.completedAt,
-    createdBy: suggestion.createdBy,
-    createdAt: suggestion.createdAt,
-    updatedAt: suggestion.updatedAt,
-    scoreStatus: scored.scoreStatus,
-    isNotScored: scored.isNotScored,
-    notScoredReason: scored.notScoredReason,
-    score: scored.score,
-    scorePercent: scored.scorePercent,
-    absoluteScore: scored.absoluteScore,
-    relativeRank: scored.relativeRank,
-    qualityVerdict: scored.qualityVerdict,
-    scoreReasoning: scored.scoreReasoning,
-    scoreRank: scored.scoreRank,
-    isRecommended: scored.isRecommended,
-    rubric: scored.rubric,
-    riskFlags: scored.riskFlags,
-    groundingWarnings: scored.groundingWarnings,
-    languageStatus: scored.languageStatus,
-    formatStatus: scored.formatStatus,
-    autoApproveEligible: scored.autoApproveEligible,
-    autoApproveBlockedReason: scored.autoApproveBlockedReason,
-    evaluationVersion: scored.evaluationVersion,
-    promptHash: scored.promptHash,
-    modelName: scored.modelName,
-    contextPackHash: scored.contextPackHash,
-    evaluatedAt: scored.evaluatedAt,
-    isScoreStale: scored.isScoreStale,
-    ragTrustLevel: scored.ragTrustLevel,
-    ragEvidenceSummary: scored.ragEvidenceSummary,
-    evidenceWarnings: scored.evidenceWarnings,
-    qualityWarnings: scored.qualityWarnings,
-    operationalWarnings: scored.operationalWarnings,
-    rerankUsed: scored.rerankUsed,
-    retrievalVersion: scored.retrievalVersion,
-    contextCompleteness: scored.contextCompleteness,
-    contextProfile: scored.contextProfile,
-    contextBuildMs: scored.contextBuildMs,
-    ragOnlyMs: scored.ragOnlyMs,
-    ollamaQueueWaitMs: scored.ollamaQueueWaitMs,
-    llmEvalMs: scored.llmEvalMs,
-    parseMs: scored.parseMs,
-    retryMs: scored.retryMs,
-    finalizeMs: scored.finalizeMs,
-    totalMs: scored.totalMs,
-    deterministicOnly: scored.deterministicOnly,
-    evaluatedByLlmOptionKeys: scored.evaluatedByLlmOptionKeys,
-    llmAttemptCount: scored.llmAttemptCount,
-    llmScoredOptionCount: scored.llmScoredOptionCount,
-    deterministicScoredOptionCount: scored.deterministicScoredOptionCount,
-    missingLlmOptionCount: scored.missingLlmOptionCount,
-    llmFallbackReason: scored.llmFallbackReason ?? null,
-    notScoredReasonCategory: scored.notScoredReasonCategory,
-    evaluationMode: scored.evaluationMode,
-    pronounAdvisoryUsed: scored.pronounAdvisoryUsed,
-    retrySkipped: scored.retrySkipped,
-    qualityFallbackReason: scored.qualityFallbackReason ?? null,
-    sourceCacheStats: scored.sourceCacheStats,
-  };
-}
-
 export function toSuggestionOption(suggestion: BaseSuggestionRow): BaseWorkspaceOptionRow {
   const sourceLabel =
     suggestion.source === 'ai'
@@ -758,45 +678,6 @@ function normalizeOptionTextKey(text: string): string {
   return normalizeScoreTextKey(text);
 }
 
-function getSuggestionDedupePriority(
-  suggestion: Pick<BaseSuggestionRow, 'source' | 'status'>
-): number {
-  if (suggestion.status === 'processing') return 100;
-  if (suggestion.source === 'human') return 90;
-  if (suggestion.source === 'ai') return 80;
-  if (suggestion.source === 'tm') return 70;
-  return 10;
-}
-
-function dedupeSuggestionRows<TRow extends BaseSuggestionRow>(rows: TRow[]): TRow[] {
-  const deduped = new Map<string, TRow>();
-
-  for (const row of rows) {
-    const textKey = normalizeOptionTextKey(row.suggestedText);
-    const dedupeKey = row.status === 'processing'
-      ? `processing:${row.id}`
-      : textKey || `suggestion:${row.id}`;
-    const current = deduped.get(dedupeKey);
-
-    if (!current) {
-      deduped.set(dedupeKey, row);
-      continue;
-    }
-
-    const currentPriority = getSuggestionDedupePriority(current);
-    const nextPriority = getSuggestionDedupePriority(row);
-    if (
-      nextPriority > currentPriority ||
-      (nextPriority === currentPriority &&
-        new Date(row.updatedAt).getTime() > new Date(current.updatedAt).getTime())
-    ) {
-      deduped.set(dedupeKey, row);
-    }
-  }
-
-  return [...deduped.values()];
-}
-
 function getOptionDedupePriority(option: WorkspaceOptionDto): number {
   if (option.status === 'processing') return 100;
   if (option.sourceLabel === 'Current Draft') return 95;
@@ -912,37 +793,6 @@ export function dedupeWorkspaceOptionsForDisplay(
   aiSuggestion: string | null | undefined = null
 ): WorkspaceOptionDto[] {
   return withAiSuggestionOrigin(dedupeWorkspaceOptions(options), aiSuggestion);
-}
-
-export async function listTranslationSuggestions(
-  translationId: number
-): Promise<TranslationSuggestionDto[]> {
-  try {
-    const freshness = await getEvaluationFreshnessContext();
-    const rows = await db
-      .select({
-        ...suggestionSelect,
-        candidateScores: translations.candidateScores,
-        confidenceScore: translations.confidenceScore,
-        evaluationReason: translations.evaluationReason,
-        aiSuggestion: translations.aiSuggestion,
-      })
-      .from(translationSuggestions)
-      .leftJoin(translations, eq(translationSuggestions.translationId, translations.id))
-      .where(eq(translationSuggestions.translationId, translationId))
-      .orderBy(desc(translationSuggestions.createdAt), desc(translationSuggestions.id));
-
-    return dedupeSuggestionRows(rows).map((row) =>
-      attachSuggestionScore(row, {
-        candidateScores: row.candidateScores,
-        confidenceScore: row.confidenceScore,
-        evaluationReason: row.evaluationReason,
-        aiSuggestion: row.aiSuggestion,
-      }, freshness)
-    );
-  } catch (error) {
-    throw new DatabaseError(`Failed to list suggestions for translation #${translationId}`, error);
-  }
 }
 
 export async function listWorkspaceOptions(translationId: number): Promise<WorkspaceOptionDto[]> {
@@ -2472,48 +2322,6 @@ export async function deleteTranslationSuggestion(input: {
   }
 }
 
-export async function getMemorySuggestionsForString(
-  translationId: number,
-  sourceText: string
-): Promise<TranslationSuggestionDto[]> {
-  const trimmedSource = sourceText.trim();
-  if (!trimmedSource) return [];
-
-  try {
-    const rows = await db
-      .select({
-        suggestedText: semanticTranslationMemory.vietnameseText,
-        frequency: count(),
-      })
-      .from(semanticTranslationMemory)
-      .where(
-        and(
-          eq(semanticTranslationMemory.englishText, trimmedSource),
-          ne(semanticTranslationMemory.translationId, translationId)
-        )
-      )
-      .groupBy(semanticTranslationMemory.vietnameseText)
-      .orderBy(desc(count()))
-      .limit(5);
-
-    const now = new Date();
-    return rows.map((row, index) => ({
-      id: -(index + 1), // Negative IDs for ephemeral TM suggestions
-      translationId,
-      suggestedText: row.suggestedText,
-      source: 'tm' as const,
-      status: 'ready' as const,
-      errorMessage: null,
-      completedAt: now,
-      createdBy: 'Translation Memory',
-      createdAt: now,
-      updatedAt: now,
-    }));
-  } catch (error) {
-    console.error(`[TranslationSuggestions] Failed to get TM suggestions for translation #${translationId}`, error);
-    return [];
-  }
-}
 export async function bulkApproveHighestScoredTranslations(
   translationIds: number[],
   approvedBy: string

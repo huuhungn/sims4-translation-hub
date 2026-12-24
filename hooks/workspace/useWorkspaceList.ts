@@ -333,6 +333,8 @@ export function useWorkspaceList(input: {
   const sortKey = input.sort ?? 'default';
   const listModeKey = input.deferCounts ? 'deferred-counts' : 'counted';
   const [items, setItems] = useState<WorkspaceListItemHook[]>([]);
+  /** A new object for every page that finished loading, so a caller can wait for the next load. */
+  const [loadedPage, setLoadedPage] = useState<{ page: number } | null>(null);
   const [totalItems, setTotalItems] = useState(0);
   const [scopeTotal, setScopeTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -518,6 +520,7 @@ export function useWorkspaceList(input: {
         startTransition(() => {
           if (requestSequenceRef.current !== requestId) return;
           setItems(nextItems);
+          setLoadedPage({ page });
           setTotalItems(displayFilteredTotal);
           setScopeTotal(displayScopeTotal);
           setTotalPages(displayTotalPages);
@@ -807,6 +810,7 @@ export function useWorkspaceList(input: {
     totalItems,
     scopeTotal,
     page,
+    loadedPage,
     pageSize,
     totalPages,
     countsExact,

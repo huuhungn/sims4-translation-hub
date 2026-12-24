@@ -1,23 +1,53 @@
-type Row = { id: string; status: string };
+type Row = { id: string; sourceId: string | null; status: string };
 
-/** Pages looked at for one key press, so a filter without an unapproved row does not load thousands of pages. */
+/** Pages looked at for one key press, so a list without an unapproved row does not load thousands of pages. */
 export const PAGE_JUMP_LIMIT = 20;
 
-/** The row to open on a page that was just loaded. `seen` holds the rows of the pages before, which do not count again. */
-export function pickJumpRow(
-  rows: ReadonlyArray<Row>,
-  seen: ReadonlySet<string>,
-  direction: 1 | -1,
-  unapprovedOnly: boolean
-): string | null {
-  const matches = (row: Row) => !seen.has(row.id) && (!unapprovedOnly || row.status !== 'approved');
-  return (direction === 1 ? rows.find(matches) : rows.findLast(matches))?.id ?? null;
-}
+export type PageJump = {
+  direction: 1 | -1;
+  /** False after "approve and advance", which opens the next row whatever its status. */
+  unapprovedOnly: boolean;
+  /** The page being loaded. */
+  page: number;
+  pagesLeft: number;
+  /** Rows of the page the jump started from; they do not count again when that page is reloaded. */
+  seen: ReadonlySet<string>;
+};
+
+// The row id changes with the first translation, the source id does not.
+export const pageJumpRowKey = (row: Row) => row.sourceId ?? row.id;
 
 /**
- * Under a filter the rows approved here leave the page at the next load and rows of the next page slide into their
- * place. Going straight to the next page would skip those.
+ * The first page to load. Under a filter the rows approved here leave this page at the next load and rows of the next
+ * page slide into their place, so this page is loaded again first.
  */
-export function shouldReloadBeforeNextPage(rows: ReadonlyArray<Row>, direction: 1 | -1, filtered: boolean): boolean {
-  return filtered && direction === 1 && rows.some((row) => row.status === 'approved');
+export function getFirstJumpPage(input: {
+  rows: ReadonlyArray<Row>;
+  page: number;
+  direction: 1 | -1;
+  unapprovedOnly: boolean;
+  filtered: boolean;
+}): number {
+  const { rows, page, direction, unapprovedOnly, filtered } = input;
+  if (direction === -1) return page - 1;
+  const approvedHere = !unapprovedOnly || rows.some((row) => row.status === 'approved');
+  return filtered && approvedHere ? page : page + 1;
+}
+
+/** What to do with the page that was just loaded: open a row of it, load another page, or stop. */
+export function getPageJumpStep(
+  jump: PageJump,
+  loaded: { rows: ReadonlyArray<Row>; page: number; totalPages: number }
+): { open: string } | { page: number } | { stop: 'end' | 'limit' } {
+  // The list got shorter and the server gave the last page instead: nothing is left after the open row.
+  if (loaded.page !== jump.page) return { stop: 'end' };
+
+  const matches = (row: Row) =>
+    !jump.seen.has(pageJumpRowKey(row)) && (!jump.unapprovedOnly || row.status !== 'approved');
+  const row = jump.direction === 1 ? loaded.rows.find(matches) : loaded.rows.findLast(matches);
+  if (row) return { open: row.id };
+
+  const page = loaded.page + jump.direction;
+  if (page < 1 || page > loaded.totalPages) return { stop: 'end' };
+  return jump.pagesLeft > 1 ? { page } : { stop: 'limit' };
 }

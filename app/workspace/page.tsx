@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
 import { findRowToOpen } from '@/lib/workspace-open-row';
+import { getFirstJumpPage, getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
 import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
@@ -644,6 +645,11 @@ type DraftHistoryEntry = {
 };
 
 const EDITOR_ID = 'admin@sims4.local';
+
+function getJumpEndMessage(jump: Pick<PageJump, 'direction' | 'unapprovedOnly'>): string {
+  if (!jump.unapprovedOnly) return 'Đã duyệt. Đây là dòng cuối của danh sách.';
+  return jump.direction === 1 ? 'Không còn dòng chưa duyệt nào phía sau.' : 'Không còn dòng chưa duyệt nào phía trước.';
+}
 const quickFilterOptions: WorkspaceFilter[] = ['all', 'not_translated', 'draft', 'ai_suggested', 'needs_review', 'approved'];
 const sourceFilterOptions: WorkspaceSourceFilter[] = [
   'all',
@@ -2079,6 +2085,7 @@ function WorkspacePageContent() {
     totalItems,
     scopeTotal,
     page: workspacePage,
+    loadedPage: loadedWorkspacePage,
     pageSize: workspacePageSize,
     totalPages: workspaceTotalPages,
     countsExact,
@@ -3212,11 +3219,39 @@ function WorkspacePageContent() {
     }
   }, [detail, draftText, loadDraftBaseline, resetDraftHistory, selectedId]);
 
+  // A move to the next unapproved row that waits for another page; `from` is the load it started after.
+  const pageJumpRef = useRef<(PageJump & { from: { page: number } | null }) | null>(null);
+  useEffect(() => {
+    pageJumpRef.current = null;
+  }, [aiScoreFilter, contentFilter, deferredSearchQuery, scopeKey, sortOrder, sourceFilter, statusFilter, workspacePageSize]);
+
   // After the draft effect above: a rename here changes its ref, and it must not see that with the old selection.
   const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
   useEffect(() => {
     const openRowInList = items.some((item) => item.id === selectedId);
     if (openRowInList) rowsWithOpenRowRef.current = items;
+
+    const jump = pageJumpRef.current;
+    if (jump && (listState.kind === 'error' || (listState.kind === 'ready' && listState.refreshError))) {
+      pageJumpRef.current = null;
+    } else if (jump && loadedWorkspacePage && loadedWorkspacePage !== jump.from && loadedWorkspacePage.page === workspacePage) {
+      const step = getPageJumpStep(jump, { rows: items, page: workspacePage, totalPages: workspaceTotalPages });
+      if ('page' in step) {
+        pageJumpRef.current = { ...jump, page: step.page, pagesLeft: jump.pagesLeft - 1, from: loadedWorkspacePage };
+        setWorkspacePage(step.page);
+        return;
+      }
+      pageJumpRef.current = null;
+      if ('open' in step) {
+        setSelectedId(step.open);
+        return;
+      }
+      setSuccessMessage(
+        step.stop === 'limit'
+          ? `Đã xem ${PAGE_JUMP_LIMIT} trang mà chưa gặp dòng chưa duyệt. Bấm lại để tìm tiếp, hoặc lọc theo trạng thái cho nhanh.`
+          : getJumpEndMessage(jump)
+      );
+    }
 
     if (listState.kind !== 'ready' && listState.kind !== 'empty') {
       return;
@@ -3240,7 +3275,18 @@ function WorkspacePageContent() {
         setSelectedId(nextId);
       }
     }
-  }, [focusedExternalItem?.id, items, listState.kind, renameRow, selectedId, setSelectedId]);
+  }, [
+    focusedExternalItem?.id,
+    items,
+    listState,
+    loadedWorkspacePage,
+    renameRow,
+    selectedId,
+    setSelectedId,
+    setWorkspacePage,
+    workspacePage,
+    workspaceTotalPages,
+  ]);
 
   useEffect(() => {
     listLoadingRef.current = initialListLoading;
@@ -3732,6 +3778,7 @@ function WorkspacePageContent() {
     (nextPage: number) => {
       const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
       clearSelection();
+      pageJumpRef.current = null;
       setWorkspacePage(safePage);
     },
     [clearSelection, setWorkspacePage, workspaceTotalPages]
@@ -5558,6 +5605,34 @@ function WorkspacePageContent() {
   handleApproveSuggestionRef.current = handleApproveSuggestion;
   handleBulkApproveRef.current = handleBulkApprove;
 
+  /** Goes on to the pages after (or before) this one when it holds no row to move to. */
+  const startPageJump = (direction: 1 | -1, unapprovedOnly: boolean) => {
+    if (pageJumpRef.current || listState.kind !== 'ready') return;
+    const rows = itemsRef.current;
+    const page = getFirstJumpPage({ rows, page: workspacePage, direction, unapprovedOnly, filtered: hasActiveWorkspaceFilter });
+    const jump = {
+      direction,
+      unapprovedOnly,
+      page,
+      pagesLeft: PAGE_JUMP_LIMIT,
+      seen: new Set(rows.map(pageJumpRowKey)),
+      from: loadedWorkspacePage,
+    };
+    if (page < 1 || page > workspaceTotalPages || (unapprovedOnly && statusFilter === 'approved')) {
+      setSuccessMessage(getJumpEndMessage(jump));
+      return;
+    }
+    if (selectedIds.length > 0 || allWorkspaceSelected) {
+      setErrorMessage('Dòng tiếp theo nằm ở trang khác. Hãy bỏ chọn các dòng đang tích rồi chuyển, vì sang trang sẽ mất các dấu tích.');
+      return;
+    }
+    pageJumpRef.current = jump;
+    if (page === workspacePage) refreshList();
+    else setWorkspacePage(page);
+  };
+  const startPageJumpRef = useRef(startPageJump);
+  startPageJumpRef.current = startPageJump;
+
   const selectNextWorkspaceRow = useCallback(() => {
     const currentSelectedId = selectedIdRef.current;
     const safeItems = itemsRef.current;
@@ -5565,6 +5640,8 @@ function WorkspacePageContent() {
     const currentIndex = safeItems.findIndex((item) => item.id === currentSelectedId);
     if (currentIndex >= 0 && currentIndex < safeItems.length - 1) {
       setSelectedId(safeItems[currentIndex + 1].id);
+    } else if (currentIndex >= 0) {
+      startPageJumpRef.current(1, false);
     }
   }, [setSelectedId]);
 
@@ -5652,13 +5729,14 @@ function WorkspacePageContent() {
         }
       }
 
+      const draftBlocksMove = () => {
+        const unsaved = draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current;
+        if (unsaved) setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
+        return unsaved;
+      };
       const goToRow = (nextItem: WorkspaceListItem) => {
         event.preventDefault();
-        if (draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current) {
-          setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
-          return;
-        }
-        setSelectedId(nextItem.id);
+        if (!draftBlocksMove()) setSelectedId(nextItem.id);
       };
       const rowKeyAction = getWorkspaceRowKeyAction(event, {
         modalOpen: replaceModalOpen,
@@ -5702,15 +5780,17 @@ function WorkspacePageContent() {
 
       const shortcut = getWorkspaceShortcutAction(event, {
         modalOpen: replaceModalOpen,
-        inOtherEditable: isEditableTarget && !inDraftTextarea,
+        inOtherEditable: isEditableTarget && !inDraftTextarea && !isCheckbox,
       });
       if (shortcut) {
         event.preventDefault();
         if (shortcut.type === 'jump-unapproved') {
+          if (pageJumpRef.current) return;
           const safeItems = itemsRef.current;
           const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
           const nextIndex = findNextUnapprovedIndex(safeItems, currentIndex, shortcut.direction);
           if (nextIndex !== null) goToRow(safeItems[nextIndex]);
+          else if (!draftBlocksMove()) startPageJumpRef.current(shortcut.direction, true);
         } else if (!selectedId) {
           return;
         } else if (shortcut.type === 'copy-source') {

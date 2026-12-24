@@ -1,30 +1,60 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pickJumpRow, shouldReloadBeforeNextPage } from '../lib/workspace-page-jump';
+import { getFirstJumpPage, getPageJumpStep, type PageJump } from '../lib/workspace-page-jump';
 
-const row = (id: string, status = 'needs_review') => ({ id, status });
+const row = (id: string, status = 'needs_review') => ({ id: `target:${id}`, sourceId: id, status });
+const jump = (patch: Partial<PageJump> = {}): PageJump => ({
+  direction: 1,
+  unapprovedOnly: true,
+  page: 2,
+  pagesLeft: 20,
+  seen: new Set(),
+  ...patch,
+});
 
 test('the next page opens at its first unapproved row, the previous page at its last', () => {
-  const rows = [row('a', 'approved'), row('b'), row('c'), row('d', 'approved')];
-  assert.equal(pickJumpRow(rows, new Set(), 1, true), 'b');
-  assert.equal(pickJumpRow(rows, new Set(), -1, true), 'c');
-  assert.equal(pickJumpRow([row('a', 'approved')], new Set(), 1, true), null);
+  const loaded = { rows: [row('a', 'approved'), row('b'), row('c'), row('d', 'approved')], page: 2, totalPages: 3 };
+  assert.deepEqual(getPageJumpStep(jump(), loaded), { open: 'target:b' });
+  assert.deepEqual(getPageJumpStep(jump({ direction: -1 }), loaded), { open: 'target:c' });
 });
 
 test('approve and advance opens the next row whatever its status', () => {
-  assert.equal(pickJumpRow([row('a', 'approved'), row('b')], new Set(), 1, false), 'a');
+  const loaded = { rows: [row('a', 'approved'), row('b')], page: 2, totalPages: 3 };
+  assert.deepEqual(getPageJumpStep(jump({ unapprovedOnly: false }), loaded), { open: 'target:a' });
+});
+
+test('a page without an unapproved row leads to the page after it, until the end or the limit', () => {
+  const loaded = { rows: [row('a', 'approved')], page: 2, totalPages: 3 };
+  assert.deepEqual(getPageJumpStep(jump(), loaded), { page: 3 });
+  assert.deepEqual(getPageJumpStep(jump({ direction: -1 }), loaded), { page: 1 });
+  assert.deepEqual(getPageJumpStep(jump({ pagesLeft: 1 }), loaded), { stop: 'limit' });
+  assert.deepEqual(getPageJumpStep(jump(), { ...loaded, totalPages: 2 }), { stop: 'end' });
+  assert.deepEqual(getPageJumpStep(jump({ direction: -1, page: 1 }), { ...loaded, page: 1 }), { stop: 'end' });
 });
 
 test('after a reload of the same page only the rows that slid in count', () => {
-  // a was approved and left; b was skipped on purpose; x slid in.
-  assert.equal(pickJumpRow([row('b'), row('x')], new Set(['a', 'b']), 1, true), 'x');
-  assert.equal(pickJumpRow([row('b')], new Set(['a', 'b']), 1, true), null);
+  // a was approved, b was skipped on purpose, x slid in.
+  const seen = new Set(['a', 'b']);
+  const loaded = { page: 2, totalPages: 2 };
+  assert.deepEqual(getPageJumpStep(jump({ seen }), { ...loaded, rows: [row('b'), row('x')] }), { open: 'target:x' });
+  assert.deepEqual(getPageJumpStep(jump({ seen }), { ...loaded, rows: [row('b')] }), { stop: 'end' });
+  // A row translated and approved here got a new id; it is still the row that was left.
+  assert.deepEqual(
+    getPageJumpStep(jump({ seen, unapprovedOnly: false }), { ...loaded, rows: [row('a', 'approved'), row('x')] }),
+    { open: 'target:x' }
+  );
 });
 
-test('a filtered page with approved rows is reloaded before the page after it', () => {
-  const rows = [row('a', 'approved'), row('b')];
-  assert.equal(shouldReloadBeforeNextPage(rows, 1, true), true);
-  assert.equal(shouldReloadBeforeNextPage(rows, -1, true), false);
-  assert.equal(shouldReloadBeforeNextPage(rows, 1, false), false);
-  assert.equal(shouldReloadBeforeNextPage([row('b')], 1, true), false);
+test('nothing is left when the reload finds fewer pages than the open one', () => {
+  assert.deepEqual(getPageJumpStep(jump(), { rows: [row('z')], page: 1, totalPages: 1 }), { stop: 'end' });
+});
+
+test('a filtered page with approved rows is loaded again before the page after it', () => {
+  const base = { rows: [row('a', 'approved'), row('b')], page: 2, direction: 1, unapprovedOnly: true, filtered: true } as const;
+  assert.equal(getFirstJumpPage(base), 2);
+  assert.equal(getFirstJumpPage({ ...base, rows: [row('b')] }), 3);
+  assert.equal(getFirstJumpPage({ ...base, filtered: false }), 3);
+  assert.equal(getFirstJumpPage({ ...base, direction: -1 }), 1);
+  // Right after an approval the list may not show the new status yet.
+  assert.equal(getFirstJumpPage({ ...base, rows: [row('b')], unapprovedOnly: false }), 2);
 });

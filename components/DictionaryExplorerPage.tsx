@@ -37,9 +37,11 @@ type DictionarySearchResponse = {
   data?: {
     items: DictionaryItem[];
     total: number;
+    totalCapped: boolean;
     page: number;
     limit: number;
     totalPages: number;
+    hasMore: boolean;
     availableFilters: {
       locales: string[];
       packs: string[];
@@ -223,7 +225,9 @@ export default function DictionaryExplorerPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(100);
   const [total, setTotal] = useState(0);
+  const [totalCapped, setTotalCapped] = useState(false);
   const [totalPages, setTotalPages] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -242,7 +246,7 @@ export default function DictionaryExplorerPage() {
   const [deleting, setDeleting] = useState(false);
 
   const showingStart = useMemo(() => (total === 0 ? 0 : (page - 1) * limit + 1), [limit, page, total]);
-  const showingEnd = useMemo(() => Math.min(page * limit, total), [limit, page, total]);
+  const showingEnd = items.length === 0 ? 0 : (page - 1) * limit + items.length;
   const selectedRows = useMemo(
     () => items.filter((item) => selectedSourceIds.includes(item.sourceId)),
     [items, selectedSourceIds]
@@ -310,7 +314,9 @@ export default function DictionaryExplorerPage() {
         setTotal(payload.data.total);
         setPage(payload.data.page);
         setLimit(payload.data.limit);
+        setTotalCapped(payload.data.totalCapped);
         setTotalPages(payload.data.totalPages);
+        setHasMore(payload.data.hasMore);
         setAvailableLocales(payload.data.availableFilters.locales);
         setAvailablePacks(payload.data.availableFilters.packs);
         setSelectedSourceIds((current) =>
@@ -733,7 +739,7 @@ export default function DictionaryExplorerPage() {
 
           <div className="mt-4 flex w-full items-center justify-between gap-3 border-t border-border pt-3">
             <div className="text-sm text-muted-foreground">
-              Đang hiện {showingStart}–{showingEnd} trên {total.toLocaleString('vi-VN')} kết quả
+              Đang hiện {showingStart}–{showingEnd} trên {totalCapped ? 'hơn ' : ''}{total.toLocaleString('vi-VN')} kết quả
             </div>
 
             <div className="flex items-center gap-3 text-sm text-foreground/80">
@@ -746,12 +752,12 @@ export default function DictionaryExplorerPage() {
                 Trước
               </button>
               <span>
-                Trang {page} / {totalPages}
+                Trang {page}{totalCapped ? '' : ` / ${totalPages}`}
               </span>
               <button
                 type="button"
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                disabled={page >= totalPages || loading}
+                onClick={() => setPage((current) => current + 1)}
+                disabled={!hasMore || loading}
                 className="min-h-11 rounded-lg border border-border px-3 py-2 transition hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Tiếp

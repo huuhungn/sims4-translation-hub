@@ -41,6 +41,25 @@ test('dictionary search: literal wildcards, decomposed Vietnamese, keys, and the
   assert.deepEqual([...result.availableFilters.packs].sort(), ['BASE_GAME', 'EP01', 'GP02']);
 });
 
+test('dictionary search counts matches up to a limit and says so', async () => {
+  await db.insert(lot51StringSources).values(
+    ['Can', 'Fan', 'Man', 'Pan', 'Dog'].map((value, index) => ({
+      instanceId: `0x0000B00${index}`, instanceIdShort: `0000B00${index}`, pack: 'EP01', lang: 'English', value,
+      contentHash: value, sourceHash: value,
+    }))
+  );
+  const counted = async (options: Parameters<typeof searchDictionary>[0]) => {
+    const { items, total, totalCapped, totalPages, hasMore } = await searchDictionary(options);
+    return [items.length, total, totalCapped, totalPages, hasMore];
+  };
+
+  assert.deepEqual(await counted({ q: 'an', limit: 2, countLimit: 3 }), [2, 3, true, 2, true]);
+  assert.deepEqual(await counted({ q: 'an', limit: 2, page: 2, countLimit: 3 }), [2, 3, true, 2, false]);
+  assert.deepEqual(await counted({ q: 'an', limit: 2, countLimit: 4 }), [2, 4, false, 2, true]);
+  // Without a search text the whole table is counted: that is fast.
+  assert.deepEqual(await counted({ limit: 2, countLimit: 3 }), [2, 5, false, 3, true]);
+});
+
 test('an empty dictionary has no filters', async () => {
   const result = await searchDictionary();
   assert.deepEqual([result.total, result.availableFilters], [0, { locales: [], packs: [] }]);

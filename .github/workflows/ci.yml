@@ -102,6 +102,9 @@ jobs:
       - name: MCP tools/list contract snapshot
         # Starts the MCP server over stdio with a dead hub URL; installed by the MCP typecheck step above.
         run: npm --prefix mcp/sims4-hub-mcp-server test
+      - name: Dead code report (informational)
+        # Lists unused files, exports and dependencies; knip.json names the entry files it cannot see. Never fails on findings.
+        run: npx knip --no-exit-code
 
   db:
     # Fresh-DB job: the migration chain builds the live schema on an empty `_test` DB, then the DB tests run on it.

@@ -121,19 +121,6 @@ export function detectTabularColumn(headers: string[], aliases: readonly string[
   return null;
 }
 
-export function suggestTabularColumns<T extends string>(
-  headers: string[],
-  aliasMap: Record<T, readonly string[]>
-): Record<T, string | null> {
-  const result = {} as Record<T, string | null>;
-
-  (Object.keys(aliasMap) as T[]).forEach((key) => {
-    result[key] = detectTabularColumn(headers, aliasMap[key]);
-  });
-
-  return result;
-}
-
 export function getTabularSourceType(filename: string): TabularSourceType {
   const extension = filename.split('.').pop()?.toLowerCase();
   if (extension === 'xls') {
@@ -221,12 +208,4 @@ export async function parseTabularArrayBuffer(input: {
     sourceType,
     sheetName,
   };
-}
-
-export async function parseTabularFile(file: File): Promise<ParsedTabularSheet> {
-  const buffer = await file.arrayBuffer();
-  return await parseTabularArrayBuffer({
-    buffer,
-    filename: file.name,
-  });
 }

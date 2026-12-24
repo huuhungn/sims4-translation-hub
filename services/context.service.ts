@@ -3,9 +3,8 @@ import { db } from '@/db';
 import { translationContexts } from '@/db/schema';
 import { env } from '@/lib/env';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
-import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
-import { sql, eq } from 'drizzle-orm';
-import { DatabaseError, OllamaError, getErrorMessage } from '@/lib/errors';
+import { eq } from 'drizzle-orm';
+import { OllamaError, getErrorMessage } from '@/lib/errors';
 import { createOllamaFetch, LOCAL_MODEL_NOT_CONFIGURED_MESSAGE, runWithOllamaRagSlot } from './ollama.service';
 
 /**
@@ -317,48 +316,4 @@ async function embedTextWithOllamaLegacyEmbeddingsEndpoint(
 
 function isOllamaNonFiniteEmbeddingError(error: unknown): boolean {
   return /unsupported value:\s*NaN|non-finite value|contains NaN|contains a non-finite value/i.test(getErrorMessage(error));
-}
-
-export interface ContextResult {
-  englishText: string;
-  distance: number;
-}
-
-/**
- * Retrieves the most semantically similar context documents from the database
- * using pgvector cosine distance.
- *
- * @param englishText The source text to embed and search for
- * @param limit The number of top results to return
- * @returns Array of matching context texts
- */
-export async function getTranslationContext(
-  englishText: string,
-  limit: number = 3
-): Promise<ContextResult[]> {
-  try {
-    const queryVector = await embedTextWithOllama(englishText);
-
-    // Format vector for postgres driver: '[1.1, 2.2, ...]'
-    const vectorString = `[${queryVector.join(',')}]`;
-
-    // Perform cosine distance search (<=> operator)
-    // Ordered by distance ASC (lower distance = higher similarity)
-    const results = await db
-      .select({
-        englishText: translationContexts.englishText,
-        // Drizzle trick for distance: sql\`${column} <=> ${vectorString}\`
-        distance: sql<number>`${translationContexts.embedding} <=> ${vectorString}::vector(4096)`,
-      })
-      .from(translationContexts)
-      .orderBy(sql`${translationContexts.embedding} <=> ${vectorString}::vector(4096)`)
-      .limit(limit);
-
-    return results.filter((result) => isRelevantVectorDistance(result.distance));
-  } catch (error) {
-    throw new DatabaseError(
-      `Failed to retrieve translation context for text: "${englishText}"`,
-      error
-    );
-  }
 }

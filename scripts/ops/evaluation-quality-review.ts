@@ -1,11 +1,12 @@
 import '../../lib/env-loader-config';
-import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { desc, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import type { CandidateScore } from '../../types';
+import { readIds, readValue } from './_lib/cli';
+import { compactPreview, REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
 
 type QualityReviewArgs = {
   profile: string;
@@ -37,30 +38,16 @@ const HARD_BLOCKER_FLAGS = new Set([
   'grounding_hallucination',
 ]);
 
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
 function readNumber(args: string[], name: string, fallback: number): number {
   const parsed = Number(readValue(args, name));
   return Number.isFinite(parsed) ? Math.floor(parsed) : fallback;
-}
-
-function readIds(args: string[]): number[] {
-  const raw = readValue(args, '--ids');
-  if (!raw) return [];
-  return raw
-    .split(',')
-    .map((value) => Number(value.trim()))
-    .filter((value) => Number.isInteger(value) && value > 0);
 }
 
 export function parseArgs(argv = process.argv.slice(2)): QualityReviewArgs {
   return {
     profile: readValue(argv, '--profile') ?? 'quality-small',
     limit: Math.max(1, Math.min(500, readNumber(argv, '--limit', 50))),
-    ids: readIds(argv),
+    ids: readIds(argv, '--ids'),
     reportPath: readValue(argv, '--report'),
   };
 }
@@ -153,11 +140,6 @@ function distributionBucket(percent: number | null): string {
   if (percent >= 75) return '75-89';
   if (percent >= 50) return '50-74';
   return '0-49';
-}
-
-function preview(value: string, length = 180): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  return normalized.length <= length ? normalized : `${normalized.slice(0, length - 1)}...`;
 }
 
 async function loadRows(args: QualityReviewArgs): Promise<QualityReviewRow[]> {
@@ -258,8 +240,8 @@ function buildReport(args: QualityReviewArgs, rows: QualityReviewRow[]): string 
       `- Grounding warnings: ${item.groundingWarnings.join(', ') || 'none'}`,
       `- Operational warnings: ${item.operationalWarnings.join(', ') || 'none'}`,
       `- Recommended next action: ${item.nextAction}`,
-      `- Source: ${preview(item.row.englishText)}`,
-      `- Best text: ${preview(item.best?.text ?? item.row.vietnameseText)}`,
+      `- Source: ${compactPreview(item.row.englishText, 180)}`,
+      `- Best text: ${compactPreview(item.best?.text ?? item.row.vietnameseText, 180)}`,
       ''
     );
   }
@@ -272,11 +254,9 @@ async function main() {
   printDbTarget();
   const args = parseArgs();
   const rows = await loadRows(args);
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const reportPath = args.reportPath ?? path.join('.omx', 'reports', `evaluation-quality-review-${timestamp}.md`);
+  const reportPath = args.reportPath ?? path.join(REPORT_DIR, `evaluation-quality-review-${timestampSlug()}.md`);
   const report = buildReport(args, rows);
-  await mkdir(path.dirname(reportPath), { recursive: true });
-  await writeFile(reportPath, report, 'utf8');
+  await writeReportFile(reportPath, report);
   console.log(JSON.stringify({
     profile: args.profile,
     reviewedRows: rows.length,

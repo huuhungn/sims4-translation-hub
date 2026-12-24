@@ -2628,6 +2628,10 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Goal: SPEC default 7: `node:util parseArgs` `strict: true`; both `--x y` and `--x=y`; flag names, defaults and
   editor ids unchanged; write-by-default kept.
 - Files: `scripts/ops/_lib/cli.ts`, `tests/ops-cli-flags.test.ts` fixture for the unknown-flag case.
+  Scripts that still parse flags on their own after W6-05b, which a strict `cli.ts` alone does not reach (W6-05b,
+  2026-12-25): `scripts/ops/glossary-impact-audit.ts` (whole parser, no run-output characterization yet: add a case to
+  `tests/ops-run-output.test.ts` first), and the `readNumber` of `scripts/ops/approved-quality-sweep.ts` and
+  `scripts/ops/evaluation-quality-review.ts`.
 - Steps: before merge, confirm every outside caller in the W3-06 inventory uses only known flags (list in the PR).
   Same W0-09d dependency as W6-05b for `scripts/ops/reevaluate-fallback-scores.ts`.
 - Verify: `STD`; W3-06 fixtures identical except the unknown-flag case, which now exits 2.
@@ -2776,9 +2780,18 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Files: the remaining deadcode F7 names: `ingestDictionaryPayload`, `formatHexDictionaryKey`,
   `getTranslationContext`, `formatDebugErrorResponse`, `getPackOptionByTag`, `suggestTabularColumns`,
   `getRagTrustLevel`, `buildRagEvidenceSummary`, `scheduleDictionaryReferenceRemoval`, `getDefaultDictionaryFallbacks`,
-  `isDedicatedTranslationDraftModel`, `previewPronounNormalization`, `MIN_VECTOR_SIMILARITY`, `vectorDimensions`.
-- Verify: `STD`.
+  `isDedicatedTranslationDraftModel`, `previewPronounNormalization`, `MIN_VECTOR_SIMILARITY`, `vectorDimensions`, and
+  `parseTabularFile` in `lib/tabular-upload.ts`. The `combined` case of
+  `tests/db/dictionary-ingest-protection.db.test.ts` with its fixture entry, and the `ingestDictionaryPayload` entry in
+  `tests/architecture/untouched-writers.json`.
+- Verify: `STD` with `test:db`.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-24): (1) `parseTabularFile` lost its last caller with W6-09c3 and is deleted here.
+  (2) W2-06 added a DB test case, `combined`, whose only target is `ingestDictionaryPayload`; it goes with the
+  function. Its recorded fixture was identical to the `dictionary` case, which stays and runs the same parse and upsert
+  through `ingestTranslationDictionaryPayload`, so no recorded outcome is lost. (3) With
+  `scheduleDictionaryReferenceRemoval` gone, nothing queues the `remove` action of the dictionary reference queue; its
+  worker branch stays, because this wave deletes exports only.
 
 ### W6-10c Remove `export` from in-file-only names
 - Type: refactor; Size: ~120; Deps: W6-10a, W6-10b, W6-02 (it restructures `app/api/workspace/full-translate/shared.ts`,

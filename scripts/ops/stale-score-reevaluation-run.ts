@@ -1,6 +1,5 @@
 import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -21,6 +20,8 @@ import {
 } from '../../domain/approval-policy/ops-guards';
 import { readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
+import { compactPreview, REPORT_DIR, timestampSlug, topLines, writeReportPair } from './_lib/reports';
+import { getJobRunCircuitKey, intersects, loadRunState, runStatePath, saveRunState, TERMINAL_STATUSES } from './_lib/run-state';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type StatusFilter = 'approved' | 'needs_review' | 'all';
@@ -101,11 +102,9 @@ type EvaluationQueueResponse = {
 
 const EDITOR_ID = 'admin@sims4.local';
 const STATE_DIR = path.join('.omx', 'state', 'stale-score-runs');
-const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_WINDOW_SIZE = 25;
 const DEFAULT_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
-const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 
 function parseStatus(value: string | null): StatusFilter {
   if (value === 'approved' || value === 'needs_review' || value === 'all') return value;
@@ -136,10 +135,6 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     jsonReportPath: readValue(argv, '--json-report'),
     legacyGemmaLatestOnly: argv.includes('--legacy-gemma-latest-only'),
   };
-}
-
-function statePath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.json`);
 }
 
 function defaultReportPath(runId: string): string {
@@ -177,11 +172,6 @@ function hasLegacyGemmaLatestEvidence(scores: CandidateScore[]): boolean {
     ].filter(Boolean).join('\n');
     return /gemma4:latest/i.test(text);
   });
-}
-
-function compactPreview(value: string, max = 140): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  return normalized.length <= max ? normalized : `${normalized.slice(0, max - 1)}...`;
 }
 
 function normalizedText(value: string): string {
@@ -306,7 +296,7 @@ async function loadRows(ids: number[]): Promise<TranslationScoreRow[]> {
 }
 
 async function createState(args: RunArgs, freshness: EvaluationFreshnessContext): Promise<RunState> {
-  const runId = args.runId ?? `stale-score-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
+  const runId = args.runId ?? `stale-score-${timestampSlug()}-${randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
   return {
     runId,
@@ -328,26 +318,6 @@ async function createState(args: RunArgs, freshness: EvaluationFreshnessContext)
     reportPath: args.reportPath ?? defaultReportPath(runId),
     jsonReportPath: args.jsonReportPath ?? defaultJsonReportPath(runId),
   };
-}
-
-async function loadState(runId: string): Promise<RunState> {
-  return JSON.parse(await readFile(statePath(runId), 'utf8')) as RunState;
-}
-
-async function saveState(state: RunState): Promise<void> {
-  await mkdir(STATE_DIR, { recursive: true });
-  state.updatedAt = new Date().toISOString();
-  await writeFile(statePath(state.runId), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-}
-
-function getJobRunCircuitKey(job: OpsJobRow): string | null {
-  if (!job.data || typeof job.data !== 'object' || Array.isArray(job.data)) return null;
-  const value = (job.data as { runCircuitKey?: unknown }).runCircuitKey;
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
-}
-
-function intersects(job: OpsJobRow, ids: Set<number>): boolean {
-  return (job.translationIds ?? []).some((id) => ids.has(id));
 }
 
 async function listWindowJobs(ids: number[], runCircuitKey: string | null): Promise<OpsJobRow[]> {
@@ -386,7 +356,7 @@ async function queueNextWindow(args: RunArgs, state: RunState): Promise<void> {
   state.inFlightIds = ids;
   state.inFlightRunCircuitKey = runCircuitKey;
   state.nextIndex += ids.length;
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
   console.log(
     `[stale-score-run] queued window ids=${ids.join(',')} requested=${response.requestedCount} ` +
       `eligible=${response.eligibleCount} queued=${response.queuedCount} skipped=${response.skippedCount} ` +
@@ -426,7 +396,7 @@ async function pollWindow(args: RunArgs, state: RunState): Promise<void> {
       state.failedIds = [...new Set([...state.failedIds, ...failed])];
       state.inFlightIds = [];
       state.inFlightRunCircuitKey = null;
-      await saveState(state);
+      await saveRunState(STATE_DIR, state);
       return;
     }
     if (Date.now() - startedAt > args.timeoutMs) {
@@ -463,7 +433,7 @@ async function reconcileInterruptedInFlightWindow(state: RunState): Promise<bool
   state.failedIds = [...new Set([...state.failedIds, ...failed])];
   state.inFlightIds = [];
   state.inFlightRunCircuitKey = null;
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
   const missingTerminalCount = [...targetIds].filter((id) => !terminalIds.has(id)).length;
   console.log(
     `[stale-score-run] finalized stale in-flight rows after interrupted run; ` +
@@ -477,11 +447,6 @@ function countRecord(values: string[]): Record<string, number> {
     acc[value] = (acc[value] ?? 0) + 1;
     return acc;
   }, {});
-}
-
-function topLines(record: Record<string, number>, limit = 12): string[] {
-  const entries = Object.entries(record).sort((left, right) => right[1] - left[1]).slice(0, limit);
-  return entries.length ? entries.map(([key, value]) => `- ${key}: ${value}`) : ['- none'];
 }
 
 async function buildReport(state: RunState, freshness: EvaluationFreshnessContext) {
@@ -572,8 +537,6 @@ async function buildReport(state: RunState, freshness: EvaluationFreshnessContex
 
 async function writeReports(state: RunState, freshness: EvaluationFreshnessContext): Promise<void> {
   const report = await buildReport(state, freshness);
-  await mkdir(path.dirname(state.reportPath), { recursive: true });
-  await mkdir(path.dirname(state.jsonReportPath), { recursive: true });
   const lines = [
     '# Stale Score Re-Evaluation Run',
     '',
@@ -615,9 +578,8 @@ async function writeReports(state: RunState, freshness: EvaluationFreshnessConte
       : ['- none']),
     '',
   ];
-  await writeFile(state.reportPath, `${lines.join('\n')}\n`, 'utf8');
-  await writeFile(state.jsonReportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  await saveState(state);
+  await writeReportPair(state.reportPath, `${lines.join('\n')}\n`, state.jsonReportPath, report);
+  await saveRunState(STATE_DIR, state);
 }
 
 async function main() {
@@ -625,8 +587,8 @@ async function main() {
   printDbTarget();
   const args = parseArgs();
   const freshness = await buildFreshnessContext();
-  const state = args.resume ? await loadState(args.resume) : await createState(args, freshness);
-  await saveState(state);
+  const state = args.resume ? await loadRunState<RunState>(STATE_DIR, args.resume) : await createState(args, freshness);
+  await saveRunState(STATE_DIR, state);
 
   if (state.inFlightIds.length > 0) {
     await reconcileInterruptedInFlightWindow(state);
@@ -645,7 +607,7 @@ async function main() {
   }
 
   await writeReports(state, freshness);
-  console.log(`[stale-score-run] state=${statePath(state.runId)}`);
+  console.log(`[stale-score-run] state=${runStatePath(STATE_DIR, state.runId)}`);
   console.log(`[stale-score-run] report=${state.reportPath}`);
   console.log(`[stale-score-run] json=${state.jsonReportPath}`);
 }

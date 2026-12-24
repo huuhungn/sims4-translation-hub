@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { WorkspaceConfirmDialog } from '../components/workspace/WorkspaceConfirmDialog';
+import { findNextUnapprovedIndex, getWorkspaceRowKeyAction, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
 
 const free = { modalOpen: false, inOtherEditable: false };
 const ev = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({
@@ -50,5 +53,42 @@ assert.equal(findNextUnapprovedIndex(rows, 4, -1), 1);
 assert.equal(findNextUnapprovedIndex(rows, 1, -1), null);
 assert.equal(findNextUnapprovedIndex(rows, -1, 1), 1);
 assert.equal(findNextUnapprovedIndex([], -1, 1), null);
+
+// Plain keys on the list. Regression: with the bulk-delete confirm dialog open, Enter bulk-approved the selected rows.
+const page = { modalOpen: false, focus: 'page' } as const;
+for (const focus of ['page', 'row', 'button', 'control'] as const) {
+  for (const key of ['Enter', 'Tab', 'ArrowDown', 'ArrowUp']) {
+    assert.equal(getWorkspaceRowKeyAction(ev(key), { modalOpen: true, focus }), null, `${key} on ${focus} with a dialog open`);
+  }
+}
+assert.equal(getWorkspaceRowKeyAction(ev('Enter'), page), 'approve');
+assert.equal(getWorkspaceRowKeyAction(ev('Enter'), { ...page, focus: 'row' }), 'approve');
+// Enter presses the focused button or link; it must not approve a row instead.
+assert.equal(getWorkspaceRowKeyAction(ev('Enter'), { ...page, focus: 'button' }), null);
+assert.equal(getWorkspaceRowKeyAction(ev('Enter'), { ...page, focus: 'control' }), null);
+assert.equal(getWorkspaceRowKeyAction(ev('Enter', { ctrlKey: true }), page), null);
+// Tab moves rows only from a row, so the focus can reach every other control.
+assert.equal(getWorkspaceRowKeyAction(ev('Tab'), { ...page, focus: 'row' }), 'next-row');
+assert.equal(getWorkspaceRowKeyAction(ev('Tab', { shiftKey: true }), { ...page, focus: 'row' }), 'previous-row');
+assert.equal(getWorkspaceRowKeyAction(ev('Tab'), page), null);
+assert.equal(getWorkspaceRowKeyAction(ev('Tab'), { ...page, focus: 'button' }), null);
+assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown'), page), 'next-row');
+assert.equal(getWorkspaceRowKeyAction(ev('ArrowUp'), { ...page, focus: 'button' }), 'previous-row');
+assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown'), { ...page, focus: 'control' }), null);
+assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown', { altKey: true }), page), null);
+
+// The page ignores its keys while `dialog[open]` matches, so the confirm dialog has to be a real <dialog>.
+const dialogMarkup = renderToStaticMarkup(
+  createElement(WorkspaceConfirmDialog, {
+    isOpen: true,
+    title: 'Title',
+    description: 'Description',
+    confirmLabel: 'Confirm',
+    confirming: false,
+    onCancel: () => undefined,
+    onConfirm: () => undefined,
+  })
+);
+assert.match(dialogMarkup, /^<dialog [^>]*aria-labelledby=/);
 
 console.log('workspace-shortcuts tests passed');

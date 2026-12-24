@@ -1,10 +1,10 @@
 'use client';
 
-import React, { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Virtuoso } from 'react-virtuoso';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import {
   AlertCircle,
   ArrowLeft,
@@ -89,7 +89,12 @@ import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
-import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '@/lib/workspace-shortcuts';
+import {
+  findNextUnapprovedIndex,
+  getWorkspaceKeyFocus,
+  getWorkspaceRowKeyAction,
+  getWorkspaceShortcutAction,
+} from '@/lib/workspace-shortcuts';
 import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import { localizeWorkspaceOriginLabels } from '@/lib/workspace-origin-labels';
 import {
@@ -2421,6 +2426,7 @@ function WorkspacePageContent() {
     bulkApproveUndoRef.current = bulkApproveUndo;
   }, [bulkApproveUndo]);
   const workspaceListRef = useRef<HTMLDivElement | null>(null);
+  const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
   // React runs this cleanup before it removes the button, so a focused button can still hand focus to the list.
   const bulkApproveUndoButtonRef = useCallback((button: HTMLButtonElement | null) => {
@@ -2684,6 +2690,14 @@ function WorkspacePageContent() {
     () => (pinnedFocusedItem ? [pinnedFocusedItem, ...items] : items),
     [items, pinnedFocusedItem]
   );
+  // Follows the selection only (arrow keys, jump to unapproved, approve and advance): a list refresh must not scroll.
+  const scrollSelectedRowIntoView = useEffectEvent(() => {
+    const index = visibleItems.findIndex((item) => item.id === selectedId);
+    if (index >= 0) virtuosoRef.current?.scrollIntoView({ index });
+  });
+  useEffect(() => {
+    scrollSelectedRowIntoView();
+  }, [selectedId]);
   const processingIdSet = useMemo(() => new Set(processingIds), [processingIds]);
   useEffect(() => {
     if (!highlightedExternalRowId) return;
@@ -5579,7 +5593,8 @@ function WorkspacePageContent() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (warningApproval) return;
+      // A confirm dialog is a modal <dialog>; its keys must not reach the list behind it.
+      if (document.querySelector('dialog[open]')) return;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const target = event.target as HTMLElement | null;
@@ -5607,27 +5622,22 @@ function WorkspacePageContent() {
         }
       }
 
-      if (key === 'tab' && !isMod && !isEditableTarget) {
-        event.preventDefault();
+      const rowKeyAction = getWorkspaceRowKeyAction(event, {
+        modalOpen: replaceModalOpen,
+        focus: getWorkspaceKeyFocus(target),
+      });
+      if (rowKeyAction === 'next-row' || rowKeyAction === 'previous-row') {
         const safeItems = itemsRef.current;
-        if (safeItems.length === 0) return;
-        const currentIndex = selectedId === null ? -1 : safeItems.findIndex(i => i.id === selectedId);
-
-        if (event.shiftKey) {
-          if (currentIndex > 0) {
-            setSelectedId(safeItems[currentIndex - 1].id);
-          }
-        } else {
-          if (currentIndex >= 0 && currentIndex < safeItems.length - 1) {
-            setSelectedId(safeItems[currentIndex + 1].id);
-          } else if (currentIndex === -1 && safeItems.length > 0) {
-            setSelectedId(safeItems[0].id);
-          }
-        }
+        const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
+        const nextItem = safeItems[currentIndex + (rowKeyAction === 'next-row' ? 1 : -1)];
+        // At either end of the page the key keeps its normal effect, so Tab can leave the list.
+        if (!nextItem) return;
+        event.preventDefault();
+        setSelectedId(nextItem.id);
         return;
       }
 
-      if (key === 'enter' && !isMod && !isEditableTarget) {
+      if (rowKeyAction === 'approve') {
         if (selectedIds.length > 0) {
           event.preventDefault();
           void handleBulkApproveRef.current();
@@ -5744,7 +5754,6 @@ function WorkspacePageContent() {
     setSelectedId,
     suggestionsLoadedFor,
     suggestionsLoading,
-    warningApproval,
   ]);
 
   const editingOption = editingSuggestionId === null
@@ -6786,6 +6795,7 @@ function WorkspacePageContent() {
                 </div>
               ) : (
                 <Virtuoso
+                  ref={virtuosoRef}
                   className="h-full"
                   data={visibleItems}
                   computeItemKey={computeWorkspaceItemKey}

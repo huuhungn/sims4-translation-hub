@@ -489,6 +489,9 @@ scripted step both equal the committed baseline. Required for W9-01..W9-06 (all 
 
 1. Post `live-step <id> start` in the tracking issue and the OWNER-NOTIFY "before" message. If another live step is
    open in the tracking issue, wait.
+   Then wait 15 minutes before step 2: the translation apply job writes Postgres directly (not only through the web
+   API) and checks the tracking issue for an open live step at each batch entry, with batches of at most 10 minutes,
+   so the wait lets a batch that started just before the post finish before the baseline.
 2. Disable, for the window, every scheduled task in the FREEZE task inventory (recorded by W0-06 in the "Wave-0
    facts" section: each task name, its action, and the `Documents\ops` supervisor script it starts, found with
    `Get-ScheduledTask | Where-Object { $_.Actions.Execute + $_.Actions.Arguments -match 'sims4|translation-hub|s4hub' }`

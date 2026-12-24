@@ -10,6 +10,8 @@ import type { CandidateScore } from '../../types';
 import {
   HARD_BLOCKERS,
 } from '../../domain/approval-policy/ops-guards';
+import { readNumber, readValue } from './_lib/cli';
+import { authHeaders } from './_lib/hub-client';
 
 type Args = {
   baseUrl: string;
@@ -75,23 +77,12 @@ type Report = {
   }>;
 };
 
+const EDITOR_ID = 'admin@sims4.local';
 const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_BASE_URL = 'http://localhost:3000';
 const DEFAULT_LIMIT = 50;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-function readNumber(args: string[], name: string): number | null {
-  const raw = readValue(args, name);
-  if (!raw) return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? Math.floor(parsed) : null;
-}
 
 function uniqueValues(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
@@ -116,21 +107,11 @@ export function parseArgs(argv = process.argv.slice(2)): Args {
   };
 }
 
-function authHeaders(): HeadersInit {
-  const password = process.env.ADMIN_PASSWORD;
-  return password
-    ? {
-        authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`,
-        'x-editor-id': 'admin@sims4.local',
-      }
-    : { 'x-editor-id': 'admin@sims4.local' };
-}
-
 async function apiPost<T>(args: Args, route: string, body: Record<string, unknown>): Promise<T> {
   const response = await fetch(`${args.baseUrl}${route}`, {
     method: 'POST',
     headers: {
-      ...authHeaders(),
+      ...authHeaders(EDITOR_ID),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),

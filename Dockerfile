@@ -44,6 +44,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 # Source files needed by `npm run worker` / `tsx run-worker.ts`.
 COPY --from=builder --chown=nextjs:nodejs /app/app ./app
 COPY --from=builder --chown=nextjs:nodejs /app/components ./components
+COPY --from=builder --chown=nextjs:nodejs /app/contracts ./contracts
 COPY --from=builder --chown=nextjs:nodejs /app/data ./data
 COPY --from=builder --chown=nextjs:nodejs /app/db ./db
 COPY --from=builder --chown=nextjs:nodejs /app/domain ./domain

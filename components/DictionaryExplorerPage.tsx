@@ -330,6 +330,11 @@ export default function DictionaryExplorerPage() {
         }
 
         if (cancelled) {
+          // The filter lists cover the whole dictionary, so a superseded load still fills empty ones: no load follows
+          // for 1-2 characters.
+          const { locales, packs } = payload.data.availableFilters;
+          setAvailableLocales((current) => (current.length > 0 ? current : locales));
+          setAvailablePacks((current) => (current.length > 0 ? current : packs));
           return;
         }
 

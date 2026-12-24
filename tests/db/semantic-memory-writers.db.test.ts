@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { auditLog, semanticTranslationMemory, translations } from '@/db/schema';
+import { auditLog, projectSourceStrings, semanticTranslationMemory, translations } from '@/db/schema';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
 import {
   bulkDeleteSemanticMemoryByTestScopePrefix,
@@ -23,11 +23,13 @@ process.env.OLLAMA_EMBED_MODEL = 'stub-embed';
 process.env.OLLAMA_TIMEOUT_MS = '10000';
 
 const embedded: string[] = [];
+let embeddingStatus = 200;
 const server = createServer((request, response) => {
   let body = '';
   request.on('data', (chunk) => (body += chunk));
   request.on('end', () => {
     embedded.push(JSON.parse(body).input);
+    response.statusCode = embeddingStatus;
     response.setHeader('content-type', 'application/json');
     response.end(JSON.stringify({ embeddings: [Array(EMBEDDING_VECTOR_DIMENSIONS).fill(0.5)] }));
   });
@@ -56,9 +58,17 @@ async function seedMemory(rows: Array<{ englishText: string; sourceScopeKey?: st
 }
 const memoryTexts = async () =>
   (await db.select().from(semanticTranslationMemory).orderBy(asc(semanticTranslationMemory.id))).map((row) => row.englishText);
+// The services read the rows without an order, so the lists are compared sorted.
+const sorted = <T extends number | string>(values: T[]) => values.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const audits = async () =>
   (await db.select().from(auditLog).orderBy(asc(auditLog.id))).map(({ action, entityType, entityId, details, performedBy }) => ({
-    action, entityType, entityId, details, performedBy,
+    action,
+    entityType,
+    entityId,
+    details: Object.fromEntries(
+      Object.entries(details as Record<string, unknown>).map(([key, value]) => [key, Array.isArray(value) ? sorted(value) : value])
+    ),
+    performedBy,
   }));
 
 test('sync indexes an approved row once, updates it after an edit and removes it when it is not approved any more', async () => {
@@ -67,6 +77,12 @@ test('sync indexes an approved row once, updates it after an edit and removes it
   const [row] = await seedTranslations([
     { projectId: project.id, fileId: file.id, status: 'approved', englishText: ' Hello ', vietnameseText: ' Xin chào ', dlcTag: 'BASE_GAME' },
   ]);
+  // The current source text differs from the English text the row was imported with.
+  spend(1);
+  await db.insert(projectSourceStrings).values({
+    projectId: project.id, fileId: file.id, instanceId: row.instanceId, instanceIdShort: row.instanceId.slice(-8), sourceLocale: 'English',
+    text: 'Hello there', contentHash: 'source-hash', sourceScopeKind: row.sourceScopeKind, sourceScopeKey: row.sourceScopeKey,
+  });
   embedded.length = 0;
 
   assert.deepEqual(await syncSemanticMemoryForTranslation(row.id), { action: 'indexed' });
@@ -83,14 +99,49 @@ test('sync indexes an approved row once, updates it after an edit and removes it
   const updated = await db.select().from(semanticTranslationMemory);
   assert.deepEqual(updated.map((item) => [item.id, item.vietnameseText]), [[memory.id, 'Chào bạn']]);
 
-  // The text and the status of the translation are never touched.
+  // On the translation, sync stamps the reviewed source and nothing else.
   const [translation] = await db.select().from(translations);
-  assert.deepEqual([translation.englishText, translation.vietnameseText, translation.status], [' Hello ', 'Chào bạn', 'approved']);
+  assert.deepEqual(translation, {
+    ...row,
+    vietnameseText: 'Chào bạn',
+    sourceTextAtLastReview: 'Hello there',
+    sourceContentHashAtLastEdit: 'source-hash',
+    updatedAt: translation.updatedAt,
+  });
 
   await db.update(translations).set({ status: 'needs_review' }).where(eq(translations.id, row.id));
   assert.deepEqual(await syncSemanticMemoryForTranslation(row.id), { action: 'removed' });
   assert.deepEqual(await memoryTexts(), []);
   assert.deepEqual(await syncSemanticMemoryForTranslation(999), { action: 'removed' });
+});
+
+test('sync without a text, a model or a working embedding server', async () => {
+  const [memory] = await seedMemory([{ englishText: 'One' }]);
+  const { translationId } = memory;
+
+  // A failed embedding is an error and keeps the old memory row.
+  embeddingStatus = 500;
+  try {
+    await assert.rejects(syncSemanticMemoryForTranslation(translationId), { name: 'DatabaseError' });
+  } finally {
+    embeddingStatus = 200;
+  }
+  assert.deepEqual(await db.select().from(semanticTranslationMemory), [memory]);
+
+  // Without a model the source snapshot is stamped, the memory row stays as it was.
+  process.env.OLLAMA_EMBED_MODEL = '';
+  try {
+    await db.update(translations).set({ sourceTextAtLastReview: null });
+    assert.deepEqual(await syncSemanticMemoryForTranslation(translationId), { action: 'skipped' });
+  } finally {
+    process.env.OLLAMA_EMBED_MODEL = 'stub-embed';
+  }
+  assert.deepEqual(await db.select().from(semanticTranslationMemory), [memory]);
+  assert.equal((await db.select().from(translations))[0].sourceTextAtLastReview, 'One');
+
+  await db.update(translations).set({ vietnameseText: '  ' });
+  assert.deepEqual(await syncSemanticMemoryForTranslation(translationId), { action: 'removed' });
+  assert.deepEqual(await memoryTexts(), []);
 });
 
 test('remove by translation id deletes that row only', async () => {
@@ -124,9 +175,17 @@ test('deleting one record writes an audit entry; an unknown id fails and writes 
 test('bulk delete removes the known ids once and ignores the rest', async () => {
   const [first, second] = await seedMemory([{ englishText: 'One' }, { englishText: 'Two' }, { englishText: 'Three' }]);
   const result = await bulkDeleteSemanticMemoryRecords({ memoryIds: [first.id, first.id, second.id, 999, 0, -1], deletedBy: 'admin@test' });
-  assert.deepEqual([result.deletedIds.toSorted(), result.deletedCount], [[first.id, second.id], 2]);
+  assert.deepEqual({ ...result, deletedIds: sorted(result.deletedIds) }, { deletedIds: [first.id, second.id], deletedCount: 2 });
   assert.deepEqual(await memoryTexts(), ['Three']);
-  assert.deepEqual((await audits()).map((entry) => [entry.action, entry.entityId]), [['workspace.memory.bulk_delete', null]]);
+  assert.deepEqual(await audits(), [
+    {
+      action: 'workspace.memory.bulk_delete',
+      entityType: 'semantic_translation_memory',
+      entityId: null,
+      details: { deletedIds: [first.id, second.id], deletedCount: 2, translationIds: [first.translationId, second.translationId] },
+      performedBy: 'admin@test',
+    },
+  ]);
 
   assert.deepEqual(await bulkDeleteSemanticMemoryRecords({ memoryIds: [999], deletedBy: 'admin@test' }), { deletedIds: [], deletedCount: 0 });
   assert.equal((await audits()).length, 1);
@@ -135,7 +194,7 @@ test('bulk delete removes the known ids once and ignores the rest', async () => 
 test('the test-scope cleanup takes the prefix literally: its underscore is not a wildcard', async () => {
   const testProject = await seedProject({ name: 'E2E_project' });
   const project = await seedProject({ name: 'E2Ex project' });
-  await seedMemory([
+  const seeded = await seedMemory([
     { englishText: 'by project', projectId: testProject.id },
     { englishText: 'by scope', sourceScopeKey: 'E2E_scope' },
     { englishText: 'by label', sourceLabel: 'E2E_label' },
@@ -144,7 +203,24 @@ test('the test-scope cleanup takes the prefix literally: its underscore is not a
     { englishText: 'keep label', sourceLabel: 'my E2E_label' },
   ]);
   const result = await bulkDeleteSemanticMemoryByTestScopePrefix({ scopePrefix: 'E2E_', deletedBy: 'admin@test' });
-  assert.deepEqual([result.deletedCount, result.scopePrefix], [3, 'E2E_']);
+  const deleted = seeded.slice(0, 3);
+  const deletedIds = deleted.map((row) => row.id);
+  assert.deepEqual({ ...result, deletedIds: sorted(result.deletedIds) }, { deletedIds, deletedCount: 3, scopePrefix: 'E2E_' });
   assert.deepEqual(await memoryTexts(), ['keep project', 'keep scope', 'keep label']);
-  assert.deepEqual((await audits()).map((entry) => entry.action), ['workspace.memory.bulk_delete_test_scope']);
+  assert.deepEqual(await audits(), [
+    {
+      action: 'workspace.memory.bulk_delete_test_scope',
+      entityType: 'semantic_translation_memory',
+      entityId: null,
+      details: {
+        deletedIds,
+        deletedCount: 3,
+        scopePrefix: 'E2E_',
+        translationIds: deleted.map((row) => row.translationId),
+        projectNames: ['E2E_project'],
+        sourceScopeKeys: sorted(['BASE_GAME', 'E2E_scope']),
+      },
+      performedBy: 'admin@test',
+    },
+  ]);
 });

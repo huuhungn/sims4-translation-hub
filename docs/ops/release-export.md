@@ -41,6 +41,15 @@ For each variant the command prints, and writes next to the package as `<package
 Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, and exactly one table per exported pack.
 Exit code 1 means a check failed or the export was blocked (preflight errors are printed by the exporter).
 
+## Pronouns
+
+Many premade Sims store English pronouns in the save ("she|her|her|hers|herself|"). The game prints them wherever a
+string has a `{N.SimPronoun...}` token or a gender branch equal to an entry of its pronoun dictionary, so Vietnamese
+sentences about those Sims showed English words. The exporter rewrites the text of the package only, not the hub rows
+(`domain/stbl/pronoun-branches.ts`): tokens become `{MN...}{FN...}` branches and the five dictionary entries get
+no-break spaces. A tool that compares a package with hub rows must apply the same function. Pronouns a player types in
+Create-a-Sim no longer reach sentences.
+
 ## Mod translations (`--override`)
 
 A mod already ships its own English string table with the same keys the hub translates. Two tables with the same

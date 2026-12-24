@@ -66,6 +66,7 @@ async function main() {
   const { db } = await import('../../db');
   const { exportWorkspacePackageBundle } = await import('../../services/workspace.service');
   const { normalizeStblText, parseStblKey } = await import('../../lib/stbl-writer');
+  const { writePronounsAsBranches } = await import('../../domain/stbl/pronoun-branches');
   const { buildStblInstance } = await import('../../lib/package-writer');
 
   const fileIds = values.files
@@ -122,7 +123,8 @@ async function main() {
       retiredRows += 1;
       continue;
     }
-    packByFile.get(row.file_id)?.strings.set(parseStblKey(row.instance_id), normalizeStblText(row.vietnamese_text));
+    const text = normalizeStblText(writePronounsAsBranches(row.vietnamese_text));
+    packByFile.get(row.file_id)?.strings.set(parseStblKey(row.instance_id), text);
   }
   const expected = new Map<bigint, ExpectedPack>();
   for (const pack of packByFile.values()) {

@@ -5,7 +5,7 @@
     "recordCount": 3,
     "strings": {
       "0x00000001": "Xin chào {0.SimFirstName}",
-      "0x00000002": "Dòng một\\nDòng hai",
+      "0x00000002": "Dòng một của {M0.cậu ấy}{F0.cô ấy}\\nDòng hai",
       "0x0000000A": "Đi"
     },
     "preflight": {
@@ -32,7 +32,7 @@
     "recordCount": 3,
     "strings": {
       "0x00000001": "[0001] Xin chào {0.SimFirstName}",
-      "0x00000002": "[0002] Dòng một\\nDòng hai",
+      "0x00000002": "[0002] Dòng một của {M0.cậu ấy}{F0.cô ấy}\\nDòng hai",
       "0x0000000A": "[000A] Đi"
     }
   },
@@ -46,7 +46,7 @@
         "instance": "0x009DC0FB5A4F607A",
         "strings": {
           "0x00000001": "Xin chào {0.SimFirstName}",
-          "0x00000002": "Dòng một\\nDòng hai",
+          "0x00000002": "Dòng một của {M0.cậu ấy}{F0.cô ấy}\\nDòng hai",
           "0x0000000A": "Đi"
         }
       }
@@ -67,7 +67,7 @@
         "instance": "0x009DC0FB5A4F607A",
         "strings": {
           "0x00000001": "[0001] Xin chào {0.SimFirstName}",
-          "0x00000002": "[0002] Dòng một\\nDòng hai",
+          "0x00000002": "[0002] Dòng một của {M0.cậu ấy}{F0.cô ấy}\\nDòng hai",
           "0x0000000A": "[000A] Đi"
         }
       },

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Papa from 'papaparse';
 import {
   AlertCircle,
   CheckCircle2,
@@ -418,7 +417,8 @@ function headersEqual(actual: string[], expected: readonly string[]): boolean {
   return actual.length === expected.length && expected.every((header, index) => actual[index] === header);
 }
 
-function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
+async function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
+  const { default: Papa } = await import('papaparse');
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
       header: true,

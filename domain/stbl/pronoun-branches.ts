@@ -11,9 +11,9 @@ const PRONOUN_TOKEN = /\{(\d+)\.SimPronoun(Subjective|Objective|PossessiveDepend
 const DICTIONARY_ENTRY = /^\{M0\.[^{}]*\}\{F0\.[^{}]*\}\{N0\.[^{}]*\}$/;
 
 export function writePronounsAsBranches(text: string): string {
-  if (DICTIONARY_ENTRY.test(text)) return text.replace(/ /g, '\u00a0');
+  if (DICTIONARY_ENTRY.test(text.trim())) return text.replace(/ /g, '\u00a0');
   // Tokens alone, like "{0.SimPronounSubjective}/{0.SimPronounObjective}", are labels that show the stored pronouns.
-  if (!/\p{L}/u.test(text.replace(/\{[^{}]*\}|\\n/g, ''))) return text;
+  if (!/\p{L}/u.test(text.replace(/\{\d+\.[^{}]*\}|\\n/g, ''))) return text;
   return text.replace(PRONOUN_TOKEN, (_token, slot: string, form: string, upper?: string) => {
     if (form.toLowerCase() === 'reflexive') return upper ? 'Bản thân' : 'bản thân';
     return upper ? `{M${slot}.Cậu ấy}{F${slot}.Cô ấy}` : `{M${slot}.cậu ấy}{F${slot}.cô ấy}`;

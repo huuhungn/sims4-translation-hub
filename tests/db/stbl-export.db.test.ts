@@ -130,7 +130,7 @@ test('the export takes approved rows with an active source, drops empty text and
   const lot51Missing = await seedLot51(key(0x0b), 'Old source', 'missing');
   await seedTranslations([
     inA(0x01, 'approved', 'Xin chào {0.SimFirstName}', { englishText: 'Hello {0.SimFirstName}' }),
-    inA(0x02, 'approved', 'Dòng một\nDòng hai'),
+    inA(0x02, 'approved', 'Dòng một của {0.SimPronounObjective}\nDòng hai'),
     inA(0x03, 'pending', 'Chưa duyệt'),
     inA(0x04, 'human_edited', 'Người sửa, chưa duyệt'),
     inA(0x05, 'approved', 'Nguồn đã mất (missing)'),

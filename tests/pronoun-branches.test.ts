@@ -12,12 +12,15 @@ test('pronoun tokens become gender branches of the same slot', () => {
     '{M0.Cậu ấy}{F0.Cô ấy} tin vào bản thân.'
   );
   assert.equal(writePronounsAsBranches('Nhờ {0.SimpronounObjective} giúp'), 'Nhờ {M0.cậu ấy}{F0.cô ấy} giúp');
+  // A sentence whose only words are inside branches is still a sentence.
+  assert.equal(writePronounsAsBranches('{0.SimPronounSubjective} {M0.mến}{F0.thích} {1.SimName}.'), '{M0.cậu ấy}{F0.cô ấy} {M0.mến}{F0.thích} {1.SimName}.');
 });
 
 test('a dictionary entry looks the same but no longer equals the branches in sentences', () => {
   const entry = writePronounsAsBranches('{M0.cậu ấy}{F0.cô ấy}{N0.họ}');
   assert.equal(entry, '{M0.cậu\u00a0ấy}{F0.cô\u00a0ấy}{N0.họ}');
   assert.equal(writePronounsAsBranches(entry), entry);
+  assert.equal(writePronounsAsBranches('{M0.cậu ấy}{F0.cô ấy}{N0.họ} '), '{M0.cậu\u00a0ấy}{F0.cô\u00a0ấy}{N0.họ}\u00a0');
 });
 
 test('other text is untouched', () => {

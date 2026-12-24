@@ -32,7 +32,10 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'app/api/workspace/batch-translate/route.ts': 'app/api/workspace/batch-translate/route.ts',
   'app/api/workspace/evaluate/route.ts': 'app/api/workspace/evaluate/route.ts',
   'app/api/workspace/full-translate/route.ts': 'app/api/workspace/full-translate/route.ts',
-  'app/api/workspace/full-translate/shared.ts': 'app/api/workspace/full-translate/shared.ts',
+  'app/api/workspace/full-translate/shared.ts': [
+    'app/api/workspace/full-translate/shared.ts',
+    'services/full-translate/run-state.ts',
+  ],
   'app/api/workspace/full-translate/stop/route.ts': 'app/api/workspace/full-translate/stop/route.ts',
   'app/api/workspace/strings/[id]/route.ts': 'app/api/workspace/strings/[id]/route.ts',
   'app/api/workspace/strings/[id]/suggestions/route.ts': 'app/api/workspace/strings/[id]/suggestions/route.ts',

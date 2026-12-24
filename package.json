@@ -129,7 +129,6 @@
     "@types/react-dom": "^19",
     "@types/sax": "^1.2.7",
     "concurrently": "^9.2.1",
-    "csv-parse": "^7.0.3",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",

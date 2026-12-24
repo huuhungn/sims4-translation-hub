@@ -9,7 +9,7 @@
   "scripts/test-glossary-status.ts": 6,
   "scripts/test-knowledge-sync-progress.ts": 73,
   "scripts/test-pack-sync-safety.ts": 64,
-  "scripts/test-rag-quality-lab.ts": 633,
+  "scripts/test-rag-quality-lab.ts": 629,
   "scripts/test-wiki-audit.ts": 156,
   "scripts/test-wiki-delta-sync.ts": 23,
   "scripts/test-workspace-source-changed-filter.ts": 26,

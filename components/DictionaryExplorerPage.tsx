@@ -310,6 +310,12 @@ export default function DictionaryExplorerPage() {
           return;
         }
 
+        // The last rows of this page were deleted: step back to a page that still has some.
+        if (payload.data.items.length === 0 && payload.data.page > 1) {
+          setPage(Math.min(payload.data.page - 1, payload.data.totalPages));
+          return;
+        }
+
         setItems(payload.data.items);
         setTotal(payload.data.total);
         setPage(payload.data.page);

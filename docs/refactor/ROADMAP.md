@@ -103,7 +103,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W1-11 | Harden: workspace string deletes refuse approved and human_edited rows | security-fix | merged | #138 |
 | W1-12 | Harden: autosave keeps the previous protected text in a version row | security-fix | merged | #139 |
 | D1 | Deploy gate 1 (Phases 0-1) | ops | deployed 896fb35f35d3a7a7b429f7f56172f8d68bc21043 | - |
-| W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | merged | #149 (W2-01a; W2-01b #150 open, no deployed change) |
+| W2-01 | Remove dead LangChain packages, declare deps, `.dockerignore` | refactor | merged | #149, #150 |
 | W2-02 | Remove `ChatOllama` helpers and `@langchain/ollama` | refactor | merged | #158 |
 | W2-03 | Drop `legacy-peer-deps` or register each conflict | ops | merged | #162 |
 | W2-04 | Pin base image digests, MCP `npm audit`, CI token hardening | ops | merged | #164 |
@@ -123,24 +123,24 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W3-11 | Approve-best DB characterization and delegating-writers scan | refactor | merged | #156 |
 | W3-12 | Mod-project delete DB characterization | refactor | merged | #145 |
 | D2 | Deploy gate 2 (Phases 2-3) | ops | deployed f84bd660970be65737905ba2625377f1c345c7cc | - |
-| W4-01 | `sims_pack_type` enum repair and orphan `0012` removal | db-schema | todo | - |
-| W4-02 | Trigram indexes as a migration | db-schema | todo | - |
-| W4-03 | Repair migration for objects proven missing (conditional) | db-schema | todo | - |
-| W4-04 | Snapshot rebaseline, schema-declared indexes, generate-empty check | db-schema | todo | - |
-| W4-05 | Live apply of W4-01..W4-04 | db-schema | merged | - |
-| W5-00 | `domain/text/` moves and worker image `domain` folder | pure-move | todo | - |
-| W5-01 | `domain/stbl/` file moves | pure-move | todo | - |
-| W5-02 | STBL codec consolidation and `services` off `scripts/release` | refactor | todo | - |
-| W5-03 | `domain/translation-status.ts` | refactor | todo | - |
-| W5-04a | `domain/evaluation/`: schemas, output parse, known-term data | pure-move | todo | - |
-| W5-04b | `domain/evaluation/`: deterministic checks, safety, candidate policy | pure-move | todo | - |
-| W5-04c | Env threshold as a parameter for the candidate policy | refactor | todo | - |
-| W5-05 | Score freshness TS and SQL in one place | refactor | todo | - |
-| W5-06 | `domain/approval-policy/` shared with ops scripts | refactor | todo | - |
-| W5-07 | `domain/prompts/` local template and parser | refactor | todo | - |
-| W5-08 | Uninstall `@langchain/core` | refactor | todo | - |
-| W5-09 | Dictionary ingest DB characterization (moved from W3-05) | refactor | todo | - |
-| D3 | Deploy gate 3 (Phases 4-5) | ops | todo | - |
+| W4-01 | `sims_pack_type` enum repair and orphan `0012` removal | db-schema | merged | #167 |
+| W4-02 | Trigram indexes as a migration | db-schema | merged | #172 |
+| W4-03 | Repair migration for objects proven missing (conditional) | db-schema | merged | #177 |
+| W4-04 | Snapshot rebaseline, schema-declared indexes, generate-empty check | db-schema | merged | #193 |
+| W4-05 | Live apply of W4-01..W4-04 | db-schema | merged | #209 |
+| W5-00 | `domain/text/` moves and worker image `domain` folder | pure-move | merged | #166 |
+| W5-01 | `domain/stbl/` file moves | pure-move | merged | #169 |
+| W5-02 | STBL codec consolidation and `services` off `scripts/release` | refactor | merged | #173 |
+| W5-03 | `domain/translation-status.ts` | refactor | merged | #168 |
+| W5-04a | `domain/evaluation/`: schemas, output parse, known-term data | pure-move | merged | #175 |
+| W5-04b | `domain/evaluation/`: deterministic checks, safety, candidate policy | pure-move | merged | #176 |
+| W5-04c | Env threshold as a parameter for the candidate policy | refactor | merged | #178 |
+| W5-05 | Score freshness TS and SQL in one place | refactor | merged | #186 |
+| W5-06 | `domain/approval-policy/` shared with ops scripts | refactor | merged | #192 |
+| W5-07 | `domain/prompts/` local template and parser | refactor | merged | #171 |
+| W5-08 | Uninstall `@langchain/core` | refactor | merged | #174 |
+| W5-09 | Dictionary ingest DB characterization (moved from W3-05) | refactor | merged | #170 |
+| D3 | Deploy gate 3 (Phases 4-5) | ops | deployed ba18ddf85d19fe04f35b2b8a5397ddbe08133a80 | - |
 | W6-01 | `contracts/` for workspace DTOs | refactor | todo | - |
 | W6-02 | Full-translate run-state contract and `lib/runtime-paths.ts` | refactor | todo | - |
 | W6-03 | Break service cycles, `madge` in CI | refactor | todo | - |

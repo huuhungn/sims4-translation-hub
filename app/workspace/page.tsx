@@ -2425,14 +2425,14 @@ function WorkspacePageContent() {
   useEffect(() => {
     bulkApproveUndoRef.current = bulkApproveUndo;
   }, [bulkApproveUndo]);
+  const workspaceListRef = useRef<HTMLDivElement | null>(null);
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  // For buttons that disappear after their action. React runs this cleanup before it removes the button, so a focused one
-  // can still hand the focus to the heading. Not to the list: Enter there approves the open row.
-  const disappearingButtonRef = useCallback((button: HTMLButtonElement | null) => {
+  // React runs this cleanup before it removes the button, so a focused button can still hand focus to the list.
+  const bulkApproveUndoButtonRef = useCallback((button: HTMLButtonElement | null) => {
     if (!button) return;
     return () => {
-      handOffFocus(button, [workspaceHeadingRef.current]);
+      handOffFocus(button, [workspaceListRef.current, workspaceHeadingRef.current]);
     };
   }, []);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
@@ -6035,8 +6035,8 @@ function WorkspacePageContent() {
                 Không gian dịch
               </div>
               <h1
-                ref={workspaceHeadingRef}
                 data-dialog-return
+                ref={workspaceHeadingRef}
                 tabIndex={-1}
                 className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
@@ -6430,7 +6430,7 @@ function WorkspacePageContent() {
               <span className="min-w-0 flex-1">{successMessage}</span>
               {bulkApproveUndo?.message === successMessage ? (
                 <button
-                  ref={disappearingButtonRef}
+                  ref={bulkApproveUndoButtonRef}
                   type="button"
                   lang="vi"
                   onClick={() => void handleUndoBulkApprove()}
@@ -6789,6 +6789,7 @@ function WorkspacePageContent() {
             </div>
 
             <div
+              ref={workspaceListRef}
               tabIndex={-1}
               role="region"
               aria-label="Danh sách chuỗi"
@@ -8455,7 +8456,7 @@ function WorkspacePageContent() {
             items={queueSnapshot.items}
             unavailable={queueUnavailable}
             cancelling={cancellingQueue}
-            cancelButtonRef={disappearingButtonRef}
+            cancelButtonRef={bulkApproveUndoButtonRef}
           onCancelQueued={() => void handleCancelRemaining()}
             onRefresh={resumeQueuePolling}
           />

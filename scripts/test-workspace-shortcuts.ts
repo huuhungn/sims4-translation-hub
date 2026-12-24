@@ -92,15 +92,14 @@ const element = (tag: string, attributes: Record<string, string> = {}) => ({
 }) as unknown as Element;
 assert.equal(getWorkspaceKeyFocus(null), 'page');
 assert.equal(getWorkspaceKeyFocus(element('body')), 'page');
-assert.equal(getWorkspaceKeyFocus(element('div', { tabindex: '-1' })), 'page');
 assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '', 'aria-current': 'true' })), 'page');
 // Regression: Enter on the open-row button of another row approved the selected row.
 assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '' })), 'button');
 assert.equal(getWorkspaceKeyFocus(element('button')), 'button');
 assert.equal(getWorkspaceKeyFocus(element('button', { 'aria-haspopup': 'listbox' })), 'control');
 assert.equal(getWorkspaceKeyFocus(element('input')), 'control');
-// The heading that takes the focus from a closed dialog is not the page: a second Enter must not approve a row.
-assert.equal(getWorkspaceKeyFocus(element('h1', { tabindex: '-1', 'data-dialog-return': '' })), 'button');
+// The heading or list that takes the focus from a button or dialog is not the page: a second Enter must not approve a row.
+assert.equal(getWorkspaceKeyFocus(element('h1', { tabindex: '-1' })), 'button');
 
 // The page ignores its keys while `dialog[open]` matches, so the confirm dialog has to be a real <dialog>.
 const dialogMarkup = renderToStaticMarkup(

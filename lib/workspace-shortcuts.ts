@@ -46,17 +46,14 @@ export function getWorkspaceShortcutAction(
  * What has the focus when a plain key (no modifier) is pressed:
  * page = nothing in particular, or the open-row button of the selected list row,
  * button = any other button (the open-row button of another row included: Enter there opens that row, it must not approve
- * the selected one) or the place a closed dialog handed the focus to,
+ * the selected one), or a tabindex="-1" place that took the focus from a button or dialog that went away,
  * control = something that needs the key itself (input, select, link, scroll area, open menu).
  */
 export type WorkspaceKeyFocus = 'page' | 'button' | 'control';
 
 export function getWorkspaceKeyFocus(target: Element | null): WorkspaceKeyFocus {
-  if (target?.matches('[data-dialog-return]')) return 'button';
-  if (!target || target.matches('html, body, [tabindex="-1"], [data-virtuoso-scroller], [data-workspace-row][aria-current]')) {
-    return 'page';
-  }
-  return target.matches('button:not([aria-haspopup])') ? 'button' : 'control';
+  if (!target || target.matches('html, body, [data-virtuoso-scroller], [data-workspace-row][aria-current]')) return 'page';
+  return target.matches('button:not([aria-haspopup]), [tabindex="-1"]') ? 'button' : 'control';
 }
 
 /** Maps a plain key to a list action. Enter on a button must press that button, so it approves only from the page. */

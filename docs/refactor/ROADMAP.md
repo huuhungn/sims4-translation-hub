@@ -2586,7 +2586,7 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   file to its number of violations; CI passes the sum to `--max-warnings`, and
   `tests/architecture/boundary-lint.test.ts` (new, not in the `Files` line, like the `ci.yml` lint step) fails when a
   count differs from the code. A wave that cleans a file removes its entry and edits neither `ci.yml` nor the config.
-  CI also fails a PR that raises the total, and the test refuses a comment that turns the boundary rules off.
+  CI also fails a PR that raises the total, and the test also counts a violation that a comment hides.
   (2) The patterns also cover `import()`, through `no-restricted-syntax`. (3) `contracts/` may use `import type` from
   `types/`, as `domain/` may (SPEC G4); rule 2 of AUDIT-SUMMARY does not name that folder. (4) SPEC G5 also forbids
   `next` in `services`, `lib`, `db` and `workers`; that is included. (5) Not expressed in lint: "through their facade"

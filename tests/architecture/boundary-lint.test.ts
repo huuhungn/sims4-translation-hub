@@ -1,7 +1,6 @@
 // The layer boundary rules of eslint.config.mjs (dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md, W6-04):
 // boundary-allowlist.json must state exactly today's violations, and each rule must refuse a new one.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -12,7 +11,12 @@ const ALLOWLIST: Record<string, number> = JSON.parse(readFileSync(path.join(__di
 const BOUNDARY_RULES = ['no-restricted-imports', 'no-restricted-syntax'];
 
 // Only the boundary rules run, so the test stays fast; CI's `npx eslint .` runs all of them.
-const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => BOUNDARY_RULES.includes(ruleId) });
+// Comments are ignored, so an eslint-disable comment cannot hide a violation from the count below.
+const eslint = new ESLint({
+  cwd: ROOT,
+  ruleFilter: ({ ruleId }) => BOUNDARY_RULES.includes(ruleId),
+  overrideConfig: { linterOptions: { noInlineConfig: true } },
+});
 
 const isBoundary = (message: Linter.LintMessage) => BOUNDARY_RULES.includes(message.ruleId ?? '');
 
@@ -22,12 +26,13 @@ async function severities(file: string, code: string): Promise<number[]> {
   return result.messages.filter(isBoundary).map((message) => message.severity);
 }
 
-test('the allowlist states exactly the violations of each listed file, as warnings', async () => {
+test('the allowlist states exactly the violations in the repo, as warnings', async () => {
   const actual: Record<string, number> = {};
-  for (const result of await eslint.lintFiles(Object.keys(ALLOWLIST))) {
+  for (const result of await eslint.lintFiles('.')) {
     const file = path.relative(ROOT, result.filePath).split(path.sep).join('/');
     const found = result.messages.filter(isBoundary);
-    assert.ok(found.every((message) => message.severity === 1), `${file}: an allowlisted file gets warnings only`);
+    if (found.length === 0) continue;
+    assert.ok(found.every((message) => message.severity === 1), `${file}: a new violation, or a listed file that gets an error`);
     actual[file] = found.length;
   }
   assert.deepEqual(actual, ALLOWLIST, 'Lower or remove the entry of a file you cleaned; never raise or add one.');
@@ -44,6 +49,7 @@ const REFUSED: [string, string][] = [
   ['contracts/new.ts', "import type { x } from '@/services/x';"],
   ['contracts/new.ts', "import { x } from '@/domain/x';"],
   ['lib/new.ts', "import { x } from '@/services/x';"],
+  ['lib/new.ts', "// eslint-disable-next-line no-restricted-imports\nimport { x } from '@/services/x';"],
   ['lib/new.ts', "export { x } from '../components/x';"],
   ['db/new.ts', "import { x } from '@/app/x';"],
   ['services/new.ts', "import { NextResponse } from 'next/server';"],
@@ -80,21 +86,6 @@ const ALLOWED: [string, string][] = [
 
 test('the allowed directions stay allowed', async () => {
   for (const [file, code] of ALLOWED) assert.deepEqual(await severities(file, code), [], `${file}: ${code}`);
-});
-
-test('no comment turns the boundary rules off', () => {
-  const turnsOff = new RegExp([
-    /\/[/*]\s*eslint(?:-disable\S*)?\s[^\n]*no-restricted-(?:imports|syntax)/.source,
-    /\/[/*]\s*eslint-disable(?:-next-line|-line)?[ \t]*(?:\*\/|--|$)/.source, // names no rule, so it covers all of them
-  ].join('|'), 'm');
-  for (const comment of ['// eslint-disable-next-line no-restricted-imports', '/* eslint-disable */', '/* eslint no-restricted-syntax: 0 */']) {
-    assert.match(comment, turnsOff);
-  }
-  assert.doesNotMatch('// eslint-disable-next-line react-hooks/exhaustive-deps', turnsOff);
-
-  const sources = execFileSync('git', ['ls-files', '--', '*.ts', '*.tsx', '*.js', '*.mjs'], { cwd: ROOT, encoding: 'utf8' })
-    .split('\n').filter((file) => file && file !== 'tests/architecture/boundary-lint.test.ts');
-  assert.deepEqual(sources.filter((file) => turnsOff.test(readFileSync(path.join(ROOT, file), 'utf8'))), []);
 });
 
 test('every server-only lib module named in the config exists', async () => {

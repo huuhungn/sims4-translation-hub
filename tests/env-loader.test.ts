@@ -31,6 +31,12 @@ const STYLES = {
   'db/index only': '',
   // glossary-impact-audit.ts, glossary-term-suggestions.ts and the ETL scripts (all import the DB lazily).
   loadEnvWithLocal: `require(ROOT + '/lib/env-loader').loadEnvWithLocal();`,
+  // The ETL scripts the host-run knowledge-sync worker spawns: they inherit the `.env` values run-worker.ts loaded, so
+  // they use the worker's database (before W6-06b, the one in `.env.local`).
+  'loadLocalEnvFile, then loadEnvWithLocal': [
+    `require(ROOT + '/lib/env-loader').loadLocalEnvFile();`,
+    `require(ROOT + '/lib/env-loader').loadEnvWithLocal();`,
+  ].join('\n'),
   // The calls that style made before W6-06b, kept to show the change: the file replaced the shell value.
   'before W6-06b: .env.local override': [
     `const dotenv = require(require.resolve('dotenv', { paths: [ROOT] }));`,
@@ -84,6 +90,7 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       loadLocalEnvFile: ENV,
       'db/index only': LOCAL,
       loadEnvWithLocal: LOCAL,
+      'loadLocalEnvFile, then loadEnvWithLocal': ENV,
       'before W6-06b: .env.local override': LOCAL,
       'db imported statically, then loader': LOCAL,
     },
@@ -96,6 +103,7 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       loadLocalEnvFile: ENV,
       'db/index only': ENV,
       loadEnvWithLocal: ENV,
+      'loadLocalEnvFile, then loadEnvWithLocal': ENV,
       'before W6-06b: .env.local override': ENV,
       'db imported statically, then loader': ENV,
     },
@@ -108,6 +116,7 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       loadLocalEnvFile: LOCAL,
       'db/index only': LOCAL,
       loadEnvWithLocal: LOCAL,
+      'loadLocalEnvFile, then loadEnvWithLocal': LOCAL,
       'before W6-06b: .env.local override': LOCAL,
       'db imported statically, then loader': LOCAL,
     },
@@ -122,6 +131,7 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       loadLocalEnvFile: PROC,
       'db/index only': PROC,
       loadEnvWithLocal: PROC,
+      'loadLocalEnvFile, then loadEnvWithLocal': PROC,
       'before W6-06b: .env.local override': LOCAL,
       'db imported statically, then loader': PROC,
     },

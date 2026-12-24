@@ -48,6 +48,7 @@ import { buildStblInstance, writeStblPackage } from '@/lib/package-writer';
 import { buildModOverride, checkModOverride, englishTables, overrideFilename } from '@/domain/stbl/mod-override';
 import { readStbl, stripTestMarker, type StblResource } from '@/domain/stbl/package-readback';
 import { getLoadedGameVersion } from './game-string-context.service';
+import { writePronounsAsBranches } from '@/domain/stbl/pronoun-branches';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
 import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
 import { isProtectedStatus, PROTECTED_STATUS_SQL_LIST } from '@/domain/translation-status';
@@ -1115,10 +1116,10 @@ function buildPackageInstance(projectId: string, fileSlug: string): bigint {
 
 // Test mode runs after preflight so it never changes preflight results; the marker is applied once, here.
 function toStblEntries(rows: Array<{ instanceId: string; vietnameseText: string }>, testMode: boolean) {
-  return rows.map((row) => ({
-    instance_id: row.instanceId,
-    text: testMode ? markTestStringIfFits(row.instanceId, row.vietnameseText) : row.vietnameseText,
-  }));
+  return rows.map((row) => {
+    const text = writePronounsAsBranches(row.vietnameseText);
+    return { instance_id: row.instanceId, text: testMode ? markTestStringIfFits(row.instanceId, text) : text };
+  });
 }
 
 const TEST_FILENAME_SUFFIX = '-TEST';

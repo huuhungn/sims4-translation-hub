@@ -354,7 +354,7 @@ const AMBIGUOUS_SIMS_GLOSSARY_SEED: readonly AmbiguousSimsGlossarySeedEntry[] = 
   },
 ] as const;
 
-export async function resolveProjectId(projectId?: string): Promise<string> {
+async function resolveProjectId(projectId?: string): Promise<string> {
   try {
     if (projectId && projectId.trim().length > 0) {
       const existingProject = await ensureProjectById(projectId);

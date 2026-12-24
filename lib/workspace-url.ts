@@ -1,4 +1,4 @@
-export const WORKSPACE_SCOPE_QUERY_KEYS = ['kind', 'projectId', 'fileId', 'packs'] as const;
+const WORKSPACE_SCOPE_QUERY_KEYS = ['kind', 'projectId', 'fileId', 'packs'] as const;
 
 export type WorkspaceScopeQueryKey = (typeof WORKSPACE_SCOPE_QUERY_KEYS)[number];
 

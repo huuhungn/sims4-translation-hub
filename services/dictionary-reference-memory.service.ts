@@ -607,7 +607,7 @@ function isTokenLikeBracketContent(value: string): boolean {
   );
 }
 
-export function sanitizeDictionaryTextForEmbedding(value: string): string {
+function sanitizeDictionaryTextForEmbedding(value: string): string {
   return sanitizeDictionaryTextForEmbeddingWithWarnings(value).text;
 }
 

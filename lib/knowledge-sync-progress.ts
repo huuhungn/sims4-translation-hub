@@ -45,7 +45,7 @@ export function readKnowledgeProgressNumber(
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-export function normalizeKnowledgeSyncPhase(
+function normalizeKnowledgeSyncPhase(
   stage: string,
   status?: string | null
 ): KnowledgeSyncPhase {

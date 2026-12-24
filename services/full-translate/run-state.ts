@@ -4,7 +4,7 @@ import { RUNTIME_REPORT_DIR, RUNTIME_STATE_DIR } from '@/lib/runtime-paths';
 
 // The full-translate run-state contract (paths, JSON shape, `runId` normalization), shared by the
 // /api/workspace/full-translate routes, workers/workspace-bulk-ai.worker.ts and scripts/ops/full-game-automation-run.ts.
-export const STATE_DIR = path.join(RUNTIME_STATE_DIR, 'full-game-automation-runs');
+const STATE_DIR = path.join(RUNTIME_STATE_DIR, 'full-game-automation-runs');
 export const REPORT_DIR = RUNTIME_REPORT_DIR;
 
 export type FullTranslateRunState = {
@@ -85,7 +85,7 @@ function normalizeStoredPath(value: string | null | undefined, fallback: string)
   return trimmed.replace(/[\\/]+/g, path.sep);
 }
 
-export async function readJsonFile<T>(filePath: string): Promise<T | null> {
+async function readJsonFile<T>(filePath: string): Promise<T | null> {
   try {
     return JSON.parse(await readFile(filePath, 'utf8')) as T;
   } catch {

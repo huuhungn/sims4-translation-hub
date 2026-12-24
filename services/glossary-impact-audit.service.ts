@@ -109,7 +109,7 @@ const HARD_BLOCKER_FLAGS = new Set([
   'grounding_hallucination',
 ]);
 
-export const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
+const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
   {
     englishTerm: 'Moodlet',
     canonicalVietnamese: 'Moodlet',
@@ -149,7 +149,7 @@ export const CORE_GLOSSARY_IMPACT_TERMS: GlossaryImpactTermConfig[] = [
   },
 ];
 
-export function buildGlossaryImpactWorkspaceHref(row: {
+function buildGlossaryImpactWorkspaceHref(row: {
   id: number;
   instanceId?: string | null;
   dlcTag?: string | null;
@@ -163,7 +163,7 @@ export function buildGlossaryImpactWorkspaceHref(row: {
   return `/workspace?${params.toString()}`;
 }
 
-export function formatGlossaryImpactRecommendedAction(action: GlossaryImpactRecommendedAction): string {
+function formatGlossaryImpactRecommendedAction(action: GlossaryImpactRecommendedAction): string {
   switch (action) {
     case 'keep':
       return 'Keep current candidate unless human review disagrees.';

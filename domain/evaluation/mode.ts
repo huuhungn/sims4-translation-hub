@@ -1,4 +1,4 @@
-export const EVALUATION_MODES = ['quality', 'balanced', 'latency', 'deep'] as const;
+const EVALUATION_MODES = ['quality', 'balanced', 'latency', 'deep'] as const;
 
 export type EvaluationMode = (typeof EVALUATION_MODES)[number];
 

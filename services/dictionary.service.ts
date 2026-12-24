@@ -1134,7 +1134,7 @@ export function parseDictionaryUploadPayload(
   };
 }
 
-export async function upsertDictionaryRecords(
+async function upsertDictionaryRecords(
   records: DictionaryUploadRecord[],
   options: DictionaryUploadOptions = {}
 ): Promise<{

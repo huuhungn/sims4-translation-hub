@@ -258,7 +258,7 @@ async function backfillRows(rows: Array<{
   return updatedCount;
 }
 
-export async function backfillTranslationContextTags(options?: { instanceIds?: string[] }): Promise<number> {
+async function backfillTranslationContextTags(options?: { instanceIds?: string[] }): Promise<number> {
   try {
     const whereExpr =
       options?.instanceIds && options.instanceIds.length > 0

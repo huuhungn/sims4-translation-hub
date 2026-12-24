@@ -17,11 +17,11 @@ export function getEditorId(request: NextRequest): string {
   return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
 }
 
-export function asRecord(value: unknown): Record<string, unknown> | null {
+function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-export function getJobOperation(job: OpsJobRow): string | null {
+function getJobOperation(job: OpsJobRow): string | null {
   const data = asRecord(job.data);
   return typeof data?.operation === 'string' ? data.operation : null;
 }
@@ -32,11 +32,11 @@ export function getFullTranslateJobRunId(job: OpsJobRow | null | undefined): str
   return typeof data?.runId === 'string' && data.runId.trim() ? normalizeFullTranslateRunId(data.runId) : null;
 }
 
-export function isFullTranslateJob(job: OpsJobRow): boolean {
+function isFullTranslateJob(job: OpsJobRow): boolean {
   return job.kind === 'bulk_ai' && getJobOperation(job) === 'full_translate';
 }
 
-export function isLiveJob(job: OpsJobRow): boolean {
+function isLiveJob(job: OpsJobRow): boolean {
   return LIVE_STATUSES.has(job.status);
 }
 

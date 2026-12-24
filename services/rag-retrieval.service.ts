@@ -535,7 +535,7 @@ function buildEvidence(input: {
   };
 }
 
-export function isOperationalRagWarning(warning: string): boolean {
+function isOperationalRagWarning(warning: string): boolean {
   return (
     warning === 'llm_rerank_fallback' ||
     warning.startsWith('source_circuit_open:') ||
@@ -1386,7 +1386,7 @@ export async function retrieveRagEvidence(
   return result;
 }
 
-export async function recordRagRetrievalTrace(input: {
+async function recordRagRetrievalTrace(input: {
   action: string;
   translationId?: number | null;
   result: RagRetrievalResult;

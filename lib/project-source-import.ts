@@ -60,14 +60,14 @@ function toHexDisplay(value: string): string {
   return short ? `0x${short}` : '0x0';
 }
 
-export function suggestProjectSourceColumnMapping(headers: string[]): ProjectSourceColumnMapping {
+function suggestProjectSourceColumnMapping(headers: string[]): ProjectSourceColumnMapping {
   return {
     instanceId: detectTabularColumn(headers, INSTANCE_ID_ALIASES),
     englishText: detectTabularColumn(headers, ENGLISH_TEXT_ALIASES),
   };
 }
 
-export function buildProjectSourceRecordsFromRows(
+function buildProjectSourceRecordsFromRows(
   rows: Record<string, string>[],
   mapping: ProjectSourceColumnMapping
 ): ParsedProjectSourceRecord[] {

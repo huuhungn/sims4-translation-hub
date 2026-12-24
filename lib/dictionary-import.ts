@@ -7,7 +7,7 @@ export interface DictionaryTemplateRow {
   Pack: string;
 }
 
-export const DICTIONARY_TEMPLATE_ROWS: DictionaryTemplateRow[] = [
+const DICTIONARY_TEMPLATE_ROWS: DictionaryTemplateRow[] = [
   ...buildReferenceDictionaryTemplateRows(),
 ];
 

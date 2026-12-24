@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 export const SIMS_FANDOM_API_URL = 'https://sims.fandom.com/api.php';
-export const SIMS_FANDOM_PAGE_BASE_URL = 'https://sims.fandom.com/wiki/';
+const SIMS_FANDOM_PAGE_BASE_URL = 'https://sims.fandom.com/wiki/';
 export const DEFAULT_WIKI_DELTA_SINCE = '2026-04-20T00:57:05Z';
 
 export type ContextKind =
@@ -295,7 +295,7 @@ export function computeContentHash(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
-export function normalizeWikiTitleForKey(title: string): string {
+function normalizeWikiTitleForKey(title: string): string {
   return title.trim().replace(/_/g, ' ').replace(/\s+/g, ' ') || 'Unknown';
 }
 
@@ -308,7 +308,7 @@ export function buildWikiSourceUrl(title: string): string {
   return `${SIMS_FANDOM_PAGE_BASE_URL}${encoded}`;
 }
 
-export function buildWikiAttribution(input: {
+function buildWikiAttribution(input: {
   title: string;
   sourceUrl: string | null;
   pageId: number | null;
@@ -397,7 +397,7 @@ export function cleanWikitext(raw: string): string {
   return [infoboxFacts, cleaned].filter(Boolean).join('\n\n').trim();
 }
 
-export function chunkText(text: string): string[] {
+function chunkText(text: string): string[] {
   if (text.length <= MAX_CHUNK_CHARS) return [text];
 
   const paragraphs = text.split(/\n\n+/);
@@ -627,7 +627,7 @@ function decodeTemplateValue(value: string): string {
     .trim();
 }
 
-export function extractInfoboxFacts(raw: string): string {
+function extractInfoboxFacts(raw: string): string {
   const facts = new Map<string, string[]>();
   const lines = raw.split(/\r?\n/);
   let inInfobox = false;
@@ -673,7 +673,7 @@ function buildNamespaceTags(page: WikiPageInput): string[] {
   return tags;
 }
 
-export function buildContextDocument(page: WikiPageInput, options: WikiBuildOptions = {}): ContextDocument | null {
+function buildContextDocument(page: WikiPageInput, options: WikiBuildOptions = {}): ContextDocument | null {
   if (!normalizeAllowedNamespaces(options).has(page.ns)) return null;
 
   const cleanText = cleanWikitext(page.text);

@@ -18,6 +18,15 @@ test('a tag that the draft has elsewhere, or with translated words, is not offer
   assert.equal(getNextMissingTag(SOURCE, '{2.Money} <b>{0.SimFirstName}</b> {M1.anh}{F1.cô}'), null);
 });
 
+test('a number or neutral branch with translated words is not offered again', () => {
+  assert.equal(getNextMissingTag('{S1.Cat}{P1.Cats} {0.Number}', '{S1.con mèo}{P1.con mèo}'), '{0.Number}');
+  assert.equal(getNextMissingTag('{N0.they} left {1.Money}', '{N0.họ} đi'), '{1.Money}');
+});
+
+test('a verb form that the translation may leave out is not offered', () => {
+  assert.equal(getNextMissingTag('{0.SimFirstName} {S0.is}{P0.are} here', '{0.SimFirstName} ở đây'), null);
+});
+
 test('a tag used twice in English is offered until the draft has both', () => {
   assert.equal(getNextMissingTag('{0.Number} of {0.Number}', '{0.Number}'), '{0.Number}');
 });

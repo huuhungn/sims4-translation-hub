@@ -273,7 +273,7 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
   `db/migrations/**`, `db/schema/**`, `services/workspace.service.ts`, `services/translation.service.ts`,
   `services/translation-suggestions.service.ts` and `services/evaluation.service.ts` are never claimed by two waves.
   `package-lock.json` is single-claim too: lockfile edits are never line-disjoint (lockfile waves: W0-10, W2-01, W2-02,
-  W2-03, W3-09, W5-08, W6-03; after merging one, the next rebases and regenerates with a clean `npm ci`).
+  W2-03, W3-09, W5-08, W6-03, W6-09c; after merging one, the next rebases and regenerates with a clean `npm ci`).
   Shared files (`package.json`, `.github/workflows/ci.yml`, `docker-compose.yml`, `Dockerfile`, `tsconfig.json`, `eslint.config.mjs`,
   `tests/_lib/module-source.ts`, `tests/text-assert-baseline.json`, `tests/architecture/boundary-allowlist.json`,
   `tests/architecture/untouched-writers.json`) may be claimed by two waves only for disjoint lines (state the lines or
@@ -2530,6 +2530,21 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   the AI tasks page lists them.
 - Acceptance: one definition; existing run files readable.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-02 executor, 2026-12-24): the Files line puts the whole contract under
+  `app/api/workspace/full-translate/*`, but only the route side lives there (`shared.ts`, `route.ts`, `stop/route.ts`);
+  the worker side is `workers/workspace-bulk-ai.worker.ts` (its own state and report dir constants, path helpers and
+  `normalizeFullTranslateRunId`) and the CLI is `scripts/ops/full-game-automation-run.ts` (its own `StopRequest` type,
+  dir constants, path helpers, stop-file readers and state writer). The wave edits those two files as well.
+  `app/ai-tasks/page.tsx` hard-codes no run-state path (it reads `/api/workspace/full-translate`), so it is unchanged.
+  The CLI's `RunState` stays in the CLI (it carries CLI-only fields); `writeRunState` takes the module's
+  `FullTranslateRunState`, so the compiler checks that the CLI's shape still satisfies the readers' contract. The
+  override is the env var `SIMS4_HUB_RUNTIME_DIR` (unset or blank: `.omx`). The text assert on the literal
+  `path.join('.omx', 'state', 'full-game-automation-runs')` in `scripts/test-rag-quality-lab.ts`, and the three on the
+  report file names and `stopRequestPath` that now live in the module, are replaced by the behavioural default-path
+  test in `tests/full-translate-run-state.test.ts` (baseline 633 -> 629). The SCRATCH check
+  needs no restore: `GET /api/workspace/full-translate` reads only the run-state files and BullMQ, and
+  `docker-compose.scratch.yml` mounts no `.omx`, so the copies go in with `docker cp`. Scope, data safety and SPEC are
+  unchanged.
 
 ### W6-03 Break service cycles, `madge` in CI
 - Type: refactor; Size: ~200; Deps: W6-01; Parallel: yes with W6-05a-c..W6-08; OWNER-NOTIFY: no
@@ -2658,14 +2673,28 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 
 ### W6-09b Delete `xml-dlc-parser` and orphan ETL scripts
 - Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-09a; OWNER-NOTIFY: no
-- Files: `xml-dlc-parser` and the orphan ETL scripts of deadcode F13; npm scripts for loaders that stay.
+- Files: `xml-dlc-parser` (deadcode F6) and the orphan ETL scripts of deadcode F8; npm scripts for loaders that stay.
 - Steps / Verify / Rollback: as W6-09a.
+- Roadmap correction (2026-12-24, at execution): the Files line pointed at deadcode F13, which lists only untracked
+  local files and `.agent/`; the orphan ETL scripts are deadcode F8. It now says F8. Per F6 (`lib/xml-dlc-parser.ts`),
+  F8 (the three scripts) and a repo-wide grep at
+  `origin/main` cc4d0e3 (no importer, npm script, test or doc reference), this wave deletes `lib/xml-dlc-parser.ts`,
+  `scripts/parse_ini.ts`, `scripts/etl/check-table.ts` and `scripts/etl/import-glossary.ts`, and adds npm scripts
+  `etl:load-string-contexts`, `etl:load-locale-strings` and `qa:bench-rag` for the loaders that stay.
+  `embed-knowledge-base.ts` and `extract-glossary-candidates.ts` stay (F8: owner question; still read by
+  `scripts/test-knowledge-sync-progress.ts`); `scripts/qa/check-glossary-violations.ts` is already gone. `csv-parse`
+  (only user was `import-glossary.ts`) stays installed: removing it edits `package-lock.json`, which this wave does not
+  claim; W6-09c owns the uninstall. `scripts/etl/glossary_candidates_final.csv` (367 lines, only reader was
+  `import-glossary.ts`) is dead data; it moves to W6-09c by the size rule, which deletes it instead of moving it to
+  `data/` as ops F18 suggests.
 
 ### W6-09c Delete remaining dead files, add `knip.json`
 - Type: refactor (dead code); Size: ~150 plus deletions up to about 400; Deps: W6-09a, W6-09b; Parallel: yes;
   OWNER-NOTIFY: no
 - Goal: deadcode F17, ops F18: empty `docker` file, stale cleanup audit, any overflow from W6-09a/b; `knip.json` with
-  an informational CI step. Untracked local files stay (SPEC default 23).
+  an informational CI step. Untracked local files stay (SPEC default 23). From W6-09b: delete
+  `scripts/etl/glossary_candidates_final.csv` (dead data, not moved to `data/`) and uninstall `csv-parse`
+  (`package.json`, `package-lock.json`; deadcode F8 line 161).
 - Verify: `STD`; `npx knip` unused files = 0.
 - Rollback: `REVERT`.
 

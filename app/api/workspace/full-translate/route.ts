@@ -8,6 +8,7 @@ import { getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import { getRagHealthReport } from '@/services/rag-health.service';
 import {
   clearStopRequest,
+  createUiFullTranslateRunId,
   getEditorId,
   getFullTranslateJobRunId,
   getFullTranslateSnapshot,
@@ -35,10 +36,6 @@ const requestSchema = z.object({
   intervalMs: z.number().int().min(1000).max(60_000).optional(),
 });
 
-
-function createRunId(): string {
-  return `ui-full-game-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-}
 
 async function assertFullTranslatePreflightReady(): Promise<void> {
   const health = await getRagHealthReport({ strictOllama: true });
@@ -97,7 +94,7 @@ export async function POST(request: NextRequest) {
           : !parsed.runId && parsed.clearStop && latestRunId
             ? await readState(latestRunId)
             : null;
-    const runId = parsed.runId ?? resumeState?.runId ?? createRunId();
+    const runId = parsed.runId ?? resumeState?.runId ?? createUiFullTranslateRunId();
     const shouldResume = Boolean(resumeState);
     if (parsed.clearStop && shouldResume) {
       await clearStopRequest(runId);

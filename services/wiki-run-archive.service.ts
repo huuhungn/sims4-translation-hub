@@ -1,6 +1,15 @@
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { sourceImportRuns } from '@/db/schema';
+import {
+  asObject,
+  getArchiveWikiRunBucket as getWikiRunBucket,
+  getArchiveWikiRunFingerprint as getWikiRunFingerprint,
+  readString,
+  type WikiRunRow,
+} from '@/domain/knowledge/wiki-run-fingerprint';
+
+export { getWikiRunFingerprint };
 
 export type WikiRunArchiveOptions = {
   dryRun?: boolean;
@@ -48,58 +57,6 @@ export type WikiRunPruneResult = {
   cutoff: string;
   candidates: WikiRunPruneCandidate[];
 };
-
-type WikiRunRow = {
-  id: string;
-  processedCount: number;
-  pendingVectorRefresh: boolean;
-  summary: unknown;
-  createdAt: Date;
-};
-
-function asObject(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function readString(summary: Record<string, unknown>, key: string): string | null {
-  const value = summary[key];
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
-}
-
-function readNumber(summary: Record<string, unknown>, key: string): number | string {
-  const value = summary[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : 'n/a';
-}
-
-export function getWikiRunFingerprint(input: {
-  processedCount: number;
-  summary: Record<string, unknown>;
-}): string {
-  return [
-    readString(input.summary, 'sourceLabel') ?? 'unknown_source',
-    readString(input.summary, 'apiMode') ?? 'local',
-    readNumber(input.summary, 'pageCount'),
-    readNumber(input.summary, 'chunkCount') === 'n/a'
-      ? input.processedCount
-      : readNumber(input.summary, 'chunkCount'),
-    readNumber(input.summary, 'maxRevisionId'),
-    readString(input.summary, 'maxRevisionTimestamp') ??
-      readString(input.summary, 'dumpTimestamp') ??
-      'n/a',
-  ].join('|');
-}
-
-function getWikiRunBucket(row: WikiRunRow): string {
-  const summary = asObject(row.summary);
-  const sourceLabel = readString(summary, 'sourceLabel');
-  const apiMode = readString(summary, 'apiMode');
-  if (sourceLabel === 'local_xml_dump') return 'local_dump';
-  if (sourceLabel === 'sims_fandom_api' && apiMode === 'full') return 'api_full';
-  if (sourceLabel === 'sims_fandom_api' && apiMode === 'delta') return 'api_delta';
-  return 'unknown';
-}
 
 function readSupersededBy(row: WikiRunRow): string | null {
   return readString(asObject(row.summary), 'supersededBy');

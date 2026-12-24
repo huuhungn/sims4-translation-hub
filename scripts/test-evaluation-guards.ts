@@ -9,7 +9,7 @@ import type { RagEvidenceItem, RagRetrievalResult } from '../services/rag-retrie
 import type { WorkspaceOptionDto } from '../services/translation-suggestions.service';
 
 process.env.SKIP_ENV_VALIDATION = '1';
-process.env.AUTO_APPROVE_MIN_SCORE_PERCENT = '95';
+process.env.AUTO_APPROVE_MIN_SCORE_PERCENT = '99';
 process.env.RAG_TRUST_MIN_MEMORY_ROWS = '50';
 process.env.RAG_TRUST_MIN_EVAL_CASES = '50';
 process.env.RAG_TRUST_MIN_RECALL_AT_SELECTED = '0.6';

@@ -55,9 +55,9 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
       setAttempted(false);
       if (!(opener instanceof HTMLElement)) return;
       opener.focus();
-      // An opener that the action disabled cannot take the focus. Its panel does, so the focus never falls to the page,
-      // where the next Enter approves a row.
-      if (document.activeElement !== opener) opener.closest<HTMLElement>('[data-dialog-return]')?.focus();
+      // An opener that the action disabled or removed cannot take the focus. The page heading does, because with the
+      // focus on nothing the next Enter approves a row.
+      if (document.activeElement !== opener) document.querySelector<HTMLElement>('[data-dialog-return]')?.focus();
     };
   }, [isOpen]);
 

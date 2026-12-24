@@ -56,22 +56,21 @@ assert.equal(findNextUnapprovedIndex([], -1, 1), null);
 
 // Plain keys on the list. Regression: with the bulk-delete confirm dialog open, Enter bulk-approved the selected rows.
 const page = { modalOpen: false, focus: 'page' } as const;
-for (const focus of ['page', 'row', 'button', 'control'] as const) {
+for (const focus of ['page', 'button', 'control'] as const) {
   for (const key of ['Enter', 'Tab', 'ArrowDown', 'ArrowUp']) {
     assert.equal(getWorkspaceRowKeyAction(ev(key), { modalOpen: true, focus }), null, `${key} on ${focus} with a dialog open`);
   }
 }
 assert.equal(getWorkspaceRowKeyAction(ev('Enter'), page), 'approve');
-assert.equal(getWorkspaceRowKeyAction(ev('Enter'), { ...page, focus: 'row' }), 'approve');
 // Enter presses the focused button or link; it must not approve a row instead.
 assert.equal(getWorkspaceRowKeyAction(ev('Enter'), { ...page, focus: 'button' }), null);
 assert.equal(getWorkspaceRowKeyAction(ev('Enter'), { ...page, focus: 'control' }), null);
 assert.equal(getWorkspaceRowKeyAction(ev('Enter', { ctrlKey: true }), page), null);
-// Tab moves rows only from a row, so the focus can reach every other control.
-assert.equal(getWorkspaceRowKeyAction(ev('Tab'), { ...page, focus: 'row' }), 'next-row');
-assert.equal(getWorkspaceRowKeyAction(ev('Tab', { shiftKey: true }), { ...page, focus: 'row' }), 'previous-row');
-assert.equal(getWorkspaceRowKeyAction(ev('Tab'), page), null);
-assert.equal(getWorkspaceRowKeyAction(ev('Tab'), { ...page, focus: 'button' }), null);
+// Regression: Tab moved rows everywhere, so the focus could never reach the toolbar.
+for (const focus of ['page', 'button', 'control'] as const) {
+  assert.equal(getWorkspaceRowKeyAction(ev('Tab'), { ...page, focus }), null);
+  assert.equal(getWorkspaceRowKeyAction(ev('Tab', { shiftKey: true }), { ...page, focus }), null);
+}
 assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown'), page), 'next-row');
 assert.equal(getWorkspaceRowKeyAction(ev('ArrowUp'), { ...page, focus: 'button' }), 'previous-row');
 assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown'), { ...page, focus: 'control' }), null);
@@ -94,14 +93,14 @@ const element = (tag: string, attributes: Record<string, string> = {}) => ({
 assert.equal(getWorkspaceKeyFocus(null), 'page');
 assert.equal(getWorkspaceKeyFocus(element('body')), 'page');
 assert.equal(getWorkspaceKeyFocus(element('div', { tabindex: '-1' })), 'page');
-assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '', 'aria-current': 'true' })), 'row');
+assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '', 'aria-current': 'true' })), 'page');
 // Regression: Enter on the open-row button of another row approved the selected row.
 assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '' })), 'button');
 assert.equal(getWorkspaceKeyFocus(element('button')), 'button');
 assert.equal(getWorkspaceKeyFocus(element('button', { 'aria-haspopup': 'listbox' })), 'control');
 assert.equal(getWorkspaceKeyFocus(element('input')), 'control');
-// A panel that takes the focus back from its dialog is not the page: a second Enter must not approve the selected row.
-assert.equal(getWorkspaceKeyFocus(element('div', { tabindex: '-1', 'data-dialog-return': '' })), 'control');
+// The heading that takes the focus from a closed dialog is not the page: a second Enter must not approve a row.
+assert.equal(getWorkspaceKeyFocus(element('h1', { tabindex: '-1', 'data-dialog-return': '' })), 'button');
 
 // The page ignores its keys while `dialog[open]` matches, so the confirm dialog has to be a real <dialog>.
 const dialogMarkup = renderToStaticMarkup(

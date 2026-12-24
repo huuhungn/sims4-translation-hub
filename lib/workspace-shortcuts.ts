@@ -44,35 +44,31 @@ export function getWorkspaceShortcutAction(
 
 /**
  * What has the focus when a plain key (no modifier) is pressed:
- * page = nothing in particular, row = the open-row button of the selected list row, button = any other button (the
- * open-row button of another row included: Enter there opens that row, it must not approve the selected one),
- * control = something that needs the key itself (input, select, link, scroll area, open menu, a panel that took the focus
- * back from a dialog).
+ * page = nothing in particular, or the open-row button of the selected list row,
+ * button = any other button (the open-row button of another row included: Enter there opens that row, it must not approve
+ * the selected one) or the place a closed dialog handed the focus to,
+ * control = something that needs the key itself (input, select, link, scroll area, open menu).
  */
-export type WorkspaceKeyFocus = 'page' | 'row' | 'button' | 'control';
+export type WorkspaceKeyFocus = 'page' | 'button' | 'control';
 
 export function getWorkspaceKeyFocus(target: Element | null): WorkspaceKeyFocus {
-  if (target?.matches('[data-dialog-return]')) return 'control';
-  if (!target || target.matches('html, body, [tabindex="-1"], [data-virtuoso-scroller]')) return 'page';
-  if (target.matches('[data-workspace-row][aria-current]')) return 'row';
+  if (target?.matches('[data-dialog-return]')) return 'button';
+  if (!target || target.matches('html, body, [tabindex="-1"], [data-virtuoso-scroller], [data-workspace-row][aria-current]')) {
+    return 'page';
+  }
   return target.matches('button:not([aria-haspopup])') ? 'button' : 'control';
 }
 
-/**
- * Maps a plain key to a list action. Enter on a button must press that button and Tab must leave it, so those two act
- * only while the focus is on the page or a row, and Tab only on a row, or the focus could never reach the toolbar.
- */
+/** Maps a plain key to a list action. Enter on a button must press that button, so it approves only from the page. */
 export function getWorkspaceRowKeyAction(
   event: WorkspaceShortcutEvent,
   context: { modalOpen: boolean; focus: WorkspaceKeyFocus }
 ): 'next-row' | 'previous-row' | 'approve' | null {
   const { modalOpen, focus } = context;
-  if (modalOpen || focus === 'control' || event.ctrlKey || event.metaKey || event.altKey) return null;
-  if (event.key === 'Tab') return focus !== 'row' ? null : event.shiftKey ? 'previous-row' : 'next-row';
-  if (event.shiftKey) return null;
+  if (modalOpen || focus === 'control' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return null;
   if (event.key === 'ArrowDown') return 'next-row';
   if (event.key === 'ArrowUp') return 'previous-row';
-  return event.key === 'Enter' && focus !== 'button' ? 'approve' : null;
+  return event.key === 'Enter' && focus === 'page' ? 'approve' : null;
 }
 
 /**

@@ -140,7 +140,7 @@ export function ApprovedConsistencyPanel({ onApplied }: { onApplied?: () => void
   };
 
   return (
-    <div data-dialog-return tabIndex={-1} className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2 focus-visible:outline-none">
+    <div className="mt-2 rounded-lg border border-amber-200 bg-white/80 p-2">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

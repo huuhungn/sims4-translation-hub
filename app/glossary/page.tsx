@@ -242,6 +242,7 @@ export default function GlossaryPage() {
   const handleDelete = async () => {
     if (!deletingId) return;
 
+    setMessage(null);
     try {
       const response = await fetch(`/api/glossary/${deletingId}`, {
         method: 'DELETE',

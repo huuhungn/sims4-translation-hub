@@ -2698,9 +2698,10 @@ function WorkspacePageContent() {
       index,
       // The focus follows the selection when it was on a row, or the next key would act from the old row.
       done: () => {
-        if (document.activeElement?.matches('[data-workspace-row]')) {
-          document.querySelector<HTMLElement>('[data-workspace-row][aria-current]')?.focus({ preventScroll: true });
-        }
+        if (!selectedId || !document.activeElement?.matches('[data-workspace-row]')) return;
+        document
+          .querySelector<HTMLElement>(`[data-workspace-row="${CSS.escape(selectedId)}"]`)
+          ?.focus({ preventScroll: true });
       },
     });
   });
@@ -3585,25 +3586,15 @@ function WorkspacePageContent() {
   const applyWorkspaceRowSnapshot = (workspaceRow: WorkspaceDetail | undefined | null) => {
     if (!workspaceRow) return;
 
-    setItems((current) =>
-      current.map((item) =>
-        item.id === workspaceRow.id ||
-        (workspaceRow.translationId !== null && item.translationId === workspaceRow.translationId) ||
-        (workspaceRow.sourceId !== null && item.sourceId === workspaceRow.sourceId)
-          ? { ...item, ...workspaceRow }
-          : item
-      )
-    );
-    setDetail((current) =>
-      current && (
-        current.id === workspaceRow.id ||
-        (workspaceRow.translationId !== null && current.translationId === workspaceRow.translationId) ||
-        (workspaceRow.sourceId !== null && current.sourceId === workspaceRow.sourceId)
-      )
-        ? { ...current, ...workspaceRow }
-        : current
-    );
-    setSuggestions((workspaceRow.options ?? []).map(normalizeWorkspaceOption));
+    const isSameRow = (row: WorkspaceListItem) =>
+      row.id === workspaceRow.id ||
+      (workspaceRow.translationId !== null && row.translationId === workspaceRow.translationId) ||
+      (workspaceRow.sourceId !== null && row.sourceId === workspaceRow.sourceId);
+    setItems((current) => current.map((item) => (isSameRow(item) ? { ...item, ...workspaceRow } : item)));
+    setDetail((current) => (current && isSameRow(current) ? { ...current, ...workspaceRow } : current));
+    // The selection may have moved while the request ran; the options on screen belong to the selected row.
+    const selectedRow = visibleItems.find((item) => item.id === selectedIdRef.current);
+    if (selectedRow && isSameRow(selectedRow)) setSuggestions((workspaceRow.options ?? []).map(normalizeWorkspaceOption));
   };
 
   const applyTextChanges = useCallback((changes: WorkspaceTextChange[], direction: 'undo' | 'redo') => {
@@ -5624,12 +5615,10 @@ function WorkspacePageContent() {
 
       if (key === 'escape' && !replaceModalOpen && !isEditableTarget) {
         if (selectedIds.length > 0) {
+          // The open row stays open, so an unsaved draft in it stays too.
           event.preventDefault();
-          clearSelection();
-          return;
-        } else if (selectedId) {
-          event.preventDefault();
-          clearSelection();
+          setAllWorkspaceSelected(false);
+          setSelectedIds([]);
           return;
         }
       }
@@ -5650,7 +5639,6 @@ function WorkspacePageContent() {
         const safeItems = itemsRef.current;
         const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
         const nextItem = safeItems[currentIndex + (rowKeyAction === 'next-row' ? 1 : -1)];
-        // At either end of the page the key keeps its normal effect, so Tab can leave the list.
         if (nextItem) goToRow(nextItem);
         return;
       }
@@ -5756,7 +5744,6 @@ function WorkspacePageContent() {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [
-    clearSelection,
     closeFindReplaceModal,
     confirmDialog,
     displaySuggestions,
@@ -5773,6 +5760,7 @@ function WorkspacePageContent() {
     selectedId,
     selectedIds.length,
     setSelectedId,
+    setSelectedIds,
     suggestionsLoadedFor,
     suggestionsLoading,
     warningApproval,
@@ -6043,6 +6031,7 @@ function WorkspacePageContent() {
               </div>
               <h1
                 ref={workspaceHeadingRef}
+                data-dialog-return
                 tabIndex={-1}
                 className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >

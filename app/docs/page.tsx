@@ -46,12 +46,11 @@ const hotkeys = [
   { key: 'Ctrl+Z', vi: 'Hoàn tác trong khung soạn thảo khi đang gõ; hoàn tác thay thế khi ở ngoài khung soạn thảo', en: 'Undo Drafting Area edits while typing; undo replace outside the editor' },
   { key: 'Ctrl+Y / Ctrl+Shift+Z', vi: 'Làm lại trong khung soạn thảo hoặc làm lại thay thế, tùy vị trí con trỏ', en: 'Redo Drafting Area edits or replace operations depending on focus' },
   { key: '↓ / ↑', vi: 'Sang dòng kế tiếp hoặc dòng trước khi không ở trong ô nhập liệu', en: 'Open the next or previous row when no input is focused' },
-  { key: 'Tab / Shift+Tab', vi: 'Cũng chuyển dòng khi đang chọn một dòng trong danh sách; ở nơi khác thì đi qua các nút như bình thường', en: 'Also moves between rows while a list row has the focus; elsewhere it moves through the controls as usual' },
   { key: 'Enter', vi: 'Duyệt phương án phù hợp khi không ở trong ô nhập liệu', en: 'Approve the eligible option when no input is focused' },
   { key: 'Ctrl+1–9', vi: 'Đưa phương án thứ N của dòng đang chọn vào khung soạn thảo (không duyệt)', en: 'Load the Nth option of the selected row into the Drafting Area (does not approve)' },
   { key: 'Ctrl+Shift+S', vi: 'Chép bản tiếng Anh vào khung soạn thảo', en: 'Copy the source text into the Drafting Area' },
   { key: 'Alt+↑ / Alt+↓', vi: 'Nhảy tới dòng chưa duyệt liền trước/liền sau', en: 'Jump to the previous/next row that is not approved' },
-  { key: 'Esc', vi: 'Đóng hộp thoại hoặc bỏ chọn', en: 'Close a modal or clear selection' },
+  { key: 'Esc', vi: 'Đóng hộp thoại hoặc bỏ đánh dấu các dòng', en: 'Close a modal or untick the rows' },
 ];
 
 const futureSections = [

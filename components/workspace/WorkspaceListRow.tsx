@@ -136,7 +136,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
       >
         <button
           type="button"
-          data-workspace-row
+          data-workspace-row={item.id}
           onClick={(event) => onRowSelect(event, item.id, index)}
           className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           aria-label={`Mở dòng ${item.stringKey || item.instanceId}`}

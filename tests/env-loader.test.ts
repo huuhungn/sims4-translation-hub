@@ -1,6 +1,7 @@
-// W3-06: pins which DATABASE_URL each env entry style resolves today (ops F10, deadcode F16, SPEC default 14), so
-// W6-06 can merge the loaders without silently switching a script's database. Each case runs a small entry file in a
-// temp cwd holding only the fixture `.env`/`.env.local`; every URL points at port 1 and no query is sent.
+// W3-06: pins which DATABASE_URL each env entry style resolves (ops F10, deadcode F16, SPEC default 14), so no change
+// to the loaders silently switches a script's database. W6-06b: a DATABASE_URL set in the shell always wins.
+// Each case runs a small entry file in a temp cwd holding only the fixture `.env`/`.env.local`; every URL points at
+// port 1 and no query is sent.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,8 +19,8 @@ const LOCAL = 'from_env_local';
 const PROC = 'from_process_env';
 const url = (database: string) => `postgres://u@127.0.0.1:1/${database}`;
 
-// The loader an entry runs around the first require of `db/index.ts` (that module loads `.env` plus `.env.local` with
-// override itself, but only when DATABASE_URL is still unset, and builds its client right then).
+// The loader an entry runs around the first require of `db/index.ts` (that module runs `loadEnvWithLocal()`
+// itself, but only when DATABASE_URL is still unset, and builds its client right then).
 const STYLES = {
   // 17 scripts, most ops CLIs: `import 'dotenv/config'` first.
   'dotenv/config': `require(require.resolve('dotenv/config', { paths: [ROOT] }));`,
@@ -29,19 +30,25 @@ const STYLES = {
   // An entry that loads nothing before the DB module.
   'db/index only': '',
   // glossary-impact-audit.ts, glossary-term-suggestions.ts and the ETL scripts (all import the DB lazily).
-  'dotenv + .env.local override': [
+  loadEnvWithLocal: `require(ROOT + '/lib/env-loader').loadEnvWithLocal();`,
+  // The ETL scripts the host-run knowledge-sync worker spawns: they inherit the `.env` values run-worker.ts loaded, so
+  // they use the worker's database (before W6-06b, the one in `.env.local`).
+  'loadLocalEnvFile, then loadEnvWithLocal': [
+    `require(ROOT + '/lib/env-loader').loadLocalEnvFile();`,
+    `require(ROOT + '/lib/env-loader').loadEnvWithLocal();`,
+  ].join('\n'),
+  // The calls that style made before W6-06b, kept to show the change: the file replaced the shell value.
+  'before W6-06b: .env.local override': [
     `const dotenv = require(require.resolve('dotenv', { paths: [ROOT] }));`,
     'dotenv.config();',
     `dotenv.config({ path: '.env.local', override: true });`,
   ].join('\n'),
   // The F16 import-order case: 11 ops CLIs (approved-quality-sweep.ts and others: static `import { db }`, then
   // `loadLocalEnvFile()` in main), db/seed-prompt-configs.ts, and archive-superseded-wiki-runs.ts (static service
-  // import reaching `@/db`, hoisted above its dotenv calls). The late loader no longer changes the client.
+  // import reaching `@/db`, hoisted above its loader call). The late loader no longer changes the client.
   'db imported statically, then loader': [
     `require(ROOT + '/db');`,
-    `const dotenv = require(require.resolve('dotenv', { paths: [ROOT] }));`,
-    'dotenv.config();',
-    `dotenv.config({ path: '.env.local', override: true });`,
+    `require(ROOT + '/lib/env-loader').loadEnvWithLocal();`,
   ].join('\n'),
 } as const;
 type Style = keyof typeof STYLES;
@@ -82,7 +89,9 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       'dotenv/config': ENV,
       loadLocalEnvFile: ENV,
       'db/index only': LOCAL,
-      'dotenv + .env.local override': LOCAL,
+      loadEnvWithLocal: LOCAL,
+      'loadLocalEnvFile, then loadEnvWithLocal': ENV,
+      'before W6-06b: .env.local override': LOCAL,
       'db imported statically, then loader': LOCAL,
     },
   },
@@ -93,7 +102,9 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       'dotenv/config': ENV,
       loadLocalEnvFile: ENV,
       'db/index only': ENV,
-      'dotenv + .env.local override': ENV,
+      loadEnvWithLocal: ENV,
+      'loadLocalEnvFile, then loadEnvWithLocal': ENV,
+      'before W6-06b: .env.local override': ENV,
       'db imported statically, then loader': ENV,
     },
   },
@@ -104,7 +115,9 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
       'dotenv/config': LOCAL,
       loadLocalEnvFile: LOCAL,
       'db/index only': LOCAL,
-      'dotenv + .env.local override': LOCAL,
+      loadEnvWithLocal: LOCAL,
+      'loadLocalEnvFile, then loadEnvWithLocal': LOCAL,
+      'before W6-06b: .env.local override': LOCAL,
       'db imported statically, then loader': LOCAL,
     },
   },
@@ -112,13 +125,14 @@ const CASES: { name: string; files: { env?: boolean; local?: boolean }; processU
     name: 'both files and DATABASE_URL already in the process env',
     files: { env: true, local: true },
     processUrl: PROC,
-    // Only a loader that overrides before the DB module loads replaces a URL the process was started with (for example
-    // a container env); a static DB import keeps the started URL even though the late override changes process.env.
+    // No entry style replaces a URL the process was started with (a shell value, a container env).
     expected: {
       'dotenv/config': PROC,
       loadLocalEnvFile: PROC,
       'db/index only': PROC,
-      'dotenv + .env.local override': LOCAL,
+      loadEnvWithLocal: PROC,
+      'loadLocalEnvFile, then loadEnvWithLocal': PROC,
+      'before W6-06b: .env.local override': LOCAL,
       'db imported statically, then loader': PROC,
     },
   },

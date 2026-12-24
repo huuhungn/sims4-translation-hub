@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import {
   shouldDeferUnchangedPetBreedAutoApproval,
   UNCHANGED_PET_BREED_AUTO_APPROVAL_DEFERRAL,
 } from '../../lib/automation-approval-guards';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { getGlossaryImpactAudit } from '../../services/glossary-impact-audit.service';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
@@ -983,6 +983,7 @@ async function writeReports(state: RunState): Promise<void> {
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   const state = args.resume ? await loadState(args.resume) : await createState(args);
   if (args.resume && args.maxLlmOptions !== null && state.maxLlmOptions !== args.maxLlmOptions) {

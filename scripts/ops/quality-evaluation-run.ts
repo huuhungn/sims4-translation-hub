@@ -1,11 +1,11 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, gt, inArray, like } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { listOpsJobs, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
 import {
@@ -454,6 +454,7 @@ async function writeReport(state: QualityRunState): Promise<void> {
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   const state = args.resume ? await loadState(args.resume) : await createState(args);
   await saveState(state);

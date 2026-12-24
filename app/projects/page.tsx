@@ -590,6 +590,7 @@ export default function ProjectsPage() {
           description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString()} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
           confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
+          error={message?.type === 'error' ? message.text : null}
           tone="danger"
           onCancel={() => {
             if (!deletingProjectId) {

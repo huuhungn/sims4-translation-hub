@@ -428,6 +428,7 @@ export default function MemoryPage() {
           }
           confirmLabel={confirmState?.mode === 'testScope' ? 'Xóa bộ nhớ E2E' : 'Xóa bộ nhớ'}
           confirming={deletingIds.length > 0 || deletingTestScope}
+          error={message?.type === 'error' ? message.text : null}
           tone="danger"
           onCancel={() => {
             if (deletingIds.length === 0 && !deletingTestScope) setConfirmState(null);

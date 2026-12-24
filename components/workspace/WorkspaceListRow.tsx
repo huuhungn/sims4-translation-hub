@@ -136,9 +136,11 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
       >
         <button
           type="button"
+          data-workspace-row={item.id}
           onClick={(event) => onRowSelect(event, item.id, index)}
           className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           aria-label={`Mở dòng ${item.stringKey || item.instanceId}`}
+          aria-current={isActive || undefined}
         />
         <span
           className={cn(
@@ -172,6 +174,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                 checked={isSelected}
                 disabled={isQueueBusy}
                 onChange={() => onRowToggleSelect(item.id, index)}
+                aria-label={`Chọn dòng ${item.stringKey || item.instanceId}`}
                 className="h-4 w-4 cursor-pointer rounded border-border bg-secondary text-blue-700 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-60"
               />
             </label>
@@ -196,7 +199,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="mt-1 line-clamp-2 text-sm font-semibold text-foreground">
+              <div lang="en" className="mt-1 line-clamp-2 text-sm font-semibold text-foreground">
                 {item.sourceText || item.englishText || ''}
               </div>
             </div>

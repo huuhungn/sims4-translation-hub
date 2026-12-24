@@ -1,10 +1,10 @@
 'use client';
 
-import React, { Suspense, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Virtuoso } from 'react-virtuoso';
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 import {
   AlertCircle,
   ArrowLeft,
@@ -90,7 +90,12 @@ import { useWorkspaceDetail } from '@/hooks/workspace/useWorkspaceDetail';
 import { useWorkspaceSuggestions } from '@/hooks/workspace/useWorkspaceSuggestions';
 import { useWorkspaceSemanticContext } from '@/hooks/workspace/useWorkspaceSemanticContext';
 import { useWorkspaceQueueState, type QueueStatusItem } from '@/hooks/workspace/useWorkspaceQueueState';
-import { findNextUnapprovedIndex, getWorkspaceShortcutAction } from '@/lib/workspace-shortcuts';
+import {
+  findNextUnapprovedIndex,
+  getWorkspaceKeyFocus,
+  getWorkspaceRowKeyAction,
+  getWorkspaceShortcutAction,
+} from '@/lib/workspace-shortcuts';
 import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import { localizeWorkspaceOriginLabels } from '@/lib/workspace-origin-labels';
 import {
@@ -2421,6 +2426,7 @@ function WorkspacePageContent() {
     bulkApproveUndoRef.current = bulkApproveUndo;
   }, [bulkApproveUndo]);
   const workspaceListRef = useRef<HTMLDivElement | null>(null);
+  const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
   // React runs this cleanup before it removes the button, so a focused button can still hand focus to the list.
   const bulkApproveUndoButtonRef = useCallback((button: HTMLButtonElement | null) => {
@@ -2684,6 +2690,29 @@ function WorkspacePageContent() {
     () => (pinnedFocusedItem ? [pinnedFocusedItem, ...items] : items),
     [items, pinnedFocusedItem]
   );
+  // Follows the selection only (arrow keys, jump to unapproved, approve and advance): a list refresh must not scroll.
+  const scrollSelectedRowIntoView = useEffectEvent((isCurrent: () => boolean) => {
+    const index = visibleItems.findIndex((item) => item.id === selectedId);
+    if (index < 0) return;
+    virtuosoRef.current?.scrollIntoView({
+      index,
+      // The focus follows the selection when it was on a row, or the next key would act from the old row.
+      done: () => {
+        // A scroll that ends late must not pull the focus back to a row the selection has left.
+        if (!selectedId || !isCurrent() || !document.activeElement?.matches('[data-workspace-row]')) return;
+        document
+          .querySelector<HTMLElement>(`[data-workspace-row="${CSS.escape(selectedId)}"]`)
+          ?.focus({ preventScroll: true });
+      },
+    });
+  });
+  useEffect(() => {
+    let current = true;
+    scrollSelectedRowIntoView(() => current);
+    return () => {
+      current = false;
+    };
+  }, [selectedId]);
   const processingIdSet = useMemo(() => new Set(processingIds), [processingIds]);
   useEffect(() => {
     if (!highlightedExternalRowId) return;
@@ -3562,25 +3591,15 @@ function WorkspacePageContent() {
   const applyWorkspaceRowSnapshot = (workspaceRow: WorkspaceDetail | undefined | null) => {
     if (!workspaceRow) return;
 
-    setItems((current) =>
-      current.map((item) =>
-        item.id === workspaceRow.id ||
-        (workspaceRow.translationId !== null && item.translationId === workspaceRow.translationId) ||
-        (workspaceRow.sourceId !== null && item.sourceId === workspaceRow.sourceId)
-          ? { ...item, ...workspaceRow }
-          : item
-      )
-    );
-    setDetail((current) =>
-      current && (
-        current.id === workspaceRow.id ||
-        (workspaceRow.translationId !== null && current.translationId === workspaceRow.translationId) ||
-        (workspaceRow.sourceId !== null && current.sourceId === workspaceRow.sourceId)
-      )
-        ? { ...current, ...workspaceRow }
-        : current
-    );
-    setSuggestions((workspaceRow.options ?? []).map(normalizeWorkspaceOption));
+    const isSameRow = (row: WorkspaceListItem) =>
+      row.id === workspaceRow.id ||
+      (workspaceRow.translationId !== null && row.translationId === workspaceRow.translationId) ||
+      (workspaceRow.sourceId !== null && row.sourceId === workspaceRow.sourceId);
+    setItems((current) => current.map((item) => (isSameRow(item) ? { ...item, ...workspaceRow } : item)));
+    setDetail((current) => (current && isSameRow(current) ? { ...current, ...workspaceRow } : current));
+    // The selection may have moved while the request ran; the options on screen belong to the selected row.
+    const selectedRow = visibleItems.find((item) => item.id === selectedIdRef.current);
+    if (selectedRow && isSameRow(selectedRow)) setSuggestions((workspaceRow.options ?? []).map(normalizeWorkspaceOption));
   };
 
   const applyTextChanges = useCallback((changes: WorkspaceTextChange[], direction: 'undo' | 'redo') => {
@@ -5523,6 +5542,8 @@ function WorkspacePageContent() {
   }, [setSelectedId]);
 
   const handleApproveRecommendedAndAdvance = useCallback(async () => {
+    // Options from the previous row stay in state until the new row's fetch succeeds.
+    if (suggestionsLoadedFor !== selectedId) return;
     const safeSuggestions = suggestionsRef.current;
     const recommended = safeSuggestions.find(isSafeRecommendedWorkspaceOption);
     if (!recommended) {
@@ -5534,7 +5555,7 @@ function WorkspacePageContent() {
     if (approved) {
       selectNextWorkspaceRow();
     }
-  }, [selectNextWorkspaceRow]);
+  }, [selectNextWorkspaceRow, selectedId, suggestionsLoadedFor]);
 
   const handleApproveRecommendedAndAdvanceRef = useRef(handleApproveRecommendedAndAdvance);
   handleApproveRecommendedAndAdvanceRef.current = handleApproveRecommendedAndAdvance;
@@ -5579,7 +5600,9 @@ function WorkspacePageContent() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (warningApproval) return;
+      // A confirm dialog is a modal <dialog>; its keys must not reach the list behind it. The panels open their own, so
+      // the state of this page alone does not tell.
+      if (confirmDialog !== null || warningApproval !== null || document.querySelector('dialog[open]')) return;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const target = event.target as HTMLElement | null;
@@ -5597,37 +5620,35 @@ function WorkspacePageContent() {
 
       if (key === 'escape' && !replaceModalOpen && !isEditableTarget) {
         if (selectedIds.length > 0) {
+          // The open row stays open, so an unsaved draft in it stays too.
           event.preventDefault();
-          clearSelection();
-          return;
-        } else if (selectedId) {
-          event.preventDefault();
-          clearSelection();
+          setAllWorkspaceSelected(false);
+          setSelectedIds([]);
           return;
         }
       }
 
-      if (key === 'tab' && !isMod && !isEditableTarget) {
+      const goToRow = (nextItem: WorkspaceListItem) => {
         event.preventDefault();
-        const safeItems = itemsRef.current;
-        if (safeItems.length === 0) return;
-        const currentIndex = selectedId === null ? -1 : safeItems.findIndex(i => i.id === selectedId);
-
-        if (event.shiftKey) {
-          if (currentIndex > 0) {
-            setSelectedId(safeItems[currentIndex - 1].id);
-          }
-        } else {
-          if (currentIndex >= 0 && currentIndex < safeItems.length - 1) {
-            setSelectedId(safeItems[currentIndex + 1].id);
-          } else if (currentIndex === -1 && safeItems.length > 0) {
-            setSelectedId(safeItems[0].id);
-          }
+        if (draftSyncStateRef.current.dirty && draftText !== initialDraftTextRef.current) {
+          setErrorMessage('Bản nháp của dòng này chưa lưu. Hãy bấm Lưu hoặc Đặt lại rồi chuyển dòng.');
+          return;
         }
+        setSelectedId(nextItem.id);
+      };
+      const rowKeyAction = getWorkspaceRowKeyAction(event, {
+        modalOpen: replaceModalOpen,
+        focus: getWorkspaceKeyFocus(target),
+      });
+      if (rowKeyAction === 'next-row' || rowKeyAction === 'previous-row') {
+        const safeItems = itemsRef.current;
+        const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
+        const nextItem = safeItems[currentIndex + (rowKeyAction === 'next-row' ? 1 : -1)];
+        if (nextItem) goToRow(nextItem);
         return;
       }
 
-      if (key === 'enter' && !isMod && !isEditableTarget) {
+      if (rowKeyAction === 'approve') {
         if (selectedIds.length > 0) {
           event.preventDefault();
           void handleBulkApproveRef.current();
@@ -5635,6 +5656,8 @@ function WorkspacePageContent() {
         } else if (selectedId) {
           // No bulk selection, just one item selected
           event.preventDefault();
+          // Options from the previous row stay in state until the new row's fetch succeeds.
+          if (suggestionsLoadedFor !== selectedId) return;
 
           const safeSuggestions = suggestionsRef.current;
           if (safeSuggestions && safeSuggestions.length > 0) {
@@ -5654,7 +5677,7 @@ function WorkspacePageContent() {
       }
 
       const shortcut = getWorkspaceShortcutAction(event, {
-        modalOpen: replaceModalOpen || confirmDialog !== null,
+        modalOpen: replaceModalOpen,
         inOtherEditable: isEditableTarget && !inDraftTextarea,
       });
       if (shortcut) {
@@ -5663,13 +5686,12 @@ function WorkspacePageContent() {
           const safeItems = itemsRef.current;
           const currentIndex = selectedId === null ? -1 : safeItems.findIndex((item) => item.id === selectedId);
           const nextIndex = findNextUnapprovedIndex(safeItems, currentIndex, shortcut.direction);
-          if (nextIndex !== null) setSelectedId(safeItems[nextIndex].id);
+          if (nextIndex !== null) goToRow(safeItems[nextIndex]);
         } else if (!selectedId) {
           return;
         } else if (shortcut.type === 'copy-source') {
           handleCopySourceToDraft();
         } else if (!suggestionsLoading && suggestionsLoadedFor === selectedId) {
-          // Options from the previous row stay in state until the new row's fetch succeeds.
           const suggestion = displaySuggestions[shortcut.index];
           if (suggestion) handleEditSuggestion(suggestion);
         }
@@ -5681,6 +5703,7 @@ function WorkspacePageContent() {
       }
 
       if (key === 'enter') {
+        if (replaceModalOpen) return;
         event.preventDefault();
         void handleApproveRecommendedAndAdvanceRef.current();
         return;
@@ -5726,10 +5749,10 @@ function WorkspacePageContent() {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [
-    clearSelection,
     closeFindReplaceModal,
     confirmDialog,
     displaySuggestions,
+    draftText,
     handleCopySourceToDraft,
     handleDraftRedo,
     handleDraftUndo,
@@ -5742,6 +5765,7 @@ function WorkspacePageContent() {
     selectedId,
     selectedIds.length,
     setSelectedId,
+    setSelectedIds,
     suggestionsLoadedFor,
     suggestionsLoading,
     warningApproval,
@@ -6011,6 +6035,7 @@ function WorkspacePageContent() {
                 Không gian dịch
               </div>
               <h1
+                data-dialog-return
                 ref={workspaceHeadingRef}
                 tabIndex={-1}
                 className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -6326,6 +6351,7 @@ function WorkspacePageContent() {
             (confirmDialog?.action === 'bulk-delete' && bulkDeleting) ||
             (confirmDialog?.action === 'bulk-ai' && (bulkEvaluating || bulkEvaluateApproving || bulkBatchTranslating))
           )}
+          error={errorMessage}
           tone={confirmDialog?.tone}
           onCancel={() => {
             if (!deletingSuggestionId && !deleting && !cancellingQueue && !bulkDeleting && !bulkEvaluating && !bulkEvaluateApproving && !bulkBatchTranslating) {
@@ -6342,6 +6368,7 @@ function WorkspacePageContent() {
           confirmLabel="Vẫn duyệt"
           confirming={approvingSuggestionId !== null}
           confirmDisabled={!warningReason.trim()}
+          error={errorMessage}
           tone="warning"
           onCancel={() => setWarningApproval(null)}
           onConfirm={() => {
@@ -6374,12 +6401,6 @@ function WorkspacePageContent() {
               className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
-          {/* The page-level error banner sits behind the dialog overlay. */}
-          {errorMessage ? (
-            <div role="alert" className="mt-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">
-              {errorMessage}
-            </div>
-          ) : null}
         </WorkspaceConfirmDialog>
 
         <AnimatePresence>
@@ -6786,6 +6807,7 @@ function WorkspacePageContent() {
                 </div>
               ) : (
                 <Virtuoso
+                  ref={virtuosoRef}
                   className="h-full"
                   data={visibleItems}
                   computeItemKey={computeWorkspaceItemKey}
@@ -8434,7 +8456,8 @@ function WorkspacePageContent() {
             items={queueSnapshot.items}
             unavailable={queueUnavailable}
             cancelling={cancellingQueue}
-            onCancelQueued={() => void handleCancelRemaining()}
+            cancelButtonRef={bulkApproveUndoButtonRef}
+          onCancelQueued={() => void handleCancelRemaining()}
             onRefresh={resumeQueuePolling}
           />
         </AppErrorBoundary>

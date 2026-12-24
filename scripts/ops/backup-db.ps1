@@ -23,8 +23,8 @@
        is not verified: rotation neither counts nor deletes it;
     5. with -Keep N (N > 0): delete older verified dumps that share this run's <Topic>_<Purpose>_ prefix beyond
        the N newest (this run's dump always counts as kept), with their companion files (<dump>.sha256 and the
-       like). Nothing else in the destination is touched. A pinned dump (see below) is skipped. A rotation error is logged as "OK, rotation failed" and
-       the script exits with code 3; the new dump itself is good;
+       like). Nothing else in the destination is touched. A pinned dump (see below) is skipped. A rotation error
+       is logged as "OK, rotation failed" and the script exits with code 3; the new dump itself is good;
     6. with -KeepTotal N (N > 0, default 3) and a full (not -Slim) run with -VerifyRestore: after step 5, delete older
        verified FULL dumps
        of this Topic of any Purpose beyond the N newest across all purposes (this run's dump always counts as kept),
@@ -36,7 +36,8 @@
        A -Keep larger than -KeepTotal is pointless for a full run, so it logs a warning.
   Pinned dumps: a dump with a companion file <dump>.pin (any content; it records the reason) is never deleted by
   step 5 or step 6 and takes no keep slot in either, so -Keep N and -KeepTotal N still keep N unpinned dumps. The log
-  line lists them as pinned=[...]. Delete the .pin file by hand to let rotation handle the dump again.
+  line of a good dump (OK or "OK, rotation failed") lists them as pinned=[...]. Delete the .pin file by hand to let
+  rotation handle the dump again.
   Every run appends one line (date, file, size, sha256, kept and deleted files, or the failure) to
   <Dest>\<Topic>_backup.log. With -Keep 0 (the default) no per-series rotation happens, but the total cap (-KeepTotal) still applies to full runs with
   -VerifyRestore; -KeepTotal 0 disables it. It does not register a scheduled task; see docs/ops/db-backup-restore.md.
@@ -464,9 +465,10 @@ try {
 
     $date = Get-Date -Format 'yyyy-MM-dd'
     $prefix = "${Topic}_${Purpose}_${date}_v"
-    # A .bad file keeps its version number taken, so a new dump never reuses the name of a failed one.
+    # A .bad file keeps its version number taken, so a new dump never reuses the name of a failed one; a .pin left
+    # behind by a lost dump does too, or the new dump would be pinned by accident.
     $taken = Get-ChildItem -LiteralPath $Dest -Filter "$prefix*" -ErrorAction SilentlyContinue |
-        ForEach-Object { if ($_.Name -match '_v(\d+)\.dump(\.bad)?$') { [int]$Matches[1] } }
+        ForEach-Object { if ($_.Name -match '_v(\d+)\.dump(\.bad|\.pin)?$') { [int]$Matches[1] } }
     $version = 1 + (($taken | Measure-Object -Maximum).Maximum -as [int])
     $file = Join-Path $Dest "$prefix$version.dump"
     $fileName = Split-Path -Leaf $file

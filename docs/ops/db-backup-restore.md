@@ -90,9 +90,10 @@ were captured on, see `docs/refactor/ROADMAP.md`, "Pinned SCRATCH for baselines"
 `<dump>.pin` next to it, for example `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin`. Its content is free text: one line
 with the reason and the date it was pinned. While the `.pin` file exists, neither `-Keep` nor `-KeepTotal` deletes
 the dump, and neither counts it: `-Keep N` and `-KeepTotal N` still keep `N` unpinned dumps, so a pinned dump costs
-disk space on top of the cap (about 9.7 GB for a full one). Every log line lists the topic's pinned dumps as
-`pinned=[...]`. Do not rename a pinned dump (the `.pin` file is matched by name). To unpin, delete the `.pin` file by
-hand; the next run then rotates the dump like any other.
+disk space on top of the cap (about 9.7 GB for a full one). The log line of every good dump (`OK` or `OK, rotation failed`) lists the
+topic's pinned dumps as `pinned=[...]`. Do not rename a pinned dump (the `.pin` file is matched by name). To unpin, delete the `.pin` file by
+hand; the next run then rotates the dump like any other. A `.pin` left behind by a lost dump keeps its version number
+taken, so a new dump never gets that name and its pin by accident.
 
 Back up the database only through this script. Do not write plain `pg_dump` or `.sql` dumps into `D:\dev-cold`: they
 bypass the verification and both rotations, and a plain dump of this database is about 25 GB.

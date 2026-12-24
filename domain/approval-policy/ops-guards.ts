@@ -1,16 +1,11 @@
 import type { CandidateScore } from '@/types';
+import { HARD_APPROVAL_RISK_FLAGS } from './auto-approval';
 
-const HARD_BLOCKERS = new Set([
-  'source_copy',
-  'english_dominant',
-  'mixed_language',
-  'format_mismatch',
-  'empty_translation',
-  'literal_mistranslation',
-  'grounding_hallucination',
-  'glossary_locked_missing',
-]);
+// The service's hard approval risk flags. The scripts' old copy also listed 'glossary_locked_missing', which no
+// code emits and no persisted score carries (W0-06 fact, SPEC default answer 8), so it is dropped.
+const HARD_BLOCKERS: ReadonlySet<string> = HARD_APPROVAL_RISK_FLAGS;
 
+// Unlike the service normalizer in ./auto-approval, this one also requires a string `id`.
 function normalizeCandidateScores(value: unknown): CandidateScore[] {
   if (!Array.isArray(value)) return [];
   return value.filter((score): score is CandidateScore => {

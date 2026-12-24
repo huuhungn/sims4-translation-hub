@@ -65,7 +65,6 @@ const MANUAL_REVIEW_HARD_BLOCKERS = new Set([
   'empty_translation',
   'literal_mistranslation',
   'grounding_hallucination',
-  'glossary_locked_missing',
 ]);
 const APPROVED_WARNING_KEEP_CATEGORIES = new Set([
   'acceptable_preserved_name',

@@ -1,4 +1,3 @@
-import { env } from '@/lib/env';
 import type { CandidateScore, EvaluationRiskFlag } from '@/types';
 
 const RECOMMENDED_SCORE_PERCENT = 95;
@@ -73,11 +72,15 @@ function hasTrustedRagAutoApproveEvidence(candidate: CandidateScore): boolean {
   );
 }
 
-function isSafeAutoApprovalCandidate(candidate: CandidateScore, policy?: WorkspaceAutoApprovePolicy): boolean {
+function isSafeAutoApprovalCandidate(
+  candidate: CandidateScore,
+  minScorePercent: number,
+  policy?: WorkspaceAutoApprovePolicy
+): boolean {
   if (isCandidateNotScored(candidate)) return false;
   const scorePercent = candidateScorePercent(candidate) ?? 0;
   const baseSafe =
-    scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
+    scorePercent >= minScorePercent &&
     !hasBlockingRisk(candidate) &&
     candidate.languageStatus === 'vietnamese' &&
     candidate.formatStatus === 'pass';
@@ -108,11 +111,12 @@ function isExplicitApprovalCandidate(candidate: CandidateScore): boolean {
 function isApprovalCandidateForMode(
   candidate: CandidateScore,
   policy: WorkspaceAutoApprovePolicy,
-  approvalMode: WorkspaceApprovalMode
+  approvalMode: WorkspaceApprovalMode,
+  minScorePercent: number
 ): boolean {
   return approvalMode === 'explicit_best'
     ? isExplicitApprovalCandidate(candidate)
-    : isSafeAutoApprovalCandidate(candidate, policy);
+    : isSafeAutoApprovalCandidate(candidate, minScorePercent, policy);
 }
 
 function normalizeCandidateScores(value: unknown): CandidateScore[] {
@@ -190,6 +194,11 @@ function withCloseTie(flags: EvaluationRiskFlag[] | undefined): EvaluationRiskFl
 export {
   RECOMMENDED_SCORE_PERCENT,
   AUTO_APPROVE_MARGIN_PERCENT,
+  FORCE_APPROVE_MIN_SCORE_PERCENT,
+  HARD_APPROVAL_RISK_FLAGS,
+  hasBlockingRisk,
+  hasTrustedRagAutoApproveEvidence,
+  isSafeAutoApprovalCandidate,
   normalizeScorePercent,
   isCandidateNotScored,
   getCandidateNotScoredReason,

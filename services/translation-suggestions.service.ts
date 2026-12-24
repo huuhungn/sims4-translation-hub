@@ -60,7 +60,7 @@ import {
   getCandidateBlockedReasonForPolicy,
   getCandidateNotScoredReason,
   getCandidateScoreSummary,
-  isApprovalCandidateForMode,
+  isApprovalCandidateForMode as isApprovalCandidateForModeAt,
   isCandidateNotScored,
   normalizeCandidateScores,
   normalizeScorePercent,
@@ -1629,6 +1629,15 @@ function getOptionTrustRank(option: WorkspaceOptionDto | undefined): number {
 function getOptionUpdatedAtMs(option: WorkspaceOptionDto | undefined): number {
   if (!option) return 0;
   return new Date(option.updatedAt ?? option.createdAt).getTime() || 0;
+}
+
+// The domain policy takes the auto-approve threshold as a parameter; this wrapper passes the env value.
+function isApprovalCandidateForMode(
+  candidate: CandidateScore,
+  policy: WorkspaceAutoApprovePolicy,
+  approvalMode: WorkspaceApprovalMode
+): boolean {
+  return isApprovalCandidateForModeAt(candidate, policy, approvalMode, env.AUTO_APPROVE_MIN_SCORE_PERCENT);
 }
 
 function rankWorkspaceScores(

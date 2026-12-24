@@ -8,6 +8,14 @@ import { translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { listOpsJobs, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
+import {
+  bestScored,
+  HARD_BLOCKERS,
+  hasHardBlocker,
+  isNotScored,
+  normalizeCandidateScores,
+  scorePercent,
+} from '../../domain/approval-policy/ops-guards';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type SelectionMode = 'approved' | 'needs-review' | 'ids' | 'filter-json';
@@ -78,16 +86,6 @@ const DEFAULT_WINDOW_SIZE = 50;
 const DEFAULT_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
-const HARD_BLOCKERS = new Set([
-  'source_copy',
-  'english_dominant',
-  'mixed_language',
-  'format_mismatch',
-  'empty_translation',
-  'literal_mistranslation',
-  'grounding_hallucination',
-  'glossary_locked_missing',
-]);
 
 function readValue(args: string[], name: string): string | null {
   const index = args.indexOf(name);
@@ -178,41 +176,6 @@ async function apiPost<T>(args: QualityRunArgs, pathname: string, body: unknown)
     throw new Error(payload?.error?.message ?? payload?.message ?? `POST ${pathname} failed with ${response.status}`);
   }
   return payload.data as T;
-}
-
-function normalizeCandidateScores(value: unknown): CandidateScore[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((score): score is CandidateScore => {
-    if (!score || typeof score !== 'object') return false;
-    const record = score as Partial<CandidateScore>;
-    return typeof record.id === 'string' && typeof record.text === 'string' && typeof record.score === 'number';
-  });
-}
-
-function scorePercent(score: CandidateScore): number | null {
-  if (score.scoreStatus === 'not_scored') return null;
-  if (typeof score.absoluteScore === 'number' && Number.isFinite(score.absoluteScore)) return score.absoluteScore;
-  if (typeof score.scorePercent === 'number' && Number.isFinite(score.scorePercent)) return score.scorePercent;
-  if (typeof score.score === 'number' && Number.isFinite(score.score)) return score.score <= 10 ? score.score * 10 : score.score;
-  return null;
-}
-
-function isNotScored(score: CandidateScore): boolean {
-  const rawScore = scorePercent({ ...score, scoreStatus: 'scored' });
-  return score.scoreStatus === 'not_scored' ||
-    (Boolean(score.llmFallbackReason || score.qualityFallbackReason) && rawScore !== null && rawScore <= 1);
-}
-
-function bestScored(scores: CandidateScore[]): CandidateScore | null {
-  return [...scores]
-    .filter((score) => !isNotScored(score))
-    .sort((left, right) => (scorePercent(right) ?? -1) - (scorePercent(left) ?? -1))[0] ?? null;
-}
-
-function hasHardBlocker(score: CandidateScore): boolean {
-  if ((score.riskFlags ?? []).some((flag) => HARD_BLOCKERS.has(flag))) return true;
-  if (score.formatStatus === 'mismatch') return true;
-  return score.languageStatus === 'english' || score.languageStatus === 'source_copy';
 }
 
 function increment(map: Map<string, number>, key: string) {

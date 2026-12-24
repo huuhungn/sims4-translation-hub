@@ -76,7 +76,10 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'scripts/ops/full-game-automation-run.ts': 'scripts/ops/full-game-automation-run.ts',
   'scripts/ops/full-game-readiness-report.ts': 'scripts/ops/full-game-readiness-report.ts',
   'scripts/ops/glossary-impact-audit.ts': 'scripts/ops/glossary-impact-audit.ts',
-  'scripts/ops/quality-evaluation-run.ts': 'scripts/ops/quality-evaluation-run.ts',
+  'scripts/ops/quality-evaluation-run.ts': [
+    'scripts/ops/quality-evaluation-run.ts',
+    'domain/approval-policy/ops-guards.ts',
+  ],
   'scripts/ops/quality-translate-evaluate-run.ts': 'scripts/ops/quality-translate-evaluate-run.ts',
   'scripts/ops/redis-auth-probe.ts': 'scripts/ops/redis-auth-probe.ts',
   'scripts/ops/reevaluate-fallback-scores.ts': 'scripts/ops/reevaluate-fallback-scores.ts',

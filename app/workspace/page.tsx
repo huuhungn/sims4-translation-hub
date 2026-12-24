@@ -41,6 +41,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
   CandidateScore,
@@ -647,7 +648,6 @@ const sourceFilterOptions: WorkspaceSourceFilter[] = [
   'target_new',
 ];
 const EDIT_HISTORY_LIMIT = 500;
-const RECOMMENDED_SCORE_PERCENT = 95;
 const WORKSPACE_LIST_INCREASE_VIEWPORT_BY = { top: 600, bottom: 1200 };
 const WORKSPACE_LIST_OVERSCAN = { main: 600, reverse: 200 };
 const WORKSPACE_DEFAULT_PAGE_SIZE = 50;

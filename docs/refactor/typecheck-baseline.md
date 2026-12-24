@@ -8,8 +8,9 @@ later `behavior-change` wave. Find them with `git grep -n "refactor-baseline"`.
 | File | Symbol | Error | Why it is not fixed here |
 |---|---|---|---|
 | `scripts/ops/reevaluate-fallback-scores.ts` | `markLegacyFallbackScoresNotScored`, `blockedReason` | TS2339: `blockedReason` is not a field of `CandidateScore` | The local `normalizeCandidateScores` passes stored JSON through, so a legacy `blockedReason` can be present. Reading `autoApproveBlockedReason` instead would change the reason written back to `candidate_scores`. |
-| `scripts/ops/stale-score-reevaluation-run.ts` | `classifyManualReview`, `'glossary_locked_missing'` | TS2345: not an `EvaluationRiskFlag` | Stored rows may still carry this legacy flag (the local normalizer does not filter flags). Removing the check would move such rows out of `format_or_glossary_fix`. |
 | `scripts/qa/bench-rag-retrieval.ts` | `timedOutSources` mapping, `item.source` | TS2339: `RagTimedOutSource` has no `source` | The value is always `undefined` today. Switching to `label` would change the bench report output. |
+
+W5-06 removed a third entry, `scripts/ops/stale-score-reevaluation-run.ts` (`classifyManualReview`, the legacy flag `'glossary_locked_missing'`): the W0-06 read-only scan found no persisted score carrying it and no code emits it (SPEC default answer 8), so dropping the check moves no row to another category.
 
 The ten type-only fixes:
 

@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format-number';
 import { Activity, AlertTriangle, BarChart3, CheckCircle2, Database, FolderKanban, UploadCloud } from 'lucide-react';
 import Link from 'next/link';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
@@ -13,21 +14,21 @@ export default async function DashboardPage() {
   const nextActions = [
     {
       title: 'Tác vụ thất bại',
-      description: `${metrics.queueHealth.failed.toLocaleString()} tác vụ thất bại cần chạy lại hoặc kiểm tra lỗi.`,
+      description: `${formatNumber(metrics.queueHealth.failed)} tác vụ thất bại cần chạy lại hoặc kiểm tra lỗi.`,
       href: '/ai-tasks?tab=failed',
       tone: 'border-rose-500/25 bg-rose-500/10 text-rose-700',
       active: metrics.queueHealth.failed > 0,
     },
     {
       title: 'Bản dịch cũ',
-      description: `${metrics.staleTranslations.toLocaleString()} bản dịch có thể cần soát lại trong Không gian dịch hoặc chấm điểm lại.`,
+      description: `${formatNumber(metrics.staleTranslations)} bản dịch có thể cần soát lại trong Không gian dịch hoặc chấm điểm lại.`,
       href: '/workspace',
       tone: 'border-amber-500/25 bg-amber-500/10 text-amber-800',
       active: metrics.staleTranslations > 0,
     },
     {
       title: 'Tình trạng hàng đợi',
-      description: `${(metrics.queueHealth.active + metrics.queueHealth.waiting).toLocaleString()} tác vụ nền đang chạy hoặc đang chờ.`,
+      description: `${formatNumber(metrics.queueHealth.active + metrics.queueHealth.waiting)} tác vụ nền đang chạy hoặc đang chờ.`,
       href: '/ai-tasks',
       tone: 'border-blue-500/25 bg-blue-500/10 text-blue-700',
       active: metrics.queueHealth.active + metrics.queueHealth.waiting > 0,
@@ -74,7 +75,7 @@ export default async function DashboardPage() {
         <AdminStatCard
           title="Đã duyệt"
           value={`${metrics.progressPercent}%`}
-          hint={`${metrics.approvedTranslations.toLocaleString()} / ${metrics.totalTranslations.toLocaleString()} dòng`}
+          hint={`${formatNumber(metrics.approvedTranslations)} / ${formatNumber(metrics.totalTranslations)} dòng`}
           icon={BarChart3}
           accentClassName="text-amber-600"
         />
@@ -101,22 +102,22 @@ export default async function DashboardPage() {
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border bg-muted p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tổng</div>
-              <div className="mt-2 text-2xl font-black text-foreground">{metrics.totalTranslations.toLocaleString()}</div>
+              <div className="mt-2 text-2xl font-black text-foreground">{formatNumber(metrics.totalTranslations)}</div>
             </div>
             <div className="rounded-xl border border-border bg-muted p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Đã duyệt</div>
-              <div className="mt-2 text-2xl font-black text-foreground">{metrics.approvedTranslations.toLocaleString()}</div>
+              <div className="mt-2 text-2xl font-black text-foreground">{formatNumber(metrics.approvedTranslations)}</div>
             </div>
             <div className="rounded-xl border border-border bg-muted p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Đã dịch</div>
-              <div className="mt-2 text-2xl font-black text-foreground">{metrics.translatedStrings.toLocaleString()}</div>
+              <div className="mt-2 text-2xl font-black text-foreground">{formatNumber(metrics.translatedStrings)}</div>
             </div>
           </div>
         </div>
 
         <div className="rounded-2xl border border-blue-500/20 bg-card p-6 shadow-sm">
           <div className="text-xs font-bold uppercase tracking-[0.22em] text-blue-700">Tình trạng bộ nhớ vector</div>
-          <h2 className="mt-3 text-2xl font-black tracking-tight text-foreground">{metrics.totalVectorMemories.toLocaleString()} embedding đã lưu</h2>
+          <h2 className="mt-3 text-2xl font-black tracking-tight text-foreground">{formatNumber(metrics.totalVectorMemories)} embedding đã lưu</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Đây là các bộ nhớ dịch ngữ nghĩa đã duyệt. Độ phủ chỉ mục vector của từ điển được quản lý riêng ở Cài đặt prompt.
           </p>
@@ -134,10 +135,10 @@ export default async function DashboardPage() {
                 <div key={run.id} className="rounded-xl border border-border bg-muted p-4">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-bold text-foreground">{run.status}</span>
-                    <span className="text-xs text-muted-foreground">{new Date(run.startedAt).toLocaleString()}</span>
+                    <span className="text-xs text-muted-foreground">{new Date(run.startedAt).toLocaleString('vi-VN')}</span>
                   </div>
                   <div className="mt-2 text-xs text-muted-foreground">
-                    Thêm mới {run.insertedCount.toLocaleString()} | Cập nhật {run.updatedCount.toLocaleString()} | Tác vụ thất bại {run.failedJobs.toLocaleString()}
+                    Thêm mới {formatNumber(run.insertedCount)} | Cập nhật {formatNumber(run.updatedCount)} | Tác vụ thất bại {formatNumber(run.failedJobs)}
                   </div>
                 </div>
               ))
@@ -161,7 +162,7 @@ export default async function DashboardPage() {
                     <div className="h-full rounded-full bg-blue-500" style={{ width: `${project.progressPercent}%` }} />
                   </div>
                   <div className="mt-2 text-xs text-muted-foreground">
-                    Đã duyệt {project.approved.toLocaleString()} / {project.total.toLocaleString()} dòng cần dịch
+                    Đã duyệt {formatNumber(project.approved)} / {formatNumber(project.total)} dòng cần dịch
                   </div>
                 </div>
               ))

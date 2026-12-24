@@ -17,7 +17,6 @@ export function WorkspaceScopeSelect(props: {
   leadingIcon?: ReactNode;
   disabled?: boolean;
   className?: string;
-  compact?: boolean;
   onChange: (nextValue: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -30,6 +29,7 @@ export function WorkspaceScopeSelect(props: {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
+  const hasDescriptions = props.options.some((option) => option.description);
   const updateMenuGeometry = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -40,8 +40,9 @@ export function WorkspaceScopeSelect(props: {
     const gutter = 12;
     const gap = 8;
     const minHeight = 160;
-    const preferredMaxHeight = props.compact ? 320 : 384;
-    const desiredWidth = Math.max(rect.width, props.compact ? 240 : rect.width);
+    const preferredMaxHeight = 320;
+    // The trigger shows only the label; the menu still has room for the descriptions.
+    const desiredWidth = Math.max(rect.width, hasDescriptions ? 420 : 240);
     const width = Math.min(desiredWidth, Math.max(160, viewportWidth - gutter * 2));
     const left = Math.min(Math.max(gutter, rect.left), Math.max(gutter, viewportWidth - width - gutter));
     const spaceBelow = Math.max(0, viewportHeight - rect.bottom - gutter - gap);
@@ -57,7 +58,7 @@ export function WorkspaceScopeSelect(props: {
       : Math.min(rect.bottom + gap, viewportHeight - gutter - maxHeight);
 
     setMenuGeometry({ top, left, width, maxHeight });
-  }, [props.compact]);
+  }, [hasDescriptions]);
 
   useEffect(() => {
     if (!open) return;
@@ -70,6 +71,8 @@ export function WorkspaceScopeSelect(props: {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Tells the page shortcuts that this Escape is used up.
+        event.preventDefault();
         setOpen(false);
       }
     };
@@ -94,7 +97,7 @@ export function WorkspaceScopeSelect(props: {
   );
 
   return (
-    <div ref={rootRef} className={cn('relative', props.compact ? 'min-w-[180px]' : 'min-w-[220px]', props.className)}>
+    <div ref={rootRef} className={cn('relative min-w-[180px]', props.className)}>
       <button
         type="button"
         onClick={() => {
@@ -104,32 +107,24 @@ export function WorkspaceScopeSelect(props: {
           }
         }}
         disabled={props.disabled}
+        title={selectedOption?.description ?? undefined}
+        aria-haspopup="true"
+        aria-expanded={open}
         className={cn(
-          'flex w-full items-center justify-between border text-left transition-all duration-200',
-          props.compact ? 'h-9 gap-2 rounded-xl px-3 py-0' : 'gap-3 rounded-2xl px-4 py-3',
+          'flex h-9 w-full items-center justify-between gap-2 rounded-xl border px-3 py-0 text-left transition-all duration-200',
           props.disabled
             ? 'cursor-not-allowed border-border bg-background/50 text-muted-foreground opacity-70'
             : 'border-border bg-background text-foreground hover:-translate-y-0.5 hover:border-border hover:bg-secondary'
         )}
       >
-        <div className={cn('flex min-w-0 items-center', props.compact ? 'gap-2' : 'gap-3')}>
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-center border border-border bg-card text-foreground/70',
-              props.compact ? 'h-7 w-7 rounded-lg' : 'h-10 w-10 rounded-xl'
-            )}
-          >
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground/70">
             {selectedOption?.icon ?? props.leadingIcon}
           </div>
           <div className="min-w-0">
-            <div className={cn('truncate font-semibold', props.compact ? 'text-xs' : 'text-sm', !selectedOption && 'text-muted-foreground')}>
+            <div className={cn('truncate text-xs font-semibold', !selectedOption && 'text-muted-foreground')}>
               {selectedOption?.label ?? props.placeholder}
             </div>
-            {!props.compact ? (
-              <div className="truncate text-xs text-muted-foreground">
-                {selectedOption?.description ?? 'Chọn phạm vi Không gian dịch'}
-              </div>
-            ) : null}
           </div>
         </div>
         <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
@@ -165,24 +160,18 @@ export function WorkspaceScopeSelect(props: {
                       setOpen(false);
                     }}
                     className={cn(
-                      'flex w-full items-center justify-between gap-3 rounded-xl px-3 text-left transition-all duration-150',
-                      props.compact ? 'py-2' : 'py-3',
+                      'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-150',
                       isSelected ? 'bg-blue-500/12 text-blue-700' : 'text-foreground/80 hover:bg-secondary'
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div
-                        className={cn(
-                          'flex shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground/70',
-                          props.compact ? 'h-7 w-7' : 'h-9 w-9'
-                        )}
-                      >
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground/70">
                         {option.icon ?? props.leadingIcon}
                       </div>
                       <div className="min-w-0">
-                        <div className={cn('truncate font-semibold', props.compact ? 'text-xs' : 'text-sm')}>{option.label}</div>
-                        {!props.compact ? (
-                          <div className="truncate text-xs text-muted-foreground">{option.description ?? 'Lựa chọn Không gian dịch'}</div>
+                        <div className="truncate text-xs font-semibold">{option.label}</div>
+                        {option.description ? (
+                          <div className="truncate text-xs text-muted-foreground">{option.description}</div>
                         ) : null}
                       </div>
                     </div>

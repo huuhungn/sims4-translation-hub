@@ -185,7 +185,7 @@ const SESSIONS = {
         await page.getByRole('button', { name: 'Hoàn tác (3 dòng)' }).waitFor({ state: 'detached' });
       });
       await step('filter-all', async () => {
-        await status.selectOption({ label: 'Tất cả' });
+        await status.selectOption({ label: 'Mọi trạng thái' });
         await rowButton(page, 1).waitFor();
       });
       await step('sort-visibility', async () => {

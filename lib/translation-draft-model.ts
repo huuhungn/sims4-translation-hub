@@ -19,7 +19,3 @@ export function getTranslationDraftProfile(modelName: string): TranslationDraftP
   return modelName.toLowerCase().startsWith('translategemma') ? 'translategemma' : 'default';
 }
 
-export function isDedicatedTranslationDraftModel(modelName: string): boolean {
-  return modelName.trim() !== env.OLLAMA_CHAT_MODEL.trim();
-}
-

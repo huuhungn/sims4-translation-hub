@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadEnvWithLocal, printDbTarget } from '../../lib/env-loader';
+import { parseFlags, readValue } from './_lib/cli';
 
 loadEnvWithLocal();
 printDbTarget();
@@ -17,21 +18,19 @@ type Args = {
 };
 
 function parseArgs(): Args {
-  const args = process.argv.slice(2);
-  const getValue = (name: string): string | null => {
-    const index = args.indexOf(name);
-    if (index === -1) return null;
-    return args[index + 1] ?? null;
-  };
-  const hasFlag = (name: string): boolean => args.includes(name);
-  const sampleLimit = Number(getValue('--sample-limit') ?? DEFAULT_SAMPLE_LIMIT);
+  const flags = parseFlags(
+    process.argv.slice(2),
+    ['--sample-limit', '--output', '--terms', '--status'],
+    ['--json', '--include-evidence'],
+  );
+  const sampleLimit = Number(readValue(flags, '--sample-limit') ?? DEFAULT_SAMPLE_LIMIT);
   return {
     sampleLimit: Number.isFinite(sampleLimit) && sampleLimit > 0 ? Math.min(Math.floor(sampleLimit), 200) : DEFAULT_SAMPLE_LIMIT,
-    output: getValue('--output'),
-    json: hasFlag('--json'),
-    includeEvidence: hasFlag('--include-evidence'),
-    terms: parseCsv(getValue('--terms')),
-    statuses: parseCsv(getValue('--status')),
+    output: readValue(flags, '--output'),
+    json: flags.has('--json'),
+    includeEvidence: flags.has('--include-evidence'),
+    terms: parseCsv(readValue(flags, '--terms')),
+    statuses: parseCsv(readValue(flags, '--status')),
   };
 }
 

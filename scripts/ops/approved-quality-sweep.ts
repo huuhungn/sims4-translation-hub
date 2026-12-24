@@ -12,7 +12,7 @@ import { getActivePrompts } from '../../services/prompt.service';
 import { currentSourceTextAtReviewSql } from '../../services/source-snapshot.service';
 import { getOpsJobDetail, listOpsJobs, type OpsJobKind, type OpsJobRow } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
-import { readValue } from './_lib/cli';
+import { type Flags, parseFlags, readValue } from './_lib/cli';
 import { REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
 
 type ApprovedSweepReason =
@@ -146,17 +146,23 @@ const DEFAULT_ROW_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_RUNTIME_MINUTES = 8 * 60;
 const TERMINAL_JOB_STATUSES = new Set(['completed', 'failed']);
 
-function readNumber(args: string[], name: string): number | null {
-  const value = readValue(args, name);
+function readNumber<Name extends string>(flags: Flags<Name>, name: NoInfer<Name>): number | null {
+  const value = readValue(flags, name);
   if (value === null) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-export function parseSweepArgs(argv = process.argv.slice(2)): SweepArgs {
-  const repair = argv.includes('--repair');
+export function parseSweepArgs(args = process.argv.slice(2)): SweepArgs {
+  const argv = parseFlags(
+    args,
+    ['--limit', '--repair-limit', '--chunk-size', '--row-timeout-ms', '--max-runtime-minutes', '--base-url',
+     '--report'],
+    ['--repair', '--dry-run'],
+  );
+  const repair = argv.has('--repair');
   return {
-    dryRun: argv.includes('--dry-run') || !repair,
+    dryRun: argv.has('--dry-run') || !repair,
     repair,
     limit: readNumber(argv, '--limit'),
     repairLimit: Math.max(1, Math.min(1000, Math.floor(readNumber(argv, '--repair-limit') ?? DEFAULT_REPAIR_LIMIT))),

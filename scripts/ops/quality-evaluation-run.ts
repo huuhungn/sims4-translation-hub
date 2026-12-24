@@ -15,7 +15,7 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
-import { readIds, readNumber, readValue } from './_lib/cli';
+import { parseFlags, readIds, readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
 import { compactPreview, REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
 import { getJobRunCircuitKey, intersects, loadRunState, runStatePath, saveRunState, TERMINAL_STATUSES } from './_lib/run-state';
@@ -95,13 +95,19 @@ function parseSelection(value: string | null, ids: number[]): SelectionMode {
   return 'needs-review';
 }
 
-function parseEvaluationMode(args: string[]): EvaluationMode {
-  const raw = readValue(args, '--evaluation-mode');
+function parseEvaluationMode(raw: string | null): EvaluationMode {
   if (raw === 'balanced' || raw === 'latency' || raw === 'deep' || raw === 'quality') return raw;
   return 'quality';
 }
 
-export function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
+export function parseArgs(args = process.argv.slice(2)): QualityRunArgs {
+  const argv = parseFlags(
+    args,
+    ['--ids', '--selection', '--base-url', '--run-id', '--resume', '--filter-json', '--limit', '--start-after-id',
+     '--window-size', '--chunk-size', '--row-timeout-ms', '--evaluation-mode', '--timeout-ms', '--interval-ms',
+     '--report'],
+    ['--poll', '--stop-after-window'],
+  );
   const ids = readIds(argv, '--ids');
   const selection = parseSelection(readValue(argv, '--selection'), ids);
   return {
@@ -116,9 +122,9 @@ export function parseArgs(argv = process.argv.slice(2)): QualityRunArgs {
     windowSize: Math.max(1, Math.min(100, readNumber(argv, '--window-size') ?? DEFAULT_WINDOW_SIZE)),
     chunkSize: Math.max(1, Math.min(100, readNumber(argv, '--chunk-size') ?? DEFAULT_CHUNK_SIZE)),
     rowTimeoutMs: Math.max(10_000, Math.min(10 * 60_000, readNumber(argv, '--row-timeout-ms') ?? DEFAULT_ROW_TIMEOUT_MS)),
-    evaluationMode: parseEvaluationMode(argv),
-    poll: argv.includes('--poll'),
-    stopAfterWindow: argv.includes('--stop-after-window'),
+    evaluationMode: parseEvaluationMode(readValue(argv, '--evaluation-mode')),
+    poll: argv.has('--poll'),
+    stopAfterWindow: argv.has('--stop-after-window'),
     timeoutMs: Math.max(10_000, Math.min(24 * 60 * 60_000, readNumber(argv, '--timeout-ms') ?? 12 * 60 * 60_000)),
     intervalMs: Math.max(1000, Math.min(60_000, readNumber(argv, '--interval-ms') ?? 5000)),
     reportPath: readValue(argv, '--report'),

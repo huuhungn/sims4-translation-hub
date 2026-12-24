@@ -1,5 +1,6 @@
-// W3-06: pins how each ops script parses its flags today (ops F1), so W6-05a-c can move the parsing to
-// `scripts/ops/_lib/cli.ts` and make it strict without a silent change. The parsers are called in-process: every
+// Pins how each ops script parses its flags (W3-06). `parseFlags` in `scripts/ops/_lib/cli.ts` is strict since W6-05c:
+// `{ "exitCode": 2 }` in the fixture is a refused command line. `reevaluate-fallback-scores.ts` still has the lenient
+// parser that ignores what it does not know (it waits for W6-06c). The parsers are called in-process: every
 // module imported here guards `main()` behind its `process.argv[1]` or `require.main` check, and this file never
 // spawns an ops script, so nothing runs against the DB or hub URL the env holds.
 // Scripts whose parse code cannot be reached that way are listed in tests/fixtures/ops-cli/inventory.json.
@@ -8,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { readModuleSource } from './_lib/module-source';
 import { parseSweepArgs } from '../scripts/ops/approved-quality-sweep';
 import { parseApprovedWarningReviewArgs } from '../scripts/ops/approved-warning-review';
@@ -55,16 +56,26 @@ const COMBO_CASES: Record<string, string[][]> = {
 type Outcome = Record<string, unknown>;
 
 function run(parse: (argv: string[]) => unknown, argv: string[]): Outcome {
+  let exitCode: number | undefined;
+  const exit = mock.method(process, 'exit', (code: number) => {
+    exitCode = code;
+    throw new Error('exit');
+  });
+  const stderr = mock.method(console, 'error', () => {});
   try {
     return JSON.parse(JSON.stringify(parse(argv))) as Outcome;
   } catch (error) {
+    if (exitCode !== undefined) return { exitCode };
     return { error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    exit.mock.restore();
+    stderr.mock.restore();
   }
 }
 
 // Only the keys that differ from the no-flag result, so an ignored flag shows as {}.
 function diff(defaults: Outcome, outcome: Outcome): Outcome {
-  if ('error' in outcome) return outcome;
+  if ('error' in outcome || 'exitCode' in outcome) return outcome;
   return Object.fromEntries(
     Object.entries(outcome).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(defaults[key])),
   );
@@ -133,7 +144,8 @@ test('each reachable ops parser gives the recorded options for missing, `--x y`,
 test('every characterized flag changes the options alone or appears in a combo case', () => {
   for (const [script, { cases }] of Object.entries(characterizeAll())) {
     for (const flag of flagsOf(script)) {
-      const blind = singleFlagCases(flag).every((argv) => JSON.stringify(cases[argv.join(' ')]) === '{}');
+      const outcomes = singleFlagCases(flag).map((argv) => cases[argv.join(' ')]);
+      const blind = outcomes.every((outcome) => 'exitCode' in outcome || JSON.stringify(outcome) === '{}');
       if (blind) assert.ok(COMBO_CASES[script]?.some((argv) => argv.includes(flag)), `${script}: ${flag} has no visible case`);
     }
   }
@@ -152,13 +164,14 @@ test('every ops script is characterized, flag-free or listed as not characterize
   }
 });
 
-test('flag-free ops scripts read no flag and touch process.argv only in their main guard', () => {
+// That they refuse every flag is tested by running them in ops-run-output.test.ts.
+test('flag-free ops scripts touch process.argv only in their flag check and main guard', () => {
   for (const script of Object.keys(inventory.noFlags)) {
     const source = readModuleSource(script);
     assert.deepEqual(flagsOf(script), [], `${script} names a flag`);
     const argvUses = source.match(/process\.argv/g)?.length ?? 0;
     const guards = source.match(/process\.argv\[1\]\?\.replace/g)?.length ?? 0;
-    assert.equal(argvUses, guards, `${script} reads process.argv outside its main guard`);
+    assert.equal(argvUses, guards + 1, `${script} reads process.argv outside its flag check and main guard`);
   }
 });
 

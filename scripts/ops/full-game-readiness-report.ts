@@ -12,6 +12,7 @@ import { getOpsQueueHealth } from '../../services/ops.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import type { CandidateScore } from '../../types';
 import { buildApprovedQualityAudit } from './approved-quality-sweep';
+import { parseFlags } from './_lib/cli';
 import { REPORT_DIR, timestampSlug, writeReportPair } from './_lib/reports';
 
 type ScoreFreshnessSummary = {
@@ -399,6 +400,7 @@ function buildGates(input: {
 }
 
 async function main() {
+  parseFlags(process.argv.slice(2), []);
   loadLocalEnvFile();
   printDbTarget();
   const [scoreFreshness, approvedAudit, queueHealth, latestQualityRun, knowledgeSummary] = await Promise.all([

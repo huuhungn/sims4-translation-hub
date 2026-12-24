@@ -2,7 +2,7 @@ import '../../lib/env-loader-config';
 import { printDbTarget } from '../../lib/env-loader';
 import path from 'node:path';
 import { buildApprovedQualityAudit, type ApprovedQualityFinding } from './approved-quality-sweep';
-import { readValue } from './_lib/cli';
+import { parseFlags, readValue } from './_lib/cli';
 import { REPORT_DIR, timestampSlug, writeReportPair } from './_lib/reports';
 
 export type ApprovedWarningReviewCategory =
@@ -108,10 +108,11 @@ const ACCEPTED_LOANWORD_TOKENS = new Set([
   'vip',
 ]);
 
-export function parseApprovedWarningReviewArgs(argv = process.argv.slice(2)): ReviewArgs {
+export function parseApprovedWarningReviewArgs(args = process.argv.slice(2)): ReviewArgs {
+  const argv = parseFlags(args, ['--report'], ['--json']);
   return {
     reportPath: readValue(argv, '--report'),
-    json: argv.includes('--json'),
+    json: argv.has('--json'),
   };
 }
 
@@ -458,7 +459,7 @@ async function writeReports(report: ApprovedWarningReviewReport, requestedPath: 
   return reportWithPaths;
 }
 
-export async function buildApprovedWarningReviewReport(args: ReviewArgs = parseApprovedWarningReviewArgs()): Promise<ApprovedWarningReviewReport> {
+export async function buildApprovedWarningReviewReport(args: Pick<ReviewArgs, 'reportPath'>): Promise<ApprovedWarningReviewReport> {
   const audit = await buildApprovedQualityAudit({
     includePasses: false,
   });

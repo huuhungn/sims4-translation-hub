@@ -2638,6 +2638,14 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Verify: `STD`; W3-06 fixtures identical except the unknown-flag case, which now exits 2.
 - Acceptance: all ops scripts reject unknown flags; outside callers verified.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-05c, 2026-12-25): (1) the Verify line named only the unknown-flag case, but `strict: true` and
+  the Goal also change these recorded cases: `--x=y` is now read (it was ignored), and a value flag without its value, a
+  switch with a value (`--dry-run=7`) and a stray argument exit 2. Every `--x y` case of a value flag and every default is
+  unchanged. (2) The acceptance line covers all ops scripts, so the flag-free ones, `glossary-term-suggestions.ts` (it
+  exited 1) and the two SCRATCH tools use `parseFlags` too. `reevaluate-fallback-scores.ts` stays lenient until W6-06c
+  characterizes it; that wave then moves it to `parseFlags`. (3) `full-game-automation-run.ts` calls
+  `buildApprovedWarningReviewReport()`, whose default argument parsed the command line of the run around it, so a strict
+  parser would have ended the run halfway; the caller now passes the report path.
 
 ### W6-06 One env loader and redacted DB banner
 - Type: refactor; Size: ~300; Deps: D3 (W3-06 inside); Parallel: yes with W6-01..W6-04 and W6-05c (not W6-05a/b:

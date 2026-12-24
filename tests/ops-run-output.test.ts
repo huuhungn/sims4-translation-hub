@@ -33,12 +33,22 @@ const RUNS: Record<string, Run> = {
     argv: ['--report', 'out/a.md', '--json-report', 'other/a.json', '--start-after-id', '7.9'],
     password: 'not-a-real-password',
   },
+  // The audit's F1 command line, spelled right: `--limit=5` used to be ignored, so the default of 500 applied.
+  'approve-current-eligible-run, --name=value': {
+    script: 'approve-current-eligible-run',
+    argv: ['--limit=5', '--dry-run', '--skip-queue-check', '--base-url=http://hub.test/'],
+  },
   'approved-memory-propagation-run': { script: 'approved-memory-propagation-run', argv: ['--apply-source-memory'] },
   'approved-quality-sweep': { script: 'approved-quality-sweep', argv: ['--limit', '5'] },
   'approved-warning-review': { script: 'approved-warning-review', argv: ['--report', 'out/warnings.md'] },
   'evaluation-quality-review': { script: 'evaluation-quality-review', argv: ['--ids', '101,x,-3,102'] },
   'full-game-readiness-report': { script: 'full-game-readiness-report', argv: [] },
   'full-game-automation-run': { script: 'full-game-automation-run', argv: ['--limit', '5', '--poll'] },
+  // The warning review it builds along the way must not read this run's own command line.
+  'full-game-automation-run, report path': {
+    script: 'full-game-automation-run',
+    argv: ['--limit', '5', '--include-approved-warnings', '--report', 'out/run.md'],
+  },
   'glossary-impact-audit': {
     script: 'glossary-impact-audit',
     argv: ['--sample-limit', '5.5', '--terms', 'Sim, Lot', '--status', 'approved', '--include-evidence', '--output', 'out/g.md'],
@@ -123,10 +133,9 @@ function listFiles(dir: string): string[] {
 // Windows paths, plain or JSON-escaped, read the same as the ones CI writes.
 const slashes = (text: string) => text.replace(/(?<=[\w.])\\{1,2}(?=[\w.])/g, '/');
 
-async function runScript({ script, argv, then, password, columns }: Run): Promise<RunOutput> {
+async function runScript({ script, argv, then, password, columns }: Run, expectedExit = 0, stderr: string[] = []): Promise<RunOutput> {
   const requests: Request[] = [];
   const stdout: string[] = [];
-  const stderr: string[] = [];
   let exitCode: number | null = null;
   const file = path.join(ROOT, 'scripts', 'ops', `${script}.ts`);
   const cwd = process.cwd();
@@ -136,7 +145,10 @@ async function runScript({ script, argv, then, password, columns }: Run): Promis
   mock.timers.enable({ apis: ['Date'], now: NOW });
   mock.method(console, 'log', (...args: unknown[]) => void stdout.push(args.join(' ')));
   mock.method(console, 'error', (...args: unknown[]) => void stderr.push(args.map(String).join(' ')));
-  mock.method(process, 'exit', (code: number) => void (exitCode ??= code));
+  mock.method(process, 'exit', (code: number) => {
+    exitCode ??= code;
+    if (code === 2) throw new Error('exit 2'); // a refused command line must stop here, as the real exit does
+  });
   mock.method(load('node:crypto'), 'randomUUID', () => '00000000-0000-4000-8000-000000000000');
   mock.method(globalThis, 'fetch', async (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) => {
     const body = init.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
@@ -186,7 +198,9 @@ async function runScript({ script, argv, then, password, columns }: Run): Promis
       // Scripts without process.exit print one JSON summary or the report path last.
       const done = () => exitCode !== null || process.exitCode || /^(\{|Report: )/.test(stdout.at(-1) ?? '');
       while (!done() && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
-      assert.ok(done() && !exitCode && !process.exitCode, `${script} failed: ${stderr.join('\n')}`);
+      await new Promise((resolve) => setImmediate(resolve)); // let a script's own catch run before the mocks go
+      const status = exitCode ?? process.exitCode ?? 0;
+      assert.ok(done() && status === expectedExit, `${script} exit code ${status}: ${stderr.join('\n')}`);
     }
     const files = Object.fromEntries(
       listFiles(dir).map((name) => [slashes(path.relative(dir, name)), slashes(readFileSync(name, 'utf8'))]),
@@ -214,4 +228,18 @@ test('each ops script sends the recorded requests and writes the recorded state 
   if (UPDATE) writeFileSync(FIXTURE_FILE, `${JSON.stringify(actual, null, 2)}\n`);
   const expected = JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'ops-cli', 'run-output.json'), 'utf8'));
   assert.deepEqual(actual, expected);
+});
+
+// Before W6-05c these command lines ran with the unknown flag ignored: `--dryrun` approved for real.
+test('every ops script refuses an unknown flag with exit code 2 before it does anything', async () => {
+  const scripts = readdirSync(path.join(ROOT, 'scripts', 'ops'))
+    .filter((name) => name.endsWith('.ts') && name !== 'reevaluate-fallback-scores.ts') // lenient until W6-06c
+    .map((name) => name.slice(0, -3));
+  assert.ok(scripts.length >= 17, `${scripts.length} scripts found`);
+  for (const script of scripts) {
+    const stderr: string[] = [];
+    const output = await runScript({ script, argv: ['--dryrun'] }, 2, stderr);
+    assert.deepEqual(output, { exitCode: 2, requests: [], stdout: [], files: {} }, script);
+    assert.ok(stderr.some((line) => line.startsWith("Unknown option '--dryrun'")), `${script}: ${stderr.join('\n')}`);
+  }
 });

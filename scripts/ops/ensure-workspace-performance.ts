@@ -1,5 +1,6 @@
 import '../../lib/env-loader-config';
 import { printDbTarget } from '../../lib/env-loader';
+import { parseFlags } from './_lib/cli';
 
 import postgres from 'postgres';
 
@@ -38,6 +39,7 @@ const ANALYZE_TABLES = [
 ] as const;
 
 async function main() {
+  parseFlags(process.argv.slice(2), []);
   printDbTarget();
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL is required.');

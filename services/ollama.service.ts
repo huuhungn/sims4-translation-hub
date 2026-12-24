@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from '@/lib/env';
 import { getEvaluationChatModelName } from '@/lib/evaluation-model';
-import { OllamaError } from '@/lib/errors';
+import { OllamaError, getErrorMessage } from '@/lib/errors';
 import { TtlCache } from '@/lib/ttl-cache';
 import { getRedisConnection } from '@/lib/queue';
 
@@ -789,14 +789,6 @@ function withBaseUrl(url: URL, baseUrl: string): string {
   nextUrl.protocol = base.protocol;
   nextUrl.host = base.host;
   return nextUrl.toString();
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
 }
 
 function normalizeChatProviderName(value: string): ChatProviderName | null {

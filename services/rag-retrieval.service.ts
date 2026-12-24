@@ -12,6 +12,7 @@ import {
   translations,
 } from '@/db/schema';
 import { env } from '@/lib/env';
+import { getErrorMessage } from '@/lib/errors';
 import {
   getRagContextProfileInfo,
   getRagContextProfileSettings,
@@ -750,10 +751,6 @@ function shouldUseLlmRerank(
 function asPositiveTimeout(value: unknown, fallback: number): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 1000 ? parsed : fallback;
-}
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 async function withAbortableTimeout<T>(

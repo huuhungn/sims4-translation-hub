@@ -1,61 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { CandidateScore, TranslationSuggestionSourceExtended } from '@/types';
-import type { TranslationSuggestionStatus } from '@/types';
-
-export interface WorkspaceSuggestionHook {
-  id: number;
-  rawId?: number;
-  optionKey?: string;
-  kind?: 'suggestion' | 'history';
-  translationId: number;
-  suggestedText: string;
-  text?: string;
-  source: TranslationSuggestionSourceExtended;
-  sourceLabel?: string;
-  status: TranslationSuggestionStatus;
-  errorMessage: string | null;
-  completedAt: string | null;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
-  version?: number | null;
-  editedBy?: string | null;
-  editSource?: string | null;
-  score?: number | null;
-  scorePercent?: number | null;
-  scoreReasoning?: string | null;
-  scoreRank?: number | null;
-  isRecommended?: boolean;
-  rubric?: CandidateScore['rubric'];
-  riskFlags?: CandidateScore['riskFlags'];
-  groundingWarnings?: CandidateScore['groundingWarnings'];
-  languageStatus?: CandidateScore['languageStatus'];
-  formatStatus?: CandidateScore['formatStatus'];
-  autoApproveEligible?: boolean;
-  autoApproveBlockedReason?: string | null;
-  evaluationVersion?: string;
-  promptHash?: string | null;
-  modelName?: string | null;
-  contextPackHash?: string | null;
-  evaluatedAt?: string | null;
-  isScoreStale?: boolean;
-  ragTrustLevel?: CandidateScore['ragTrustLevel'];
-  ragEvidenceSummary?: string;
-  evidenceWarnings?: string[];
-  qualityWarnings?: string[];
-  operationalWarnings?: string[];
-  rerankUsed?: boolean;
-  retrievalVersion?: string;
-  contextCompleteness?: CandidateScore['contextCompleteness'];
-  contextProfile?: CandidateScore['contextProfile'];
-  contextBuildMs?: number;
-  ragOnlyMs?: number;
-  llmEvalMs?: number;
-}
+import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 
 type WorkspaceSuggestionListResponse = {
   success: boolean;
-  data?: WorkspaceSuggestionHook[];
+  data?: WorkspaceSuggestion[];
   error?: { message?: string };
 };
 
@@ -63,7 +11,7 @@ export function useWorkspaceSuggestions(input: {
   selectedId: string | null;
   refreshToken?: number;
 }) {
-  const [suggestions, setSuggestions] = useState<WorkspaceSuggestionHook[]>([]);
+  const [suggestions, setSuggestions] = useState<WorkspaceSuggestion[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [suggestionsError, setSuggestionsError] = useState<string | null>(null);
   // Row id the current suggestions were loaded for; null while loading, after an error or with no row.

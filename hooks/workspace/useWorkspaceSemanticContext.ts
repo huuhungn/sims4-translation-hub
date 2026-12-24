@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { WorkspaceDetailHook } from './useWorkspaceDetail';
+import type { WorkspaceDetail } from '@/contracts/workspace';
 
 export type CommunityReferenceMatch = {
   id: number;
@@ -9,7 +9,7 @@ export type CommunityReferenceMatch = {
 };
 
 export type WorkspaceSemanticContextHook = Pick<
-  WorkspaceDetailHook,
+  WorkspaceDetail,
   'vectorContext' | 'glossaryMatches' | 'translationMemory'
 > & { communityReference: CommunityReferenceMatch[] };
 

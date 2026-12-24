@@ -1,4 +1,5 @@
 import { Job, Worker } from 'bullmq';
+import { getErrorMessage } from '@/lib/errors';
 import {
   DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
   getDictionaryReferenceReindexRunCancellationJobId,
@@ -38,14 +39,6 @@ async function updateDictionaryReferenceProgress(
   } catch (error) {
     console.warn(`[DictionaryReferenceWorker] Job ${job.id}: failed to update progress.`, error);
   }
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
 }
 
 function isBullMqStallFailure(error: unknown): boolean {

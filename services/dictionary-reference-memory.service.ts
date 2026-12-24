@@ -8,7 +8,7 @@ import {
   dictionaryReferenceIndexRuns,
   lot51StringSources,
 } from '@/db/schema';
-import { AppError, DatabaseError } from '@/lib/errors';
+import { AppError, DatabaseError, getErrorMessage } from '@/lib/errors';
 import { env } from '@/lib/env';
 import {
   EMBEDDING_VECTOR_ANN_DIMENSIONS,
@@ -952,7 +952,7 @@ async function embedDictionaryReferenceText(
 
   throw new Error(
     `Dictionary embedding failed after ${failedAttempts.join(', ')} input fallback attempts. ` +
-      `Last error: ${getErrorMessage(lastError)}`
+      `Last error: ${getRootErrorMessage(lastError)}`
   );
 }
 
@@ -1102,7 +1102,7 @@ export function classifyDictionaryReferenceIndexError(error: unknown): {
   retryable: boolean;
   infrastructure: boolean;
 } {
-  const message = getErrorMessage(error);
+  const message = getRootErrorMessage(error);
   if (/low-information dictionary reference|no meaningful lexical content/i.test(message)) {
     return {
       code: 'skipped_low_information',
@@ -1142,20 +1142,16 @@ export function classifyDictionaryReferenceIndexError(error: unknown): {
   };
 }
 
-function getErrorMessage(error: unknown): string {
+function getRootErrorMessage(error: unknown): string {
   if (error instanceof DatabaseError && error.originalError) {
-    return getErrorMessage(error.originalError);
+    return getRootErrorMessage(error.originalError);
   }
 
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
+  return getErrorMessage(error);
 }
 
 function isRecoverableSourceEmbeddingError(error: unknown): boolean {
-  const message = getErrorMessage(error);
+  const message = getRootErrorMessage(error);
   return /unsupported value:\s*NaN|non-finite value|contains NaN/i.test(message);
 }
 
@@ -1467,7 +1463,7 @@ async function recordDictionaryReferenceIndexFailure(input: {
     .limit(1);
 
   const classification = classifyDictionaryReferenceIndexError(input.error);
-  const message = getErrorMessage(input.error);
+  const message = getRootErrorMessage(input.error);
   if (!source) {
     return { ...classification, message };
   }
@@ -2245,7 +2241,7 @@ async function getDictionaryReferenceResetAvailability(): Promise<DictionaryRefe
   try {
     activity = await getDictionaryReferenceReindexQueueActivity();
   } catch (error) {
-    blockers.push(`Could not inspect dictionary queue: ${getErrorMessage(error)}`);
+    blockers.push(`Could not inspect dictionary queue: ${getRootErrorMessage(error)}`);
   }
 
   if (activity.blockingActiveJobs > 0 || activity.blockingQueuedJobs > 0) {
@@ -2917,7 +2913,7 @@ export async function reindexDictionaryReferenceBatch(input: {
         throw error;
       }
       failed += 1;
-      const message = getErrorMessage(error);
+      const message = getRootErrorMessage(error);
       const recordedFailure = input.runId
         ? await recordDictionaryReferenceIndexFailure({
             runId: input.runId,

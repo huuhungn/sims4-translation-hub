@@ -4,6 +4,9 @@ import { auditLog, translationSuggestions, translations, translationVersions, se
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { isProtectedStatus } from '@/domain/translation-status';
 import { protectedStatusSql } from './translation-status-sql';
+import type { WorkspaceOptionDto, WorkspaceOptionKind } from '@/contracts/workspace-options';
+
+export type { WorkspaceOptionDto, WorkspaceOptionKind } from '@/contracts/workspace-options';
 
 export async function deleteTranslationHistory(input: {
   historyId: number;
@@ -91,7 +94,6 @@ import type {
   EvaluationRiskFlag,
   TranslationStatus,
   TranslationSuggestionSource,
-  TranslationSuggestionSourceExtended,
   TranslationSuggestionStatus,
 } from '@/types';
 
@@ -173,92 +175,6 @@ function preserveSuggestedTextInput(value: string): string {
     throw new ValidationError('suggestedText cannot be empty');
   }
   return value;
-}
-
-export type WorkspaceOptionKind = 'suggestion' | 'history';
-
-export interface WorkspaceOptionDto {
-  id: number;
-  rawId: number;
-  optionKey: string;
-  kind: WorkspaceOptionKind;
-  translationId: number;
-  suggestedText: string;
-  text: string;
-  source: TranslationSuggestionSourceExtended;
-  sourceLabel: string;
-  originLabels: string[];
-  status: TranslationSuggestionStatus;
-  errorMessage: string | null;
-  completedAt: Date | null;
-  createdBy: string;
-  createdAt: Date;
-  updatedAt: Date;
-  version?: number | null;
-  editedBy?: string | null;
-  editSource?: string | null;
-  /** Reason a reviewer gave when approving this version despite review warnings. */
-  warningOverrideReason?: string | null;
-  scoreStatus?: CandidateScore['scoreStatus'];
-  isNotScored?: boolean;
-  notScoredReason?: string | null;
-  score?: number | null;
-  scorePercent?: number | null;
-  absoluteScore?: number | null;
-  relativeRank?: number | null;
-  qualityVerdict?: EvaluationQualityVerdict;
-  scoreReasoning?: string | null;
-  scoreRank?: number | null;
-  isRecommended?: boolean;
-  rubric?: CandidateEvaluationRubric | null;
-  riskFlags?: EvaluationRiskFlag[];
-  groundingWarnings?: string[];
-  languageStatus?: EvaluationLanguageStatus;
-  formatStatus?: EvaluationFormatStatus;
-  autoApproveEligible?: boolean;
-  autoApproveBlockedReason?: string | null;
-  evaluationVersion?: string;
-  promptHash?: string | null;
-  modelName?: string | null;
-  contextPackHash?: string | null;
-  evaluatedAt?: string | null;
-  isScoreStale?: boolean;
-  ragTrustLevel?: CandidateScore['ragTrustLevel'];
-  ragEvidenceSummary?: string;
-  evidenceWarnings?: string[];
-  qualityWarnings?: string[];
-  operationalWarnings?: string[];
-  rerankUsed?: boolean;
-  retrievalVersion?: string;
-  contextCompleteness?: CandidateScore['contextCompleteness'];
-  contextProfile?: CandidateScore['contextProfile'];
-  contextBuildMs?: number;
-  ragOnlyMs?: number;
-  ollamaQueueWaitMs?: number;
-  llmEvalMs?: number;
-  parseMs?: number;
-  retryMs?: number;
-  finalizeMs?: number;
-  totalMs?: number;
-  deterministicOnly?: boolean;
-  evaluatedByLlmOptionKeys?: string[];
-  llmAttemptCount?: number;
-  llmScoredOptionCount?: number;
-  deterministicScoredOptionCount?: number;
-  missingLlmOptionCount?: number;
-  llmFallbackReason?: string | null;
-  notScoredReasonCategory?: CandidateScore['notScoredReasonCategory'];
-  evaluationMode?: CandidateScore['evaluationMode'];
-  evaluationJobId?: string | null;
-  evaluationJobName?: string | null;
-  evaluationJobCreatedAt?: string | null;
-  evaluationRunCircuitKey?: string | null;
-  thinkingEnabled?: boolean;
-  deepEvaluateReason?: string | null;
-  pronounAdvisoryUsed?: boolean;
-  retrySkipped?: boolean;
-  qualityFallbackReason?: string | null;
-  sourceCacheStats?: CandidateScore['sourceCacheStats'];
 }
 
 const AI_PROCESSING_PLACEHOLDER = 'AI generation in progress...';

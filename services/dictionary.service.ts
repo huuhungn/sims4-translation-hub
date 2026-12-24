@@ -161,6 +161,8 @@ export interface DictionarySearchOptions {
   cursor?: string;
   page?: number;
   limit?: number;
+  /** With a search text, matches are counted up to this many: counting 800,000 rows for "an" took seconds. */
+  countLimit?: number;
 }
 
 export interface DictionarySearchItem {
@@ -176,6 +178,8 @@ export interface DictionarySearchItem {
 export interface DictionarySearchResult {
   items: DictionarySearchItem[];
   total: number;
+  /** There are more matches than `total` (and `totalPages`) says; `hasMore` and `nextCursor` go on past it. */
+  totalCapped: boolean;
   page: number;
   limit: number;
   totalPages: number;
@@ -1876,6 +1880,7 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
   const limit = normalizeLimit(options.limit);
   const offset = (page - 1) * limit;
   const whereExpr = buildDictionaryWhereClause(options);
+  const countLimit = normalizeString(options.q) ? (options.countLimit ?? 10_000) : null;
   const cursor = decodeDictionaryCursor(options.cursor);
   const cursorWhere = cursor
     ? or(
@@ -1904,12 +1909,18 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
         .orderBy(asc(lot51StringSources.instanceId), asc(lot51StringSources.id))
         .limit(limit + 1)
         .offset(options.cursor ? 0 : offset),
-      db.select({ total: count() }).from(lot51StringSources).where(whereExpr),
+      countLimit === null
+        ? db.select({ total: count() }).from(lot51StringSources).where(whereExpr)
+        : db.select({ total: count() }).from(
+            db.select({ id: lot51StringSources.id }).from(lot51StringSources).where(whereExpr).limit(countLimit + 1).as('matches')
+          ),
       listIndexedValues(lot51StringSources.lang),
       listIndexedValues(lot51StringSources.pack),
     ]);
 
-    const total = Number(totalRows[0]?.total ?? 0);
+    const countedRows = Number(totalRows[0]?.total ?? 0);
+    const totalCapped = countLimit !== null && countedRows > countLimit;
+    const total = totalCapped ? countLimit : countedRows;
     const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
     const visibleRows = rows.slice(0, limit);
     const hasMore = rows.length > limit;
@@ -1954,6 +1965,7 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
         locale: getLocaleDisplayName(row.lang),
       })),
       total,
+      totalCapped,
       page,
       limit,
       totalPages,

@@ -23,8 +23,8 @@
        is not verified: rotation neither counts nor deletes it;
     5. with -Keep N (N > 0): delete older verified dumps that share this run's <Topic>_<Purpose>_ prefix beyond
        the N newest (this run's dump always counts as kept), with their companion files (<dump>.sha256 and the
-       like). Nothing else in the destination is touched. A rotation error is logged as "OK, rotation failed" and
-       the script exits with code 3; the new dump itself is good;
+       like). Nothing else in the destination is touched. A pinned dump (see below) is skipped. A rotation error
+       is logged as "OK, rotation failed" and the script exits with code 3; the new dump itself is good;
     6. with -KeepTotal N (N > 0, default 3) and a full (not -Slim) run with -VerifyRestore: after step 5, delete older
        verified FULL dumps
        of this Topic of any Purpose beyond the N newest across all purposes (this run's dump always counts as kept),
@@ -34,6 +34,10 @@
        contents, for example a truncated one on a full disk, must not delete dumps that passed a restore check; the
        log line says keep-total=skipped(no-verify-restore)). A cap error is handled like a rotation error (exit code 3).
        A -Keep larger than -KeepTotal is pointless for a full run, so it logs a warning.
+  Pinned dumps: a dump with a companion file <dump>.pin (any content; it records the reason) is never deleted by
+  step 5 or step 6 and takes no keep slot in either, so -Keep N and -KeepTotal N still keep N unpinned dumps. The log
+  line of a good dump (OK or "OK, rotation failed") lists them as pinned=[...]. Delete the .pin file by hand to let
+  rotation handle the dump again.
   Every run appends one line (date, file, size, sha256, kept and deleted files, or the failure) to
   <Dest>\<Topic>_backup.log. With -Keep 0 (the default) no per-series rotation happens, but the total cap (-KeepTotal) still applies to full runs with
   -VerifyRestore; -KeepTotal 0 disables it. It does not register a scheduled task; see docs/ops/db-backup-restore.md.
@@ -94,15 +98,26 @@ function Resolve-FullPath([string]$Path) {
     return $full
 }
 
+# A dump with a <dump>.pin companion is pinned: rotation and the total cap never count or delete it.
+function Test-DumpPinned([string]$DumpPath) { return (Test-Path -LiteralPath "$DumpPath.pin") }
+
+# Names of this topic's pinned dumps in $Directory, for the log line.
+function Get-PinnedDumps([string]$Directory, [string]$Topic) {
+    $namePattern = '^' + [regex]::Escape("${Topic}_") + '[A-Za-z0-9-]+_\d{4}-\d{2}-\d{2}_v\d+\.dump$'
+    return @(Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match $namePattern -and (Test-DumpPinned $_.FullName) } | ForEach-Object { $_.Name } | Sort-Object)
+}
+
 # Decides what rotation keeps and deletes in $Directory. Only dumps of this series count, and only verified ones (the
 # .sha256 is written after all checks passed): a partial dump from a killed run has none, so it takes no keep slot and
-# is never deleted. Files of other series, other topics, .bad files and anything else are ignored.
+# is never deleted. Files of other series, other topics, .bad files and anything else are ignored. A pinned dump
+# (<dump>.pin exists) is neither counted nor deleted.
 function Get-RotationPlan([string]$Directory, [string]$Topic, [string]$Purpose, [string]$CurrentName, [int]$Keep) {
     $namePattern = '^' + [regex]::Escape("${Topic}_${Purpose}_") + '(\d{4}-\d{2}-\d{2})_v(\d+)\.dump$'
     $verified = @()
     $unverified = @()
     foreach ($item in (Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue)) {
-        if ($item.Name -match $namePattern -and $item.Name -ne $CurrentName) {
+        if ($item.Name -match $namePattern -and $item.Name -ne $CurrentName -and -not (Test-DumpPinned $item.FullName)) {
             $entry = [pscustomobject]@{ Name = $item.Name; FullName = $item.FullName; Date = $Matches[1]; Version = [int]$Matches[2] }
             if (Test-Path -LiteralPath "$($item.FullName).sha256") { $verified += $entry } else { $unverified += $entry }
         }
@@ -119,14 +134,14 @@ function Get-RotationPlan([string]$Directory, [string]$Topic, [string]$Purpose, 
 # Decides what the total cap keeps and deletes: verified FULL dumps (purpose without the "Slim" suffix, any letter
 # case) of this topic, any purpose. Versions of different purposes are not comparable, so newest is the date in the
 # name, then LastWriteTime. The current dump is never a candidate. Unverified files, .bad files, slim dumps and other
-# topics are ignored. KeepTotal 0 disables the cap. Purpose has no underscore (see the Purpose parameter pattern), so the name match is unambiguous.
+# topics are ignored, and so are pinned dumps (<dump>.pin exists): they take no slot. KeepTotal 0 disables the cap. Purpose has no underscore (see the Purpose parameter pattern), so the name match is unambiguous.
 function Get-TotalCapPlan([string]$Directory, [string]$Topic, [string]$CurrentName, [int]$KeepTotal) {
     $namePattern = '^' + [regex]::Escape("${Topic}_") + '([A-Za-z0-9-]+)_(\d{4}-\d{2}-\d{2})_v\d+\.dump$'
     $verified = @()
     foreach ($item in (Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue)) {
         if ($item.Name -match $namePattern -and $item.Name -ne $CurrentName -and
             -not $Matches[1].EndsWith('Slim', [System.StringComparison]::OrdinalIgnoreCase) -and
-            (Test-Path -LiteralPath "$($item.FullName).sha256")) {
+            (Test-Path -LiteralPath "$($item.FullName).sha256") -and -not (Test-DumpPinned $item.FullName)) {
             $verified += [pscustomobject]@{ Name = $item.Name; FullName = $item.FullName; Date = $Matches[2]; Written = $item.LastWriteTime }
         }
     }
@@ -150,6 +165,7 @@ function Resolve-SlimPurpose([string]$Purpose, [bool]$Slim) {
 # Deletes one dump with its companions: "<dump>.*" is its own sha256 (and a leftover .bad of the same name), never
 # another dump. A trailing ".*" filter also matches the dump itself, so that is excluded by name.
 function Remove-RotatedDump([string]$Directory, $Entry) {
+    if (Test-DumpPinned $Entry.FullName) { throw "Refusing to delete pinned dump $($Entry.Name) (it has a .pin file)." }
     $companions = @(Get-ChildItem -LiteralPath $Directory -File -Filter "$($Entry.Name).*" -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -ne $Entry.Name })
     Remove-Item -LiteralPath $Entry.FullName -Force
@@ -289,6 +305,35 @@ if ($SelfTest) {
         Assert-Same $plan.Kept @($tieCur, $tieNew) 'same date: the dump written later is kept (LastWriteTime tie-break)'
         Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @($tieOld) 'same date: the dump written earlier is deleted'
 
+        Write-Host '[selftest] pinned dumps (<dump>.pin) survive rotation and the total cap and take no slot'
+        $pinRoot = Join-Path $root 'pin'
+        New-Item -ItemType Directory -Path $pinRoot | Out-Null
+        $pinCur = 'Sims4Hub_PreDeploy_2026-12-24_v1.dump'
+        $pinned = 'Sims4Hub_PreDeploy_2026-12-16_v2.dump'          # oldest of its series and of the topic
+        $pinnedNew = 'Sims4Hub_PreDeploy_2026-12-23_v1.dump'       # newest candidate: if pins took a slot, it would push an unpinned dump out
+        $pinUnpinned = @('Sims4Hub_PreDeploy_2026-12-22_v1.dump', 'Sims4Hub_PreDeploy_2026-12-20_v1.dump', 'Sims4Hub_PreMigration_2026-12-21_v1.dump', 'Sims4Hub_PreDeploy_2026-12-18_v1.dump')
+        foreach ($n in (@($pinCur, $pinned, $pinnedNew) + $pinUnpinned)) { Set-Content -LiteralPath (Join-Path $pinRoot $n) -Value 'x'; Set-Content -LiteralPath (Join-Path $pinRoot "$n.sha256") -Value 'x' }
+        foreach ($n in @($pinned, $pinnedNew)) { Set-Content -LiteralPath (Join-Path $pinRoot "$n.pin") -Value 'refactor base for baselines' }
+        $plan = Get-RotationPlan $pinRoot 'Sims4Hub' 'PreDeploy' $pinCur 2
+        Assert-Same $plan.Kept @($pinCur, 'Sims4Hub_PreDeploy_2026-12-22_v1.dump') 'Keep 2 keeps the current dump and the newest unpinned one; the pinned dump takes no slot'
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @('Sims4Hub_PreDeploy_2026-12-20_v1.dump', 'Sims4Hub_PreDeploy_2026-12-18_v1.dump') 'Keep 2 never lists the pinned dump for deletion'
+        $plan = Get-RotationPlan $pinRoot 'Sims4Hub' 'PreDeploy' $pinCur 1
+        if ($plan.Delete | Where-Object { $_.Name -in @($pinned, $pinnedNew) }) { throw 'SELFTEST FAIL Keep 1 lists the pinned dump for deletion' }
+        Write-Host '  ok  Keep 1 never lists the pinned dump for deletion'
+        $plan = Get-TotalCapPlan $pinRoot 'Sims4Hub' $pinCur 3
+        Assert-Same $plan.Kept @($pinCur, 'Sims4Hub_PreDeploy_2026-12-22_v1.dump', 'Sims4Hub_PreMigration_2026-12-21_v1.dump') 'KeepTotal 3 still keeps 3 unpinned dumps; the pinned dump takes no slot'
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @('Sims4Hub_PreDeploy_2026-12-20_v1.dump', 'Sims4Hub_PreDeploy_2026-12-18_v1.dump') 'KeepTotal 3 never lists the pinned dump for deletion'
+        if ((Get-TotalCapPlan $pinRoot 'Sims4Hub' $pinCur 1).Delete | Where-Object { $_.Name -in @($pinned, $pinnedNew) }) { throw 'SELFTEST FAIL KeepTotal 1 lists the pinned dump for deletion' }
+        Write-Host '  ok  KeepTotal 1 never lists the pinned dump for deletion'
+        foreach ($old in (Get-RotationPlan $pinRoot 'Sims4Hub' 'PreDeploy' $pinCur 1).Delete) { [void](Remove-RotatedDump $pinRoot $old) }
+        foreach ($old in (Get-TotalCapPlan $pinRoot 'Sims4Hub' $pinCur 1).Delete) { [void](Remove-RotatedDump $pinRoot $old) }
+        Assert-Same @(Get-ChildItem -LiteralPath $pinRoot -File | ForEach-Object { $_.Name }) @($pinCur, "$pinCur.sha256", $pinned, "$pinned.sha256", "$pinned.pin", $pinnedNew, "$pinnedNew.sha256", "$pinnedNew.pin") 'applying Keep 1 and KeepTotal 1 leaves the current dump and the pinned dump with its .sha256 and .pin'
+        Assert-Same (Get-PinnedDumps $pinRoot 'Sims4Hub') @($pinned, $pinnedNew) 'the log lists the pinned dumps'
+        $refused = $false
+        try { [void](Remove-RotatedDump $pinRoot ([pscustomobject]@{ Name = $pinned; FullName = (Join-Path $pinRoot $pinned) })) } catch { $refused = $_.Exception.Message -match 'pinned' }
+        if (-not $refused -or -not (Test-Path -LiteralPath (Join-Path $pinRoot $pinned))) { throw 'SELFTEST FAIL Remove-RotatedDump deleted a pinned dump' }
+        Write-Host '  ok  Remove-RotatedDump refuses a pinned dump'
+
         Write-Host '[selftest] slim fixups from a fake foreign key list'
         Assert-Same (Get-SlimFixups @(
                 'fk_rag_eval_cases_expected_memory|public.rag_evaluation_cases|expected_memory_id|f',
@@ -420,9 +465,10 @@ try {
 
     $date = Get-Date -Format 'yyyy-MM-dd'
     $prefix = "${Topic}_${Purpose}_${date}_v"
-    # A .bad file keeps its version number taken, so a new dump never reuses the name of a failed one.
+    # A .bad file keeps its version number taken, so a new dump never reuses the name of a failed one; a .pin left
+    # behind by a lost dump does too, or the new dump would be pinned by accident.
     $taken = Get-ChildItem -LiteralPath $Dest -Filter "$prefix*" -ErrorAction SilentlyContinue |
-        ForEach-Object { if ($_.Name -match '_v(\d+)\.dump(\.bad)?$') { [int]$Matches[1] } }
+        ForEach-Object { if ($_.Name -match '_v(\d+)\.dump(\.bad|\.pin)?$') { [int]$Matches[1] } }
     $version = 1 + (($taken | Measure-Object -Maximum).Maximum -as [int])
     $file = Join-Path $Dest "$prefix$version.dump"
     $fileName = Split-Path -Leaf $file
@@ -569,7 +615,8 @@ try {
         $capLog = ('keep-total={0} total-kept=[{1}] total-deleted=[{2}]' -f $KeepTotal, ($totalKept -join ','), ($totalDeleted -join ',')) + $(if ($Keep -gt $KeepTotal) { ' keep-exceeds-keep-total' } else { '' })
     }
 
-    $summary = "file={0} bytes={1} sha256={2} slim={3} keep={4} kept=[{5}] deleted=[{6}] unverified-left=[{7}] {8}" -f $file, $size, $sha, [bool]$Slim, $Keep, ($kept -join ','), ($deleted -join ','), ($unverified -join ','), $capLog
+    $pinned = Get-PinnedDumps $Dest $Topic
+    $summary = "file={0} bytes={1} sha256={2} slim={3} keep={4} kept=[{5}] deleted=[{6}] unverified-left=[{7}] pinned=[{8}] {9}" -f $file, $size, $sha, [bool]$Slim, $Keep, ($kept -join ','), ($deleted -join ','), ($unverified -join ','), ($pinned -join ','), $capLog
     if ($rotationError) {
         Write-RunLog "OK, rotation failed: $rotationError $summary"
         Write-Warning "Backup OK, but rotation failed: $rotationError"

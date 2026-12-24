@@ -18,7 +18,7 @@ The `.sha256` is written last, after the table of contents check and the restore
 with a `.sha256` is a verified dump. A dump whose restore check failed is renamed to `<file>.bad`.
 
 Every run appends one line to `<Dest>\Sims4Hub_backup.log` (`<Topic>_backup.log`): date, file, size in bytes,
-sha256, whether it was slim, `-Keep`, the dumps kept and the dumps deleted, `-KeepTotal` with the dumps the total cap kept and deleted, or `FAILED` with the reason.
+sha256, whether it was slim, `-Keep`, the dumps kept and the dumps deleted, `-KeepTotal` with the dumps the total cap kept and deleted, the pinned dumps (`pinned=[...]`, see below), or `FAILED` with the reason.
 
 ## Run by hand
 
@@ -83,6 +83,18 @@ and logs `keep-total=skipped(no-verify-restore)` (a slim run logs `keep-total=n/
 cap off. `-Keep` larger than `-KeepTotal` cannot keep more than `-KeepTotal` full dumps: the script warns and adds
 `keep-exceeds-keep-total` to the log line. A cap failure is handled like a rotation failure (`OK, rotation failed`, exit code 3).
 
+### Pinned dumps (`<dump>.pin`)
+
+A dump that must outlive both rotations (for example the refactor base that the `MCP-CHECK` and `NET-CHECK` baselines
+were captured on, see `docs/refactor/ROADMAP.md`, "Pinned SCRATCH for baselines") gets a companion file
+`<dump>.pin` next to it, for example `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin`. Its content is free text: one line
+with the reason and the date it was pinned. While the `.pin` file exists, neither `-Keep` nor `-KeepTotal` deletes
+the dump, and neither counts it: `-Keep N` and `-KeepTotal N` still keep `N` unpinned dumps, so a pinned dump costs
+disk space on top of the cap (about 9.7 GB for a full one). The log line of every good dump (`OK` or `OK, rotation failed`) lists the
+topic's pinned dumps as `pinned=[...]`. Do not rename a pinned dump (the `.pin` file is matched by name). To unpin, delete the `.pin` file by
+hand; the next run then rotates the dump like any other. A `.pin` left behind by a lost dump keeps its version number
+taken, so a new dump never gets that name and its pin by accident.
+
 Back up the database only through this script. Do not write plain `pg_dump` or `.sql` dumps into `D:\dev-cold`: they
 bypass the verification and both rotations, and a plain dump of this database is about 25 GB.
 
@@ -111,7 +123,8 @@ differently written destination path, and the `.slim-fixups.sql` companions), ap
 (mixed purposes, ordering by date then write time with a same-date tie-break between two candidates, slim, unverified, `.bad`, other-topic and other files untouched,
 the current dump never a delete candidate, `-KeepTotal 0` deleting nothing), checks the fixup statements
 generated from a fake foreign key list (including the NOT NULL refusal), checks the Slim purpose guard in any letter
-case, and prints `[selftest] PASSED`. It never
+case, checks that pinned dumps survive both `-Keep` and `-KeepTotal` without taking a slot (and that
+`Remove-RotatedDump` refuses one), and prints `[selftest] PASSED`. It never
 touches Docker or the real destination.
 
 ### Recommended weekly command

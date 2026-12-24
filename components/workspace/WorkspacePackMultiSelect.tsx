@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getMenuFocusIndex } from '@/lib/workspace-shortcuts';
 
 export type WorkspacePackMultiSelectOption = {
   id: string;
@@ -33,6 +34,7 @@ export function WorkspacePackMultiSelect(props: {
   } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const selectedSet = useMemo(() => new Set(props.values), [props.values]);
   const allSelected = props.options.length > 0 && props.values.length === props.options.length;
   const filteredOptions = useMemo(() => {
@@ -87,6 +89,8 @@ export function WorkspacePackMultiSelect(props: {
         // Tells the page shortcuts that this Escape is used up.
         event.preventDefault();
         setOpen(false);
+        // With the focus on nothing, the next Enter would approve a row.
+        triggerRef.current?.focus();
       }
     };
     const handleViewportChange = () => updateMenuGeometry();
@@ -123,9 +127,20 @@ export function WorkspacePackMultiSelect(props: {
     props.onChange(props.options.map((option) => option.id).filter((optionId) => next.has(optionId)));
   };
 
+  // The menu is a portal at the end of the page, so arrow keys move inside it and must not reach the list of rows.
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const options = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-menu-option]')];
+    const next = getMenuFocusIndex(event.key, options.indexOf(document.activeElement as HTMLElement), options.length);
+    if (next === null || (event.target instanceof HTMLInputElement && /^(Home|End)$/.test(event.key))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    options[next].focus();
+  };
+
   return (
     <div ref={rootRef} className={cn('relative min-w-[200px]', props.className)}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => {
           if (!props.disabled) {
@@ -156,6 +171,7 @@ export function WorkspacePackMultiSelect(props: {
         ? createPortal(
         <div
           ref={menuRef}
+          onKeyDown={handleMenuKeyDown}
           className="fixed z-[85] flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-black/50"
           style={{
             top: menuGeometry.top,
@@ -178,7 +194,11 @@ export function WorkspacePackMultiSelect(props: {
               {query ? (
                 <button
                   type="button"
-                  onClick={() => setQuery('')}
+                  onClick={(event) => {
+                    // This button goes away with the text.
+                    event.currentTarget.closest('label')?.querySelector('input')?.focus();
+                    setQuery('');
+                  }}
                   className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   aria-label="Xóa tìm kiếm pack"
                 >
@@ -218,6 +238,8 @@ export function WorkspacePackMultiSelect(props: {
                   <button
                     key={option.id}
                     type="button"
+                    data-menu-option
+                    aria-pressed={isSelected}
                     onClick={() => toggleValue(option.id)}
                     className={cn(
                       'flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60',

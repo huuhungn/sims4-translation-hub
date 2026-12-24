@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { getMenuFocusIndex } from '@/lib/workspace-shortcuts';
 
 export type WorkspaceScopeOption = {
   id: string;
@@ -28,6 +29,7 @@ export function WorkspaceScopeSelect(props: {
   } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   const hasDescriptions = props.options.some((option) => option.description);
   const updateMenuGeometry = useCallback(() => {
@@ -74,6 +76,8 @@ export function WorkspaceScopeSelect(props: {
         // Tells the page shortcuts that this Escape is used up.
         event.preventDefault();
         setOpen(false);
+        // With the focus on nothing, the next Enter would approve a row.
+        triggerRef.current?.focus();
       }
     };
     const handleViewportChange = () => updateMenuGeometry();
@@ -83,6 +87,8 @@ export function WorkspaceScopeSelect(props: {
     window.addEventListener('resize', handleViewportChange);
     window.addEventListener('scroll', handleViewportChange, true);
     updateMenuGeometry();
+    const menu = menuRef.current;
+    (menu?.querySelector<HTMLElement>('[aria-current]') ?? menu?.querySelector<HTMLElement>('[data-menu-option]'))?.focus();
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
@@ -96,9 +102,20 @@ export function WorkspaceScopeSelect(props: {
     [props.options, props.value]
   );
 
+  // The menu is a portal at the end of the page, so arrow keys move inside it and must not reach the list of rows.
+  const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const options = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-menu-option]')];
+    const next = getMenuFocusIndex(event.key, options.indexOf(document.activeElement as HTMLElement), options.length);
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    options[next].focus();
+  };
+
   return (
     <div ref={rootRef} className={cn('relative min-w-[180px]', props.className)}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => {
           if (!props.disabled) {
@@ -134,6 +151,7 @@ export function WorkspaceScopeSelect(props: {
         ? createPortal(
         <div
           ref={menuRef}
+          onKeyDown={handleMenuKeyDown}
           className="fixed z-[85] overflow-hidden rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10"
           style={{
             top: menuGeometry.top,
@@ -155,9 +173,12 @@ export function WorkspaceScopeSelect(props: {
                   <button
                     key={option.id}
                     type="button"
+                    data-menu-option
+                    aria-current={isSelected || undefined}
                     onClick={() => {
                       props.onChange(option.id);
                       setOpen(false);
+                      triggerRef.current?.focus();
                     }}
                     className={cn(
                       'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-150',

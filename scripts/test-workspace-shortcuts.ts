@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { WorkspaceConfirmDialog } from '../components/workspace/WorkspaceConfirmDialog';
-import { findNextUnapprovedIndex, getWorkspaceKeyFocus, getWorkspaceRowKeyAction, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
+import { findNextUnapprovedIndex, getMenuFocusIndex, getWorkspaceKeyFocus, getWorkspaceRowKeyAction, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
 
 const free = { modalOpen: false, inOtherEditable: false };
 const ev = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({
@@ -114,5 +114,13 @@ const dialogMarkup = renderToStaticMarkup(
   })
 );
 assert.match(dialogMarkup, /^<dialog [^>]*aria-labelledby=/);
+
+assert.equal(getMenuFocusIndex('ArrowDown', -1, 3), 0);
+assert.equal(getMenuFocusIndex('ArrowDown', 2, 3), 2);
+assert.equal(getMenuFocusIndex('ArrowUp', 0, 3), 0);
+assert.equal(getMenuFocusIndex('End', 0, 3), 2);
+assert.equal(getMenuFocusIndex('Home', 2, 3), 0);
+assert.equal(getMenuFocusIndex('Enter', 1, 3), null);
+assert.equal(getMenuFocusIndex('ArrowDown', -1, 0), null);
 
 console.log('workspace-shortcuts tests passed');

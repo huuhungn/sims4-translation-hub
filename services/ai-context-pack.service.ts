@@ -37,26 +37,10 @@ import { expandCategoryContext } from '@/lib/xml-context-extractor';
 import { formatGameStringContext, type GameStringContextInput } from '@/lib/game-string-context';
 import { getGameStringContext } from './game-string-context.service';
 import type { SemanticTranslationMatch } from '@/types';
-import type { SourceScopeKind } from '@/types';
+import type { AiContextTranslationInput } from '@/contracts/translation-input';
 
 const GAME_KNOWLEDGE_TIMEOUT_SKIP_TTL_MS = 60_000;
 let skipGameKnowledgeUntil = 0;
-
-export interface AiContextTranslationInput {
-  id?: number;
-  instanceId: string;
-  projectId?: string | null;
-  fileId?: string | null;
-  sourceScopeKind?: SourceScopeKind | null;
-  sourceScopeKey?: string | null;
-  sourceLabel?: string | null;
-  dlcTag?: string | null;
-  categoryTag?: string | null;
-  englishText: string;
-  vietnameseText?: string | null;
-  aiSuggestion?: string | null;
-  candidates?: string[] | null;
-}
 
 export interface AiContextPack {
   sourceMeta: string;

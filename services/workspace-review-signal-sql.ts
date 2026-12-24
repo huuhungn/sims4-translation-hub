@@ -1,7 +1,7 @@
 // Kept apart from workspace.service.ts so it loads without the database or env (the CI test imports it).
 import { sql, type SQL } from 'drizzle-orm';
 import { translations } from '@/db/schema';
-import { LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '@/components/workspace/review-signals';
+import { LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '@/domain/review-signals/review-signals';
 
 export const WORKSPACE_CONTENT_FILTERS = ['all', 'empty', 'has_content', 'long_target', 'same_as_source'] as const;
 export type WorkspaceContentFilter = (typeof WORKSPACE_CONTENT_FILTERS)[number];

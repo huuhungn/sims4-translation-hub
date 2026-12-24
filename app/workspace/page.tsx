@@ -6212,7 +6212,6 @@ function WorkspacePageContent() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex flex-wrap items-center gap-1">
                 <WorkspaceScopeSelect
-                  key={`aiScore-${aiScoreFilter}`}
                   value={aiScoreFilter}
                   options={aiScoreFilterOptions.map((f) => ({
                     id: f,
@@ -6228,7 +6227,6 @@ function WorkspacePageContent() {
                   }}
                 />
                 <WorkspaceScopeSelect
-                  key={`content-${contentFilter}`}
                   value={contentFilter}
                   options={[
                     { id: 'all', label: 'Tất cả dòng', icon: <CheckCircle2 className="h-4 w-4" /> },
@@ -6247,7 +6245,6 @@ function WorkspacePageContent() {
                   }}
                 />
                 <WorkspaceScopeSelect
-                  key={`sort-${sortOrder}`}
                   value={sortOrder}
                   options={[
                     { id: 'default', label: 'Thứ tự gốc', icon: <FileText className="h-4 w-4" /> },

@@ -26,9 +26,9 @@ export const FORCED_ENV = {
 
 export const UNSET_ENV = ['TEST_DATABASE_URL', 'TEST_REDIS_URL', 'ADMIN_PASSWORD'];
 
-// Test files import modules that call dotenv at import time. `.env.local` is loaded with `override: true` and would
-// replace the forced URLs; `.env` does not override, but it would restore ADMIN_PASSWORD (and API keys) that the
-// runner unsets. So the runner only runs where neither file exists: a git worktree or CI.
+// Test files import modules that call dotenv at import time. Neither file overrides the forced URLs, but both would
+// restore ADMIN_PASSWORD (and API keys) that the runner unsets. So the runner only runs where neither file exists: a
+// git worktree or CI.
 export const REFUSED_ENV_FILES = ['.env.local', '.env'];
 
 // Paths relative to the root; dot-directories (.git, .next, ...) and every node_modules are skipped as well.

@@ -1,7 +1,7 @@
 // Kept apart from workspace.service.ts so it loads without the database or env (the CI test imports it).
 import { sql, type SQL } from 'drizzle-orm';
 import { translations } from '@/db/schema';
-import { LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '@/components/workspace/review-signals';
+import { LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '@/domain/review-signals/review-signals';
 
 export const WORKSPACE_CONTENT_FILTERS = ['all', 'empty', 'has_content', 'long_target', 'same_as_source'] as const;
 export type WorkspaceContentFilter = (typeof WORKSPACE_CONTENT_FILTERS)[number];
@@ -24,7 +24,7 @@ function visibleLength(text: SQL) {
   return sql`char_length(btrim(regexp_replace(${nfcTrimmed(text)}, ${TOKEN_PATTERN.source}, '', 'g'), ${JS_TRIM_CHARACTERS}))`;
 }
 
-// SQL twin of getReviewSignals (components/workspace/review-signals.ts): NFC, trimmed like JS trim(), game tokens left
+// SQL twin of getReviewSignals (domain/review-signals/review-signals.ts): NFC, trimmed like JS trim(), game tokens left
 // out of the length, case-insensitive comparison. Each costly expression appears once, so Postgres computes it once
 // per row, and cheap checks on the raw target come first.
 export function buildReviewSignalWhere(

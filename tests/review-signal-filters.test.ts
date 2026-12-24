@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readModuleSource } from './_lib/module-source';
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { getReviewSignals, LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '../components/workspace/review-signals';
+import { getReviewSignals, LONG_MIN_CHARS, LONG_RATIO, TOKEN_PATTERN } from '../domain/review-signals/review-signals';
 import {
   buildReviewSignalWhere,
   JS_TRIM_CHARACTERS,

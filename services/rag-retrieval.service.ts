@@ -31,7 +31,7 @@ import {
 import { formatAcceptedVariants } from '@/lib/glossary-matching';
 import { getGlossaryMatchesForText, type GlossaryPromptEntry } from './glossary.service';
 import { getSemanticTranslationMatches } from './semantic-memory.service';
-import type { AiContextTranslationInput } from './ai-context-pack.service';
+import type { AiContextTranslationInput } from '@/contracts/translation-input';
 import type { SemanticTranslationMatch } from '@/types';
 
 export const RAG_RETRIEVAL_VERSION = 'sims4-rag-v2';

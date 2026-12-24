@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { TranslationStatus } from '@/types';
 import { normalizeDisplayStatus, type WorkspaceDisplayStatus } from '@/contracts/workspace';
-import { getReviewSignals } from './review-signals';
+import { getReviewSignals } from '@/domain/review-signals/review-signals';
 import { SearchHits } from './SearchHits';
 
 export type WorkspaceAiQueueState = 'idle' | 'queued' | 'generating' | 'evaluating' | 'failed';

@@ -96,6 +96,8 @@ jobs:
           npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.test.json
       - name: Lint
         run: npx eslint .
+      - name: No import cycles (aliases resolve through .madgerc)
+        run: npx madge --circular --extensions ts,tsx services lib workers domain contracts
       - name: Tests that need no database or Ollama
         # scripts/run-tests.mjs forces every service URL to a dead port; test:rag-quality reads Postgres and is not collected.
         run: npm test

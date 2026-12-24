@@ -94,8 +94,10 @@ jobs:
           npm --prefix mcp/sims4-hub-mcp-server ci
           npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.json --noEmit
           npm --prefix mcp/sims4-hub-mcp-server exec -- tsc -p mcp/sims4-hub-mcp-server/tsconfig.test.json
-      - name: Lint
-        run: npx eslint .
+      - name: Lint (warnings only from the boundary allowlist)
+        run: |
+          max=$(node -p "Object.values(require('./tests/architecture/boundary-allowlist.json')).reduce((sum, n) => sum + n, 0)")
+          npx eslint . --max-warnings "$max"
       - name: No import cycles (aliases resolve through .madgerc)
         run: npx madge --circular --extensions ts,tsx services lib workers domain contracts
       - name: Tests that need no database or Ollama

@@ -363,7 +363,7 @@ export function ConverterPage() {
                     <div className="rounded-xl bg-muted p-3"><Upload className="h-7 w-7 text-muted-foreground" /></div>
                     <div>
                       <p className="text-sm font-bold text-foreground">Bấm hoặc kéo tệp vào đây</p>
-                      <p className="text-xs font-semibold text-muted-foreground/60">Nhận tệp {meta.accept.replace(/\./g, '').toUpperCase()} - tối đa 500 MB</p>
+                      <p className="text-xs font-semibold text-muted-foreground">Nhận tệp {meta.accept.replace(/\./g, '').toUpperCase()} - tối đa 500 MB</p>
                     </div>
                   </>
                 )}

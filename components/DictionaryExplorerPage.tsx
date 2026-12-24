@@ -548,7 +548,7 @@ export default function DictionaryExplorerPage() {
           </section>
         ) : null}
 
-        <AdminInfoCallout title="Dòng nguồn và vector" tone="slate">
+        <AdminInfoCallout title="Dòng nguồn và vector" tone="slate" className="text-foreground/80">
           Trang này quản lý các dòng bản tiếng Anh thô đã tải lên. Cài đặt prompt quản lý embedding vector của từ điển, lượt lập chỉ mục lại, cách ly và đặt lại; xóa dòng nguồn ở đây không tự dựng lại hay xóa bộ nhớ đệm vector.
         </AdminInfoCallout>
 

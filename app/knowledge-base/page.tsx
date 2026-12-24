@@ -784,7 +784,7 @@ export default function KnowledgeBasePage() {
     <AdminPageShell className="bg-[#F4F7F9]">
       <div className="mb-8 rounded-3xl bg-white p-8 shadow-[0_8px_30px_rgb(0,134,206,0.08)] border border-[#E5F0F6]">
         <div className="flex flex-col gap-2">
-          <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0086CE]">Mô-đun hệ thống</div>
+          <div className="text-xs font-black uppercase tracking-[0.2em] text-[#0369A1]">Mô-đun hệ thống</div>
           <h1 className="text-4xl font-black tracking-tight text-[#0F445B]">Đồng bộ kho tri thức</h1>
           <p className="max-w-2xl text-base font-medium text-[#4A6B7C]">
             Đồng bộ tuning cục bộ, tri thức wiki và embedding vector cho ngữ cảnh RAG.
@@ -801,7 +801,7 @@ export default function KnowledgeBasePage() {
               </div>
               <div>
                 <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Lõi vector</h2>
-                <p className="text-sm font-bold text-[#648496]">Bộ nạp dữ liệu RAG</p>
+                <p className="text-sm font-bold text-[#4A6B7C]">Bộ nạp dữ liệu RAG</p>
               </div>
             </div>
 
@@ -809,7 +809,7 @@ export default function KnowledgeBasePage() {
               <div className="rounded-2xl border-2 border-[#F0F6F9] bg-[#F8FAFC] p-6">
                 <div className="flex items-center justify-between mb-5">
                   <div className="flex items-center gap-2">
-                    <Layers className="h-5 w-5 text-[#0086CE]" />
+                    <Layers className="h-5 w-5 text-[#0369A1]" />
                     <span className="text-sm font-black text-[#4A6B7C]">Embedding đang chờ</span>
                   </div>
                   <span className="text-4xl font-black tracking-tighter text-[#0F445B]">
@@ -836,7 +836,7 @@ export default function KnowledgeBasePage() {
                 </div>
 
                 <div className="mt-4 flex justify-between text-sm font-black uppercase tracking-wider">
-                  <span className="text-[#648496]">{formatKnowledgeCount(activeProgress.processed)} đã embed</span>
+                  <span className="text-[#4A6B7C]">{formatKnowledgeCount(activeProgress.processed)} đã embed</span>
                   <span className="text-[#7DCC3B] drop-shadow-sm">
                     {activeProgress.isDeterminate ? `${percentage}%` : getKnowledgeSyncPhaseLabel(activeProgress.phase)}
                   </span>
@@ -851,8 +851,8 @@ export default function KnowledgeBasePage() {
               </div>
 
               <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
-                <MetricTile icon={<Activity className="h-4 w-4 text-[#0086CE]" />} label="Dòng/phút" value={activeProgress.rate} />
-                <MetricTile icon={<RefreshCcw className="h-4 w-4 text-[#0086CE]" />} label="Thời gian còn lại" value={Number(activeProgress.etaSeconds) > 0 ? formatElapsed(Number(activeProgress.etaSeconds) * 1000) : '0s'} />
+                <MetricTile icon={<Activity className="h-4 w-4 text-[#0369A1]" />} label="Dòng/phút" value={activeProgress.rate} />
+                <MetricTile icon={<RefreshCcw className="h-4 w-4 text-[#0369A1]" />} label="Thời gian còn lại" value={Number(activeProgress.etaSeconds) > 0 ? formatElapsed(Number(activeProgress.etaSeconds) * 1000) : '0s'} />
               </div>
 
               <div className={`grid grid-cols-2 gap-4 transition-all duration-500 ${progress && isRunning ? 'opacity-100 translate-y-0' : 'opacity-50 translate-y-1'}`}>
@@ -861,7 +861,7 @@ export default function KnowledgeBasePage() {
               </div>
 
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Giai đoạn hiện tại</div>
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Giai đoạn hiện tại</div>
                 <div className="grid grid-cols-5 gap-2">
                   {PHASE_STEPS.map((step, index) => {
                     const isCurrent = currentPhaseIndex === index;
@@ -869,7 +869,7 @@ export default function KnowledgeBasePage() {
                     return (
                       <div key={step.phase} className="flex flex-col items-center gap-2">
                         <div className={`h-2 w-full rounded-full ${isDone ? 'bg-[#7DCC3B]' : isCurrent ? 'bg-[#0086CE]' : 'bg-[#E2E8F0]'}`} />
-                        <span className={`text-[10px] font-black uppercase tracking-wide ${isCurrent ? 'text-[#0086CE]' : 'text-[#648496]'}`}>
+                        <span className={`text-[10px] font-black uppercase tracking-wide ${isCurrent ? 'text-[#0369A1]' : 'text-[#4A6B7C]'}`}>
                           {step.label}
                         </span>
                       </div>
@@ -897,7 +897,7 @@ export default function KnowledgeBasePage() {
                       title="Tiếp tục embed chỉ cho các dòng tri thức đang dùng còn thiếu vector."
                       className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-[#F0F9FF] px-4 py-3 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-white"
                     >
-                      <Cpu className="h-4 w-4 text-[#0086CE]" />
+                      <Cpu className="h-4 w-4 text-[#0369A1]" />
                       Tiếp tục embed ({formatKnowledgeCount(stats.unembedded)})
                     </button>
                   )}
@@ -920,7 +920,7 @@ export default function KnowledgeBasePage() {
                     warningAction="sync_wiki_full"
                   />
                   <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-3">
-                    <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">
+                    <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">
                       Nguồn tùy chọn nâng cao
                     </div>
                     <button
@@ -950,7 +950,7 @@ export default function KnowledgeBasePage() {
           </div>
 
           <div className="rounded-3xl border border-[#BDE0F5] bg-[#EAF5FC] p-6 shadow-sm">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#0086CE]">
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-wider text-[#0369A1]">
               <Server className="h-5 w-5" /> Ghi chú hệ thống
             </h3>
             <p className="text-sm font-medium leading-relaxed text-[#0F445B]">
@@ -968,7 +968,7 @@ export default function KnowledgeBasePage() {
                 <div className="h-3.5 w-3.5 rounded-full bg-[#7DCC3B] shadow-sm" />
               </div>
               <div className="ml-4 flex items-center gap-2 rounded-xl bg-white border border-[#E2E8F0] px-4 py-1.5 shadow-sm">
-                <TerminalSquare className="h-4 w-4 text-[#0086CE]" />
+                <TerminalSquare className="h-4 w-4 text-[#0369A1]" />
                 <span className="font-mono text-xs font-black tracking-wider text-[#0F445B] uppercase">Nhật ký đồng bộ kho tri thức</span>
               </div>
             </div>
@@ -980,19 +980,19 @@ export default function KnowledgeBasePage() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#7DCC3B] opacity-75" />
                     <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#7DCC3B]" />
                   </span>
-                  <span className="text-[11px] font-black uppercase tracking-widest text-[#5DA62B]">
+                  <span className="text-[11px] font-black uppercase tracking-widest text-[#047857]">
                     {currentActionLabel}
                   </span>
                 </div>
               )}
-              <Cpu className={`h-5 w-5 text-[#0086CE] ${isRunning ? 'animate-pulse' : 'opacity-40'}`} />
+              <Cpu className={`h-5 w-5 text-[#0369A1] ${isRunning ? 'animate-pulse' : 'opacity-40'}`} />
             </div>
           </div>
 
           <div role="log" aria-label="Nhật ký đồng bộ kho tri thức" className="flex-1 overflow-y-auto p-6 font-mono text-[14px] leading-relaxed tracking-tight text-[#334155] bg-[#FDFDFD]">
             {logs.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center text-[#0086CE] opacity-40">
-                <TerminalSquare className="mb-4 h-16 w-16" />
+              <div className="flex h-full flex-col items-center justify-center text-[#0369A1]">
+                <TerminalSquare className="mb-4 h-16 w-16 opacity-40" aria-hidden="true" />
                 <p className="font-black text-lg tracking-tight">Hệ thống đang chờ.</p>
                 <p className="font-medium mt-2">Chọn một thao tác đồng bộ để bắt đầu.</p>
               </div>
@@ -1004,7 +1004,7 @@ export default function KnowledgeBasePage() {
                 {isRunning && (
                   <div className="flex gap-4 p-3 rounded-2xl border border-transparent">
                     <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5 opacity-50">
-                      <Activity className="h-5 w-5 text-[#0086CE]" />
+                      <Activity className="h-5 w-5 text-[#0369A1]" />
                     </div>
                     <div className="flex-1 pt-1">
                       <span className="w-2.5 h-4 bg-[#0086CE] animate-pulse inline-block rounded-sm" />
@@ -1492,7 +1492,7 @@ function RagMaintenancePanel() {
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Bảo trì RAG</div>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0369A1]">Bảo trì RAG</div>
           <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Tình trạng bộ nhớ và chất lượng</h2>
           <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[#4A6B7C]">
             Chạy các thao tác bảo trì sẵn có ở một chỗ: bổ sung bộ nhớ đã duyệt và kiểm tra chất lượng RAG có lưu kết quả.
@@ -1504,7 +1504,7 @@ function RagMaintenancePanel() {
           disabled={isLoading}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCcw className={`h-4 w-4 text-[#0369A1] ${isLoading ? 'animate-spin' : ''}`} />
           Làm mới
         </button>
       </div>
@@ -1532,7 +1532,7 @@ function RagMaintenancePanel() {
       <div className="mt-4 rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">
+            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#4A6B7C]">
               Lượt chấm chất lượng RAG gần nhất đã lưu
             </div>
             <div className="mt-1 text-sm font-black text-[#0F445B]">{latestRunLabel}</div>
@@ -1567,7 +1567,7 @@ function RagMaintenancePanel() {
           title={missingApprovedMemory > 0 ? 'Đưa việc bổ sung bộ nhớ ngữ nghĩa từ bản dịch đã duyệt vào hàng đợi.' : 'Bộ nhớ ngữ nghĩa đã duyệt đang đầy đủ.'}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-[#F0F9FF] px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Database className={`h-4 w-4 text-[#0086CE] ${isBackfilling ? 'animate-pulse' : ''}`} />
+          <Database className={`h-4 w-4 text-[#0369A1] ${isBackfilling ? 'animate-pulse' : ''}`} />
           Bổ sung bộ nhớ đã duyệt
         </button>
         <button
@@ -1577,13 +1577,13 @@ function RagMaintenancePanel() {
           title="Chạy và lưu một lượt chấm chất lượng RAG có giới hạn, dùng các ca đã duyệt sẵn có."
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Activity className={`h-4 w-4 text-[#0086CE] ${isRunningQuality ? 'animate-pulse' : ''}`} />
+          <Activity className={`h-4 w-4 text-[#0369A1] ${isRunningQuality ? 'animate-pulse' : ''}`} />
           Chấm chất lượng RAG
         </button>
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#E5F0F6] bg-white p-4">
-        <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#648496]">Vấn đề chính</div>
+        <div className="text-[11px] font-black uppercase tracking-[0.18em] text-[#4A6B7C]">Vấn đề chính</div>
         {topIssues.length > 0 ? (
           <div className="mt-2 space-y-1 text-xs font-bold leading-5 text-[#92400E]">
             {topIssues.slice(0, 4).map((issue) => (
@@ -1695,7 +1695,7 @@ function RagQualityLabPanel() {
   return (
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-2">
-        <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Phòng thử chất lượng RAG</div>
+        <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0369A1]">Phòng thử chất lượng RAG</div>
         <h2 className="text-2xl font-black tracking-tight text-[#0F445B]">Truy vết ngữ cảnh</h2>
         <p className="max-w-3xl text-sm font-medium leading-6 text-[#4A6B7C]">
           Kiểm tra một bản dịch với xem trước ngữ cảnh, gói gỡ lỗi, bảng thuật ngữ và số liệu chất lượng RAG hiện có.
@@ -1740,24 +1740,24 @@ function RagQualityLabPanel() {
       {result && (
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Bản tiếng Anh</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Bản tiếng Anh</div>
             <div className="text-sm font-semibold leading-6 text-[#0F445B]">
               {result.translation?.englishText ?? 'Không rõ bản tiếng Anh'}
             </div>
-            <div className="mt-3 text-xs font-bold text-[#648496]">
+            <div className="mt-3 text-xs font-bold text-[#4A6B7C]">
               Bản dịch #{result.translation?.id ?? 'không rõ'} · {result.translation?.instanceId ?? 'không rõ'} · {result.translation?.dlcTag ?? 'không có pack'}
             </div>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Tóm tắt kiểm tra trước khi duyệt</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Tóm tắt kiểm tra trước khi duyệt</div>
             <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
               {renderAuditSummary(reviewAudit)}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Phương án / điểm</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Phương án / điểm</div>
             <div className="space-y-2">
               {options.slice(0, 4).map((option) => (
                 <div key={option.id} className="rounded-xl border border-[#E5F0F6] bg-white p-3 text-xs font-semibold text-[#4A6B7C]">
@@ -1770,10 +1770,10 @@ function RagQualityLabPanel() {
                 </div>
               ))}
               {options.length === 0 && candidateScores.length === 0 && (
-                <div className="text-sm font-bold text-[#648496]">Không tìm thấy phương án hay điểm ứng viên nào.</div>
+                <div className="text-sm font-bold text-[#4A6B7C]">Không tìm thấy phương án hay điểm ứng viên nào.</div>
               )}
               {candidateScores.slice(0, 4).map((score, index) => (
-                <div key={`${score.id ?? 'score'}-${index}`} className="text-xs font-bold text-[#648496]">
+                <div key={`${score.id ?? 'score'}-${index}`} className="text-xs font-bold text-[#4A6B7C]">
                   Hạng {score.rank ?? index + 1}: {score.score ?? '—'} · {score.id ?? 'ứng viên'}
                 </div>
               ))}
@@ -1781,21 +1781,21 @@ function RagQualityLabPanel() {
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Ngữ cảnh wiki / tuning đã truy xuất</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Ngữ cảnh wiki / tuning đã truy xuất</div>
             <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
               {firstLines(result.contextPack?.gameKnowledgeContext ?? result.contextPack?.dictionaryContext, 1600)}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Bảng thuật ngữ / thuật ngữ khóa</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Bảng thuật ngữ / thuật ngữ khóa</div>
             <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-xl bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#334155]">
               {firstLines(result.contextPack?.glossaryText, 1600)}
             </pre>
           </div>
 
           <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4 lg:col-span-2">
-            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">Bằng chứng đã chọn / truy vết</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Bằng chứng đã chọn / truy vết</div>
             <div className="grid gap-3 md:grid-cols-2">
               {evidence.slice(0, 6).map((item) => (
                 <div key={item.id} className="rounded-xl border border-[#E5F0F6] bg-[#F8FAFC] p-3 text-xs font-semibold leading-5 text-[#4A6B7C]">
@@ -1806,7 +1806,7 @@ function RagQualityLabPanel() {
                 </div>
               ))}
               {evidence.length === 0 && (
-                <div className="text-sm font-bold text-[#648496]">Gói gỡ lỗi không có bằng chứng nào được chọn.</div>
+                <div className="text-sm font-bold text-[#4A6B7C]">Gói gỡ lỗi không có bằng chứng nào được chọn.</div>
               )}
             </div>
             {warnings.length > 0 && (
@@ -2036,7 +2036,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
     <div className="rounded-3xl border border-[#E5F0F6] bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:col-span-12">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0086CE]">Các lượt nhập wiki</div>
+          <div className="text-xs font-black uppercase tracking-[0.18em] text-[#0369A1]">Các lượt nhập wiki</div>
           <h2 className="mt-1 text-2xl font-black tracking-tight text-[#0F445B]">Kiểm tra độ phủ Fandom</h2>
           <p className="mt-2 max-w-3xl text-sm font-semibold leading-6 text-[#4A6B7C]">
             Các thẻ này là lịch sử lượt nhập trong một cơ sở dữ liệu Postgres đang dùng, không phải các cơ sở dữ liệu riêng.
@@ -2049,14 +2049,14 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
             title="Ẩn các lượt nhập wiki cũ bị trùng hoặc bị thay thế theo chính sách. Không xóa dòng RAG, sổ nguồn, embedding hay volume cơ sở dữ liệu."
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Database className={`h-4 w-4 text-[#0086CE] ${isArchiving ? 'animate-pulse' : ''}`} />
+            <Database className={`h-4 w-4 text-[#0369A1] ${isArchiving ? 'animate-pulse' : ''}`} />
             Lưu trữ lượt chạy bị thay thế
           </button>
           <button
             onClick={() => void loadRuns()}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#BDE0F5] bg-white px-4 py-2 text-sm font-black text-[#0F445B] transition hover:border-[#0086CE] hover:bg-[#F0F9FF]"
           >
-            <RefreshCcw className={`h-4 w-4 text-[#0086CE] ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCcw className={`h-4 w-4 text-[#0369A1] ${isLoading ? 'animate-spin' : ''}`} />
             Làm mới
           </button>
         </div>
@@ -2075,7 +2075,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       )}
 
       {runs.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#BDE0F5] bg-[#F8FAFC] p-6 text-sm font-bold text-[#648496]">
+        <div className="rounded-2xl border border-dashed border-[#BDE0F5] bg-[#F8FAFC] p-6 text-sm font-bold text-[#4A6B7C]">
           Chưa ghi nhận lượt nhập wiki nào.
         </div>
       ) : (
@@ -2107,8 +2107,8 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-black uppercase tracking-wider text-[#648496]">Độ mới của wiki</div>
-                    <div className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-[#94A3B8]">
+                    <div className="text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Độ mới của wiki</div>
+                    <div className="mt-0.5 text-[10px] font-black uppercase tracking-wider text-[#64748B]">
                       Chỉ namespace chính
                     </div>
                   </div>
@@ -2183,7 +2183,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 <summary className="cursor-pointer text-xs font-black uppercase tracking-wider text-[#0F445B]">
                   Dọn lượt chạy nâng cao
                 </summary>
-                <p className="mt-2 text-xs font-semibold leading-5 text-[#648496]">
+                <p className="mt-2 text-xs font-semibold leading-5 text-[#4A6B7C]">
                   Dọn chỉ xóa các dòng cũ đã lưu trữ trong lịch sử lượt nhập. Không xóa dòng RAG chuẩn,
                   quan sát nguồn, embedding hay volume Docker.
                 </p>
@@ -2227,12 +2227,12 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                   <span className={`rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wider ${getBadgeClassName(run.badge)}`}>
                     {WIKI_RUN_BADGE_LABELS[run.badge] ?? run.badge}
                   </span>
-                  <span className="text-[11px] font-bold text-[#648496]">{formatAuditDate(run.createdAt)}</span>
+                  <span className="text-[11px] font-bold text-[#4A6B7C]">{formatAuditDate(run.createdAt)}</span>
                 </div>
                 <div className="text-sm font-black text-[#0F445B]">
                   {getWikiRunLabel(run.summary)}
                 </div>
-                <div className="mt-1 text-xs font-bold text-[#648496]">
+                <div className="mt-1 text-xs font-bold text-[#4A6B7C]">
                   {formatKnowledgeCount(run.processedCount)} đoạn, {formatKnowledgeCount(run.missingCount)} bị thiếu
                 </div>
                 {readSummaryString(run.summary, 'namespaceScope') && (
@@ -2278,7 +2278,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
             {databaseSummary && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Độ phủ hiện tại</div>
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Độ phủ hiện tại</div>
                 <div className="flex flex-wrap gap-2">
                   {currentCoverage.length > 0 ? (
                     currentCoverage.map((item) => (
@@ -2287,7 +2287,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                       </span>
                     ))
                   ) : (
-                    <span className="text-sm font-bold text-[#648496]">Sổ độ phủ chưa có dữ liệu.</span>
+                    <span className="text-sm font-bold text-[#4A6B7C]">Sổ độ phủ chưa có dữ liệu.</span>
                   )}
                 </div>
                 {observationCoverage.length > 0 && (
@@ -2304,7 +2304,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
             {detail && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-[#F8FAFC] p-4">
-                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#648496]">Phân bố loại ngữ cảnh</div>
+                <div className="mb-3 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">Phân bố loại ngữ cảnh</div>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(detail.counters.byContextKind).length > 0 ? (
                     Object.entries(detail.counters.byContextKind).map(([kind, count]) => (
@@ -2313,7 +2313,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                       </span>
                     ))
                   ) : (
-                    <span className="text-sm font-bold text-[#648496]">Lượt chạy này không có số đếm loại ngữ cảnh.</span>
+                    <span className="text-sm font-bold text-[#4A6B7C]">Lượt chạy này không có số đếm loại ngữ cảnh.</span>
                   )}
                 </div>
               </div>
@@ -2321,7 +2321,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
 
             <form onSubmit={handleSearch} className="flex flex-col gap-3 rounded-2xl border border-[#E5F0F6] bg-white p-4 sm:flex-row">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#648496]" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#4A6B7C]" />
                 <input
                   value={titleQuery}
                   onChange={(event) => setTitleQuery(event.target.value)}
@@ -2360,7 +2360,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                         <div key={`${observation.sourceLabel}:${observation.sourceKey}:${observation.chunkIndex}`} className="rounded-lg border border-[#E5F0F6] bg-[#F8FAFC] p-2">
                           <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#4A6B7C]">
                             <span className="font-black text-[#0F445B]">{observation.title}</span>
-                            <span className="rounded-full bg-white px-2 py-0.5 font-black text-[#0086CE]">
+                            <span className="rounded-full bg-white px-2 py-0.5 font-black text-[#0369A1]">
                               {getWikiRunLabel({ sourceLabel: observation.sourceLabel })} / {observation.sourceMode}
                             </span>
                             <span>{observation.coverageState}</span>
@@ -2383,7 +2383,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
             {detail && (
               <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-black uppercase tracking-wider text-[#648496]">{sampleSourceLabel}</div>
+                  <div className="text-xs font-black uppercase tracking-wider text-[#4A6B7C]">{sampleSourceLabel}</div>
                   {detail.samples.sampleSource === 'current_db' && (
                     <div className="text-[11px] font-bold text-[#92400E]">
                       Lượt chạy cũ không lưu mẫu tóm tắt; đang hiện quyền sở hữu dòng hiện tại.
@@ -2395,7 +2395,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                     <WikiSampleRow key={sample.id} sample={sample} />
                   ))}
                   {importedPageSamples.length === 0 && (
-                    <div className="text-sm font-bold text-[#648496]">Lượt chạy này không có dòng mẫu đã nhập.</div>
+                    <div className="text-sm font-bold text-[#4A6B7C]">Lượt chạy này không có dòng mẫu đã nhập.</div>
                   )}
                 </div>
               </div>
@@ -2412,7 +2412,7 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
     <div className="rounded-xl border border-[#E5F0F6] bg-white p-3">
       <div className="mb-1 flex flex-wrap items-center gap-2">
         <span className="font-black text-[#0F445B]">{sample.title}</span>
-        <span className="rounded-full bg-[#EEF6FB] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#0086CE]">
+        <span className="rounded-full bg-[#EEF6FB] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#0369A1]">
           {sample.contextKind ?? 'không rõ'}
         </span>
         {sample.sourceConfidence && (
@@ -2425,7 +2425,7 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
             {formatChunkCountLabel(sample.totalChunks)}
           </span>
         )}
-        <span className="text-xs font-bold text-[#648496]">
+        <span className="text-xs font-bold text-[#4A6B7C]">
           rev {sample.wikiRevisionId ?? 'không rõ'} - {formatWikiTimestamp(sample.wikiRevisionTimestamp)}
         </span>
         {sample.sourceUrl && (
@@ -2433,7 +2433,7 @@ function WikiSampleRow({ sample }: { sample: WikiKnowledgeSample }) {
             href={sample.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-black text-[#0086CE] hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-black text-[#0369A1] hover:underline"
           >
             Nguồn <ExternalLink className="h-3 w-3" />
           </a>
@@ -2457,7 +2457,7 @@ function MetricTile({
 }) {
   return (
     <div className="rounded-2xl border border-[#E5F0F6] bg-white p-4 shadow-sm">
-      <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#648496]">
+      <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">
         {icon}
         {label}
       </div>
@@ -2481,7 +2481,7 @@ function ActionGroup({
 }) {
   return (
     <div>
-      <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#648496]">{title}</div>
+      <div className="mb-2 text-xs font-black uppercase tracking-wider text-[#4A6B7C]">{title}</div>
       <div className={`grid gap-3 ${compact ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {actions.map((action) => {
           const meta = ACTION_META[action];
@@ -2506,7 +2506,7 @@ function ActionGroup({
                   : 'border-[#BDE0F5] bg-white text-[#0F445B] hover:border-[#0086CE] hover:bg-[#F0F9FF]'
               }`}
             >
-              <Icon className={`h-4 w-4 ${isWarning ? 'text-[#F59E0B]' : 'text-[#0086CE]'}`} />
+              <Icon className={`h-4 w-4 ${isWarning ? 'text-[#F59E0B]' : 'text-[#0369A1]'}`} />
               {meta.shortLabel}
             </button>
           );
@@ -2518,7 +2518,7 @@ function ActionGroup({
 
 function LogRow({ log }: { log: KnowledgeLog }) {
   let Icon = Info;
-  let iconColor = 'text-[#0086CE]';
+  let iconColor = 'text-[#0369A1]';
   let bgColor = 'bg-white';
   let textColor = 'text-[#334155]';
   let borderColor = 'border-[#E2E8F0]';
@@ -2542,7 +2542,7 @@ function LogRow({ log }: { log: KnowledgeLog }) {
     textColor = 'text-[#4D8B21] font-bold';
     borderColor = 'border-[#D9F2C7]';
   } else if (log.type === 'progress') {
-    iconColor = 'text-[#0086CE]';
+    iconColor = 'text-[#0369A1]';
     bgColor = 'bg-[#F0F9FF]';
     textColor = 'text-[#0F445B]';
     borderColor = 'border-[#BAE6FD]';
@@ -2552,7 +2552,7 @@ function LogRow({ log }: { log: KnowledgeLog }) {
     <div className={`flex gap-4 p-3 rounded-2xl border ${bgColor} ${borderColor} transition-all duration-200`}>
       <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
         <Icon className={`h-5 w-5 ${iconColor}`} />
-        <span className="text-[10px] font-bold text-[#94A3B8] tracking-tighter">{log.time}</span>
+        <span className="text-[10px] font-bold text-[#64748B] tracking-tighter">{log.time}</span>
       </div>
       <div className={`flex-1 pt-0.5 ${textColor}`}>{log.msg}</div>
     </div>

@@ -2425,14 +2425,14 @@ function WorkspacePageContent() {
   useEffect(() => {
     bulkApproveUndoRef.current = bulkApproveUndo;
   }, [bulkApproveUndo]);
-  const workspaceListRef = useRef<HTMLDivElement | null>(null);
   const virtuosoRef = useRef<VirtuosoHandle | null>(null);
   const workspaceHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  // React runs this cleanup before it removes the button, so a focused button can still hand focus to the list.
-  const bulkApproveUndoButtonRef = useCallback((button: HTMLButtonElement | null) => {
+  // For buttons that disappear after their action. React runs this cleanup before it removes the button, so a focused one
+  // can still hand the focus to the heading. Not to the list: Enter there approves the open row.
+  const disappearingButtonRef = useCallback((button: HTMLButtonElement | null) => {
     if (!button) return;
     return () => {
-      handOffFocus(button, [workspaceListRef.current, workspaceHeadingRef.current]);
+      handOffFocus(button, [workspaceHeadingRef.current]);
     };
   }, []);
   const [allWorkspaceSelected, setAllWorkspaceSelected] = useState(false);
@@ -2691,14 +2691,15 @@ function WorkspacePageContent() {
     [items, pinnedFocusedItem]
   );
   // Follows the selection only (arrow keys, jump to unapproved, approve and advance): a list refresh must not scroll.
-  const scrollSelectedRowIntoView = useEffectEvent(() => {
+  const scrollSelectedRowIntoView = useEffectEvent((isCurrent: () => boolean) => {
     const index = visibleItems.findIndex((item) => item.id === selectedId);
     if (index < 0) return;
     virtuosoRef.current?.scrollIntoView({
       index,
       // The focus follows the selection when it was on a row, or the next key would act from the old row.
       done: () => {
-        if (!selectedId || !document.activeElement?.matches('[data-workspace-row]')) return;
+        // A scroll that ends late must not pull the focus back to a row the selection has left.
+        if (!selectedId || !isCurrent() || !document.activeElement?.matches('[data-workspace-row]')) return;
         document
           .querySelector<HTMLElement>(`[data-workspace-row="${CSS.escape(selectedId)}"]`)
           ?.focus({ preventScroll: true });
@@ -2706,7 +2707,11 @@ function WorkspacePageContent() {
     });
   });
   useEffect(() => {
-    scrollSelectedRowIntoView();
+    let current = true;
+    scrollSelectedRowIntoView(() => current);
+    return () => {
+      current = false;
+    };
   }, [selectedId]);
   const processingIdSet = useMemo(() => new Set(processingIds), [processingIds]);
   useEffect(() => {
@@ -6425,7 +6430,7 @@ function WorkspacePageContent() {
               <span className="min-w-0 flex-1">{successMessage}</span>
               {bulkApproveUndo?.message === successMessage ? (
                 <button
-                  ref={bulkApproveUndoButtonRef}
+                  ref={disappearingButtonRef}
                   type="button"
                   lang="vi"
                   onClick={() => void handleUndoBulkApprove()}
@@ -6784,7 +6789,6 @@ function WorkspacePageContent() {
             </div>
 
             <div
-              ref={workspaceListRef}
               tabIndex={-1}
               role="region"
               aria-label="Danh sách chuỗi"
@@ -8451,7 +8455,8 @@ function WorkspacePageContent() {
             items={queueSnapshot.items}
             unavailable={queueUnavailable}
             cancelling={cancellingQueue}
-            onCancelQueued={() => void handleCancelRemaining()}
+            cancelButtonRef={disappearingButtonRef}
+          onCancelQueued={() => void handleCancelRemaining()}
             onRefresh={resumeQueuePolling}
           />
         </AppErrorBoundary>

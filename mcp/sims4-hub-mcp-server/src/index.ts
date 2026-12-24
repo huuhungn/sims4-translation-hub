@@ -525,7 +525,7 @@ server.registerTool(
   'sims4_dictionary_search',
   {
     title: 'Search Dictionary',
-    description: 'Searches imported dictionary/source strings by text, locale, pack, and pagination. With a search text, total and totalPages stop at 10,000 matches (totalCapped); page on with nextCursor while hasMore is true.',
+    description: 'Searches imported dictionary/source strings by text, locale, pack, and pagination. With a search text, total and totalPages stop at 10,000 matches (totalCapped); page on with nextCursor while hasMore is true. A text query (q) needs at least 3 characters after trimming: 1-2 characters are not searched and return no items with data.minQueryLength.',
     inputSchema: {
       q: z.string().trim().max(300).optional(),
       locales: z.array(z.string().trim().min(1)).max(50).optional(),

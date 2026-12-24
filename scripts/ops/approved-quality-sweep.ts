@@ -1,5 +1,4 @@
 import '../../lib/env-loader-config';
-import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -13,6 +12,8 @@ import { getActivePrompts } from '../../services/prompt.service';
 import { currentSourceTextAtReviewSql } from '../../services/source-snapshot.service';
 import { getOpsJobDetail, listOpsJobs, type OpsJobKind, type OpsJobRow } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
+import { readValue } from './_lib/cli';
+import { REPORT_DIR, timestampSlug, writeReportFile } from './_lib/reports';
 
 type ApprovedSweepReason =
   | 'empty_approved_text'
@@ -144,12 +145,6 @@ const DEFAULT_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_RUNTIME_MINUTES = 8 * 60;
 const TERMINAL_JOB_STATUSES = new Set(['completed', 'failed']);
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  if (index === -1) return null;
-  return args[index + 1] ?? null;
-}
 
 function readNumber(args: string[], name: string): number | null {
   const value = readValue(args, name);
@@ -916,10 +911,9 @@ function buildMarkdownReport(summary: SweepSummary): string {
 }
 
 async function writeReport(summary: SweepSummary, requestedPath: string | null): Promise<string> {
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const outputPath = requestedPath ?? path.join('.omx', 'reports', `approved-quality-sweep-${stamp}.md`);
-  await mkdir(path.dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, buildMarkdownReport({ ...summary, reportPath: outputPath }), 'utf8');
+  const stamp = timestampSlug();
+  const outputPath = requestedPath ?? path.join(REPORT_DIR, `approved-quality-sweep-${stamp}.md`);
+  await writeReportFile(outputPath, buildMarkdownReport({ ...summary, reportPath: outputPath }));
   return outputPath;
 }
 

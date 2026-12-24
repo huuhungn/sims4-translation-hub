@@ -41,6 +41,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
+import { findRowToOpen } from '@/lib/workspace-open-row';
 import { cn } from '@/lib/utils';
 import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
@@ -3129,7 +3130,11 @@ function WorkspacePageContent() {
     workspacePageSize,
   ]);
 
+  const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
   useEffect(() => {
+    const openRowInList = items.some((item) => item.id === selectedId);
+    if (openRowInList) rowsWithOpenRowRef.current = items;
+
     if (listState.kind !== 'ready' && listState.kind !== 'empty') {
       return;
     }
@@ -3141,8 +3146,8 @@ function WorkspacePageContent() {
       return;
     }
 
-    if (!selectedId || (!items.some((item) => item.id === selectedId) && selectedId !== focusedExternalItem?.id)) {
-      setSelectedId(items[0].id);
+    if (!selectedId || (!openRowInList && selectedId !== focusedExternalItem?.id)) {
+      setSelectedId(findRowToOpen(items, selectedId, rowsWithOpenRowRef.current));
     }
   }, [focusedExternalItem?.id, items, listState.kind, selectedId, setSelectedId]);
 
@@ -3537,6 +3542,26 @@ function WorkspacePageContent() {
     replaceItem(id, patch);
   };
 
+  // A row gets a new id with its first translation. Everything that points at the row has to follow in the same render,
+  // or the page takes the row for gone.
+  const renameRow = (previousId: string, nextId: string) => {
+    if (previousId === nextId) return;
+    const rename = (id: string) => (id === previousId ? nextId : id);
+    setSelectedIds((current) => [...new Set(current.map(rename))]);
+    setPendingTextOverrides((current) => {
+      if (!(previousId in current)) {
+        return current;
+      }
+
+      const { [previousId]: override, ...rest } = current;
+      return { ...rest, [nextId]: override };
+    });
+    setFocusedExternalItem((current) => (current?.id === previousId ? { ...current, id: nextId } : current));
+    // The same row is open, so a draft typed meanwhile stays.
+    if (draftSyncStateRef.current.selectedId === previousId) draftSyncStateRef.current.selectedId = nextId;
+    setSelectedId((current) => current && rename(current));
+  };
+
   const promoteSourceRowToTarget = (
     sourceRowId: string,
     translationId: number,
@@ -3553,18 +3578,6 @@ function WorkspacePageContent() {
     };
 
     replaceItem(sourceRowId, rowPatch);
-    setSelectedIds((current) => [...new Set(current.map((id) => (id === sourceRowId ? targetRowId : id)))]);
-    setPendingTextOverrides((current) => {
-      if (!(sourceRowId in current)) {
-        return current;
-      }
-
-      const { [sourceRowId]: sourceOverride, ...rest } = current;
-      return {
-        ...rest,
-        [targetRowId]: sourceOverride,
-      };
-    });
     setDetail((current) =>
       current && current.id === sourceRowId
         ? {
@@ -3573,7 +3586,7 @@ function WorkspacePageContent() {
           }
         : current
     );
-    setSelectedId(targetRowId);
+    renameRow(sourceRowId, targetRowId);
     return targetRowId;
   };
 
@@ -3586,6 +3599,8 @@ function WorkspacePageContent() {
       (workspaceRow.sourceId !== null && row.sourceId === workspaceRow.sourceId);
     setItems((current) => current.map((item) => (isSameRow(item) ? { ...item, ...workspaceRow } : item)));
     setDetail((current) => (current && isSameRow(current) ? { ...current, ...workspaceRow } : current));
+    setFocusedExternalItem((current) => (current && isSameRow(current) ? { ...current, ...workspaceRow } : current));
+    for (const item of visibleItems) if (isSameRow(item)) renameRow(item.id, workspaceRow.id);
     // The selection may have moved while the request ran; the options on screen belong to the selected row.
     const selectedRow = visibleItems.find((item) => item.id === selectedIdRef.current);
     if (selectedRow && isSameRow(selectedRow)) setSuggestions((workspaceRow.options ?? []).map(normalizeWorkspaceOption));
@@ -6044,6 +6059,7 @@ function WorkspacePageContent() {
                 onChange={(nextValue) => {
                   if (!nextValue) return;
                   clearSelection();
+                  setSelectedId(null);
                   setHistoryStack([]);
                   setFutureStack([]);
                   setPendingTextOverrides({});
@@ -6074,6 +6090,7 @@ function WorkspacePageContent() {
                     className="min-w-[220px]"
                     onChange={(nextValue) => {
                       clearSelection();
+                      setSelectedId(null);
                       setHistoryStack([]);
                       setFutureStack([]);
                       setPendingTextOverrides({});
@@ -6091,6 +6108,7 @@ function WorkspacePageContent() {
                     className="min-w-[200px]"
                     onChange={(nextValue) => {
                       clearSelection();
+                      setSelectedId(null);
                       setHistoryStack([]);
                       setFutureStack([]);
                       setPendingTextOverrides({});

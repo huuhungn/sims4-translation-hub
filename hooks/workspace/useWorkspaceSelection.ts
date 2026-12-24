@@ -70,9 +70,9 @@ export function useWorkspaceSelection<T extends SelectableItem>(input: {
     [input.items, selectedIdSet]
   );
 
+  /** Unticks the rows. The open row stays: a bulk action or a filter must not send the reviewer back to the first row. */
   const clearSelection = useCallback(() => {
     setSelectedIds([]);
-    setSelectedId(null);
     setLastSelectedIndex(0);
   }, []);
 

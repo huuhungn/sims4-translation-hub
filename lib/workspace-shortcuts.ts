@@ -1,6 +1,7 @@
 export type WorkspaceShortcutAction =
   | { type: 'apply-suggestion'; index: number }
   | { type: 'copy-source' }
+  | { type: 'insert-missing-tag' }
   | { type: 'jump-unapproved'; direction: 1 | -1 };
 
 export type WorkspaceShortcutEvent = {
@@ -33,6 +34,10 @@ export function getWorkspaceShortcutAction(
 
   if (isMod && event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
     return { type: 'copy-source' };
+  }
+
+  if (event.altKey && !isMod && !event.shiftKey && event.key.toLowerCase() === 'm') {
+    return { type: 'insert-missing-tag' };
   }
 
   if (event.altKey && !isMod && !event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {

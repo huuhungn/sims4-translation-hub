@@ -41,6 +41,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
+import { getNextMissingTag } from '@/lib/missing-tag';
 import { findRowToOpen } from '@/lib/workspace-open-row';
 import { getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
@@ -2349,6 +2350,10 @@ function WorkspacePageContent() {
           })
         : null,
     [detail, draftText, reviewGlossaryEntries]
+  );
+  const nextMissingTag = useMemo(
+    () => (detail ? getNextMissingTag(detail.sourceText ?? detail.englishText ?? '', draftText) : null),
+    [detail, draftText]
   );
   const suggestionReviewAudits = useMemo(() => {
     const audits = new Map<string, TranslationReviewAudit>();
@@ -5859,6 +5864,8 @@ function WorkspacePageContent() {
           return;
         } else if (shortcut.type === 'copy-source') {
           handleCopySourceToDraft();
+        } else if (shortcut.type === 'insert-missing-tag') {
+          if (nextMissingTag) insertIntoDraft(nextMissingTag);
         } else if (!suggestionsLoading && suggestionsLoadedFor === selectedId) {
           const suggestion = displaySuggestions[shortcut.index];
           if (suggestion) handleEditSuggestion(suggestion);
@@ -5922,6 +5929,8 @@ function WorkspacePageContent() {
     handleEditSuggestion,
     handleRedo,
     handleUndo,
+    insertIntoDraft,
+    nextMissingTag,
     openFindReplaceModal,
     replaceModalOpen,
     selectedId,
@@ -7825,6 +7834,20 @@ function WorkspacePageContent() {
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
                     </div>
+                    {nextMissingTag ? (
+                      <button
+                        type="button"
+                        onClick={() => insertIntoDraft(nextMissingTag)}
+                        disabled={savingSuggestion || detailMutationLocked}
+                        aria-keyshortcuts="Alt+M"
+                        className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground transition hover:border-blue-400/50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5 shrink-0" />
+                        Chèn thẻ còn thiếu
+                        <span className="truncate font-mono font-normal">{nextMissingTag}</span>
+                        <kbd className="font-mono font-normal text-muted-foreground">Alt+M</kbd>
+                      </button>
+                    ) : null}
                     <GenderPreview text={draftText} />
                     {renderReviewAuditPanel(draftReviewAudit, 'Kiểm tra bản nháp', detail
                       ? {
@@ -8115,7 +8138,7 @@ function WorkspacePageContent() {
 	                      <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Phương án tiếng Việt</div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted-foreground">
-                          Ctrl+1–9 áp dụng phương án · Ctrl+Shift+S sao chép bản tiếng Anh · Alt+↑/↓ dòng chưa duyệt kế tiếp
+                          Ctrl+1–9 áp dụng phương án · Ctrl+Shift+S sao chép bản tiếng Anh · Alt+M chèn thẻ còn thiếu · Alt+↑/↓ dòng chưa duyệt kế tiếp
                         </span>
                         {(suggestions ?? []).some((suggestion) => getSuggestionScorePercent(suggestion) !== null) ? (
                           <button

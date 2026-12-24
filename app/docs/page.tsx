@@ -49,6 +49,7 @@ const hotkeys = [
   { key: 'Enter', vi: 'Duyệt phương án phù hợp khi không ở trong ô nhập liệu', en: 'Approve the eligible option when no input is focused' },
   { key: 'Ctrl+1–9', vi: 'Đưa phương án thứ N của dòng đang chọn vào khung soạn thảo (không duyệt)', en: 'Load the Nth option of the selected row into the Drafting Area (does not approve)' },
   { key: 'Ctrl+Shift+S', vi: 'Chép bản tiếng Anh vào khung soạn thảo', en: 'Copy the source text into the Drafting Area' },
+  { key: 'Alt+M', vi: 'Chèn thẻ còn thiếu kế tiếp của bản tiếng Anh vào khung soạn thảo', en: 'Insert the next missing tag of the source text into the Drafting Area' },
   { key: 'Alt+↑ / Alt+↓', vi: 'Nhảy tới dòng chưa duyệt liền trước/liền sau', en: 'Jump to the previous/next row that is not approved' },
   { key: 'Esc', vi: 'Đóng hộp thoại hoặc bỏ đánh dấu các dòng', en: 'Close a modal or untick the rows' },
 ];

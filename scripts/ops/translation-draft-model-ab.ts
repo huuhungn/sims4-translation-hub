@@ -7,6 +7,9 @@ import { translationSuggestions, translations } from '../../db/schema';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
+import {
+  HARD_BLOCKERS,
+} from '../../domain/approval-policy/ops-guards';
 
 type Args = {
   baseUrl: string;
@@ -77,16 +80,6 @@ const DEFAULT_BASE_URL = 'http://localhost:3000';
 const DEFAULT_LIMIT = 50;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
-const HARD_BLOCKERS = new Set([
-  'source_copy',
-  'english_dominant',
-  'mixed_language',
-  'format_mismatch',
-  'empty_translation',
-  'literal_mistranslation',
-  'grounding_hallucination',
-  'glossary_locked_missing',
-]);
 
 function readValue(args: string[], name: string): string | null {
   const index = args.indexOf(name);

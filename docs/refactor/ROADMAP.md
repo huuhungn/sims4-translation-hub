@@ -466,12 +466,21 @@ sha); the change commits follow and get the wave's other checks. Merges use `--m
 ### Pinned SCRATCH for baselines (`MCP-CHECK`, `NET-CHECK`)
 
 Both checks compare against baselines captured once, so both always run on the same data: SCRATCH restored with
-`scratch-stack.ps1 restore -Dump <RefactorBase dump from W0-06>` (default migrate to the calling worktree's head), then
+`scratch-stack.ps1 restore -Dump D:\dev-cold\Sims4Hub_PreDeploy_2026-12-16_v2.dump` (default migrate to the calling
+worktree's head), then
 `seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). `MCP-CHECK` runs on a fresh restore before any
 `NET-CHECK` page session, or on its own restore: the page sessions write. Never the default newest-dump restore: newer dumps
 carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
 without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
 with no code change, and states the cause; a wave PR never edits these fixtures.
+
+The pinned base is `Sims4Hub_PreDeploy_2026-12-16_v2.dump` (the D2 pre-deploy dump, data as of D2, verified, with its
+`.sha256` and `.baseline.txt`). It replaces the W0-06 `Sims4Hub_RefactorBase_2026-12-14_v1.dump`, which was lost from
+`D:\dev-cold` (cause unknown; the backup log shows no deletion). Wherever a wave says `<RefactorBase>` or "the W0-06
+`RefactorBase` dump", it means this dump. It is protected by `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin`, so neither
+`-Keep` nor `-KeepTotal` of `backup-db.ps1` deletes it (see `docs/ops/db-backup-restore.md`, "Pinned dumps"). Never
+rename, move or unpin it while any wave still needs `MCP-CHECK`, `NET-CHECK` or the W10-01 comparison. Baselines
+captured on the old 12-14 dump are recaptured on this one in their own PR (the cause there is the data date).
 
 ### `MCP-CHECK`
 

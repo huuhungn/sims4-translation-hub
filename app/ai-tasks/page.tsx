@@ -685,7 +685,7 @@ function formatDate(value: string | null): string {
   if (!value) return '-';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '-';
-  return parsed.toLocaleString();
+  return parsed.toLocaleString('vi-VN');
 }
 
 function JobRowOpenMenu(props: { translationIds: number[] }) {
@@ -760,7 +760,7 @@ function JobRowOpenMenu(props: { translationIds: number[] }) {
         <ExternalLink className="h-3.5 w-3.5" />
         Mở dòng…
         <span className="rounded-full border border-border bg-background px-1.5 py-0.5 text-[10px] font-black text-muted-foreground">
-          {uniqueIds.length.toLocaleString()}
+          {uniqueIds.length.toLocaleString('vi-VN')}
         </span>
       </button>
       {open ? (
@@ -1586,7 +1586,7 @@ function formatFullTranslateProgress(state: FullTranslateRunStateSummary | null,
   const processed = state?.processedCount ?? report?.processedCount ?? 0;
   const pending = state?.pendingCount ?? report?.pendingFutureCount ?? Math.max(0, selected - processed);
   if (selected <= 0) return 'Chưa chọn lượt chạy nào';
-  return `Đã xử lý ${processed.toLocaleString()} / ${selected.toLocaleString()}, còn chờ ${pending.toLocaleString()}`;
+  return `Đã xử lý ${processed.toLocaleString('vi-VN')} / ${selected.toLocaleString('vi-VN')}, còn chờ ${pending.toLocaleString('vi-VN')}`;
 }
 
 function formatFullTranslateActionCounts(report: FullTranslateReportSummary | null): string {
@@ -1595,7 +1595,7 @@ function formatFullTranslateActionCounts(report: FullTranslateReportSummary | nu
     .sort((left, right) => right[1] - left[1])
     .slice(0, 4);
   if (entries.length === 0) return 'Chưa có tóm tắt thao tác';
-  return entries.map(([key, value]) => `${key.replace(/_/g, ' ')}: ${value.toLocaleString()}`).join(' | ');
+  return entries.map(([key, value]) => `${key.replace(/_/g, ' ')}: ${value.toLocaleString('vi-VN')}`).join(' | ');
 }
 
 function getFailureSourceIds(failureSummary: Record<string, unknown> | null): string[] {
@@ -2420,7 +2420,7 @@ export default function AiTasksPage() {
         type: 'success',
         text:
           totalRemoved > 0
-            ? `Đã xóa ${totalRemoved.toLocaleString()} mục dữ liệu tác vụ AI: ${historyPayload.data.totalRemoved.toLocaleString()} dòng lịch sử hoàn tất/thất bại, ${indexPayload.data.totalRemoved.toLocaleString()} tác vụ chỉ mục từ điển đang chờ.`
+            ? `Đã xóa ${totalRemoved.toLocaleString('vi-VN')} mục dữ liệu tác vụ AI: ${historyPayload.data.totalRemoved.toLocaleString('vi-VN')} dòng lịch sử hoàn tất/thất bại, ${indexPayload.data.totalRemoved.toLocaleString('vi-VN')} tác vụ chỉ mục từ điển đang chờ.`
             : 'Không có lịch sử hoàn tất/thất bại hay tác vụ chỉ mục từ điển đang chờ nào cần dọn.',
       });
     } catch (error) {
@@ -3077,7 +3077,7 @@ function JobDetailDrawer(props: {
                 value={
                   dictionaryIndex
                     ? dictionaryEffectiveProgress
-                      ? `${dictionaryEffectiveProgress.effectiveProcessedPercent.toFixed(2)}% thực tế (${dictionaryEffectiveProgress.pendingSources.toLocaleString()} đang chờ, ${dictionaryIndex.missingSources.toLocaleString()} còn thiếu thô) ${dictionaryIndex.embeddingModel}`
+                      ? `${dictionaryEffectiveProgress.effectiveProcessedPercent.toFixed(2)}% thực tế (${dictionaryEffectiveProgress.pendingSources.toLocaleString('vi-VN')} đang chờ, ${dictionaryIndex.missingSources.toLocaleString('vi-VN')} còn thiếu thô) ${dictionaryIndex.embeddingModel}`
                       : `${dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ thô (${dictionaryIndex.indexedSources}/${dictionaryIndex.dictionaryRows}) ${dictionaryIndex.embeddingModel}`
                     : '-'
                 }
@@ -3174,7 +3174,7 @@ function BatchTranslationsDetail(props: {
         <div>
           <div className="text-xs font-black uppercase tracking-[0.16em] text-muted-foreground">Các dòng trong lô</div>
           <div className="mt-1 text-sm font-semibold text-foreground">
-            {props.items.length.toLocaleString()} bản dịch trong tác vụ này
+            {props.items.length.toLocaleString('vi-VN')} bản dịch trong tác vụ này
           </div>
         </div>
       </div>
@@ -3598,16 +3598,16 @@ function FullTranslatePanel(props: {
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
           <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Duyệt có kiểm soát</div>
-          <div className="mt-1 text-sm font-black text-foreground">Đã duyệt {approvedCount.toLocaleString()}</div>
+          <div className="mt-1 text-sm font-black text-foreground">Đã duyệt {approvedCount.toLocaleString('vi-VN')}</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {skippedCount.toLocaleString()} bị bỏ qua do bộ kiểm tra/độ tin cậy
+            {skippedCount.toLocaleString('vi-VN')} bị bỏ qua do bộ kiểm tra/độ tin cậy
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
           <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Hàng đợi soát</div>
-          <div className="mt-1 text-sm font-black text-foreground">{manualReviewCount.toLocaleString()} cần soát thủ công</div>
+          <div className="mt-1 text-sm font-black text-foreground">{manualReviewCount.toLocaleString('vi-VN')} cần soát thủ công</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {failedCount.toLocaleString()} bản ghi tác vụ thất bại
+            {failedCount.toLocaleString('vi-VN')} bản ghi tác vụ thất bại
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
@@ -3815,7 +3815,7 @@ function RagOllamaHealthPanel(props: {
             Rerank: {rerankModel}
           </div>
           <div className="mt-1 text-[11px] font-semibold opacity-85">
-            Kiểm tra nhanh embedding: {embed ? (embed.embeddingSmokeTest ? 'đạt' : 'thất bại') : 'chưa tải'} | rerank dự phòng {rerankFallbacks.toLocaleString()}
+            Kiểm tra nhanh embedding: {embed ? (embed.embeddingSmokeTest ? 'đạt' : 'thất bại') : 'chưa tải'} | rerank dự phòng {rerankFallbacks.toLocaleString('vi-VN')}
           </div>
           <div className="mt-1 text-[11px] font-semibold opacity-85">
             Lượt RAG {embed?.ragSlots?.active ?? 0}/{embed?.ragSlots?.maxConcurrent ?? 1}, đang chờ {embed?.ragSlots?.waiting ?? 0}
@@ -3832,26 +3832,26 @@ function RagOllamaHealthPanel(props: {
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
           <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Chấm điểm gần đây</div>
           <div className="mt-1 text-sm font-black text-foreground">
-            {(evaluationDiagnostics?.recentJobCount ?? 0).toLocaleString()} tác vụ
+            {(evaluationDiagnostics?.recentJobCount ?? 0).toLocaleString('vi-VN')} tác vụ
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString()} dòng dự phòng | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString()} dòng quá thời gian
+            {(evaluationDiagnostics?.fallbackRows ?? 0).toLocaleString('vi-VN')} dòng dự phòng | {(evaluationDiagnostics?.rowTimeoutRows ?? 0).toLocaleString('vi-VN')} dòng quá thời gian
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
             Hàng đợi: {evaluationDiagnostics?.evaluationQueue?.active ?? evaluationDiagnostics?.queueHealth.active ?? 0} đang chạy, {evaluationDiagnostics?.evaluationQueue?.waiting ?? evaluationDiagnostics?.queueHealth.waiting ?? 0} đang chờ | lượt cục bộ {evaluationDiagnostics?.localChatSlots?.active ?? 0}/{evaluationDiagnostics?.localChatSlots?.maxConcurrent ?? 1}
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-            Dự phòng chất lượng: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString()} | Dự phòng độ trễ: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString()}
+            Dự phòng chất lượng: {(evaluationDiagnostics?.qualityFallbackRows ?? 0).toLocaleString('vi-VN')} | Dự phòng độ trễ: {(evaluationDiagnostics?.latencyFallbackRows ?? 0).toLocaleString('vi-VN')}
           </div>
           <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-            Bỏ qua bộ nhớ đã duyệt: {(evaluationDiagnostics?.approvedMemorySkippedRows ?? 0).toLocaleString()}
+            Bỏ qua bộ nhớ đã duyệt: {(evaluationDiagnostics?.approvedMemorySkippedRows ?? 0).toLocaleString('vi-VN')}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
           <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Nguồn quá thời gian nhiều nhất</div>
           <div className="mt-1 truncate text-sm font-black text-foreground">{healthSummary}</div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            Rerank dự phòng trong trace: {(retrievalTraceDiagnostics?.rerankFallbacks ?? 0).toLocaleString()}
+            Rerank dự phòng trong trace: {(retrievalTraceDiagnostics?.rerankFallbacks ?? 0).toLocaleString('vi-VN')}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
@@ -3860,7 +3860,7 @@ function RagOllamaHealthPanel(props: {
             {topLatency ? `${formatSourceName(topLatency[0])}: ${formatLatency(topLatency[1].p95Ms)}` : 'Chưa có mẫu'}
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {topLatency ? `${topLatency[1].samples.toLocaleString()} mẫu` : 'Chạy chấm điểm để thu thập mẫu'}
+            {topLatency ? `${topLatency[1].samples.toLocaleString('vi-VN')} mẫu` : 'Chạy chấm điểm để thu thập mẫu'}
           </div>
         </div>
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-3">
@@ -3869,7 +3869,7 @@ function RagOllamaHealthPanel(props: {
             {formatPercent(cacheHitRate)}
           </div>
           <div className="mt-1 text-xs font-semibold text-muted-foreground">
-            {cacheTotal > 0 ? `${cacheHits.toLocaleString()} / ${cacheTotal.toLocaleString()} lượt kiểm tra nguồn` : 'Chưa có mẫu cache'}
+            {cacheTotal > 0 ? `${cacheHits.toLocaleString('vi-VN')} / ${cacheTotal.toLocaleString('vi-VN')} lượt kiểm tra nguồn` : 'Chưa có mẫu cache'}
           </div>
           <div className="mt-1 space-y-0.5 text-[11px] font-semibold text-muted-foreground">
             <div>Bộ nhớ đã duyệt: {formatPercent(approvedMemoryCache?.hitRate)}</div>
@@ -3958,7 +3958,7 @@ function SummaryTile(props: {
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">{props.title}</div>
-          <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{props.value.toLocaleString()}</div>
+          <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{props.value.toLocaleString('vi-VN')}</div>
         </div>
         <div className={cn('flex h-10 w-10 items-center justify-center rounded-lg border', toneClassName)}>
           <Icon className="h-5 w-5" />

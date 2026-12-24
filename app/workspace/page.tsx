@@ -1633,7 +1633,7 @@ function getDisplayStatusMeta(status: unknown) {
 function formatUpdatedAt(value: string | null | undefined): string {
   if (!value) return 'Không rõ';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Không rõ' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'Không rõ' : date.toLocaleString('vi-VN');
 }
 
 function getErrorMessageFromPayload(payload: { error?: { message?: string } } | undefined, fallback: string): string {

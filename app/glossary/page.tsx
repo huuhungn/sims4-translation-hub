@@ -329,7 +329,7 @@ export default function GlossaryPage() {
     {
       key: 'updated',
       header: 'Cập nhật',
-      render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString()}</span>,
+      render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString('vi-VN')}</span>,
     },
     {
       key: 'actions',

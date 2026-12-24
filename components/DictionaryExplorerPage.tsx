@@ -490,7 +490,7 @@ export default function DictionaryExplorerPage() {
                 <Database className="h-4 w-4" />
                 Tổng số dòng từ điển:{' '}
                 <span className="font-black text-foreground">
-                  {totalDictionaryRecords === null ? 'Đang tải…' : totalDictionaryRecords.toLocaleString()}
+                  {totalDictionaryRecords === null ? 'Đang tải…' : totalDictionaryRecords.toLocaleString('vi-VN')}
                 </span>
               </div>
             </div>
@@ -733,7 +733,7 @@ export default function DictionaryExplorerPage() {
 
           <div className="mt-4 flex w-full items-center justify-between gap-3 border-t border-border pt-3">
             <div className="text-sm text-muted-foreground">
-              Đang hiện {showingStart}–{showingEnd} trên {total.toLocaleString()} kết quả
+              Đang hiện {showingStart}–{showingEnd} trên {total.toLocaleString('vi-VN')} kết quả
             </div>
 
             <div className="flex items-center gap-3 text-sm text-foreground/80">

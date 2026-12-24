@@ -322,7 +322,7 @@ export function ConverterPage() {
                 <div>
                   <h3 className="text-lg font-black text-emerald-800">Chuyển đổi thành công</h3>
                   <p className="mt-1 text-sm font-semibold text-emerald-600">
-                    {result.rowCount.toLocaleString()} dòng | {formatFileSize(result.fileSize)} | {result.filename}
+                    {result.rowCount.toLocaleString('vi-VN')} dòng | {formatFileSize(result.fileSize)} | {result.filename}
                   </p>
                 </div>
                 <button type="button" onClick={triggerDownload} className="inline-flex min-h-11 items-center gap-2.5 rounded-xl bg-emerald-600 px-8 py-3 text-sm font-black text-white shadow-lg shadow-emerald-600/30 transition hover:bg-emerald-500 hover:shadow-xl active:scale-[0.98]">

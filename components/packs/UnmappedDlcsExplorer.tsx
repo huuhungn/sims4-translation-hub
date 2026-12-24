@@ -280,7 +280,7 @@ function DlcCard({
           {dlc.name}
         </h3>
         <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-           <span>Thấy lần cuối: {new Date(dlc.lastSeenAt).toLocaleDateString()}</span>
+           <span>Thấy lần cuối: {new Date(dlc.lastSeenAt).toLocaleDateString('vi-VN')}</span>
            <div className="flex gap-2">
              <button
                type="button"

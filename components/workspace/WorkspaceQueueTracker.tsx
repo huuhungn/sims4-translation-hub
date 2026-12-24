@@ -51,7 +51,7 @@ function formatUpdatedAt(value: string | null): string {
   if (!value) return 'Không có thời gian';
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return 'Không có thời gian';
-  return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return parsed.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatDuration(value: number | null | undefined): string | null {

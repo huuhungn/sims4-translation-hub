@@ -1138,7 +1138,7 @@ function dedupeWikiObservationsByPage(observations: WikiSourceObservation[]): Wi
 }
 
 function formatChunkCountLabel(totalChunks: number): string | null {
-  return totalChunks > 1 ? `Đã lập chỉ mục ${totalChunks.toLocaleString()} đoạn RAG` : null;
+  return totalChunks > 1 ? `Đã lập chỉ mục ${totalChunks.toLocaleString('vi-VN')} đoạn RAG` : null;
 }
 
 function formatFreshnessLag(seconds: number | null | undefined): string {
@@ -1382,7 +1382,7 @@ function RagMaintenancePanel() {
         }),
         'Không đưa được việc bổ sung bộ nhớ đã duyệt vào hàng đợi.'
       );
-      setNotice(`Đã đưa việc bổ sung bộ nhớ đã duyệt vào hàng đợi cho tối đa ${limit.toLocaleString()} bản dịch đã duyệt.`);
+      setNotice(`Đã đưa việc bổ sung bộ nhớ đã duyệt vào hàng đợi cho tối đa ${limit.toLocaleString('vi-VN')} bản dịch đã duyệt.`);
       await loadStatus();
     } catch (backfillError) {
       setError(backfillError instanceof Error ? backfillError.message : 'Không đưa được việc bổ sung bộ nhớ đã duyệt vào hàng đợi.');
@@ -1435,7 +1435,7 @@ function RagMaintenancePanel() {
   };
   const latestMetrics = status?.ragQuality?.latestMetrics ?? null;
   const latestRunLabel = latestMetrics
-    ? `Lượt chạy #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString()} ca | ${formatAuditDate(latestMetrics.createdAt)}`
+    ? `Lượt chạy #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString('vi-VN')} ca | ${formatAuditDate(latestMetrics.createdAt)}`
     : 'Chưa có lượt chạy được lưu';
   const evaluationCaseCount =
     latestMetrics?.evaluatedCases ?? status?.ragQuality?.evaluationCases?.total ?? 0;
@@ -1445,7 +1445,7 @@ function RagMaintenancePanel() {
     0;
   const thresholdChecks = [
     {
-      label: `Thiếu bộ nhớ ${missingApprovedMemory.toLocaleString()}`,
+      label: `Thiếu bộ nhớ ${missingApprovedMemory.toLocaleString('vi-VN')}`,
       ok: missingApprovedMemory <= 0,
       detail: 'yêu cầu 0',
     },
@@ -1467,9 +1467,9 @@ function RagMaintenancePanel() {
       detail: `tối đa ${formatMetricThreshold(thresholds.maxWarningRate)}`,
     },
     {
-      label: `Ca chấm điểm ${evaluationCaseCount.toLocaleString()}`,
+      label: `Ca chấm điểm ${evaluationCaseCount.toLocaleString('vi-VN')}`,
       ok: evaluationCaseCount >= thresholds.minEvalCases,
-      detail: `tối thiểu ${thresholds.minEvalCases.toLocaleString()}`,
+      detail: `tối thiểu ${thresholds.minEvalCases.toLocaleString('vi-VN')}`,
     },
   ];
   const topIssues = [
@@ -1967,7 +1967,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
         throw new Error(payload?.error?.message ?? 'Không lưu trữ được các lượt chạy wiki đã bị thay thế.');
       }
       const archived = Number(payload.data?.archived ?? 0);
-      setAuditNotice(archived > 0 ? `Đã lưu trữ ${archived.toLocaleString()} lượt chạy wiki bị thay thế.` : 'Không có lượt chạy wiki bị thay thế nào cần lưu trữ.');
+      setAuditNotice(archived > 0 ? `Đã lưu trữ ${archived.toLocaleString('vi-VN')} lượt chạy wiki bị thay thế.` : 'Không có lượt chạy wiki bị thay thế nào cần lưu trữ.');
       await loadRuns();
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : 'Không lưu trữ được các lượt chạy wiki đã bị thay thế.');
@@ -1985,7 +1985,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       setPrunePreview(result);
       setAuditNotice(
         result.pruned && result.pruned > 0
-          ? `${result.pruned.toLocaleString()} lượt chạy wiki đã lưu trữ đủ điều kiện để dọn.`
+          ? `${result.pruned.toLocaleString('vi-VN')} lượt chạy wiki đã lưu trữ đủ điều kiện để dọn.`
           : 'Chưa có lượt chạy wiki đã lưu trữ nào đủ cũ để dọn.'
       );
     } catch (pruneError) {
@@ -2013,7 +2013,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
         keepRecentDeltas: 5,
       });
       setPrunePreview(result);
-      setAuditNotice(`Đã dọn ${Number(result.pruned ?? 0).toLocaleString()} lượt chạy wiki đã lưu trữ.`);
+      setAuditNotice(`Đã dọn ${Number(result.pruned ?? 0).toLocaleString('vi-VN')} lượt chạy wiki đã lưu trữ.`);
       await loadRuns();
     } catch (pruneError) {
       setError(pruneError instanceof Error ? pruneError.message : 'Không dọn được lịch sử lượt chạy wiki đã lưu trữ.');
@@ -2196,7 +2196,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 </div>
                 {prunePreview ? (
                   <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] font-bold leading-5 text-[#4A6B7C]">
-                    Đủ điều kiện: {Number(prunePreview.pruned ?? 0).toLocaleString()} / đã quét {Number(prunePreview.scanned ?? 0).toLocaleString()}.
+                    Đủ điều kiện: {Number(prunePreview.pruned ?? 0).toLocaleString('vi-VN')} / đã quét {Number(prunePreview.scanned ?? 0).toLocaleString('vi-VN')}.
                     Mốc cắt: {formatAuditDate(prunePreview.cutoff ?? null)}. Giữ lại lượt Full API mới nhất, Dump mới nhất và 5 nhóm Delta mới nhất.
                   </div>
                 ) : null}

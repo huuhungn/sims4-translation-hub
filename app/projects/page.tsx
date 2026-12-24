@@ -135,7 +135,7 @@ function formatImportedAt(value: string | null): string {
     return 'Không rõ ngày nhập';
   }
 
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString('vi-VN');
 }
 
 export default function ProjectsPage() {
@@ -588,7 +588,7 @@ export default function ProjectsPage() {
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
           title="Xóa dự án mod này?"
-          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString()} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
+          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
           confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
           error={message?.type === 'error' ? message.text : null}

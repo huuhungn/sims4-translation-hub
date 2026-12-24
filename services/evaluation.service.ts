@@ -46,26 +46,20 @@ import {
 } from '@/domain/evaluation/schemas';
 import { parseWorkspaceOptionBatchEvaluationOutput } from '@/domain/evaluation/llm-output-parse';
 import {
-  applyRubricFloor,
-  clampPercent,
-  composeKnownTermReasoning,
-  getDeterministicTranslationAdjustment,
-} from '@/domain/evaluation/known-term-policies';
-import {
-  buildBlockedReason,
   validateReasoningGroundingWithMetadata,
   type EvaluationSafetyOptions,
 } from '@/domain/evaluation/deterministic-checks';
 import {
-  composeReasoning,
   getEvaluationQualityVerdict,
   inspectTranslationCandidate,
   normalizeRubric,
-  scorePercentToScore,
   shouldUseDeterministicWorkspaceScore,
-  weightedRubricScore,
 } from '@/domain/evaluation/safety';
-import { getCandidateScorePercent } from '@/domain/evaluation/candidate-policy';
+import {
+  applyCandidateCloseTiePolicy as applyCandidateCloseTiePolicyAt,
+  finalizeCandidateEvaluation as finalizeCandidateEvaluationAt,
+  getCandidateScorePercent,
+} from '@/domain/evaluation/candidate-policy';
 
 export {
   candidateEvaluationSchema,
@@ -157,59 +151,18 @@ export function getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode: Evaluati
   return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS);
 }
 
+// The domain policy takes the auto-approve threshold as a parameter; these wrappers pass the env value.
 export function finalizeCandidateEvaluation(
   englishText: string,
   vietnameseText: string,
   draft: LlmEvaluationDraft,
   options: EvaluationSafetyOptions = {}
 ): SingleTranslationEvaluationResult {
-  const safety = inspectTranslationCandidate(englishText, vietnameseText, options);
-  const groundingWarnings = [...new Set(options.groundingWarnings ?? [])];
-  const riskFlags = [...safety.riskFlags];
-  if (groundingWarnings.length > 0 && !riskFlags.includes('grounding_hallucination')) {
-    riskFlags.push('grounding_hallucination');
-  }
-  const finalSafety: EvaluationSafetyCheck = {
-    ...safety,
-    riskFlags,
-    autoApproveBlockedReason: buildBlockedReason(riskFlags),
-  };
-  const rawScorePercent = draft.score > 10 ? draft.score : draft.score * 10;
-  const llmScorePercent = clampPercent(rawScorePercent);
-  const knownTermAdjustment = getDeterministicTranslationAdjustment(englishText, vietnameseText);
-  const semanticScoreFloor =
-    riskFlags.length === 0 && knownTermAdjustment?.minScorePercent !== undefined
-      ? knownTermAdjustment.minScorePercent
-      : null;
-  const adjustedLlmScorePercent =
-    semanticScoreFloor === null ? llmScorePercent : Math.max(llmScorePercent, semanticScoreFloor);
-  const rubric = normalizeRubric(draft.rubric, adjustedLlmScorePercent);
-  const adjustedRubric =
-    semanticScoreFloor === null ? rubric : applyRubricFloor(rubric, semanticScoreFloor);
-  const rubricScorePercent = weightedRubricScore(adjustedRubric);
-  const scorePercent = clampPercent(
-    Math.min(adjustedLlmScorePercent, rubricScorePercent, safety.maxScorePercent)
-  );
-  const autoApproveBlockedReason = buildBlockedReason(riskFlags);
-  const autoApproveEligible =
-    scorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
-    safety.formatStatus === 'pass' &&
-    riskFlags.length === 0;
+  return finalizeCandidateEvaluationAt(englishText, vietnameseText, draft, env.AUTO_APPROVE_MIN_SCORE_PERCENT, options);
+}
 
-  return {
-    score: scorePercentToScore(scorePercent),
-    scorePercent,
-    absoluteScore: scorePercent,
-    qualityVerdict: getEvaluationQualityVerdict(scorePercent),
-    reasoning: composeReasoning(composeKnownTermReasoning(draft.reasoning, knownTermAdjustment), finalSafety),
-    rubric: adjustedRubric,
-    riskFlags,
-    groundingWarnings,
-    languageStatus: safety.languageStatus,
-    formatStatus: safety.formatStatus,
-    autoApproveEligible,
-    autoApproveBlockedReason: autoApproveEligible ? null : autoApproveBlockedReason,
-  };
+export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): CandidateScore[] {
+  return applyCandidateCloseTiePolicyAt(candidates, env.AUTO_APPROVE_MIN_SCORE_PERCENT);
 }
 
 function deterministicBlockedEvaluation(
@@ -659,45 +612,6 @@ function toCandidateScore(input: {
         : input.finalized.autoApproveBlockedReason,
     ...input.metadata,
   };
-}
-
-export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): CandidateScore[] {
-  const sortedByScore = [...candidates].sort(
-    (left, right) => getCandidateScorePercent(right) - getCandidateScorePercent(left) || left.id.localeCompare(right.id)
-  );
-  const winner = sortedByScore[0] ?? null;
-  const runnerUp = sortedByScore[1] ?? null;
-  if (!winner || !runnerUp) return candidates;
-
-  const topScorePercent = getCandidateScorePercent(winner);
-  const runnerUpScorePercent = getCandidateScorePercent(runnerUp);
-  const hasCloseTie =
-    topScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
-    runnerUpScorePercent >= env.AUTO_APPROVE_MIN_SCORE_PERCENT &&
-    topScorePercent - runnerUpScorePercent < 4;
-
-  if (!hasCloseTie) return candidates;
-
-  const closeTieCandidateIds = new Set(
-    sortedByScore
-      .filter((candidate) => topScorePercent - getCandidateScorePercent(candidate) < 4)
-      .map((candidate) => candidate.id)
-  );
-  const tieReason = 'Multiple high-scoring options are within 4 points, so manual review is required.';
-
-  return candidates.map((candidate) => {
-    if (!closeTieCandidateIds.has(candidate.id)) return candidate;
-    const riskFlags = [...new Set([...(candidate.riskFlags ?? []), 'close_tie' as const])];
-    return {
-      ...candidate,
-      riskFlags,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Multiple high-scoring options are too close; manual review is required.',
-      reasoning: candidate.reasoning.includes(tieReason)
-        ? candidate.reasoning
-        : `${tieReason} ${candidate.reasoning}`.trim(),
-    };
-  });
 }
 
 function applyRagEvidenceGateToCandidate<TCandidate extends CandidateScore>(

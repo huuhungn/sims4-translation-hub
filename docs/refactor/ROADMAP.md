@@ -2518,6 +2518,10 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   error unwrapping as `getRootErrorMessage`. The copy in `scripts/ops/quality-translate-evaluate-run.ts` stays for
   W6-05a, which holds that file. `getErrorMessage` in `app/ai-tasks/page.tsx` reads a response payload and is a
   different function. No scope change: the goal already asks for one `getErrorMessage`.
+- Split (W6-01, 2026-12-25, size budget): the approval DTOs go to **W6-01b**, a follow-up PR right after this one:
+  `WorkspaceStatusMutationResult`, `WorkspaceBulkApproveResult`, `WorkspaceBulkApprovalRevertResult` and
+  `WorkspaceBulkUnapproveResult` in `services/workspace.service.ts` build on payload types declared in
+  `contracts/workspace.ts`, and the unused `WORKSPACE_DISPLAY_STATUSES` goes. Types only, no runtime change.
 
 ### W6-02 Full-translate run-state contract and `lib/runtime-paths.ts`
 - Type: refactor; Size: ~300; Deps: D3; Parallel: yes with W6-01, W6-05a-c; OWNER-NOTIFY: no

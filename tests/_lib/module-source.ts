@@ -21,7 +21,10 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'app/api/knowledge/wiki-runs/[id]/route.ts': 'app/api/knowledge/wiki-runs/[id]/route.ts',
   'app/api/knowledge/wiki-runs/archive-superseded/route.ts': 'app/api/knowledge/wiki-runs/archive-superseded/route.ts',
   'app/api/knowledge/wiki-runs/prune-archived/route.ts': 'app/api/knowledge/wiki-runs/prune-archived/route.ts',
-  'app/api/knowledge/wiki-runs/route.ts': 'app/api/knowledge/wiki-runs/route.ts',
+  'app/api/knowledge/wiki-runs/route.ts': [
+    'app/api/knowledge/wiki-runs/route.ts',
+    'domain/knowledge/wiki-run-fingerprint.ts',
+  ],
   'app/api/ollama/models/route.ts': 'app/api/ollama/models/route.ts',
   'app/api/packs/sync/route.ts': 'app/api/packs/sync/route.ts',
   'app/api/packs/unmapped/[id]/map/route.ts': 'app/api/packs/unmapped/[id]/map/route.ts',
@@ -111,7 +114,10 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/rag-retrieval.service.ts': 'services/rag-retrieval.service.ts',
   'services/semantic-memory.service.ts': 'services/semantic-memory.service.ts',
   'services/translation-suggestions.service.ts': 'services/translation-suggestions.service.ts',
-  'services/wiki-run-archive.service.ts': 'services/wiki-run-archive.service.ts',
+  'services/wiki-run-archive.service.ts': [
+    'services/wiki-run-archive.service.ts',
+    'domain/knowledge/wiki-run-fingerprint.ts',
+  ],
   'services/workspace.service.ts': 'services/workspace.service.ts',
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
   'workers/evaluation.worker.ts': 'workers/evaluation.worker.ts',

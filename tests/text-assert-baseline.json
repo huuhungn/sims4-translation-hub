@@ -6,7 +6,7 @@
   "scripts/test-dictionary-reindex-classification.ts": 29,
   "scripts/test-evaluation-guards.ts": 359,
   "scripts/test-glossary-matching.ts": 2,
-  "scripts/test-glossary-status.ts": 6,
+  "scripts/test-glossary-status.ts": 5,
   "scripts/test-knowledge-sync-progress.ts": 73,
   "scripts/test-pack-sync-safety.ts": 64,
   "scripts/test-rag-quality-lab.ts": 629,

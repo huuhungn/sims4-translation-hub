@@ -49,7 +49,6 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'components/packs/PacksExplorer.tsx': 'components/packs/PacksExplorer.tsx',
   'db/schema/sourceImportRuns.ts': 'db/schema/sourceImportRuns.ts',
   'db/seed-prompt-configs.ts': 'db/seed-prompt-configs.ts',
-  'hooks/workspace/useWorkspaceInsights.ts': 'hooks/workspace/useWorkspaceInsights.ts',
   'hooks/workspace/useWorkspaceList.ts': 'hooks/workspace/useWorkspaceList.ts',
   'hooks/workspace/useWorkspaceScope.ts': 'hooks/workspace/useWorkspaceScope.ts',
   'lib/env.ts': 'lib/env.ts',

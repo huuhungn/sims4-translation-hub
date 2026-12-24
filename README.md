@@ -113,3 +113,5 @@ GET /api/dictionary/search
 ```
 
 Use `/upload` in the web UI for TS4 Extractor source imports, then use `/dictionary` for searchable, paginated explorer access with copy actions.
+
+A search text needs at least 3 characters. A shorter one reads nothing from the database and returns an empty result with `minQueryLength`.

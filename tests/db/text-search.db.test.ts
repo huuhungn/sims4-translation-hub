@@ -26,7 +26,9 @@ test('dictionary search: literal wildcards, decomposed Vietnamese, keys, and the
   );
 
   assert.deepEqual(await texts('100%'), ['Give 100% to family']);
-  assert.deepEqual(await texts('_'), ['snake_case']);
+  assert.deepEqual(await texts('e_c'), ['snake_case']);
+  // As a wildcard, `_` would match "family".
+  assert.deepEqual(await texts('a_i'), []);
   assert.deepEqual(await texts('gia đình'.normalize('NFD')), ['Cả gia đình']);
   assert.deepEqual(await texts('FAMILY'), ['Give 100% to family']);
   // A key is found with and without 0x, whole or in part.
@@ -43,7 +45,7 @@ test('dictionary search: literal wildcards, decomposed Vietnamese, keys, and the
 
 test('dictionary search counts matches up to a limit and says so', async () => {
   await db.insert(lot51StringSources).values(
-    ['Can', 'Fan', 'Man', 'Pan', 'Dog'].map((value, index) => ({
+    ['Cans', 'Fans', 'Mans', 'Pans', 'Dogs'].map((value, index) => ({
       instanceId: `0x0000B00${index}`, instanceIdShort: `0000B00${index}`, pack: 'EP01', lang: 'English', value,
       contentHash: value, sourceHash: value,
     }))
@@ -53,9 +55,9 @@ test('dictionary search counts matches up to a limit and says so', async () => {
     return [items.length, total, totalCapped, totalPages, hasMore];
   };
 
-  assert.deepEqual(await counted({ q: 'an', limit: 2, countLimit: 3 }), [2, 3, true, 2, true]);
-  assert.deepEqual(await counted({ q: 'an', limit: 2, page: 2, countLimit: 3 }), [2, 3, true, 2, false]);
-  assert.deepEqual(await counted({ q: 'an', limit: 2, countLimit: 4 }), [2, 4, false, 2, true]);
+  assert.deepEqual(await counted({ q: 'ans', limit: 2, countLimit: 3 }), [2, 3, true, 2, true]);
+  assert.deepEqual(await counted({ q: 'ans', limit: 2, page: 2, countLimit: 3 }), [2, 3, true, 2, false]);
+  assert.deepEqual(await counted({ q: 'ans', limit: 2, countLimit: 4 }), [2, 4, false, 2, true]);
   // Without a search text the whole table is counted: that is fast.
   assert.deepEqual(await counted({ limit: 2, countLimit: 3 }), [2, 5, false, 3, true]);
 });

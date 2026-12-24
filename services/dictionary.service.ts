@@ -11,7 +11,7 @@ import {
   translationVersions,
   translationSuggestions,
 } from '@/db/schema';
-import { containsPattern } from '@/lib/like-pattern';
+import { containsPattern, isTooShortToSearch, MIN_DICTIONARY_QUERY_LENGTH } from '@/lib/like-pattern';
 import { DatabaseError, ValidationError } from '@/lib/errors';
 import {
   DEFAULT_LOCALE_NAME,
@@ -189,6 +189,8 @@ export interface DictionarySearchResult {
     locales: string[];
     packs: string[];
   };
+  /** Present when `q` was too short to search: nothing was read, so the items and filter lists are empty. */
+  minQueryLength?: number;
 }
 
 function isObject(value: unknown): value is UnknownRecord {
@@ -1879,6 +1881,20 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
   const page = normalizePage(options.page);
   const limit = normalizeLimit(options.limit);
   const offset = (page - 1) * limit;
+  if (isTooShortToSearch(options.q)) {
+    return {
+      items: [],
+      total: 0,
+      totalCapped: false,
+      page,
+      limit,
+      totalPages: 1,
+      nextCursor: null,
+      hasMore: false,
+      availableFilters: { locales: [], packs: [] },
+      minQueryLength: MIN_DICTIONARY_QUERY_LENGTH,
+    };
+  }
   const whereExpr = buildDictionaryWhereClause(options);
   const countLimit = normalizeString(options.q) ? (options.countLimit ?? 10_000) : null;
   const cursor = decodeDictionaryCursor(options.cursor);

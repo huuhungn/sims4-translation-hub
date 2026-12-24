@@ -288,6 +288,13 @@
       "when": 1779804000000,
       "tag": "0040_repair_missing_objects",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1779890400000,
+      "tag": "0041_snapshot_rebaseline",
+      "breakpoints": true
     }
   ]
 }

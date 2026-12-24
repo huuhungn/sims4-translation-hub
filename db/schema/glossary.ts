@@ -36,6 +36,8 @@ export const glossary = pgTable(
     index('idx_glossary_project_id').on(table.projectId),
     index('idx_glossary_english_term').on(table.englishTerm),
     index('idx_glossary_vietnamese_term').on(table.vietnameseTerm),
+    index('idx_glossary_english_term_trgm').using('gin', table.englishTerm.op('gin_trgm_ops')),
+    index('idx_glossary_vietnamese_term_trgm').using('gin', table.vietnameseTerm.op('gin_trgm_ops')),
   ]
 );
 

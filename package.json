@@ -16,6 +16,7 @@
     "db:setup": "npm run db:init && npm run db:migrate && npm run db:seed-prompts",
     "db:seed-prompts": "tsx db/seed-prompt-configs.ts",
     "db:generate": "drizzle-kit generate",
+    "db:check-generate-empty": "tsx scripts/check-drizzle-generate-empty.ts",
     "db:migrate": "tsx db/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "test": "node scripts/run-tests.mjs",

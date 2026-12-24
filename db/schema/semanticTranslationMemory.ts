@@ -50,6 +50,8 @@ export const semanticTranslationMemory = pgTable(
     index('idx_semantic_translation_memory_file_id').on(table.fileId),
     index('idx_semantic_translation_memory_project_kind').on(table.projectKind),
     index('idx_semantic_translation_memory_scope').on(table.sourceScopeKind, table.sourceScopeKey),
+    index('idx_semantic_translation_memory_english_text_trgm').using('gin', table.englishText.op('gin_trgm_ops')),
+    index('idx_semantic_translation_memory_vietnamese_text_trgm').using('gin', table.vietnameseText.op('gin_trgm_ops')),
   ]
 );
 

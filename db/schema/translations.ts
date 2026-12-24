@@ -134,6 +134,10 @@ export const translations = pgTable(
       table.sourceScopeKey,
       table.fileId
     ),
+    index('idx_translations_vietnamese_text_trgm').using('gin', table.vietnameseText.op('gin_trgm_ops')),
+    index('idx_translations_string_key_trgm').using('gin', table.stringKey.op('gin_trgm_ops')),
+    index('idx_translations_english_text_trgm').using('gin', table.englishText.op('gin_trgm_ops')),
+    index('idx_translations_ai_suggestion_trgm').using('gin', table.aiSuggestion.op('gin_trgm_ops')),
   ]
 );
 

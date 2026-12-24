@@ -141,6 +141,9 @@ jobs:
         run: npm run db:migrate
       - name: Migration snapshots consistent (drizzle-kit check)
         run: npx drizzle-kit check
+      - name: db/schema matches the latest snapshot (drizzle-kit generate emits nothing)
+        # Generates into a temp copy of db/migrations; no DB connection (SPEC G3, W4-04).
+        run: npm run db:check-generate-empty
       - name: Unauthenticated TEST Redis access is refused (checked here, after setup, so Redis is up)
         run: |
           out="$(docker exec s4hub-test-redis redis-cli ping 2>&1 || true)"

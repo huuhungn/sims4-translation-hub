@@ -273,7 +273,7 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
   `db/migrations/**`, `db/schema/**`, `services/workspace.service.ts`, `services/translation.service.ts`,
   `services/translation-suggestions.service.ts` and `services/evaluation.service.ts` are never claimed by two waves.
   `package-lock.json` is single-claim too: lockfile edits are never line-disjoint (lockfile waves: W0-10, W2-01, W2-02,
-  W2-03, W3-09, W5-08, W6-03; after merging one, the next rebases and regenerates with a clean `npm ci`).
+  W2-03, W3-09, W5-08, W6-03, W6-09c; after merging one, the next rebases and regenerates with a clean `npm ci`).
   Shared files (`package.json`, `.github/workflows/ci.yml`, `docker-compose.yml`, `Dockerfile`, `tsconfig.json`, `eslint.config.mjs`,
   `tests/_lib/module-source.ts`, `tests/text-assert-baseline.json`, `tests/architecture/boundary-allowlist.json`,
   `tests/architecture/untouched-writers.json`) may be claimed by two waves only for disjoint lines (state the lines or
@@ -2652,23 +2652,28 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 
 ### W6-09b Delete `xml-dlc-parser` and orphan ETL scripts
 - Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-09a; OWNER-NOTIFY: no
-- Files: `xml-dlc-parser` and the orphan ETL scripts of deadcode F8; npm scripts for loaders that stay.
+- Files: `xml-dlc-parser` (deadcode F6) and the orphan ETL scripts of deadcode F8; npm scripts for loaders that stay.
 - Steps / Verify / Rollback: as W6-09a.
 - Roadmap correction (2026-12-24, at execution): the Files line pointed at deadcode F13, which lists only untracked
-  local files and `.agent/`; the orphan ETL scripts are deadcode F8. It now says F8. Per F8 and a repo-wide grep at
+  local files and `.agent/`; the orphan ETL scripts are deadcode F8. It now says F8. Per F6 (`lib/xml-dlc-parser.ts`),
+  F8 (the three scripts) and a repo-wide grep at
   `origin/main` cc4d0e3 (no importer, npm script, test or doc reference), this wave deletes `lib/xml-dlc-parser.ts`,
   `scripts/parse_ini.ts`, `scripts/etl/check-table.ts` and `scripts/etl/import-glossary.ts`, and adds npm scripts
   `etl:load-string-contexts`, `etl:load-locale-strings` and `qa:bench-rag` for the loaders that stay.
   `embed-knowledge-base.ts` and `extract-glossary-candidates.ts` stay (F8: owner question; still read by
   `scripts/test-knowledge-sync-progress.ts`); `scripts/qa/check-glossary-violations.ts` is already gone. `csv-parse`
   (only user was `import-glossary.ts`) stays installed: removing it edits `package-lock.json`, which this wave does not
-  claim.
+  claim; W6-09c owns the uninstall. `scripts/etl/glossary_candidates_final.csv` (367 lines, only reader was
+  `import-glossary.ts`) is dead data; it moves to W6-09c by the size rule, which deletes it instead of moving it to
+  `data/` as ops F18 suggests.
 
 ### W6-09c Delete remaining dead files, add `knip.json`
 - Type: refactor (dead code); Size: ~150 plus deletions up to about 400; Deps: W6-09a, W6-09b; Parallel: yes;
   OWNER-NOTIFY: no
 - Goal: deadcode F17, ops F18: empty `docker` file, stale cleanup audit, any overflow from W6-09a/b; `knip.json` with
-  an informational CI step. Untracked local files stay (SPEC default 23).
+  an informational CI step. Untracked local files stay (SPEC default 23). From W6-09b: delete
+  `scripts/etl/glossary_candidates_final.csv` (dead data, not moved to `data/`) and uninstall `csv-parse`
+  (`package.json`, `package-lock.json`; deadcode F8 line 161).
 - Verify: `STD`; `npx knip` unused files = 0.
 - Rollback: `REVERT`.
 

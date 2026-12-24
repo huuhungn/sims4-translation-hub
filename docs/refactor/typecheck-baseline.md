@@ -12,6 +12,8 @@ later `behavior-change` wave. Find them with `git grep -n "refactor-baseline"`.
 
 W5-06 removed a third entry, `scripts/ops/stale-score-reevaluation-run.ts` (`classifyManualReview`, the legacy flag `'glossary_locked_missing'`): the W0-06 read-only scan found no persisted score carrying it and no code emits it (SPEC default answer 8), so dropping the check moves no row to another category.
 
+W6-09b deleted `scripts/etl/import-glossary.ts`, so 3 of the ten fixes below no longer apply.
+
 The ten type-only fixes:
 
 - `scripts/etl/import-glossary.ts`: cast the `csv-parse` result to `Array<Record<string, string>>` (3 errors).

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { gameKnowledgeBase, translations } from '../../db/schema';
+import { staleScoreSql } from '../../domain/evaluation/freshness';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
 import { loadLocalEnvFile } from '../../lib/load-local-env';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
@@ -87,9 +88,7 @@ async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
   const promptHash = buildEvaluationPromptHash(prompts.evaluationPrompt);
   const modelName = getConfiguredEvaluationChatModelName();
   const stalePredicate = sql`
-    coalesce(score ->> 'evaluationVersion', '') <> ${EVALUATION_VERSION}
-    or coalesce(score ->> 'promptHash', '') <> ${promptHash}
-    or coalesce(score ->> 'modelName', '') <> ${modelName}
+    ${staleScoreSql(sql, 'score', { evaluationVersion: EVALUATION_VERSION, promptHash, modelName }, '\n    or ')}
   `;
   const notScoredPredicate = sql`
     coalesce(score ->> 'scoreStatus', '') = 'not_scored'

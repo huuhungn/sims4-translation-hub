@@ -44,14 +44,17 @@ export function getWorkspaceShortcutAction(
 
 /**
  * What has the focus when a plain key (no modifier) is pressed:
- * page = nothing in particular, row = the open-row button of a list row, button = any other button,
- * control = something that needs the key itself (input, select, link, scroll area, open menu).
+ * page = nothing in particular, row = the open-row button of the selected list row, button = any other button (the
+ * open-row button of another row included: Enter there opens that row, it must not approve the selected one),
+ * control = something that needs the key itself (input, select, link, scroll area, open menu, a panel that took the focus
+ * back from a dialog).
  */
 export type WorkspaceKeyFocus = 'page' | 'row' | 'button' | 'control';
 
 export function getWorkspaceKeyFocus(target: Element | null): WorkspaceKeyFocus {
+  if (target?.matches('[data-dialog-return]')) return 'control';
   if (!target || target.matches('html, body, [tabindex="-1"], [data-virtuoso-scroller]')) return 'page';
-  if (target.matches('[data-workspace-row]')) return 'row';
+  if (target.matches('[data-workspace-row][aria-current]')) return 'row';
   return target.matches('button:not([aria-haspopup])') ? 'button' : 'control';
 }
 

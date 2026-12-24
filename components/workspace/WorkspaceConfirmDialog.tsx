@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -12,6 +12,8 @@ type WorkspaceConfirmDialogProps = {
   confirming: boolean;
   /** Disables only the confirm button, e.g. while a required input is empty. */
   confirmDisabled?: boolean;
+  /** Why the last confirm failed. Shown here because the page behind an open dialog is inert. */
+  error?: string | null;
   tone?: 'danger' | 'warning';
   onCancel: () => void;
   onConfirm: () => void;
@@ -27,6 +29,7 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
     confirmLabel,
     confirming,
     confirmDisabled = false,
+    error,
     tone = 'danger',
     onCancel,
     onConfirm,
@@ -37,6 +40,8 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  // An error from before this dialog opened is not about its action.
+  const [attempted, setAttempted] = useState(false);
 
   // showModal() makes the page behind inert and keeps Tab inside. Focus starts on the field to fill in, else on Cancel,
   // so Enter never confirms by accident, and goes back to the opener afterwards.
@@ -47,7 +52,12 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
     dialog.showModal();
     (dialog.querySelector<HTMLElement>('input, textarea') ?? cancelRef.current)?.focus();
     return () => {
-      if (opener instanceof HTMLElement) opener.focus();
+      setAttempted(false);
+      if (!(opener instanceof HTMLElement)) return;
+      opener.focus();
+      // An opener that the action disabled cannot take the focus. Its panel does, so the focus never falls to the page,
+      // where the next Enter approves a row.
+      if (document.activeElement !== opener) opener.closest<HTMLElement>('[data-dialog-return]')?.focus();
     };
   }, [isOpen]);
 
@@ -75,6 +85,11 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
         event.preventDefault();
         if (!confirming) onCancel();
       }}
+      // Chromium closes the dialog on a second Escape in a row without a cancelable event.
+      onClose={() => {
+        if (confirming) dialogRef.current?.showModal();
+        else onCancel();
+      }}
       className="m-auto max-h-[calc(100dvh-3rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-secondary p-5 text-foreground shadow-2xl shadow-black/50 backdrop:bg-foreground/55"
     >
       <div className="flex items-start justify-between gap-3">
@@ -100,6 +115,12 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
 
       {children ? <div className="mt-4">{children}</div> : null}
 
+      {attempted && error ? (
+        <div role="alert" className="mt-3 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-700">
+          {error}
+        </div>
+      ) : null}
+
       <div className="mt-5 flex items-center justify-end gap-2">
         <button
           ref={cancelRef}
@@ -112,7 +133,10 @@ export function WorkspaceConfirmDialog(props: WorkspaceConfirmDialogProps) {
         </button>
         <button
           type="button"
-          onClick={onConfirm}
+          onClick={() => {
+            setAttempted(true);
+            onConfirm();
+          }}
           disabled={confirming || confirmDisabled}
           className={cn(
             'inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-40',

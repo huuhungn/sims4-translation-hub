@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { WorkspaceConfirmDialog } from '../components/workspace/WorkspaceConfirmDialog';
-import { findNextUnapprovedIndex, getWorkspaceRowKeyAction, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
+import { findNextUnapprovedIndex, getWorkspaceKeyFocus, getWorkspaceRowKeyAction, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
 
 const free = { modalOpen: false, inOtherEditable: false };
 const ev = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }> = {}) => ({
@@ -76,6 +76,32 @@ assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown'), page), 'next-row');
 assert.equal(getWorkspaceRowKeyAction(ev('ArrowUp'), { ...page, focus: 'button' }), 'previous-row');
 assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown'), { ...page, focus: 'control' }), null);
 assert.equal(getWorkspaceRowKeyAction(ev('ArrowDown', { altKey: true }), page), null);
+
+// What the focus is on. The stub answers the simple selectors the function uses: tag, [attr], [attr="value"], :not([attr]).
+const element = (tag: string, attributes: Record<string, string> = {}) => ({
+  matches: (selectors: string) =>
+    selectors.split(', ').some((selector) => {
+      const positive = selector.replace(/:not\(\[([\w-]+)\]\)/g, (_, name: string) => (name in attributes ? '[never-set]' : ''));
+      const [, wantedTag] = /^(\w*)/.exec(positive)!;
+      return (
+        (!wantedTag || wantedTag === tag) &&
+        [...positive.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].every(
+          ([, name, value]) => name in attributes && (value === undefined || attributes[name] === value)
+        )
+      );
+    }),
+}) as unknown as Element;
+assert.equal(getWorkspaceKeyFocus(null), 'page');
+assert.equal(getWorkspaceKeyFocus(element('body')), 'page');
+assert.equal(getWorkspaceKeyFocus(element('div', { tabindex: '-1' })), 'page');
+assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '', 'aria-current': 'true' })), 'row');
+// Regression: Enter on the open-row button of another row approved the selected row.
+assert.equal(getWorkspaceKeyFocus(element('button', { 'data-workspace-row': '' })), 'button');
+assert.equal(getWorkspaceKeyFocus(element('button')), 'button');
+assert.equal(getWorkspaceKeyFocus(element('button', { 'aria-haspopup': 'listbox' })), 'control');
+assert.equal(getWorkspaceKeyFocus(element('input')), 'control');
+// A panel that takes the focus back from its dialog is not the page: a second Enter must not approve the selected row.
+assert.equal(getWorkspaceKeyFocus(element('div', { tabindex: '-1', 'data-dialog-return': '' })), 'control');
 
 // The page ignores its keys while `dialog[open]` matches, so the confirm dialog has to be a real <dialog>.
 const dialogMarkup = renderToStaticMarkup(

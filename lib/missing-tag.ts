@@ -4,6 +4,7 @@ import { compareProtectedSyntax, extractProtectedSyntax, syntaxKey } from './pro
 export function getNextMissingTag(sourceText: string, draft: string): string | null {
   if (compareProtectedSyntax(sourceText, draft).matches) return null;
   const left = extractProtectedSyntax(draft).map(syntaxKey);
+  const missing: string[] = [];
   for (const item of extractProtectedSyntax(sourceText)) {
     const index = left.indexOf(syntaxKey(item));
     if (index >= 0) {
@@ -13,7 +14,8 @@ export function getNextMissingTag(sourceText: string, draft: string): string | n
     // A pronoun token may be written as a gender branch of the same Sim instead.
     const pronounSlot = /^\{(\d+)\.SimPronoun/i.exec(item.text)?.[1];
     if (pronounSlot && left.some((key) => key.startsWith(`placeholder:{M${pronounSlot}.`))) continue;
-    return item.text;
+    missing.push(item.text);
   }
-  return null;
+  // A verb form ({S0.is}{P0.are}) may be left out in Vietnamese, so number branches come after the tags that must be there.
+  return missing.find((text) => !/^\{[SP]\d*\./i.test(text)) ?? missing[0] ?? null;
 }

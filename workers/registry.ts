@@ -1,6 +1,6 @@
 import type { Worker } from 'bullmq';
 
-export type ProcessQueue = 'eval' | 'semantic' | 'dictionary' | 'batch' | 'ai' | 'bulk' | 'knowledge';
+export type ProcessQueue = 'eval' | 'semantic' | 'dictionary' | 'batch' | 'ai' | 'bulk' | 'knowledge' | 'probe';
 export type AnyWorker = Worker<unknown, unknown, string>;
 
 export interface WorkerRegistryEntry {
@@ -16,7 +16,8 @@ export interface WorkerRegistryEntry {
 }
 
 // Bootstrap order. Worker modules read env and open connections at import, so `load` imports them lazily, after
-// `loadLocalEnvFile()`; this file imports nothing at runtime.
+// `loadLocalEnvFile()`; this file imports nothing at runtime. The probe row exists only on the SCRATCH stack, where
+// docker-compose.scratch.yml sets `SCRATCH_PROBE_QUEUE`.
 export const WORKER_REGISTRY: readonly WorkerRegistryEntry[] = [
   {
     queue: 'eval',
@@ -68,4 +69,15 @@ export const WORKER_REGISTRY: readonly WorkerRegistryEntry[] = [
     localSafe: true,
     load: async () => (await import('./knowledge-sync.worker')).knowledgeSyncWorker as AnyWorker,
   },
+  ...(process.env.SCRATCH_PROBE_QUEUE === '1'
+    ? [
+        {
+          queue: 'probe' as const,
+          logLabel: 'Scratch Probe Worker',
+          label: 'scratch probe',
+          localSafe: false,
+          load: async () => (await import('./scratch-probe.worker')).scratchProbeWorker as AnyWorker,
+        },
+      ]
+    : []),
 ];

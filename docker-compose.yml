@@ -146,7 +146,11 @@ services:
     pull_policy: never
     container_name: sims4-worker
     restart: unless-stopped
-    command: [ "npm", "run", "worker" ]
+    # Not `npm run worker`: the `tsx` CLI kills its child when the child does not answer SIGTERM within about 60 ms.
+    command: [ "node", "--import", "tsx", "run-worker.ts" ]
+    init: true
+    # Longer than SHUTDOWN_TIMEOUT_MS in run-worker.ts.
+    stop_grace_period: 60s
     env_file:
       - .env
     extra_hosts:

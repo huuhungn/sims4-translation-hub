@@ -132,6 +132,7 @@
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "knip": "^6.58.0",
     "playwright": "1.65.2",
     "tailwindcss": "^4",
     "typescript": "^5.9.3"

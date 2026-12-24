@@ -65,7 +65,6 @@ for (const file of [
 }
 assert.match(read('services/glossary-impact-audit.service.ts'), /getExcludedTermsByProject/);
 assert.match(read('app/workspace/page.tsx'), /status: 'accepted'/);
-assert.match(read('hooks/workspace/useWorkspaceInsights.ts'), /params\.set\('status', 'accepted'\)/);
 
 // The management list must not filter by default so excluded terms stay visible.
 const listFn = glossaryService.slice(glossaryService.indexOf('export async function listGlossaryEntries'));

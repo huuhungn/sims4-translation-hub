@@ -2639,9 +2639,9 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Acceptance: all ops scripts reject unknown flags; outside callers verified.
 - Rollback: `REVERT`.
 - Roadmap correction (W6-05c, 2026-12-25): (1) the Verify line named only the unknown-flag case, but `strict: true` and
-  the Goal also change these recorded cases: `--x=y` is now read (it was ignored), and a value flag without its value, a
-  switch with a value (`--dry-run=7`) and a stray argument exit 2. Every `--x y` case of a value flag and every default is
-  unchanged. (2) The acceptance line covers all ops scripts, so the flag-free ones, `glossary-term-suggestions.ts` (it
+  the Goal also change these recorded cases: `--x=y` is now read (it was ignored), and a value flag without its value
+  (`--x=` too), a switch with a value (`--dry-run=7`) and a stray argument exit 2. Every `--x y` case of a value flag
+  and every default is unchanged. (2) The acceptance line covers all ops scripts, so the flag-free ones, `glossary-term-suggestions.ts` (it
   exited 1) and the two SCRATCH tools use `parseFlags` too. `reevaluate-fallback-scores.ts` stays lenient until W6-06c
   characterizes it; that wave then moves it to `parseFlags`. (3) `full-game-automation-run.ts` calls
   `buildApprovedWarningReviewReport()`, whose default argument parsed the command line of the run around it, so a strict
@@ -2660,7 +2660,9 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   `scripts/ops/reevaluate-fallback-scores.ts` still import `dotenv/config` (the second also `lib/load-local-env.ts`) and
   print no DB banner: both are in `tests/architecture/untouched-writers.json` with `characterizedBy: null`, so the CI
   check blocks added lines. New wave **W6-06c** (row added in the next status sync; Deps: W6-06): a tests-only PR
-  characterizes both writers, then a refactor PR moves them to `lib/env-loader-config.ts` and `printDbTarget()`.
+  characterizes both writers, then a refactor PR moves them to `lib/env-loader-config.ts` and `printDbTarget()`, and a
+  separate behavior-change PR moves `reevaluate-fallback-scores.ts` to `parseFlags` and drops its exemptions in
+  `tests/ops-cli-flags.test.ts` and `tests/ops-run-output.test.ts` (the acceptance line of W6-05c).
 
 ### W6-06b Env loader: shell env wins over `.env.local`
 - Type: behavior-change; Size: ~80; Deps: W6-06; Parallel: yes with W6-07a..W6-11b (not W6-05a/b, which edit dotenv

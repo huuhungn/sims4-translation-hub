@@ -88,7 +88,7 @@ function flagsOf(script: string): string[] {
 
 function singleFlagCases(flag: string): string[][] {
   const value = VALUE_SAMPLES[flag] ?? '7';
-  return [[flag], [flag, value], [`${flag}=${value}`]];
+  return [[flag], [flag, value], [`${flag}=${value}`], [`${flag}=`]];
 }
 
 function characterize(script: string, parse: (argv: string[]) => unknown) {
@@ -133,7 +133,7 @@ function characterizeAll() {
   );
 }
 
-test('each reachable ops parser gives the recorded options for missing, `--x y`, `--x=y` and unknown flags', () => {
+test('each reachable ops parser gives the recorded options for missing, `--x y`, `--x=y`, `--x=` and unknown flags', () => {
   const actual = characterizeAll();
   if (UPDATE) writeFileSync(CASES_FILE, `${JSON.stringify(actual, null, 2)}\n`);
   const expected = JSON.parse(readFileSync(path.join(__dirname, 'fixtures', 'ops-cli', 'parse-cases.json'), 'utf8'));

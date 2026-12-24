@@ -233,7 +233,7 @@ function selfTest(): void {
   }) as typeof fetch;
   try {
     const cases = [[], ['--base-url', 'http://127.0.0.1:3000'], ['--base-url', 'http://localhost:3000'],
-      ['--base-url', 'http://127.0.0.1:3100.evil'], ['--base-url=http://127.0.0.1:3000'], ['--base-url=']];
+      ['--base-url', 'http://127.0.0.1:3100.evil'], ['--base-url=http://127.0.0.1:3000']];
     for (const argv of cases) {
       const refusal = baseUrlRefusal(readValue(parseFlags(argv, ['--base-url']), '--base-url'));
       assert.ok(refusal, `refused: ${JSON.stringify(argv)}`);

@@ -17,7 +17,6 @@ import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
   CandidateScore,
-  ProjectKind,
   ResolvedWorkspaceScope,
   SourceScopeKind,
   TranslationStatus,
@@ -31,7 +30,17 @@ import {
   scheduleSemanticSync,
   type SemanticScheduleResult,
 } from '@/services/semantic-memory.service';
-import { listWorkspaceOptions, type WorkspaceOptionDto } from '@/services/translation-suggestions.service';
+import { listWorkspaceOptions } from '@/services/translation-suggestions.service';
+import type {
+  WorkspaceBatchTransitionItemOf,
+  WorkspaceBulkApprovalRevertDataOf,
+  WorkspaceBulkApproveDataOf,
+  WorkspaceBulkUnapproveDataOf,
+  WorkspaceDetailOf,
+  WorkspaceDisplayStatus,
+  WorkspaceListItemOf,
+} from '@/contracts/workspace';
+import type { WorkspaceOptionDto } from '@/contracts/workspace-options';
 import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
 import { writeStbl } from '@/lib/stbl-writer';
@@ -48,7 +57,6 @@ import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-prefl
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 import { listLintDismissals } from '@/services/lint-dismissal.service';
-import type { LintDismissals } from '@/lib/lint-dismissal';
 
 export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
 export { WORKSPACE_CONTENT_FILTERS, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
@@ -102,16 +110,7 @@ interface WorkspaceFilterScope {
   search?: string;
 }
 
-export const WORKSPACE_DISPLAY_STATUSES = [
-  'not_translated',
-  'draft',
-  'ai_suggested',
-  'needs_review',
-  'approved',
-  'rejected',
-] as const;
-
-export type WorkspaceDisplayStatus = (typeof WORKSPACE_DISPLAY_STATUSES)[number];
+export type { WorkspaceDisplayStatus } from '@/contracts/workspace';
 export type WorkspaceStatusFilter = TranslationStatus | WorkspaceDisplayStatus;
 export type WorkspaceSourceStateFilter =
   | 'active'
@@ -123,135 +122,14 @@ export type WorkspaceSourceStateFilter =
   | 'target_candidate_added'
   | 'target_unchanged';
 
-export interface WorkspaceListItem {
-  id: string;
-  translationId: number | null;
-  sourceId: string | null;
-  entryKey: string;
-  entryPack: string;
-  sourceText: string;
-  sourceLifecycle: 'active' | 'missing';
-  sourceImportState?: string | null;
-  targetImportState?: string | null;
-  sourceMissingSince: Date | null;
-  sourceContentChanged: boolean;
-  previousSourceText: string | null;
-  currentSourceText: string;
-  sourceChangeSummary: {
-    changed: boolean;
-    missing: boolean;
-    previousText: string | null;
-    currentText: string;
-  };
-  translatedText: string;
-  instanceId: string;
-  dlcTag: string;
-  sourceScopeKind: SourceScopeKind;
-  sourceScopeKey: string;
-  sourceLabel: string | null;
-  stringKey: string | null;
-  englishText: string;
-  vietnameseText: string;
-  aiSuggestion: string | null;
-  status: TranslationStatus;
-  displayStatus: WorkspaceDisplayStatus;
-  hasSuggestions: boolean;
-  aiProcessing: boolean;
-  aiProcessingSuggestionId: number | null;
-  humanDraftSuggestionId: number | null;
-  humanDraftText: string | null;
-  suggestionCount: number;
-  confidenceScore: number | null;
-  version: number;
-  lastEditedBy: string;
-  updatedAt: Date;
-  fileId: string | null;
-  fileSlug: string | null;
-  fileTitle: string | null;
-}
+export type WorkspaceListItem = WorkspaceListItemOf<Date>;
+export type WorkspaceDetail = WorkspaceDetailOf<Date, WorkspaceOptionDto>;
 
-export interface WorkspaceDetail extends WorkspaceListItem {
-  projectId: string | null;
-  projectKey: string | null;
-  projectName: string | null;
-  projectKind: ProjectKind | null;
-  evaluationReason: string | null;
-  candidates: string[];
-  candidateScores: CandidateScore[] | null;
-  vectorContext: Array<{
-    memoryId: number;
-    englishText: string;
-    vietnameseText: string;
-    distance: number;
-    sourceLabel: string | null;
-    instanceId: string;
-    dlcTag: string | null;
-  }>;
-  history: Array<{
-    id: number;
-    version: number;
-    vietnameseText: string;
-    editedBy: string;
-    editSource: string;
-    createdAt: Date;
-  }>;
-  options: WorkspaceOptionDto[];
-  /** Lint warnings a reviewer dismissed that still hold for the saved text (see lib/lint-dismissal.ts). */
-  lintDismissals: LintDismissals;
-  glossaryMatches: Array<{
-    id: number;
-    englishTerm: string;
-    vietnameseTerm: string;
-    rulesContext: string | null;
-    isLocked?: boolean;
-  }>;
-  translationMemory: Array<{
-    memoryId: number;
-    translationId: number;
-    englishText: string;
-    vietnameseText: string;
-    dlcTag: string | null;
-    sourceLabel?: string | null;
-    distance: number;
-  }>;
-}
-
-interface WorkspaceStatusMutationResult {
-  id: number;
-  status: TranslationStatus;
-  version: number;
-  updatedAt: Date;
-  semanticMemory?: SemanticScheduleResult;
-}
-
-interface WorkspaceBulkApproveResult {
-  requestedCount: number;
-  approvedCount: number;
-  skippedCount: number;
-  approvedIds: number[];
-  updated: WorkspaceStatusMutationResult[];
-  /** Status each approved row had before this approve, so the workspace can undo it exactly. */
-  previousStatuses: Array<{ id: number; status: TranslationStatus }>;
-  semanticMemory?: SemanticBatchScheduleSummary;
-}
-
-interface WorkspaceBulkApprovalRevertResult {
-  requestedCount: number;
-  revertedCount: number;
-  skippedCount: number;
-  revertedIds: number[];
-  updated: WorkspaceStatusMutationResult[];
-  semanticMemory?: SemanticBatchScheduleSummary;
-}
-
-interface WorkspaceBulkUnapproveResult {
-  requestedCount: number;
-  unapprovedCount: number;
-  skippedCount: number;
-  unapprovedIds: number[];
-  updated: WorkspaceStatusMutationResult[];
-  semanticMemory?: SemanticBatchScheduleSummary;
-}
+type WorkspaceStatusMutationResult = WorkspaceBatchTransitionItemOf<Date> & { semanticMemory?: SemanticScheduleResult };
+type WithSemanticSummary<T> = T & { semanticMemory?: SemanticBatchScheduleSummary };
+type WorkspaceBulkApproveResult = WithSemanticSummary<WorkspaceBulkApproveDataOf<Date>>;
+type WorkspaceBulkApprovalRevertResult = WithSemanticSummary<WorkspaceBulkApprovalRevertDataOf<Date>>;
+type WorkspaceBulkUnapproveResult = WithSemanticSummary<WorkspaceBulkUnapproveDataOf<Date>>;
 
 interface SemanticBatchScheduleSummary {
   queuedCount: number;

@@ -1,11 +1,9 @@
-// W6-11a: pins the output of both wiki run fingerprint and bucket builders as they were before the move into
-// `domain/knowledge/wiki-run-fingerprint.ts` (list route copy and archive service copy). W6-11b changes the
-// fingerprint on purpose; these cases show the old outputs it starts from.
+// W6-11a pinned both wiki run fingerprint builders (list route copy and archive service copy); W6-11b replaced them
+// with one that includes `namespaceScope`. `oldList` and `oldArchive` are the outputs pinned by W6-11a.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getArchiveWikiRunBucket,
-  getArchiveWikiRunFingerprint,
   getWikiRunBucket,
   getWikiRunFingerprint,
   type WikiRunRow,
@@ -15,8 +13,10 @@ type Case = {
   name: string;
   processedCount: number;
   summary: Record<string, unknown>;
-  list: string;
-  archive: string;
+  oldList: string;
+  oldArchive: string;
+  /** Set only where the shared fingerprint differs from `oldList` (blank strings now count as missing). */
+  now?: string;
   listBucket: string;
   archiveBucket: string;
 };
@@ -33,8 +33,8 @@ const cases: Case[] = [
       maxRevisionId: 999,
       maxRevisionTimestamp: '2026-12-01T00:00:00Z',
     },
-    list: 'sims_fandom_api_fanon|delta|fanon|12|40|999|2026-12-01T00:00:00Z',
-    archive: 'sims_fandom_api_fanon|delta|12|40|999|2026-12-01T00:00:00Z',
+    oldList: 'sims_fandom_api_fanon|delta|fanon|12|40|999|2026-12-01T00:00:00Z',
+    oldArchive: 'sims_fandom_api_fanon|delta|12|40|999|2026-12-01T00:00:00Z',
     listBucket: 'api_delta',
     archiveBucket: 'unknown',
   },
@@ -42,8 +42,8 @@ const cases: Case[] = [
     name: 'empty summary falls back to processedCount',
     processedCount: 7,
     summary: {},
-    list: 'unknown_source|local|unknown|n/a|7|n/a|n/a',
-    archive: 'unknown_source|local|n/a|7|n/a|n/a',
+    oldList: 'unknown_source|local|unknown|n/a|7|n/a|n/a',
+    oldArchive: 'unknown_source|local|n/a|7|n/a|n/a',
     listBucket: 'unknown',
     archiveBucket: 'unknown',
   },
@@ -57,8 +57,9 @@ const cases: Case[] = [
       pageCount: 5,
       dumpTimestamp: '2026-11-30',
     },
-    list: 'local_xml_dump||main|5|3|n/a|2026-11-30',
-    archive: 'local_xml_dump|local|5|3|n/a|2026-11-30',
+    oldList: 'local_xml_dump||main|5|3|n/a|2026-11-30',
+    oldArchive: 'local_xml_dump|local|5|3|n/a|2026-11-30',
+    now: 'local_xml_dump|local|main|5|3|n/a|2026-11-30',
     listBucket: 'local_dump',
     archiveBucket: 'local_dump',
   },
@@ -66,8 +67,8 @@ const cases: Case[] = [
     name: 'main API full with non-numeric counts',
     processedCount: 9,
     summary: { sourceLabel: 'sims_fandom_api', apiMode: 'full', pageCount: '12', chunkCount: Number.NaN },
-    list: 'sims_fandom_api|full|main|n/a|9|n/a|n/a',
-    archive: 'sims_fandom_api|full|n/a|9|n/a|n/a',
+    oldList: 'sims_fandom_api|full|main|n/a|9|n/a|n/a',
+    oldArchive: 'sims_fandom_api|full|n/a|9|n/a|n/a',
     listBucket: 'api_full',
     archiveBucket: 'api_full',
   },
@@ -80,12 +81,37 @@ function row(processedCount: number, summary: unknown): WikiRunRow {
 for (const c of cases) {
   test(`wiki run builders: ${c.name}`, () => {
     const input = { processedCount: c.processedCount, summary: c.summary };
-    assert.equal(getWikiRunFingerprint(input), c.list);
-    assert.equal(getArchiveWikiRunFingerprint(input), c.archive);
+    const fingerprint = getWikiRunFingerprint(input);
+    assert.equal(fingerprint, c.now ?? c.oldList);
+    // The archive service only gained the namespaceScope part (index 2): its duplicate groups can split, never merge.
+    assert.equal(fingerprint.split('|').filter((_, index) => index !== 2).join('|'), c.oldArchive);
     assert.equal(getWikiRunBucket(c.summary), c.listBucket);
     assert.equal(getArchiveWikiRunBucket(row(c.processedCount, c.summary)), c.archiveBucket);
   });
 }
+
+test('runs that differ only in namespaceScope are no longer duplicates', () => {
+  const summary = { sourceLabel: 'custom_label', apiMode: 'full', pageCount: 5, chunkCount: 8, maxRevisionId: 9 };
+  // Old archive output for both runs: 'custom_label|full|5|8|9|n/a'.
+  assert.equal(
+    getWikiRunFingerprint({ processedCount: 8, summary: { ...summary, namespaceScope: 'main' } }),
+    'custom_label|full|main|5|8|9|n/a',
+  );
+  assert.equal(
+    getWikiRunFingerprint({ processedCount: 8, summary: { ...summary, namespaceScope: 'fanon' } }),
+    'custom_label|full|fanon|5|8|9|n/a',
+  );
+});
+
+test('blank strings fall back like missing ones', () => {
+  assert.equal(
+    getWikiRunFingerprint({
+      processedCount: 3,
+      summary: { sourceLabel: 'sims_fandom_api', namespaceScope: ' ', maxRevisionTimestamp: '', dumpTimestamp: '2026-11-30' },
+    }),
+    'sims_fandom_api|local|main|n/a|3|n/a|2026-11-30',
+  );
+});
 
 test('archive bucket reads a non-object summary as empty', () => {
   assert.equal(getArchiveWikiRunBucket(row(1, null)), 'unknown');

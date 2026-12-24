@@ -1,99 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  CandidateScore,
-  ProjectKind,
-  TranslationSuggestionSourceExtended,
-  TranslationSuggestionStatus,
-} from '@/types';
-import type { GlossaryMatchRule } from '@/lib/glossary-matching';
-import type { LintDismissals } from '@/lib/lint-dismissal';
-import type { WorkspaceListItemHook } from './useWorkspaceList';
-
-export type WorkspaceDetailHook = WorkspaceListItemHook & {
-  projectId: string | null;
-  projectKey: string | null;
-  projectName: string | null;
-  projectKind: ProjectKind | null;
-  evaluationReason: string | null;
-  candidates: string[];
-  candidateScores: CandidateScore[] | null;
-  vectorContext: Array<{
-    memoryId: number;
-    englishText: string;
-    vietnameseText: string;
-    distance: number;
-    sourceLabel: string | null;
-    instanceId: string;
-    dlcTag: string | null;
-  }>;
-  history: Array<{
-    id: number;
-    version: number;
-    vietnameseText: string;
-    editedBy: string;
-    editSource: string;
-    createdAt: string;
-  }>;
-  options: Array<{
-    id: number;
-    rawId?: number;
-    optionKey?: string;
-    kind?: 'suggestion' | 'history';
-    translationId: number;
-    suggestedText: string;
-    text?: string;
-    source: TranslationSuggestionSourceExtended;
-    sourceLabel?: string;
-    status: TranslationSuggestionStatus;
-    errorMessage: string | null;
-    completedAt: string | null;
-    createdBy: string;
-    createdAt: string;
-    updatedAt: string;
-    version?: number | null;
-    editedBy?: string | null;
-    editSource?: string | null;
-    score?: number | null;
-    scorePercent?: number | null;
-    scoreReasoning?: string | null;
-    scoreRank?: number | null;
-    isRecommended?: boolean;
-  }>;
-  lintDismissals?: LintDismissals;
-  glossaryMatches: Array<{
-    id: number;
-    englishTerm: string;
-    vietnameseTerm: string;
-    rulesContext: string | null;
-    isLocked?: boolean;
-  } & GlossaryMatchRule>;
-  translationMemory: Array<{
-    memoryId: number;
-    translationId: number;
-    englishText: string;
-    vietnameseText: string;
-    dlcTag: string | null;
-    sourceLabel?: string | null;
-    distance: number;
-  }>;
-};
+import type { TranslationSuggestionStatus } from '@/types';
+import { normalizeDisplayStatus, type WorkspaceDetail, type WorkspaceListItem } from '@/contracts/workspace';
 
 type WorkspaceDetailResponse = {
   success: boolean;
-  data?: WorkspaceDetailHook;
+  data?: WorkspaceDetail;
   error?: { message?: string };
 };
-
-function normalizeDisplayStatus(status: unknown): WorkspaceListItemHook['displayStatus'] {
-  return status === 'not_translated' ||
-    status === 'draft' ||
-    status === 'ai_suggested' ||
-    status === 'needs_review' ||
-    status === 'approved' ||
-    status === 'rejected'
-    ? status
-    : 'not_translated';
-}
 
 function normalizeSuggestionStatus(status: unknown): TranslationSuggestionStatus {
   return status === 'ready' || status === 'processing' || status === 'failed' ? status : 'ready';
@@ -105,7 +18,7 @@ function normalizePositiveInteger(value: unknown): number | null {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-function normalizeDetail(data: WorkspaceDetailHook): WorkspaceDetailHook {
+function normalizeDetail(data: WorkspaceDetail): WorkspaceDetail {
   const now = new Date().toISOString();
   return {
     ...data,
@@ -174,7 +87,7 @@ function normalizeDetail(data: WorkspaceDetailHook): WorkspaceDetailHook {
   };
 }
 
-function buildPreviewDetail(item: WorkspaceListItemHook): WorkspaceDetailHook {
+function buildPreviewDetail(item: WorkspaceListItem): WorkspaceDetail {
   return {
     ...item,
     projectId: null,
@@ -194,16 +107,16 @@ function buildPreviewDetail(item: WorkspaceListItemHook): WorkspaceDetailHook {
 
 export function useWorkspaceDetail(input: {
   selectedId: string | null;
-  selectedPreview: WorkspaceListItemHook | null;
+  selectedPreview: WorkspaceListItem | null;
   projectId?: string | null;
   fileId?: string | null;
   refreshToken?: number;
 }) {
-  const [detail, setDetail] = useState<WorkspaceDetailHook | null>(null);
+  const [detail, setDetail] = useState<WorkspaceDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
-  const detailRef = useRef<WorkspaceDetailHook | null>(null);
+  const detailRef = useRef<WorkspaceDetail | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {

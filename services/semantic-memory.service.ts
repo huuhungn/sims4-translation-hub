@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, projects, semanticTranslationMemory, translations } from '@/db/schema';
-import { DatabaseError, NotFoundError } from '@/lib/errors';
+import { DatabaseError, NotFoundError, getErrorMessage } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { containsPattern } from '@/lib/like-pattern';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
@@ -225,14 +225,6 @@ export async function scheduleSemanticBackfillForApprovedTranslations(input: {
   } catch (error) {
     throw new DatabaseError('Failed to queue approved semantic memory backfill', error);
   }
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
 }
 
 function escapeLikePattern(value: string): string {

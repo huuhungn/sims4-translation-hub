@@ -22,6 +22,8 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
+import { readNumber, readValue } from './_lib/cli';
+import { apiPost } from './_lib/hub-client';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type RunPhase = 'translate' | 'evaluate';
@@ -172,6 +174,7 @@ type EvaluationQueueResponse = {
   runCircuitKey?: string | null;
 };
 
+const EDITOR_ID = 'admin@sims4.local';
 const STATE_DIR = path.join('.omx', 'state', 'quality-translate-eval-runs');
 const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_LIMIT = 1000;
@@ -185,18 +188,6 @@ const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused']
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 const QUALITY_STOP_FAILURE_RATE = 0.1;
 const QUALITY_STOP_NOT_SCORED_RATE = 0.2;
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-function readNumber(args: string[], name: string): number | null {
-  const value = readValue(args, name);
-  if (!value) return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.floor(parsed) : null;
-}
 
 function parseEvaluationMode(raw: string | null): EvaluationMode {
   if (raw === 'quality' || raw === 'balanced' || raw === 'latency' || raw === 'deep') return raw;
@@ -236,16 +227,6 @@ function defaultReportPath(runId: string): string {
 
 function defaultJsonReportPath(runId: string): string {
   return path.join(REPORT_DIR, `quality-translate-eval-run-${runId}.json`);
-}
-
-function authHeaders(): HeadersInit {
-  const password = process.env.ADMIN_PASSWORD;
-  return password
-    ? {
-        authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`,
-        'x-editor-id': 'admin@sims4.local',
-      }
-    : { 'x-editor-id': 'admin@sims4.local' };
 }
 
 function getErrorMessage(error: unknown): string {
@@ -331,22 +312,6 @@ async function readOllamaModelAvailability(requiredModels: string[]): Promise<Mo
     missingModels: requiredModels,
     error: getErrorMessage(lastError),
   };
-}
-
-async function apiPost<T>(args: RunArgs, pathname: string, body: unknown): Promise<T> {
-  const response = await fetch(`${args.baseUrl}${pathname}`, {
-    method: 'POST',
-    headers: {
-      ...authHeaders(),
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? payload?.message ?? `POST ${pathname} failed with ${response.status}`);
-  }
-  return payload.data as T;
 }
 
 function compactPreview(value: string, max = 140): string {
@@ -730,7 +695,7 @@ async function queueRowsAsWindow(
   let translateQueuedAtMs: number | null = null;
   if (translateIds.length > 0) {
     translateQueuedAtMs = Date.now();
-    translateResponse = await apiPost<BatchTranslateResponse>(args, '/api/workspace/batch-translate', {
+    translateResponse = await apiPost<BatchTranslateResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/batch-translate', {
       translationIds: translateIds,
       chunkSize: state.translateChunkSize,
       draftModelName: args.draftModelName,
@@ -780,7 +745,7 @@ async function queueRowsAsWindow(
 
 async function queueWindowEvaluation(args: RunArgs, state: RunState, window: InFlightWindow): Promise<void> {
   const evaluateQueuedAtMs = Date.now();
-  const evaluationResponse = await apiPost<EvaluationQueueResponse>(args, '/api/workspace/evaluate', {
+  const evaluationResponse = await apiPost<EvaluationQueueResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/evaluate', {
     translationIds: window.evaluateIds,
     autoApprove: false,
     forceApprove: false,

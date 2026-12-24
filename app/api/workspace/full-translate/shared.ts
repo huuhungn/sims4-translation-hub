@@ -1,7 +1,13 @@
 import { NextRequest } from 'next/server';
 import { env } from '@/lib/env';
 import { listOpsJobs, type OpsJobRow } from '@/services/ops.service';
-import { listRunStates, readReportSummary, readStopRequest, summarizeState } from '@/services/full-translate/run-state';
+import {
+  listRunStates,
+  normalizeFullTranslateRunId,
+  readReportSummary,
+  readStopRequest,
+  summarizeState,
+} from '@/services/full-translate/run-state';
 
 export * from '@/services/full-translate/run-state';
 
@@ -20,9 +26,10 @@ export function getJobOperation(job: OpsJobRow): string | null {
   return typeof data?.operation === 'string' ? data.operation : null;
 }
 
+// The id as the worker normalizes it: that is the run's file name.
 export function getFullTranslateJobRunId(job: OpsJobRow | null | undefined): string | null {
   const data = asRecord(job?.data);
-  return typeof data?.runId === 'string' && data.runId.trim() ? data.runId.trim() : null;
+  return typeof data?.runId === 'string' && data.runId.trim() ? normalizeFullTranslateRunId(data.runId) : null;
 }
 
 export function isFullTranslateJob(job: OpsJobRow): boolean {

@@ -52,20 +52,29 @@ export type FullTranslateStopRequest = {
   requestedBy: string;
 };
 
+// What normalizeFullTranslateRunId leaves. A run id becomes a file name, so nothing else may reach a path, and a CLI
+// argument, so it never starts like a flag.
+export const RUN_ID_PATTERN = /^(?!-)[a-zA-Z0-9:_-]{1,120}$/;
+
+function runFile(dir: string, runId: string, prefix: string, suffix: string): string {
+  if (!RUN_ID_PATTERN.test(runId)) throw new Error('Invalid full-translate run id.');
+  return path.join(dir, `${prefix}${runId}${suffix}`);
+}
+
 export function statePath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.json`);
+  return runFile(STATE_DIR, runId, '', '.json');
 }
 
 export function stopRequestPath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.stop.json`);
+  return runFile(STATE_DIR, runId, '', '.stop.json');
 }
 
 export function defaultReportPath(runId: string): string {
-  return path.join(REPORT_DIR, `full-game-automation-${runId}.md`);
+  return runFile(REPORT_DIR, runId, 'full-game-automation-', '.md');
 }
 
 export function defaultJsonReportPath(runId: string): string {
-  return path.join(REPORT_DIR, `full-game-automation-${runId}.json`);
+  return runFile(REPORT_DIR, runId, 'full-game-automation-', '.json');
 }
 
 function normalizeStoredPath(value: string | null | undefined, fallback: string): string {
@@ -89,7 +98,7 @@ export async function readState(runId: string): Promise<FullTranslateRunState | 
 }
 
 export async function readStopRequest(runId: string | null | undefined): Promise<FullTranslateStopRequest | null> {
-  if (!runId) return null;
+  if (!runId || !RUN_ID_PATTERN.test(runId)) return null;
   const request = await readJsonFile<FullTranslateStopRequest>(stopRequestPath(runId));
   return request?.runId === runId ? request : null;
 }
@@ -132,7 +141,7 @@ export async function listRunStates(): Promise<Array<{ state: FullTranslateRunSt
           stat(filePath).catch(() => null),
           readJsonFile<FullTranslateRunState>(filePath),
         ]);
-        return fileStat && state?.runId ? { state, filePath, mtimeMs: fileStat.mtimeMs } : null;
+        return fileStat && state?.runId && RUN_ID_PATTERN.test(state.runId) ? { state, filePath, mtimeMs: fileStat.mtimeMs } : null;
       })
   );
   return states
@@ -185,5 +194,5 @@ export function createUiFullTranslateRunId(): string {
 export function normalizeFullTranslateRunId(value: string | null | undefined): string {
   const trimmed = value?.trim();
   const fallback = createUiFullTranslateRunId();
-  return (trimmed || fallback).replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 120);
+  return (trimmed || fallback).replace(/[^a-zA-Z0-9:_-]/g, '_').replace(/^-/, '_').slice(0, 120);
 }

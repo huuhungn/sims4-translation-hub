@@ -2640,6 +2640,15 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   If the deletions exceed about 400 lines, move files to W6-09c.
 - Verify: `STD`; `npx knip` shows these files gone.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-09a executor, 2026-12-24): the "7 dead UI files" of F6 include `lib/xml-dlc-parser.ts`,
+  which W6-09b owns, and the other six plus `data/tokens.json` are 1,394 lines, not about 400 (`wc -l` on
+  origin/main cc4d0e3). Per the step above, this wave deletes only the Token group: `components/editor/TokenMenu.tsx`,
+  `components/editor/TokenProvider.tsx`, `lib/tokens.ts` and `data/tokens.json` (388 lines; their only importers are
+  each other, `git grep` finds no other reference outside `docs/refactor/`, and no text assert targets them, so the
+  baseline is unchanged). `components/CsvUploadPage.tsx`, `lib/csv-upload.ts` and
+  `hooks/workspace/useWorkspaceInsights.ts` (1,006 lines) move to W6-09c. `data/` keeps four files, so the
+  `Dockerfile` `COPY ... /app/data` still has a source. "F8 (first part)" in the Goal line and "F13" in W6-09b's
+  Files line both mean the orphan ETL scripts of deadcode F8, which W6-09b owns; W6-09a has no F8 item.
 
 ### W6-09b Delete `xml-dlc-parser` and orphan ETL scripts
 - Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-09a; OWNER-NOTIFY: no

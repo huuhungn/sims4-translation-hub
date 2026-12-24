@@ -28,14 +28,13 @@ async function main() {
     EvaluationTimeoutError,
     finalizeCandidateEvaluation,
     getEvaluationPromptMode,
-    inspectTranslationCandidate,
     parseWorkspaceOptionBatchEvaluationOutput,
     reconcileWorkspaceOptionBatchScores,
     resolveConsistentTieBreakResults,
-    shouldUseDeterministicWorkspaceScore,
-    validateReasoningGroundingWithMetadata,
     withEvaluationLlmTimeout,
   } = await import('../services/evaluation.service');
+  const { validateReasoningGroundingWithMetadata } = await import('../domain/evaluation/deterministic-checks');
+  const { inspectTranslationCandidate, shouldUseDeterministicWorkspaceScore } = await import('../domain/evaluation/safety');
   const {
     createRagSourceCircuitBreaker,
     getRagContextCompleteness,
@@ -1889,7 +1888,7 @@ async function main() {
   assert.match(evaluationServiceSource, /return optionsToScore/);
   assert.match(evaluationServiceSource, /EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH/);
   assert.match(evaluationServiceSource, /long_compact/);
-  assert.match(evaluationServiceSource, /retryEvalPrompt/);
+  assert.match(evaluationServiceSource, /WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE/);
   assert.match(evaluationServiceSource, /llmAttemptCount/);
   assert.match(evaluationServiceSource, /llmScoredOptionCount/);
   assert.match(evaluationServiceSource, /deterministicScoredOptionCount/);

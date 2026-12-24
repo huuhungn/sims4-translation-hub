@@ -1,0 +1,1493 @@
+{
+  "wave": "W5-09",
+  "steps": {
+    "merge": {
+      "returns": {
+        "receivedCount": 11,
+        "processedCount": 11,
+        "insertedCount": 2,
+        "updatedCount": 9,
+        "sourceInsertedCount": 2,
+        "sourceUpdatedCount": 9,
+        "changedCount": 1,
+        "unchangedCount": 8,
+        "missingCount": 0,
+        "targetInsertedCount": 0,
+        "targetUpdatedCount": 0,
+        "targetUnchangedCount": 0,
+        "protectedApprovedCount": 0,
+        "candidateAddedCount": 0,
+        "staleMarkedCount": 1,
+        "pendingVectorRefresh": true,
+        "orphanCount": 0,
+        "invalidCount": 0,
+        "errorsSample": []
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A052",
+          "pack": "BASE_GAME",
+          "value": "English source pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A053",
+          "pack": "FP01",
+          "value": "Changed English source FP01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "changed",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A054",
+          "pack": "FP01",
+          "value": "English source FP01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A055",
+          "pack": "FP01",
+          "value": "English source FP01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A056",
+          "pack": "EC01",
+          "value": "English source EC01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A057",
+          "pack": "EC01",
+          "value": "English source EC01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A058",
+          "pack": "EC01",
+          "value": "English source EC01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "pack": "FP01",
+          "value": "New English source FP01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A0F2",
+          "pack": "EC01",
+          "value": "New English source EC01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        }
+      ],
+      "sourceImportRuns": [
+        {
+          "id": "<run-merge>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 11,
+          "processedCount": 11,
+          "insertedCount": 2,
+          "changedCount": 1,
+          "unchangedCount": 8,
+          "missingCount": 0,
+          "staleTranslationsCount": 1,
+          "orphanCount": 0,
+          "pendingVectorRefresh": true,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": null,
+            "totalChunks": null
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "translations": {
+        "BASE_GAME:approved": {},
+        "BASE_GAME:human_edited": {},
+        "BASE_GAME:pending": {},
+        "FP01:approved": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "FP01:human_edited": {},
+        "FP01:pending": {},
+        "EC01:approved": {},
+        "EC01:human_edited": {},
+        "EC01:pending": {}
+      }
+    },
+    "markMissingChunk1": {
+      "returns": {
+        "receivedCount": 3,
+        "processedCount": 3,
+        "insertedCount": 0,
+        "updatedCount": 3,
+        "sourceInsertedCount": 0,
+        "sourceUpdatedCount": 3,
+        "changedCount": 0,
+        "unchangedCount": 3,
+        "missingCount": 0,
+        "targetInsertedCount": 0,
+        "targetUpdatedCount": 0,
+        "targetUnchangedCount": 0,
+        "protectedApprovedCount": 0,
+        "candidateAddedCount": 0,
+        "staleMarkedCount": 0,
+        "pendingVectorRefresh": false,
+        "orphanCount": 0,
+        "invalidCount": 0,
+        "errorsSample": []
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A052",
+          "pack": "BASE_GAME",
+          "value": "English source pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A053",
+          "pack": "FP01",
+          "value": "Changed English source FP01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "changed",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A054",
+          "pack": "FP01",
+          "value": "English source FP01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A055",
+          "pack": "FP01",
+          "value": "English source FP01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A056",
+          "pack": "EC01",
+          "value": "English source EC01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A057",
+          "pack": "EC01",
+          "value": "English source EC01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A058",
+          "pack": "EC01",
+          "value": "English source EC01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "pack": "FP01",
+          "value": "New English source FP01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A0F2",
+          "pack": "EC01",
+          "value": "New English source EC01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        }
+      ],
+      "sourceImportRuns": [
+        {
+          "id": "<run-merge>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 11,
+          "processedCount": 11,
+          "insertedCount": 2,
+          "changedCount": 1,
+          "unchangedCount": 8,
+          "missingCount": 0,
+          "staleTranslationsCount": 1,
+          "orphanCount": 0,
+          "pendingVectorRefresh": true,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": null,
+            "totalChunks": null
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-markMissing>",
+          "sourceKind": "dictionary",
+          "mode": "merge_mark_missing",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 3,
+          "processedCount": 3,
+          "insertedCount": 0,
+          "changedCount": 0,
+          "unchangedCount": 3,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 2
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "translations": {
+        "BASE_GAME:approved": {},
+        "BASE_GAME:human_edited": {},
+        "BASE_GAME:pending": {},
+        "FP01:approved": {
+          "evaluationReason": "Source English changed; translation requires review.",
+          "updatedAt": "<now>"
+        },
+        "FP01:human_edited": {},
+        "FP01:pending": {},
+        "EC01:approved": {},
+        "EC01:human_edited": {},
+        "EC01:pending": {}
+      }
+    },
+    "markMissingChunk2": {
+      "returns": {
+        "receivedCount": 2,
+        "processedCount": 2,
+        "insertedCount": 0,
+        "updatedCount": 2,
+        "sourceInsertedCount": 0,
+        "sourceUpdatedCount": 2,
+        "changedCount": 0,
+        "unchangedCount": 2,
+        "missingCount": 2,
+        "targetInsertedCount": 0,
+        "targetUpdatedCount": 0,
+        "targetUnchangedCount": 0,
+        "protectedApprovedCount": 0,
+        "candidateAddedCount": 0,
+        "staleMarkedCount": 2,
+        "pendingVectorRefresh": false,
+        "orphanCount": 0,
+        "invalidCount": 0,
+        "errorsSample": []
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A052",
+          "pack": "BASE_GAME",
+          "value": "English source pending",
+          "sourceLifecycle": "missing",
+          "missingSince": "<now>",
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "missing",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A053",
+          "pack": "FP01",
+          "value": "Changed English source FP01 approved",
+          "sourceLifecycle": "missing",
+          "missingSince": "<now>",
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "missing",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A054",
+          "pack": "FP01",
+          "value": "English source FP01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A055",
+          "pack": "FP01",
+          "value": "English source FP01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A056",
+          "pack": "EC01",
+          "value": "English source EC01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A057",
+          "pack": "EC01",
+          "value": "English source EC01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A058",
+          "pack": "EC01",
+          "value": "English source EC01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "pack": "FP01",
+          "value": "New English source FP01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A0F2",
+          "pack": "EC01",
+          "value": "New English source EC01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        }
+      ],
+      "sourceImportRuns": [
+        {
+          "id": "<run-merge>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 11,
+          "processedCount": 11,
+          "insertedCount": 2,
+          "changedCount": 1,
+          "unchangedCount": 8,
+          "missingCount": 0,
+          "staleTranslationsCount": 1,
+          "orphanCount": 0,
+          "pendingVectorRefresh": true,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": null,
+            "totalChunks": null
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-markMissing>",
+          "sourceKind": "dictionary",
+          "mode": "merge_mark_missing",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 5,
+          "processedCount": 5,
+          "insertedCount": 0,
+          "changedCount": 0,
+          "unchangedCount": 5,
+          "missingCount": 2,
+          "staleTranslationsCount": 2,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": true,
+            "chunkIndex": 2,
+            "totalChunks": 2
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "translations": {
+        "BASE_GAME:approved": {},
+        "BASE_GAME:human_edited": {},
+        "BASE_GAME:pending": {
+          "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
+          "updatedAt": "<now>"
+        },
+        "FP01:approved": {
+          "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
+          "updatedAt": "<now>"
+        },
+        "FP01:human_edited": {},
+        "FP01:pending": {},
+        "EC01:approved": {},
+        "EC01:human_edited": {},
+        "EC01:pending": {}
+      }
+    },
+    "targetUpload": {
+      "returns": {
+        "receivedCount": 4,
+        "processedCount": 4,
+        "insertedCount": 1,
+        "updatedCount": 1,
+        "sourceInsertedCount": 0,
+        "sourceUpdatedCount": 0,
+        "changedCount": 0,
+        "unchangedCount": 0,
+        "missingCount": 0,
+        "targetInsertedCount": 1,
+        "targetUpdatedCount": 1,
+        "targetUnchangedCount": 0,
+        "protectedApprovedCount": 1,
+        "candidateAddedCount": 1,
+        "staleMarkedCount": 0,
+        "pendingVectorRefresh": false,
+        "orphanCount": 1,
+        "invalidCount": 1,
+        "errorsSample": [
+          {
+            "index": 0,
+            "reason": "Vietnamese row 0x000000000000A053/FP01 skipped because no English source row exists."
+          }
+        ]
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A052",
+          "pack": "BASE_GAME",
+          "value": "English source pending",
+          "sourceLifecycle": "missing",
+          "missingSince": "<now>",
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "missing",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A053",
+          "pack": "FP01",
+          "value": "Changed English source FP01 approved",
+          "sourceLifecycle": "missing",
+          "missingSince": "<now>",
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "missing",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A054",
+          "pack": "FP01",
+          "value": "English source FP01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A055",
+          "pack": "FP01",
+          "value": "English source FP01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A056",
+          "pack": "EC01",
+          "value": "English source EC01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A057",
+          "pack": "EC01",
+          "value": "English source EC01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A058",
+          "pack": "EC01",
+          "value": "English source EC01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "pack": "FP01",
+          "value": "New English source FP01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A0F2",
+          "pack": "EC01",
+          "value": "New English source EC01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        }
+      ],
+      "sourceImportRuns": [
+        {
+          "id": "<run-merge>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 11,
+          "processedCount": 11,
+          "insertedCount": 2,
+          "changedCount": 1,
+          "unchangedCount": 8,
+          "missingCount": 0,
+          "staleTranslationsCount": 1,
+          "orphanCount": 0,
+          "pendingVectorRefresh": true,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": null,
+            "totalChunks": null
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-markMissing>",
+          "sourceKind": "dictionary",
+          "mode": "merge_mark_missing",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 5,
+          "processedCount": 5,
+          "insertedCount": 0,
+          "changedCount": 0,
+          "unchangedCount": 5,
+          "missingCount": 2,
+          "staleTranslationsCount": 2,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": true,
+            "chunkIndex": 2,
+            "totalChunks": 2
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-target>",
+          "sourceKind": "translation_target",
+          "mode": "merge_only",
+          "scopeKey": "dictionary:target:Vietnamese",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 4,
+          "processedCount": 4,
+          "insertedCount": 1,
+          "changedCount": 2,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 1,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "chunkIndex": null,
+            "totalChunks": null,
+            "targetImportMode": "merge_only",
+            "candidateAddedCount": 1,
+            "protectedApprovedCount": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "translations": {
+        "BASE_GAME:approved": {},
+        "BASE_GAME:human_edited": {},
+        "BASE_GAME:pending": {
+          "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
+          "updatedAt": "<now>"
+        },
+        "FP01:approved": {
+          "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
+          "updatedAt": "<now>"
+        },
+        "FP01:human_edited": {},
+        "FP01:pending": {},
+        "EC01:approved": {
+          "lastTargetImportRunId": "<run-target>",
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
+        },
+        "EC01:human_edited": {},
+        "EC01:pending": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "dictionary-import",
+          "lastTargetImportRunId": "<run-target>",
+          "lastTargetImportState": "changed",
+          "lastTargetImportedAt": "<now>",
+          "sourceLabel": "Life of the Party",
+          "status": "needs_review",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Bản nhập EC01 0x000000000000A058"
+        }
+      }
+    },
+    "simpleUpload": {
+      "returns": {
+        "receivedCount": 4,
+        "processedCount": 4,
+        "targetInsertedCount": 1,
+        "targetUpdatedCount": 0,
+        "targetUnchangedCount": 0,
+        "protectedApprovedCount": 2,
+        "candidateAddedCount": 2,
+        "matchedSourceCount": 3,
+        "orphanCount": 1,
+        "invalidCount": 0,
+        "errorsSample": [
+          {
+            "index": 0,
+            "reason": "No English source row found for key 0x000000000000A052."
+          }
+        ],
+        "exactDuplicateSkippedCount": 0,
+        "keysWithVariantCount": 0,
+        "variantRecordCount": 0,
+        "diagnostics": {
+          "orphanReasonCounts": {
+            "missing_english_source": 1,
+            "missing_workspace_pack_file": 0
+          },
+          "orphanSamples": [
+            {
+              "index": 0,
+              "instanceId": "0x000000000000A052",
+              "reason": "missing_english_source",
+              "message": "No English source row found for key 0x000000000000A052.",
+              "importedText": "Bản nhập đơn 0x000000000000A052"
+            }
+          ],
+          "protectedApprovedSamples": [
+            {
+              "translationId": 5,
+              "instanceId": "0x000000000000A054",
+              "pack": "FP01",
+              "existingText": "Bản dịch FP01 human_edited",
+              "importedText": "Bản nhập đơn 0x000000000000A054",
+              "message": "Approved translation preserved; imported text added as a candidate."
+            },
+            {
+              "translationId": 8,
+              "instanceId": "0x000000000000A057",
+              "pack": "EC01",
+              "existingText": "Bản dịch EC01 human_edited",
+              "importedText": "Bản nhập đơn 0x000000000000A057",
+              "message": "Approved translation preserved; imported text added as a candidate."
+            }
+          ],
+          "updatedSamples": [],
+          "candidateSamples": [
+            {
+              "translationId": 5,
+              "instanceId": "0x000000000000A054",
+              "pack": "FP01",
+              "importedText": "Bản nhập đơn 0x000000000000A054",
+              "message": "Candidate added for approved translation."
+            },
+            {
+              "translationId": 8,
+              "instanceId": "0x000000000000A057",
+              "pack": "EC01",
+              "importedText": "Bản nhập đơn 0x000000000000A057",
+              "message": "Candidate added for approved translation."
+            }
+          ],
+          "variantSamples": []
+        }
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A052",
+          "pack": "BASE_GAME",
+          "value": "English source pending",
+          "sourceLifecycle": "missing",
+          "missingSince": "<now>",
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "missing",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A053",
+          "pack": "FP01",
+          "value": "Changed English source FP01 approved",
+          "sourceLifecycle": "missing",
+          "missingSince": "<now>",
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "missing",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A054",
+          "pack": "FP01",
+          "value": "English source FP01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A055",
+          "pack": "FP01",
+          "value": "English source FP01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A056",
+          "pack": "EC01",
+          "value": "English source EC01 approved",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A057",
+          "pack": "EC01",
+          "value": "English source EC01 human_edited",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A058",
+          "pack": "EC01",
+          "value": "English source EC01 pending",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": null
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "pack": "FP01",
+          "value": "New English source FP01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-markMissing>",
+          "lastImportState": "unchanged",
+          "lastChangedAt": "<now>"
+        },
+        {
+          "instanceId": "0x000000000000A0F2",
+          "pack": "EC01",
+          "value": "New English source EC01",
+          "sourceLifecycle": "active",
+          "missingSince": null,
+          "lastImportRunId": "<run-merge>",
+          "lastImportState": "new",
+          "lastChangedAt": "<now>"
+        }
+      ],
+      "sourceImportRuns": [
+        {
+          "id": "<run-merge>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 11,
+          "processedCount": 11,
+          "insertedCount": 2,
+          "changedCount": 1,
+          "unchangedCount": 8,
+          "missingCount": 0,
+          "staleTranslationsCount": 1,
+          "orphanCount": 0,
+          "pendingVectorRefresh": true,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": null,
+            "totalChunks": null
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-markMissing>",
+          "sourceKind": "dictionary",
+          "mode": "merge_mark_missing",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 5,
+          "processedCount": 5,
+          "insertedCount": 0,
+          "changedCount": 0,
+          "unchangedCount": 5,
+          "missingCount": 2,
+          "staleTranslationsCount": 2,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": true,
+            "chunkIndex": 2,
+            "totalChunks": 2
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-target>",
+          "sourceKind": "translation_target",
+          "mode": "merge_only",
+          "scopeKey": "dictionary:target:Vietnamese",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 4,
+          "processedCount": 4,
+          "insertedCount": 1,
+          "changedCount": 2,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 1,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "chunkIndex": null,
+            "totalChunks": null,
+            "targetImportMode": "merge_only",
+            "candidateAddedCount": 1,
+            "protectedApprovedCount": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<run-simple>",
+          "sourceKind": "translation_target",
+          "mode": "merge_only",
+          "scopeKey": "vietnamese-simple:target",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 4,
+          "processedCount": 4,
+          "insertedCount": 1,
+          "changedCount": 2,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 1,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "chunkIndex": null,
+            "diagnostics": {
+              "orphanSamples": [
+                {
+                  "index": 0,
+                  "reason": "missing_english_source",
+                  "message": "No English source row found for key 0x000000000000A052.",
+                  "instanceId": "0x000000000000A052",
+                  "importedText": "Bản nhập đơn 0x000000000000A052"
+                }
+              ],
+              "updatedSamples": [],
+              "variantSamples": [],
+              "candidateSamples": [
+                {
+                  "pack": "FP01",
+                  "message": "Candidate added for approved translation.",
+                  "instanceId": "0x000000000000A054",
+                  "importedText": "Bản nhập đơn 0x000000000000A054",
+                  "translationId": 5
+                },
+                {
+                  "pack": "EC01",
+                  "message": "Candidate added for approved translation.",
+                  "instanceId": "0x000000000000A057",
+                  "importedText": "Bản nhập đơn 0x000000000000A057",
+                  "translationId": 8
+                }
+              ],
+              "orphanReasonCounts": {
+                "missing_english_source": 1,
+                "missing_workspace_pack_file": 0
+              },
+              "protectedApprovedSamples": [
+                {
+                  "pack": "FP01",
+                  "message": "Approved translation preserved; imported text added as a candidate.",
+                  "instanceId": "0x000000000000A054",
+                  "existingText": "Bản dịch FP01 human_edited",
+                  "importedText": "Bản nhập đơn 0x000000000000A054",
+                  "translationId": 5
+                },
+                {
+                  "pack": "EC01",
+                  "message": "Approved translation preserved; imported text added as a candidate.",
+                  "instanceId": "0x000000000000A057",
+                  "existingText": "Bản dịch EC01 human_edited",
+                  "importedText": "Bản nhập đơn 0x000000000000A057",
+                  "translationId": 8
+                }
+              ]
+            },
+            "totalChunks": null,
+            "targetImportMode": "merge_only",
+            "variantRecordCount": 0,
+            "candidateAddedCount": 2,
+            "keysWithVariantCount": 0,
+            "protectedApprovedCount": 2,
+            "exactDuplicateSkippedCount": 0
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "translations": {
+        "BASE_GAME:approved": {},
+        "BASE_GAME:human_edited": {},
+        "BASE_GAME:pending": {
+          "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
+          "updatedAt": "<now>"
+        },
+        "FP01:approved": {
+          "evaluationReason": "Source English is missing from the latest upload; translation requires review before reuse.",
+          "updatedAt": "<now>"
+        },
+        "FP01:human_edited": {
+          "lastTargetImportRunId": "<run-simple>",
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
+        },
+        "FP01:pending": {},
+        "EC01:approved": {
+          "lastTargetImportRunId": "<run-target>",
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
+        },
+        "EC01:human_edited": {
+          "lastTargetImportRunId": "<run-simple>",
+          "lastTargetImportState": "candidate_added",
+          "lastTargetImportedAt": "<now>"
+        },
+        "EC01:pending": {
+          "lastEditedAt": "<now>",
+          "lastEditedBy": "dictionary-import",
+          "lastTargetImportRunId": "<run-target>",
+          "lastTargetImportState": "changed",
+          "lastTargetImportedAt": "<now>",
+          "sourceLabel": "Life of the Party",
+          "status": "needs_review",
+          "updatedAt": "<now>",
+          "version": 2,
+          "vietnameseText": "Bản nhập EC01 0x000000000000A058"
+        }
+      }
+    }
+  },
+  "insertedTranslations": [
+    {
+      "id": 11,
+      "instanceId": "0x000000000000A0F2",
+      "sourceId": "<source-EC01:new>",
+      "entryKey": "0x000000000000A0F2",
+      "entryPack": "EC01",
+      "targetLocale": "Vietnamese",
+      "sourceContentHashAtLastEdit": "ca5c3f788d027eb5cb0a53baf1aa550151262d85d70f28a5058c639d1cd53443",
+      "sourceTextAtLastReview": "New English source EC01",
+      "projectId": "<project>",
+      "fileId": "<file-EC01>",
+      "dlcTag": "EC01",
+      "sourceScopeKind": "pack",
+      "sourceScopeKey": "EC01",
+      "sourceLabel": "Life of the Party",
+      "categoryTag": null,
+      "stringKey": "0x000000000000A0F2",
+      "englishText": "New English source EC01",
+      "vietnameseText": "Bản nhập EC01 0x000000000000A0F2",
+      "aiSuggestion": null,
+      "aiSuggestedAt": null,
+      "candidates": [],
+      "candidateScores": null,
+      "originalRow": null,
+      "status": "needs_review",
+      "confidenceScore": null,
+      "evaluationReason": null,
+      "evaluatedAt": null,
+      "version": 1,
+      "lastEditedBy": "dictionary-import",
+      "lastEditedAt": "<now>",
+      "lastTargetImportRunId": "<run-target>",
+      "lastTargetImportState": "new",
+      "lastTargetImportedAt": "<now>",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    },
+    {
+      "id": 12,
+      "instanceId": "0x000000000000A0F1",
+      "sourceId": "<source-FP01:new>",
+      "entryKey": "0x000000000000A0F1",
+      "entryPack": "FP01",
+      "targetLocale": "Vietnamese",
+      "sourceContentHashAtLastEdit": "87f3f41f3bd2cc1c2f606b376c17696b0793ca71f6780f30b8d71f5f871c8361",
+      "sourceTextAtLastReview": "New English source FP01",
+      "projectId": "<project>",
+      "fileId": "<file-FP01>",
+      "dlcTag": "FP01",
+      "sourceScopeKind": "pack",
+      "sourceScopeKey": "FP01",
+      "sourceLabel": "Holiday Celebration",
+      "categoryTag": null,
+      "stringKey": "0x000000000000A0F1",
+      "englishText": "New English source FP01",
+      "vietnameseText": "Bản nhập đơn 0x000000000000A0F1",
+      "aiSuggestion": null,
+      "aiSuggestedAt": null,
+      "candidates": [],
+      "candidateScores": null,
+      "originalRow": null,
+      "status": "needs_review",
+      "confidenceScore": null,
+      "evaluationReason": null,
+      "evaluatedAt": null,
+      "version": 1,
+      "lastEditedBy": "vietnamese-simple-import",
+      "lastEditedAt": "<now>",
+      "lastTargetImportRunId": "<run-simple>",
+      "lastTargetImportState": "new",
+      "lastTargetImportedAt": "<now>",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    }
+  ],
+  "translationVersions": [
+    {
+      "id": 1,
+      "translationId": 9,
+      "version": 2,
+      "vietnameseText": "Bản nhập EC01 0x000000000000A058",
+      "editedBy": "dictionary-import",
+      "editSource": "dictionary_import",
+      "createdAt": "<now>"
+    },
+    {
+      "id": 2,
+      "translationId": 11,
+      "version": 1,
+      "vietnameseText": "Bản nhập EC01 0x000000000000A0F2",
+      "editedBy": "dictionary-import",
+      "editSource": "dictionary_import",
+      "createdAt": "<now>"
+    },
+    {
+      "id": 3,
+      "translationId": 12,
+      "version": 1,
+      "vietnameseText": "Bản nhập đơn 0x000000000000A0F1",
+      "editedBy": "vietnamese-simple-import",
+      "editSource": "vietnamese_simple_import",
+      "createdAt": "<now>"
+    }
+  ],
+  "translationSuggestions": [
+    {
+      "id": 1,
+      "translationId": 7,
+      "suggestedText": "Bản nhập EC01 0x000000000000A056",
+      "source": "human",
+      "status": "ready",
+      "errorMessage": null,
+      "completedAt": "<now>",
+      "createdBy": "dictionary-import:720b56a0251e782f",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    },
+    {
+      "id": 2,
+      "translationId": 9,
+      "suggestedText": "Bản nhập EC01 0x000000000000A058",
+      "source": "human",
+      "status": "ready",
+      "errorMessage": null,
+      "completedAt": "<now>",
+      "createdBy": "dictionary-import:68a6bd10bb807cda",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    },
+    {
+      "id": 3,
+      "translationId": 11,
+      "suggestedText": "Bản nhập EC01 0x000000000000A0F2",
+      "source": "human",
+      "status": "ready",
+      "errorMessage": null,
+      "completedAt": "<now>",
+      "createdBy": "dictionary-import:00561bd320bf63d4",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    },
+    {
+      "id": 4,
+      "translationId": 5,
+      "suggestedText": "Bản nhập đơn 0x000000000000A054",
+      "source": "human",
+      "status": "ready",
+      "errorMessage": null,
+      "completedAt": "<now>",
+      "createdBy": "vietnamese-simple-import:fb6cf406738cf28a",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    },
+    {
+      "id": 5,
+      "translationId": 8,
+      "suggestedText": "Bản nhập đơn 0x000000000000A057",
+      "source": "human",
+      "status": "ready",
+      "errorMessage": null,
+      "completedAt": "<now>",
+      "createdBy": "vietnamese-simple-import:788cd12e09775a17",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    },
+    {
+      "id": 6,
+      "translationId": 12,
+      "suggestedText": "Bản nhập đơn 0x000000000000A0F1",
+      "source": "human",
+      "status": "ready",
+      "errorMessage": null,
+      "completedAt": "<now>",
+      "createdBy": "vietnamese-simple-import:4c3e1176139787e0",
+      "createdAt": "<now>",
+      "updatedAt": "<now>"
+    }
+  ],
+  "auditLog": [
+    {
+      "id": 1,
+      "action": "translation.source_changed",
+      "entityType": "translations",
+      "entityId": 4,
+      "details": {
+        "dlcTag": "FP01",
+        "reason": "Source English changed; translation requires review.",
+        "newStatus": "approved",
+        "instanceId": "0x000000000000A053",
+        "previousStatus": "approved",
+        "preservedScores": true
+      },
+      "performedBy": "system",
+      "createdAt": "<now>"
+    },
+    {
+      "id": 2,
+      "action": "translation.source_missing",
+      "entityType": "translations",
+      "entityId": 3,
+      "details": {
+        "dlcTag": "BASE_GAME",
+        "reason": "Source English is missing from the latest upload; translation requires review before reuse.",
+        "newStatus": "pending",
+        "instanceId": "0x000000000000A052",
+        "previousStatus": "pending",
+        "preservedScores": true
+      },
+      "performedBy": "system",
+      "createdAt": "<now>"
+    },
+    {
+      "id": 3,
+      "action": "translation.source_missing",
+      "entityType": "translations",
+      "entityId": 4,
+      "details": {
+        "dlcTag": "FP01",
+        "reason": "Source English is missing from the latest upload; translation requires review before reuse.",
+        "newStatus": "approved",
+        "instanceId": "0x000000000000A053",
+        "previousStatus": "approved",
+        "preservedScores": true
+      },
+      "performedBy": "system",
+      "createdAt": "<now>"
+    }
+  ],
+  "queuedJobs": [
+    {
+      "queue": "semantic-index",
+      "name": "semantic-index",
+      "id": "semantic-remove-4-*",
+      "data": {
+        "translationId": 4,
+        "action": "remove"
+      }
+    },
+    {
+      "queue": "semantic-index",
+      "name": "semantic-index",
+      "id": "semantic-remove-4-*",
+      "data": {
+        "translationId": 4,
+        "action": "remove"
+      }
+    }
+  ]
+}

@@ -7,24 +7,22 @@
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_DICTIONARY_INGEST_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { asc } from 'drizzle-orm';
 import { db } from '@/db';
-import { auditLog, lot51StringSources, translationSuggestions, translations, translationVersions } from '@/db/schema';
+import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import {
   ingestDictionaryPayload,
   ingestSimpleVietnameseTranslations,
   ingestSourceDictionaryPayload,
   ingestTranslationDictionaryPayload,
 } from '@/services/dictionary.service';
-import { ensureDefaultWorkspaceAssignment } from '@/services/project.service';
 import { TRANSLATION_STATUSES, type TranslationStatus } from '@/types';
 import { registerTestDatabaseHooks } from './harness';
 import { recordQueuedJobs } from './queue-recorder';
-import { seedTranslations } from './seed';
-import { SEED_EDITED_AT, SEED_EDITED_BY } from './seed-translation-statuses';
+import { englishText, seedIngestRows } from './seed-dictionary-ingest';
+import { SEED_EDITED_AT } from './seed-translation-statuses';
 
 registerTestDatabaseHooks();
 // The runner sets SKIP_ENV_VALIDATION, so lib/env.ts hands back raw process.env without the schema defaults; without
@@ -34,63 +32,12 @@ process.env.DICTIONARY_REFERENCE_AUTO_INDEX_ON_UPLOAD ??= '0';
 
 const FIXTURE = 'tests/fixtures/dictionary/ingest-protection.expected.json';
 const UPDATE = process.env.UPDATE_DICTIONARY_INGEST_FIXTURE === '1';
-// Base game only: the FP/EC prefixes map to the extra_content pack type, which a fresh DB lacks until W4-01.
+// Base game only: tests/db/dictionary-ingest.db.test.ts (W5-09) covers the FP/EC packs.
 const PACK = 'BASE_GAME';
 const SOURCE_RUN_ID = '00000000-0000-4000-8000-00000000a051';
 const TARGET_RUN_ID = '00000000-0000-4000-8000-00000000a052';
 
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
-const englishText = (status: TranslationStatus) => `English source ${status}`;
 const importedText = (status: TranslationStatus) => `Bản nhập ${status}`;
-
-async function seedIngestRows() {
-  const sources = await db
-    .insert(lot51StringSources)
-    .values(
-      TRANSLATION_STATUSES.map((status, index) => {
-        const short = (0xa050 + index).toString(16).toUpperCase().padStart(16, '0');
-        return {
-          instanceId: `0x${short}`,
-          instanceIdShort: short,
-          value: englishText(status),
-          pack: PACK,
-          lang: 'English',
-          contentHash: sha256(englishText(status)),
-          sourceHash: `seed-${status}`,
-        };
-      }),
-    )
-    .returning();
-  // Creates the vanilla project and its BASE_GAME pack file, as the ingest itself would.
-  const assignment = await ensureDefaultWorkspaceAssignment();
-  const rows = await seedTranslations(
-    TRANSLATION_STATUSES.map((status, index) => {
-      const source = sources[index];
-      return {
-        projectId: assignment.projectId,
-        fileId: assignment.fileId,
-        sourceId: source.id,
-        instanceId: source.instanceId,
-        entryKey: source.instanceId,
-        entryPack: PACK,
-        stringKey: source.instanceId,
-        targetLocale: 'Vietnamese',
-        dlcTag: PACK,
-        sourceScopeKind: 'pack' as const,
-        sourceScopeKey: PACK,
-        englishText: source.value,
-        sourceContentHashAtLastEdit: source.contentHash,
-        sourceTextAtLastReview: source.value,
-        status,
-        vietnameseText: `Bản dịch ${status}`,
-        lastEditedBy: SEED_EDITED_BY,
-        lastEditedAt: SEED_EDITED_AT,
-        updatedAt: SEED_EDITED_AT,
-      };
-    }),
-  );
-  return { assignment, sources, rows };
-}
 
 type Seeded = Awaited<ReturnType<typeof seedIngestRows>>;
 type Row = Seeded['rows'][number];

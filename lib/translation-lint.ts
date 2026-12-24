@@ -23,6 +23,7 @@ export type TranslationLintCode =
   | 'encoding_damage'
   | 'syntax_mismatch'
   | 'stray_angle_bracket'
+  | 'escaped_quote'
   | 'typographic_dash'
   | 'length_ratio'
   | 'bracket_balance'
@@ -39,7 +40,8 @@ export type TranslationLintIssue = {
 
 /**
  * Style-level warnings a reviewer may dismiss on one row. Everything else is a hard defect or a review blocker:
- * encoding_damage (U+FFFD boxes), syntax_mismatch and stray_angle_bracket (the game cuts the text or misreads tags), and the
+ * encoding_damage (U+FFFD boxes), syntax_mismatch and stray_angle_bracket (the game cuts the text or misreads tags),
+ * escaped_quote (the game prints the backslash), and the
  * technical text hygiene codes (not_nfc, lookalike_characters, invisible_characters).
  */
 export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLintCode>([
@@ -73,6 +75,8 @@ const NBSP_PATTERN = /\u00A0/g;
 const LOOKALIKE_PATTERN = /[\u00D0\u00F0]/g;
 // The game reads a lone "<" as the start of a tag and drops the rest of the string (TS4 Modders Reference).
 const STRAY_ANGLE_PATTERN = /</;
+// STBL text has no escape sequences for quotes, so the game prints the backslash of \" or \'.
+const ESCAPED_QUOTE_PATTERN = /\\+(["'])/g;
 // Vietnamese reduplication that is correct as written.
 const ALLOWED_REPEATS = new Set([
   'từ', 'dần', 'ngày', 'người', 'nhà', 'đâu', 'xa', 'lâu', 'thường', 'mãi', 'đời', 'rất', 'ha', 'hi', 'hì', 'hehe', 'haha',
@@ -534,6 +538,14 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
 
   if (testOutsideProtected(target, STRAY_ANGLE_PATTERN) && !testOutsideProtected(source, STRAY_ANGLE_PATTERN)) {
     issues.push({ code: 'stray_angle_bracket', message: 'Has a "<" outside a tag; the game cuts the text off there.' });
+  }
+
+  if (/\\["']/.test(target) && !/\\["']/.test(source)) {
+    issues.push({
+      code: 'escaped_quote',
+      message: 'Has a backslash before a quote (\\" or \\\'); the game shows the backslash.',
+      fixed: target.replace(ESCAPED_QUOTE_PATTERN, '$1'),
+    });
   }
 
   if (testOutsideProtected(target, INVISIBLE_PATTERN) && !testOutsideProtected(source, INVISIBLE_PATTERN)) {

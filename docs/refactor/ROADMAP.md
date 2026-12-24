@@ -1695,7 +1695,8 @@ dependency work, and W2-05a/b close a live overwrite path that must not stay ope
 - Steps:
   1. Seed one translation per status (`approved`, `human_edited`, `needs_review`, `ai_translated` and the other
      statuses of the W0-09 seed helper `tests/db/seed-translation-statuses.ts`) on base-game or expansion pack keys only:
-     the `FP`/`EC` prefixes map to the `extra_content` label, which a fresh DB lacks until W4-01 (W5-09 covers those).
+     the `FP`/`EC` prefixes map to the `extra_content` label, which a fresh DB lacks until W4-01 (W5-09 covers those;
+     W5-09 correction: the ingest path writes no pack-type value).
   2. Run each ingest path with a differing Vietnamese text for every seeded row: `upsertDictionaryRecords` through
      `ingestTranslationDictionaryPayload` (its in-loop `existing?.status === 'approved'` branch, then the
      `onConflictDoUpdate` that sets `vietnameseText` from `excluded` and `status: 'needs_review'`), and
@@ -2305,6 +2306,17 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   only if a runtime import reaches it; type-only files are erased by `tsx`).
 - Acceptance: domain files follow the `domain/` import rule (Phase 5 intro).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): (1) No `contracts/evaluation-context.ts`: no moved block uses
+  `RagRetrievalBudgetProfile` (only `EVALUATION_RAG_BUDGET_PROFILE`, which stays), and the only declarations that need
+  `AiContextPack` are `EvaluationGlossaryMatch` and `EvaluationSafetyOptions`, whose type tree is far over 150 lines,
+  so those two stay in the service for W7-04. (2) The moved `extractNumberField` calls `escapeRegExp`, which sits in
+  the W5-04b range, so `escapeRegExp` moves here into `llm-output-parse.ts` and the service imports it back. (3) The
+  first block splits at those two types: `schemas.ts` holds `rubricSchema` through `LlmEvaluationDraft` (including
+  `reconcileWorkspaceOptionBatchScores`), `llm-output-parse.ts` holds `extractModelTextContent` through
+  `parseWorkspaceOptionBatchEvaluationOutput`. (4) Moved lines stay verbatim: names the service still needs are exported
+  by one `export { ... }` list at the end of each domain file. (5) `tests/_lib/module-source.ts`: the
+  `services/evaluation.service.ts` key now lists the service plus the three domain files (`test-rag-quality-lab`
+  asserts known-term policy text).
 
 ### W5-04b `domain/evaluation/`: deterministic checks, safety, candidate policy
 - Type: pure-move; Size: block moves plus ~80; Deps: W5-04a; Parallel: as W5-04a; OWNER-NOTIFY: no
@@ -2316,6 +2328,17 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   claim lists the grep result), which stay in the service for W5-04c. `test-evaluation-guards` imports the moved domain
   functions directly; its env stubs stay until W5-04c.
 - Verify / Acceptance / Rollback: as W5-04a.
+- Roadmap correction (2026-12-16, at execution): (1) `toCandidateScore` stays in the service: its `metadata` parameter
+  is typed `ReturnType<typeof buildEvaluationMetadata>` from `lib/evaluation-metadata`, which `domain/` may not import;
+  `candidate-policy.ts` starts with `getCandidateScorePercent` only and W5-04c adds the env functions. (2)
+  `deterministicBlockedEvaluation` (inside the `inspectTranslationCandidate` range) calls `finalizeCandidateEvaluation`,
+  so it stays in the service with it. (3) `SCORE_WEIGHTS` moves into `safety.ts` with `weightedRubricScore`, its only
+  user ("pure helpers"). (4) `EvaluationGlossaryMatch` and `EvaluationSafetyOptions`, which W5-04a left in the service,
+  move verbatim into `deterministic-checks.ts`; a separate type-only commit then declares `EvaluationGlossaryMatch` by
+  its two fields (`{ englishTerm: string; vietnameseTerm: string }`, the same fields `Pick<AiContextPack[...]>` gave)
+  so the file imports no service type. Without it every deterministic check and `inspectTranslationCandidate` would
+  have to stay in the service. The service still passes `contextPack.glossaryMatches` to these functions, so the
+  compiler keeps checking the two shapes agree.
 
 ### W5-04c Env threshold as a parameter for the candidate policy
 - Type: refactor; Size: ~150; Deps: W5-04b; Parallel: as W5-04a; OWNER-NOTIFY: no
@@ -2382,12 +2405,23 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
 - Acceptance: no `@langchain/core` import left in app code (`git grep -l "@langchain/core"` over `services lib app
   workers scripts` empty).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-16, at execution): (1) the 7 templates were inline template literals inside `PromptTemplate.fromTemplate()`
+  calls, not exported symbols, so nothing is re-exported at the old place: the move commit puts them verbatim in
+  `domain/prompts/templates.ts` and each call site keeps one line that names the constant. (2) The six output schemas
+  were module-private; the parser table test imports them, so each gets an `export` keyword where it is (W5-04a still
+  moves the evaluation ones). (3) The local parser keeps LangChain's parse-error text byte for byte, troubleshooting
+  URL suffix included, because job failure reasons carry it; dropping it is a later deliberate change. (4) The format
+  instructions come from `z.toJSONSchema(schema, { io: 'input' })` with every object closed
+  (`additionalProperties: false`), which equals LangChain's output on all 6 schemas.
 
 ### W5-08 Uninstall `@langchain/core`
 - Type: refactor; Size: ~10 plus lockfile; Deps: W5-07; Parallel: yes; OWNER-NOTIFY: no
 - Files: `package.json`, `package-lock.json`.
 - Verify: `STD`; `npm ls @langchain` empty; `scratch-stack.ps1 build`.
 - Acceptance / Rollback: as goal / `REVERT`, `npm ci`.
+- Roadmap correction (W5-08 executor, 2026-12-16): `npm ls @langchain` fails on npm 12 (`EINVALIDTAGNAME`: a bare
+  scope is read as a package name with a tag), so the check is `npm ls @langchain/core` printing `(empty)` plus no
+  `langchain` match in `npm ls --all --json`; both hold after the uninstall.
 
 ### W5-09 Dictionary ingest DB characterization (moved from W3-05)
 - Type: refactor (tests only); Size: ~250 plus fixtures; Deps: D2, W4-01; Parallel: yes; OWNER-NOTIFY: no
@@ -2403,6 +2437,20 @@ reaches (`domain` from W5-00, `contracts` from W6-01 or whichever wave first cre
   `ingestSimpleVietnameseTranslations` as well as the `upsertDictionaryRecords` merge and `merge_mark_missing` runs,
   now including `FP`/`EC` pack keys (the `extra_content` label exists after W4-01). It extends W2-05a's seeds instead
   of writing new ones and does not repeat W2-05a's per-status protection cases.
+- Roadmap correction (W5-09 executor, 2026-12-16): (1) Files: `tests/db/dictionary-ingest.db.test.ts` and
+  `tests/fixtures/dictionary/ingest.expected.json` (new); "extends W2-05a's seeds" is done by moving W2-05a's
+  `seedIngestRows` into `tests/db/seed-dictionary-ingest.ts` with one generalization (a list of (pack, status) specs,
+  W2-05a's call as the default; non-BASE_GAME texts carry the pack name), so W2-05a's fixture stays byte-identical.
+  The W3-05 CSV samples are not used: the ingest functions take already-mapped rows, and the browser CSV stage stays
+  uncharacterized as the W3-05 correction says.
+  (2) The dictionary ingest path writes no `sims_pack_type` value (pack keys are text in `lot51_string_sources` and
+  `project_files`; only `syncSimsPacks` writes the enum), so FP/EC keys never needed W4-01; the test still runs on
+  `FP01` and `EC01`. (3) One scenario: a merge source upload (unchanged, changed and new keys), a
+  `merge_mark_missing` upload of one run over 2 chunks (nothing is marked before the final chunk; it marks only the
+  left-out keys of the packs the run saw, so the unsent `EC01` pack stays active), then
+  `ingestTranslationDictionaryPayload` and `ingestSimpleVietnameseTranslations` (a missing source is an orphan).
+  Recorded after each step: source lifecycle, `source_import_runs` and seeded translation changes; at the end inserted
+  translations, versions, suggestions, audit rows and queued jobs. Approved and human_edited rows keep text and status.
 
 ### D3 Deploy gate 3
 - Type: ops (live deploy); Deps: every W4-*, W5-* row merged or skipped (W4-05 done); OWNER-NOTIFY: yes

@@ -182,15 +182,15 @@ export function findStandardsIssues(sourceText: string, targetText: string, stan
     if (keptEnglish(term)) {
       if (!mentions(lowerTarget, spellings.standard) || !hasStandardSpelling(target, term)) translatedNames.push(term);
     } else if (mentions(lowerTarget, spellings.english)) {
-      // English allowed by the standards is blanked first: the term's own spelling ("Reaper" inside "Grim Reaper") and
-      // kept-English names ("The Sims 4 Toddler Stuff" for "Toddler").
+      // English allowed by the standards is blanked first: the term's own spelling (an accepted English variant) and
+      // kept-English names ("The Sims 4 Toddler Stuff" for "Toddler", "Reapers Creepers" for "Reaper").
       withoutKeptEnglish ??= blankKeptEnglish(source, lowerSource, target, lowerTarget, standards);
       const rest = blankRanges(withoutKeptEnglish, standardSpellingRanges(withoutKeptEnglish, term));
       if (sourceHasTerm(term.en, rest, term)) englishLeft.push(term);
     }
 
-    // Replaced spellings stay case-insensitive: "Thần Chết" is as wrong as "thần chết". One inside the standard spelling
-    // of another term the source has is that term's wording ("Thực Tập Sinh Thần Chết" for "Grimtern"), so it is blanked.
+    // Replaced spellings stay case-insensitive: "Hành Trang" is as wrong as "hành trang". One inside the standard spelling
+    // of another term the source has is that term's wording, so it is blanked.
     if (term.forbidden.length > 0 && mentions(lowerTarget, term.forbidden)) {
       withoutSourceTerms ??= blankSourceTerms(source, lowerSource, target, lowerTarget, standards);
       for (const spelling of term.forbidden) if (targetHasTerm(withoutSourceTerms, spelling)) forbidden.push({ term, spelling });

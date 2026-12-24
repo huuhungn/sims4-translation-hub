@@ -418,7 +418,9 @@ function headersEqual(actual: string[], expected: readonly string[]): boolean {
 }
 
 async function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
-  const { default: Papa } = await import('papaparse');
+  const { default: Papa } = await import('papaparse').catch(() => {
+    throw new Error('Không tải được bộ đọc CSV. Hãy tải lại trang rồi chọn lại tệp.');
+  });
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
       header: true,

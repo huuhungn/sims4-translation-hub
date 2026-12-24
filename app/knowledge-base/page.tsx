@@ -35,6 +35,7 @@ import {
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
+import { appendLog, type KnowledgeLog } from './logs';
 
 type KnowledgeSyncAction =
   | 'dry_run'
@@ -326,12 +327,6 @@ type RagMaintenanceStatus = {
   };
 };
 
-type KnowledgeLog = {
-  msg: string;
-  type: 'info' | 'success' | 'error' | 'warning' | 'progress';
-  time: string;
-};
-
 const EMPTY_STATS: KnowledgeStats = {
   total: 0,
   tuning: 0,
@@ -540,7 +535,7 @@ export default function KnowledgeBasePage() {
       minute: '2-digit',
       second: '2-digit',
     });
-    setLogs((prev) => [...prev, { msg, type, time }].slice(-100));
+    setLogs((prev) => appendLog(prev, { msg, type, time }));
   }, []);
 
   const pollQueuedJobStatus = useCallback(async (jobId: string, label: string) => {
@@ -837,7 +832,7 @@ export default function KnowledgeBasePage() {
 
                 <div className="mt-4 flex justify-between text-sm font-black uppercase tracking-wider">
                   <span className="text-[#4A6B7C]">{formatKnowledgeCount(activeProgress.processed)} đã embed</span>
-                  <span className="text-[#7DCC3B] drop-shadow-sm">
+                  <span className="text-[#047857] drop-shadow-sm">
                     {activeProgress.isDeterminate ? `${percentage}%` : getKnowledgeSyncPhaseLabel(activeProgress.phase)}
                   </span>
                 </div>
@@ -998,8 +993,8 @@ export default function KnowledgeBasePage() {
               </div>
             ) : (
               <div className="space-y-3 pb-4">
-                {logs.map((log, i) => (
-                  <LogRow key={`${log.time}-${i}`} log={log} />
+                {logs.map((log) => (
+                  <LogRow key={log.id} log={log} />
                 ))}
                 {isRunning && (
                   <div className="flex gap-4 p-3 rounded-2xl border border-transparent">
@@ -2539,7 +2534,7 @@ function LogRow({ log }: { log: KnowledgeLog }) {
     Icon = CheckCircle2;
     iconColor = 'text-[#7DCC3B]';
     bgColor = 'bg-[#F4FCEE]';
-    textColor = 'text-[#4D8B21] font-bold';
+    textColor = 'text-[#047857] font-bold';
     borderColor = 'border-[#D9F2C7]';
   } else if (log.type === 'progress') {
     iconColor = 'text-[#0369A1]';
@@ -2552,7 +2547,7 @@ function LogRow({ log }: { log: KnowledgeLog }) {
     <div className={`flex gap-4 p-3 rounded-2xl border ${bgColor} ${borderColor} transition-all duration-200`}>
       <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
         <Icon className={`h-5 w-5 ${iconColor}`} />
-        <span className="text-[10px] font-bold text-[#64748B] tracking-tighter">{log.time}</span>
+        <span className="text-[10px] font-bold text-[#4A6B7C] tracking-tighter">{log.time}</span>
       </div>
       <div className={`flex-1 pt-0.5 ${textColor}`}>{log.msg}</div>
     </div>

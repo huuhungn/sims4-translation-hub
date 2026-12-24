@@ -321,7 +321,7 @@ export function ConverterPage() {
               <div className="flex flex-col items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-6 py-8 text-center">
                 <div className="rounded-2xl bg-emerald-100 p-4"><FileCheck className="h-10 w-10 text-emerald-600" /></div>
                 <div>
-                  <h3 className="text-lg font-black text-emerald-800">Chuyển đổi thành công</h3>
+                  <h2 className="text-lg font-black text-emerald-800">Chuyển đổi thành công</h2>
                   <p className="mt-1 text-sm font-semibold text-emerald-600">
                     {result.rowCount.toLocaleString('vi-VN')} dòng | {formatFileSize(result.fileSize)} | {result.filename}
                   </p>

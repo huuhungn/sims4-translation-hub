@@ -4,6 +4,7 @@ import { Activity } from 'lucide-react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import DocsPage from '../app/docs/page';
+import { appendLog, type KnowledgeLog } from '../app/knowledge-base/logs';
 import { AdminSearchInput } from '../components/admin/AdminSearchInput';
 import { AdminStatCard } from '../components/admin/AdminStatCard';
 import { CommunityTmImportCard } from '../components/CommunityTmImportCard';
@@ -30,4 +31,14 @@ test('status regions exist before there is anything to announce', () => {
 
 test('pages inside the shell add no second main landmark', () => {
   assert.doesNotMatch(renderToStaticMarkup(createElement(DocsPage)), /<main/);
+});
+
+test('a log row keeps its key when the 100-row window slides', () => {
+  const entry = { msg: 'same', type: 'info' as const, time: '10:00:00' };
+  let logs: KnowledgeLog[] = [];
+  for (let i = 0; i < 150; i += 1) logs = appendLog(logs, entry);
+  const next = appendLog(logs, entry);
+  assert.equal(next.length, 100);
+  assert.deepEqual(next.slice(0, -1).map((log) => log.id), logs.slice(1).map((log) => log.id));
+  assert.equal(new Set(next.map((log) => log.id)).size, 100);
 });

@@ -242,6 +242,7 @@ export default function GlossaryPage() {
   const handleDelete = async () => {
     if (!deletingId) return;
 
+    setMessage(null);
     try {
       const response = await fetch(`/api/glossary/${deletingId}`, {
         method: 'DELETE',
@@ -463,6 +464,7 @@ export default function GlossaryPage() {
           description="Thuật ngữ đã loại vẫn được giữ trong danh sách làm hồ sơ nhưng prompt, việc khớp và kiểm tra sẽ bỏ qua chúng. Bạn có thể chấp nhận lại thuật ngữ sau."
           confirmLabel="Loại thuật ngữ"
           confirming={excludingEntry !== null && statusUpdatingId === excludingEntry.id}
+          error={message?.type === 'error' ? message.text : null}
           tone="warning"
           onCancel={() => setExcludingEntry(null)}
           onConfirm={() => {
@@ -490,6 +492,7 @@ export default function GlossaryPage() {
           description="Thao tác này xóa vĩnh viễn thuật ngữ đã chọn. Nếu thuật ngữ đang khóa, các prompt AI sau này sẽ không còn nhận ràng buộc thuật ngữ đó."
           confirmLabel="Xóa thuật ngữ"
           confirming={false}
+          error={message?.type === 'error' ? message.text : null}
           tone="danger"
           onCancel={() => setDeletingId(null)}
           onConfirm={() => void handleDelete()}

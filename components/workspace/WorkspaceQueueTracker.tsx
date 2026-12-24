@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Ref } from 'react';
 import {
   AlertTriangle,
   Bot,
@@ -25,6 +25,7 @@ type WorkspaceQueueTrackerProps = {
   items?: QueueStatusItem[];
   unavailable?: boolean;
   cancelling?: boolean;
+  cancelButtonRef?: Ref<HTMLButtonElement>;
   onCancelQueued?: () => void;
   onRefresh?: () => void;
 };
@@ -118,6 +119,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
     items = [],
     unavailable = false,
     cancelling = false,
+    cancelButtonRef,
     onCancelQueued,
     onRefresh,
   } = props;
@@ -215,6 +217,7 @@ export function WorkspaceQueueTracker(props: WorkspaceQueueTrackerProps) {
                 ) : null}
                 {shouldShowCancelQueued ? (
                   <button
+                    ref={cancelButtonRef}
                     type="button"
                     onClick={() => onCancelQueued?.()}
                     disabled={!canCancelQueued}

@@ -122,13 +122,9 @@ export type WorkspaceDetail = Omit<WorkspaceDetailOf<string, WorkspaceSuggestion
 
 export type WorkspaceMutationResponse = {
   success: boolean;
-  data?: {
-    id: number;
+  data?: WorkspaceBatchTransitionItemOf<string> & {
     rowId?: string;
     translationId?: number;
-    status: TranslationStatus;
-    version: number;
-    updatedAt: string;
     workspaceRow?: WorkspaceDetail;
   };
   error?: { message?: string };
@@ -147,46 +143,54 @@ export type WorkspaceFocusResponse = {
   error?: { message?: string };
 };
 
-export type WorkspaceBatchTransitionItem = {
+export interface WorkspaceBatchTransitionItemOf<TDate> {
   id: number;
   status: TranslationStatus;
   version: number;
-  updatedAt: string;
-};
+  updatedAt: TDate;
+}
+
+export interface WorkspaceBulkApproveDataOf<TDate> {
+  requestedCount: number;
+  approvedCount: number;
+  skippedCount: number;
+  approvedIds: number[];
+  updated: WorkspaceBatchTransitionItemOf<TDate>[];
+  /** Status each approved row had before this approve, so the workspace can undo it exactly. */
+  previousStatuses: Array<{ id: number; status: TranslationStatus }>;
+}
+
+export interface WorkspaceBulkApprovalRevertDataOf<TDate> {
+  requestedCount: number;
+  revertedCount: number;
+  skippedCount: number;
+  revertedIds: number[];
+  updated: WorkspaceBatchTransitionItemOf<TDate>[];
+}
+
+export interface WorkspaceBulkUnapproveDataOf<TDate> {
+  requestedCount: number;
+  unapprovedCount: number;
+  skippedCount: number;
+  unapprovedIds: number[];
+  updated: WorkspaceBatchTransitionItemOf<TDate>[];
+}
 
 export type WorkspaceBulkApproveResponse = {
   success: boolean;
-  data?: {
-    requestedCount: number;
-    approvedCount: number;
-    skippedCount: number;
-    approvedIds: number[];
-    updated: WorkspaceBatchTransitionItem[];
-    previousStatuses?: Array<{ id: number; status: TranslationStatus }>;
-  };
+  data?: WorkspaceBulkApproveDataOf<string>;
   error?: { message?: string };
 };
 
 export type WorkspaceBulkApprovalRevertResponse = {
   success: boolean;
-  data?: {
-    requestedCount: number;
-    revertedCount: number;
-    skippedCount: number;
-    revertedIds: number[];
-  };
+  data?: WorkspaceBulkApprovalRevertDataOf<string>;
   error?: { message?: string };
 };
 
 export type WorkspaceBulkUnapproveResponse = {
   success: boolean;
-  data?: {
-    requestedCount: number;
-    unapprovedCount: number;
-    skippedCount: number;
-    unapprovedIds: number[];
-    updated: WorkspaceBatchTransitionItem[];
-  };
+  data?: WorkspaceBulkUnapproveDataOf<string>;
   error?: { message?: string };
 };
 

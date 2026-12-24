@@ -34,6 +34,8 @@ export const lot51StringSources = pgTable(
     index('idx_lot51_string_sources_last_import_run_id').on(table.lastImportRunId),
     index('idx_lot51_string_sources_last_import_state').on(table.lastImportState),
     index('idx_lot51_string_sources_last_sync_run_id').on(table.lastSyncRunId),
+    index('idx_lot51_string_sources_value_trgm').using('gin', table.value.op('gin_trgm_ops')),
+    index('idx_lot51_string_sources_instance_id_trgm').using('gin', table.instanceId.op('gin_trgm_ops')),
     foreignKey({
       name: 'fk_lot51_sources_last_import_run',
       columns: [table.lastImportRunId],

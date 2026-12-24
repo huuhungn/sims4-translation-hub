@@ -51,6 +51,12 @@ export const dictionaryReferenceEmbeddings = pgTable(
     index('idx_dictionary_reference_embeddings_input_version').on(table.embeddingInputVersion),
     index('idx_dictionary_reference_embeddings_model_version').on(table.embeddingModel, table.embeddingInputVersion),
     index('idx_dictionary_reference_embeddings_text_hash').on(table.embeddingTextHash),
+    // Partial expression HNSW index from 0020: same expression, operator class and WHERE as live.
+    index('idx_dictionary_reference_embeddings_qwen3_v8_subvector512_hnsw')
+      .using('hnsw', sql`(subvector(${table.embedding}, 1, 512)::vector(512)) vector_cosine_ops`)
+      .where(
+        sql`"embedding_model" = 'qwen3-embedding:8b' AND "embedding_input_version" = 'dictionary-embedding-text-hygiene-v8-qwen3-4096'`
+      ),
   ]
 );
 

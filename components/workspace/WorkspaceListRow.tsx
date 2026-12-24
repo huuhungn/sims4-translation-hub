@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { TranslationStatus } from '@/types';
 import { getReviewSignals } from './review-signals';
+import { SearchHits } from './SearchHits';
 
 type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
 export type WorkspaceAiQueueState = 'idle' | 'queued' | 'generating' | 'evaluating' | 'failed';
@@ -72,6 +73,8 @@ type WorkspaceListRowProps = {
   hasSuggestions: boolean;
   isUnsaved: boolean;
   isExternalFocusHighlighted?: boolean;
+  /** The search of the list; its hits are marked in both texts. */
+  search?: string;
   onRowSelect: (event: React.MouseEvent<HTMLElement>, id: string, index: number) => void;
   onRowToggleSelect: (id: string, index: number) => void;
   onCopyInstanceId: (instanceId: string) => void;
@@ -90,6 +93,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     hasSuggestions,
     isUnsaved,
     isExternalFocusHighlighted = false,
+    search = '',
     onRowSelect,
     onRowToggleSelect,
     onCopyInstanceId,
@@ -215,11 +219,11 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
 
         <div className="pointer-events-none relative z-20 mt-1.5 space-y-0.5 text-sm leading-snug">
           <div lang="en" className="line-clamp-2 font-semibold text-foreground">
-            {item.sourceText || item.englishText || ''}
+            <SearchHits text={item.sourceText || item.englishText || ''} search={search} />
           </div>
           {translation ? (
             <div lang="vi" className="line-clamp-2 text-foreground/85">
-              {translation}
+              <SearchHits text={translation} search={search} />
             </div>
           ) : (
             <div className="text-muted-foreground">Chưa có bản dịch</div>

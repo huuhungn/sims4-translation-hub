@@ -6045,6 +6045,7 @@ function WorkspacePageContent() {
             isSelected={selectedIdSet.has(item.id)}
             isProcessing={rowIsProcessing}
             isExternalFocusHighlighted={highlightedExternalRowId === item.id}
+            search={deferredSearchQuery}
             aiQueueState={getWorkspaceRowQueueState(rowQueueItem)}
             aiTaskKind={rowQueueItem?.taskKind}
             aiQueueError={rowQueueItem?.errorMessage}
@@ -6058,6 +6059,7 @@ function WorkspacePageContent() {
       );
     },
     [
+      deferredSearchQuery,
       handleCheckboxInteraction,
       handleCopyInstanceId,
       handleInteraction,

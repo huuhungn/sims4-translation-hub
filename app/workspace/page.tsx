@@ -2646,10 +2646,10 @@ function WorkspacePageContent() {
       fileOptions.map((option) => ({
         id: option.sourceScopeKey,
         label: formatPackLabel(option.sourceScopeKey),
-        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Chuỗi gốc của game' : option.sourceScopeKey} · ${(
+        description: `${option.sourceScopeKey === 'BASE_GAME' ? 'Chuỗi gốc của game' : option.sourceScopeKey} · ${formatNumber(
           // The counts route omits files with no approved rows, so a loaded map means 0 when absent.
           approvedCountsByFile ? (approvedCountsByFile[option.id] ?? 0) : (option.approvedCount ?? 0)
-        ).toLocaleString()} đã duyệt`,
+        )} đã duyệt`,
         icon: <Gamepad2 className="h-4 w-4" />,
       })),
     [approvedCountsByFile, fileOptions]
@@ -3264,7 +3264,7 @@ function WorkspacePageContent() {
       if (options?.manual) {
         setSuccessMessage(
           payload.data.scopeTotalAfterSync > 0
-            ? `Đã đồng bộ ${payload.data.syncedCount} dòng bản tiếng Anh. Không gian dịch hiện có ${payload.data.scopeTotalAfterSync} bản ghi trong phạm vi.`
+            ? `Đã đồng bộ ${formatNumber(payload.data.syncedCount)} dòng bản tiếng Anh. Không gian dịch hiện có ${formatNumber(payload.data.scopeTotalAfterSync)} bản ghi trong phạm vi.`
             : 'Đồng bộ xong nhưng không có bản ghi nào được đưa vào phạm vi Không gian dịch game gốc hiện tại.'
         );
       }
@@ -3712,9 +3712,12 @@ function WorkspacePageContent() {
   );
 
   const applyPageJumpValue = useCallback(() => {
-    const parsed = Number(pageJumpValue);
-    goToWorkspacePage(Number.isFinite(parsed) ? parsed : workspacePage);
-  }, [goToWorkspacePage, pageJumpValue, workspacePage]);
+    const parsed = Math.floor(Number(pageJumpValue)) || workspacePage;
+    const page = Math.min(Math.max(1, parsed), Math.max(1, workspaceTotalPages));
+    setPageJumpValue(String(page));
+    // Leaving the field without a new page keeps the ticked rows.
+    if (page !== workspacePage) goToWorkspacePage(page);
+  }, [goToWorkspacePage, pageJumpValue, workspacePage, workspaceTotalPages]);
 
   const applyPageSizeValue = useCallback(() => {
     const parsed = Number(pageSizeValue);
@@ -3958,7 +3961,7 @@ function WorkspacePageContent() {
       });
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Đã xếp hàng chấm điểm chất lượng (chỉ chấm, không duyệt) cho ${result.queuedCount} dòng đã duyệt có cảnh báo, mỗi dòng một tác vụ. Hãy soát điểm trước khi duyệt lại.`
+          ? `Đã xếp hàng chấm điểm chất lượng (chỉ chấm, không duyệt) cho ${formatNumber(result.queuedCount)} dòng đã duyệt có cảnh báo, mỗi dòng một tác vụ. Hãy soát điểm trước khi duyệt lại.`
           : 'Không có dòng đã duyệt có cảnh báo nào được xếp hàng chấm điểm.'
       );
     } catch (error) {
@@ -4260,7 +4263,7 @@ function WorkspacePageContent() {
         payload.data.clearedCount > 0
           ? optionKey
             ? 'Đã xóa điểm AI. Chạy Chấm điểm lại để chấm phương án này.'
-            : `Đã xóa ${payload.data.clearedCount} điểm AI đã lưu. Chạy Chấm điểm phương án để chấm lại.`
+            : `Đã xóa ${formatNumber(payload.data.clearedCount)} điểm AI đã lưu. Chạy Chấm điểm phương án để chấm lại.`
           : 'Không có điểm AI nào được lưu cho lựa chọn này.'
       );
     } catch (error) {
@@ -4303,9 +4306,9 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `${options.evaluationMode === 'deep' ? 'Đã xếp hàng chấm điểm sâu (chỉ chấm)' : options.autoApprove ? 'Đã xếp hàng chấm điểm AI + duyệt' : 'Đã xếp hàng chấm điểm AI'} cho ${result.eligibleCount} bộ phương án. ${result.clearedEvaluationCount ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ trước.` : ''}`.trim()
+          ? `${options.evaluationMode === 'deep' ? 'Đã xếp hàng chấm điểm sâu (chỉ chấm)' : options.autoApprove ? 'Đã xếp hàng chấm điểm AI + duyệt' : 'Đã xếp hàng chấm điểm AI'} cho ${formatNumber(result.eligibleCount)} bộ phương án. ${result.clearedEvaluationCount ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ trước.` : ''}`.trim()
           : result.clearedEvaluationCount
-            ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
+            ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
             : 'Không có tác vụ chấm điểm AI mới nào được xếp hàng cho dòng này.'
       );
     } catch (error) {
@@ -4553,7 +4556,7 @@ function WorkspacePageContent() {
 
     setAllWorkspaceSelected(true);
     setSelectedIds(selectableVisibleItemIds);
-    setSuccessMessage(`Đã chọn tất cả ${totalItems} chuỗi trong phạm vi Không gian dịch hiện tại.`);
+    setSuccessMessage(`Đã chọn tất cả ${formatNumber(totalItems)} chuỗi trong phạm vi Không gian dịch hiện tại.`);
   };
 
   const openFindReplaceModal = useCallback(() => {
@@ -4649,7 +4652,7 @@ function WorkspacePageContent() {
         action: 'bulk-ai',
         operation: 'evaluate',
         title: 'Xếp hàng chấm điểm AI hàng loạt?',
-        description: `Toàn bộ ${totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được chấm điểm ở nền, chia thành khoảng ${estimatedChunks} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
+        description: `Toàn bộ ${formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được chấm điểm ở nền, chia thành khoảng ${formatNumber(estimatedChunks)} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
         confirmLabel: 'Xếp hàng chấm điểm hàng loạt',
         tone: 'warning',
       });
@@ -4674,9 +4677,9 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Đã xếp hàng ${result.queuedCount} tác vụ chấm điểm AI trên ${result.eligibleCount} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ trước.` : ''}`.trim()
+          ? `Đã xếp hàng ${formatNumber(result.queuedCount)} tác vụ chấm điểm AI trên ${formatNumber(result.eligibleCount)} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ trước.` : ''}`.trim()
           : result.clearedEvaluationCount
-            ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
+            ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ, nhưng không có tác vụ chấm điểm AI mới nào được xếp hàng.`
             : 'Không có tác vụ chấm điểm AI mới nào được xếp hàng cho các dòng đã chọn.'
       );
     } catch (error) {
@@ -4693,7 +4696,7 @@ function WorkspacePageContent() {
         action: 'bulk-ai',
         operation: 'evaluate_approve',
         title: 'Xếp hàng chấm điểm + duyệt hàng loạt?',
-        description: `Toàn bộ ${totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch, kể cả dòng đã duyệt, sẽ được chấm điểm lại, rồi chỉ duyệt các phương án vượt qua ngưỡng chất lượng hiện tại. Việc này chạy ở nền, chia thành khoảng ${estimatedChunks} lô xử lý.`,
+        description: `Toàn bộ ${formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch, kể cả dòng đã duyệt, sẽ được chấm điểm lại, rồi chỉ duyệt các phương án vượt qua ngưỡng chất lượng hiện tại. Việc này chạy ở nền, chia thành khoảng ${formatNumber(estimatedChunks)} lô xử lý.`,
         confirmLabel: 'Xếp hàng chấm điểm + duyệt',
         tone: 'warning',
       });
@@ -4721,9 +4724,9 @@ function WorkspacePageContent() {
       }
       setSuccessMessage(
         result.queuedCount > 0
-          ? `Đã xếp hàng ${result.queuedCount} tác vụ chấm điểm AI + duyệt trên ${result.eligibleCount} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ trước.` : ''}`.trim()
+          ? `Đã xếp hàng ${formatNumber(result.queuedCount)} tác vụ chấm điểm AI + duyệt trên ${formatNumber(result.eligibleCount)} lựa chọn hợp lệ. ${result.clearedEvaluationCount ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ trước.` : ''}`.trim()
           : result.clearedEvaluationCount
-            ? `Đã xóa ${result.clearedEvaluationCount} điểm cũ, nhưng không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng.`
+            ? `Đã xóa ${formatNumber(result.clearedEvaluationCount)} điểm cũ, nhưng không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng.`
             : 'Không có tác vụ chấm điểm AI + duyệt mới nào được xếp hàng cho các dòng đã chọn.'
       );
     } catch (error) {
@@ -4806,7 +4809,7 @@ function WorkspacePageContent() {
         action: 'bulk-ai',
         operation: 'batch_translate',
         title: 'Xếp hàng dịch AI hàng loạt?',
-        description: `Toàn bộ ${totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được dịch ở nền, chia thành khoảng ${estimatedChunks} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
+        description: `Toàn bộ ${formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch sẽ được dịch ở nền, chia thành khoảng ${formatNumber(estimatedChunks)} lô xử lý. Worker sẽ bỏ qua các dòng AI đang chạy, đang chờ hoặc bị hoãn.`,
         confirmLabel: 'Xếp hàng dịch AI hàng loạt',
         tone: 'warning',
       });
@@ -4828,7 +4831,7 @@ function WorkspacePageContent() {
       clearSelection();
       setSuccessMessage(
         result.acceptedCount > 0
-          ? `Đã xếp hàng ${result.acceptedCount} dòng để dịch AI hàng loạt, chia thành ${result.chunkCount} lô xử lý.`
+          ? `Đã xếp hàng ${formatNumber(result.acceptedCount)} dòng để dịch AI hàng loạt, chia thành ${formatNumber(result.chunkCount)} lô xử lý.`
           : 'Không có tác vụ dịch AI hàng loạt mới nào được xếp hàng cho các dòng đã chọn.'
       );
     } catch (error) {
@@ -4966,8 +4969,8 @@ function WorkspacePageContent() {
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       const message =
         payload.data.skippedCount > 0
-          ? `Đã duyệt ${payload.data.approvedCount} dòng; bỏ qua ${payload.data.skippedCount} dòng.`
-          : `Đã duyệt ${payload.data.approvedCount} dòng.`;
+          ? `Đã duyệt ${formatNumber(payload.data.approvedCount)} dòng; bỏ qua ${formatNumber(payload.data.skippedCount)} dòng.`
+          : `Đã duyệt ${formatNumber(payload.data.approvedCount)} dòng.`;
       setSuccessMessage(message);
       const undoEntries = toBulkApprovalUndoEntries(payload.data);
       setBulkApproveUndo(undoEntries.length > 0 ? { entries: undoEntries, message } : null);
@@ -5016,8 +5019,8 @@ function WorkspacePageContent() {
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       setSuccessMessage(
         payload.data.skippedCount > 0
-          ? `Đã duyệt ${payload.data.approvedCount} phương án tốt nhất. Bỏ qua ${payload.data.skippedCount}.`
-          : `Đã duyệt thành công ${payload.data.approvedCount} phương án tốt nhất.`
+          ? `Đã duyệt ${formatNumber(payload.data.approvedCount)} phương án tốt nhất. Bỏ qua ${formatNumber(payload.data.skippedCount)}.`
+          : `Đã duyệt thành công ${formatNumber(payload.data.approvedCount)} phương án tốt nhất.`
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được phương án tốt nhất');
@@ -5055,8 +5058,8 @@ function WorkspacePageContent() {
       setBulkApproveUndo(null);
       setSuccessMessage(
         payload.data.skippedCount > 0
-          ? `Đã hoàn tác ${payload.data.revertedCount} dòng về trạng thái trước khi duyệt; ${payload.data.skippedCount} dòng đã bị sửa sau đó nên giữ nguyên.`
-          : `Đã hoàn tác ${payload.data.revertedCount} dòng về trạng thái trước khi duyệt.`
+          ? `Đã hoàn tác ${formatNumber(payload.data.revertedCount)} dòng về trạng thái trước khi duyệt; ${formatNumber(payload.data.skippedCount)} dòng đã bị sửa sau đó nên giữ nguyên.`
+          : `Đã hoàn tác ${formatNumber(payload.data.revertedCount)} dòng về trạng thái trước khi duyệt.`
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không hoàn tác được lần duyệt hàng loạt.');
@@ -5103,8 +5106,8 @@ function WorkspacePageContent() {
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       setSuccessMessage(
         payload.data.skippedCount > 0
-          ? `Đã chuyển ${payload.data.unapprovedCount} chuỗi về Cần soát. Bỏ qua ${payload.data.skippedCount}.`
-          : `Đã chuyển ${payload.data.unapprovedCount} chuỗi về Cần soát.`
+          ? `Đã chuyển ${formatNumber(payload.data.unapprovedCount)} chuỗi về Cần soát. Bỏ qua ${formatNumber(payload.data.skippedCount)}.`
+          : `Đã chuyển ${formatNumber(payload.data.unapprovedCount)} chuỗi về Cần soát.`
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không bỏ duyệt hàng loạt được các bản dịch');
@@ -5156,7 +5159,7 @@ function WorkspacePageContent() {
       deletableIds,
       title: deleteEntireScope ? 'Xóa tất cả chuỗi trong phạm vi?' : 'Xóa các chuỗi đã chọn?',
       description: deleteEntireScope
-        ? `${totalItems} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn, trừ các chuỗi đã duyệt hoặc đã sửa tay (được giữ lại).`
+        ? `${formatNumber(totalItems)} chuỗi trong phạm vi Không gian dịch hiện tại và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn, trừ các chuỗi đã duyệt hoặc đã sửa tay (được giữ lại).`
         : `${deletableIds.length} chuỗi đã chọn và lịch sử phiên bản của chúng sẽ bị xóa vĩnh viễn. Nếu trong số đó có chuỗi đã duyệt hoặc đã sửa tay, lệnh xóa bị từ chối và không chuỗi nào bị xóa; hãy bỏ chọn chuỗi đó, hoặc bỏ duyệt hay đổi trạng thái của nó trước.`,
       confirmLabel: deleteEntireScope ? 'Xóa tất cả trong phạm vi' : 'Xóa các chuỗi đã chọn',
       tone: 'danger',
@@ -5427,7 +5430,7 @@ function WorkspacePageContent() {
           clearSelection();
           setSuccessMessage(
             result.bulkJobId
-              ? `Đã xếp hàng dịch AI hàng loạt cho ${totalItems} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
+              ? `Đã xếp hàng dịch AI hàng loạt cho ${formatNumber(totalItems)} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
               : 'Đã xếp hàng dịch AI hàng loạt. Mở Tác vụ AI để theo dõi tiến độ.'
           );
         } else {
@@ -5438,7 +5441,7 @@ function WorkspacePageContent() {
           clearSelection();
           setSuccessMessage(
             result.bulkJobId
-              ? `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt cho ${totalItems} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
+              ? `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt cho ${formatNumber(totalItems)} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
               : `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt. Mở Tác vụ AI để theo dõi tiến độ.`
           );
         }
@@ -5496,14 +5499,14 @@ function WorkspacePageContent() {
           refreshWorkspaceData({ list: true, detail: true, suggestions: true });
           const skippedProtected = payload.data.skippedProtected ?? 0;
           setSuccessMessage(
-            `Đã xóa ${payload.data.deletedCount} chuỗi trên toàn bộ phạm vi Không gian dịch.` +
+            `Đã xóa ${formatNumber(payload.data.deletedCount)} chuỗi trên toàn bộ phạm vi Không gian dịch.` +
               (skippedProtected > 0
                 ? ` Giữ lại ${skippedProtected} chuỗi đã duyệt hoặc đã sửa tay (không xóa hàng loạt được).`
                 : '')
           );
         } else {
           applyBulkRemoval((payload.data.deletedIds ?? []).map((id) => `target:${id}`));
-          setSuccessMessage(`Đã xóa ${payload.data.deletedCount} chuỗi đã chọn.`);
+          setSuccessMessage(`Đã xóa ${formatNumber(payload.data.deletedCount)} chuỗi đã chọn.`);
         }
 
         setConfirmDialog(null);
@@ -5592,8 +5595,8 @@ function WorkspacePageContent() {
       // A confirm dialog is a modal <dialog>; its keys must not reach the list behind it. The panels open their own, so
       // the state of this page alone does not tell.
       if (confirmDialog !== null || warningApproval !== null || document.querySelector('dialog[open]')) return;
-      // Escape closes an open header menu first; the ticked rows stay.
-      if (event.key === 'Escape' && document.querySelector(':popover-open, [aria-haspopup][aria-expanded="true"]')) return;
+      // Escape closes an open menu first; the ticked rows stay. The filter menus mark the key as handled.
+      if (event.key === 'Escape' && (event.defaultPrevented || document.querySelector(':popover-open'))) return;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const target = event.target as HTMLElement | null;
@@ -6035,7 +6038,6 @@ function WorkspacePageContent() {
                 options={workspaceKindOptions}
                 placeholder="Chọn loại Không gian dịch"
                 leadingIcon={<BookOpen className="h-4 w-4" />}
-                compact
                 className="min-w-[190px]"
                 onChange={(nextValue) => {
                   if (!nextValue) return;
@@ -6067,7 +6069,6 @@ function WorkspacePageContent() {
                     placeholder={optionsLoading ? 'Đang tải dự án…' : 'Chọn dự án'}
                     leadingIcon={<Puzzle className="h-4 w-4" />}
                     disabled={optionsLoading || modProjectOptions.length === 0}
-                    compact
                     className="min-w-[220px]"
                     onChange={(nextValue) => {
                       clearSelection();
@@ -6085,7 +6086,6 @@ function WorkspacePageContent() {
                     placeholder="Chọn tệp"
                     leadingIcon={<FolderOpen className="h-4 w-4" />}
                     disabled={optionsLoading || modFileOptions.length === 0}
-                    compact
                     className="min-w-[200px]"
                     onChange={(nextValue) => {
                       clearSelection();
@@ -6115,7 +6115,7 @@ function WorkspacePageContent() {
                   popover="auto"
                   role="group"
                   aria-label="Xuất"
-                  className="w-72 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-lg [&:popover-open]:flex supports-[position-area:bottom]:m-0 supports-[position-area:bottom]:mt-2 supports-[position-area:bottom]:[inset:auto] [position-anchor:--workspace-export] [position-area:bottom_span-left]"
+                  className="w-72 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-lg m-auto [&:popover-open]:flex supports-[position-area:bottom]:m-0 supports-[position-area:bottom]:mt-2 supports-[position-area:bottom]:[inset:auto] [position-anchor:--workspace-export] [position-area:bottom_span-left]"
                 >
                   {exportFileId ? null : (
                     <span className="text-xs text-muted-foreground">
@@ -6220,7 +6220,6 @@ function WorkspacePageContent() {
                   placeholder="Điểm AI"
                   leadingIcon={<Sparkles className="h-4 w-4" />}
                   className="min-w-[140px] xl:min-w-[180px]"
-                  compact
                   onChange={(nextValue) => {
                     clearSelection();
                     setAiScoreFilter(nextValue as WorkspaceAiScoreFilter);
@@ -6240,7 +6239,6 @@ function WorkspacePageContent() {
                   placeholder="Bộ lọc nội dung"
                   leadingIcon={<FileText className="h-4 w-4" />}
                   className="min-w-[140px] xl:min-w-[180px]"
-                  compact
                   onChange={(nextValue) => {
                     clearSelection();
                     setContentFilter(nextValue as WorkspaceContentFilter);
@@ -6257,7 +6255,6 @@ function WorkspacePageContent() {
                   placeholder="Sắp xếp"
                   leadingIcon={<Eye className="h-4 w-4" />}
                   className="min-w-[140px] xl:min-w-[180px]"
-                  compact
                   onChange={(nextValue) => {
                     clearSelection();
                     setSortOrder(nextValue as WorkspaceSort);

@@ -84,6 +84,8 @@ export function WorkspacePackMultiSelect(props: {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Tells the page shortcuts that this Escape is used up.
+        event.preventDefault();
         setOpen(false);
       }
     };

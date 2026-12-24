@@ -2800,7 +2800,8 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   `JOB_STATUSES`, `TRANSLATION_SUGGESTION_STATUSES`, `WORKSPACE_EMPTY_REASONS` (`types/index.ts`; used only as types, so
   without `export` they are eslint warnings), `tokens` (`lib/design-tokens.ts`; the deprecation note of `adminTokens`
   points to it) and `scoreSims4Relevance` (`lib/context-provider/wiki.ts`; dead, not in-file-only: a later wave may
-  delete it). The 79 unused exported types are not part of this wave.
+  delete it). `SCRATCH_BASE_URL`, `SEED_FILE_SLUG` and `SEED_ROWS` in `scripts/ops/` also keep it: the two files are newer
+  than the audit and W6-05c edits them at the same time. The 79 unused exported types are not part of this wave.
 
 ### W6-11a Wiki run fingerprint: extract both builders verbatim
 - Type: pure-move; Size: block moves plus ~80; Deps: D3; Parallel: yes; OWNER-NOTIFY: no

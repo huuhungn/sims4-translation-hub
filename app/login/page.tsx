@@ -67,9 +67,9 @@ export default function LoginPage() {
                 <p className="text-sm font-semibold text-muted-foreground">Không gian Việt hóa riêng tư</p>
               </div>
             </div>
-            <h1 className="text-5xl font-black tracking-tight text-foreground">
+            <p className="text-5xl font-black tracking-tight text-foreground">
               Quyền quản trị cho công việc dịch.
-            </h1>
+            </p>
             <p className="mt-5 text-lg font-medium leading-8 text-muted-foreground">
               Quản lý chuỗi trong không gian dịch, hàng đợi AI, bộ nhớ từ điển, quy tắc bảng thuật ngữ và tài nguyên dịch sẵn
               sàng xuất từ một bảng điều khiển bảo mật.
@@ -91,7 +91,7 @@ export default function LoginPage() {
           <div className="mb-8 flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.28em] text-primary">Đăng nhập bảo mật</p>
-              <h2 className="mt-2 text-3xl font-black tracking-tight text-foreground">Chào mừng trở lại</h2>
+              <h1 className="mt-2 text-3xl font-black tracking-tight text-foreground">Chào mừng trở lại</h1>
               <p className="mt-2 text-sm font-semibold text-muted-foreground">Đăng nhập với tư cách quản trị viên không gian dịch.</p>
             </div>
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-300/50 bg-blue-500/10 text-blue-700">

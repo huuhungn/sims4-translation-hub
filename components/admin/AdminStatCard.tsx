@@ -15,9 +15,9 @@ export function AdminStatCard(props: {
           <Icon className={`h-5 w-5 ${props.accentClassName ?? 'text-muted-foreground'}`} strokeWidth={2} />
         </div>
         <div>
-          <h2 className="mb-1.5 text-3xl font-black tracking-tight text-foreground">
+          <p className="mb-1.5 text-3xl font-black tracking-tight text-foreground">
             {typeof props.value === 'number' ? props.value.toLocaleString('vi-VN') : props.value}
-          </h2>
+          </p>
           <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{props.title}</p>
           {props.hint ? <p className="mt-1 text-xs tabular-nums text-muted-foreground">{props.hint}</p> : null}
         </div>

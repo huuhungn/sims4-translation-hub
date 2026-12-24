@@ -428,7 +428,7 @@ export function ConverterPage() {
 
         {/* Info card */}
         <section className="space-y-3 rounded-2xl border border-blue-500/20 bg-blue-500/10 p-6">
-          <h4 className="text-xs font-black uppercase tracking-wider text-blue-900">Cách hoạt động</h4>
+          <h2 className="text-xs font-black uppercase tracking-wider text-blue-900">Cách hoạt động</h2>
           <div className="grid gap-3 md:grid-cols-2 text-sm font-medium leading-relaxed text-blue-800">
             <div className="space-y-1.5">
               <p className="font-black text-blue-900">Excel {'->'} XML</p>

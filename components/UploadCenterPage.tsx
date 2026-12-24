@@ -1966,7 +1966,7 @@ export default function UploadCenterPage() {
   const activeConfig = UPLOAD_CONFIGS[activeMode];
 
   return (
-    <main className="min-h-screen bg-muted px-4 py-6 text-foreground md:px-8">
+    <div className="min-h-screen bg-muted px-4 py-6 text-foreground md:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="bg-card px-6 py-8 md:px-8 border-b border-border">
@@ -2024,6 +2024,6 @@ export default function UploadCenterPage() {
 
         <CommunityTmImportCard />
       </div>
-    </main>
+    </div>
   );
 }

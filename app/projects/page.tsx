@@ -676,7 +676,7 @@ export default function ProjectsPage() {
           description="Phần quản lý dự án gặp lỗi hiển thị. Khung ứng dụng và menu điều hướng vẫn dùng được."
         >
         <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <aside className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
+          <aside aria-label="Danh sách dự án" className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
             <div className="border-b border-border px-5 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div>

@@ -77,6 +77,7 @@ import { WorkspaceScopeSelect, type WorkspaceScopeOption } from '@/components/wo
 import { WorkspacePackMultiSelect, type WorkspacePackMultiSelectOption } from '@/components/workspace/WorkspacePackMultiSelect';
 import { WorkspaceQueueTracker } from '@/components/workspace/WorkspaceQueueTracker';
 import { FuzzyMatchSource } from '@/components/workspace/FuzzyMatchSource';
+import { GameUsage } from '@/components/workspace/GameUsage';
 import {
   useWorkspaceScope,
   type WorkspaceAiScoreFilter,
@@ -7691,6 +7692,8 @@ function WorkspacePageContent() {
                       </div>
                     ) : null}
                   </div>
+
+                  <GameUsage stringKey={detail.instanceId} />
 
                   <div className="rounded-2xl border border-border bg-card/90 p-4">
                     <div className="flex items-center justify-between gap-3">

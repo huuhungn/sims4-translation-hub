@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export function AdminSearchInput(props: {
   value: string;
@@ -7,7 +8,12 @@ export function AdminSearchInput(props: {
   className?: string;
 }) {
   return (
-    <label className={props.className ?? 'flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground'}>
+    <label
+      className={cn(
+        props.className ?? 'flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground',
+        'focus-within:border-ring focus-within:ring-2 focus-within:ring-ring'
+      )}
+    >
       <Search className="h-4 w-4 text-muted-foreground" />
       <input
         value={props.value}

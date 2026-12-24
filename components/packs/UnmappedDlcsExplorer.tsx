@@ -157,7 +157,7 @@ export function UnmappedDlcsExplorer() {
           </button>
         </header>
 
-        <section className="rounded-[2.5rem] border border-border bg-card/60 p-2 shadow-2xl shadow-foreground/5 backdrop-blur-xl">
+        <section className="rounded-[2.5rem] border border-border bg-card/60 p-2 shadow-2xl shadow-foreground/5 backdrop-blur-xl focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
           <div className="relative">
             <Search className="pointer-events-none absolute left-6 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
             <input

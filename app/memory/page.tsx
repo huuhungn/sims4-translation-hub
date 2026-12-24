@@ -265,7 +265,7 @@ export default function MemoryPage() {
           title="Quản lý bộ nhớ vector chung"
           description="Xem bộ nhớ dịch ngữ nghĩa đã duyệt. Phần này tách biệt với chỉ mục vector của từ điển dùng để truy xuất tham khảo bản tiếng Anh."
           searchSlot={
-            <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70">
+            <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 value={query}
@@ -310,7 +310,7 @@ export default function MemoryPage() {
                   </option>
                 ))}
               </select>
-              <label className="flex min-h-12 min-w-[220px] items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70">
+              <label className="flex min-h-12 min-w-[220px] items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
                 <input
                   value={scopePrefix}
                   onChange={(event) => {

@@ -3577,7 +3577,8 @@ function WorkspacePageContent() {
       lastEditedBy: EDITOR_ID,
     };
 
-    replaceItem(sourceRowId, rowPatch);
+    // Not replaceItem: it updates the list in a transition, after the selection already has the new id.
+    setItems((current) => current.map((item) => (item.id === sourceRowId ? { ...item, ...rowPatch } : item)));
     setDetail((current) =>
       current && current.id === sourceRowId
         ? {

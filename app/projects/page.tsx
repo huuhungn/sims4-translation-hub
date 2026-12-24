@@ -149,6 +149,7 @@ export default function ProjectsPage() {
   const [importing, setImporting] = useState(false);
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [updatingProject, setUpdatingProject] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [identifierRequestError, setIdentifierRequestError] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState>(null);
@@ -504,9 +505,10 @@ export default function ProjectsPage() {
 
   const handleUpdateProject = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editingProjectId) return;
+    if (!editingProjectId || updatingProject) return;
 
     setMessage(null);
+    setUpdatingProject(true);
     try {
       const response = await fetch(`/api/projects/${editingProjectId}`, {
         method: 'PUT',
@@ -534,6 +536,8 @@ export default function ProjectsPage() {
         type: 'error',
         text: error instanceof Error ? error.message : 'Không cập nhật được dự án mod.',
       });
+    } finally {
+      setUpdatingProject(false);
     }
   };
 
@@ -606,6 +610,7 @@ export default function ProjectsPage() {
             eyebrow="Sửa dự án"
             title="Cập nhật metadata của mod an toàn"
             error={message?.type === 'error' ? message.text : null}
+            busy={updatingProject}
             onClose={() => setEditingProjectId(null)}
           >
             <form onSubmit={(event) => void handleUpdateProject(event)} className="space-y-4 px-5 py-5">
@@ -647,13 +652,15 @@ export default function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => setEditingProjectId(null)}
-                  className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70"
+                  disabled={updatingProject}
+                  className="disabled:opacity-50 rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground"
+                  disabled={updatingProject}
+                  className="disabled:opacity-50 inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground"
                 >
                   <PencilLine className="h-4 w-4" />
                   Lưu thay đổi

@@ -108,7 +108,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed: scanned,
       total: null,
       remaining: null,
-      counterLabel: `${formatKnowledgeCount(scanned)} pages scanned, ${formatKnowledgeCount(accepted)} accepted, ${formatKnowledgeCount(skipped)} skipped`,
+      counterLabel: `${formatLogCount(scanned)} pages scanned, ${formatLogCount(accepted)} accepted, ${formatLogCount(skipped)} skipped`,
       isDeterminate: false,
       phase: 'parsing_wiki',
     };
@@ -122,7 +122,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed: scanned,
       total: null,
       remaining: null,
-      counterLabel: `${formatKnowledgeCount(scanned)} XML files scanned, ${formatKnowledgeCount(accepted)} with strings`,
+      counterLabel: `${formatLogCount(scanned)} XML files scanned, ${formatLogCount(accepted)} with strings`,
       isDeterminate: false,
       phase: 'parsing_tuning',
     };
@@ -136,7 +136,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed,
       total,
       remaining: Math.max(0, total - processed),
-      counterLabel: `${formatKnowledgeCount(processed)}/${formatKnowledgeCount(total)} chunks upserted`,
+      counterLabel: `${formatLogCount(processed)}/${formatLogCount(total)} chunks upserted`,
       isDeterminate: total > 0,
       phase: 'upserting',
     };
@@ -150,7 +150,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed: chunks,
       total: null,
       remaining: null,
-      counterLabel: `${formatKnowledgeCount(pages)} pages fetched, ${formatKnowledgeCount(chunks)} chunks built`,
+      counterLabel: `${formatLogCount(pages)} pages fetched, ${formatLogCount(chunks)} chunks built`,
       isDeterminate: false,
       phase: 'syncing_wiki_api',
     };
@@ -163,7 +163,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed: pages,
       total: null,
       remaining: null,
-      counterLabel: `${formatKnowledgeCount(pages)} API full pages fetched`,
+      counterLabel: `${formatLogCount(pages)} API full pages fetched`,
       isDeterminate: false,
       phase: 'syncing_wiki_api',
     };
@@ -177,7 +177,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed,
       total,
       remaining: Math.max(0, total - processed),
-      counterLabel: `${formatKnowledgeCount(processed)}/${formatKnowledgeCount(total)} API revision pages fetched`,
+      counterLabel: `${formatLogCount(processed)}/${formatLogCount(total)} API revision pages fetched`,
       isDeterminate: total > 0,
       phase: 'syncing_wiki_api',
     };
@@ -190,7 +190,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed: refs,
       total: null,
       remaining: null,
-      counterLabel: `${formatKnowledgeCount(refs)} recent change page references found`,
+      counterLabel: `${formatLogCount(refs)} recent change page references found`,
       isDeterminate: false,
       phase: 'syncing_wiki_api',
     };
@@ -207,7 +207,7 @@ export function parseKnowledgeSyncLogLine(line: string): KnowledgeSyncParsedLog 
       processed,
       total: processed,
       remaining: 0,
-      counterLabel: `${formatKnowledgeCount(inserted)} new, ${formatKnowledgeCount(changed)} changed, ${formatKnowledgeCount(unchanged)} unchanged, ${formatKnowledgeCount(missing)} missing`,
+      counterLabel: `${formatLogCount(inserted)} new, ${formatLogCount(changed)} changed, ${formatLogCount(unchanged)} unchanged, ${formatLogCount(missing)} missing`,
       isDeterminate: processed > 0,
       phase: 'upserting',
     };
@@ -260,7 +260,7 @@ export function buildKnowledgeSyncUiProgress(input: {
       timeoutCount,
       lastFallbackReason,
       lastLog,
-      counterLabel: `${formatKnowledgeCount(Math.max(0, total - remaining))}/${formatKnowledgeCount(total)} embedded, ${formatKnowledgeCount(remaining)} remaining`,
+      counterLabel: `${formatLogCount(Math.max(0, total - remaining))}/${formatLogCount(total)} embedded, ${formatLogCount(remaining)} remaining`,
       isDeterminate: total > 0,
     };
   }
@@ -286,8 +286,13 @@ export function buildKnowledgeSyncUiProgress(input: {
   };
 }
 
+/** For the English counter labels taken from the job log. */
+function formatLogCount(value: number): string {
+  return Math.max(0, Math.round(value)).toLocaleString('en-US');
+}
+
 export function formatKnowledgeCount(value: number | null | undefined): string {
-  return Math.max(0, Math.round(value ?? 0)).toLocaleString();
+  return Math.max(0, Math.round(value ?? 0)).toLocaleString('vi-VN');
 }
 
 function parseCount(raw: string): number {

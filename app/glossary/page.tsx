@@ -92,6 +92,8 @@ export default function GlossaryPage() {
   const [excludeReason, setExcludeReason] = useState('');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const requestRef = useRef(0);
+  // Reloads run from the effect, so they use the search and filters of that moment.
+  const [reloadToken, setReloadToken] = useState(0);
 
   const loadEntries = useCallback(async () => {
     const request = (requestRef.current += 1);
@@ -138,7 +140,7 @@ export default function GlossaryPage() {
     return () => {
       window.clearTimeout(kickoff);
     };
-  }, [loadEntries]);
+  }, [loadEntries, reloadToken]);
 
   const openCreateModal = () => {
     setMessage(null);
@@ -198,7 +200,7 @@ export default function GlossaryPage() {
         type: 'success',
         text: editingId ? 'Đã cập nhật thuật ngữ.' : 'Đã tạo thuật ngữ.',
       });
-      await loadEntries();
+      setReloadToken((current) => current + 1);
     } catch (error) {
       setMessage({
         type: 'error',
@@ -234,7 +236,7 @@ export default function GlossaryPage() {
         type: 'success',
         text: nextStatus === 'excluded' ? 'Đã loại thuật ngữ.' : 'Đã chấp nhận thuật ngữ.',
       });
-      await loadEntries();
+      setReloadToken((current) => current + 1);
       return true;
     } catch (error) {
       setMessage({
@@ -262,7 +264,7 @@ export default function GlossaryPage() {
 
       setDeletingId(null);
       setMessage({ type: 'success', text: 'Đã xóa thuật ngữ.' });
-      await loadEntries();
+      setReloadToken((current) => current + 1);
     } catch (error) {
       setMessage({
         type: 'error',
@@ -585,7 +587,7 @@ export default function GlossaryPage() {
                 Mơ hồ (chỉ để tham khảo)
               </label>
               <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70">
+                <button type="button" onClick={() => setModalOpen(false)} disabled={saving} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70 disabled:opacity-50">
                   <X className="mr-2 inline h-4 w-4" />
                   Hủy
                 </button>
@@ -611,7 +613,7 @@ export default function GlossaryPage() {
             subtitle="Thuật ngữ khóa được chèn vào prompt và dùng để giữ thống nhất khi xuất."
             countLabel="đang hiển thị"
             countValue={total}
-            loading={loading}
+            loading={loading && entries.length === 0}
             empty={!loading && entries.length === 0}
             emptyState={
               <AdminEmptyState

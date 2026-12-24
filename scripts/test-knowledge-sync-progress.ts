@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readModuleSource } from '../tests/_lib/module-source';
 import {
   buildKnowledgeSyncUiProgress,
+  formatKnowledgeCount,
   parseKnowledgeSyncLogLine,
 } from '../lib/knowledge-sync-progress';
 
@@ -159,5 +160,8 @@ assert.equal(embeddingProgress.timeoutCount, 1);
 assert.equal(embeddingProgress.lastFallbackReason, 'Batch size 50 timed out; reduced to 20.');
 assert.equal(embeddingProgress.rate, '120.00');
 assert.equal(embeddingProgress.etaSeconds, '10');
+
+// The page is Vietnamese; the labels above quote the English job log.
+assert.equal(formatKnowledgeCount(4096), '4.096');
 
 console.log('knowledge sync progress tests passed');

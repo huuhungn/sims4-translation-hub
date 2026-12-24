@@ -55,10 +55,12 @@ export function CommunityTmImportCard() {
       <input
         type="file"
         accept=".dct,.xml"
+        aria-label="Chọn tệp Sims 4 Translator (.dct hoặc .xml)"
         disabled={busy}
         onChange={handleFileSelected}
         className="mt-4 block text-sm"
       />
+      <p className="sr-only" role="status">{busy ? 'Đang nhập…' : result ? `${result.fileName}: đã thêm ${result.counts.inserted.toLocaleString('vi-VN')} dòng.` : ''}</p>
       {busy ? (
         <div className="mt-4 inline-flex items-center gap-2 text-sm text-blue-700">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -75,7 +77,7 @@ export function CommunityTmImportCard() {
         </div>
       ) : null}
       {error ? (
-        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-badge-rose-border bg-badge-rose px-4 py-3 text-sm font-semibold text-badge-rose-foreground">
+        <div role="alert" className="mt-4 flex items-start gap-3 rounded-2xl border border-badge-rose-border bg-badge-rose px-4 py-3 text-sm font-semibold text-badge-rose-foreground">
           <AlertCircle className="mt-0.5 h-5 w-5" />
           <span>{error}</span>
         </div>

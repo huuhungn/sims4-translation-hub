@@ -146,10 +146,18 @@ function MultiSelectDropdown(props: MultiSelectProps) {
   }, [options, searchQuery, renderLabel]);
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        setOpen(false);
+        event.currentTarget.querySelector('button')?.focus();
+      }}
+    >
       <button
         type="button"
         onClick={() => { setOpen(!open); setSearchQuery(''); }}
+        aria-expanded={open}
         className="inline-flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-foreground transition hover:border-ring/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <span className="truncate">
@@ -167,6 +175,7 @@ function MultiSelectDropdown(props: MultiSelectProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={`Tìm trong ${options.length} lựa chọn…`}
+              aria-label={`Tìm trong ${label}`}
               className="min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30"
             />
           </div>
@@ -191,6 +200,7 @@ function MultiSelectDropdown(props: MultiSelectProps) {
                       <button
                         type="button"
                         onClick={() => setSelected(toggleInArray(selected, option))}
+                        aria-pressed={checked}
                         className={cn(
                           'inline-flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs transition',
                           checked
@@ -522,6 +532,7 @@ export default function DictionaryExplorerPage() {
           </div>
         </section>
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <section
             className={cn(
@@ -537,10 +548,11 @@ export default function DictionaryExplorerPage() {
           </section>
         ) : null}
 
-        <AdminInfoCallout title="Dòng nguồn và vector" tone="slate">
+        <AdminInfoCallout title="Dòng nguồn và vector" tone="slate" className="text-foreground/80">
           Trang này quản lý các dòng bản tiếng Anh thô đã tải lên. Cài đặt prompt quản lý embedding vector của từ điển, lượt lập chỉ mục lại, cách ly và đặt lại; xóa dòng nguồn ở đây không tự dựng lại hay xóa bộ nhớ đệm vector.
         </AdminInfoCallout>
 
+        <p className="sr-only" role="status">{copyToast?.text}</p>
         {copyToast ? (
           <div className="pointer-events-none fixed right-6 top-6 z-50">
             <div className="inline-flex items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-3 py-2 text-sm font-semibold text-badge-emerald-foreground shadow-2xl shadow-black/30">
@@ -563,7 +575,7 @@ export default function DictionaryExplorerPage() {
 
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="grid gap-3 lg:grid-cols-[1.7fr_1fr_1fr_0.8fr]">
-            <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 value={searchInput}
@@ -600,12 +612,13 @@ export default function DictionaryExplorerPage() {
             />
 
             <select
+              aria-label="Số dòng mỗi trang"
               value={String(limit)}
               onChange={(event) => {
                 setLimit(Number(event.target.value));
                 setPage(1);
               }}
-              className="min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none"
+              className="min-h-11 rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground"
             >
               <option value="100">100 dòng</option>
               <option value="200">200 dòng</option>
@@ -653,7 +666,7 @@ export default function DictionaryExplorerPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full text-left text-sm text-foreground/80">
+              <table className="min-w-[760px] w-full text-left text-sm text-foreground/80">
                 <thead className="text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">

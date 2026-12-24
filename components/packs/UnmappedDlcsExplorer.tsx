@@ -157,7 +157,7 @@ export function UnmappedDlcsExplorer() {
           </button>
         </header>
 
-        <section className="rounded-[2.5rem] border border-border bg-card/60 p-2 shadow-2xl shadow-foreground/5 backdrop-blur-xl">
+        <section className="rounded-[2.5rem] border border-border bg-card/60 p-2 shadow-2xl shadow-foreground/5 backdrop-blur-xl focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
           <div className="relative">
             <Search className="pointer-events-none absolute left-6 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
             <input
@@ -170,7 +170,7 @@ export function UnmappedDlcsExplorer() {
         </section>
 
         {error && (
-          <div className="rounded-3xl border border-badge-rose-border bg-badge-rose p-6 text-sm font-bold text-badge-rose-foreground">
+          <div role="alert" className="rounded-3xl border border-badge-rose-border bg-badge-rose p-6 text-sm font-bold text-badge-rose-foreground">
             {error}
           </div>
         )}
@@ -220,7 +220,7 @@ export function UnmappedDlcsExplorer() {
         <div className="rounded-3xl border border-blue-200 bg-blue-50 p-6 flex gap-4 items-start">
           <Info className="h-6 w-6 text-blue-700 shrink-0 mt-0.5" />
           <div className="space-y-2">
-            <h4 className="font-black text-blue-900 uppercase tracking-wider text-xs">Danh sách này dùng để làm gì?</h4>
+            <h2 className="font-black text-blue-900 uppercase tracking-wider text-xs">Danh sách này dùng để làm gì?</h2>
             <p className="text-sm leading-relaxed text-blue-800 font-medium opacity-90">
               Khi EA phát hành Kit hoặc pack mới, Steam thêm nó trước khi chúng ta kịp cập nhật danh mục nội bộ.
               Giao diện này cho bạn thấy chính xác dữ liệu Steam gửi về, để bạn thêm đúng tên và Steam App ID vào
@@ -264,6 +264,7 @@ function DlcCard({
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900/55 via-transparent to-transparent" />
         <a
           href={`https://store.steampowered.com/app/${dlc.steamAppId}`}
+          aria-label={`Mở ${dlc.name} trên Steam`}
           target="_blank"
           rel="noreferrer"
           className="absolute right-4 top-4 rounded-full border border-slate-900/10 bg-white/90 p-2.5 text-slate-800 shadow-sm backdrop-blur-md transition hover:bg-white"
@@ -281,9 +282,9 @@ function DlcCard({
              </span>
           )}
         </div>
-        <h3 className="mt-3 text-lg font-black leading-tight tracking-tight text-foreground group-hover:text-sky-600 transition-colors line-clamp-2">
+        <h2 className="mt-3 text-lg font-black leading-tight tracking-tight text-foreground group-hover:text-sky-600 transition-colors line-clamp-2">
           {dlc.name}
-        </h3>
+        </h2>
         <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
            <span>Thấy lần cuối: {new Date(dlc.lastSeenAt).toLocaleDateString('vi-VN')}</span>
            <div className="flex gap-2">

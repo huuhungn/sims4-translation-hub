@@ -38,7 +38,7 @@ export function AdminWorkflowSteps(props: {
               <span>{index + 1}. {step.label}</span>
             </div>
             {step.description ? (
-              <p className="mt-2 text-xs font-medium leading-5 text-current/75">{step.description}</p>
+              <p className="mt-2 text-xs font-medium leading-5">{step.description}</p>
             ) : null}
           </div>
         );

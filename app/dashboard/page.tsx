@@ -64,7 +64,7 @@ export default async function DashboardPage() {
               className={`rounded-xl border px-4 py-3 text-sm transition hover:-translate-y-0.5 hover:shadow-lg ${action.tone}`}
             >
               <div className="font-black">{action.title}</div>
-              <p className="mt-2 text-xs font-medium leading-5 text-current/75">{action.description}</p>
+              <p className="mt-2 text-xs font-medium leading-5">{action.description}</p>
             </Link>
           ))}
         </div>

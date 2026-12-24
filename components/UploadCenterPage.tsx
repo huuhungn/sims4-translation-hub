@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Papa from 'papaparse';
 import {
   AlertCircle,
   CheckCircle2,
@@ -305,7 +304,14 @@ function Alert(props: { message: UploadMessage }) {
 
 function Progress(props: { value: number }) {
   return (
-    <div className="h-3 overflow-hidden rounded-full bg-muted">
+    <div
+      role="progressbar"
+      aria-label="Tiến độ tải lên"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(props.value)}
+      className="h-3 overflow-hidden rounded-full bg-muted"
+    >
       <div className="h-full rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${props.value}%` }} />
     </div>
   );
@@ -411,7 +417,10 @@ function headersEqual(actual: string[], expected: readonly string[]): boolean {
   return actual.length === expected.length && expected.every((header, index) => actual[index] === header);
 }
 
-function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
+async function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
+  const { default: Papa } = await import('papaparse').catch(() => {
+    throw new Error('Không tải được bộ đọc CSV. Hãy tải lại trang rồi chọn lại tệp.');
+  });
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
       header: true,
@@ -440,7 +449,9 @@ function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> {
 
 async function parseUploadXlsx(file: File, mode: UploadMode): Promise<ParsedCsv> {
   try {
-    const ExcelJS = await import('exceljs');
+    const ExcelJS = await import('exceljs').catch(() => {
+      throw new Error('Không tải được bộ đọc Excel. Hãy tải lại trang rồi chọn lại tệp.');
+    });
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
     const worksheet = workbook.worksheets[0];
@@ -1096,7 +1107,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-sm font-semibold text-badge-amber-foreground">
+        <div role="alert" className="mt-4 rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-sm font-semibold text-badge-amber-foreground">
           {error}
         </div>
       ) : null}
@@ -1685,6 +1696,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         </label>
       </Card>
 
+      <p className="sr-only" role="status">{message?.text}</p>
       {message ? <Alert message={message} /> : null}
 
       {progress ? (
@@ -1958,7 +1970,7 @@ export default function UploadCenterPage() {
   const activeConfig = UPLOAD_CONFIGS[activeMode];
 
   return (
-    <main className="min-h-screen bg-muted px-4 py-6 text-foreground md:px-8">
+    <div className="min-h-screen bg-muted px-4 py-6 text-foreground md:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           <div className="bg-card px-6 py-8 md:px-8 border-b border-border">
@@ -2016,6 +2028,6 @@ export default function UploadCenterPage() {
 
         <CommunityTmImportCard />
       </div>
-    </main>
+    </div>
   );
 }

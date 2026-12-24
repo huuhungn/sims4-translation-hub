@@ -570,6 +570,7 @@ export default function ProjectsPage() {
           }
         />
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <div
             className={cn(
@@ -585,7 +586,7 @@ export default function ProjectsPage() {
 
         <AdminWorkflowSteps steps={projectWorkflowSteps} />
 
-        <AdminInfoCallout title="Vòng đời dự án và phạm vi xóa" tone="slate">
+        <AdminInfoCallout title="Vòng đời dự án và phạm vi xóa" tone="slate" className="text-foreground/80">
           Mỗi dự án sở hữu các tệp mod đã nhập, chuỗi nguồn và bản dịch của dự án. Xóa dự án chỉ gỡ dữ liệu thuộc dự án đó; các dòng Từ điển chung, thuật ngữ trong bảng thuật ngữ, bộ nhớ ngữ nghĩa của phạm vi khác và thao tác chỉ mục vector của từ điển vẫn nằm ở trang riêng.
         </AdminInfoCallout>
 
@@ -675,7 +676,7 @@ export default function ProjectsPage() {
           description="Phần quản lý dự án gặp lỗi hiển thị. Khung ứng dụng và menu điều hướng vẫn dùng được."
         >
         <div className="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-          <aside className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
+          <aside aria-label="Danh sách dự án" className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5">
             <div className="border-b border-border px-5 py-4">
               <div className="flex items-center justify-between gap-3">
                 <div>

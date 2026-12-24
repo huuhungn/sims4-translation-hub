@@ -265,7 +265,7 @@ export default function MemoryPage() {
           title="Quản lý bộ nhớ vector chung"
           description="Xem bộ nhớ dịch ngữ nghĩa đã duyệt. Phần này tách biệt với chỉ mục vector của từ điển dùng để truy xuất tham khảo bản tiếng Anh."
           searchSlot={
-            <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70">
+            <label className="flex min-w-[320px] items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
               <Search className="h-4 w-4 text-muted-foreground" />
               <input
                 value={query}
@@ -281,6 +281,7 @@ export default function MemoryPage() {
           actionsSlot={
             <>
               <select
+                aria-label="Lọc theo phạm vi"
                 value={projectKind}
                 onChange={(event) => {
                   setProjectKind(event.target.value as typeof projectKind);
@@ -294,6 +295,7 @@ export default function MemoryPage() {
                 <option value="mod">Mod</option>
               </select>
               <select
+                aria-label="Lọc theo dự án"
                 value={projectId}
                 onChange={(event) => {
                   setProjectId(event.target.value);
@@ -308,7 +310,7 @@ export default function MemoryPage() {
                   </option>
                 ))}
               </select>
-              <label className="flex min-h-12 min-w-[220px] items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70">
+              <label className="flex min-h-12 min-w-[220px] items-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground/70 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
                 <input
                   value={scopePrefix}
                   onChange={(event) => {
@@ -405,6 +407,7 @@ export default function MemoryPage() {
           </div>
         </div>
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <div
             className={cn(
@@ -513,12 +516,13 @@ export default function MemoryPage() {
               ) : null}
 
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-border text-sm">
+                <table className="min-w-[760px] w-full divide-y divide-border text-sm">
                   <thead className="bg-card text-left text-xs uppercase tracking-[0.18em] text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">
                         <input
                           type="checkbox"
+                          aria-label="Chọn tất cả dòng đang hiển thị"
                           checked={allVisibleSelected}
                           onChange={() =>
                             setSelectedIds((current) =>
@@ -541,6 +545,7 @@ export default function MemoryPage() {
                         <td className="px-4 py-4">
                           <input
                             type="checkbox"
+                            aria-label={`Chọn dòng: ${row.englishText}`}
                             checked={selectedIds.includes(row.id)}
                             onChange={() =>
                               setSelectedIds((current) =>

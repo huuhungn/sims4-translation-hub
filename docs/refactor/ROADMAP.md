@@ -2586,6 +2586,14 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   (`markLegacyFallbackScoresNotScored`, `characterizedBy: null`) and the CI check blocks added lines in the whole
   file. Either merge a DB characterization of that writer and set `characterizedBy` in an earlier tests-only PR, or
   leave this file out of the wave.
+- Split (W6-05b, 2026-12-25, characterize-first rule): W3-06 pins only the flags of the scripts whose parser can be
+  called, and nothing pinned the requests, state files and report files this wave moves. **W6-05b1** (tests only) adds
+  `tests/ops-run-output.test.ts`: one small run of `main()` per script against fakes, with the hub requests, console
+  lines, exit code and every file under `.omx` recorded in `tests/fixtures/ops-cli/run-output.json`. **W6-05b2** is the
+  refactor; that fixture and the W3-06 ones stay unchanged in it.
+- Roadmap correction (W6-05b, 2026-12-25): `scripts/ops/reevaluate-fallback-scores.ts` stays out of the wave (the
+  second choice above). W6-05b2 waits for W6-06, which holds the env loader lines of the same scripts; the W6-06
+  `Parallel` line already keeps the two apart.
 
 ### W6-05c Strict flag parsing in `scripts/ops/_lib/cli.ts`
 - Type: behavior-change (unknown flags exit 2); Size: ~120; Deps: W6-05b; Parallel: yes; OWNER-NOTIFY: no

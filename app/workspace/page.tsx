@@ -3130,6 +3130,36 @@ function WorkspacePageContent() {
     workspacePageSize,
   ]);
 
+  const draftSyncStateRef = useRef<{
+    selectedId: string | null;
+    sourceKey: string | null;
+    dirty: boolean;
+  }>({
+    selectedId: null,
+    sourceKey: null,
+    dirty: false,
+  });
+
+  // A row gets a new id with its first translation. Everything that points at the row has to follow in the same render,
+  // or the page takes the row for gone.
+  const renameRow = useCallback((previousId: string, nextId: string) => {
+    if (previousId === nextId) return;
+    const rename = (id: string) => (id === previousId ? nextId : id);
+    setSelectedIds((current) => [...new Set(current.map(rename))]);
+    setPendingTextOverrides((current) => {
+      if (!(previousId in current)) {
+        return current;
+      }
+
+      const { [previousId]: override, ...rest } = current;
+      return { ...rest, [nextId]: override };
+    });
+    setFocusedExternalItem((current) => (current?.id === previousId ? { ...current, id: nextId } : current));
+    // The same row is open, so a draft typed meanwhile stays.
+    if (draftSyncStateRef.current.selectedId === previousId) draftSyncStateRef.current.selectedId = nextId;
+    setSelectedId((current) => current && rename(current));
+  }, [setSelectedId, setSelectedIds]);
+
   const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
   useEffect(() => {
     const openRowInList = items.some((item) => item.id === selectedId);
@@ -3147,23 +3177,22 @@ function WorkspacePageContent() {
     }
 
     if (!selectedId || (!openRowInList && selectedId !== focusedExternalItem?.id)) {
-      setSelectedId(findRowToOpen(items, selectedId, rowsWithOpenRowRef.current));
+      const nextId = findRowToOpen(items, selectedId, rowsWithOpenRowRef.current);
+      const sourceOf = (rows: WorkspaceListItem[], id: string | null) => rows.find((item) => item.id === id)?.sourceId;
+      const openSourceId = sourceOf(rowsWithOpenRowRef.current, selectedId);
+      if (selectedId && nextId && openSourceId && openSourceId === sourceOf(items, nextId)) {
+        // Translated in another tab: the same row, so its unsaved draft stays.
+        renameRow(selectedId, nextId);
+      } else {
+        setSelectedId(nextId);
+      }
     }
-  }, [focusedExternalItem?.id, items, listState.kind, selectedId, setSelectedId]);
+  }, [focusedExternalItem?.id, items, listState.kind, renameRow, selectedId, setSelectedId]);
 
   useEffect(() => {
     detailRef.current = detail as WorkspaceDetail | null;
   }, [detail]);
 
-  const draftSyncStateRef = useRef<{
-    selectedId: string | null;
-    sourceKey: string | null;
-    dirty: boolean;
-  }>({
-    selectedId: null,
-    sourceKey: null,
-    dirty: false,
-  });
   useEffect(() => {
     if (!selectedId) {
       initialDraftTextRef.current = '';
@@ -3540,26 +3569,6 @@ function WorkspacePageContent() {
 
   const updateSelectedItem = (id: string, patch: Partial<WorkspaceListItem>) => {
     replaceItem(id, patch);
-  };
-
-  // A row gets a new id with its first translation. Everything that points at the row has to follow in the same render,
-  // or the page takes the row for gone.
-  const renameRow = (previousId: string, nextId: string) => {
-    if (previousId === nextId) return;
-    const rename = (id: string) => (id === previousId ? nextId : id);
-    setSelectedIds((current) => [...new Set(current.map(rename))]);
-    setPendingTextOverrides((current) => {
-      if (!(previousId in current)) {
-        return current;
-      }
-
-      const { [previousId]: override, ...rest } = current;
-      return { ...rest, [nextId]: override };
-    });
-    setFocusedExternalItem((current) => (current?.id === previousId ? { ...current, id: nextId } : current));
-    // The same row is open, so a draft typed meanwhile stays.
-    if (draftSyncStateRef.current.selectedId === previousId) draftSyncStateRef.current.selectedId = nextId;
-    setSelectedId((current) => current && rename(current));
   };
 
   const promoteSourceRowToTarget = (
@@ -4108,6 +4117,12 @@ function WorkspacePageContent() {
       } else {
         updateSelectedItem(selectedId, draftPatch);
       }
+      setSuccessMessage(result.created ? 'Đã lưu gợi ý.' : 'Gợi ý này đã có.');
+      // Another row was opened meanwhile: the options, the detail and the editor on screen are not of this row.
+      if (selectedIdRef.current !== selectedId) {
+        setSaveState('idle');
+        return savedSuggestion.translationId;
+      }
       const savedOption = normalizeWorkspaceOption(savedSuggestion);
       setSuggestions((current) => [
         savedOption,
@@ -4135,7 +4150,6 @@ function WorkspacePageContent() {
       );
       setSaveState('saved');
       resetDraftHistory();
-      setSuccessMessage(result.created ? 'Đã lưu gợi ý.' : 'Gợi ý này đã có.');
       window.setTimeout(() => {
         setSaveState((current) => (current === 'saved' ? 'idle' : current));
       }, 1000);
@@ -4375,11 +4389,12 @@ function WorkspacePageContent() {
         const materialized = await createSuggestion('human', requestedOption.suggestedText ?? '');
         const materializedOption = normalizeWorkspaceOption(materialized.suggestion);
         suggestionId = materializedOption.id;
-        setSuggestions((current) => [
+        const rowStillOpen = selectedIdRef.current === selectedId;
+        if (rowStillOpen) setSuggestions((current) => [
           materializedOption,
           ...current.filter((suggestion) => getWorkspaceOptionKey(suggestion) !== getWorkspaceOptionKey(materializedOption)),
         ]);
-        setDetail((current) =>
+        if (rowStillOpen) setDetail((current) =>
           current
             ? {
                 ...current,
@@ -4909,11 +4924,12 @@ function WorkspacePageContent() {
       clearProcessing([originalSelectedId]);
       markProcessing([`target:${translationId}`]);
 
-      setSuggestions((current) => [
+      const rowStillOpen = selectedIdRef.current === originalSelectedId;
+      if (rowStillOpen) setSuggestions((current) => [
         queuedSuggestion,
         ...current.filter((suggestion) => suggestion.optionKey !== queuedSuggestion.optionKey),
       ]);
-      setDetail((current) =>
+      if (rowStillOpen) setDetail((current) =>
         current
           ? {
               ...current,
@@ -5368,6 +5384,7 @@ function WorkspacePageContent() {
             current.map((item) => (item.id === deletedRowId ? { ...item, ...replacement } : item))
           );
           setSelectedIds((current) => current.map((id) => (id === deletedRowId ? replacement.id : id)));
+          setFocusedExternalItem((current) => (current?.id === deletedRowId ? { ...current, ...replacement } : current));
           setSelectedId(replacement.id);
           setDetail(replacement);
           setSuggestions([]);

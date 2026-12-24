@@ -2615,6 +2615,11 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Verify: `STD`; W3-06 env test unchanged.
 - Acceptance: one loader; every entry style resolves the same `DATABASE_URL` as before.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-06, 2026-12-25): `scripts/etl/load-locale-strings.ts` and
+  `scripts/ops/reevaluate-fallback-scores.ts` still import `dotenv/config` (the second also `lib/load-local-env.ts`) and
+  print no DB banner: both are in `tests/architecture/untouched-writers.json` with `characterizedBy: null`, so the CI
+  check blocks added lines. New wave **W6-06c** (row added in the next status sync; Deps: W6-06): a tests-only PR
+  characterizes both writers, then a refactor PR moves them to `lib/env-loader-config.ts` and `printDbTarget()`.
 
 ### W6-06b Env loader: shell env wins over `.env.local`
 - Type: behavior-change; Size: ~80; Deps: W6-06; Parallel: yes with W6-07a..W6-11b (not W6-05a/b, which edit dotenv

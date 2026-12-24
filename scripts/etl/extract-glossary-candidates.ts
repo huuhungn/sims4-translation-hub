@@ -13,11 +13,10 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal } from '../../lib/env-loader';
 
 // Load environment variables
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
 
 /** Simlish/game-invented terms that must never be translated */
 const SIMLISH_TERMS = new Set([

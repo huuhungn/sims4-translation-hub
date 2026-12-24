@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'n
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import Papa from 'papaparse';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile } from '../../lib/env-loader';
 import { hexKey, readPackageStbls } from './package-readback';
 
 const LOG = '[game-patch-delta]';

@@ -1,6 +1,6 @@
-import 'dotenv/config';
+import '../lib/env-loader-config';
 import { sql, type SQL } from 'drizzle-orm';
-import { loadLocalEnvFile } from '../lib/load-local-env';
+import { loadLocalEnvFile } from '../lib/env-loader';
 
 const DEFAULT_TRANSLATION_IDS = [23881, 23879, 46780, 46762, 23895];
 const ENGLISH_HEAVY_REGRESSION_TRANSLATION_ID = 23881;

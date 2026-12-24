@@ -12,11 +12,10 @@
  * Usage:
  *   npx tsx scripts/etl/embed-knowledge-base.ts [--batch-size 50] [--limit 1000]
  */
-import dotenv from 'dotenv';
+import { loadEnvWithLocal } from '../../lib/env-loader';
 
 // Load environment variables
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
 
 async function main() {
   const args = process.argv.slice(2);

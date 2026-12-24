@@ -13,7 +13,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal } from '../../lib/env-loader';
 import { sql } from 'drizzle-orm';
 import {
   buildWikiChunksFromPage,
@@ -24,8 +24,7 @@ import {
 } from './wiki-knowledge-utils';
 import { upsertWikiChunks } from './wiki-knowledge-utils';
 
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
 
 type ApiMode = 'delta' | 'full';
 type WikiNamespaceScope = 'main' | 'fanon';

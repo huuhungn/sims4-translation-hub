@@ -260,8 +260,8 @@ test('the score freshness SQL copies send the recorded SQL', async () => {
       'scripts/ops/full-game-readiness-report.ts',
       ['getScoreFreshnessSummary'],
       {
-        'dotenv/config': {},
-        '../../lib/load-local-env': { loadLocalEnvFile: () => {} },
+        '../../lib/env-loader-config': {},
+        '../../lib/env-loader': { loadLocalEnvFile: () => {}, printDbTarget: () => {} },
         '../../services/prompt.service': promptStub(),
         '../../services/ollama.service': { getConfiguredEvaluationChatModelName: () => MODEL },
         '../../services/ops.service': {},
@@ -290,9 +290,9 @@ test('the score freshness SQL copies send the recorded SQL', async () => {
       'scripts/ops/approve-current-eligible-run.ts',
       ['getFreshness', 'listEligibleRows'],
       {
-        'dotenv/config': {},
+        '../../lib/env-loader-config': {},
         'node:fs/promises': { mkdir: async () => {}, writeFile: async () => {} },
-        '../../lib/load-local-env': { loadLocalEnvFile: () => {} },
+        '../../lib/env-loader': { loadLocalEnvFile: () => {}, printDbTarget: () => {} },
         '../../services/prompt.service': promptStub(),
         '../../services/ollama.service': { getConfiguredEvaluationChatModelName: () => MODEL },
         '../../services/ops.service': { listOpsJobs: async () => ({ jobs: [] }) },

@@ -1,10 +1,10 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { desc, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import type { CandidateScore } from '../../types';
 
 type QualityReviewArgs = {
@@ -269,6 +269,7 @@ function buildReport(args: QualityReviewArgs, rows: QualityReviewRow[]): string 
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   const rows = await loadRows(args);
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');

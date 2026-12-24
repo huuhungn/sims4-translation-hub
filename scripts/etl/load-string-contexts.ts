@@ -7,7 +7,7 @@
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { sql } from 'drizzle-orm';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile } from '../../lib/env-loader';
 import { normalizeGameStringKey } from '../../lib/game-string-context';
 import type { GameStringUse, NewGameStringContext } from '../../db/schema/gameStringContexts';
 

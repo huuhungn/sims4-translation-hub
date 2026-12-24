@@ -1,6 +1,6 @@
 import type { Job, Worker } from 'bullmq';
 import { existsSync } from 'node:fs';
-import { loadLocalEnvFile } from './lib/load-local-env';
+import { loadLocalEnvFile } from './lib/env-loader';
 import { WORKER_REGISTRY, type AnyWorker, type ProcessQueue } from './workers/registry';
 
 type UnknownJob = Job<unknown, unknown, string>;

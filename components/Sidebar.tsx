@@ -90,14 +90,14 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
           <div className="rounded-xl border border-white/15 bg-sims-plumbob p-2 shadow-sm shadow-emerald-950/20">
             <Languages className="h-5 w-5 text-white" />
           </div>
-          <h1
+          <p
             className={cn(
               'text-sm font-bold tracking-widest text-sidebar-foreground uppercase transition-all duration-300',
               collapsed ? 'w-0 overflow-hidden opacity-0' : 'w-auto opacity-100'
             )}
           >
             Sims 4 Hub
-          </h1>
+          </p>
         </div>
       </div>
 

@@ -31,7 +31,15 @@ import {
   type SemanticScheduleResult,
 } from '@/services/semantic-memory.service';
 import { listWorkspaceOptions } from '@/services/translation-suggestions.service';
-import type { WorkspaceDetailOf, WorkspaceDisplayStatus, WorkspaceListItemOf } from '@/contracts/workspace';
+import type {
+  WorkspaceBatchTransitionItemOf,
+  WorkspaceBulkApprovalRevertDataOf,
+  WorkspaceBulkApproveDataOf,
+  WorkspaceBulkUnapproveDataOf,
+  WorkspaceDetailOf,
+  WorkspaceDisplayStatus,
+  WorkspaceListItemOf,
+} from '@/contracts/workspace';
 import type { WorkspaceOptionDto } from '@/contracts/workspace-options';
 import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/services/source-snapshot.service';
 import { DEFAULT_LOCALE_NAME, getLocaleQueryValues, WORKSPACE_TARGET_LOCALE } from '@/lib/sims-reference';
@@ -102,15 +110,6 @@ interface WorkspaceFilterScope {
   search?: string;
 }
 
-export const WORKSPACE_DISPLAY_STATUSES = [
-  'not_translated',
-  'draft',
-  'ai_suggested',
-  'needs_review',
-  'approved',
-  'rejected',
-] as const satisfies readonly WorkspaceDisplayStatus[];
-
 export type { WorkspaceDisplayStatus } from '@/contracts/workspace';
 export type WorkspaceStatusFilter = TranslationStatus | WorkspaceDisplayStatus;
 export type WorkspaceSourceStateFilter =
@@ -126,42 +125,11 @@ export type WorkspaceSourceStateFilter =
 export type WorkspaceListItem = WorkspaceListItemOf<Date>;
 export type WorkspaceDetail = WorkspaceDetailOf<Date, WorkspaceOptionDto>;
 
-interface WorkspaceStatusMutationResult {
-  id: number;
-  status: TranslationStatus;
-  version: number;
-  updatedAt: Date;
-  semanticMemory?: SemanticScheduleResult;
-}
-
-interface WorkspaceBulkApproveResult {
-  requestedCount: number;
-  approvedCount: number;
-  skippedCount: number;
-  approvedIds: number[];
-  updated: WorkspaceStatusMutationResult[];
-  /** Status each approved row had before this approve, so the workspace can undo it exactly. */
-  previousStatuses: Array<{ id: number; status: TranslationStatus }>;
-  semanticMemory?: SemanticBatchScheduleSummary;
-}
-
-interface WorkspaceBulkApprovalRevertResult {
-  requestedCount: number;
-  revertedCount: number;
-  skippedCount: number;
-  revertedIds: number[];
-  updated: WorkspaceStatusMutationResult[];
-  semanticMemory?: SemanticBatchScheduleSummary;
-}
-
-interface WorkspaceBulkUnapproveResult {
-  requestedCount: number;
-  unapprovedCount: number;
-  skippedCount: number;
-  unapprovedIds: number[];
-  updated: WorkspaceStatusMutationResult[];
-  semanticMemory?: SemanticBatchScheduleSummary;
-}
+type WorkspaceStatusMutationResult = WorkspaceBatchTransitionItemOf<Date> & { semanticMemory?: SemanticScheduleResult };
+type WithSemanticSummary<T> = T & { semanticMemory?: SemanticBatchScheduleSummary };
+type WorkspaceBulkApproveResult = WithSemanticSummary<WorkspaceBulkApproveDataOf<Date>>;
+type WorkspaceBulkApprovalRevertResult = WithSemanticSummary<WorkspaceBulkApprovalRevertDataOf<Date>>;
+type WorkspaceBulkUnapproveResult = WithSemanticSummary<WorkspaceBulkUnapproveDataOf<Date>>;
 
 interface SemanticBatchScheduleSummary {
   queuedCount: number;

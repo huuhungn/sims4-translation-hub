@@ -600,6 +600,7 @@ export default function DictionaryExplorerPage() {
             />
 
             <select
+              aria-label="Số dòng mỗi trang"
               value={String(limit)}
               onChange={(event) => {
                 setLimit(Number(event.target.value));

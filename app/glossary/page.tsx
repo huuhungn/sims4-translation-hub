@@ -400,6 +400,7 @@ export default function GlossaryPage() {
           actionsSlot={
             <>
               <select
+                aria-label="Lọc theo trạng thái khóa"
                 value={lockedFilter}
                 onChange={(event) => {
                   setLockedFilter(event.target.value as typeof lockedFilter);

@@ -402,7 +402,7 @@ export function ConverterPage() {
                 <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4">
                   <AlertTriangle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
                   <p className="flex-1 text-sm font-bold text-rose-700">{error}</p>
-                  <button type="button" onClick={reset} className="rounded-full p-1 text-rose-700 hover:text-rose-600"><X className="h-4 w-4" /></button>
+                  <button type="button" onClick={reset} aria-label="Đóng thông báo lỗi" className="rounded-full p-1 text-rose-700 hover:text-rose-600"><X className="h-4 w-4" /></button>
                 </div>
               )}
 

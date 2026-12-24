@@ -281,6 +281,7 @@ export default function MemoryPage() {
           actionsSlot={
             <>
               <select
+                aria-label="Lọc theo phạm vi"
                 value={projectKind}
                 onChange={(event) => {
                   setProjectKind(event.target.value as typeof projectKind);
@@ -294,6 +295,7 @@ export default function MemoryPage() {
                 <option value="mod">Mod</option>
               </select>
               <select
+                aria-label="Lọc theo dự án"
                 value={projectId}
                 onChange={(event) => {
                   setProjectId(event.target.value);
@@ -519,6 +521,7 @@ export default function MemoryPage() {
                       <th className="px-4 py-3">
                         <input
                           type="checkbox"
+                          aria-label="Chọn tất cả dòng đang hiển thị"
                           checked={allVisibleSelected}
                           onChange={() =>
                             setSelectedIds((current) =>
@@ -541,6 +544,7 @@ export default function MemoryPage() {
                         <td className="px-4 py-4">
                           <input
                             type="checkbox"
+                            aria-label={`Chọn dòng: ${row.englishText}`}
                             checked={selectedIds.includes(row.id)}
                             onChange={() =>
                               setSelectedIds((current) =>

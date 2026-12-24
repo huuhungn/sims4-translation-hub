@@ -1078,6 +1078,7 @@ export function PacksExplorer({
               />
             </label>
             <select
+              aria-label="Sắp xếp theo"
               value={sortKey}
               onChange={(event) => setSortKey(event.target.value as SortKey)}
               className="h-12 rounded-xl border border-border bg-card px-4 text-sm font-bold text-foreground/70 outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/30"
@@ -1088,6 +1089,7 @@ export function PacksExplorer({
               <option value="packCode">Sắp theo mã pack</option>
             </select>
             <select
+              aria-label="Thứ tự sắp xếp"
               value={sortDirection}
               onChange={(event) => setSortDirection(event.target.value as SortDirection)}
               disabled={sortKey === 'packType'}

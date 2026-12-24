@@ -55,6 +55,7 @@ export function CommunityTmImportCard() {
       <input
         type="file"
         accept=".dct,.xml"
+        aria-label="Chọn tệp Sims 4 Translator (.dct hoặc .xml)"
         disabled={busy}
         onChange={handleFileSelected}
         className="mt-4 block text-sm"

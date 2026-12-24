@@ -264,6 +264,7 @@ function DlcCard({
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900/55 via-transparent to-transparent" />
         <a
           href={`https://store.steampowered.com/app/${dlc.steamAppId}`}
+          aria-label={`Mở ${dlc.name} trên Steam`}
           target="_blank"
           rel="noreferrer"
           className="absolute right-4 top-4 rounded-full border border-slate-900/10 bg-white/90 p-2.5 text-slate-800 shadow-sm backdrop-blur-md transition hover:bg-white"

@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { auditLog, projects, semanticTranslationMemory, translations } from '@/db/schema';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
 import { env } from '@/lib/env';
+import { containsPattern } from '@/lib/like-pattern';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { getSemanticIndexQueue } from '@/lib/queue';
 import { embedTextWithOllama } from './context.service';
@@ -822,7 +823,7 @@ export async function listSemanticMemoryRecords(options: SemanticMemoryListOptio
     const whereClauses = [];
 
     if (q) {
-      const wildcard = `%${q}%`;
+      const wildcard = containsPattern(q);
       whereClauses.push(
         or(
           ilike(semanticTranslationMemory.englishText, wildcard),

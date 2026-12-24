@@ -1,9 +1,11 @@
-// Text search on seed rows: the dictionary search and the workspace list find what was typed, wildcards included.
+// Text search on seed rows: the dictionary, the workspace list and the translation memory find what was typed,
+// wildcards included.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { db } from '@/db';
-import { lot51StringSources } from '@/db/schema';
+import { lot51StringSources, semanticTranslationMemory } from '@/db/schema';
 import { searchDictionary } from '@/services/dictionary.service';
+import { listSemanticMemoryRecords } from '@/services/semantic-memory.service';
 import { listWorkspaceStrings } from '@/services/workspace.service';
 import { registerTestDatabaseHooks } from './harness';
 import { seedProject, seedProjectFile, seedTranslations } from './seed';
@@ -58,4 +60,26 @@ test('workspace search: literal wildcards and decomposed Vietnamese', async () =
   assert.deepEqual(await search('100%'), ['Give 100%']);
   assert.deepEqual(await search('gia đình'.normalize('NFD')), ['Give 100%']);
   assert.deepEqual(await search('_'), []);
+});
+
+test('translation memory search: literal wildcards and decomposed Vietnamese', async () => {
+  const rows = await seedTranslations([
+    { status: 'approved', englishText: 'Donate 1000 now', vietnameseText: 'Quyên góp 1000' },
+    { status: 'approved', englishText: 'Give 100%', vietnameseText: 'Dành 100% cho gia đình' },
+  ]);
+  await db.insert(semanticTranslationMemory).values(
+    rows.map(({ id, instanceId, englishText, vietnameseText }) => ({
+      translationId: id, instanceId, englishText, vietnameseText, embeddingModel: 'none', sourceHash: `hash-${id}`,
+    }))
+  );
+  const search = async (q: string) => {
+    const { data, total } = await listSemanticMemoryRecords({ q });
+    assert.equal(total, data.length);
+    return data.map((row) => row.englishText);
+  };
+
+  assert.deepEqual(await search('100%'), ['Give 100%']);
+  assert.deepEqual(await search('gia đình'.normalize('NFD')), ['Give 100%']);
+  assert.deepEqual(await search('_'), []);
+  assert.deepEqual(await search('donate'), ['Donate 1000 now']);
 });

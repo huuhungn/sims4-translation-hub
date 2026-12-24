@@ -2189,6 +2189,8 @@ merge and W4-05. Never edit an applied migration or journal entry.
   0.31 represents every index (the HNSW one as an `sql` expression with its operator class and `WHERE`), so
   `docs/refactor/schema-exclusions.md` is not created. The snapshot comes from a normal `drizzle-kit generate` whose SQL
   is then replaced by `SELECT 1;`: `generate --custom` copies the previous (0029) snapshot instead of the schema.
+
+### W4-05 Live apply of W4-01..W4-04
 - Type: db-schema (live apply, no PR except the status line); Deps: W4-04 (W4-03 merged or skipped); Parallel: no;
   OWNER-NOTIFY: yes
 - Steps: `D-PROC` "after merge" at the merge sha of W4-04, which contains all four migrations; the rehearsal in step 4

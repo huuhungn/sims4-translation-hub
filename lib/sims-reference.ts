@@ -305,23 +305,6 @@ export function getPackDisplayName(value: string | null | undefined): string {
   return PACK_NAME_BY_TAG[normalizedTag] ?? normalizedTag;
 }
 
-export function getPackOptionByTag(value: string | null | undefined): { label: string; tag: string } | null {
-  const normalizedTag = normalizePackTag(value);
-  if (!normalizedTag) {
-    return null;
-  }
-
-  const known = PACK_OPTIONS.find((option) => option.tag === normalizedTag);
-  if (known) {
-    return known;
-  }
-
-  return {
-    label: normalizedTag,
-    tag: normalizedTag,
-  };
-}
-
 export function getLocaleQueryValues(value: string | number | null | undefined): string[] {
   const normalized = normalizeLocaleName(value);
   if (!normalized) {

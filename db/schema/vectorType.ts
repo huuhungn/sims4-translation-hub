@@ -1,5 +1,5 @@
 import { customType } from 'drizzle-orm/pg-core';
-import { EMBEDDING_VECTOR_DIMENSIONS, EMBEDDING_VECTOR_SQL_TYPE } from '../../lib/embedding-config';
+import { EMBEDDING_VECTOR_SQL_TYPE } from '../../lib/embedding-config';
 
 /**
  * Shared pgvector type for the active Ollama embedding model.
@@ -19,5 +19,3 @@ export const vector4096 = customType<{ data: number[]; driverParam: string }>({
       .map(Number);
   },
 });
-
-export const vectorDimensions = EMBEDDING_VECTOR_DIMENSIONS;

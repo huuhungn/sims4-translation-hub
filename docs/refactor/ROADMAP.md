@@ -2765,9 +2765,18 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Files: the remaining deadcode F7 names: `ingestDictionaryPayload`, `formatHexDictionaryKey`,
   `getTranslationContext`, `formatDebugErrorResponse`, `getPackOptionByTag`, `suggestTabularColumns`,
   `getRagTrustLevel`, `buildRagEvidenceSummary`, `scheduleDictionaryReferenceRemoval`, `getDefaultDictionaryFallbacks`,
-  `isDedicatedTranslationDraftModel`, `previewPronounNormalization`, `MIN_VECTOR_SIMILARITY`, `vectorDimensions`.
-- Verify: `STD`.
+  `isDedicatedTranslationDraftModel`, `previewPronounNormalization`, `MIN_VECTOR_SIMILARITY`, `vectorDimensions`, and
+  `parseTabularFile` in `lib/tabular-upload.ts`. The `combined` case of
+  `tests/db/dictionary-ingest-protection.db.test.ts` with its fixture entry, and the `ingestDictionaryPayload` entry in
+  `tests/architecture/untouched-writers.json`.
+- Verify: `STD` with `test:db`.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-24): (1) `parseTabularFile` lost its last caller with W6-09c3 and is deleted here.
+  (2) W2-06 added a DB test case, `combined`, whose only target is `ingestDictionaryPayload`; it goes with the
+  function. Its recorded fixture was identical to the `dictionary` case, which stays and runs the same parse and upsert
+  through `ingestTranslationDictionaryPayload`, so no recorded outcome is lost. (3) With
+  `scheduleDictionaryReferenceRemoval` gone, nothing queues the `remove` action of the dictionary reference queue; its
+  worker branch stays, because this wave deletes exports only.
 
 ### W6-10c Remove `export` from in-file-only names
 - Type: refactor; Size: ~120; Deps: W6-10a, W6-10b, W6-02 (it restructures `app/api/workspace/full-translate/shared.ts`,

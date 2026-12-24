@@ -1538,14 +1538,6 @@ export async function scheduleDictionaryReferenceSync(sourceId: string): Promise
   }
 }
 
-export async function scheduleDictionaryReferenceRemoval(sourceId: string): Promise<void> {
-  try {
-    await queueDictionaryReferenceJob('remove', { sourceId });
-  } catch (error) {
-    console.error(`[DictionaryReference] Failed to queue removal for source ${sourceId}`, error);
-  }
-}
-
 type DictionaryReferenceQueueJobRecord = {
   id?: string | number | null;
   data?: Partial<DictionaryReferenceIndexJobData>;

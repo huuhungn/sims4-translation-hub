@@ -52,25 +52,40 @@ afterEach(() => {
   process.removeAllListeners('SIGINT');
 });
 
-test('old: a clean stop exits 0 but leaves Redis and the DB pool open', async () => {
-  await startWorkerProcess(async () => {});
+test('a clean stop closes the workers, then Redis and the DB pool, and exits 0', async () => {
+  let finishJob = () => {};
+  await startWorkerProcess(() => new Promise((resolve) => (finishJob = resolve)));
   process.emit('SIGTERM');
   await settle();
-  assert.deepEqual(calls, ['worker.close', 'exit 0']);
+  assert.deepEqual(calls, ['worker.close'], 'Redis and the DB stay open while a job runs');
+  finishJob();
+  await settle();
+  assert.deepEqual(calls, ['worker.close', 'redis.quit', 'db.end', 'exit 0']);
 });
 
-test('old: a long job blocks the exit for ever, so only the hard kill of Docker ends the process', async () => {
+test('a job longer than the shutdown timeout: the process exits 1 before the 60 s grace period of Docker', async () => {
   await startWorkerProcess(() => new Promise(() => {}));
   process.emit('SIGTERM');
-  mock.timers.tick(12 * 60 * 60 * 1000);
+  mock.timers.tick(49_999);
   await settle();
   assert.deepEqual(calls, ['worker.close']);
+  mock.timers.tick(1);
+  assert.deepEqual(calls, ['worker.close', 'exit 1']);
 });
 
-test('old: a second signal runs the shutdown again', async () => {
+test('a worker that fails to close does not keep Redis and the DB pool open, and the exit code is 1', async () => {
+  await startWorkerProcess(async () => {
+    throw new Error('close failed');
+  });
+  process.emit('SIGTERM');
+  await settle();
+  assert.deepEqual(calls, ['worker.close', 'redis.quit', 'db.end', 'exit 1']);
+});
+
+test('a second signal does not run the shutdown again', async () => {
   await startWorkerProcess(() => new Promise(() => {}));
   process.emit('SIGTERM');
   process.emit('SIGINT');
   await settle();
-  assert.deepEqual(calls, ['worker.close', 'worker.close']);
+  assert.deepEqual(calls, ['worker.close']);
 });

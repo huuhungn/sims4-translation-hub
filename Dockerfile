@@ -41,7 +41,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
-# Source files needed by `npm run worker` / `tsx run-worker.ts`.
+# Source files needed by `node --import tsx run-worker.ts`.
 COPY --from=builder --chown=nextjs:nodejs /app/app ./app
 COPY --from=builder --chown=nextjs:nodejs /app/components ./components
 COPY --from=builder --chown=nextjs:nodejs /app/data ./data
@@ -58,5 +58,5 @@ COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
 
 EXPOSE 3000
 
-# Compose overrides this for the worker with `npm run worker`.
+# Compose overrides this for the worker with `node --import tsx run-worker.ts`.
 CMD ["node", "server.js"]

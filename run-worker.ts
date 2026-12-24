@@ -1,12 +1,14 @@
 import type { Job, Worker } from 'bullmq';
 import { existsSync } from 'node:fs';
 import { loadLocalEnvFile } from './lib/load-local-env';
+import { WORKER_REGISTRY, type AnyWorker, type ProcessQueue } from './workers/registry';
 
 type UnknownJob = Job<unknown, unknown, string>;
-type ProcessQueue = 'eval' | 'semantic' | 'dictionary' | 'batch' | 'ai' | 'bulk' | 'knowledge';
 
-const ALL_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'dictionary', 'batch', 'ai', 'bulk', 'knowledge'];
-const LOCAL_SAFE_PROCESS_QUEUES: ProcessQueue[] = ['eval', 'semantic', 'batch', 'ai', 'bulk', 'knowledge'];
+const ALL_PROCESS_QUEUES: ProcessQueue[] = WORKER_REGISTRY.map((entry) => entry.queue);
+const LOCAL_SAFE_PROCESS_QUEUES: ProcessQueue[] = WORKER_REGISTRY.filter((entry) => entry.localSafe).map(
+  (entry) => entry.queue
+);
 
 function formatDurationMs(startedAt: number): string {
   const elapsedMs = Math.max(0, Date.now() - startedAt);
@@ -216,79 +218,14 @@ async function main() {
     );
   }
 
-  const startedWorkers: Array<{
-    label: string;
-    worker: Worker<unknown, unknown, string>;
-  }> = [];
+  const startedWorkers: Array<{ label: string; worker: AnyWorker }> = [];
 
-  if (queueSelection.activeQueues.includes('eval')) {
-    const { evaluationWorker } = await import('./workers/evaluation.worker');
-    attachWorkerLogging('AI Eval Worker', evaluationWorker);
-    startedWorkers.push({
-      label: 'AI evaluation',
-      worker: evaluationWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered AI evaluation worker.');
-  }
-
-  if (queueSelection.activeQueues.includes('semantic')) {
-    const { semanticIndexWorker } = await import('./workers/semantic-index.worker');
-    attachWorkerLogging('Semantic Index Worker', semanticIndexWorker);
-    startedWorkers.push({
-      label: 'semantic index',
-      worker: semanticIndexWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered semantic index worker.');
-  }
-
-  if (queueSelection.activeQueues.includes('dictionary')) {
-    const { dictionaryReferenceIndexWorker } = await import('./workers/dictionary-reference-index.worker');
-    attachWorkerLogging('Dictionary Reference Worker', dictionaryReferenceIndexWorker);
-    startedWorkers.push({
-      label: 'dictionary reference index',
-      worker: dictionaryReferenceIndexWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered dictionary reference index worker.');
-  }
-
-  if (queueSelection.activeQueues.includes('batch')) {
-    const { batchTranslateWorker } = await import('./workers/batch-translate.worker');
-    attachWorkerLogging('Batch Translate Worker', batchTranslateWorker);
-    startedWorkers.push({
-      label: 'batch translate',
-      worker: batchTranslateWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered batch translate worker.');
-  }
-
-  if (queueSelection.activeQueues.includes('ai')) {
-    const { workspaceAiGenerationWorker } = await import('./workers/workspace-ai-generation.worker');
-    attachWorkerLogging('Workspace AI Worker', workspaceAiGenerationWorker);
-    startedWorkers.push({
-      label: 'workspace AI generation',
-      worker: workspaceAiGenerationWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered workspace AI generation worker.');
-  }
-
-  if (queueSelection.activeQueues.includes('bulk')) {
-    const { workspaceBulkAiWorker } = await import('./workers/workspace-bulk-ai.worker');
-    attachWorkerLogging('Workspace Bulk AI Worker', workspaceBulkAiWorker);
-    startedWorkers.push({
-      label: 'workspace bulk AI',
-      worker: workspaceBulkAiWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered workspace bulk AI worker.');
-  }
-
-  if (queueSelection.activeQueues.includes('knowledge')) {
-    const { knowledgeSyncWorker } = await import('./workers/knowledge-sync.worker');
-    attachWorkerLogging('Knowledge Sync Worker', knowledgeSyncWorker);
-    startedWorkers.push({
-      label: 'knowledge sync',
-      worker: knowledgeSyncWorker as Worker<unknown, unknown, string>,
-    });
-    console.log('[Worker Bootstrap] Registered knowledge sync worker.');
+  for (const entry of WORKER_REGISTRY) {
+    if (!queueSelection.activeQueues.includes(entry.queue)) continue;
+    const worker = await entry.load();
+    attachWorkerLogging(entry.logLabel, worker);
+    startedWorkers.push({ label: entry.label, worker });
+    console.log(`[Worker Bootstrap] Registered ${entry.label} worker.`);
   }
 
   const gracefulShutdown = async () => {

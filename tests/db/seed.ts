@@ -3,7 +3,7 @@
 import { db } from '@/db';
 import { projectFiles, projects, translations } from '@/db/schema';
 
-export const MAX_SEED_ROWS = 30;
+const MAX_SEED_ROWS = 30;
 
 let seededRows = 0;
 let sequence = 0;

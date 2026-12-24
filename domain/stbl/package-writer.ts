@@ -6,9 +6,9 @@ const INDEX_FLAGS_SIZE = 4;
 
 export const STBL_RESOURCE_TYPE = 0x220557da;
 export const STBL_RESOURCE_GROUP = 0x80000000;
-export const ENGLISH_LOCALE_CODE = 0x00;
+const ENGLISH_LOCALE_CODE = 0x00;
 /** zlib, the compression the game's own packages use for most resources */
-export const ZLIB_COMPRESSION = 0x5a42;
+const ZLIB_COMPRESSION = 0x5a42;
 
 // BigInt() calls instead of literals: tsconfig targets ES2017, which rejects `123n`.
 const FNV64_OFFSET_BASIS = BigInt('0xcbf29ce484222325');

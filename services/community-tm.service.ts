@@ -6,7 +6,7 @@ import type { CommunityTmEntry } from '@/lib/community-tm-import';
 
 // Imported community pairs live in translation_memory as unreviewed reference rows. Nothing else reads this table,
 // so they never reach approved translations, semantic memory or RAG.
-export const COMMUNITY_TM_CATEGORY_PREFIX = 'community:';
+const COMMUNITY_TM_CATEGORY_PREFIX = 'community:';
 const INSERT_BATCH_SIZE = 1000;
 // The unique (english_term, vietnamese_term) btree entry has to stay under Postgres' ~2.7 KB limit.
 const MAX_PAIR_BYTES = 2000;
@@ -19,7 +19,7 @@ export type CommunityTmMatch = {
   label: string;
 };
 
-export function buildCommunityTmCategory(filename: string): string {
+function buildCommunityTmCategory(filename: string): string {
   const base = filename.split(/[\\/]/).pop()?.replace(/\p{Cc}/gu, '').trim() || 'upload';
   return `${COMMUNITY_TM_CATEGORY_PREFIX}${base.slice(0, 80)}`;
 }

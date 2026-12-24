@@ -1,7 +1,7 @@
 type LocaleIdByName = Record<string, number>;
 type PackTagByName = Record<string, string>;
 
-export const LOCALE_ID_BY_NAME: LocaleIdByName = {
+const LOCALE_ID_BY_NAME: LocaleIdByName = {
   English: 0,
   ChineseSimplified: 1,
   ChineseTraditional: 2,
@@ -149,11 +149,11 @@ export const DEFAULT_LOCALE_NAME = 'English';
 export const WORKSPACE_TARGET_LOCALE = 'Vietnamese';
 export const DEFAULT_PACK_TAG = 'BASE_GAME';
 
-export const LOCALE_NAME_BY_ID = Object.fromEntries(
+const LOCALE_NAME_BY_ID = Object.fromEntries(
   Object.entries(LOCALE_ID_BY_NAME).map(([name, id]) => [String(id), name])
 ) as Record<string, string>;
 
-export const PACK_NAME_BY_TAG = Object.fromEntries(
+const PACK_NAME_BY_TAG = Object.fromEntries(
   Object.entries(PACK_TAG_BY_NAME).map(([label, tag]) => [tag, label])
 ) as Record<string, string>;
 

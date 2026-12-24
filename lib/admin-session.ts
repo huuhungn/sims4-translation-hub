@@ -1,5 +1,5 @@
-export const ADMIN_USERNAME = 'admin';
-export const ADMIN_ROLE = 'super-admin';
+const ADMIN_USERNAME = 'admin';
+const ADMIN_ROLE = 'super-admin';
 export const ADMIN_SESSION_COOKIE_NAME = 'sims4_admin_session';
 export const ADMIN_REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 

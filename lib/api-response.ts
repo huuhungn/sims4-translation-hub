@@ -48,7 +48,7 @@ export async function parseJson<TSchema extends z.ZodType>(
   return parsed.data;
 }
 
-export function toApiError(error: unknown): { payload: ApiErrorPayload; status: number } {
+function toApiError(error: unknown): { payload: ApiErrorPayload; status: number } {
   if (error instanceof z.ZodError) {
     return {
       status: 400,

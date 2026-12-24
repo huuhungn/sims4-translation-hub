@@ -19,9 +19,9 @@ import {
 import { invokeConfiguredChatTextWithSlot } from './ollama.service';
 
 export const DEFAULT_PROJECT_KEY = 'sims4-core';
-export const DEFAULT_PROJECT_NAME = 'The Sims 4 Core';
-export const DEFAULT_FILE_SLUG = 'base-game';
-export const DEFAULT_FILE_TITLE = 'Base Game Strings';
+const DEFAULT_PROJECT_NAME = 'The Sims 4 Core';
+const DEFAULT_FILE_SLUG = 'base-game';
+const DEFAULT_FILE_TITLE = 'Base Game Strings';
 
 export type DefaultWorkspaceAssignment = ResolvedWorkspaceScope;
 
@@ -787,7 +787,7 @@ export async function createProjectFileFromUpload(input: {
   }
 }
 
-export function inferProjectSourceFormatFromFilename(filename: string): ProjectSourceFormat {
+function inferProjectSourceFormatFromFilename(filename: string): ProjectSourceFormat {
   const lowered = filename.trim().toLowerCase();
   if (lowered.endsWith('.csv')) return 'csv';
   if (lowered.endsWith('.xlsx') || lowered.endsWith('.xls')) return 'xlsx';

@@ -65,7 +65,7 @@ const PART_FILENAME_RE = /^Dictionary_Import_part_(\d{3})_of_(\d{3})\.csv$/i;
 const KNOWN_LOCALES = new Set(LOCALE_OPTIONS.map((option) => option.name));
 const KNOWN_PACKS = new Set(PACK_OPTIONS.map((option) => option.tag));
 
-export function getDictionaryPartInfo(filename: string): DictionaryPartInfo | null {
+function getDictionaryPartInfo(filename: string): DictionaryPartInfo | null {
   const match = filename.match(PART_FILENAME_RE);
   if (!match) return null;
 

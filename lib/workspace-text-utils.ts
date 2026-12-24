@@ -18,7 +18,7 @@ export type WorkspaceReplaceResult = {
 const WORKSPACE_PROTECTED_PATTERN =
   /(\\n(?:\\n)*|(?:\r\n|\n|\r)+|\{[^}]+\}|<\/?[A-Za-z][^>]*>|(?:\u00A7|\u00C2\u00A7)[\w.,+\-]+|https?:\/\/[^\s<>"']+)/g;
 
-export function escapeWorkspaceRegExp(value: string): string {
+function escapeWorkspaceRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
@@ -44,7 +44,7 @@ export function findWorkspaceProtectedRanges(text: string): WorkspaceProtectedRa
   return ranges;
 }
 
-export function workspaceRangesOverlap(start: number, end: number, ranges: WorkspaceTextRange[]): boolean {
+function workspaceRangesOverlap(start: number, end: number, ranges: WorkspaceTextRange[]): boolean {
   return ranges.some((range) => start < range.end && end > range.start);
 }
 

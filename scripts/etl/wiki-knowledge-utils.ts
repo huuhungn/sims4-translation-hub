@@ -76,21 +76,12 @@ type GameKnowledgeSourceObservationsTable =
 export {
   DEFAULT_WIKI_DELTA_SINCE,
   SIMS_FANDOM_API_URL,
-  SIMS_FANDOM_PAGE_BASE_URL,
-  buildContextDocument,
   buildGameKnowledgeEmbeddingText,
-  buildWikiAttribution,
   buildWikiChunksFromPage,
-  buildWikiSourceUrl,
-  chunkText,
   classifyWikiContext,
   cleanWikitext,
-  computeContentHash,
   computeWikiChunkContentHash,
-  extractInfoboxFacts,
   extractCategories,
-  normalizeWikiTitleForKey,
-  scoreSims4Relevance,
 } from '../../lib/context-provider/wiki';
 export type {
   ContextChunk,
@@ -125,7 +116,7 @@ export function shouldMarkWikiRowMissingForSnapshot(input: {
   return existingTime === null || existingTime <= cutoffTime;
 }
 
-export function buildWikiEmbeddingTextHash(input: {
+function buildWikiEmbeddingTextHash(input: {
   title: string;
   summary: string;
   sourceType?: string | null;

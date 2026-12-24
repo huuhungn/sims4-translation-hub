@@ -20,7 +20,7 @@ export type CommunityTmParseResult = {
 };
 
 export const COMMUNITY_TM_MAX_DECOMPRESSED_BYTES = 50 * 1024 * 1024;
-export const COMMUNITY_TM_MAX_ENTRIES = 500_000;
+const COMMUNITY_TM_MAX_ENTRIES = 500_000;
 
 export class CommunityTmParseError extends Error {
   constructor(message: string) {

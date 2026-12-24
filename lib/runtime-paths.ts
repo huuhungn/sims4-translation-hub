@@ -6,6 +6,6 @@ export function resolveRuntimeDir(value: string | undefined): string {
   return value?.trim() || '.omx';
 }
 
-export const RUNTIME_DIR = resolveRuntimeDir(process.env.SIMS4_HUB_RUNTIME_DIR);
+const RUNTIME_DIR = resolveRuntimeDir(process.env.SIMS4_HUB_RUNTIME_DIR);
 export const RUNTIME_STATE_DIR = path.join(RUNTIME_DIR, 'state');
 export const RUNTIME_REPORT_DIR = path.join(RUNTIME_DIR, 'reports');

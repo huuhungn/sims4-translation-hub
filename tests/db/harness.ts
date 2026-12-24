@@ -68,7 +68,7 @@ export async function migrateFreshTestDatabase(): Promise<void> {
 }
 
 /** Before each test: empty every app table (not the drizzle journal) and every queue. */
-export async function resetTestData(): Promise<void> {
+async function resetTestData(): Promise<void> {
   assertTestTargets();
   const rows = await db.execute<{ tablename: string }>(
     sql`select tablename from pg_tables where schemaname = 'public' order by tablename`,
@@ -81,7 +81,7 @@ export async function resetTestData(): Promise<void> {
   resetSeedBudget();
 }
 
-export async function closeTestConnections(): Promise<void> {
+async function closeTestConnections(): Promise<void> {
   for (const queue of allQueues()) await queue.close();
   await getRedisConnection().quit();
   await db.$client.end();

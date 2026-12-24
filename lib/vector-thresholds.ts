@@ -1,4 +1,4 @@
-export const MAX_VECTOR_DISTANCE = 0.25;
+const MAX_VECTOR_DISTANCE = 0.25;
 
 export function isRelevantVectorDistance(distance: number | null | undefined): boolean {
   if (typeof distance !== 'number' || !Number.isFinite(distance)) {

@@ -470,7 +470,7 @@ Both checks compare against baselines captured once, so both always run on the s
 worktree's head), then
 `seed-scratch-project.ts` (plus `--page-fixture` for `NET-CHECK`). `MCP-CHECK` and `NET-CHECK` each run on their own
 fresh restore, never one after the other on the same copy: the page sessions write, and the MCP routes queue jobs and
-approve rows that the ai-tasks list and the prompts counts then show (seen in the baseline-recapture PR). Never the default newest-dump restore: newer dumps
+approve rows that the ai-tasks list and the prompts counts then show (seen in #214). Never the default newest-dump restore: newer dumps
 carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
 without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
 with no code change, and states the cause; a wave PR never edits these fixtures.
@@ -481,7 +481,10 @@ The pinned base is `Sims4Hub_PreDeploy_2026-12-16_v2.dump` (the D2 pre-deploy du
 `RefactorBase` dump", it means this dump. It is protected by `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin`, so neither
 `-Keep` nor `-KeepTotal` of `backup-db.ps1` deletes it (see `docs/ops/db-backup-restore.md`, "Pinned dumps"). Never
 rename, move or unpin it while any wave still needs `MCP-CHECK`, `NET-CHECK` or the W10-01 comparison. The `MCP-CHECK`
-fixture is recaptured on this dump (baseline-recapture PR). The `NET-CHECK` baselines are still the ones captured on
+fixture is recaptured on this dump (#214, which also carries this rule change on orchestrator request). On this
+data the newest accepted glossary term has no source variants, so `GET /api/glossary` and `GET /api/glossary/:id` pin
+`sourceVariants: []` and no longer its item type: W7-05 compares that item type by hand, like the suggestion item
+shape in the W0-13b note. The `NET-CHECK` baselines are still the ones captured on
 the old 12-14 dump: they are recaptured on their own fresh restore of this dump after the open UI PRs that change the
 workspace, prompts and ai-tasks pages merge, and before D5.
 

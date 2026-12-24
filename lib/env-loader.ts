@@ -28,7 +28,9 @@ export function loadLocalEnvFile(): void {
 export function redactDbTarget(databaseUrl: string | undefined): string {
   if (!databaseUrl) return '(DATABASE_URL not set)';
   try {
-    const { host, pathname } = new URL(databaseUrl);
+    const { host, pathname, search, hash } = new URL(databaseUrl);
+    // An unencoded '/', '?' or '#' in the password puts credentials in host and path; the '@' then ends up after the host.
+    if (`${pathname}${search}${hash}`.includes('@')) return '(DATABASE_URL not a valid URL)';
     return `${host}${pathname}`;
   } catch {
     return '(DATABASE_URL not a valid URL)';

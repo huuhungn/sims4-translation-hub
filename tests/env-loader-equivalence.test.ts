@@ -82,4 +82,7 @@ test('redactDbTarget keeps host and database name only', () => {
   assert.equal(redactDbTarget('postgres://user:p%40ss@127.0.0.1:5433/sims4_hub?sslmode=disable'), '127.0.0.1:5433/sims4_hub');
   assert.equal(redactDbTarget(undefined), '(DATABASE_URL not set)');
   assert.equal(redactDbTarget('not a url with secret'), '(DATABASE_URL not a valid URL)');
+  for (const password of ['12/ab', '12#ab', '12?ab']) {
+    assert.equal(redactDbTarget(`postgres://user:${password}@host/db`), '(DATABASE_URL not a valid URL)');
+  }
 });

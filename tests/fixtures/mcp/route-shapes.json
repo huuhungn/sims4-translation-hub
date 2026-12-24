@@ -1918,9 +1918,7 @@
           "isLocked": "boolean",
           "projectId": "string",
           "rulesContext": "string",
-          "sourceVariants": [
-            "string"
-          ],
+          "sourceVariants": [],
           "status": "string",
           "updatedAt": "string",
           "vietnameseTerm": "string"
@@ -1949,9 +1947,7 @@
         "isLocked": "boolean",
         "projectId": "string",
         "rulesContext": "string",
-        "sourceVariants": [
-          "string"
-        ],
+        "sourceVariants": [],
         "status": "string",
         "updatedAt": "string",
         "vietnameseTerm": "string"

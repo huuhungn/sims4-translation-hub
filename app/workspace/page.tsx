@@ -4595,6 +4595,7 @@ function WorkspacePageContent() {
     if (listLoadingRef.current) {
       return;
     }
+    setErrorMessage(null);
     setReplaceModalOpen(true);
   }, []);
 
@@ -5779,7 +5780,6 @@ function WorkspacePageContent() {
     handleUndo,
     openFindReplaceModal,
     replaceModalOpen,
-    replacingAll,
     selectedId,
     selectedIds.length,
     setSelectedId,
@@ -6343,6 +6343,7 @@ function WorkspacePageContent() {
 
         <FindReplaceModal
           isOpen={replaceModalOpen}
+          error={errorMessage}
           findWhat={replaceFindWhat}
           replaceWith={replaceWithValue}
           matchCase={replaceMatchCase}

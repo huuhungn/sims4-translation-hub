@@ -18,6 +18,7 @@ export function ModalDialog(props: {
 }) {
   const { labelledBy, busy = false, closeOnBackdrop = false, onClose, className, children } = props;
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedBackdropRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -34,10 +35,16 @@ export function ModalDialog(props: {
     <dialog
       ref={dialogRef}
       aria-labelledby={labelledBy}
+      // Both ends of the click: selecting text and letting go beside the dialog must not close it.
+      onPointerDown={(event) => {
+        pressedBackdropRef.current = event.target === dialogRef.current;
+      }}
       onClick={(event) => {
-        if (closeOnBackdrop && !busy && event.target === dialogRef.current) onClose();
+        if (closeOnBackdrop && !busy && pressedBackdropRef.current && event.target === dialogRef.current) onClose();
       }}
       onCancel={(event) => {
+        // A file input inside also fires `cancel` when its picker is closed, and it bubbles.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!busy) onClose();
       }}

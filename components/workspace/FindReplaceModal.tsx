@@ -5,6 +5,8 @@ import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 
 type FindReplaceModalProps = {
   isOpen: boolean;
+  /** Why the last replace changed nothing. */
+  error?: string | null;
   findWhat: string;
   replaceWith: string;
   matchCase: boolean;
@@ -27,6 +29,7 @@ type FindReplaceModalProps = {
 export function FindReplaceModal(props: FindReplaceModalProps) {
   const {
     isOpen,
+    error,
     findWhat,
     replaceWith,
     matchCase,
@@ -51,7 +54,7 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
   }
 
   return (
-    <AdminFormDialog title="Tìm và thay thế" busy={replacing} onClose={onClose}>
+    <AdminFormDialog title="Tìm và thay thế" error={error} busy={replacing} onClose={onClose}>
       <div className="px-5 py-5">
         <p className="mb-4 text-sm text-muted-foreground">
           Thay thế văn bản trong {scopeLabel}. Thay đổi được giữ dưới dạng nháp cục bộ và có thể hoàn tác.

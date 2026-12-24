@@ -1154,6 +1154,7 @@ export default function PromptsPage() {
     if (confirmation !== expectedConfirmation) return;
 
     setResettingDictionary(true);
+    setMessage(null);
     try {
       const response = await fetch('/api/dictionary/reference-reindex/reset', {
         method: 'POST',

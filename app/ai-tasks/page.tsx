@@ -2128,6 +2128,7 @@ export default function AiTasksPage() {
   }, [loadJobDetail]);
 
   const openJobDetailById = useCallback((jobId: string) => {
+    setMessage(null);
     setSelectedJobId(jobId);
     setJobDetail(null);
     setDetailError(null);

@@ -2559,6 +2559,19 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Verify: `STD`; madge reports 0.
 - Acceptance: 0 cycles enforced in CI; `STD` includes madge from here on.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-25, at execution): (1) madge without a tsconfig skips every `@/` import (140 files, 89
+  skipped, 3 cycles); with `tsconfig.json` it sees 177 files and 4 cycles. The setting lives in `.madgerc` (new), so the
+  `STD` command stays as written. (2) The runtime cycle `translation-suggestions -> rag-health -> ops ->
+  translation-suggestions` is cut at its first edge: the memory-trust and RAG-quality queries move verbatim from
+  `services/rag-health.service.ts` to `services/rag-memory-trust.service.ts` (new), which needs neither file.
+  Audit A5 suggested changing `ops.service` instead; that also changes `scripts/ops/approved-quality-sweep.ts`, which
+  W6-06 and W6-05b hold. (3) The type edges go through `contracts/translation-input.ts` (new) and the existing
+  `contracts/workspace-options.ts`. (4) `components/workspace/review-signals.ts` moves whole, with its test, to
+  `domain/review-signals/`: the thresholds and the pure function that uses them stay together; no importer of the old
+  path is left, so it gets no re-export. (5) Item (2) is a narrow exception to the SPEC non-goal "No split of
+  `rag-health`": only the memory-trust and RAG-quality block leaves the file, because it is the first edge of the
+  runtime cycle; the rest of `rag-health` is not split. The PR moves in its first commit and changes in the second
+  (SPEC constraint 1). Data safety is unchanged.
 
 ### W6-04 Boundary lint in warn mode with allowlist
 - Type: ops; Size: ~150; Deps: W6-03; Parallel: yes with W6-05a-c..W6-11b; OWNER-NOTIFY: no

@@ -29,7 +29,7 @@
     "test:pack-sync-safety": "tsx scripts/test-pack-sync-safety.ts",
     "test:workspace-source-changed-filter": "tsx scripts/test-workspace-source-changed-filter.ts",
     "test:workspace-shortcuts": "tsx scripts/test-workspace-shortcuts.ts",
-    "test:review-signals": "tsx --test components/workspace/review-signals.test.ts",
+    "test:review-signals": "tsx --test domain/review-signals/review-signals.test.ts",
     "test:review-signal-filters": "tsx tests/review-signal-filters.test.ts",
     "test:workspace-visibility": "tsx tests/workspace-visibility.test.ts",
     "check:review-signal-sql-parity": "tsx tests/review-signal-sql-parity.ts",
@@ -133,6 +133,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "knip": "^6.58.0",
+    "madge": "^8.0.0",
     "playwright": "1.65.2",
     "tailwindcss": "^4",
     "typescript": "^5.9.3"

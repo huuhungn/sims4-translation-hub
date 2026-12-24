@@ -82,7 +82,7 @@ import {
   type EvaluationFreshnessContext,
 } from '@/lib/evaluation-metadata';
 import { getActivePrompts } from './prompt.service';
-import { getRagMemoryTrustReport, type RagMemoryTrustReport } from './rag-health.service';
+import { getRagMemoryTrustReport, type RagMemoryTrustReport } from './rag-memory-trust.service';
 import { resolveTieWithLlmJudge } from './evaluation.service';
 import { getConfiguredEvaluationChatModelName } from './ollama.service';
 import type {

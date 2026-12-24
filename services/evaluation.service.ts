@@ -29,8 +29,8 @@ import { env } from '@/lib/env';
 import { buildEvaluationMetadata } from '@/lib/evaluation-metadata';
 import type { EvaluationMode } from '@/lib/evaluation-mode';
 import type { CandidateScore } from '@/types';
-import type { TranslationForEvaluation } from './translation.service';
-import type { WorkspaceOptionDto } from './translation-suggestions.service';
+import type { TranslationForEvaluation } from '@/contracts/translation-input';
+import type { WorkspaceOptionDto } from '@/contracts/workspace-options';
 import {
   candidateEvaluationSchema,
   reconcileWorkspaceOptionBatchScores,

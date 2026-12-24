@@ -16,6 +16,9 @@ import { resolveTranslationContextTags } from './dlc-context.service';
 import { ensureDefaultWorkspaceAssignment } from './project.service';
 import { DEFAULT_PACK_TAG, getPackDisplayName, normalizePackTag } from '@/lib/sims-reference';
 import type { SourceScopeKind } from '@/types';
+import type { TranslationForEvaluation } from '@/contracts/translation-input';
+
+export type { TranslationForEvaluation } from '@/contracts/translation-input';
 import { createTranslationSuggestion } from './translation-suggestions.service';
 import { protectedStatusSql, unprotectedStatusSql } from './translation-status-sql';
 import { isProtectedStatus } from '@/domain/translation-status';
@@ -42,24 +45,6 @@ export interface CanonicalIngestItem {
   originalRow: number | null;
   projectId?: string | null;
   fileId?: string | null;
-}
-
-export interface TranslationForEvaluation {
-  id: number;
-  instanceId: string;
-  projectId: string | null;
-  fileId: string | null;
-  sourceScopeKind?: SourceScopeKind;
-  sourceScopeKey?: string | null;
-  sourceLabel?: string | null;
-  dlcTag?: string | null;
-  categoryTag?: string | null;
-  englishText: string;
-  vietnameseText: string;
-  aiSuggestion: string | null;
-  status: TranslationStatus;
-  candidates: string[];
-  candidateScores: CandidateScore[] | null;
 }
 
 export interface TranslationForBatchTranslation {

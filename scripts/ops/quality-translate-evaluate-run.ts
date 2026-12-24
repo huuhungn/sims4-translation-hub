@@ -1,6 +1,5 @@
 import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -24,6 +23,8 @@ import {
 } from '../../domain/approval-policy/ops-guards';
 import { readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
+import { compactPreview, REPORT_DIR, timestampSlug, topLines, writeReportPair } from './_lib/reports';
+import { createdAfter, getJobRunCircuitKey, intersects, LIVE_STATUSES, loadRunState, runStatePath, saveRunState, TERMINAL_STATUSES } from './_lib/run-state';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type RunPhase = 'translate' | 'evaluate';
@@ -176,7 +177,6 @@ type EvaluationQueueResponse = {
 
 const EDITOR_ID = 'admin@sims4.local';
 const STATE_DIR = path.join('.omx', 'state', 'quality-translate-eval-runs');
-const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_LIMIT = 1000;
 const DEFAULT_WINDOW_SIZE = 25;
 const DEFAULT_TRANSLATE_CHUNK_SIZE = 5;
@@ -184,8 +184,6 @@ const DEFAULT_EVALUATE_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 const OLLAMA_MODEL_PREFLIGHT_TIMEOUT_MS = 5_000;
-const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused'];
-const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
 const QUALITY_STOP_FAILURE_RATE = 0.1;
 const QUALITY_STOP_NOT_SCORED_RATE = 0.2;
 
@@ -215,10 +213,6 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     retryFailed: argv.includes('--retry-failed'),
     draftModelName: readValue(argv, '--draft-model'),
   };
-}
-
-function statePath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.json`);
 }
 
 function defaultReportPath(runId: string): string {
@@ -312,11 +306,6 @@ async function readOllamaModelAvailability(requiredModels: string[]): Promise<Mo
     missingModels: requiredModels,
     error: getErrorMessage(lastError),
   };
-}
-
-function compactPreview(value: string, max = 140): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  return normalized.length <= max ? normalized : `${normalized.slice(0, max - 1)}...`;
 }
 
 function normalizeCandidates(value: unknown): string[] {
@@ -471,18 +460,8 @@ async function selectMixedRows(limit: number): Promise<SelectedRow[]> {
   return selected.slice(0, limit);
 }
 
-async function loadState(runId: string): Promise<RunState> {
-  return JSON.parse(await readFile(statePath(runId), 'utf8')) as RunState;
-}
-
-async function saveState(state: RunState): Promise<void> {
-  await mkdir(STATE_DIR, { recursive: true });
-  state.updatedAt = new Date().toISOString();
-  await writeFile(statePath(state.runId), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-}
-
 async function createState(args: RunArgs): Promise<RunState> {
-  const runId = args.runId ?? `quality-te-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
+  const runId = args.runId ?? `quality-te-${timestampSlug()}-${randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
   return {
     runId,
@@ -508,22 +487,6 @@ async function createState(args: RunArgs): Promise<RunState> {
     reportPath: args.reportPath ?? defaultReportPath(runId),
     jsonReportPath: args.jsonReportPath ?? defaultJsonReportPath(runId),
   };
-}
-
-function intersects(job: OpsJobRow, ids: Set<number>): boolean {
-  return (job.translationIds ?? []).some((id) => ids.has(id));
-}
-
-function createdAfter(job: OpsJobRow, sinceMs: number | null): boolean {
-  if (!sinceMs || !job.createdAt) return true;
-  const createdMs = new Date(job.createdAt).getTime();
-  return Number.isFinite(createdMs) && createdMs >= sinceMs - 60_000;
-}
-
-function getJobRunCircuitKey(job: OpsJobRow): string | null {
-  if (!job.data || typeof job.data !== 'object' || Array.isArray(job.data)) return null;
-  const value = (job.data as { runCircuitKey?: unknown }).runCircuitKey;
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
 }
 
 async function listMatchingJobs(input: {
@@ -577,7 +540,7 @@ async function verifyModelsBeforeWindow(args: RunArgs, state: RunState, windowIn
   state.stopReason =
     `Ollama model preflight failed before window ${windowIndex}: missing ${missing}. ` +
     `Available models: ${available}.${snapshot.error ? ` Last error: ${snapshot.error}` : ''}`;
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
   console.log(`[quality-translate-eval] stopped before queueing window ${windowIndex}: ${state.stopReason}`);
   return false;
 }
@@ -735,7 +698,7 @@ async function queueRowsAsWindow(
     startedAt,
     finishedAt: null,
   });
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
   console.log(
     `[quality-translate-eval] queued window ${windowIndex}: ids=${ids.length}, ` +
       `translateAccepted=${translateResponse.acceptedCount}, translateSkipped=${translateResponse.skippedCount}, ` +
@@ -758,7 +721,7 @@ async function queueWindowEvaluation(args: RunArgs, state: RunState, window: InF
   window.evaluateQueuedAtMs = evaluateQueuedAtMs;
   window.expectedEvaluationJobs = evaluationResponse.chunkCount;
   state.queuedEvaluationIds = [...new Set([...state.queuedEvaluationIds, ...window.evaluateIds])];
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
   console.log(
     `[quality-translate-eval] queued evaluation window ${window.index}: requested=${evaluationResponse.requestedCount}, ` +
       `eligible=${evaluationResponse.eligibleCount}, queued=${evaluationResponse.queuedCount}, skipped=${evaluationResponse.skippedCount}`
@@ -885,7 +848,7 @@ async function finishWindow(state: RunState, window: InFlightWindow, evaluationJ
     state.stopReason = `Two consecutive windows exceeded ${(QUALITY_STOP_NOT_SCORED_RATE * 100).toFixed(0)}% not-scored rows.`;
   }
   state.inFlightWindow = null;
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
 }
 
 async function pollInFlight(args: RunArgs, state: RunState): Promise<void> {
@@ -907,11 +870,6 @@ async function pollInFlight(args: RunArgs, state: RunState): Promise<void> {
     const evaluationJobs = await waitForPhase(args, state.inFlightWindow, 'evaluate');
     await finishWindow(state, state.inFlightWindow, evaluationJobs);
   }
-}
-
-function topLines(record: Record<string, number>, limit = 12): string[] {
-  const entries = Object.entries(record).sort((left, right) => right[1] - left[1]).slice(0, limit);
-  return entries.length ? entries.map(([key, value]) => `- ${key}: ${value}`) : ['- none'];
 }
 
 async function buildDictionaryVectorHealth(
@@ -1033,8 +991,6 @@ async function buildReportModel(state: RunState) {
 
 async function writeReports(state: RunState): Promise<void> {
   const report = await buildReportModel(state);
-  await mkdir(path.dirname(state.reportPath), { recursive: true });
-  await mkdir(path.dirname(state.jsonReportPath), { recursive: true });
   const lines = [
     '# Quality Translate + Evaluate Run',
     '',
@@ -1111,27 +1067,26 @@ async function writeReports(state: RunState): Promise<void> {
       : ['- none']),
     '',
   ];
-  await writeFile(state.reportPath, `${lines.join('\n')}\n`, 'utf8');
-  await writeFile(state.jsonReportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  await saveState(state);
+  await writeReportPair(state.reportPath, `${lines.join('\n')}\n`, state.jsonReportPath, report);
+  await saveRunState(STATE_DIR, state);
 }
 
 async function main() {
   loadLocalEnvFile();
   printDbTarget();
   const args = parseArgs();
-  const state = args.resume ? await loadState(args.resume) : await createState(args);
+  const state = args.resume ? await loadRunState<RunState>(STATE_DIR, args.resume) : await createState(args);
   if (args.clearStop && state.stopReason) {
     console.log(`[quality-translate-eval] clearing previous stop reason before resume: ${state.stopReason}`);
     state.stopReason = null;
   }
-  await saveState(state);
+  await saveRunState(STATE_DIR, state);
 
   if (state.inFlightWindow && args.poll) {
     await pollInFlight(args, state);
     await writeReports(state);
     if (args.stopAfterWindow) {
-      console.log(`[quality-translate-eval] state=${statePath(state.runId)}`);
+      console.log(`[quality-translate-eval] state=${runStatePath(STATE_DIR, state.runId)}`);
       console.log(`[quality-translate-eval] report=${state.reportPath}`);
       console.log(`[quality-translate-eval] json=${state.jsonReportPath}`);
       return;
@@ -1145,7 +1100,7 @@ async function main() {
       await writeReports(state);
     }
     await writeReports(state);
-    console.log(`[quality-translate-eval] state=${statePath(state.runId)}`);
+    console.log(`[quality-translate-eval] state=${runStatePath(STATE_DIR, state.runId)}`);
     console.log(`[quality-translate-eval] report=${state.reportPath}`);
     console.log(`[quality-translate-eval] json=${state.jsonReportPath}`);
     if (state.stopReason) {
@@ -1164,7 +1119,7 @@ async function main() {
   }
 
   await writeReports(state);
-  console.log(`[quality-translate-eval] state=${statePath(state.runId)}`);
+  console.log(`[quality-translate-eval] state=${runStatePath(STATE_DIR, state.runId)}`);
   console.log(`[quality-translate-eval] report=${state.reportPath}`);
   console.log(`[quality-translate-eval] json=${state.jsonReportPath}`);
   if (state.stopReason) {

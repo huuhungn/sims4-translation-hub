@@ -33,6 +33,8 @@ import {
   statePath,
   writeRunState,
 } from '../../services/full-translate/run-state';
+import { readNumber, readValue } from './_lib/cli';
+import { apiPost } from './_lib/hub-client';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type WindowPhase = 'translate' | 'evaluate' | 'deep_evaluate';
@@ -183,6 +185,7 @@ type BulkApproveBestResponse = {
   approvedIds: number[];
 };
 
+const EDITOR_ID = 'admin@sims4.local';
 const DEFAULT_LIMIT = 1000;
 const DEFAULT_WINDOW_SIZE = 25;
 const DEFAULT_TRANSLATE_CHUNK_SIZE = 3;
@@ -192,18 +195,6 @@ const QUALITY_STOP_FAILURE_RATE = 0.1;
 const QUALITY_STOP_NOT_SCORED_RATE = 0.2;
 const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused'];
 const TERMINAL_STATUSES: OpsJobStatus[] = ['completed', 'failed'];
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-function readNumber(args: string[], name: string): number | null {
-  const raw = readValue(args, name);
-  if (!raw) return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? Math.floor(parsed) : null;
-}
 
 function parseEvaluationMode(raw: string | null): EvaluationMode {
   return raw === 'quality' || raw === 'balanced' || raw === 'latency' || raw === 'deep' ? raw : 'quality';
@@ -239,32 +230,6 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
   };
-}
-
-function authHeaders(): HeadersInit {
-  const password = process.env.ADMIN_PASSWORD;
-  return password
-    ? {
-        authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`,
-        'x-editor-id': 'admin@sims4.local',
-      }
-    : { 'x-editor-id': 'admin@sims4.local' };
-}
-
-async function apiPost<T>(args: RunArgs, pathname: string, body: unknown): Promise<T> {
-  const response = await fetch(`${args.baseUrl}${pathname}`, {
-    method: 'POST',
-    headers: {
-      ...authHeaders(),
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? payload?.message ?? `POST ${pathname} failed with ${response.status}`);
-  }
-  return payload.data as T;
 }
 
 function compactPreview(value: string, max = 140): string {
@@ -649,7 +614,7 @@ async function approveBest(args: RunArgs, ids: number[]): Promise<BulkApproveBes
   if (uniqueIds.length === 0) {
     return { requestedCount: 0, approvedCount: 0, skippedCount: 0, approvedIds: [] };
   }
-  return apiPost<BulkApproveBestResponse>(args, '/api/workspace/strings/bulk-approve-best', { ids: uniqueIds });
+  return apiPost<BulkApproveBestResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/strings/bulk-approve-best', { ids: uniqueIds });
 }
 
 async function queueWindow(args: RunArgs, state: RunState): Promise<void> {
@@ -665,7 +630,7 @@ async function queueWindow(args: RunArgs, state: RunState): Promise<void> {
 
   if (translateIds.length > 0) {
     translateQueuedAtMs = Date.now();
-    const response = await apiPost<BatchTranslateResponse>(args, '/api/workspace/batch-translate', {
+    const response = await apiPost<BatchTranslateResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/batch-translate', {
       translationIds: translateIds,
       chunkSize: state.translateChunkSize,
     });
@@ -712,7 +677,7 @@ async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightW
     throw new Error(`Cannot queue ${mode} evaluation for window ${window.index}: no translation ids selected`);
   }
   const queuedAt = Date.now();
-  const response = await apiPost<EvaluationQueueResponse>(args, '/api/workspace/evaluate', {
+  const response = await apiPost<EvaluationQueueResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/evaluate', {
     translationIds: ids,
     autoApprove: false,
     forceApprove: false,

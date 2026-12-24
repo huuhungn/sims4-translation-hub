@@ -3160,35 +3160,6 @@ function WorkspacePageContent() {
     setSelectedId((current) => current && rename(current));
   }, [setSelectedId, setSelectedIds]);
 
-  const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
-  useEffect(() => {
-    const openRowInList = items.some((item) => item.id === selectedId);
-    if (openRowInList) rowsWithOpenRowRef.current = items;
-
-    if (listState.kind !== 'ready' && listState.kind !== 'empty') {
-      return;
-    }
-
-    if (items.length === 0) {
-      if (listState.kind === 'empty' && selectedId !== focusedExternalItem?.id) {
-        setSelectedId(null);
-      }
-      return;
-    }
-
-    if (!selectedId || (!openRowInList && selectedId !== focusedExternalItem?.id)) {
-      const nextId = findRowToOpen(items, selectedId, rowsWithOpenRowRef.current);
-      const sourceOf = (rows: WorkspaceListItem[], id: string | null) => rows.find((item) => item.id === id)?.sourceId;
-      const openSourceId = sourceOf(rowsWithOpenRowRef.current, selectedId);
-      if (selectedId && nextId && openSourceId && openSourceId === sourceOf(items, nextId)) {
-        // Translated in another tab: the same row, so its unsaved draft stays.
-        renameRow(selectedId, nextId);
-      } else {
-        setSelectedId(nextId);
-      }
-    }
-  }, [focusedExternalItem?.id, items, listState.kind, renameRow, selectedId, setSelectedId]);
-
   useEffect(() => {
     detailRef.current = detail as WorkspaceDetail | null;
   }, [detail]);
@@ -3240,6 +3211,36 @@ function WorkspacePageContent() {
       };
     }
   }, [detail, draftText, loadDraftBaseline, resetDraftHistory, selectedId]);
+
+  // After the draft effect above: a rename here changes its ref, and it must not see that with the old selection.
+  const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
+  useEffect(() => {
+    const openRowInList = items.some((item) => item.id === selectedId);
+    if (openRowInList) rowsWithOpenRowRef.current = items;
+
+    if (listState.kind !== 'ready' && listState.kind !== 'empty') {
+      return;
+    }
+
+    if (items.length === 0) {
+      if (listState.kind === 'empty' && selectedId !== focusedExternalItem?.id) {
+        setSelectedId(null);
+      }
+      return;
+    }
+
+    if (!selectedId || (!openRowInList && selectedId !== focusedExternalItem?.id)) {
+      const nextId = findRowToOpen(items, selectedId, rowsWithOpenRowRef.current);
+      const sourceOf = (rows: WorkspaceListItem[], id: string | null) => rows.find((item) => item.id === id)?.sourceId;
+      const openSourceId = sourceOf(rowsWithOpenRowRef.current, selectedId);
+      if (selectedId && nextId && openSourceId && openSourceId === sourceOf(items, nextId)) {
+        // Translated in another tab: the same row, so its unsaved draft stays.
+        renameRow(selectedId, nextId);
+      } else {
+        setSelectedId(nextId);
+      }
+    }
+  }, [focusedExternalItem?.id, items, listState.kind, renameRow, selectedId, setSelectedId]);
 
   useEffect(() => {
     listLoadingRef.current = initialListLoading;

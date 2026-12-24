@@ -78,6 +78,7 @@ import { WorkspacePackMultiSelect, type WorkspacePackMultiSelectOption } from '@
 import { WorkspaceQueueTracker } from '@/components/workspace/WorkspaceQueueTracker';
 import { FuzzyMatchSource } from '@/components/workspace/FuzzyMatchSource';
 import { GameUsage } from '@/components/workspace/GameUsage';
+import { GenderPreview } from '@/components/workspace/GenderPreview';
 import {
   useWorkspaceScope,
   type WorkspaceAiScoreFilter,
@@ -7824,6 +7825,7 @@ function WorkspacePageContent() {
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />
                     </div>
+                    <GenderPreview text={draftText} />
                     {renderReviewAuditPanel(draftReviewAudit, 'Kiểm tra bản nháp', detail
                       ? {
                           sourceText: detail.sourceText ?? detail.englishText ?? '',

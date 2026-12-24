@@ -2524,6 +2524,21 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   the AI tasks page lists them.
 - Acceptance: one definition; existing run files readable.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-02 executor, 2026-12-24): the Files line puts the whole contract under
+  `app/api/workspace/full-translate/*`, but only the route side lives there (`shared.ts`, `route.ts`, `stop/route.ts`);
+  the worker side is `workers/workspace-bulk-ai.worker.ts` (its own state and report dir constants, path helpers and
+  `normalizeFullTranslateRunId`) and the CLI is `scripts/ops/full-game-automation-run.ts` (its own `StopRequest` type,
+  dir constants, path helpers, stop-file readers and state writer). The wave edits those two files as well.
+  `app/ai-tasks/page.tsx` hard-codes no run-state path (it reads `/api/workspace/full-translate`), so it is unchanged.
+  The CLI's `RunState` stays in the CLI (it carries CLI-only fields); `writeRunState` takes the module's
+  `FullTranslateRunState`, so the compiler checks that the CLI's shape still satisfies the readers' contract. The
+  override is the env var `SIMS4_HUB_RUNTIME_DIR` (unset or blank: `.omx`). The text assert on the literal
+  `path.join('.omx', 'state', 'full-game-automation-runs')` in `scripts/test-rag-quality-lab.ts`, and the three on the
+  report file names and `stopRequestPath` that now live in the module, are replaced by the behavioural default-path
+  test in `tests/full-translate-run-state.test.ts` (baseline 633 -> 629). The SCRATCH check
+  needs no restore: `GET /api/workspace/full-translate` reads only the run-state files and BullMQ, and
+  `docker-compose.scratch.yml` mounts no `.omx`, so the copies go in with `docker cp`. Scope, data safety and SPEC are
+  unchanged.
 
 ### W6-03 Break service cycles, `madge` in CI
 - Type: refactor; Size: ~200; Deps: W6-01; Parallel: yes with W6-05a-c..W6-08; OWNER-NOTIFY: no
@@ -2676,6 +2691,15 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   (`package.json`, `package-lock.json`; deadcode F8 line 161).
 - Verify: `STD`; `npx knip` unused files = 0.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-09c executor, 2026-12-25): the deletions are 1,551 lines, not "up to about 400" (`wc -l` on
+  origin/main 4ca66e5), so the size rule splits the wave into three PRs. W6-09c1: the glossary CSV (367) and `csv-parse`.
+  W6-09c2: `docker`, `docs/repo-cleanup-audit.md` (178), `hooks/workspace/useWorkspaceInsights.ts` (147) with its text
+  assert in `scripts/test-glossary-status.ts`, its `tests/_lib/module-source.ts` key and its baseline count; `knip.json`,
+  `knip` as a devDependency and the CI step. W6-09c3: `components/CsvUploadPage.tsx` (677) and `lib/csv-upload.ts` (182,
+  imported only by that page). One file of 677 lines cannot fit the budget, so W6-09c3 needs an orchestrator size ruling
+  before merge, like W2-01b. `npx knip` reports 0 unused files only after W6-09c3, with the W6-09c2 `knip.json` naming
+  the entry files that default knip cannot see (the MCP server, spawned or hand-run scripts, `tests/db/setup.ts`).
+  W6-10a and W6-10b depend on W6-09c1 and W6-09c2 only; W6-09c3 blocks only D4.
 
 ### W6-10a Delete dead exports: translation and suggestion services
 - Type: refactor (dead code); Size: ~-250; Deps: W6-09c, W6-01; Parallel: yes with W6-10b; OWNER-NOTIFY: no

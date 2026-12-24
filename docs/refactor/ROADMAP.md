@@ -2647,7 +2647,8 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   each other, `git grep` finds no other reference outside `docs/refactor/`, and no text assert targets them, so the
   baseline is unchanged). `components/CsvUploadPage.tsx`, `lib/csv-upload.ts` and
   `hooks/workspace/useWorkspaceInsights.ts` (1,006 lines) move to W6-09c. `data/` keeps four files, so the
-  `Dockerfile` `COPY ... /app/data` still has a source.
+  `Dockerfile` `COPY ... /app/data` still has a source. "F8 (first part)" in the Goal line and "F13" in W6-09b's
+  Files line both mean the orphan ETL scripts of deadcode F8, which W6-09b owns; W6-09a has no F8 item.
 
 ### W6-09b Delete `xml-dlc-parser` and orphan ETL scripts
 - Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-09a; OWNER-NOTIFY: no

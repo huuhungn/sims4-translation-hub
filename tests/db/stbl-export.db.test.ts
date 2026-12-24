@@ -147,7 +147,7 @@ test('the export takes approved rows with an active source, drops empty text and
   ]);
   await seedSources(packA, [
     { instanceId: key(0x01), text: 'Hello {0.SimFirstName}' },
-    { instanceId: key(0x02), text: 'Line one\nLine two' },
+    { instanceId: key(0x02), text: 'Line one of {0.SimPronounObjective}\nLine two' },
     { instanceId: key(0x03), text: 'Pending' },
     { instanceId: key(0x04), text: 'Human edited' },
     { instanceId: key(0x05), text: 'Missing source', lifecycle: 'missing' },

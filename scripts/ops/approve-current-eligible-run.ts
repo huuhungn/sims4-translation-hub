@@ -1,5 +1,4 @@
 import '../../lib/env-loader-config';
-import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -8,7 +7,11 @@ import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
-import { listOpsJobs, type OpsJobStatus } from '../../services/ops.service';
+import { listOpsJobs } from '../../services/ops.service';
+import { readNumber, readValue } from './_lib/cli';
+import { apiPost } from './_lib/hub-client';
+import { REPORT_DIR, timestampSlug, writeReportPair } from './_lib/reports';
+import { LIVE_STATUSES } from './_lib/run-state';
 
 type RunArgs = {
   baseUrl: string;
@@ -56,20 +59,7 @@ type RunReport = {
   jsonPath: string;
 };
 
-const REPORT_DIR = path.join('.omx', 'reports');
-const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused'];
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-function readNumber(args: string[], name: string): number | null {
-  const raw = readValue(args, name);
-  if (!raw) return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? Math.floor(parsed) : null;
-}
+const EDITOR_ID = 'codex@sims4.local';
 
 function parseArgs(argv = process.argv.slice(2)): RunArgs {
   return {
@@ -83,42 +73,12 @@ function parseArgs(argv = process.argv.slice(2)): RunArgs {
   };
 }
 
-function timestampSlug(date = new Date()): string {
-  return date.toISOString().replace(/[:.]/g, '-');
-}
-
 function defaultReportPath(slug: string): string {
   return path.join(REPORT_DIR, `approve-current-eligible-${slug}.md`);
 }
 
 function defaultJsonReportPath(slug: string): string {
   return path.join(REPORT_DIR, `approve-current-eligible-${slug}.json`);
-}
-
-function authHeaders(): HeadersInit {
-  const password = process.env.ADMIN_PASSWORD;
-  return password
-    ? {
-        authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`,
-        'x-editor-id': 'codex@sims4.local',
-      }
-    : { 'x-editor-id': 'codex@sims4.local' };
-}
-
-async function apiPost<T>(args: RunArgs, pathname: string, body: unknown): Promise<T> {
-  const response = await fetch(`${args.baseUrl}${pathname}`, {
-    method: 'POST',
-    headers: {
-      ...authHeaders(),
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? payload?.message ?? `POST ${pathname} failed with ${response.status}`);
-  }
-  return payload.data as T;
 }
 
 function rowsFromExecute<T>(result: unknown): T[] {
@@ -205,7 +165,7 @@ async function approveRows(args: RunArgs, rows: EligibleRow[]): Promise<BulkAppr
 
   for (let index = 0; index < rows.length; index += 500) {
     const chunk = rows.slice(index, index + 500);
-    const response = await apiPost<BulkApproveBestResponse>(args, '/api/workspace/strings/bulk-approve-best', {
+    const response = await apiPost<BulkApproveBestResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/strings/bulk-approve-best', {
       ids: chunk.map((row) => row.id),
     });
     requestedCount += response.requestedCount;
@@ -267,13 +227,6 @@ function buildMarkdownReport(report: RunReport): string {
   return `${lines.join('\n')}\n`;
 }
 
-async function writeReports(report: RunReport) {
-  await mkdir(path.dirname(report.markdownPath), { recursive: true });
-  await mkdir(path.dirname(report.jsonPath), { recursive: true });
-  await writeFile(report.markdownPath, buildMarkdownReport(report), 'utf8');
-  await writeFile(report.jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-}
-
 async function main() {
   loadLocalEnvFile();
   printDbTarget();
@@ -302,7 +255,7 @@ async function main() {
     jsonPath: args.jsonReportPath ?? defaultJsonReportPath(slug),
   };
 
-  await writeReports(report);
+  await writeReportPair(report.markdownPath, buildMarkdownReport(report), report.jsonPath, report);
   console.log(`[approve-current-eligible] eligible=${report.eligibleCount} approved=${report.approvedCount} dryRun=${report.dryRun ? 'yes' : 'no'}`);
   console.log(`[approve-current-eligible] report=${report.markdownPath}`);
   console.log(`[approve-current-eligible] json=${report.jsonPath}`);

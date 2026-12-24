@@ -1,8 +1,9 @@
 import '../../lib/env-loader-config';
 import { printDbTarget } from '../../lib/env-loader';
-import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildApprovedQualityAudit, type ApprovedQualityFinding } from './approved-quality-sweep';
+import { readValue } from './_lib/cli';
+import { REPORT_DIR, timestampSlug, writeReportPair } from './_lib/reports';
 
 export type ApprovedWarningReviewCategory =
   | 'acceptable_preserved_name'
@@ -106,12 +107,6 @@ const ACCEPTED_LOANWORD_TOKENS = new Set([
   'sims',
   'vip',
 ]);
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  if (index === -1) return null;
-  return args[index + 1] ?? null;
-}
 
 export function parseApprovedWarningReviewArgs(argv = process.argv.slice(2)): ReviewArgs {
   return {
@@ -455,13 +450,11 @@ function buildMarkdownReport(report: ApprovedWarningReviewReport): string {
 }
 
 async function writeReports(report: ApprovedWarningReviewReport, requestedPath: string | null): Promise<ApprovedWarningReviewReport> {
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const markdownPath = requestedPath ?? path.join('.omx', 'reports', `approved-warning-review-${stamp}.md`);
+  const stamp = timestampSlug();
+  const markdownPath = requestedPath ?? path.join(REPORT_DIR, `approved-warning-review-${stamp}.md`);
   const jsonPath = markdownPath.replace(/\.md$/i, '.json');
-  await mkdir(path.dirname(markdownPath), { recursive: true });
   const reportWithPaths = { ...report, markdownPath, jsonPath };
-  await writeFile(markdownPath, buildMarkdownReport(reportWithPaths), 'utf8');
-  await writeFile(jsonPath, `${JSON.stringify(reportWithPaths, null, 2)}\n`, 'utf8');
+  await writeReportPair(markdownPath, buildMarkdownReport(reportWithPaths), jsonPath, reportWithPaths);
   return reportWithPaths;
 }
 

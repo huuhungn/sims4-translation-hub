@@ -2613,6 +2613,10 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Goal: SPEC default 7: `node:util parseArgs` `strict: true`; both `--x y` and `--x=y`; flag names, defaults and
   editor ids unchanged; write-by-default kept.
 - Files: `scripts/ops/_lib/cli.ts`, `tests/ops-cli-flags.test.ts` fixture for the unknown-flag case.
+  Scripts that still parse flags on their own after W6-05b, which a strict `cli.ts` alone does not reach (W6-05b,
+  2026-12-25): `scripts/ops/glossary-impact-audit.ts` (whole parser, no run-output characterization yet: add a case to
+  `tests/ops-run-output.test.ts` first), and the `readNumber` of `scripts/ops/approved-quality-sweep.ts` and
+  `scripts/ops/evaluation-quality-review.ts`.
 - Steps: before merge, confirm every outside caller in the W3-06 inventory uses only known flags (list in the PR).
   Same W0-09d dependency as W6-05b for `scripts/ops/reevaluate-fallback-scores.ts`.
 - Verify: `STD`; W3-06 fixtures identical except the unknown-flag case, which now exits 2.

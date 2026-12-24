@@ -5,7 +5,6 @@ import { AlertTriangle, Copy, Hourglass, Languages, Loader2, MoveHorizontal } fr
 import { cn } from '@/lib/utils';
 import { getPackDisplayName } from '@/lib/sims-reference';
 import type { TranslationStatus } from '@/types';
-import { StatusIcon } from './StatusIcon';
 import { getReviewSignals } from './review-signals';
 
 type WorkspaceDisplayStatus = 'not_translated' | 'draft' | 'ai_suggested' | 'needs_review' | 'approved' | 'rejected';
@@ -96,7 +95,8 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     onCopyInstanceId,
   } = props;
   const packLabel = getPackDisplayName(item.dlcTag) || item.dlcTag || 'BASE_GAME';
-  const reviewSignals = getReviewSignals(item.sourceText || item.englishText || '', item.translatedText || item.vietnameseText || item.aiSuggestion || '');
+  const translation = item.translatedText || item.vietnameseText || item.aiSuggestion || '';
+  const reviewSignals = getReviewSignals(item.sourceText || item.englishText || '', translation);
   const displayStatus = normalizeDisplayStatus(item.displayStatus);
   const isQueued = aiQueueState === 'queued';
   const isGenerating = aiQueueState === 'generating' || aiQueueState === 'evaluating';
@@ -125,7 +125,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
     <div>
       <div
         className={cn(
-          'group/row relative w-full overflow-hidden rounded-2xl border px-3 py-3 text-left transition-all duration-200',
+          'group/row relative w-full overflow-hidden rounded-xl border py-2 pr-3 pl-4 text-left transition-all duration-200',
           isActive
             ? 'border-blue-400/60 bg-blue-500/16 shadow-xl shadow-blue-500/15 ring-1 ring-blue-400/35'
             : 'border-border bg-card hover:border-border hover:bg-secondary',
@@ -138,7 +138,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
           type="button"
           data-workspace-row={item.id}
           onClick={(event) => onRowSelect(event, item.id, index)}
-          className="absolute inset-0 z-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="absolute inset-0 z-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           aria-label={`Mở dòng ${item.stringKey || item.instanceId}`}
           aria-current={isActive || undefined}
         />
@@ -161,58 +161,72 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
           </div>
         ) : null}
 
-        <div className="pointer-events-none relative z-20 flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <label
-              className={cn('pointer-events-auto mt-1', isQueueBusy && 'cursor-not-allowed opacity-60')}
-              onClick={(event) => {
-                event.stopPropagation();
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={isSelected}
-                disabled={isQueueBusy}
-                onChange={() => onRowToggleSelect(item.id, index)}
-                aria-label={`Chọn dòng ${item.stringKey || item.instanceId}`}
-                className="h-4 w-4 cursor-pointer rounded border-border bg-secondary text-blue-700 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-60"
-              />
-            </label>
-            <StatusIcon status={displayStatus} className="mt-0.5 shrink-0" />
-            <div className="min-w-0">
-              <div className="group/instance flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted-foreground">
-                <span className="min-w-0 break-all">{item.stringKey || item.instanceId}</span>
-                <span title={packLabel} className="max-w-full truncate rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-foreground/70">
-                  {packLabel}
-                </span>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    onCopyInstanceId(item.instanceId);
-                  }}
-                  className="copy-trigger pointer-events-auto opacity-0 transition-opacity group-hover/instance:opacity-100 text-muted-foreground hover:text-foreground focus-visible:opacity-100"
-                  aria-label={`Sao chép Instance ID ${item.instanceId}`}
-                  title="Sao chép Instance ID"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div lang="en" className="mt-1 line-clamp-2 text-sm font-semibold text-foreground">
-                {item.sourceText || item.englishText || ''}
-              </div>
-            </div>
-          </div>
-          <span className="flex max-w-[46%] flex-wrap items-center justify-end gap-2">
+        <div className="group/instance pointer-events-none relative z-20 flex items-center gap-2 text-xs text-muted-foreground">
+          <label
+            className={cn('pointer-events-auto flex shrink-0', isQueueBusy && 'cursor-not-allowed opacity-60')}
+            onClick={(event) => {
+              event.stopPropagation();
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={isSelected}
+              disabled={isQueueBusy}
+              onChange={() => onRowToggleSelect(item.id, index)}
+              aria-label={`Chọn dòng ${item.stringKey || item.instanceId}`}
+              className="h-4 w-4 cursor-pointer rounded border-border bg-secondary text-blue-700 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-60"
+            />
+          </label>
+          <span className="max-w-[45%] shrink-0 truncate font-mono" title={item.stringKey || item.instanceId}>
+            {item.stringKey || item.instanceId}
+          </span>
+          <span title={packLabel} className="min-w-0 truncate">
+            {packLabel}
+          </span>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onCopyInstanceId(item.instanceId);
+            }}
+            className="copy-trigger pointer-events-auto shrink-0 opacity-0 transition-opacity group-hover/instance:opacity-100 text-muted-foreground hover:text-foreground focus-visible:opacity-100"
+            aria-label={`Sao chép Instance ID ${item.instanceId}`}
+            title="Sao chép Instance ID"
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </button>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
+            {item.confidenceScore !== null ? (
+              <span className="whitespace-nowrap tabular-nums" title={`Điểm tin cậy AI: ${item.confidenceScore}/10`}>
+                Điểm AI: {item.confidenceScore}
+              </span>
+            ) : null}
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-wide',
+                'inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-bold',
                 displayStatusPillClassNames[displayStatus]
               )}
             >
               {displayStatusLabels[displayStatus]}
             </span>
+          </span>
+        </div>
+
+        <div className="pointer-events-none relative z-20 mt-1.5 space-y-0.5 text-sm leading-snug">
+          <div lang="en" className="line-clamp-2 font-semibold text-foreground">
+            {item.sourceText || item.englishText || ''}
+          </div>
+          {translation ? (
+            <div lang="vi" className="line-clamp-2 text-foreground/85">
+              {translation}
+            </div>
+          ) : (
+            <div className="text-muted-foreground">Chưa có bản dịch</div>
+          )}
+        </div>
+
+        <div className="pointer-events-none relative z-20 mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
             {isQueued ? (
               <span
                 className="inline-flex animate-pulse items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-0.5 text-[10px] text-amber-800"
@@ -239,7 +253,7 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                 Thất bại
               </span>
             ) : null}
-            {!isQueueBusy && !isFailed && hasSuggestions ? (
+            {!isQueueBusy && !isFailed && hasSuggestions && displayStatus !== 'approved' && displayStatus !== 'ai_suggested' ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-300/15 px-2 py-0.5 text-[10px] text-sky-700">
                 Có gợi ý
               </span>
@@ -287,24 +301,6 @@ export const WorkspaceListRow = React.memo(function WorkspaceListRow(props: Work
                 </span>
               )
             )}
-            {item.confidenceScore !== null ? (
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                  item.confidenceScore >= 8
-                    ? 'border-emerald-300/40 bg-emerald-300/15 text-emerald-700'
-                    : 'border-fuchsia-300/40 bg-fuchsia-300/15 text-fuchsia-700'
-                )}
-                title={`Điểm tin cậy AI: ${item.confidenceScore}/10`}
-              >
-                Điểm AI: {item.confidenceScore}
-              </span>
-            ) : null}
-          </span>
-        </div>
-
-        <div className="pointer-events-none relative z-20 mt-3 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="truncate">{item.translatedText || item.vietnameseText || item.aiSuggestion || 'Chưa có bản dịch'}</span>
         </div>
       </div>
     </div>

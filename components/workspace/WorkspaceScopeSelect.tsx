@@ -30,6 +30,7 @@ export function WorkspaceScopeSelect(props: {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
+  const hasDescriptions = props.options.some((option) => option.description);
   const updateMenuGeometry = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -41,7 +42,8 @@ export function WorkspaceScopeSelect(props: {
     const gap = 8;
     const minHeight = 160;
     const preferredMaxHeight = props.compact ? 320 : 384;
-    const desiredWidth = Math.max(rect.width, props.compact ? 240 : rect.width);
+    // A compact trigger shows only the label; the menu still has room for the descriptions.
+    const desiredWidth = Math.max(rect.width, props.compact ? (hasDescriptions ? 420 : 240) : rect.width);
     const width = Math.min(desiredWidth, Math.max(160, viewportWidth - gutter * 2));
     const left = Math.min(Math.max(gutter, rect.left), Math.max(gutter, viewportWidth - width - gutter));
     const spaceBelow = Math.max(0, viewportHeight - rect.bottom - gutter - gap);
@@ -57,7 +59,7 @@ export function WorkspaceScopeSelect(props: {
       : Math.min(rect.bottom + gap, viewportHeight - gutter - maxHeight);
 
     setMenuGeometry({ top, left, width, maxHeight });
-  }, [props.compact]);
+  }, [hasDescriptions, props.compact]);
 
   useEffect(() => {
     if (!open) return;
@@ -104,6 +106,9 @@ export function WorkspaceScopeSelect(props: {
           }
         }}
         disabled={props.disabled}
+        title={props.compact ? (selectedOption?.description ?? undefined) : undefined}
+        aria-haspopup="true"
+        aria-expanded={open}
         className={cn(
           'flex w-full items-center justify-between border text-left transition-all duration-200',
           props.compact ? 'h-9 gap-2 rounded-xl px-3 py-0' : 'gap-3 rounded-2xl px-4 py-3',
@@ -181,7 +186,7 @@ export function WorkspaceScopeSelect(props: {
                       </div>
                       <div className="min-w-0">
                         <div className={cn('truncate font-semibold', props.compact ? 'text-xs' : 'text-sm')}>{option.label}</div>
-                        {!props.compact ? (
+                        {!props.compact || option.description ? (
                           <div className="truncate text-xs text-muted-foreground">{option.description ?? 'Lựa chọn Không gian dịch'}</div>
                         ) : null}
                       </div>

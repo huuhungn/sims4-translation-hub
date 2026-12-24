@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format-number';
 import { getTranslationStats } from '@/services/translation.service';
 import { Layers, CheckCircle2, XCircle, AlertCircle, RefreshCw, BarChart3, Clock, Database } from 'lucide-react';
 
@@ -41,7 +42,7 @@ export default async function DashboardPage() {
               </div>
               <div>
                 <h2 className="text-4xl font-black tracking-tighter text-foreground mb-1.5">
-                  {card.value.toLocaleString()}
+                  {formatNumber(card.value)}
                 </h2>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{card.title}</p>
               </div>

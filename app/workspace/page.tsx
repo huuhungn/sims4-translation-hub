@@ -40,6 +40,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { formatNumber } from '@/lib/format-number';
 import { cn } from '@/lib/utils';
 import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
@@ -664,7 +665,7 @@ const APPROVED_WARNING_EVALUATION_CHUNK_SIZE = 1;
 const APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS = 600_000;
 
 const actionButtonBase =
-  'inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50';
 const compactActionButtonBase =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold uppercase tracking-wide transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50';
 const actionButtonVariants = {
@@ -685,14 +686,6 @@ const actionButtonVariants = {
 function clampWorkspacePageSize(value: number): number {
   if (!Number.isFinite(value)) return WORKSPACE_DEFAULT_PAGE_SIZE;
   return Math.min(WORKSPACE_MAX_PAGE_SIZE, Math.max(WORKSPACE_MIN_PAGE_SIZE, Math.floor(value)));
-}
-
-function getPaginationWindow(page: number, totalPages: number): number[] {
-  const safeTotal = Math.max(1, totalPages);
-  const safePage = Math.min(Math.max(1, page), safeTotal);
-  const start = Math.max(1, Math.min(safePage - 2, safeTotal - 4));
-  const end = Math.min(safeTotal, start + 4);
-  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
 }
 
 function getSuggestionScorePercent(
@@ -1591,7 +1584,7 @@ const displayStatusMeta: Record<
 };
 
 function getStatusLabel(status: WorkspaceFilter | TranslationStatus | WorkspaceDisplayStatus): string {
-  if (status === 'all') return 'Tất cả';
+  if (status === 'all') return 'Mọi trạng thái';
   if (status in displayStatusMeta) return displayStatusMeta[status as WorkspaceDisplayStatus].label;
   return statusMeta[status as TranslationStatus]?.label ?? status;
 }
@@ -3012,10 +3005,6 @@ function WorkspacePageContent() {
     totalItems > selectableVisibleItemIds.length;
   const visibleStart = totalItems === 0 ? 0 : (workspacePage - 1) * workspacePageSize + 1;
   const visibleEnd = totalItems === 0 ? 0 : Math.min(totalItems, visibleStart + items.length - 1);
-  const paginationPages = useMemo(
-    () => getPaginationWindow(workspacePage, workspaceTotalPages),
-    [workspacePage, workspaceTotalPages]
-  );
   const canUndo = historyStack.length > 0;
   const canRedo = futureStack.length > 0;
   const canResetDraftToInitial =
@@ -5603,6 +5592,8 @@ function WorkspacePageContent() {
       // A confirm dialog is a modal <dialog>; its keys must not reach the list behind it. The panels open their own, so
       // the state of this page alone does not tell.
       if (confirmDialog !== null || warningApproval !== null || document.querySelector('dialog[open]')) return;
+      // Escape closes an open header menu first; the ticked rows stay.
+      if (event.key === 'Escape' && document.querySelector(':popover-open, [aria-haspopup][aria-expanded="true"]')) return;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       const target = event.target as HTMLElement | null;
@@ -6027,30 +6018,25 @@ function WorkspacePageContent() {
   return (
     <div className="h-full overflow-hidden bg-background px-4 py-3 text-foreground md:px-6">
       <div className="mx-auto flex h-full min-h-0 max-w-[1800px] flex-col gap-3">
-        <div className="shrink-0 rounded-2xl border border-border bg-card px-5 py-3 shadow-2xl shadow-black/20">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                <CheckSquare className="h-4 w-4 text-blue-700" />
-                Không gian dịch
-              </div>
+        <div className="shrink-0 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-2xl shadow-black/20">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h1
                 data-dialog-return
                 ref={workspaceHeadingRef}
                 tabIndex={-1}
-                className="mt-1 rounded-md text-2xl font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="rounded-md text-lg font-black tracking-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 Không gian Việt hóa The Sims 4
               </h1>
-            </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <WorkspaceScopeSelect
                 value={workspaceKind}
                 options={workspaceKindOptions}
                 placeholder="Chọn loại Không gian dịch"
                 leadingIcon={<BookOpen className="h-4 w-4" />}
-                  className="min-w-[220px] lg:min-w-[300px]"
+                compact
+                className="min-w-[190px]"
                 onChange={(nextValue) => {
                   if (!nextValue) return;
                   clearSelection();
@@ -6069,7 +6055,7 @@ function WorkspacePageContent() {
                   placeholder={optionsLoading ? 'Đang tải pack…' : 'Chọn pack'}
                   leadingIcon={<Gamepad2 className="h-4 w-4" />}
                   disabled={optionsLoading || vanillaPackOptions.length === 0}
-                  className="min-w-[260px] lg:min-w-[330px]"
+                  className="min-w-[220px]"
                   onChange={changePackSelection}
                   onOpen={() => void refreshApprovedCounts().catch(() => undefined)}
                 />
@@ -6081,6 +6067,7 @@ function WorkspacePageContent() {
                     placeholder={optionsLoading ? 'Đang tải dự án…' : 'Chọn dự án'}
                     leadingIcon={<Puzzle className="h-4 w-4" />}
                     disabled={optionsLoading || modProjectOptions.length === 0}
+                    compact
                     className="min-w-[220px]"
                     onChange={(nextValue) => {
                       clearSelection();
@@ -6098,6 +6085,7 @@ function WorkspacePageContent() {
                     placeholder="Chọn tệp"
                     leadingIcon={<FolderOpen className="h-4 w-4" />}
                     disabled={optionsLoading || modFileOptions.length === 0}
+                    compact
                     className="min-w-[200px]"
                     onChange={(nextValue) => {
                       clearSelection();
@@ -6112,14 +6100,29 @@ function WorkspacePageContent() {
               )}
 
               {workspaceKind === 'vanilla' || selectedFileId ? (
-                <div role="group" aria-label="Xuất" className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Xuất</span>
-                  {exportFileId ? null : bundleFileIds.length > 1 ? (
+                <>
+                <button
+                  type="button"
+                  popoverTarget="workspace-export-menu"
+                  aria-haspopup="true"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 text-xs font-bold text-foreground transition hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [anchor-name:--workspace-export]"
+                >
+                  {exportingFormat !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  {exportingFormat !== null ? 'Đang xuất…' : 'Xuất'}
+                </button>
+                <div
+                  id="workspace-export-menu"
+                  popover="auto"
+                  role="group"
+                  aria-label="Xuất"
+                  className="w-72 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-foreground shadow-lg [&:popover-open]:flex supports-[position-area:bottom]:m-0 supports-[position-area:bottom]:mt-2 supports-[position-area:bottom]:[inset:auto] [position-anchor:--workspace-export] [position-area:bottom_span-left]"
+                >
+                  {exportFileId ? null : (
                     <span className="text-xs text-muted-foreground">
-                      {bundleFileIds.length} pack trong một .package; STBL chỉ xuất được một pack
+                      {bundleFileIds.length > 1
+                        ? `${bundleFileIds.length} pack trong một .package; STBL chỉ xuất được một pack`
+                        : 'Chọn pack để xuất'}
                     </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Chọn pack để xuất</span>
                   )}
                   {workspaceKind === 'vanilla' ? (
                     <button
@@ -6198,13 +6201,14 @@ function WorkspacePageContent() {
                     .package thử nghiệm
                   </button>
                 </div>
+                </>
               ) : null}
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3 border-t border-border/50 pt-4 md:flex-row md:items-center md:justify-between">
+          <div className="mt-2 flex flex-col gap-2 border-t border-border/50 pt-2 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1 rounded-2xl border border-border bg-card/30 p-1 backdrop-blur-sm">
+              <div className="flex flex-wrap items-center gap-1">
                 <WorkspaceScopeSelect
                   key={`aiScore-${aiScoreFilter}`}
                   value={aiScoreFilter}
@@ -6215,14 +6219,13 @@ function WorkspacePageContent() {
                   }))}
                   placeholder="Điểm AI"
                   leadingIcon={<Sparkles className="h-4 w-4" />}
-                  className="h-9 border-none bg-transparent shadow-none"
+                  className="min-w-[140px] xl:min-w-[180px]"
                   compact
                   onChange={(nextValue) => {
                     clearSelection();
                     setAiScoreFilter(nextValue as WorkspaceAiScoreFilter);
                   }}
                 />
-                <div className="h-4 w-px bg-border/50" />
                 <WorkspaceScopeSelect
                   key={`content-${contentFilter}`}
                   value={contentFilter}
@@ -6236,14 +6239,13 @@ function WorkspacePageContent() {
                   ]}
                   placeholder="Bộ lọc nội dung"
                   leadingIcon={<FileText className="h-4 w-4" />}
-                  className="h-9 border-none bg-transparent shadow-none"
+                  className="min-w-[140px] xl:min-w-[180px]"
                   compact
                   onChange={(nextValue) => {
                     clearSelection();
                     setContentFilter(nextValue as WorkspaceContentFilter);
                   }}
                 />
-                <div className="h-4 w-px bg-border/50" />
                 <WorkspaceScopeSelect
                   key={`sort-${sortOrder}`}
                   value={sortOrder}
@@ -6254,7 +6256,7 @@ function WorkspacePageContent() {
                   ]}
                   placeholder="Sắp xếp"
                   leadingIcon={<Eye className="h-4 w-4" />}
-                  className="h-9 border-none bg-transparent shadow-none"
+                  className="min-w-[140px] xl:min-w-[180px]"
                   compact
                   onChange={(nextValue) => {
                     clearSelection();
@@ -6269,7 +6271,7 @@ function WorkspacePageContent() {
               <Link
                 href="/workspace/source-changes"
                 lang="vi"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground transition hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 title="Dòng có bản tiếng Anh đổi sau khi đã lưu bản dịch"
               >
                 <FileDiff className="h-4 w-4" aria-hidden="true" />
@@ -6279,7 +6281,7 @@ function WorkspacePageContent() {
                 type="button"
                 onClick={openFindReplaceModal}
                 disabled={initialListLoading || items.length === 0}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-xs font-bold text-foreground transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground transition-all hover:-translate-y-0.5 hover:border-blue-400/30 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                 title="Tìm và thay thế (Ctrl+H hoặc Ctrl+F)"
               >
                 <Search className="h-4 w-4" />
@@ -6615,30 +6617,20 @@ function WorkspacePageContent() {
         {workspaceScreenState === 'ready' ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
           <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/20 xl:w-[420px] xl:min-w-[420px]">
-            <div className="border-b border-border px-3 py-2.5">
-              <div className="flex flex-col gap-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <label className="flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground">
+            <div className="border-b border-border px-3 py-2">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <label className="flex h-9 shrink-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
                     <input
                       type="checkbox"
                       checked={allVisibleSelected}
                       onChange={toggleSelectAllVisible}
-                      className="h-3.5 w-3.5 rounded border-border bg-card text-blue-700 focus:ring-blue-400"
+                      className="h-4 w-4 rounded border-border bg-card text-blue-700 focus:ring-blue-400"
                     />
                     Chọn trang
                   </label>
-                  {workspaceRefreshing ? (
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-700">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      Đang làm mới
-                    </div>
-                  ) : null}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="block">
-                    <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.16em] text-muted-foreground">
-                      Trạng thái
-                    </span>
+                  <label className="min-w-0 flex-1">
+                    <span className="sr-only">Trạng thái</span>
                     <select
                       value={statusFilter}
                       onChange={(event) => {
@@ -6655,10 +6647,8 @@ function WorkspacePageContent() {
                       ))}
                     </select>
                   </label>
-                  <label className="block">
-                    <span className="mb-1 block text-[0.65rem] font-black uppercase tracking-[0.16em] text-muted-foreground">
-                      Nguồn
-                    </span>
+                  <label className="min-w-0 flex-1">
+                    <span className="sr-only">Nguồn</span>
                     <select
                       value={sourceFilter}
                       onChange={(event) => {
@@ -6768,7 +6758,7 @@ function WorkspacePageContent() {
                       onClick={selectAllAcrossWorkspace}
                       className="ml-2 inline-flex items-center rounded-md border border-blue-600 bg-blue-600 px-2.5 py-1 font-bold text-white transition hover:bg-blue-700"
                     >
-                      Chọn tất cả {totalItems} dòng khớp bộ lọc hiện tại
+                      Chọn tất cả {formatNumber(totalItems)} dòng khớp bộ lọc hiện tại
                     </button>
                   </div>
                 ) : null}
@@ -6782,7 +6772,7 @@ function WorkspacePageContent() {
                 ) : null}
                 {allWorkspaceSelected ? (
                   <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-950">
-                    Đã chọn tất cả {totalItems} dòng khớp bộ lọc hiện tại của Không gian dịch.
+                    Đã chọn tất cả {formatNumber(totalItems)} dòng khớp bộ lọc hiện tại của Không gian dịch.
                   </div>
                 ) : null}
               </div>
@@ -6793,7 +6783,7 @@ function WorkspacePageContent() {
               tabIndex={-1}
               role="region"
               aria-label="Danh sách chuỗi"
-              className="workspace-list-scrollbar order-3 min-h-0 flex-1 overflow-y-auto py-3 pr-4 pl-3 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="workspace-list-scrollbar order-3 min-h-0 flex-1 overflow-y-auto py-2 pr-3 pl-3 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               {initialListLoading ? (
                 <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -6826,38 +6816,16 @@ function WorkspacePageContent() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 12 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-                  className="order-2 sticky top-0 z-10 shrink-0 border-y border-border bg-card/95 px-3 py-3 shadow-sm"
+                  className="order-2 shrink-0 border-b border-border bg-secondary px-3 py-2"
                 >
-                  <motion.div
-                    className="rounded-xl border border-border bg-background/90 px-3 py-3"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 8 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    <motion.div className="w-full">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <motion.div
-                          key={`selected-count-${selectedCount}-${allWorkspaceSelected ? 'workspace' : 'page'}`}
-                          initial={{ opacity: 0.6, scale: 0.92 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0.6, scale: 0.92 }}
-                          transition={{ duration: 0.22, ease: 'easeOut' }}
-                          className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground whitespace-nowrap"
-                        >
-                          {allWorkspaceSelected ? `Đã chọn tất cả ${selectedCount} dòng khớp bộ lọc` : `Đã chọn ${selectedCount}`}
-                        </motion.div>
-                        <motion.div
-                          className="flex flex-wrap items-center justify-end gap-2"
-                          initial={{ opacity: 0, y: 8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: 8 }}
-                          transition={{ duration: 0.18, delay: 0.04 }}
-                        >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <div role="status" className="mr-auto text-sm font-semibold text-foreground">
+                          {allWorkspaceSelected ? `Đã chọn tất cả ${formatNumber(selectedCount)} dòng khớp bộ lọc` : `Đã chọn ${formatNumber(selectedCount)}`}
+                        </div>
 	                          <button
 	                            type="button"
 	                            onClick={clearSelection}
-	                            className={cn(compactActionButtonBase, actionButtonVariants.outline, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+	                            className={cn(compactActionButtonBase, actionButtonVariants.outline, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 	                            title="Bỏ chọn hiện tại"
 	                          >
                             <X className="h-4 w-4" />
@@ -6868,7 +6836,7 @@ function WorkspacePageContent() {
 	                            type="button"
 	                            onClick={() => void handleBulkApproveBest()}
 	                            disabled={allWorkspaceSelected || bulkApprovingBest || selectedApprovableIds.length === 0}
-	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 	                            title="Duyệt phương án tốt nhất đã chấm điểm/đề xuất cho các dòng đã chọn. Máy chủ sẽ bỏ qua phương án không an toàn hoặc có điểm cũ."
 	                          >
                             {bulkApprovingBest ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -6879,7 +6847,7 @@ function WorkspacePageContent() {
 	                            type="button"
 	                            onClick={() => void handleBulkApprove()}
 	                            disabled={allWorkspaceSelected || bulkApproving || selectedApprovableIds.length === 0}
-	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+	                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 	                            title="Tự động duyệt"
 	                          >
                             {bulkApproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -6891,7 +6859,7 @@ function WorkspacePageContent() {
 	                              type="button"
 	                              onClick={() => void handleBulkUnapprove()}
 	                              disabled={allWorkspaceSelected || bulkUnapproving}
-	                              className={cn(compactActionButtonBase, actionButtonVariants.warning, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+	                              className={cn(compactActionButtonBase, actionButtonVariants.warning, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 	                              title="Bỏ duyệt các chuỗi đã chọn"
 	                            >
                               {bulkUnapproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />}
@@ -6903,7 +6871,7 @@ function WorkspacePageContent() {
 		                            type="button"
 		                            onClick={() => void handleRunAiEvaluation()}
 		                            disabled={bulkEvaluating || (!allWorkspaceSelected && selectedEvaluableIds.length === 0)}
-		                            className={cn(compactActionButtonBase, actionButtonVariants.secondary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+		                            className={cn(compactActionButtonBase, actionButtonVariants.secondary, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 		                            title="Chạy chấm điểm AI"
 		                          >
                             {bulkEvaluating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -6914,7 +6882,7 @@ function WorkspacePageContent() {
 		                            type="button"
 		                            onClick={() => void handleRunAiEvaluationAndApprove()}
 		                            disabled={bulkEvaluateApproving || (!allWorkspaceSelected && selectedReevaluationApprovalIds.length === 0)}
-		                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+		                            className={cn(compactActionButtonBase, actionButtonVariants.primary, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 		                            title="Chấm điểm lại các dòng đã chọn và duyệt phương án an toàn tốt nhất, kể cả các dòng đã duyệt"
 		                          >
                             {bulkEvaluateApproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -6925,7 +6893,7 @@ function WorkspacePageContent() {
 		                            type="button"
 		                            onClick={() => void handleBatchAiTranslate()}
 		                            disabled={bulkBatchTranslating || (!allWorkspaceSelected && selectedBatchTranslatableIds.length === 0)}
-		                            className={cn(compactActionButtonBase, actionButtonVariants.ai, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+		                            className={cn(compactActionButtonBase, actionButtonVariants.ai, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 		                            title="Dịch AI hàng loạt"
 		                          >
                             {bulkBatchTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -6936,28 +6904,26 @@ function WorkspacePageContent() {
 	                            type="button"
 	                            onClick={() => void handleBulkDelete()}
 	                            disabled={bulkDeleting}
-	                            className={cn(compactActionButtonBase, actionButtonVariants.destructive, 'shrink-0 whitespace-nowrap normal-case tracking-normal')}
+	                            className={cn(compactActionButtonBase, actionButtonVariants.destructive, 'min-h-8 shrink-0 gap-1.5 whitespace-nowrap px-2.5 py-1 normal-case tracking-normal')}
 	                            title="Xóa các chuỗi đã chọn"
 	                          >
                             {bulkDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                             <span>Xóa</span>
                           </motion.button>
-                        </motion.div>
                       </div>
-                    </motion.div>
-                  </motion.div>
                 </motion.div>
               ) : null}
             </AnimatePresence>
 
             <div className="order-4 shrink-0 border-t border-border bg-card px-3 py-2 text-sm text-muted-foreground">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs text-muted-foreground">
-                  Hiển thị <span className="font-semibold text-foreground">{visibleStart}</span> đến{' '}
-                  <span className="font-semibold text-foreground">{visibleEnd}</span>{' '}
+                <div className="flex w-full items-center gap-1 text-xs text-muted-foreground">
+                  <span>
+                  Hiển thị <span className="font-semibold text-foreground">{formatNumber(visibleStart)}</span> đến{' '}
+                  <span className="font-semibold text-foreground">{formatNumber(visibleEnd)}</span>{' '}
                   {countsExact ? (
                     <>
-                      trên tổng <span className="font-semibold text-foreground">{totalItems}</span> kết quả
+                      trên tổng <span className="font-semibold text-foreground">{formatNumber(totalItems)}</span> kết quả
                     </>
                   ) : countsPending ? (
                     <>
@@ -6974,85 +6940,8 @@ function WorkspacePageContent() {
                       chưa có tổng
                     </span>
                   )}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => goToWorkspacePage(1)}
-                    disabled={workspacePage <= 1 || workspaceRefreshing}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Đến trang đầu"
-                    title="Trang đầu"
-                  >
-                    <ChevronsLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goToWorkspacePage(workspacePage - 1)}
-                    disabled={workspacePage <= 1 || workspaceRefreshing}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Đến trang trước"
-                    title="Trang trước"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  {paginationPages.map((pageNumber) => (
-                    <button
-                      key={pageNumber}
-                      type="button"
-                      onClick={() => goToWorkspacePage(pageNumber)}
-                      disabled={workspaceRefreshing}
-                      className={cn(
-                        'inline-flex size-9 items-center justify-center rounded-lg border text-xs font-black tabular-nums transition disabled:cursor-not-allowed disabled:opacity-45',
-                        pageNumber === workspacePage
-                          ? 'border-blue-400 bg-blue-500 text-white'
-                          : 'border-border bg-background text-foreground hover:border-blue-300'
-                      )}
-                    >
-                      {pageNumber}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => goToWorkspacePage(workspacePage + 1)}
-                    disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Đến trang tiếp"
-                    title="Trang tiếp"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goToWorkspacePage(workspaceTotalPages)}
-                    disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
-                    aria-label="Đến trang cuối"
-                    title="Trang cuối"
-                  >
-                    <ChevronsRight className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <label className="flex items-center gap-2 font-semibold text-muted-foreground">
-                    Đến trang
-                    <input
-                      type="number"
-                      min={1}
-                      max={workspaceTotalPages}
-                      value={pageJumpValue}
-                      onChange={(event) => setPageJumpValue(event.target.value)}
-                      onBlur={applyPageJumpValue}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.currentTarget.blur();
-                        }
-                      }}
-                      className="h-9 w-16 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
-                    />
-                  </label>
-                  <span className="text-muted-foreground">/ {workspaceTotalPages}</span>
-                  <label className="flex items-center gap-2 font-semibold text-muted-foreground">
+                  </span>
+                  <label className="ml-auto flex shrink-0 items-center gap-2 text-xs font-semibold text-muted-foreground">
                     Số dòng
                     <input
                       type="number"
@@ -7066,9 +6955,75 @@ function WorkspacePageContent() {
                           event.currentTarget.blur();
                         }
                       }}
-                      className="h-9 w-20 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
+                      className="h-8 w-16 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
                     />
                   </label>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(1)}
+                    disabled={workspacePage <= 1 || workspaceRefreshing}
+                    className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Đến trang đầu"
+                    title="Trang đầu"
+                  >
+                    <ChevronsLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(workspacePage - 1)}
+                    disabled={workspacePage <= 1 || workspaceRefreshing}
+                    className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Đến trang trước"
+                    title="Trang trước"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                    Trang
+                    <input
+                      type="number"
+                      min={1}
+                      max={workspaceTotalPages}
+                      value={pageJumpValue}
+                      onChange={(event) => setPageJumpValue(event.target.value)}
+                      onBlur={applyPageJumpValue}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.currentTarget.blur();
+                        }
+                      }}
+                      className="h-8 w-16 rounded-lg border border-border bg-background px-2 text-center font-bold tabular-nums text-foreground outline-none focus:border-blue-400"
+                    />
+                  </label>
+                  <span className="mr-1 text-xs tabular-nums text-muted-foreground">/ {formatNumber(workspaceTotalPages)}</span>
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(workspacePage + 1)}
+                    disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
+                    className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Đến trang tiếp"
+                    title="Trang tiếp"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToWorkspacePage(workspaceTotalPages)}
+                    disabled={workspacePage >= workspaceTotalPages || workspaceRefreshing}
+                    className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-background text-xs font-bold text-foreground transition hover:border-blue-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    aria-label="Đến trang cuối"
+                    title="Trang cuối"
+                  >
+                    <ChevronsRight className="h-4 w-4" />
+                  </button>
+                  {workspaceRefreshing ? (
+                    <span role="status" title="Đang làm mới" className="ml-1 text-blue-700">
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span className="sr-only">Đang làm mới</span>
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -7281,12 +7236,12 @@ function WorkspacePageContent() {
           </section>
 
           <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/20">
-            <div className="border-b border-border px-5 py-4">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Trình soạn thảo</div>
+            <div className="border-b border-border px-5 py-2.5">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="mr-auto">
+                  <h2 className="sr-only">Trình soạn thảo</h2>
                   {detail ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={cn(
                           'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-wide shadow-sm',
@@ -7320,7 +7275,7 @@ function WorkspacePageContent() {
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
+                <div className="contents text-sm text-muted-foreground">
                   {isDetailProcessing ? (
                     <motion.span
                       className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-blue-700"
@@ -7349,7 +7304,7 @@ function WorkspacePageContent() {
                       Lưu thất bại
                     </span>
                   ) : null}
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="contents">
                   <button
 	                    type="button"
 	                    onClick={() => void handleEvaluateActiveOptions()}
@@ -7391,7 +7346,7 @@ function WorkspacePageContent() {
                     {generateAiLabel}
                   </button>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="contents">
                   {editingSuggestionId !== null ? (
                     <button
                       type="button"
@@ -7424,7 +7379,7 @@ function WorkspacePageContent() {
                     </button>
                   ) : null}
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="contents">
                   <button
 	                    type="button"
 	                    onClick={() => void handleDelete()}

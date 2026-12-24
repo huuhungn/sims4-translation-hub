@@ -1,8 +1,11 @@
 import { readdir, readFile, rm, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { RUNTIME_REPORT_DIR, RUNTIME_STATE_DIR } from '@/lib/runtime-paths';
 
-export const STATE_DIR = path.join('.omx', 'state', 'full-game-automation-runs');
-export const REPORT_DIR = path.join('.omx', 'reports');
+// The full-translate run-state contract (paths, JSON shape, `runId` normalization), shared by the
+// /api/workspace/full-translate routes, workers/workspace-bulk-ai.worker.ts and scripts/ops/full-game-automation-run.ts.
+export const STATE_DIR = path.join(RUNTIME_STATE_DIR, 'full-game-automation-runs');
+export const REPORT_DIR = RUNTIME_REPORT_DIR;
 
 export type FullTranslateRunState = {
   runId: string;
@@ -112,6 +115,12 @@ export async function clearStopRequest(runId: string): Promise<void> {
   await rm(stopRequestPath(runId), { force: true });
 }
 
+// The CLI's only state writer: pretty JSON plus a trailing newline, the format every reader parses.
+export async function writeRunState(state: FullTranslateRunState): Promise<void> {
+  await mkdir(STATE_DIR, { recursive: true });
+  await writeFile(statePath(state.runId), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+}
+
 export async function listRunStates(): Promise<Array<{ state: FullTranslateRunState; filePath: string; mtimeMs: number }>> {
   const files = await readdir(STATE_DIR).catch(() => []);
   const states = await Promise.all(
@@ -166,4 +175,15 @@ export async function readReportSummary(state: FullTranslateRunState | null): Pr
   if (!state) return null;
   const reportPath = normalizeStoredPath(state.jsonReportPath, defaultJsonReportPath(state.runId));
   return readJsonFile<FullTranslateReportSummary>(reportPath);
+}
+
+// The default id of a run started from the AI Tasks page (route and worker); the CLI has its own `full-game-...` default.
+export function createUiFullTranslateRunId(): string {
+  return `ui-full-game-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+}
+
+export function normalizeFullTranslateRunId(value: string | null | undefined): string {
+  const trimmed = value?.trim();
+  const fallback = createUiFullTranslateRunId();
+  return (trimmed || fallback).replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 120);
 }

@@ -1,7 +1,6 @@
 import { Job, Worker } from 'bullmq';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import path from 'node:path';
 import {
   WORKSPACE_BULK_AI_QUEUE_NAME,
   WorkspaceBulkAiJobData,
@@ -17,6 +16,12 @@ import {
 } from '@/lib/workspace-queue-utils';
 import { buildFullTranslateChildEnv, buildFullTranslateScriptArgs } from '@/lib/full-translate-args';
 import {
+  defaultJsonReportPath,
+  defaultReportPath,
+  normalizeFullTranslateRunId,
+  statePath as getFullTranslateStatePath,
+} from '@/services/full-translate/run-state';
+import {
   assertJobNotCancelled,
   clearJobCancellation,
   isJobCancellationError,
@@ -28,8 +33,6 @@ import {
 } from '@/services/workspace.service';
 
 const BULK_RESOLVE_PAGE_SIZE = 1000;
-const FULL_TRANSLATE_STATE_DIR = path.join('.omx', 'state', 'full-game-automation-runs');
-const FULL_TRANSLATE_REPORT_DIR = path.join('.omx', 'reports');
 
 type WorkspaceBulkAiProgress = {
   stage: 'resolving_scope' | 'enqueueing_chunks' | 'running_full_translate' | 'completed' | 'failed' | 'stopped';
@@ -70,24 +73,6 @@ function getOperationChunkSize(data: WorkspaceBulkAiJobData): number {
     return Math.max(1, Math.min(50, Math.floor(data.chunkSize || env.BATCH_TRANSLATE_CHUNK_SIZE)));
   }
   return Math.max(1, Math.min(100, Math.floor(data.chunkSize || env.EVALUATION_BATCH_SIZE)));
-}
-
-function normalizeFullTranslateRunId(value: string | null | undefined): string {
-  const trimmed = value?.trim();
-  const fallback = `ui-full-game-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-  return (trimmed || fallback).replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 120);
-}
-
-function getFullTranslateStatePath(runId: string): string {
-  return path.join(FULL_TRANSLATE_STATE_DIR, `${runId}.json`);
-}
-
-function getFullTranslateReportPath(runId: string): string {
-  return path.join(FULL_TRANSLATE_REPORT_DIR, `full-game-automation-${runId}.md`);
-}
-
-function getFullTranslateJsonReportPath(runId: string): string {
-  return path.join(FULL_TRANSLATE_REPORT_DIR, `full-game-automation-${runId}.json`);
 }
 
 async function updateBulkProgress(
@@ -176,8 +161,8 @@ async function runFullTranslateAutomationJob(
   const jobId = String(job.id ?? '');
   const runId = normalizeFullTranslateRunId(job.data.runId);
   const statePath = getFullTranslateStatePath(runId);
-  const reportPath = getFullTranslateReportPath(runId);
-  const jsonReportPath = getFullTranslateJsonReportPath(runId);
+  const reportPath = defaultReportPath(runId);
+  const jsonReportPath = defaultJsonReportPath(runId);
   const shouldResume = job.data.resume === true || existsSync(statePath);
   const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const args = buildFullTranslateScriptArgs(job.data, runId, shouldResume);

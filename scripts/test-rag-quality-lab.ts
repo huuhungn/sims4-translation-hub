@@ -535,9 +535,6 @@ assert.doesNotMatch(qualityTranslateEvaluateRunSource, /sumRecord\(hardBlockers/
 assert.match(qualityTranslateEvaluateRunSource, /process\.exit\(0\)/);
 assert.match(qualityTranslateEvaluateRunSource, /process\.exit\(1\)/);
 assert.match(packageJsonSource, /ops:full-game-automation-run/);
-assert.match(fullGameAutomationRunSource, /path\.join\('\.omx', 'state', 'full-game-automation-runs'\)/);
-assert.match(fullGameAutomationRunSource, /full-game-automation-\$\{runId\}\.md/);
-assert.match(fullGameAutomationRunSource, /full-game-automation-\$\{runId\}\.json/);
 assert.match(fullGameAutomationRunSource, /DEFAULT_WINDOW_SIZE = 25/);
 assert.match(fullGameAutomationRunSource, /DEFAULT_TRANSLATE_CHUNK_SIZE = 3/);
 assert.match(fullGameAutomationRunSource, /DEFAULT_EVALUATE_CHUNK_SIZE = 1/);
@@ -582,8 +579,7 @@ assert.match(fullGameAutomationRunSource, /clearing previous stop reason before 
 assert.match(fullGameAutomationRunSource, /overriding max LLM options for resumed run/);
 assert.match(fullGameAutomationRunSource, /--start-after-id/);
 assert.match(fullGameAutomationRunSource, /startAfterId/);
-assert.match(fullGameAutomationRunSource, /stopRequestPath/);
-assert.match(fullGameAutomationRunSource, /readStopRequest/);
+assert.match(fullGameAutomationRunSource, /await readStopRequest\(state\.runId\)/);
 assert.match(fullGameAutomationRunSource, /applyStopRequest/);
 assert.match(fullGameAutomationRunSource, /Safe stop requested/);
 assert.doesNotMatch(fullGameAutomationRunSource, /db\.update\(/);

@@ -2653,7 +2653,9 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   worker container, one script that blocks the event loop for 300 ms at a time: `tsx` exits 143 after 77 ms and the
   handler never runs; `node --import tsx` runs the handler and exits 0. Extra files: `workers/registry.ts`,
   `workers/scratch-probe.worker.ts` (the probe queue), `tests/run-worker-shutdown.test.ts`,
-  `tests/worker-registry.test.ts`, `Dockerfile` (two comments).
+  `tests/worker-registry.test.ts`, `Dockerfile` (two comments). The worker now listens on `s4hub-probe` on SCRATCH, so
+  `scripts/ops/redis-auth-probe.ts` (W1-03) uses its own queue `s4hub-auth-probe`; the MCP `expectedWorkerCommand` hint
+  names both commands.
 
 ### W6-08 Compose env anchor and env schema parity
 - Type: ops; Size: ~150; Deps: W6-07b; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no

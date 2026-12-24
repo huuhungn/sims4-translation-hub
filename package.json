@@ -94,7 +94,10 @@
     "test:package-readback": "tsx scripts/test-package-readback.ts",
     "export:package": "tsx scripts/release/export-package.ts",
     "test:game-patch-delta": "tsx scripts/test-game-patch-delta.ts",
-    "delta:game-patch": "tsx scripts/release/game-patch-delta.ts"
+    "delta:game-patch": "tsx scripts/release/game-patch-delta.ts",
+    "etl:load-string-contexts": "tsx scripts/etl/load-string-contexts.ts",
+    "etl:load-locale-strings": "tsx scripts/etl/load-locale-strings.ts",
+    "qa:bench-rag": "tsx --env-file=.env scripts/qa/bench-rag-retrieval.ts"
   },
   "dependencies": {
     "bullmq": "^5.74.2",
@@ -126,7 +129,6 @@
     "@types/react-dom": "^19",
     "@types/sax": "^1.2.7",
     "concurrently": "^9.2.1",
-    "csv-parse": "^7.0.3",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -24,6 +24,15 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
+import {
+  clearStopRequest,
+  defaultJsonReportPath,
+  defaultReportPath,
+  readStopRequest,
+  REPORT_DIR,
+  statePath,
+  writeRunState,
+} from '../../services/full-translate/run-state';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type WindowPhase = 'translate' | 'evaluate' | 'deep_evaluate';
@@ -152,14 +161,6 @@ type RunState = {
   jsonReportPath: string;
 };
 
-type StopRequest = {
-  runId: string;
-  mode: 'after_current_window';
-  reason: string;
-  requestedAt: string;
-  requestedBy: string;
-};
-
 type BatchTranslateResponse = {
   acceptedCount: number;
   acceptedIds: number[];
@@ -182,8 +183,6 @@ type BulkApproveBestResponse = {
   approvedIds: number[];
 };
 
-const STATE_DIR = path.join('.omx', 'state', 'full-game-automation-runs');
-const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_LIMIT = 1000;
 const DEFAULT_WINDOW_SIZE = 25;
 const DEFAULT_TRANSLATE_CHUNK_SIZE = 3;
@@ -240,22 +239,6 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
   };
-}
-
-function statePath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.json`);
-}
-
-function stopRequestPath(runId: string): string {
-  return path.join(STATE_DIR, `${runId}.stop.json`);
-}
-
-function defaultReportPath(runId: string): string {
-  return path.join(REPORT_DIR, `full-game-automation-${runId}.md`);
-}
-
-function defaultJsonReportPath(runId: string): string {
-  return path.join(REPORT_DIR, `full-game-automation-${runId}.json`);
 }
 
 function authHeaders(): HeadersInit {
@@ -559,22 +542,8 @@ async function selectRows(
 }
 
 async function saveState(state: RunState): Promise<void> {
-  await mkdir(STATE_DIR, { recursive: true });
   state.updatedAt = new Date().toISOString();
-  await writeFile(statePath(state.runId), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
-}
-
-async function readStopRequest(runId: string): Promise<StopRequest | null> {
-  try {
-    const request = JSON.parse(await readFile(stopRequestPath(runId), 'utf8')) as StopRequest;
-    return request?.runId === runId ? request : null;
-  } catch {
-    return null;
-  }
-}
-
-async function clearStopRequest(runId: string): Promise<void> {
-  await rm(stopRequestPath(runId), { force: true });
+  await writeRunState(state);
 }
 
 async function applyStopRequest(state: RunState, checkpoint: string): Promise<boolean> {

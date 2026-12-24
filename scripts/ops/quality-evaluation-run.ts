@@ -16,6 +16,8 @@ import {
   normalizeCandidateScores,
   scorePercent,
 } from '../../domain/approval-policy/ops-guards';
+import { readNumber, readValue } from './_lib/cli';
+import { apiPost } from './_lib/hub-client';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type SelectionMode = 'approved' | 'needs-review' | 'ids' | 'filter-json';
@@ -80,24 +82,13 @@ type QualityRunRow = {
   candidateScores: CandidateScore[] | null;
 };
 
+const EDITOR_ID = 'admin@sims4.local';
 const STATE_DIR = path.join('.omx', 'state', 'quality-eval-runs');
 const REPORT_DIR = path.join('.omx', 'reports');
 const DEFAULT_WINDOW_SIZE = 50;
 const DEFAULT_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const TERMINAL_STATUSES = new Set<OpsJobStatus>(['completed', 'failed']);
-
-function readValue(args: string[], name: string): string | null {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] ?? null : null;
-}
-
-function readNumber(args: string[], name: string): number | null {
-  const raw = readValue(args, name);
-  if (!raw) return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? Math.floor(parsed) : null;
-}
 
 function readIds(args: string[]): number[] {
   const raw = readValue(args, '--ids');
@@ -150,32 +141,6 @@ function statePath(runId: string): string {
 
 function defaultReportPath(runId: string): string {
   return path.join(REPORT_DIR, `quality-eval-run-${runId}.md`);
-}
-
-function authHeaders(): HeadersInit {
-  const password = process.env.ADMIN_PASSWORD;
-  return password
-    ? {
-        authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`,
-        'x-editor-id': 'admin@sims4.local',
-      }
-    : { 'x-editor-id': 'admin@sims4.local' };
-}
-
-async function apiPost<T>(args: QualityRunArgs, pathname: string, body: unknown): Promise<T> {
-  const response = await fetch(`${args.baseUrl}${pathname}`, {
-    method: 'POST',
-    headers: {
-      ...authHeaders(),
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error?.message ?? payload?.message ?? `POST ${pathname} failed with ${response.status}`);
-  }
-  return payload.data as T;
 }
 
 function increment(map: Map<string, number>, key: string) {
@@ -362,7 +327,7 @@ async function queueNextWindow(args: QualityRunArgs, state: QualityRunState): Pr
   }
 
   const runCircuitKey = `${state.runId}:window-${Math.floor(state.nextIndex / state.windowSize) + 1}`;
-  const queued = await apiPost<EvaluationQueueResponse>(args, '/api/workspace/evaluate', {
+  const queued = await apiPost<EvaluationQueueResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/evaluate', {
     translationIds: windowIds,
     autoApprove: false,
     forceApprove: false,

@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { dlcCatalog, simsPacks, simsUnmappedDlcs, type NewSimsPack, type SimsPack, type SimsPackType } from '@/db/schema';
 import packOverridesJson from '@/data/pack-overrides.json';
 import { SIMS_PACK_REGISTRY, type SimsPackRegistryEntry } from '@/data/sims-packs.registry';
+import { containsPattern } from '@/lib/like-pattern';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
 import { parseEaDlcUnlockerConfig } from '@/services/ea-dlc-unlocker';
 
@@ -1421,7 +1422,7 @@ export async function listSimsPacks(options: ListSimsPacksOptions = {}) {
     const clauses: SQL[] = [];
     const q = options.q?.trim();
     if (q) {
-      const pattern = `%${q}%`;
+      const pattern = containsPattern(q);
       const searchClause = or(ilike(simsPacks.name, pattern), ilike(simsPacks.packCode, pattern));
       if (searchClause) clauses.push(searchClause);
     }

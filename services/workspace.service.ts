@@ -12,6 +12,7 @@ import {
 } from '@/db/schema';
 import type { PgSelect } from 'drizzle-orm/pg-core';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { containsPattern } from '@/lib/like-pattern';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
@@ -635,7 +636,7 @@ function buildWorkspaceTranslationSearchWhere(search: string): SQL | undefined {
     return clauses.length > 0 ? or(...clauses) : undefined;
   }
 
-  const wildcard = `%${search}%`;
+  const wildcard = containsPattern(search);
   return or(
     ilike(translations.instanceId, wildcard),
     ilike(translations.stringKey, wildcard),
@@ -657,7 +658,7 @@ function buildWorkspaceApprovedSearchWhere(search: string): SQL | undefined {
     return clauses.length > 0 ? or(...clauses) : undefined;
   }
 
-  const wildcard = `%${search}%`;
+  const wildcard = containsPattern(search);
   return or(
     ilike(translations.instanceId, wildcard),
     ilike(translations.stringKey, wildcard),
@@ -679,7 +680,7 @@ function buildVanillaSourceSearchWhere(search: string): SQL | undefined {
     return clauses.length > 0 ? or(...clauses) : undefined;
   }
 
-  const wildcard = `%${search}%`;
+  const wildcard = containsPattern(search);
   return or(
     ilike(lot51StringSources.instanceId, wildcard),
     ilike(lot51StringSources.instanceIdShort, wildcard),

@@ -1,9 +1,9 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { compareProtectedSyntax } from '../../lib/protected-syntax';
 import { listOpsJobs, type OpsJobStatus } from '../../services/ops.service';
 
@@ -396,6 +396,7 @@ async function writeReports(report: RunReport) {
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   if (!args.dryRun && !args.skipQueueCheck) {
     await assertQueuesIdle();

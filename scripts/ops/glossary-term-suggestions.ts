@@ -11,10 +11,10 @@
  */
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal, printDbTarget } from '../../lib/env-loader';
 
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
+printDbTarget();
 
 function csvCell(value: string | number | null): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;

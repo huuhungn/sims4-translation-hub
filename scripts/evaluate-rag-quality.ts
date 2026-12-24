@@ -1,4 +1,4 @@
-import { loadLocalEnvFile } from '../lib/load-local-env';
+import { loadLocalEnvFile } from '../lib/env-loader';
 
 type CalibrationCase = {
   caseId: string;

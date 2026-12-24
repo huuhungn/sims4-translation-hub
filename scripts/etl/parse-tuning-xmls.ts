@@ -17,11 +17,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal } from '../../lib/env-loader';
 
 // Load environment variables
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
 import { buildStblIndex, normalizeHexId } from './build-stbl-index';
 
 // --- Types ---

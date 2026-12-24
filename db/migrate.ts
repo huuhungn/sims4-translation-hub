@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { sql } from 'drizzle-orm';
-import { loadLocalEnvFile } from '../lib/load-local-env';
+import { loadLocalEnvFile } from '../lib/env-loader';
 import {
   DEFAULT_BACKUP_DIR,
   databaseNameFromUrl,

@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { DEFAULT_LOCALE_NAME, normalizeLocaleName } from '../../lib/sims-reference';
 
 const CHUNK = 5000;

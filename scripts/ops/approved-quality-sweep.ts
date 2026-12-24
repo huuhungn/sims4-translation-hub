@@ -1,10 +1,10 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { glossary, translations } from '../../db/schema';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { EVALUATION_VERSION, buildEvaluationPromptHash, isCandidateScoreStale, type EvaluationFreshnessContext } from '../../lib/evaluation-metadata';
 import { buildTranslationReviewAudit, type ReviewGlossaryEntry } from '../../lib/translation-review-audit';
 import { inspectTranslationCandidate } from '../../services/evaluation.service';
@@ -994,6 +994,7 @@ export async function buildApprovedQualityAudit(options: {
 }
 
 async function main() {
+  printDbTarget();
   const args = parseSweepArgs();
   const summary = await runApprovedQualitySweep(args);
   console.log(JSON.stringify(summary, null, 2));

@@ -1,10 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal } from '../lib/env-loader';
 import { archiveSupersededWikiRuns } from '../services/wiki-run-archive.service';
 
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
 
 type Options = {
   dryRun: boolean;

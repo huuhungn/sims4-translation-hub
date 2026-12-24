@@ -1,4 +1,5 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
+import { printDbTarget } from '../../lib/env-loader';
 
 import postgres from 'postgres';
 
@@ -37,6 +38,7 @@ const ANALYZE_TABLES = [
 ] as const;
 
 async function main() {
+  printDbTarget();
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL is required.');
   }

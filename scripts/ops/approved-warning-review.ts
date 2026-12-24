@@ -1,4 +1,5 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
+import { printDbTarget } from '../../lib/env-loader';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildApprovedQualityAudit, type ApprovedQualityFinding } from './approved-quality-sweep';
@@ -489,6 +490,7 @@ export async function buildApprovedWarningReviewReport(args: ReviewArgs = parseA
 }
 
 async function main() {
+  printDbTarget();
   const args = parseApprovedWarningReviewArgs();
   const report = await buildApprovedWarningReviewReport(args);
   if (args.json) {

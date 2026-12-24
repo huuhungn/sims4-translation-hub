@@ -12,3 +12,12 @@ export function readNumber(args: string[], name: string): number | null {
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? Math.floor(parsed) : null;
 }
+
+export function readIds(args: string[], name: string): number[] {
+  const raw = readValue(args, name);
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isInteger(value) && value > 0);
+}

@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { inArray, sql } from 'drizzle-orm';
@@ -6,7 +6,7 @@ import { db } from '../../db';
 import { gameKnowledgeBase, translations } from '../../db/schema';
 import { staleScoreSql } from '../../domain/evaluation/freshness';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getOpsQueueHealth } from '../../services/ops.service';
 import { getActivePrompts } from '../../services/prompt.service';
@@ -404,6 +404,7 @@ function buildGates(input: {
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const [scoreFreshness, approvedAudit, queueHealth, latestQualityRun, knowledgeSummary] = await Promise.all([
     getScoreFreshnessSummary(),
     buildApprovedQualityAudit({ includePasses: false, maxFindings: 1000 }),

@@ -1,10 +1,10 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { freshScoreSql } from '../../domain/evaluation/freshness';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { buildEvaluationPromptHash, EVALUATION_VERSION } from '../../lib/evaluation-metadata';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
@@ -276,6 +276,7 @@ async function writeReports(report: RunReport) {
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   if (!args.dryRun && !args.skipQueueCheck) {
     await assertQueuesIdle();

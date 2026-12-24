@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
 import { buildEvaluationPromptHash, EVALUATION_VERSION, isCandidateScoreStale, type EvaluationFreshnessContext } from '../../lib/evaluation-metadata';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import { listOpsJobs, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
@@ -622,6 +622,7 @@ async function writeReports(state: RunState, freshness: EvaluationFreshnessConte
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   const freshness = await buildFreshnessContext();
   const state = args.resume ? await loadState(args.resume) : await createState(args, freshness);

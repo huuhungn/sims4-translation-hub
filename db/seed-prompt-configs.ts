@@ -6,7 +6,7 @@ import {
   DEFAULT_FALLBACK_PROMPT,
   PROMPT_RECOMMENDED_VERSION,
 } from '../lib/prompt-defaults';
-import { loadLocalEnvFile } from '../lib/load-local-env';
+import { loadLocalEnvFile } from '../lib/env-loader';
 
 type SeedArgs = {
   force: boolean;

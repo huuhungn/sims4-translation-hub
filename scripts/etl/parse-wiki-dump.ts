@@ -12,7 +12,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sax from 'sax';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal } from '../../lib/env-loader';
 import {
   buildWikiChunksFromPage,
   extractCategories,
@@ -20,8 +20,7 @@ import {
 } from './wiki-knowledge-utils';
 import { upsertWikiChunks } from './wiki-knowledge-utils';
 
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
 
 interface DumpPageState {
   title: string;

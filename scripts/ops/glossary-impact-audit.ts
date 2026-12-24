@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import dotenv from 'dotenv';
+import { loadEnvWithLocal, printDbTarget } from '../../lib/env-loader';
 
-dotenv.config();
-dotenv.config({ path: '.env.local', override: true });
+loadEnvWithLocal();
+printDbTarget();
 
 const DEFAULT_SAMPLE_LIMIT = 20;
 

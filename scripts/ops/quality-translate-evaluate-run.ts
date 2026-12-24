@@ -1,11 +1,11 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import { getGlossaryImpactAudit } from '../../services/glossary-impact-audit.service';
 import {
@@ -1118,6 +1118,7 @@ async function writeReports(state: RunState): Promise<void> {
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   const state = args.resume ? await loadState(args.resume) : await createState(args);
   if (args.clearStop && state.stopReason) {

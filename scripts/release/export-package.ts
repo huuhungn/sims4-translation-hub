@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile } from '../../lib/env-loader';
 import { compareWithExpected, readPackageStbls, type ExpectedPack, type ReadbackComparison } from './package-readback';
 
 loadLocalEnvFile();

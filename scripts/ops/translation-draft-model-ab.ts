@@ -1,10 +1,10 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { translationSuggestions, translations } from '../../db/schema';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { listOpsJobs, type OpsJobKind, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
 import {
@@ -445,6 +445,7 @@ async function writeReport(args: Args, report: Report): Promise<{ markdownPath: 
 
 async function main() {
   loadLocalEnvFile();
+  printDbTarget();
   const args = parseArgs();
   if (args.models.length < 2) {
     throw new Error('Provide at least two models with --models modelA,modelB.');

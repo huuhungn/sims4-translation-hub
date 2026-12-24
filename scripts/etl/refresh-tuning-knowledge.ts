@@ -10,7 +10,7 @@
  * Usage: npx tsx scripts/etl/refresh-tuning-knowledge.ts [--dry-run]
  */
 import { randomUUID } from 'node:crypto';
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { sql } from 'drizzle-orm';
 import {
   ensureTuningImportRun,

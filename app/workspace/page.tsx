@@ -100,7 +100,7 @@ import {
   getWorkspaceRowKeyAction,
   getWorkspaceShortcutAction,
 } from '@/lib/workspace-shortcuts';
-import { buildWorkspaceScopedHref } from '@/lib/workspace-url';
+import { buildWorkspaceFocusHref, buildWorkspaceScopedHref } from '@/lib/workspace-url';
 import { localizeWorkspaceOriginLabels } from '@/lib/workspace-origin-labels';
 import {
   buildTranslationReviewAudit,
@@ -5628,9 +5628,14 @@ function WorkspacePageContent() {
   const draftBlocksMoveRef = useRef(draftBlocksMove);
   draftBlocksMoveRef.current = draftBlocksMove;
 
-  /** Opens a row of the audit above the list, whatever the filters show. A row of another project brings its scope along. */
+  /** Opens a row of the audit above the list, whatever the filters show. A row of another project opens in a new tab. */
+  const auditRowRequestRef = useRef(0);
   const openAuditRow = async (translationId: number) => {
     if (draftBlocksMove()) return;
+    const request = ++auditRowRequestRef.current;
+    const openId = selectedIdRef.current;
+    // Another click, another open row, a page jump or a draft typed while this row was loading wins.
+    const overtaken = () => request !== auditRowRequestRef.current || openId !== selectedIdRef.current || pageJumpRef.current !== null;
     try {
       const url = `/api/workspace/focus?focusTranslationId=${translationId}`;
       const response = await fetch(url, { cache: 'no-store' });
@@ -5638,22 +5643,28 @@ function WorkspacePageContent() {
       if (!response.ok || !payload.success || !payload.data) {
         throw new Error(getErrorMessageFromPayload(payload, 'Không mở được dòng này.'));
       }
-      // Typed while the row was loading.
-      if (pageJumpRef.current || draftBlocksMoveRef.current()) return;
+      if (overtaken()) return;
 
       const { item, rowId } = payload.data;
+      if (item.projectId !== selectedProjectId) {
+        const opened = window.open(buildWorkspaceFocusHref({ translationId, projectId: item.projectId, fileId: item.fileId }), '_blank');
+        if (opened) setSuccessMessage('Dòng này thuộc dự án khác nên đã mở ở tab mới.');
+        else setErrorMessage('Dòng này thuộc dự án khác. Hãy cho phép trang mở tab mới rồi bấm lại.');
+        return;
+      }
+      if (draftBlocksMoveRef.current()) return;
       setErrorMessage(null);
       setFocusedExternalItem(item);
       setSelectedId(rowId);
       setHighlightedExternalRowId(rowId);
-      if (item.projectId !== selectedProjectId) {
-        skipNextFocusScopeResetRef.current = true;
-        router.replace(buildResolvedFocusScopedHref(pathname, searchParamsKey, item), { scroll: false });
-      }
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Không mở được dòng này.');
+      if (!overtaken()) setErrorMessage(error instanceof Error ? error.message : 'Không mở được dòng này.');
     }
   };
+  const openAuditRowRef = useRef(openAuditRow);
+  openAuditRowRef.current = openAuditRow;
+  // The same function on every render, so typing a draft does not render the list again.
+  const handleOpenAuditRow = useCallback((translationId: number) => void openAuditRowRef.current(translationId), []);
 
   /** Goes on to the pages after (or before) this one when it holds no row to move to. */
   const startPageJump = (direction: 1 | -1, unapprovedOnly: boolean) => {
@@ -6909,7 +6920,8 @@ function WorkspacePageContent() {
                             findings={approvedAudit.findings}
                             openReason={approvedAuditReason}
                             onOpenReason={setApprovedAuditReason}
-                            onOpenRow={(translationId) => void openAuditRow(translationId)}
+                            openRowId={detail?.translationId ?? null}
+                            onOpenRow={handleOpenAuditRow}
                           />
                         ) : (
                           <div className="mt-2 text-amber-900/80">

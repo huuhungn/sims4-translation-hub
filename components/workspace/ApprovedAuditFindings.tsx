@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { formatNumber } from '@/lib/format-number';
 
 type Finding = { translationId: number; reasons: string[]; sourcePreview: string; approvedPreview: string };
@@ -15,14 +16,15 @@ const REASON_LABELS: Record<string, string> = {
 };
 
 /** The reasons of an audit of approved rows. A reason lists its rows, a row opens in the workspace. */
-export function ApprovedAuditFindings(props: {
+export const ApprovedAuditFindings = memo(function ApprovedAuditFindings(props: {
   topReasons: ReadonlyArray<{ reason: string; count: number }>;
   findings: ReadonlyArray<Finding>;
   openReason: string | null;
   onOpenReason: (reason: string | null) => void;
+  openRowId: number | null;
   onOpenRow: (translationId: number) => void;
 }) {
-  const { topReasons, findings, openReason, onOpenReason, onOpenRow } = props;
+  const { topReasons, findings, openReason, onOpenReason, openRowId, onOpenRow } = props;
   const open = topReasons.find((item) => item.reason === openReason);
   const rows = open ? findings.filter((finding) => finding.reasons.includes(open.reason)) : [];
   const label = (reason: string) => REASON_LABELS[reason] ?? reason.replaceAll('_', ' ');
@@ -55,8 +57,9 @@ export function ApprovedAuditFindings(props: {
               <li key={row.translationId}>
                 <button
                   type="button"
+                  aria-current={row.translationId === openRowId || undefined}
                   onClick={() => onOpenRow(row.translationId)}
-                  className="w-full rounded-md border border-amber-200 bg-white px-2 py-1 text-left transition hover:bg-amber-100"
+                  className="w-full rounded-md border border-amber-200 bg-white px-2 py-1 text-left transition hover:bg-amber-100 aria-[current]:border-amber-600 aria-[current]:bg-amber-100"
                 >
                   <span className="block truncate text-muted-foreground">{row.sourcePreview}</span>
                   <span className="block truncate font-bold text-foreground">{row.approvedPreview || '(trống)'}</span>
@@ -68,4 +71,4 @@ export function ApprovedAuditFindings(props: {
       ) : null}
     </div>
   );
-}
+});

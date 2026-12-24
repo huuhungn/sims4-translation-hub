@@ -20,6 +20,7 @@ const render = (openReason: string | null, count = 2) =>
       findings: [finding(1, 'source_copy'), finding(2, 'mixed_language'), finding(3, 'mixed_language', 'source_copy')],
       openReason,
       onOpenReason: () => {},
+      openRowId: 3,
       onOpenRow: () => {},
     })
   );
@@ -32,6 +33,7 @@ test('an open reason lists the rows that have it', () => {
   const html = render('source_copy');
   assert.match(html, /source 1/);
   assert.match(html, /target 3/);
+  assert.equal(html.match(/aria-current/g)?.length, 1);
   assert.doesNotMatch(html, /source 2/);
   assert.doesNotMatch(html, /Đang liệt kê/);
 });

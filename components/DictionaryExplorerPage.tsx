@@ -20,6 +20,7 @@ import {
   getLocaleDisplayName,
   getPackDisplayName,
 } from '@/lib/sims-reference';
+import { isTooShortToSearch, MIN_DICTIONARY_QUERY_LENGTH } from '@/lib/like-pattern';
 import { cn } from '@/lib/utils';
 
 type DictionaryItem = {
@@ -292,6 +293,18 @@ export default function DictionaryExplorerPage() {
     let cancelled = false;
 
     const loadRows = async () => {
+      // No request for 1-2 characters. The old rows go too, so a hidden row cannot stay selected for deletion.
+      if (isTooShortToSearch(searchQuery)) {
+        setItems([]);
+        setSelectedSourceIds([]);
+        setTotal(0);
+        setTotalCapped(false);
+        setTotalPages(1);
+        setHasMore(false);
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
 
       try {
@@ -662,7 +675,9 @@ export default function DictionaryExplorerPage() {
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border px-4 py-6 text-sm text-muted-foreground">
-              Không có dòng nào khớp bộ lọc hiện tại.
+              {isTooShortToSearch(searchQuery)
+                ? `Nhập ít nhất ${MIN_DICTIONARY_QUERY_LENGTH} ký tự để tìm kiếm.`
+                : 'Không có dòng nào khớp bộ lọc hiện tại.'}
             </div>
           ) : (
             <div className="overflow-x-auto">

@@ -44,6 +44,11 @@ export class OllamaError extends AppError {
   }
 }
 
+/** The message of a thrown value, which need not be an Error. */
+export function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Formats any error into a consistent API response shape.
  * Hides internal details in production.

@@ -2512,6 +2512,12 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Acceptance: page, hooks and services import one declaration; no runtime import from `contracts/` into `db`/services;
   the worker image contains `contracts/`.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-01, 2026-12-25): the `Files` line named no home for `getErrorMessage`. The six service copies of
+  hotspots M4 plus the ones in `workers/dictionary-reference-index.worker.ts` and `app/api/ollama/models/route.ts` now
+  import one `getErrorMessage` from `lib/errors.ts`. `services/dictionary-reference-memory.service.ts` keeps its database
+  error unwrapping as `getRootErrorMessage`. The copy in `scripts/ops/quality-translate-evaluate-run.ts` stays for
+  W6-05a, which holds that file. `getErrorMessage` in `app/ai-tasks/page.tsx` reads a response payload and is a
+  different function. No scope change: the goal already asks for one `getErrorMessage`.
 
 ### W6-02 Full-translate run-state contract and `lib/runtime-paths.ts`
 - Type: refactor; Size: ~300; Deps: D3; Parallel: yes with W6-01, W6-05a-c; OWNER-NOTIFY: no

@@ -5,7 +5,7 @@ import { env } from '@/lib/env';
 import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { sql, eq } from 'drizzle-orm';
-import { DatabaseError, OllamaError } from '@/lib/errors';
+import { DatabaseError, OllamaError, getErrorMessage } from '@/lib/errors';
 import { createOllamaFetch, LOCAL_MODEL_NOT_CONFIGURED_MESSAGE, runWithOllamaRagSlot } from './ollama.service';
 
 /**
@@ -317,14 +317,6 @@ async function embedTextWithOllamaLegacyEmbeddingsEndpoint(
 
 function isOllamaNonFiniteEmbeddingError(error: unknown): boolean {
   return /unsupported value:\s*NaN|non-finite value|contains NaN|contains a non-finite value/i.test(getErrorMessage(error));
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
 }
 
 export interface ContextResult {

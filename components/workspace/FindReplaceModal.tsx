@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { AlertCircle, Loader2, RefreshCcw, Search, X } from 'lucide-react';
+import { AlertCircle, Loader2, RefreshCcw, Search } from 'lucide-react';
+import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 
 type FindReplaceModalProps = {
   isOpen: boolean;
+  /** Why the last replace changed nothing. */
+  error?: string | null;
   findWhat: string;
   replaceWith: string;
   matchCase: boolean;
@@ -27,6 +29,7 @@ type FindReplaceModalProps = {
 export function FindReplaceModal(props: FindReplaceModalProps) {
   const {
     isOpen,
+    error,
     findWhat,
     replaceWith,
     matchCase,
@@ -46,69 +49,30 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
     onReplaceAll,
   } = props;
 
-  const findInputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const timeout = window.setTimeout(() => {
-      findInputRef.current?.focus();
-      findInputRef.current?.select();
-    }, 30);
-
-    return () => window.clearTimeout(timeout);
-  }, [isOpen]);
-
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/55 px-4 py-6"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        className="w-full max-w-xl rounded-2xl border border-border bg-secondary p-5 shadow-2xl shadow-black/50"
-        data-find-replace-modal="true"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="workspace-find-replace-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 id="workspace-find-replace-title" className="text-xl font-black tracking-tight text-foreground">
-              Tìm và thay thế
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Thay thế văn bản trong {scopeLabel}. Thay đổi được giữ dưới dạng nháp cục bộ và có thể hoàn tác.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={replacing}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-foreground/70 transition hover:border-ring/30 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Đóng hộp thoại tìm và thay thế"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <AdminFormDialog title="Tìm và thay thế" error={error} busy={replacing} onClose={onClose}>
+      <div className="px-5 py-5">
+        <p className="mb-4 text-sm text-muted-foreground">
+          Thay thế văn bản trong {scopeLabel}. Thay đổi được giữ dưới dạng nháp cục bộ và có thể hoàn tác.
+        </p>
 
         <div className="space-y-4">
-          <label className="space-y-2">
+          <label className="block space-y-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Tìm gì</span>
             <input
-              ref={findInputRef}
               value={findWhat}
+              onFocus={(event) => event.target.select()}
               onChange={(event) => onFindWhatChange(event.target.value)}
               placeholder="Nhập nội dung cần tìm"
               className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-blue-500/50"
             />
           </label>
 
-          <label className="space-y-2">
+          <label className="block space-y-2">
             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Thay bằng</span>
             <input
               value={replaceWith}
@@ -193,6 +157,6 @@ export function FindReplaceModal(props: FindReplaceModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </AdminFormDialog>
   );
 }

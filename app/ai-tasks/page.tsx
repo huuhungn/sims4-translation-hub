@@ -26,6 +26,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { ModalDialog } from '@/components/admin/ModalDialog';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
 import { buildWorkspaceFocusHref } from '@/lib/workspace-url';
@@ -1532,7 +1533,8 @@ async function writeClipboardText(text: string): Promise<void> {
   textarea.setAttribute('readonly', 'true');
   textarea.style.position = 'fixed';
   textarea.style.left = '-9999px';
-  document.body.appendChild(textarea);
+  // Outside an open modal dialog the page is inert, and an inert field cannot be selected.
+  (document.querySelector('dialog[open]') ?? document.body).appendChild(textarea);
   textarea.select();
 
   try {
@@ -2117,6 +2119,7 @@ export default function AiTasksPage() {
   }, []);
 
   const openJobDetail = useCallback((job: OpsJobRow) => {
+    setMessage(null);
     setSelectedJobId(job.id);
     setJobDetail(null);
     setDetailError(null);
@@ -2125,6 +2128,7 @@ export default function AiTasksPage() {
   }, [loadJobDetail]);
 
   const openJobDetailById = useCallback((jobId: string) => {
+    setMessage(null);
     setSelectedJobId(jobId);
     setJobDetail(null);
     setDetailError(null);
@@ -2845,6 +2849,7 @@ export default function AiTasksPage() {
         onClose={closeJobDetail}
         onRefresh={() => selectedJobId ? void loadJobDetail(selectedJobId) : undefined}
         onCopy={copyDetailPayload}
+        message={message}
         onStopDictionaryRun={(runId) => void stopDictionaryRun(runId)}
         busyAction={busyAction}
       />
@@ -2862,6 +2867,8 @@ function JobDetailDrawer(props: {
   onClose: () => void;
   onRefresh: () => void | undefined;
   onCopy: (label: string, value: unknown) => void;
+  /** Result of the last action, also shown here because the page behind the open dialog is inert. */
+  message: { type: 'success' | 'error'; text: string } | null;
   onStopDictionaryRun: (runId: string) => void;
   busyAction: string | null;
 }) {
@@ -2898,14 +2905,13 @@ function JobDetailDrawer(props: {
     : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <button
-        type="button"
-        aria-label="Đóng chi tiết tác vụ AI"
-        className="absolute inset-0 cursor-default bg-black/55"
-        onClick={props.onClose}
-      />
-      <aside className="relative flex h-full w-full max-w-[980px] flex-col border-l border-border bg-background shadow-2xl">
+    <ModalDialog
+      labelledBy="ai-job-detail-title"
+      closeOnBackdrop
+      onClose={props.onClose}
+      className="m-0 ml-auto h-dvh max-h-none w-full max-w-[980px] border-l border-border bg-background text-foreground shadow-2xl backdrop:bg-black/55"
+    >
+      <div className="flex h-full flex-col">
         <header className="border-b border-border px-4 py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -2913,13 +2919,14 @@ function JobDetailDrawer(props: {
                 <Code2 className="h-4 w-4" />
                 Chi tiết tác vụ AI
               </div>
-              <h2 className="mt-2 truncate font-mono text-lg font-black text-foreground">{props.jobId}</h2>
+              <h2 id="ai-job-detail-title" className="mt-2 truncate font-mono text-lg font-black text-foreground">{props.jobId}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Gói gỡ lỗi có thể sao chép để phân tích bằng LLM: điểm chấm, ngữ cảnh RAG và trạng thái hàng đợi thô.
               </p>
             </div>
             <button
               type="button"
+              aria-label="Đóng chi tiết tác vụ AI"
               onClick={props.onClose}
               className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-secondary text-secondary-foreground transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -3000,6 +3007,11 @@ function JobDetailDrawer(props: {
               </>
             ) : null}
           </div>
+          {props.message ? (
+            <div role="status" className={cn('mt-3 text-sm font-semibold', props.message.type === 'error' ? 'text-rose-700' : 'text-emerald-700')}>
+              {props.message.text}
+            </div>
+          ) : null}
         </header>
 
         <div className="border-b border-border px-4 py-3">
@@ -3160,8 +3172,8 @@ function JobDetailDrawer(props: {
             </div>
           )}
         </div>
-      </aside>
-    </div>
+      </div>
+    </ModalDialog>
   );
 }
 

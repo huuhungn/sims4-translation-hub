@@ -4595,6 +4595,7 @@ function WorkspacePageContent() {
     if (listLoadingRef.current) {
       return;
     }
+    setErrorMessage(null);
     setReplaceModalOpen(true);
   }, []);
 
@@ -5626,8 +5627,8 @@ function WorkspacePageContent() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // A confirm dialog is a modal <dialog>; its keys must not reach the list behind it. The panels open their own, so
-      // the state of this page alone does not tell.
+      // The dialogs are modal <dialog> elements; their keys must not reach the list behind them. The panels open their
+      // own, so the state of this page alone does not tell.
       if (confirmDialog !== null || warningApproval !== null || document.querySelector('dialog[open]')) return;
       // Escape closes an open menu first; the ticked rows stay. The filter menus mark the key as handled.
       if (event.key === 'Escape' && (event.defaultPrevented || document.querySelector(':popover-open'))) return;
@@ -5637,18 +5638,11 @@ function WorkspacePageContent() {
       const isEditableTarget =
         !!target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-      const inFindReplaceModal = Boolean(target?.closest('[data-find-replace-modal="true"]'));
       const inDraftTextarea = target === draftTextareaRef.current;
-
-      if (key === 'escape' && replaceModalOpen && !replacingAll) {
-        event.preventDefault();
-        closeFindReplaceModal();
-        return;
-      }
 
       // Focus stays on a checkbox after a tick; Escape there unticks as well.
       const isCheckbox = target instanceof HTMLInputElement && target.type === 'checkbox';
-      if (key === 'escape' && !replaceModalOpen && (!isEditableTarget || isCheckbox)) {
+      if (key === 'escape' && (!isEditableTarget || isCheckbox)) {
         if (selectedIds.length > 0) {
           // The open row stays open, so an unsaved draft in it stays too.
           event.preventDefault();
@@ -5745,10 +5739,6 @@ function WorkspacePageContent() {
         return;
       }
 
-      if (inFindReplaceModal && isEditableTarget) {
-        return;
-      }
-
       if (isEditableTarget) {
         if (inDraftTextarea && key === 'z' && !event.shiftKey) {
           event.preventDefault();
@@ -5779,7 +5769,6 @@ function WorkspacePageContent() {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [
-    closeFindReplaceModal,
     confirmDialog,
     displaySuggestions,
     draftText,
@@ -5791,7 +5780,6 @@ function WorkspacePageContent() {
     handleUndo,
     openFindReplaceModal,
     replaceModalOpen,
-    replacingAll,
     selectedId,
     selectedIds.length,
     setSelectedId,
@@ -6355,6 +6343,7 @@ function WorkspacePageContent() {
 
         <FindReplaceModal
           isOpen={replaceModalOpen}
+          error={errorMessage}
           findWhat={replaceFindWhat}
           replaceWith={replaceWithValue}
           matchCase={replaceMatchCase}

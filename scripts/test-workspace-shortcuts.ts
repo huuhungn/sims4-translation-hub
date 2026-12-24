@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { FindReplaceModal } from '../components/workspace/FindReplaceModal';
 import { WorkspaceConfirmDialog } from '../components/workspace/WorkspaceConfirmDialog';
 import { findNextUnapprovedIndex, getMenuFocusIndex, getWorkspaceKeyFocus, getWorkspaceRowKeyAction, getWorkspaceShortcutAction } from '../lib/workspace-shortcuts';
 
@@ -101,7 +102,7 @@ assert.equal(getWorkspaceKeyFocus(element('input')), 'control');
 // The heading or list that takes the focus from a button or dialog is not the page: a second Enter must not approve a row.
 assert.equal(getWorkspaceKeyFocus(element('h1', { tabindex: '-1' })), 'button');
 
-// The page ignores its keys while `dialog[open]` matches, so the confirm dialog has to be a real <dialog>.
+// The page ignores its keys while `dialog[open]` matches, so its dialogs have to be real <dialog> elements.
 const dialogMarkup = renderToStaticMarkup(
   createElement(WorkspaceConfirmDialog, {
     isOpen: true,
@@ -114,6 +115,29 @@ const dialogMarkup = renderToStaticMarkup(
   })
 );
 assert.match(dialogMarkup, /^<dialog [^>]*aria-labelledby=/);
+const noop = () => undefined;
+const findReplaceProps = {
+  isOpen: true,
+  findWhat: '',
+  replaceWith: '',
+  matchCase: false,
+  includeProtectedSyntax: false,
+  replacing: false,
+  previewMatches: 0,
+  previewRows: 0,
+  skippedProtectedMatches: 0,
+  scopeLabel: 'Scope',
+  hasUnsavedReplacements: false,
+  onFindWhatChange: noop,
+  onReplaceWithChange: noop,
+  onMatchCaseChange: noop,
+  onIncludeProtectedSyntaxChange: noop,
+  onClearUnsavedReplacements: noop,
+  onClose: noop,
+  onReplaceAll: noop,
+};
+assert.match(renderToStaticMarkup(createElement(FindReplaceModal, findReplaceProps)), /^<dialog [^>]*aria-labelledby=/);
+assert.equal(renderToStaticMarkup(createElement(FindReplaceModal, { ...findReplaceProps, isOpen: false })), '');
 
 assert.equal(getMenuFocusIndex('ArrowDown', -1, 3), 0);
 assert.equal(getMenuFocusIndex('ArrowDown', 2, 3), 2);

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { cn } from '@/lib/utils';
 import type { SimsPackDto } from '@/services/pack-sync.service';
 import type { SimsPackType } from '@/db/schema';
@@ -563,18 +564,8 @@ function EditPackModalForm({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <form onSubmit={(event) => void handleSubmit(event)} className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-border p-6">
-          <div>
-            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Sửa pack</div>
-            <h2 className="mt-2 text-2xl font-black tracking-tight text-foreground">{pack.packCode}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground" aria-label="Đóng hộp thoại sửa">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
+    <AdminFormDialog eyebrow="Sửa pack" title={pack.packCode} error={error} busy={isSaving || isDeleting} onClose={onClose}>
+      <form onSubmit={(event) => void handleSubmit(event)}>
         <div className="grid gap-4 p-6 md:grid-cols-2">
           <label className="space-y-2">
             <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Mã pack</span>
@@ -684,7 +675,6 @@ function EditPackModalForm({
             />
             <p className="text-xs font-semibold text-muted-foreground">Ghi đè URL Steam tự tạo. Hữu ích cho pack miễn phí hoặc khuyến mãi có metadata Steam sai.</p>
           </label>
-          {error ? <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 md:col-span-2">{error}</div> : null}
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border bg-muted p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -703,14 +693,14 @@ function EditPackModalForm({
             {deleteArmed ? 'Xác nhận xóa' : 'Xóa pack'}
           </button>
           <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Hủy</button>
+          <button type="button" onClick={onClose} disabled={isSaving || isDeleting} className="min-h-11 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60">Hủy</button>
           <button type="submit" disabled={isSaving || isDeleting} className="min-h-11 rounded-xl bg-primary px-5 py-2.5 text-sm font-black text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">
             {isSaving ? 'Đang lưu…' : 'Lưu thay đổi'}
           </button>
           </div>
         </div>
       </form>
-    </div>
+    </AdminFormDialog>
   );
 }
 

@@ -449,7 +449,9 @@ async function parseUploadCsv(file: File, mode: UploadMode): Promise<ParsedCsv> 
 
 async function parseUploadXlsx(file: File, mode: UploadMode): Promise<ParsedCsv> {
   try {
-    const ExcelJS = await import('exceljs');
+    const ExcelJS = await import('exceljs').catch(() => {
+      throw new Error('Không tải được bộ đọc Excel. Hãy tải lại trang rồi chọn lại tệp.');
+    });
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
     const worksheet = workbook.worksheets[0];

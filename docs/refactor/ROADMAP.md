@@ -2691,6 +2691,15 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   (`package.json`, `package-lock.json`; deadcode F8 line 161).
 - Verify: `STD`; `npx knip` unused files = 0.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-09c executor, 2026-12-25): the deletions are 1,551 lines, not "up to about 400" (`wc -l` on
+  origin/main 4ca66e5), so the size rule splits the wave into three PRs. W6-09c1: the glossary CSV (367) and `csv-parse`.
+  W6-09c2: `docker`, `docs/repo-cleanup-audit.md` (178), `hooks/workspace/useWorkspaceInsights.ts` (147) with its text
+  assert in `scripts/test-glossary-status.ts`, its `tests/_lib/module-source.ts` key and its baseline count; `knip.json`,
+  `knip` as a devDependency and the CI step. W6-09c3: `components/CsvUploadPage.tsx` (677) and `lib/csv-upload.ts` (182,
+  imported only by that page). One file of 677 lines cannot fit the budget, so W6-09c3 needs an orchestrator size ruling
+  before merge, like W2-01b. `npx knip` reports 0 unused files only after W6-09c3, with the W6-09c2 `knip.json` naming
+  the entry files that default knip cannot see (the MCP server, spawned or hand-run scripts, `tests/db/setup.ts`).
+  W6-10a and W6-10b depend on W6-09c1 and W6-09c2 only; W6-09c3 blocks only D4.
 
 ### W6-10a Delete dead exports: translation and suggestion services
 - Type: refactor (dead code); Size: ~-250; Deps: W6-09c, W6-01; Parallel: yes with W6-10b; OWNER-NOTIFY: no

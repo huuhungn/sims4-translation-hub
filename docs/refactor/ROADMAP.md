@@ -2652,8 +2652,17 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 
 ### W6-09b Delete `xml-dlc-parser` and orphan ETL scripts
 - Type: refactor (dead code); Size: about 400 deletions; Deps: D3; Parallel: yes with W6-09a; OWNER-NOTIFY: no
-- Files: `xml-dlc-parser` and the orphan ETL scripts of deadcode F13; npm scripts for loaders that stay.
+- Files: `xml-dlc-parser` and the orphan ETL scripts of deadcode F8; npm scripts for loaders that stay.
 - Steps / Verify / Rollback: as W6-09a.
+- Roadmap correction (2026-12-24, at execution): the Files line pointed at deadcode F13, which lists only untracked
+  local files and `.agent/`; the orphan ETL scripts are deadcode F8. It now says F8. Per F8 and a repo-wide grep at
+  `origin/main` cc4d0e3 (no importer, npm script, test or doc reference), this wave deletes `lib/xml-dlc-parser.ts`,
+  `scripts/parse_ini.ts`, `scripts/etl/check-table.ts` and `scripts/etl/import-glossary.ts`, and adds npm scripts
+  `etl:load-string-contexts`, `etl:load-locale-strings` and `qa:bench-rag` for the loaders that stay.
+  `embed-knowledge-base.ts` and `extract-glossary-candidates.ts` stay (F8: owner question; still read by
+  `scripts/test-knowledge-sync-progress.ts`); `scripts/qa/check-glossary-violations.ts` is already gone. `csv-parse`
+  (only user was `import-glossary.ts`) stays installed: removing it edits `package-lock.json`, which this wave does not
+  claim.
 
 ### W6-09c Delete remaining dead files, add `knip.json`
 - Type: refactor (dead code); Size: ~150 plus deletions up to about 400; Deps: W6-09a, W6-09b; Parallel: yes;

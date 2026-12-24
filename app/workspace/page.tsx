@@ -5627,6 +5627,7 @@ function WorkspacePageContent() {
       return;
     }
     pageJumpRef.current = jump;
+    setErrorMessage(null);
     if (page === workspacePage) refreshList();
     else setWorkspacePage(page);
   };

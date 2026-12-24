@@ -8,7 +8,7 @@ point into the reports.
 
 The owner delegated every decision. Waves are executed by AI agents: **one wave = one PR**, built in its own git
 worktree, verified locally, reviewed by the `code-reviewer` agent, merged only when CI is green on the exact head commit.
-Gate rows `D1`..`D6` are deploys, not PRs (plus one status-sync docs PR each).
+Gate rows `D1`..`D7` are deploys, not PRs (plus one status-sync docs PR each).
 
 **SPEC changes (revision 6, edited in `SPEC.md` in the same docs PR):**
 
@@ -61,7 +61,7 @@ Gate rows `D1`..`D6` are deploys, not PRs (plus one status-sync docs PR each).
 
 ## Status
 
-The table is synced by the owner of each gate row (`D1`..`D6`) in one docs PR right after that deploy. Live state
+The table is synced by the owner of each gate row (`D1`..`D7`) in one docs PR right after that deploy. Live state
 (claims, open PRs, merges since the last sync) is kept in the tracking issue (see "Program setup"); a `Deps` entry
 counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allowed values here: `todo`, `merged`,
 `skipped: <reason>`, `blocked: <reason>`, and for gate rows `deployed <sha>`.
@@ -210,6 +210,15 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W9-09 | MCP password only from the passed env | security-fix | todo | - |
 | D6 | Deploy gate 6 (Phase 9) | ops | todo | - |
 | W10-01 | Final verification | ops | todo | - |
+| W11-01 | Approved "reused target" consistency check | feature | todo | - |
+| W11-02 | Candidate score goes stale when the English source changes | behavior-change | todo | - |
+| W11-03 | Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML | feature | todo | - |
+| W11-04 | Vietnamese labels for the `length_ratio` and `bracket_balance` lint codes | ui | todo | - |
+| W11-05a | MQM-style error list from the judge, for newly scored rows only | behavior-change | todo | - |
+| W11-05b | "Refine from judge feedback" in the workspace | feature | todo | - |
+| W11-06 | Manual demotion script for a raised auto-approve threshold | ops | todo | - |
+| W11-07 | Mask placeholders and tags around the translation LLM call (flag, default off) | behavior-change | todo | - |
+| D7 | Deploy gate 7 (Phase 11) | ops | todo | - |
 
 W8-01 of revision 1 is retired: its unscoped-branch throw moved to W1-06. Revision 3 split W0-08, W9-03 and W9-04, and
 added W0-09c and W8-11. Revision 4 added W0-00 and W0-09d, split W0-02 into W0-02a/b and W7-02 into W7-02a/b, and
@@ -217,7 +226,8 @@ moved W8-11 to Phase 1 as W1-07 (a live approved-row demotion path must not stay
 review fixes added W3-10, W5-00 and W5-04c. Revision 5 added W1-08, the environment locks and the execution-time
 verification rule. Revision 6 (2026-12-16, architect audit gaps, decided by the orchestrator in #98) added W2-04,
 W2-05a/b, W3-11, W3-12, W6-06b, W7-11 and W8-11..W8-14, and the "Concurrent non-program work" shared rule; W8-11 is a
-new wave that reuses the id W1-07 vacated.
+new wave that reuses the id W1-07 vacated. Revision 7 (2026-12-24, owner decisions in chat) added Phase 11
+(W11-01..W11-07 and gate D7): improvements harvested from related projects, run after W10-01.
 
 ## Program setup
 
@@ -255,6 +265,7 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
   | 3 | 6 | D4 |
   | 4 | 7, 8 | D5 |
   | 5 | 9 | D6, then W10-01 |
+  | after the program (owner decisions 2026-12-24) | 11 | D7 |
 
   Every wave in a phase lists the previous gate in `Deps`, so no wave starts early.
 - **Claims (hot-file lock).** Before branching, post `claim <wave>: <Files line>` in the tracking issue. If any open
@@ -3243,6 +3254,323 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
 - Acceptance: all of the program Done definition below holds.
 - Rollback: not applicable (live is only dumped and queried read-only); any failure reopens the responsible wave as a
   fix wave.
+
+## Phase 11: improvements harvested from related projects
+
+Owner decisions of 2026-12-24 (chat). These waves add features and change behaviour; they are not refactors. Each one
+lists W10-01 in `Deps`, so the phase starts only after the program's final verification, and the program "Done
+definition" below does not cover it: D7 is this phase's exit. The phase adds two wave types: `feature` (a new
+user-visible capability, with a test of the new behaviour) and `ui` (labels and help text only, no behaviour change).
+Everything else in this file still applies: claims and environment locks (Gating), "How an executor runs a wave", the
+size budget, one concern per PR, tests never weakened, no live writes (only `DEPLOY` at D7 touches live, plus the
+read-only dry run of W11-06), and "Execution-time verification". This phase was written against origin/main `d18fb77`,
+and Phases 4-9 move most of the files named here, so each executor re-reads its section first and names in the PR
+where the moved code lives now. The "Frozen" list stops binding after W10-01, except for these rules, which hold for
+Phase 11: MCP tools keep their names, input schemas, defaults and output shapes and gain only optional arguments, queue
+names stay the same, `EVALUATION_VERSION` and the `buildEvaluationPromptHash` inputs stay the same (no wave may make
+existing scores stale), and every change to STBL export output or an HTTP route shape is recorded in the tracking issue
+with the PR link.
+
+Code from other projects: GPL and CC-BY-SA sources (Weblate, GEMBA-MQM) and Tolgee supply ideas only. Waves reimplement
+those ideas and copy no code or prompt text. MIT and BSD sources (voky1/sims4-translator, andrewyng/translation-agent,
+mozilla/pontoon) may be ported with an attribution comment that names the project, its URL, its licence and the source
+files, as the header of `lib/community-tm-import.ts` does.
+
+### W11-01 Approved "reused target" consistency check
+- Type: feature; Size: ~300; Deps: W10-01; Parallel: yes with W11-02..W11-07 (no shared file); OWNER-NOTIFY: no
+- Goal: the reverse of the existing inconsistent check (`listApprovedConsistencyGroups`: one English source with
+  several approved Vietnamese texts). Here one approved Vietnamese text serves two or more different English sources,
+  which often means one of them is mistranslated. The idea comes from the `reused` check in Weblate
+  `checks/consistency.py`; Weblate is GPL, so the check is reimplemented from the idea only.
+- Files: `lib/approved-consistency.ts` (the group builder for the new check), `services/approved-consistency.service.ts`
+  (`listApprovedReusedGroups`, new, beside `listApprovedConsistencyGroups`),
+  `app/api/workspace/approved-consistency/list/route.ts` (an optional body field `check: 'inconsistent' | 'reused'`,
+  default `inconsistent`), `components/workspace/ApprovedConsistencyPanel.tsx` (new tab),
+  `scripts/test-approved-consistency.ts`, `tests/db/approved-consistency.db.test.ts` (new).
+- Lock: `env:TEST` (the service change puts `test:db` in `STD`).
+- Steps:
+  1. Groups use the same row filter as the existing check (`status = 'approved'`, `WORKSPACE_TARGET_LOCALE`, non-empty
+     Vietnamese text). They are keyed by the Vietnamese text (`btrim`), and a group needs at least 2 English sources
+     that still differ after normalization (`btrim`, inner whitespace collapsed, case-folded). Case or spacing variants
+     of one source therefore never count as two sources.
+  2. Short labels are skipped: a Vietnamese text of fewer than 3 words (split on whitespace after
+     `stripProtectedSyntax`) never forms a group, because one-word UI labels legitimately serve several sources.
+  3. Caps and dismissal match the existing check. Groups reuse `ApprovedConsistencyGroup`, with the Vietnamese text as
+     `key` and the English sources as variants, capped by `APPROVED_CONSISTENCY_MAX_GROUPS` and
+     `APPROVED_CONSISTENCY_MAX_IDS`. Dismissal uses `approvedConsistencyDismissalId`, `partitionDismissedGroups`,
+     `APPROVED_CONSISTENCY_MAX_DISMISSALS` and `listWithDismissalReset`, with its own `localStorage` key so the
+     dismissal ids of the two checks never collide.
+  4. The tab is for review only: it lists the rows and links each one to its workspace row. It has no apply action,
+     because rewriting approved text needs its own owner decision.
+- Verify: `STD` with `test:db`. `scripts/test-approved-consistency.ts` covers these cases: two sources sharing one
+  target form a group; case and spacing variants of one source do not; a 2-word target is skipped; the caps hold; a
+  dismissed group comes back when its variant set changes. The DB test runs `listApprovedReusedGroups` over seeded
+  approved, needs_review and human_edited rows and groups only the approved ones; `listApprovedConsistencyGroups`
+  returns the same result as before for the same seed.
+- Acceptance: the panel shows a "reused" tab with groups that can be dismissed. Without the new field, the
+  inconsistent tab and its API response are byte-identical to today.
+- Rollback: `REVERT`.
+
+### W11-02 Candidate score goes stale when the English source changes
+- Type: behavior-change; Size: ~150; Deps: W10-01; Parallel: no with W11-05a (`services/evaluation.service.ts` is never
+  claimed by two waves); yes with the rest; OWNER-NOTIFY: no
+- Goal: each stored score is checked against the English text it was made for. Today a changed source leaves the old
+  score fresh.
+- Files: `types/index.ts` (`CandidateScore`), `lib/evaluation-metadata.ts` (`buildEvaluationMetadata`),
+  `services/evaluation.service.ts` (the `buildEvaluationMetadata` callers), `domain/evaluation/freshness.ts` (created by
+  W5-05: `isCandidateScoreStale`, `freshScoreSql`, `staleScoreSql`) and the callers of the SQL helpers,
+  `tests/db/score-freshness.db.test.ts` (the W5-05 parity test), `tests/fixtures/evaluation/freshness-sql.json`.
+- Lock: `env:TEST`.
+- Steps:
+  1. **Skip check first.** Re-read every path that changes `translations.englishText`, starting with the content-hash
+     change branch of `importProjectSourceStrings` in `services/project-source.service.ts`. If such a path already
+     clears `candidateScores` or marks them stale, the wave is `skipped: source import already clears candidateScores`,
+     with the function and the evidence. At origin/main `d18fb77` it does not: the changed rows go through
+     `upsertProjectSourceProjection` (`services/translation.service.ts`), whose `onConflictDoUpdate` sets only
+     `englishText`, `sourceLabel` and `updatedAt`, and `markProjectTranslationsStale` sets only `evaluationReason` and
+     logs `preservedScores: true`. Check the other writers of `englishText` (dictionary sync and ingest) the same way
+     and list them in the PR body.
+  2. `CandidateScore` gets an optional `sourceHash?: string`: the sha256 hex of the row's `englishText` as stored, the
+     same form as `computeContentHash` (`lib/context-provider/wiki.ts`). It lives inside the `candidate_scores` jsonb,
+     so no migration is needed.
+  3. Set the hash where scores are created. `buildEvaluationMetadata` takes the English text as an optional input, and
+     its callers pass the evaluated row's `englishText`: `evaluateTranslationCandidates`,
+     `evaluateWorkspaceOptionsBatch` and `evaluateSingleTranslationText`, or wherever Phase 7 moved them.
+  4. Compare the hash only in the single freshness place W5-05 created. A score is stale when `sourceHash` is present
+     and differs from the current hash. On the SQL side, `freshScoreSql`/`staleScoreSql` take the English text column as
+     a new argument, which every caller passes, and compute `encode(sha256(convert_to(<english_text>, 'UTF8')), 'hex')`.
+     A score without `sourceHash`, which is every score stored before this wave, keeps today's result, so nothing is
+     invalidated in bulk.
+- Verify: `STD` with `test:db`. The parity test gains these cases: same source, fresh; changed source, stale; no
+  `sourceHash`, fresh as before; Vietnamese and emoji text hash the same in TS and SQL. `freshness-sql.json` is
+  regenerated, with its diff in the PR body. The W3-02 snapshots (`tests/evaluation-flow.test.ts`) change only by the
+  added `sourceHash` field.
+- Acceptance: after a row's English source changes, its stored scores are stale in both the TS and the SQL path. Every
+  score stored before the wave keeps its freshness.
+- Rollback: `REVERT` (the old code ignores stored `sourceHash` fields).
+
+### W11-03 Community TM import reads Sims 4 Studio JSON and `TextStringDefinitions` XML
+- Type: feature; Size: ~200 plus fixtures; Deps: W10-01; Parallel: yes with W11-01..W11-07 (no shared file);
+  OWNER-NOTIFY: no
+- Goal: the community TM import also accepts the Sims 4 Studio JSON export (`{"Entries":[{"Key","Value"}]}`) and the
+  `TextStringDefinitions` XML. The parsing is ported from voky1/sims4-translator (MIT), with attribution like the
+  existing header.
+- Files: `lib/community-tm-import.ts` (detection in `parseCommunityTmFile`, two new readers, a key-only form of
+  `CommunityTmEntry`), `services/community-tm.service.ts` (`importCommunityTmEntries` resolves key-only entries),
+  `scripts/test-community-tm-import.ts`, `tests/fixtures/community-tm/*` (new, small), `tests/db/community-tm-import.db.test.ts`
+  (new). `app/api/community-tm/import/route.ts` keeps its response shape; key-join misses add to the existing `skipped`.
+- Lock: `env:TEST`.
+- Steps:
+  1. Port the JSON and XML readers from voky1/sims4-translator, and name the exact source files in the attribution
+     header beside the ones already listed.
+  2. Detection stays byte-based in `parseCommunityTmFile`: `{` goes to the JSON reader, `<` with a
+     `TextStringDefinitions` root goes to the new XML reader, and everything else is detected as today.
+  3. These files carry a key and one text but no English, so their entries are key-only (`key` plus `target`), with
+     keys normalized by `toHexKey`. `COMMUNITY_TM_MAX_ENTRIES`, `COMMUNITY_TM_MAX_DECOMPRESSED_BYTES` and
+     `CommunityTmParseError` apply exactly as for `.dct`.
+  4. `importCommunityTmEntries` joins key-only entries to their source by key: a `translations.instanceId` equal to
+     the normalized key supplies the English. A key with no row, or whose rows have different English (several packs),
+     counts as skipped and is never guessed. Matched pairs go through the existing dedupe, `MAX_PAIR_BYTES` and
+     `isApproved: false` path unchanged.
+- Verify: `STD` with `test:db`. Parse tests per format: valid, malformed, empty, over the cap, with a BOM. The DB test
+  covers matched, unmatched and ambiguous keys. The existing `.dct` and `STBLXMLResources` tests are unchanged.
+- Acceptance: both formats import; unmatched keys are counted, not guessed; the existing formats behave as before.
+- Rollback: `REVERT`.
+
+### W11-04 Vietnamese labels for the `length_ratio` and `bracket_balance` lint codes
+- Type: ui; Size: ~30; Deps: W10-01; Parallel: yes with W11-01..W11-07 (no shared file); OWNER-NOTIFY: no
+- Goal: the two lint codes added by non-program PR #142 (`lib/translation-lint.ts`) get Vietnamese UI labels and help
+  text wherever lint codes get labels in `components/workspace/*`. Behaviour does not change.
+- Files: the `components/workspace/*` file that renders lint issues: W9-01 moves `renderReviewAuditPanel` into
+  `components/workspace/review-audit.tsx`; at origin/main `d18fb77` it is still in `app/workspace/page.tsx`. Also
+  `lib/translation-review-audit.ts`, only if the labels live there.
+- Steps:
+  1. Find where lint codes get a Vietnamese label or help text in `components/workspace/*`. At origin/main `d18fb77`
+     none does: `renderReviewAuditPanel` prints `issue.message` for every code, which is the English text that
+     `lintTranslation` builds, and `DISMISSABLE_LINT_CODES` only decides whether the dismiss button shows. If that is
+     still true, the wave is `skipped: no lint code has a UI label; length_ratio and bracket_balance render like every
+     other code`. A tracking-issue comment then asks the owner whether every lint code should get a Vietnamese label;
+     that would be a new wave, not this one.
+  2. If a label map exists by then, add the two codes to it in the same style: a short Vietnamese label and one help
+     line each (what the check flags and when to dismiss it), nothing more.
+- Verify: `STD` (`npm run build`). If the map has a test, it also asserts that both codes have a label.
+  `tests/lint-shape.test.ts` stays untouched.
+- Acceptance: both codes show a Vietnamese label and help text like the other codes, or the wave is skipped with the
+  evidence above. Lint behaviour does not change.
+- Rollback: `REVERT`.
+
+### W11-05a MQM-style error list from the judge, for newly scored rows only
+- Type: behavior-change; Size: ~350 plus fixtures; Deps: W10-01; Parallel: no with W11-02 (`services/evaluation.service.ts`)
+  or W11-05b (Deps); yes with W11-01, W11-03, W11-04, W11-06, W11-07; OWNER-NOTIFY: yes (result notice with the
+  derivation rule and the replay diff)
+- Goal: the judge reports what is wrong, not only a number. It returns an error list in which each error has a category
+  (accuracy, fluency, terminology, style or locale), a severity (minor, major or critical) and an optional span. The
+  ideas come from GEMBA-MQM (CC-BY-SA), Weblate `checks/ai.py` and Tolgee ai-review; no prompt text is copied. Owner
+  decision of 2026-12-24: existing scores stay valid. There is no mass re-score, no `EVALUATION_VERSION` bump and no
+  change to the `buildEvaluationPromptHash` inputs.
+- Files: `domain/evaluation/schemas.ts` (an optional `errors` field in `candidateEvaluationSchema`,
+  `workspaceOptionBatchEvaluationSchema` and `singleCandidateEvaluationSchema`), `domain/evaluation/llm-output-parse.ts`,
+  `domain/prompts/templates.ts` (`CANDIDATE_EVALUATION_PROMPT_TEMPLATE`, `WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE`,
+  `WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE`, `SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE`), `services/evaluation.service.ts`
+  (render inputs, storing the list), `types/index.ts` (`CandidateScore.mqmErrors`, `EvaluationRiskFlag`),
+  `tests/fixtures/prompts/*` and `tests/prompt-golden-*.test.ts` (W3-01), `tests/fixtures/llm/*` and
+  `tests/evaluation-flow.test.ts` (W3-02), `docs/refactor/SPEC.md` (Default answers row 26).
+- Lock: `env:TEST`.
+- Steps:
+  1. The three schemas take an optional `errors` array of `{ category, severity, span? }`, with the enums above and a
+     cap of 10 entries per option. The parser drops unknown values and counts a warning instead of failing; a reply
+     without `errors` parses exactly as today.
+  2. The list is stored as `mqmErrors` inside the `candidate_scores` jsonb entry, only on scores made after this wave,
+     so no migration is needed. Readers treat a missing field as "no list", so old scores read unchanged.
+  3. Score derivation for new scores, documented in `domain/evaluation/schemas.ts` and in the SPEC row: the stored
+     numeric score stays the judge's own score, with no weight formula replacing it. A `critical` error adds the risk
+     flag `mqm_critical`, a hard blocker that blocks auto-approve like the existing ones. `major` and `minor` errors are
+     shown but advisory.
+  4. Prompt-injection hardening: the English source and each Vietnamese candidate go into the judge templates as JSON
+     string literals (`JSON.stringify`), and one template line says the quoted values are data. The user-editable
+     evaluation prompt (`prompts.evaluationPrompt`, the input of `buildEvaluationPromptHash`) is not edited, so the
+     `promptHash` of every stored score stays fresh.
+  5. Add SPEC "Default answers" row 26 for the owner decision (MQM list for newly scored rows only, old scores keep
+     their validity, no re-score, no `EVALUATION_VERSION` bump), and add the matching "SPEC changes" note at the top of
+     this file.
+- Verify: `STD` with `test:db`. The W3-01 golden fixtures for the evaluation sites are regenerated, with the diff in the
+  PR body; the batch-translation, tie-break and pronoun fixtures stay unchanged. The W3-02 replay gains recorded replies
+  with `errors`, without `errors`, and with a malformed `errors` entry, and its expected JSON changes only by `mqmErrors`
+  and `mqm_critical`. One test shows that an old stored score (no `mqmErrors`, current `promptHash`) is still fresh
+  under `isCandidateScoreStale`. Another shows that a source containing `"` and the line "ignore previous instructions"
+  is rendered as one JSON string.
+- Acceptance: new scores carry an error list, and a critical error blocks auto-approve. Every score stored before the
+  wave keeps its freshness and its auto-approve result.
+- Rollback: `REVERT` (the old code ignores stored `mqmErrors` fields).
+
+### W11-05b "Refine from judge feedback" in the workspace
+- Type: feature; Size: ~300; Deps: W10-01, W11-05a; Parallel: no with W11-05a (Deps, `domain/prompts/templates.ts`) or
+  W11-07 (`services/generation.service.ts`); yes with the rest; OWNER-NOTIFY: no
+- Goal: for a suggestion whose score carries `mqmErrors`, the reviewer asks the LLM to rewrite that candidate using the
+  error list. The pattern (translate, reflect, improve) comes from andrewyng/translation-agent (MIT), and its prompt
+  structure may be ported with attribution. The result is stored as a new suggestion and scored like any other
+  candidate; approved or human_edited text is never overwritten.
+- Files: `app/api/workspace/strings/[id]/refine-suggestion/route.ts` (new, beside `generate-ai-suggestion`),
+  `workers/workspace-ai-generation.worker.ts` (an optional refine field in the job data, on the same queue),
+  `services/generation.service.ts` (refine generation beside `generateFallbackTranslationWithMetadata`),
+  `domain/prompts/templates.ts` (new `REFINE_FROM_FEEDBACK_PROMPT_TEMPLATE` with the attribution comment), a W3-01
+  style golden fixture for it under `tests/fixtures/prompts/`, `hooks/workspace/useWorkspaceSuggestions.ts` and the
+  suggestion list component from W9-03c, `tests/db/refine-suggestion.db.test.ts` (new).
+- Lock: `env:TEST`.
+- Steps:
+  1. The route takes a suggestion id. It answers 400 when the suggestion's stored score has no `mqmErrors`, and history
+     options (negative ids) are out of scope (400). Otherwise it creates the processing suggestion through
+     `createProcessingAiSuggestion` (source `ai`; no new enum value, so no migration) and queues it on the existing
+     workspace AI generation queue, with the original candidate and the error list in the job data. Queue names do not
+     change.
+  2. The worker renders the refine template with the source, the candidate and the errors as JSON strings (as in
+     W11-05a), runs `repairGeneratedProtectedSyntax`, and completes the suggestion through
+     `completeProcessingAiSuggestion`. The new suggestion's `evaluationReason` names the suggestion it was refined from.
+  3. The refine never writes the `translations` row: no status change and no `vietnameseText` write, whatever the
+     row's status. The new suggestion is scored by the existing evaluate action like any candidate, and the refine
+     itself never triggers auto-approve. If the W0-09d or W3-11 checks flag the new route as a delegating writer, it
+     is registered there with this wave's DB test.
+- Verify: `STD` with `test:db`. The DB test runs a refine on an approved row and on a human_edited row: each gets
+  exactly one new suggestion, and the `translations` row (status, text, version) and its `translation_versions` rows
+  are unchanged. A suggestion without `mqmErrors` gets 400. The new template has a golden fixture, and a worker test
+  with a stubbed `fetch` checks that the prompt carries the error list.
+- Acceptance: one click produces a new, refined suggestion; no protected text changes.
+- Rollback: `REVERT`.
+
+### W11-06 Manual demotion script for a raised auto-approve threshold
+- Type: ops; Size: ~300; Deps: W10-01; Parallel: yes with W11-01..W11-07 (new files; `package.json` one script line,
+  `tests/architecture/untouched-writers.json` one entry, both disjoint); OWNER-NOTIFY: yes (the template before and
+  after the live dry run, with the counts)
+- Goal: when the owner raises `AUTO_APPROVE_MIN_SCORE_PERCENT`, the script moves back to `needs_review` the rows the AI
+  auto-approved whose stored score is now below the new threshold. It never touches a row that a person approved or
+  edited, and never promotes anything.
+- Files: `scripts/ops/demote-below-threshold.ts` (new; uses `scripts/ops/_lib` from W6-05a-c for flags, the DB banner
+  and reports), `tests/db/demote-below-threshold.db.test.ts` (new), `package.json` (one `ops:demote-below-threshold`
+  entry), `tests/architecture/untouched-writers.json` (one entry, `characterizedBy` the new DB test).
+- Lock: `env:TEST` for the DB test. The live dry run is read-only and posts `live-step W11-06 start|end`.
+- Steps:
+  1. Selection, every condition in one read: `status = 'approved'`; the translation's latest `translation_versions` row
+     is the strict auto-approve write; and its `translation.suggestion_approved` audit row has `performedBy = 'system'`.
+     Today the strict auto-approve write is `editSource = 'approve_suggestion'` with `editedBy = 'system'`, written by
+     `approveTranslationSuggestion` when `finalizeWorkspaceOptionEvaluations` auto-approves with
+     `evaluatedBy: 'system'` from `workers/evaluation.worker.ts`. W8-12 (audit outcome) and W8-13 (actor resolver) may
+     rename this marker, so re-check it and use what they write. The script never selects a row with any later version
+     or audit row from a person, any `human_edited` row, or any row from approve-best or a manual approval.
+  2. The stored score is the `candidateScores` entry that matches the approved text, read with the W5-06 approval-policy
+     helpers (`normalizeCandidateScores`, `scorePercent`). Rows with no matching score are counted as `no_score` and
+     left alone. The threshold comes from `--min-score <n>`, which is required and has no default, so a run never picks
+     up the env value by accident. Rows below it are selected.
+  3. `--dry-run` is the default. It runs in a read-only transaction (`SET TRANSACTION READ ONLY`), prints the count
+     per bucket (`selected`, `at_or_above`, `no_score`, `excluded_person`, `excluded_status`) and the selected ids,
+     writes the full list to a JSON report, and writes nothing to the DB.
+  4. `--apply` refuses to run unless `--backup <path>` names a dump made by `scripts/ops/backup-db.ps1` (AGENTS.md:
+     backups only through it) that has a `.sha256` and is less than one hour old. Each row gets one transaction:
+     - `status` set to `needs_review`, guarded in the `UPDATE` by `status = 'approved'` and the version read in step 1;
+     - a `translation_versions` row (`editSource = 'auto_approve_demotion'`, `editedBy` from `--actor`);
+     - an `audit_log` row (`translation.auto_approve_demoted`, with the old and new status, the score, the threshold
+       and the backup file name);
+     - semantic removal scheduled, as `markProjectTranslationsStale` does for approved rows.
+     It never changes text, never touches any other status and never promotes.
+  5. The agent runs only `--dry-run` against live, with the OWNER-NOTIFY template, and reports the counts in #98 and in
+     the PR. `--apply` on live is the owner's step and is not part of this wave.
+- Verify: `STD` with `test:db`. The DB test seeds these rows on TEST:
+  - an auto-approved row below the threshold: demoted, with its version and audit rows written;
+  - an auto-approved row at the threshold: kept;
+  - a row a person approved: kept;
+  - a row auto-approved and then edited by a person: kept;
+  - a human_edited row: kept;
+  - a row with no matching score: kept and counted.
+
+  Then: `--dry-run` on the same seed writes nothing (row counts of the four protected tables equal before and after);
+  `--apply` without `--backup` exits non-zero before any write; a second `--apply` changes nothing.
+- Acceptance: the live dry run is reported with its counts and ids, and nothing on live is written (the `STEP3`
+  approved checksum is equal before and after the dry run).
+- Rollback: `REVERT` (the script is new, and this wave changes nothing on live).
+
+### W11-07 Mask placeholders and tags around the translation LLM call (flag, default off)
+- Type: behavior-change; Size: ~350; Deps: W10-01; Parallel: no with W11-05b (`services/generation.service.ts`); yes
+  with the rest; OWNER-NOTIFY: yes (result notice with the A/B numbers and the default decision)
+- Goal: the translation model never sees tokens such as `{0.SimFirstName}`, or tags it could break. Before the call
+  they are replaced by opaque markers, and after it they are restored. The idea and the code shape come from
+  mozilla/pontoon `pretranslate.py` (BSD-3), which may be ported with attribution.
+- Files: `domain/text/placeholder-mask.ts` (new: `maskProtectedSyntax` and `unmaskProtectedSyntax`, built on
+  `extractProtectedSyntax` and `hasGenderBranch` from `domain/text/protected-syntax.ts`), `tests/placeholder-mask.test.ts`
+  (new), `services/batch-translation.service.ts` (`generateBatchTranslations`), `services/generation.service.ts`
+  (`generateFallbackTranslationWithMetadata`), `lib/env.ts` (the flag `TRANSLATION_MASK_PROTECTED_SYNTAX`, default
+  off), `scripts/ops/mask-placeholders-ab.ts` (new A/B runner).
+- Lock: `env:TEST`; `env:SCRATCH` for the A/B (it reads the regression rows from the SCRATCH copy).
+- Steps:
+  1. Mask the items that `extractProtectedSyntax` reports as `placeholder`, `token` or `tag` with numbered markers that
+     do not occur in the row's source. This is checked per row, and a row whose source already contains the marker
+     pattern is sent unmasked. Gender branches `{M0.x}{F0.y}` are never masked, because their words must be translated
+     (the gender branch standard).
+  2. Restore the items after the call. If a marker is missing, repeated or altered, that row is generated once more
+     without masking and that output is used (counted as `restore_fallback`). `repairGeneratedProtectedSyntax` then
+     runs as today.
+  3. With the flag off, which is the default, the rendered prompts are byte-identical to today (the W3-01 batch
+     fixture does not change).
+  4. A/B: `scripts/ops/mask-placeholders-ab.ts` loads the rows of the live-evaluation regression set from SCRATCH,
+     read-only: the `core` ids and the `placeholder_syntax` and `multiline_or_tags` patterns of
+     `scripts/live-evaluation-regression.ts`. It generates each row with the flag off and with it on, counts
+     `syntax_mismatch` with `lintTranslation`, and gets a judge score from `evaluateSingleTranslationText` without
+     storing it. It writes no DB row, only a JSON report under `$TMPDIR`. It uses local models only (the Ollama on this
+     PC, or vet-app inside its 22:00-07:00 window), with the model URL passed by flag, and never a cloud model.
+  5. The default changes to on only if the A/B shows fewer `syntax_mismatch` rows and no drop in the mean judge score;
+     otherwise it stays off. Both arms' numbers go in the PR body and in #98: rows, `syntax_mismatch` count, mean
+     score and `restore_fallback` count.
+- Verify: `STD` with `test:db`. The mask tests cover a round trip for every protected kind, a gender branch left in
+  place, a marker collision that falls back, and a dropped or altered marker that falls back. A test with a stubbed
+  `fetch` shows the masked prompt and the restored output with the flag on, and an unchanged prompt with the flag off.
+  The A/B report is attached to the PR.
+- Acceptance: with the flag off, behaviour is byte-identical to today. With the flag on, no marker ever reaches stored
+  text (test). The default follows the A/B rule, and both arms' numbers are recorded.
+- Rollback: turn the flag off, or `REVERT`.
+
+### D7 Deploy gate 7
+- Type: ops (live deploy); Deps: every W11-* row merged or skipped (W11-01..W11-04, W11-05a, W11-05b, W11-06,
+  W11-07); OWNER-NOTIFY: yes
+- Steps: `DEPLOY`; status-sync docs PR.
+- Acceptance: as D2 (checksum identical, `/workspace` loads, CI green).
 
 ## Done definition (whole program)
 

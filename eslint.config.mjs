@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 
 // Layer boundaries: dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md.
 // tests/architecture/boundary-allowlist.json maps each file that breaks a rule today to its number of violations. Those
-// files get a warning, every other file an error. The list only shrinks: CI passes its sum to `--max-warnings` and
-// tests/architecture/boundary-lint.test.ts compares it with the real counts.
+// files get a warning, every other file an error. CI passes the sum to `--max-warnings` and fails a PR that raises it;
+// tests/architecture/boundary-lint.test.ts compares each number with the real count. The total is compared, not each
+// file, so that a wave can move a listed file.
 const allowlisted = Object.keys(
   JSON.parse(readFileSync(new URL("./tests/architecture/boundary-allowlist.json", import.meta.url), "utf8")),
 ).map((file) => file.replace(/[[\]]/g, "\\$&")); // `[id]` route folders are not glob character classes
@@ -52,10 +53,15 @@ function boundary(files, patterns, ignores = []) {
     "no-restricted-imports": [severity, { patterns }],
     "no-restricted-syntax": [
       severity,
-      ...patterns.map(({ regex, message }) => ({
-        selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\x2F")}/]`,
-        message,
-      })),
+      ...patterns.map(({ regex, message }) => {
+        const re = `/${regex.replaceAll("/", "\\x2F")}/`;
+        return {
+          selector:
+            `ImportExpression[source.value=${re}], ` +
+            `ImportExpression > TemplateLiteral.source[expressions.length=0] > TemplateElement[value.cooked=${re}]`,
+          message,
+        };
+      }),
     ],
   });
   const tests = ["**/*.test.{ts,tsx}", ...ignores];

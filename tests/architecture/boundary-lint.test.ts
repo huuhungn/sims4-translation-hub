@@ -1,6 +1,7 @@
 // The layer boundary rules of eslint.config.mjs (dependency rules 1-7 of docs/refactor/AUDIT-SUMMARY.md, W6-04):
 // boundary-allowlist.json must state exactly today's violations, and each rule must refuse a new one.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -54,6 +55,7 @@ const REFUSED: [string, string][] = [
   ['app/api/new/[id]/route.ts', "import type { x } from '@/db/schema';"],
   ['app/api/new/route.ts', "import { eq } from 'drizzle-orm';"],
   ['app/api/new/route.ts', "await import('@/db');"],
+  ['app/api/new/route.ts', 'await import(`@/db`);'],
   ['app/new/page.tsx', "import { x } from '@/services/x';"],
   ['components/new.tsx', "import { env } from '@/lib/env';"],
   ['hooks/new.ts', "import { x } from '../db/schema';"],
@@ -78,6 +80,21 @@ const ALLOWED: [string, string][] = [
 
 test('the allowed directions stay allowed', async () => {
   for (const [file, code] of ALLOWED) assert.deepEqual(await severities(file, code), [], `${file}: ${code}`);
+});
+
+test('no comment turns the boundary rules off', () => {
+  const turnsOff = new RegExp([
+    /\/[/*]\s*eslint(?:-disable\S*)?\s[^\n]*no-restricted-(?:imports|syntax)/.source,
+    /\/[/*]\s*eslint-disable(?:-next-line|-line)?[ \t]*(?:\*\/|--|$)/.source, // names no rule, so it covers all of them
+  ].join('|'), 'm');
+  for (const comment of ['// eslint-disable-next-line no-restricted-imports', '/* eslint-disable */', '/* eslint no-restricted-syntax: 0 */']) {
+    assert.match(comment, turnsOff);
+  }
+  assert.doesNotMatch('// eslint-disable-next-line react-hooks/exhaustive-deps', turnsOff);
+
+  const sources = execFileSync('git', ['ls-files', '--', '*.ts', '*.tsx', '*.js', '*.mjs'], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n').filter((file) => file && file !== 'tests/architecture/boundary-lint.test.ts');
+  assert.deepEqual(sources.filter((file) => turnsOff.test(readFileSync(path.join(ROOT, file), 'utf8'))), []);
 });
 
 test('every server-only lib module named in the config exists', async () => {

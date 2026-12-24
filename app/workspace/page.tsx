@@ -5865,7 +5865,7 @@ function WorkspacePageContent() {
         } else if (shortcut.type === 'copy-source') {
           handleCopySourceToDraft();
         } else if (shortcut.type === 'insert-missing-tag') {
-          if (nextMissingTag) insertIntoDraft(nextMissingTag);
+          if (nextMissingTag && !savingSuggestion) insertIntoDraft(nextMissingTag);
         } else if (!suggestionsLoading && suggestionsLoadedFor === selectedId) {
           const suggestion = displaySuggestions[shortcut.index];
           if (suggestion) handleEditSuggestion(suggestion);
@@ -5933,6 +5933,7 @@ function WorkspacePageContent() {
     nextMissingTag,
     openFindReplaceModal,
     replaceModalOpen,
+    savingSuggestion,
     selectedId,
     selectedIds.length,
     setSelectedId,

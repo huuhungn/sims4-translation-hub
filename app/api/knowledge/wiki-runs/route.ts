@@ -4,6 +4,14 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { gameKnowledgeBase, gameKnowledgeSourceObservations, sourceImportRuns } from '@/db/schema';
 import { fail, ok } from '@/lib/api-response';
+import {
+  getSummaryNumber,
+  getSummaryString,
+  getWikiRunBucket,
+  getWikiRunFingerprint,
+  inferNamespaceScope,
+  isSimsFandomApiSource,
+} from '@/domain/knowledge/wiki-run-fingerprint';
 import { buildWikiSourceUrl, SIMS_FANDOM_API_URL } from '@/lib/context-provider/wiki';
 
 export const dynamic = 'force-dynamic';
@@ -17,44 +25,8 @@ function asObject(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function getSummaryString(summary: Record<string, unknown>, key: string): string | null {
-  const value = summary[key];
-  return typeof value === 'string' ? value : null;
-}
-
-function getSummaryNumber(summary: Record<string, unknown>, key: string): number | null {
-  const value = summary[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
 function isSupersededWikiRun(summary: Record<string, unknown>): boolean {
   return typeof summary.supersededBy === 'string';
-}
-
-function getWikiRunFingerprint(run: {
-  processedCount: number;
-  summary: Record<string, unknown>;
-}): string {
-  const sourceLabel = getSummaryString(run.summary, 'sourceLabel') ?? 'unknown_source';
-  const apiMode = getSummaryString(run.summary, 'apiMode') ?? 'local';
-  const namespaceScope = getSummaryString(run.summary, 'namespaceScope') ?? inferNamespaceScope(sourceLabel);
-  const pageCount = getSummaryNumber(run.summary, 'pageCount') ?? 'n/a';
-  const chunkCount = getSummaryNumber(run.summary, 'chunkCount') ?? run.processedCount;
-  const maxRevisionId = getSummaryNumber(run.summary, 'maxRevisionId') ?? 'n/a';
-  const maxRevisionTimestamp =
-    getSummaryString(run.summary, 'maxRevisionTimestamp') ??
-    getSummaryString(run.summary, 'dumpTimestamp') ??
-    'n/a';
-
-  return [
-    sourceLabel,
-    apiMode,
-    namespaceScope,
-    pageCount,
-    chunkCount,
-    maxRevisionId,
-    maxRevisionTimestamp,
-  ].join('|');
 }
 
 function getWikiRunDisplayGroupKey(run: {
@@ -77,15 +49,6 @@ function getWikiRunDisplayGroupKey(run: {
     ].join('|');
   }
   return getWikiRunFingerprint(run);
-}
-
-function getWikiRunBucket(summary: Record<string, unknown>): 'local_dump' | 'api_full' | 'api_delta' | 'unknown' {
-  const sourceLabel = getSummaryString(summary, 'sourceLabel');
-  const apiMode = getSummaryString(summary, 'apiMode');
-  if (sourceLabel === 'local_xml_dump') return 'local_dump';
-  if (isSimsFandomApiSource(sourceLabel) && apiMode === 'full') return 'api_full';
-  if (isSimsFandomApiSource(sourceLabel) && apiMode === 'delta') return 'api_delta';
-  return 'unknown';
 }
 
 function getWikiRunBadge(run: {
@@ -134,16 +97,6 @@ type WikiFreshness = {
     sourceUrl: string;
   }>;
 };
-
-function isSimsFandomApiSource(sourceLabel: string | null | undefined): boolean {
-  return sourceLabel === 'sims_fandom_api' || sourceLabel === 'sims_fandom_api_fanon';
-}
-
-function inferNamespaceScope(sourceLabel: string | null | undefined): 'main' | 'fanon' | 'unknown' {
-  if (sourceLabel === 'sims_fandom_api_fanon') return 'fanon';
-  if (sourceLabel === 'sims_fandom_api') return 'main';
-  return 'unknown';
-}
 
 function isRecentChange(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));

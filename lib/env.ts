@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Zod schema for all environment variables.
  * Validates types and provides sensible defaults at startup.
  */
-const envSchema = z.object({
+export const envSchema = z.object({
   // Database
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DB_POOL_SIZE: z.coerce.number().int().min(1).max(50).default(10),
@@ -90,6 +90,9 @@ const envSchema = z.object({
   EVALUATION_APPROVED_MEMORY_CIRCUIT_THRESHOLD: z.coerce.number().int().min(1).default(2),
   EVALUATION_STALE_ACTIVE_MS: z.coerce.number().int().min(30_000).default(180_000),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).default(2),
+  // run-worker.ts parses these two itself, so any string passes here.
+  PROCESS_QUEUES: z.string().default('all'),
+  ALLOW_LOCAL_DICTIONARY_WORKER: z.string().default('0'),
   RAG_SOURCE_TIMEOUT_MS: z.coerce.number().int().min(1000).default(8_000),
   RAG_TRACE_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
   RAG_TRUST_MIN_MEMORY_ROWS: z.coerce.number().int().nonnegative().default(50),

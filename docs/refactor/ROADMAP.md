@@ -141,27 +141,28 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W5-08 | Uninstall `@langchain/core` | refactor | merged | #174 |
 | W5-09 | Dictionary ingest DB characterization (moved from W3-05) | refactor | merged | #170 |
 | D3 | Deploy gate 3 (Phases 4-5) | ops | deployed ba18ddf85d19fe04f35b2b8a5397ddbe08133a80 | - |
-| W6-01 | `contracts/` for workspace DTOs | refactor | todo | - |
-| W6-02 | Full-translate run-state contract and `lib/runtime-paths.ts` | refactor | todo | - |
-| W6-03 | Break service cycles, `madge` in CI | refactor | todo | - |
-| W6-04 | Boundary lint in warn mode with allowlist | ops | todo | - |
-| W6-05a | `scripts/ops/_lib`: cli and hub-client, approval scripts | refactor | todo | - |
-| W6-05b | `scripts/ops/_lib`: run-state and reports, remaining scripts | refactor | todo | - |
-| W6-05c | Strict flag parsing in `scripts/ops/_lib/cli.ts` | behavior-change | todo | - |
-| W6-06 | One env loader and redacted DB banner | refactor | todo | - |
-| W6-06b | Env loader: shell env wins over `.env.local` | behavior-change | todo | - |
-| W6-07a | Worker registry table | refactor | todo | - |
-| W6-07b | Worker clean shutdown | behavior-change | todo | - |
-| W6-08 | Compose env anchor and env schema parity | ops | todo | - |
-| W6-09a | Delete dead UI files and `data/tokens.json` | refactor | todo | - |
-| W6-09b | Delete `xml-dlc-parser` and orphan ETL scripts | refactor | todo | - |
-| W6-09c | Delete remaining dead files, add `knip.json` | refactor | todo | - |
-| W6-10a | Delete dead exports: translation and suggestion services | refactor | todo | - |
-| W6-10b | Delete dead exports: dictionary, context, rag, lib, schema | refactor | todo | - |
-| W6-10c | Remove `export` from in-file-only names | refactor | todo | - |
-| W6-11a | Wiki run fingerprint: extract both builders verbatim | pure-move | todo | - |
-| W6-11b | Wiki run fingerprint: one function including `namespaceScope` | behavior-change | todo | - |
-| D4 | Deploy gate 4 (Phase 6) | ops | todo | - |
+| W6-01 | `contracts/` for workspace DTOs | refactor | merged | #221, #227 |
+| W6-02 | Full-translate run-state contract and `lib/runtime-paths.ts` | refactor | merged | #222 |
+| W6-03 | Break service cycles, `madge` in CI | refactor | merged | #233 |
+| W6-04 | Boundary lint in warn mode with allowlist | ops | merged | #240 |
+| W6-05a | `scripts/ops/_lib`: cli and hub-client, approval scripts | refactor | merged | #219 |
+| W6-05b | `scripts/ops/_lib`: run-state and reports, remaining scripts | refactor | merged | #230, #235 |
+| W6-05c | Strict flag parsing in `scripts/ops/_lib/cli.ts` | behavior-change | merged | #242 |
+| W6-06 | One env loader and redacted DB banner | refactor | merged | #231 |
+| W6-06b | Env loader: shell env wins over `.env.local` | behavior-change | merged | #237 |
+| W6-06c | Env loader and flag parser for the last two uncharacterized writers | refactor | todo | - |
+| W6-07a | Worker registry table | refactor | merged | #225 |
+| W6-07b | Worker clean shutdown | behavior-change | merged | #229 |
+| W6-08 | Compose env anchor and env schema parity | ops | merged | #234 |
+| W6-09a | Delete dead UI files and `data/tokens.json` | refactor | merged | #218 |
+| W6-09b | Delete `xml-dlc-parser` and orphan ETL scripts | refactor | merged | #217 |
+| W6-09c | Delete remaining dead files, add `knip.json` | refactor | merged | #223, #228, #232 |
+| W6-10a | Delete dead exports: translation and suggestion services | refactor | merged | #238 |
+| W6-10b | Delete dead exports: dictionary, context, rag, lib, schema | refactor | merged | #236 |
+| W6-10c | Remove `export` from in-file-only names | refactor | merged | #241 |
+| W6-11a | Wiki run fingerprint: extract both builders verbatim | pure-move | merged | #220 |
+| W6-11b | Wiki run fingerprint: one function including `namespaceScope` | behavior-change | merged | #224 |
+| D4 | Deploy gate 4 (Phase 6) | ops | deployed caabcd734825b589fdb1ee6df2ea44296a608a8c | - |
 | W7-01 | Workspace service: pure parts | pure-move | todo | - |
 | W7-02a | Workspace service: dictionary sync, export | pure-move | todo | - |
 | W7-02b | Workspace service: list/count queries, detail and focus | pure-move | todo | - |

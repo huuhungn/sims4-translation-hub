@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  candidateScorePercent,
+  getCandidateBlockedReasonForPolicy,
+  getCandidateNotScoredReason,
+  getCandidateScoreSummary,
   HARD_APPROVAL_RISK_FLAGS,
   isApprovalCandidateForMode,
+  isCandidateNotScored,
   isForceApprovalEligibleCandidate,
   isSafeAutoApprovalCandidate,
+  normalizeCandidateScores as normalizeServiceCandidateScores,
+  rankCandidateScores,
   RECOMMENDED_SCORE_PERCENT,
+  withCloseTie,
 } from '../domain/approval-policy/auto-approval';
 import {
   bestScored,
@@ -27,6 +35,16 @@ import {
   legacyIsSafeAutoApprovalCandidate,
   legacyNormalizeCandidateScores,
   legacyScorePercent,
+  legacyServiceCandidateScorePercent,
+  legacyServiceGetCandidateBlockedReasonForPolicy,
+  legacyServiceGetCandidateNotScoredReason,
+  legacyServiceGetCandidateScoreSummary,
+  legacyServiceIsApprovalCandidateForMode,
+  legacyServiceIsCandidateNotScored,
+  legacyServiceIsForceApprovalEligibleCandidate,
+  legacyServiceNormalizeCandidateScores,
+  legacyServiceRankCandidateScores,
+  legacyServiceWithCloseTie,
 } from './fixtures/approval-policy/legacy-copies';
 
 
@@ -108,7 +126,7 @@ test('the domain auto-approval predicate with the threshold passed matches the e
         assert.equal(isApprovalCandidateForMode(row, policy, 'strict_auto', env.AUTO_APPROVE_MIN_SCORE_PERCENT), legacy, row.id);
         assert.equal(
           isApprovalCandidateForMode(row, policy, 'explicit_best', env.AUTO_APPROVE_MIN_SCORE_PERCENT),
-          isForceApprovalEligibleCandidate(row),
+          legacyServiceIsApprovalCandidateForMode(row, policy, 'explicit_best'),
           row.id
         );
       }
@@ -117,6 +135,27 @@ test('the domain auto-approval predicate with the threshold passed matches the e
   const at96 = { id: 'T', text: 'x', reasoning: '', rank: 1, score: 96, languageStatus: 'vietnamese', formatStatus: 'pass' } as CandidateScore;
   assert.equal(isSafeAutoApprovalCandidate(at96, 95), true);
   assert.equal(isSafeAutoApprovalCandidate(at96, 97), false);
+});
+
+test('the moved service score, ranking and blocked-reason helpers match the frozen service copies', () => {
+  const rows = fixtures();
+  for (const row of rows) {
+    assert.equal(candidateScorePercent(row), legacyServiceCandidateScorePercent(row), row.id);
+    assert.equal(isCandidateNotScored(row), legacyServiceIsCandidateNotScored(row), row.id);
+    assert.equal(getCandidateNotScoredReason(row), legacyServiceGetCandidateNotScoredReason(row), row.id);
+    assert.equal(isForceApprovalEligibleCandidate(row), legacyServiceIsForceApprovalEligibleCandidate(row), row.id);
+    assert.deepEqual(withCloseTie(row.riskFlags), legacyServiceWithCloseTie(row.riskFlags), row.id);
+    for (const policy of ['bootstrap_auto_approved', 'trusted_rag_evidence'] as const) {
+      assert.equal(getCandidateBlockedReasonForPolicy(row, policy), legacyServiceGetCandidateBlockedReasonForPolicy(row, policy), row.id);
+    }
+  }
+  for (let start = 0; start < rows.length; start += 7) {
+    const group = rows.slice(start, start + 7);
+    assert.deepEqual(rankCandidateScores(group), legacyServiceRankCandidateScores(group));
+    assert.deepEqual(getCandidateScoreSummary(group), legacyServiceGetCandidateScoreSummary(group));
+  }
+  const raw: unknown[] = [...rows.slice(0, 50), { text: 'no id', score: 9 }, { id: 'x', text: 'no score' }, null, 'text'];
+  assert.deepEqual(normalizeServiceCandidateScores(raw), legacyServiceNormalizeCandidateScores(raw));
 });
 
 test('the workspace page and the service share one recommended score threshold', () => {

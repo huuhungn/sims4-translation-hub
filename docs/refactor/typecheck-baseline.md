@@ -1,8 +1,8 @@
 # Typecheck baseline (W0-03)
 
 `tsconfig.scripts.json` typechecks `scripts/**`, `tests/**`, `proxy.ts` and `run-worker.ts`. Ten of the 13 errors it
-found on `refactor-base` were fixed with type-only edits. The three below cannot be fixed without changing what the
-script does at runtime, so each carries `// @ts-expect-error refactor-baseline(W0-03): <reason>` and waits for a
+found on `refactor-base` were fixed with type-only edits. The two below (a third was removed by W5-06, see the note after the table) cannot be fixed without
+changing what the script does at runtime, so each carries `// @ts-expect-error refactor-baseline(W0-03): <reason>` and waits for a
 later `behavior-change` wave. Find them with `git grep -n "refactor-baseline"`.
 
 | File | Symbol | Error | Why it is not fixed here |

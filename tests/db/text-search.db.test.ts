@@ -1,0 +1,61 @@
+// Text search on seed rows: the dictionary search and the workspace list find what was typed, wildcards included.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { db } from '@/db';
+import { lot51StringSources } from '@/db/schema';
+import { searchDictionary } from '@/services/dictionary.service';
+import { listWorkspaceStrings } from '@/services/workspace.service';
+import { registerTestDatabaseHooks } from './harness';
+import { seedProject, seedProjectFile, seedTranslations } from './seed';
+
+registerTestDatabaseHooks();
+
+const texts = async (q?: string) => (await searchDictionary({ q })).items.map((item) => item.text);
+
+test('dictionary search: literal wildcards, decomposed Vietnamese, keys, and the filter lists', async () => {
+  const rows = [
+    { instanceId: '0x0000A001', pack: 'EP01', lang: 'English', value: 'Donate 1000 now' },
+    { instanceId: '0x0000A002', pack: 'EP01', lang: 'English', value: 'Give 100% to family' },
+    { instanceId: '0x0000A003', pack: 'BASE_GAME', lang: 'Vietnamese', value: 'Cả gia đình' },
+    { instanceId: '0x0000A004', pack: 'GP02', lang: 'English', value: 'snake_case' },
+  ];
+  await db.insert(lot51StringSources).values(
+    rows.map((row) => ({ ...row, instanceIdShort: row.instanceId.slice(-8), contentHash: row.instanceId, sourceHash: row.instanceId }))
+  );
+
+  assert.deepEqual(await texts('100%'), ['Give 100% to family']);
+  assert.deepEqual(await texts('_'), ['snake_case']);
+  assert.deepEqual(await texts('gia đình'.normalize('NFD')), ['Cả gia đình']);
+  assert.deepEqual(await texts('FAMILY'), ['Give 100% to family']);
+  // A key is found with and without 0x, whole or in part.
+  assert.deepEqual(await texts('0x0000A003'), ['Cả gia đình']);
+  assert.deepEqual(await texts('0000a004'), ['snake_case']);
+  assert.equal((await texts('A00')).length, 4);
+
+  // The filter lists cover the whole dictionary, not the matches.
+  const result = await searchDictionary({ q: 'snake' });
+  assert.equal(result.total, 1);
+  assert.deepEqual([...result.availableFilters.locales].sort(), ['English', 'Vietnamese']);
+  assert.deepEqual([...result.availableFilters.packs].sort(), ['BASE_GAME', 'EP01', 'GP02']);
+});
+
+test('an empty dictionary has no filters', async () => {
+  const result = await searchDictionary();
+  assert.deepEqual([result.total, result.availableFilters], [0, { locales: [], packs: [] }]);
+});
+
+test('workspace search: literal wildcards and decomposed Vietnamese', async () => {
+  const project = await seedProject({ kind: 'mod' });
+  const file = await seedProjectFile(project.id, { sourceScopeKind: 'mod_file', sourceScopeKey: 'mod-a.package' });
+  const scope = { projectId: project.id, fileId: file.id, sourceScopeKind: 'mod_file' as const, sourceScopeKey: 'mod-a.package' };
+  await seedTranslations([
+    { ...scope, status: 'approved', englishText: 'Donate 1000 now', vietnameseText: 'Quyên góp 1000' },
+    { ...scope, status: 'approved', englishText: 'Give 100%', vietnameseText: 'Dành 100% cho gia đình' },
+  ]);
+  const search = async (text: string) =>
+    (await listWorkspaceStrings({ fileId: file.id, editorId: 'editor@test', limit: 10, search: text })).data.map((row) => row.englishText);
+
+  assert.deepEqual(await search('100%'), ['Give 100%']);
+  assert.deepEqual(await search('gia đình'.normalize('NFD')), ['Give 100%']);
+  assert.deepEqual(await search('_'), []);
+});

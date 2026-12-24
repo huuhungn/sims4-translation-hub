@@ -1,6 +1,7 @@
 import { db } from '@/db';
 import { glossary, translations } from '@/db/schema';
 import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
+import { containsPattern } from '@/lib/like-pattern';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import { resolveExcludedReason, type GlossaryStatus } from '@/lib/glossary-status';
 import { SIMS_LOT_EXCLUDE_PATTERN, formatAcceptedVariants, sourceHasTerm, type GlossaryMatchRule } from '@/lib/glossary-matching';
@@ -389,8 +390,8 @@ export async function listGlossaryEntries(
       ? and(
           eq(glossary.projectId, resolvedProjectId),
           or(
-            ilike(glossary.englishTerm, `%${query}%`),
-            ilike(glossary.vietnameseTerm, `%${query}%`)
+            ilike(glossary.englishTerm, containsPattern(query)),
+            ilike(glossary.vietnameseTerm, containsPattern(query))
           )!,
           options.isLocked === undefined ? undefined : eq(glossary.isLocked, options.isLocked),
           options.status === undefined ? undefined : eq(glossary.status, options.status)

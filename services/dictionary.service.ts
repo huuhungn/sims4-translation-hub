@@ -11,6 +11,7 @@ import {
   translationVersions,
   translationSuggestions,
 } from '@/db/schema';
+import { containsPattern } from '@/lib/like-pattern';
 import { DatabaseError, ValidationError } from '@/lib/errors';
 import {
   DEFAULT_LOCALE_NAME,
@@ -1057,14 +1058,10 @@ function buildDictionaryWhereClause(input: DictionarySearchOptions) {
   }
 
   if (q) {
-    const wildcard = `%${q}%`;
-    clauses.push(
-      or(
-        ilike(lot51StringSources.instanceId, wildcard),
-        ilike(lot51StringSources.instanceIdShort, wildcard),
-        ilike(lot51StringSources.value, wildcard)
-      )!
-    );
+    const wildcard = containsPattern(q);
+    // No condition on instance_id_short: it is the end of instance_id, and it has no trigram index, so one more OR on it
+    // makes Postgres read the whole table (3.4 million rows) for every search.
+    clauses.push(or(ilike(lot51StringSources.instanceId, wildcard), ilike(lot51StringSources.value, wildcard))!);
   }
 
   if (clauses.length === 0) {
@@ -1862,6 +1859,18 @@ export async function ingestTranslationDictionaryPayload(
   );
 }
 
+/** Distinct values of a column that starts an index. Steps through that index, where GROUP BY would read every row. */
+async function listIndexedValues(column: typeof lot51StringSources.lang | typeof lot51StringSources.pack): Promise<string[]> {
+  const rows = await db.execute<{ value: string }>(sql`
+    with recursive steps(value) as (
+      select min(${column}) from ${lot51StringSources}
+      union all
+      select (select min(${column}) from ${lot51StringSources} where ${column} > steps.value) from steps where steps.value is not null
+    )
+    select value from steps where value is not null`);
+  return rows.map((row) => row.value);
+}
+
 export async function searchDictionary(options: DictionarySearchOptions = {}): Promise<DictionarySearchResult> {
   const page = normalizePage(options.page);
   const limit = normalizeLimit(options.limit);
@@ -1880,7 +1889,7 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
   const visibleWhere = cursorWhere && whereExpr ? and(whereExpr, cursorWhere) : (cursorWhere ?? whereExpr);
 
   try {
-    const [rows, totalRows, localeRows, packRows] = await Promise.all([
+    const [rows, totalRows, storedLocales, storedPacks] = await Promise.all([
       db
         .select({
           sourceId: lot51StringSources.id,
@@ -1896,16 +1905,8 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
         .limit(limit + 1)
         .offset(options.cursor ? 0 : offset),
       db.select({ total: count() }).from(lot51StringSources).where(whereExpr),
-      db
-        .select({ locale: lot51StringSources.lang })
-        .from(lot51StringSources)
-        .groupBy(lot51StringSources.lang)
-        .orderBy(asc(lot51StringSources.lang)),
-      db
-        .select({ pack: lot51StringSources.pack })
-        .from(lot51StringSources)
-        .groupBy(lot51StringSources.pack)
-        .orderBy(asc(lot51StringSources.pack)),
+      listIndexedValues(lot51StringSources.lang),
+      listIndexedValues(lot51StringSources.pack),
     ]);
 
     const total = Number(totalRows[0]?.total ?? 0);
@@ -1921,7 +1922,7 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
       : null;
     const localeOrder = new Map(LOCALE_OPTIONS.map((option, index) => [option.name, index]));
     const packOrder = new Map(PACK_OPTIONS.map((option, index) => [option.tag, index]));
-    const normalizedLocaleFilters = [...new Set(localeRows.map((row) => getLocaleDisplayName(row.locale)).filter(Boolean))].sort(
+    const normalizedLocaleFilters = [...new Set(storedLocales.map(getLocaleDisplayName).filter(Boolean))].sort(
       (left, right) => {
         const leftOrder = localeOrder.get(left) ?? Number.MAX_SAFE_INTEGER;
         const rightOrder = localeOrder.get(right) ?? Number.MAX_SAFE_INTEGER;
@@ -1931,7 +1932,7 @@ export async function searchDictionary(options: DictionarySearchOptions = {}): P
         return left.localeCompare(right);
       }
     );
-    const normalizedPackFilters = [...new Set(packRows.map((row) => normalizePackTag(row.pack)).filter(Boolean))].sort(
+    const normalizedPackFilters = [...new Set(storedPacks.map((pack) => normalizePackTag(pack)).filter(Boolean))].sort(
       (left, right) => {
         const leftOrder = packOrder.get(left) ?? Number.MAX_SAFE_INTEGER;
         const rightOrder = packOrder.get(right) ?? Number.MAX_SAFE_INTEGER;

@@ -1,5 +1,6 @@
 // W6-06: each lib/env-loader entry resolves the same DATABASE_URL as the dotenv call it replaced, for every file layout
-// tests/env-loader.test.ts (W3-06) pins. Same harness: a small entry file in a temp cwd, every URL on port 1, no query.
+// tests/env-loader.test.ts (W3-06) pins. W6-06b changed one case: `.env.local` no longer replaces a value set in the
+// shell. Same harness: a small entry file in a temp cwd, every URL on port 1, no query.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -73,7 +74,13 @@ for (const layout of LAYOUTS) {
     const names = Object.keys(PAIRS);
     const results = await Promise.all(names.flatMap((name) => PAIRS[name].map((code) => resolve(code, layout))));
     for (const [i, name] of names.entries()) {
-      assert.equal(results[2 * i + 1], results[2 * i], name);
+      const [before, after] = results.slice(2 * i, 2 * i + 2);
+      if (layout.processUrl && name.endsWith('.env.local override')) {
+        assert.ok(before.endsWith(`ENV=${url('from_env_local')}`), `${name}: ${before}`);
+        assert.equal(after, `RESOLVED=from_process_env ENV=${url('from_process_env')}`, name);
+      } else {
+        assert.equal(after, before, name);
+      }
     }
   });
 }

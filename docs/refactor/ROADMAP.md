@@ -2652,6 +2652,11 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   `DATABASE_URL`; every case without a shell value resolves as before.
 - Acceptance: no `override: true` left; a shell-set value is never replaced by `.env.local`.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-06b, 2026-12-25): (1) removing `override: true` alone would let `.env` win over `.env.local`,
+  because the loader read `.env` first; `loadEnvWithLocal()` now passes dotenv both paths, `.env.local` first. (2) Files
+  also covers `tests/env-loader-equivalence.test.ts` (added by W6-06, compares the loader with the old calls) and one
+  comment in `scripts/run-tests.mjs` that named the old rule. (3) "No `override: true` left" is about code: two tests
+  keep the old calls as the "before" case.
 
 ### W6-07a Worker registry table
 - Type: refactor; Size: ~200; Deps: D3; Parallel: yes with W6-01..W6-06; OWNER-NOTIFY: no

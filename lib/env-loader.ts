@@ -1,12 +1,11 @@
-// The one env loader (ops F10, deadcode F16, SPEC default 14). It keeps each entry style's precedence exactly as it
-// was; tests/env-loader.test.ts (W3-06) pins which DATABASE_URL every style resolves. Side-effect entry that replaces
+// The one env loader (ops F10, deadcode F16). A value already in the process env always wins over the files;
+// tests/env-loader.test.ts (W3-06) pins which DATABASE_URL every entry style resolves. Side-effect entry that replaces
 // `import 'dotenv/config'`: lib/env-loader-config.ts.
 import dotenv from 'dotenv';
 
-/** `.env`, then `.env.local` overriding it and the process env (the rule `db/index.ts` applies when DATABASE_URL is unset). */
+/** Process env, then `.env.local`, then `.env`: dotenv keeps the first value it finds for a key. */
 export function loadEnvWithLocal(): void {
-  dotenv.config();
-  dotenv.config({ path: '.env.local', override: true });
+  dotenv.config({ path: ['.env.local', '.env'] });
 }
 
 /** `.env` through Node's own parser; values already in the process env win, a missing file is ignored. */

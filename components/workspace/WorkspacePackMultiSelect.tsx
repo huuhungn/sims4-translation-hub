@@ -194,7 +194,11 @@ export function WorkspacePackMultiSelect(props: {
               {query ? (
                 <button
                   type="button"
-                  onClick={() => setQuery('')}
+                  onClick={(event) => {
+                    // This button goes away with the text.
+                    event.currentTarget.closest('label')?.querySelector('input')?.focus();
+                    setQuery('');
+                  }}
                   className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   aria-label="Xóa tìm kiếm pack"
                 >

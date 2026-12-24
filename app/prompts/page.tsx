@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw, Eye, Database, Play, ExternalLink, Loader2, XCircle, BookOpen, Ban, Trash2, Clipboard, X, Search } from 'lucide-react';
+import { Save, AlertCircle, CheckCircle2, Cpu, FileJson, Info, Server, RotateCcw, Eye, Database, Play, ExternalLink, Loader2, XCircle, BookOpen, Ban, Trash2, Clipboard, Search } from 'lucide-react';
+import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { cn } from '@/lib/utils';
 import {
@@ -634,7 +635,6 @@ export default function PromptsPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const evaluationRef = useRef<HTMLTextAreaElement | null>(null);
   const fallbackRef = useRef<HTMLTextAreaElement | null>(null);
-  const resetConfirmationInputRef = useRef<HTMLInputElement | null>(null);
   const promptVariables = [
     '{englishText}',
     '{sourceMeta}',
@@ -863,30 +863,6 @@ export default function PromptsPage() {
     dictionaryQueueWaiting,
     loadDictionaryIndexStatus,
   ]);
-
-  useEffect(() => {
-    if (!resetDialogScope) {
-      return;
-    }
-
-    const focusTimer = window.setTimeout(() => {
-      resetConfirmationInputRef.current?.focus();
-    }, 0);
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        if (!resettingDictionary) {
-          setResetDialogScope(null);
-          setResetConfirmationText('');
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [resetDialogScope, resettingDictionary]);
 
   const handleSave = async () => {
     if (!selectedModel) {
@@ -1754,10 +1730,8 @@ export default function PromptsPage() {
     ? 'RESET_DICTIONARY_VECTOR_INDEX'
     : (dictionaryIndex?.embeddingModel ?? '');
   const resetConfirmationMatches = Boolean(resetDialogScope && resetConfirmationText.trim() === resetRequiredPhrase);
-  const resetDialogTone = resetDialogScope === 'all' ? 'rose' : 'orange';
   const resetDialogCopy = resetDialogScope === 'all'
     ? {
-        label: 'Đặt lại toàn bộ vector',
         title: 'Đặt lại toàn bộ vector từ điển',
         eyebrow: 'Xóa dữ liệu vector, không xóa các dòng từ điển gốc',
         description:
@@ -1771,7 +1745,6 @@ export default function PromptsPage() {
         ],
       }
     : {
-        label: 'Đặt lại theo mô hình',
         title: 'Đặt lại mô hình embedding hiện tại',
         eyebrow: dictionaryIndex?.embeddingModel ?? 'Mô hình hiện tại',
         description:
@@ -1989,150 +1962,97 @@ export default function PromptsPage() {
   return (
     <div className="p-10 max-w-6xl mx-auto space-y-8 relative z-10">
       {resetDialogScope ? (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-foreground/55 px-4 py-6 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dictionary-reset-title"
-          aria-describedby="dictionary-reset-description"
+        <WorkspaceConfirmDialog
+          isOpen
+          title={resetDialogCopy.title}
+          description={resetDialogCopy.description}
+          confirmLabel={resetDialogCopy.confirmLabel}
+          confirming={resettingDictionary}
+          confirmDisabled={resetDialogBlocked || !resetConfirmationMatches}
+          error={message?.type === 'error' ? message.text : null}
+          tone={resetDialogScope === 'all' ? 'danger' : 'warning'}
+          onCancel={closeDictionaryResetDialog}
+          onConfirm={() => void resetDictionaryVectorIndex(resetDialogScope, resetConfirmationText.trim())}
         >
-          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-black/30">
-            <div className={cn('border-b px-5 py-4', resetDialogTone === 'rose' ? 'border-rose-200 bg-rose-50' : 'border-orange-200 bg-orange-50')}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className={cn('mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border', resetDialogTone === 'rose' ? 'border-rose-200 bg-white text-rose-700' : 'border-orange-200 bg-white text-orange-700')}>
-                    <Trash2 className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className={cn('text-[11px] font-black uppercase tracking-[0.18em]', resetDialogTone === 'rose' ? 'text-rose-700' : 'text-orange-700')}>
-                      {resetDialogCopy.label}
-                    </div>
-                    <h2 id="dictionary-reset-title" className="mt-1 text-xl font-black tracking-tight text-foreground">
-                      {resetDialogCopy.title}
-                    </h2>
-                    <p id="dictionary-reset-description" className="mt-2 max-w-xl text-sm font-semibold leading-6 text-muted-foreground">
-                      {resetDialogCopy.description}
-                    </p>
-                  </div>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
+                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Embedding</div>
+                <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryIndex?.embeddingRows ?? 0).toLocaleString('vi-VN')}</div>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
+                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Lỗi</div>
+                <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryFailureSummary?.totalFailures ?? 0).toLocaleString('vi-VN')}</div>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
+                <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Hàng đợi</div>
+                <div className="mt-1 text-lg font-black text-foreground">
+                  {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString('vi-VN')} đang chạy / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString('vi-VN')} đang chờ
                 </div>
-                <button
-                  type="button"
-                  onClick={closeDictionaryResetDialog}
-                  disabled={resettingDictionary}
-                  aria-label="Đóng hộp xác nhận đặt lại từ điển"
-                  className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition hover:border-ring/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <X className="h-4 w-4" />
-                </button>
               </div>
             </div>
 
-            <div className="space-y-4 px-5 py-5">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
-                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Embedding</div>
-                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryIndex?.embeddingRows ?? 0).toLocaleString('vi-VN')}</div>
-                </div>
-                <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
-                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Lỗi</div>
-                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryFailureSummary?.totalFailures ?? 0).toLocaleString('vi-VN')}</div>
-                </div>
-                <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
-                  <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Hàng đợi</div>
-                  <div className="mt-1 text-lg font-black text-foreground">
-                    {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString('vi-VN')} đang chạy / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString('vi-VN')} đang chờ
+            <div className="rounded-xl border border-border bg-muted/40 px-4 py-3">
+              <div className="text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">{resetDialogCopy.eyebrow}</div>
+              <div className="mt-3 grid gap-2 text-sm font-semibold leading-6 text-foreground sm:grid-cols-2">
+                {resetDialogCopy.scopeRows.map((row) => (
+                  <div key={row} className="flex gap-2">
+                    <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{row}</span>
                   </div>
-                </div>
+                ))}
               </div>
+            </div>
 
-              <div className="rounded-xl border border-border bg-muted/40 px-4 py-3">
-                <div className="text-[11px] font-black uppercase tracking-[0.16em] text-muted-foreground">{resetDialogCopy.eyebrow}</div>
-                <div className="mt-3 grid gap-2 text-sm font-semibold leading-6 text-foreground sm:grid-cols-2">
-                  {resetDialogCopy.scopeRows.map((row) => (
-                    <div key={row} className="flex gap-2">
-                      <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />
-                      <span>{row}</span>
-                    </div>
+            {resetDialogBlocked ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
+                <div className="font-black">Chưa thể đặt lại cho đến khi hàng đợi từ điển rảnh.</div>
+                <div className="mt-1 space-y-1 text-xs">
+                  {(dictionaryResetAvailability?.blockers ?? []).map((blocker) => (
+                    <div key={blocker}>{blocker}</div>
                   ))}
                 </div>
               </div>
+            ) : null}
 
-              {resetDialogBlocked ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
-                  <div className="font-black">Chưa thể đặt lại cho đến khi hàng đợi từ điển rảnh.</div>
-                  <div className="mt-1 space-y-1 text-xs">
-                    {(dictionaryResetAvailability?.blockers ?? []).map((blocker) => (
-                      <div key={blocker}>{blocker}</div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              <div>
-                <label htmlFor="dictionary-reset-confirmation" className="text-sm font-black text-foreground">
-                  Nhập cụm xác nhận này
-                </label>
-                <div className="mt-2 rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm font-bold text-foreground">
-                  {resetRequiredPhrase}
-                </div>
-                <input
-                  ref={resetConfirmationInputRef}
-                  id="dictionary-reset-confirmation"
-                  value={resetConfirmationText}
-                  onChange={(event) => setResetConfirmationText(event.target.value)}
-                  disabled={resettingDictionary || resetDialogBlocked}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className={cn(
-                    'mt-3 w-full rounded-xl border bg-background px-4 py-3 font-mono text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-60',
-                    resetConfirmationText.length > 0 && !resetConfirmationMatches ? 'border-rose-300' : 'border-border'
-                  )}
-                  placeholder={resetDialogScope === 'all' ? 'RESET_DICTIONARY_VECTOR_INDEX' : dictionaryIndex?.embeddingModel}
-                />
-                {resetConfirmationText.length > 0 && !resetConfirmationMatches ? (
-                  <div className="mt-2 text-xs font-semibold text-rose-700">Cụm xác nhận chưa khớp chính xác.</div>
-                ) : null}
+            <div>
+              <label htmlFor="dictionary-reset-confirmation" className="text-sm font-black text-foreground">
+                Nhập cụm xác nhận này
+              </label>
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2">
+                <span className="min-w-0 break-all font-mono text-sm font-bold text-foreground">{resetRequiredPhrase}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetConfirmationText(resetRequiredPhrase);
+                    document.getElementById('dictionary-reset-confirmation')?.focus();
+                  }}
+                  disabled={resettingDictionary || resetDialogBlocked || !resetRequiredPhrase}
+                  className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-1 text-xs font-bold text-foreground transition hover:border-ring/40 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Clipboard className="h-3.5 w-3.5" />
+                  Điền cụm xác nhận
+                </button>
               </div>
-            </div>
-
-            <div className="flex flex-col-reverse gap-2 border-t border-border bg-muted/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-end">
-              <button
-                type="button"
-                onClick={closeDictionaryResetDialog}
-                disabled={resettingDictionary}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setResetConfirmationText(resetRequiredPhrase);
-                  window.setTimeout(() => resetConfirmationInputRef.current?.focus(), 0);
-                }}
-                disabled={resettingDictionary || resetDialogBlocked || !resetRequiredPhrase}
-                className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-bold text-foreground transition hover:border-ring/40 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Clipboard className="h-4 w-4" />
-                Điền cụm xác nhận
-              </button>
-              <button
-                type="button"
-                onClick={() => void resetDictionaryVectorIndex(resetDialogScope, resetConfirmationText.trim())}
-                disabled={resettingDictionary || resetDialogBlocked || !resetConfirmationMatches}
+              <input
+                id="dictionary-reset-confirmation"
+                value={resetConfirmationText}
+                onChange={(event) => setResetConfirmationText(event.target.value)}
+                disabled={resettingDictionary || resetDialogBlocked}
+                autoComplete="off"
+                spellCheck={false}
                 className={cn(
-                  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-black text-primary-foreground shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50',
-                  resetDialogTone === 'rose'
-                    ? 'border-rose-700 bg-rose-700 hover:bg-rose-800'
-                    : 'border-orange-700 bg-orange-700 hover:bg-orange-800'
+                  'mt-3 w-full rounded-xl border bg-background px-4 py-3 font-mono text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-60',
+                  resetConfirmationText.length > 0 && !resetConfirmationMatches ? 'border-rose-300' : 'border-border'
                 )}
-              >
-                {resettingDictionary ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                {resettingDictionary ? 'Đang đặt lại…' : resetDialogCopy.confirmLabel}
-              </button>
+                placeholder={resetDialogScope === 'all' ? 'RESET_DICTIONARY_VECTOR_INDEX' : dictionaryIndex?.embeddingModel}
+              />
+              {resetConfirmationText.length > 0 && !resetConfirmationMatches ? (
+                <div className="mt-2 text-xs font-semibold text-rose-700">Cụm xác nhận chưa khớp chính xác.</div>
+              ) : null}
             </div>
           </div>
-        </div>
+        </WorkspaceConfirmDialog>
       ) : null}
       <header className="border-b border-border pb-6 flex justify-between items-end">
         <div>

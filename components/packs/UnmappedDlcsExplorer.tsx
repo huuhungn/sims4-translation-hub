@@ -12,9 +12,9 @@ import {
   Info,
   Trash2,
   PlusCircle,
-  X,
 } from 'lucide-react';
 import Link from 'next/link';
+import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { cn } from '@/lib/utils';
 import type { SimsPackType } from '@/db/schema';
 
@@ -102,6 +102,7 @@ export function UnmappedDlcsExplorer() {
     if (!mappingDlc) return;
     try {
       setIsProcessing(true);
+      setError(null);
       const res = await fetch(`/api/packs/unmapped/${mappingDlc.id}/map`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -196,7 +197,10 @@ export function UnmappedDlcsExplorer() {
                 key={dlc.id}
                 dlc={dlc}
                 onDelete={() => void handleDelete(dlc.id)}
-                onMap={() => setMappingDlc(dlc)}
+                onMap={() => {
+                  setError(null);
+                  setMappingDlc(dlc);
+                }}
                 disabled={isProcessing}
               />
             ))}
@@ -209,6 +213,7 @@ export function UnmappedDlcsExplorer() {
             onClose={() => setMappingDlc(null)}
             onSubmit={(code, name, date, type) => void handleMapSubmit(code, name, date, type)}
             isSaving={isProcessing}
+            error={error}
           />
         )}
 
@@ -313,11 +318,13 @@ function MapDlcModal({
   onClose,
   onSubmit,
   isSaving,
+  error,
 }: {
   dlc: UnmappedDlc;
   onClose: () => void;
   onSubmit: (packCode: string, name: string, releaseDate: string, packType: SimsPackType) => void;
   isSaving: boolean;
+  error: string | null;
 }) {
   const [packCode, setPackCode] = useState('');
   const [name, setName] = useState(dlc.name);
@@ -330,18 +337,9 @@ function MapDlcModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <form onSubmit={handleSubmit} className="w-full max-w-md overflow-hidden rounded-[2rem] border border-border bg-card shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-border p-6">
-          <div>
-            <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Ánh xạ vào danh mục pack</div>
-            <h2 className="mt-2 text-xl font-black tracking-tight text-foreground line-clamp-1" title={dlc.name}>{dlc.name}</h2>
-          </div>
-          <button type="button" onClick={onClose} className="rounded-full border border-border p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="grid gap-4 p-6">
+    <AdminFormDialog eyebrow="Ánh xạ vào danh mục pack" title={dlc.name} error={error} busy={isSaving} onClose={onClose}>
+      <form onSubmit={handleSubmit}>
+        <div className="grid gap-4 p-6 md:grid-cols-2">
           <label className="space-y-2">
             <span className="text-xs font-black uppercase tracking-[0.18em] text-muted-foreground">Mã pack</span>
             <input
@@ -388,12 +386,12 @@ function MapDlcModal({
           </label>
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-border bg-muted p-5">
-          <button type="button" onClick={onClose} className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted">Hủy</button>
+          <button type="button" onClick={onClose} disabled={isSaving} className="rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-black text-foreground/70 hover:bg-muted disabled:opacity-50">Hủy</button>
           <button type="submit" disabled={isSaving || !packCode} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-black text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
             {isSaving ? 'Đang ánh xạ…' : 'Thêm vào danh mục'}
           </button>
         </div>
       </form>
-    </div>
+    </AdminFormDialog>
   );
 }

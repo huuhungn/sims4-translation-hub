@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, projects, semanticTranslationMemory, translations } from '@/db/schema';
-import { containsPattern } from '@/lib/like-pattern';
 import { DatabaseError, NotFoundError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
@@ -823,7 +822,7 @@ export async function listSemanticMemoryRecords(options: SemanticMemoryListOptio
     const whereClauses = [];
 
     if (q) {
-      const wildcard = containsPattern(q);
+      const wildcard = `%${q}%`;
       whereClauses.push(
         or(
           ilike(semanticTranslationMemory.englishText, wildcard),

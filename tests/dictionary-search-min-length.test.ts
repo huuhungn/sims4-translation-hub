@@ -4,7 +4,7 @@ import test from 'node:test';
 import { searchDictionary } from '../services/dictionary.service';
 
 test('a search text of 1-2 characters returns an empty result without a query', async () => {
-  // The last one is 4 code units before NFC and 2 characters after it.
+  // The last one is 3 code units before NFC and 2 characters after it.
   for (const q of ['q', '_', ' qz ', 'cả'.normalize('NFD')]) {
     assert.deepEqual(await searchDictionary({ q, page: 2, limit: 50 }), {
       items: [],

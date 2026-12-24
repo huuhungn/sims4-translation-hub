@@ -24,7 +24,7 @@ const HTML_ENTITY_MAP: Record<string, string> = {
   '&amp;': '&',
 };
 
-export function normalizeTabularHeader(value: string): string {
+function normalizeTabularHeader(value: string): string {
   return value
     .trim()
     .toLowerCase()
@@ -33,7 +33,7 @@ export function normalizeTabularHeader(value: string): string {
     .trim();
 }
 
-export function decodeHtmlEntities(input: string): string {
+function decodeHtmlEntities(input: string): string {
   let output = input;
 
   output = output.replace(
@@ -54,7 +54,7 @@ export function decodeHtmlEntities(input: string): string {
   return output;
 }
 
-export function sanitizeTabularCell(value: unknown): string {
+function sanitizeTabularCell(value: unknown): string {
   if (typeof value === 'string') {
     return decodeHtmlEntities(
       value
@@ -73,7 +73,7 @@ export function sanitizeTabularCell(value: unknown): string {
   return '';
 }
 
-export function preserveTabularCell(value: unknown): string {
+function preserveTabularCell(value: unknown): string {
   if (typeof value === 'string') {
     return value;
   }
@@ -85,7 +85,7 @@ export function preserveTabularCell(value: unknown): string {
   return '';
 }
 
-export function ensureUniqueTabularHeaders(rawHeaders: string[]): string[] {
+function ensureUniqueTabularHeaders(rawHeaders: string[]): string[] {
   const seen = new Map<string, number>();
 
   return rawHeaders.map((header, index) => {
@@ -121,7 +121,7 @@ export function detectTabularColumn(headers: string[], aliases: readonly string[
   return null;
 }
 
-export function getTabularSourceType(filename: string): TabularSourceType {
+function getTabularSourceType(filename: string): TabularSourceType {
   const extension = filename.split('.').pop()?.toLowerCase();
   if (extension === 'xls') {
     throw new Error('Legacy .xls files are not supported. Save the spreadsheet as .xlsx or .csv and upload again.');

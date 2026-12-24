@@ -194,10 +194,7 @@ function withCloseTie(flags: EvaluationRiskFlag[] | undefined): EvaluationRiskFl
 export {
   RECOMMENDED_SCORE_PERCENT,
   AUTO_APPROVE_MARGIN_PERCENT,
-  FORCE_APPROVE_MIN_SCORE_PERCENT,
   HARD_APPROVAL_RISK_FLAGS,
-  hasBlockingRisk,
-  hasTrustedRagAutoApproveEvidence,
   isSafeAutoApprovalCandidate,
   normalizeScorePercent,
   isCandidateNotScored,

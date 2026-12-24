@@ -2818,6 +2818,18 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
   that file's names after W6-02).
 - Verify: `STD`; knip unused exports dropped by at least 83 since W6-10a started.
 - Rollback: `REVERT`.
+- Roadmap correction (W6-10c executor, 2026-12-25): the list is now what `npx knip --include exports` reports, not the
+  audit's 60 names. knip listed 107 value exports before W6-10a and 88 after W6-10b (4 of them in `shared.ts`, not 15).
+  Every one was checked: none is imported anywhere, so the names that also appear in other files (separate copies,
+  `assert.match` on a bare name, comments) lose `export` too. `scripts/etl/wiki-knowledge-utils.ts` also drops 9 unused
+  re-exports from `lib/context-provider/wiki.ts`, which kept 6 in-file-only names of that file exported. Left exported:
+  `JOB_STATUSES`, `TRANSLATION_SUGGESTION_STATUSES`, `WORKSPACE_EMPTY_REASONS` (`types/index.ts`; used only as types, so
+  without `export` they are eslint warnings), `tokens` (`lib/design-tokens.ts`; the deprecation note of `adminTokens`
+  points to it) and `scoreSims4Relevance` (`lib/context-provider/wiki.ts`; dead, not in-file-only: a later wave may
+  delete it). `backfillTranslationContextTags` (`services/dlc-context.service.ts`) keeps it until a DB test characterizes
+  that file: `scripts/check-untouched-writers.mjs` refuses any added line there. `SCRATCH_BASE_URL`, `SEED_FILE_SLUG`
+  and `SEED_ROWS` in `scripts/ops/` also keep it: the two files are newer than the audit and W6-05c edits them at the
+  same time. The 79 unused exported types are not part of this wave.
 
 ### W6-11a Wiki run fingerprint: extract both builders verbatim
 - Type: pure-move; Size: block moves plus ~80; Deps: D3; Parallel: yes; OWNER-NOTIFY: no

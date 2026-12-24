@@ -13,7 +13,7 @@ const WORKSPACE_AI_JOB_ID_PATTERN = /^(?:workspace-ai:suggestion:|workspace-ai-s
 const BATCH_JOB_ID_PATTERN = /^(?:batch-translate:chunk:|batch-translate-chunk-)/;
 const WORKSPACE_BULK_AI_JOB_ID_PATTERN = /^workspace-bulk-ai-/;
 
-export function getEvaluationJobId(translationId: number): string {
+function getEvaluationJobId(translationId: number): string {
   return `eval-translation-${translationId}`;
 }
 

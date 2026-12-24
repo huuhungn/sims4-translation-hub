@@ -283,7 +283,7 @@ export function extractProtectedTokens(value: string): string[] {
     .map((item) => item.text);
 }
 
-export function extractSimsLiterals(value: string): string[] {
+function extractSimsLiterals(value: string): string[] {
   return extractProtectedSyntax(value)
     .filter((item) => item.kind === 'sims_literal')
     .map((item) => item.text);

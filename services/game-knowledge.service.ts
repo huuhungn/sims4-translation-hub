@@ -191,7 +191,7 @@ export async function searchGameKnowledge(
  */
 // Measured 2026-12-12 on 90 random normal UI strings (qwen3-embedding:8b, raw cosine before boosts):
 // top matches at raw similarity >= 0.80 were on topic, 0.75-0.78 mixed, below 0.75 mostly off topic.
-export const GAME_KNOWLEDGE_MAX_RAW_DISTANCE = 0.22;
+const GAME_KNOWLEDGE_MAX_RAW_DISTANCE = 0.22;
 
 /** Drops matches whose raw (unboosted) cosine distance is above the cutoff, so pack boosts cannot let weak matches in. */
 export function keepRelevantGameKnowledge(

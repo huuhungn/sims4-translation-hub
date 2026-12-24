@@ -12,7 +12,7 @@ export const JS_TRIM_CHARACTERS =
   '\t\n\v\f\r                  　﻿';
 
 // The row shows the saved Vietnamese text, or the AI suggestion when there is none.
-export const ROW_TARGET_TEXT_SQL = sql`coalesce(nullif(${translations.vietnameseText}, ''), ${translations.aiSuggestion})`;
+const ROW_TARGET_TEXT_SQL = sql`coalesce(nullif(${translations.vietnameseText}, ''), ${translations.aiSuggestion})`;
 
 // NFC, then trimmed like JS trim(). Pure ASCII text is already NFC, so it skips normalize(), the costliest step.
 function nfcTrimmed(text: SQL) {

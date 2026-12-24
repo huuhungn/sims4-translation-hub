@@ -227,7 +227,7 @@ export type PackSyncResult = {
   syncedAt: string;
 };
 
-export function comparePackCodes(left: string, right: string): number {
+function comparePackCodes(left: string, right: string): number {
   if (left === 'BASE_GAME' && right !== 'BASE_GAME') return -1;
   if (right === 'BASE_GAME' && left !== 'BASE_GAME') return 1;
 

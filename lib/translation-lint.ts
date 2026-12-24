@@ -358,7 +358,7 @@ const PLAIN_ENGLISH_WORD = /^["'(\[]?[A-Za-z]+(?:['-][A-Za-z]+)*[.,!?;:"')\]]*$/
  * untranslated. A Title Case run ("Blast from the Past", "Don't Wake the Llama") is taken as a kept-English name unless
  * the whole translation is the source unchanged with 4+ words ("Talk About the Weather").
  */
-export function findUntranslatedEnglish(source: string, target: string): string[] {
+function findUntranslatedEnglish(source: string, target: string): string[] {
   const sourcePlain = plainWords(source);
   const sourceWords = new Set(sourcePlain.join(' ').toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) ?? []);
   const targetPlain = plainWords(target);
@@ -387,7 +387,7 @@ const BRANCH_PATTERN = /\{([MFNSP])(\d+)\.([^{}]*)\}/g;
 const PLAIN_WORDS = /^[A-Za-z' -]*[A-Za-z][A-Za-z' -]*$/;
 
 /** Branches in the target that still hold the source's English words for the same letter and slot. */
-export function findEnglishBranches(source: string, target: string): string[] {
+function findEnglishBranches(source: string, target: string): string[] {
   const key = (m: RegExpMatchArray) => `${m[1]}${m[2]}.${m[3].trim().toLowerCase()}`;
   const english = new Set([...source.matchAll(BRANCH_PATTERN)].map(key));
   return [...new Set([...target.matchAll(BRANCH_PATTERN)]

@@ -5,7 +5,7 @@ import { EVALUATION_VERSION } from '@/domain/evaluation/freshness';
 
 export { EVALUATION_VERSION, isCandidateScoreStale, type EvaluationFreshnessContext } from '@/domain/evaluation/freshness';
 
-export function stableHash(value: unknown): string {
+function stableHash(value: unknown): string {
   return createHash('sha256')
     .update(JSON.stringify(value))
     .digest('hex');
@@ -18,7 +18,7 @@ export function buildEvaluationPromptHash(evaluationPrompt: string): string {
   });
 }
 
-export function buildEvaluationContextPackHash(value: unknown): string {
+function buildEvaluationContextPackHash(value: unknown): string {
   return stableHash({
     evaluationVersion: EVALUATION_VERSION,
     context: value,

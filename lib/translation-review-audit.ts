@@ -83,7 +83,7 @@ export function buildProtectedSyntaxAudit(sourceText: string, targetText: string
   };
 }
 
-export function buildGlossaryAudit(
+function buildGlossaryAudit(
   sourceText: string,
   targetText: string,
   glossaryEntries: ReviewGlossaryEntry[]

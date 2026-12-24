@@ -10,7 +10,7 @@ export const WORKSPACE_AI_GENERATION_QUEUE_NAME = 'workspace-ai-generation';
 export const WORKSPACE_BULK_AI_QUEUE_NAME = 'workspace-bulk-ai';
 export const DICTIONARY_REFERENCE_INDEX_QUEUE_NAME = 'dictionary-reference-index';
 export const KNOWLEDGE_SYNC_QUEUE_NAME = 'knowledge-sync';
-export const DICTIONARY_REFERENCE_REINDEX_RUN_CANCEL_PREFIX = 'reindex-run:';
+const DICTIONARY_REFERENCE_REINDEX_RUN_CANCEL_PREFIX = 'reindex-run:';
 export const DICTIONARY_REFERENCE_WORKER_HEARTBEAT_KEY =
   `${DICTIONARY_REFERENCE_INDEX_QUEUE_NAME}:worker-heartbeat:docker`;
 

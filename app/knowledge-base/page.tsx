@@ -15,12 +15,12 @@ import {
   RefreshCcw,
   Search,
   Server,
-  ShieldAlert,
   Square,
   TerminalSquare,
   XCircle,
 } from 'lucide-react';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
+import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import {
   buildKnowledgeSyncUiProgress,
   formatKnowledgeCount,
@@ -532,7 +532,7 @@ export default function KnowledgeBasePage() {
   }, [logs]);
 
   const addLog = useCallback((msg: string, type: KnowledgeLog['type'] = 'info') => {
-    const time = new Date().toLocaleTimeString('en-US', {
+    const time = new Date().toLocaleTimeString('vi-VN', {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',
@@ -1013,36 +1013,19 @@ export default function KnowledgeBasePage() {
         <RagQualityLabPanel />
       </div>
 
-      {confirmWikiFullOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 px-4">
-          <div className="w-full max-w-lg rounded-3xl border border-[#FDE68A] bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center gap-3 text-[#92400E]">
-              <ShieldAlert className="h-7 w-7" />
-              <h2 className="text-xl font-black">Xác nhận ảnh chụp wiki toàn bộ</h2>
-            </div>
-            <p className="mb-5 text-sm font-medium leading-relaxed text-[#4A6B7C]">
-              Wiki toàn bộ quét mọi trang thuộc namespace chính qua Fandom API và có thể đánh dấu dòng wiki cũ là bị thiếu. Chỉ dùng khi chủ động dựng lại toàn bộ, không dùng cho cập nhật định kỳ.
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setConfirmWikiFullOpen(false)}
-                className="rounded-xl border border-[#CBD5E1] px-4 py-2 text-sm font-black text-[#334155] transition hover:bg-[#F8FAFC]"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={() => {
-                  setConfirmWikiFullOpen(false);
-                  void queueKnowledgeSync('sync_wiki_full', { confirmFullSnapshot: true });
-                }}
-                className="rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-black text-white transition hover:bg-[#D97706]"
-              >
-                Chạy ảnh chụp wiki toàn bộ
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <WorkspaceConfirmDialog
+        isOpen={confirmWikiFullOpen}
+        title="Xác nhận ảnh chụp wiki toàn bộ"
+        description="Wiki toàn bộ quét mọi trang thuộc namespace chính qua Fandom API và có thể đánh dấu dòng wiki cũ là bị thiếu. Chỉ dùng khi chủ động dựng lại toàn bộ, không dùng cho cập nhật định kỳ."
+        confirmLabel="Chạy ảnh chụp wiki toàn bộ"
+        confirming={false}
+        tone="warning"
+        onCancel={() => setConfirmWikiFullOpen(false)}
+        onConfirm={() => {
+          setConfirmWikiFullOpen(false);
+          void queueKnowledgeSync('sync_wiki_full', { confirmFullSnapshot: true });
+        }}
+      />
     </AdminPageShell>
   );
 }
@@ -1073,7 +1056,7 @@ function formatAuditDate(value: string | null | undefined): string {
   if (!value) return 'không rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString('vi-VN', {
     hour12: false,
     year: 'numeric',
     month: '2-digit',
@@ -1087,7 +1070,7 @@ function formatWikiTimestamp(value: string | null | undefined): string {
   if (!value) return 'không rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${date.toLocaleString('en-US', {
+  return `${date.toLocaleString('vi-VN', {
     timeZone: 'UTC',
     hour12: false,
     year: 'numeric',

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   CheckCircle2,
   ChevronDown,
   Copy,
@@ -16,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
+import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import {
   getLocaleDisplayName,
   getPackDisplayName,
@@ -538,41 +538,16 @@ export default function DictionaryExplorerPage() {
           </div>
         ) : null}
 
-        {deleteModal ? (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-foreground/55 px-4 py-6">
-            <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl">
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-10 w-10 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10">
-                  <AlertCircle className="h-5 w-5 text-rose-700" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-xl font-black tracking-tight text-foreground">{deleteModal.title}</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{deleteModal.description}</p>
-                </div>
-              </div>
-
-              <div className="mt-5 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDeleteModal(null)}
-                  disabled={deleting}
-                  className="min-h-11 rounded-lg border border-border bg-secondary px-4 py-2 text-sm text-secondary-foreground transition-all duration-200 hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete()}
-                  disabled={deleting}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-sm font-semibold text-rose-700 transition-all duration-200 hover:border-rose-400/50 hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  {deleting ? 'Đang xóa…' : 'Xác nhận xóa'}
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
+        <WorkspaceConfirmDialog
+          isOpen={deleteModal !== null}
+          title={deleteModal?.title ?? ''}
+          description={deleteModal?.description ?? ''}
+          confirmLabel="Xác nhận xóa"
+          confirming={deleting}
+          error={message?.type === 'error' ? message.text : null}
+          onCancel={() => setDeleteModal(null)}
+          onConfirm={() => void handleDelete()}
+        />
 
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="grid gap-3 lg:grid-cols-[1.7fr_1fr_1fr_0.8fr]">

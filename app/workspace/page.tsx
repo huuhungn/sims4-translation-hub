@@ -6411,9 +6411,15 @@ function WorkspacePageContent() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
             >
               {activeErrorMessage}
+              {activeErrorMessage === listErrorForDisplay ? (
+                <button type="button" onClick={refreshList} className={cn(compactActionButtonBase, actionButtonVariants.outline)}>
+                  Tải lại danh sách
+                </button>
+              ) : null}
             </motion.div>
           ) : null}
         </AnimatePresence>

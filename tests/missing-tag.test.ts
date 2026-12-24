@@ -26,6 +26,7 @@ test('a number or neutral branch with translated words is not offered again', ()
 test('a verb form that the translation may leave out is not offered', () => {
   assert.equal(getNextMissingTag('{0.SimFirstName} {S0.is}{P0.are} here', '{0.SimFirstName} ở đây'), null);
   assert.equal(getNextMissingTag('{0.SimFirstName} {S0.is}{P0.are} {1.Money}', '{0.SimFirstName} ở'), '{1.Money}');
+  assert.equal(getNextMissingTag('{0.SimFirstName} {S0.is}{P0.are} here.\nBye', '{0.SimFirstName} here. Bye'), null);
 });
 
 test('a tag used twice in English is offered until the draft has both', () => {

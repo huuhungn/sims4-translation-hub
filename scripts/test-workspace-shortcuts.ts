@@ -28,6 +28,11 @@ assert.deepEqual(getWorkspaceShortcutAction(ev('S', { ctrlKey: true, shiftKey: t
 assert.deepEqual(getWorkspaceShortcutAction(ev('s', { metaKey: true, shiftKey: true }), free), { type: 'copy-source' });
 assert.equal(getWorkspaceShortcutAction(ev('s', { ctrlKey: true }), free), null);
 
+// Alt+M inserts the next missing tag; AltGr (Ctrl+Alt) types a character on some keyboards.
+assert.deepEqual(getWorkspaceShortcutAction(ev('m', { altKey: true }), free), { type: 'insert-missing-tag' });
+assert.equal(getWorkspaceShortcutAction(ev('m', { altKey: true, ctrlKey: true }), free), null);
+assert.equal(getWorkspaceShortcutAction(ev('m'), free), null);
+
 // Alt+ArrowDown/Up jump between rows; other modifier mixes and plain arrows do not.
 assert.deepEqual(getWorkspaceShortcutAction(ev('ArrowDown', { altKey: true }), free), { type: 'jump-unapproved', direction: 1 });
 assert.deepEqual(getWorkspaceShortcutAction(ev('ArrowUp', { altKey: true }), free), { type: 'jump-unapproved', direction: -1 });

@@ -104,7 +104,8 @@ function sequence(values: ProtectedSyntaxItem[]): string[] {
 // placeholder keeps its meaning, so a placeholder with or without the modifier is the same one.
 const XX_UPPER_MODIFIER_PATTERN = /\|xxupper(?=\})/gi;
 
-function syntaxKey(item: ProtectedSyntaxItem): string {
+/** The same for two items that stand for the same tag, whatever the words inside a branch are. */
+export function syntaxKey(item: ProtectedSyntaxItem): string {
   const branch = matchBranch(item);
   if (!branch) return sequence([item])[0].replace(XX_UPPER_MODIFIER_PATTERN, '');
   const inner = [...branch.inner.matchAll(BRANCH_INNER_SYNTAX_PATTERN)].map((match) => match[0]);

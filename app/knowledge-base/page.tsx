@@ -528,7 +528,9 @@ export default function KnowledgeBasePage() {
   const logsEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    logsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // The CSS reduced-motion rule does not cover an explicit JS smooth scroll.
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    logsEndRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
   }, [logs]);
 
   const addLog = useCallback((msg: string, type: KnowledgeLog['type'] = 'info') => {
@@ -815,7 +817,14 @@ export default function KnowledgeBasePage() {
                   </span>
                 </div>
 
-                <div className="relative h-5 w-full overflow-hidden rounded-full bg-[#E2E8F0] shadow-inner">
+                <div
+                  role="progressbar"
+                  aria-label="Tiến độ đồng bộ"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={activeProgress.isDeterminate ? percentage : undefined}
+                  className="relative h-5 w-full overflow-hidden rounded-full bg-[#E2E8F0] shadow-inner"
+                >
                   <div
                     className={`absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-[#88D946] to-[#7DCC3B] transition-all duration-500 ease-out shadow-[inset_0_-2px_4px_rgba(0,0,0,0.15)] ${isRunning && !activeProgress.isDeterminate ? 'animate-pulse' : ''}`}
                     style={{ width: activeProgress.isDeterminate ? `${percentage}%` : isRunning ? '40%' : '0%' }}
@@ -980,7 +989,7 @@ export default function KnowledgeBasePage() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 font-mono text-[14px] leading-relaxed tracking-tight text-[#334155] bg-[#FDFDFD]">
+          <div role="log" aria-label="Nhật ký đồng bộ kho tri thức" className="flex-1 overflow-y-auto p-6 font-mono text-[14px] leading-relaxed tracking-tight text-[#334155] bg-[#FDFDFD]">
             {logs.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-[#0086CE] opacity-40">
                 <TerminalSquare className="mb-4 h-16 w-16" />
@@ -1501,10 +1510,11 @@ function RagMaintenancePanel() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
+        <div role="alert" className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
           {error}
         </div>
       )}
+      <p className="sr-only" role="status">{notice}</p>
       {notice && (
         <div className="mb-4 rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-3 text-sm font-bold text-[#0F445B]">
           {notice}
@@ -1722,7 +1732,7 @@ function RagQualityLabPanel() {
       </form>
 
       {error && (
-        <div className="mt-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
+        <div role="alert" className="mt-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
           {error}
         </div>
       )}
@@ -2053,10 +2063,11 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
+        <div role="alert" className="mb-4 rounded-2xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm font-bold text-[#B91C1C]">
           {error}
         </div>
       )}
+      <p className="sr-only" role="status">{auditNotice}</p>
       {auditNotice && (
         <div className="mb-4 rounded-2xl border border-[#BDE0F5] bg-[#F0F9FF] p-3 text-sm font-bold text-[#0F445B]">
           {auditNotice}

@@ -532,6 +532,7 @@ export default function DictionaryExplorerPage() {
           </div>
         </section>
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <section
             className={cn(
@@ -551,6 +552,7 @@ export default function DictionaryExplorerPage() {
           Trang này quản lý các dòng bản tiếng Anh thô đã tải lên. Cài đặt prompt quản lý embedding vector của từ điển, lượt lập chỉ mục lại, cách ly và đặt lại; xóa dòng nguồn ở đây không tự dựng lại hay xóa bộ nhớ đệm vector.
         </AdminInfoCallout>
 
+        <p className="sr-only" role="status">{copyToast?.text}</p>
         {copyToast ? (
           <div className="pointer-events-none fixed right-6 top-6 z-50">
             <div className="inline-flex items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-3 py-2 text-sm font-semibold text-badge-emerald-foreground shadow-2xl shadow-black/30">

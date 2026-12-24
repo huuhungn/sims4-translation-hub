@@ -170,7 +170,7 @@ export function UnmappedDlcsExplorer() {
         </section>
 
         {error && (
-          <div className="rounded-3xl border border-badge-rose-border bg-badge-rose p-6 text-sm font-bold text-badge-rose-foreground">
+          <div role="alert" className="rounded-3xl border border-badge-rose-border bg-badge-rose p-6 text-sm font-bold text-badge-rose-foreground">
             {error}
           </div>
         )}

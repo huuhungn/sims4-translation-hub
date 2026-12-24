@@ -315,6 +315,7 @@ export function ConverterPage() {
         {/* Main area */}
         <section className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
 
+          <p className="sr-only" role="status">{isBusy ? 'Đang xử lý…' : phase === 'done' ? 'Chuyển đổi xong.' : ''}</p>
           {phase === 'done' && result ? (
             <div className="space-y-6">
               <div className="flex flex-col items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-6 py-8 text-center">
@@ -385,7 +386,14 @@ export function ConverterPage() {
                   </div>
 
                   {/* Bar */}
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    role="progressbar"
+                    aria-label="Tiến độ chuyển đổi"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(progress)}
+                    className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+                  >
                     <div className={cn('h-full rounded-full transition-all duration-500 ease-out', phase === 'uploading' ? 'bg-sky-500' : 'bg-amber-500')} style={{ width: `${progress}%` }} />
                   </div>
 
@@ -399,7 +407,7 @@ export function ConverterPage() {
 
               {/* Error */}
               {phase === 'error' && error && (
-                <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4">
+                <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4">
                   <AlertTriangle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
                   <p className="flex-1 text-sm font-bold text-rose-700">{error}</p>
                   <button type="button" onClick={reset} aria-label="Đóng thông báo lỗi" className="rounded-full p-1 text-rose-700 hover:text-rose-600"><X className="h-4 w-4" /></button>

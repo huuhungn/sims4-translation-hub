@@ -1051,6 +1051,7 @@ export function PacksExplorer({
 
         <StatsStrip packs={packs} />
 
+        <p className="sr-only" role="status">{notice?.text}</p>
         {notice ? (
           <div
             className={cn(

@@ -445,6 +445,7 @@ export default function GlossaryPage() {
           Thuật ngữ khóa được coi là thuật ngữ chuẩn. Dùng trang cài đặt Prompt để nạp hàng loạt bộ thuật ngữ Sims đề xuất; bảng này dùng để tìm chính xác, sửa, khóa/mở khóa và xóa từng thuật ngữ. Thuật ngữ đã loại vẫn được giữ trong danh sách làm hồ sơ nhưng prompt, việc khớp và kiểm tra sẽ bỏ qua chúng.
         </AdminInfoCallout>
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <div
             className={cn(

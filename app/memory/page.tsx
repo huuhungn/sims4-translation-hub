@@ -407,6 +407,7 @@ export default function MemoryPage() {
           </div>
         </div>
 
+        <p className="sr-only" role="status">{message?.text}</p>
         {message ? (
           <div
             className={cn(

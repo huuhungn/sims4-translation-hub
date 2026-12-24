@@ -305,7 +305,14 @@ function Alert(props: { message: UploadMessage }) {
 
 function Progress(props: { value: number }) {
   return (
-    <div className="h-3 overflow-hidden rounded-full bg-muted">
+    <div
+      role="progressbar"
+      aria-label="Tiến độ tải lên"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(props.value)}
+      className="h-3 overflow-hidden rounded-full bg-muted"
+    >
       <div className="h-full rounded-full bg-blue-600 transition-all duration-300" style={{ width: `${props.value}%` }} />
     </div>
   );
@@ -1096,7 +1103,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
       </div>
 
       {error ? (
-        <div className="mt-4 rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-sm font-semibold text-badge-amber-foreground">
+        <div role="alert" className="mt-4 rounded-xl border border-badge-amber-border bg-badge-amber px-4 py-3 text-sm font-semibold text-badge-amber-foreground">
           {error}
         </div>
       ) : null}
@@ -1685,6 +1692,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         </label>
       </Card>
 
+      <p className="sr-only" role="status">{message?.text}</p>
       {message ? <Alert message={message} /> : null}
 
       {progress ? (

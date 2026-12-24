@@ -42,6 +42,10 @@ try {
     }
     console.error('[generate-empty] Add a migration for the schema change (npm run db:generate) and commit its snapshot.');
     process.exitCode = 1;
+  } else if (!/No schema changes/.test(`${run.stdout}${run.stderr}`)) {
+    // drizzle-kit exits 0 without files when it aborts a rename prompt (no TTY), so only its own "no changes" line passes.
+    console.error('[generate-empty] drizzle-kit generate did not report "No schema changes" (a rename prompt or an error aborted it).');
+    process.exitCode = 1;
   } else {
     console.log('[generate-empty] drizzle-kit generate emitted nothing.');
   }

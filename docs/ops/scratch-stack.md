@@ -35,7 +35,8 @@ selftest                # guard refusals and dump selection on fake inputs; touc
 [db-backup-restore.md](db-backup-restore.md)). It needs twice the dump size free on D:, stops scratch web and worker,
 drops and recreates `sims4_hub_scratch`, restores with `cmd.exe` redirection (Windows PowerShell 5.1 pipes corrupt
 binary streams), then runs `npm run db:migrate` against SCRATCH unless `-NoMigrate`. Baselines (`MCP-CHECK`,
-`NET-CHECK`) always pass the pinned `RefactorBase` dump with `-Dump`.
+`NET-CHECK`) always pass the pinned dump `D:\dev-cold\Sims4Hub_PreDeploy_2026-12-16_v2.dump` with `-Dump` (it replaced
+the lost `RefactorBase` dump; see `docs/refactor/ROADMAP.md`, "Pinned SCRATCH for baselines").
 
 ## `NET-CHECK` page captures
 
@@ -43,7 +44,7 @@ binary streams), then runs `npm run db:migrate` against SCRATCH unless `-NoMigra
 tasks pages in headless Chromium (Playwright, pinned in `devDependencies`) and compares every `/api/` request and an
 aria snapshot after each scripted step with `tests/fixtures/network/<page>.json` and `<page>.aria.json`. It refuses any
 base but `http://127.0.0.1:3100` before a browser starts (`--self-test`) and reads the admin password only from
-`.env.scratch`. On a fresh pinned restore (`restore -Dump <RefactorBase>`, `up`):
+`.env.scratch`. On a fresh pinned restore (`restore -Dump <pinned dump>`, `up`):
 
 ```powershell
 $env:DATABASE_URL = (Select-String '^DATABASE_URL=(.+)$' .env.scratch).Matches[0].Groups[1].Value
@@ -52,8 +53,11 @@ foreach ($page in 'workspace', 'prompts', 'ai-tasks') { node tests/e2e/capture-n
 ```
 
 Each page runs once, in that order: the workspace session writes and queues the jobs the AI tasks session opens, so a
-second run on the same restore differs, and `--page ai-tasks` alone on a fresh restore fails. `MCP-CHECK` also differs
-after the page sessions: run it on a fresh restore before them, or on its own restore. Ids, times, dates and durations are normalized; timer-driven requests are
+second run on the same restore differs, and `--page ai-tasks` alone on a fresh restore fails. `MCP-CHECK` and `NET-CHECK`
+each run on their own fresh restore, never one after the other on the same copy: after the page sessions `MCP-CHECK`
+differs, and after `MCP-CHECK` the AI tasks list shows the jobs its routes queued and the prompts page counts the rows
+they approved. The `NET-CHECK` baselines are recaptured on their own fresh restore after the open UI PRs that change
+these pages merge, and before D5. Ids, times, dates and durations are normalized; timer-driven requests are
 listed once per page under `polled`, the rest once per step, sorted. Without `--check` the fixtures are rewritten.
 
 ## Guard

@@ -33,13 +33,15 @@ const SCORES: Record<string, Record<string, unknown>> = {
   'no fields': {},
 };
 
-async function sqlVerdicts(input: ScoreFreshnessSqlInput): Promise<Record<string, { stale: boolean; fresh: boolean }>> {
+async function sqlVerdicts(input: ScoreFreshnessSqlInput): Promise<Record<string, { stale: boolean; fresh: boolean | null }>> {
+  const { promptHash } = input;
+  const fresh = promptHash === null ? sql`null::boolean` : freshScoreSql(sql, 'score', { ...input, promptHash }, ' and ');
   const elements = Object.entries(SCORES).map(([key, score]) => ({ ...score, key }));
-  const rows = await db.execute<{ key: string; stale: boolean; fresh: boolean }>(sql`
+  const rows = await db.execute<{ key: string; stale: boolean; fresh: boolean | null }>(sql`
     select
       score ->> 'key' as key,
       (${staleScoreSql(sql, 'score', input, ' or ')}) as stale,
-      (${freshScoreSql(sql, 'score', input, ' and ')}) as fresh
+      (${fresh}) as fresh
     from jsonb_array_elements(${JSON.stringify(elements)}::jsonb) as score
   `);
   return Object.fromEntries(Array.from(rows, (row) => [row.key, { stale: row.stale, fresh: row.fresh }]));
@@ -70,7 +72,6 @@ test('with no prompt hash the SQL still compares the model name; isCandidateScor
     const versionStale = tsStale(key, null);
     const modelStale = !(SCORES[key].modelName === CURRENT.modelName);
     assert.equal(verdicts[key].stale, versionStale || modelStale, `${key}: SQL stale`);
-    assert.equal(verdicts[key].fresh, !(versionStale || modelStale), `${key}: SQL fresh`);
   }
   assert.equal(verdicts['other model'].stale, true);
   assert.equal(tsStale('other model', null), false, 'the TS rule ignores the model without a freshness context');

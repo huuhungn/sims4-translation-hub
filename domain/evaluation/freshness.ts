@@ -53,8 +53,14 @@ function scoreFreshnessSql<T>(
   return sql(Object.assign(strings, { raw: strings }), ...conditions.map(([, value]) => value));
 }
 
-// Matches the scores `isCandidateScoreStale` keeps: every field equal to the current one.
-export function freshScoreSql<T>(sql: SqlTag<T>, column: string, input: ScoreFreshnessSqlInput, joiner: string): T {
+// Matches the scores `isCandidateScoreStale` keeps: every field equal to the current one. The hash is required here:
+// the approval script selects rows with this, and dropping the condition would select scores of an old prompt.
+export function freshScoreSql<T>(
+  sql: SqlTag<T>,
+  column: string,
+  input: ScoreFreshnessSqlInput & { promptHash: string },
+  joiner: string
+): T {
   return scoreFreshnessSql(sql, column, input, '=', joiner);
 }
 

@@ -2581,6 +2581,22 @@ SPEC G5 (warn level), G7. Exit: 0 cycles; boundary lint warnings only on allowli
 - Verify: `STD`; `npx eslint .` warnings only on allowlisted files.
 - Acceptance: a new violation outside the allowlist fails CI (`--max-warnings` tied to the allowlist count).
 - Rollback: `REVERT`.
+- Roadmap correction (W6-04, 2026-12-25, at execution): (1) Only allowlisted files get the rules at warn level; every
+  other file gets them as errors, so `npx eslint .` already fails locally on a new violation. The allowlist maps each
+  file to its number of violations; CI passes the sum to `--max-warnings`, and
+  `tests/architecture/boundary-lint.test.ts` (new, not in the `Files` line, like the `ci.yml` lint step) fails when a
+  count differs from the code. A wave that cleans a file removes its entry and edits neither `ci.yml` nor the config.
+  CI also fails a PR that raises the total, and the test also counts a violation that a comment hides.
+  (2) The patterns also cover `import()`, through `no-restricted-syntax`. (3) `contracts/` may use `import type` from
+  `types/`, as `domain/` may (SPEC G4); rule 2 of AUDIT-SUMMARY does not name that folder. (4) SPEC G5 also forbids
+  `next` in `services`, `lib`, `db` and `workers`; that is included. (5) Not expressed in lint: "through their facade"
+  in rule 4 (the facades come with Phases 7 and 8). (6) Domain exception, as W5-02 asked: `domain/stbl/xml-codec.ts`
+  alone may import `fast-xml-parser`. (7) Today's list has 24 files with 55 violations: 17 `app/api` files that import
+  the DB, `app/api/workspace/approved-quality-audit/route.ts` (imports `scripts/`), and six files that no later wave
+  clears, although W9-08 needs an empty list: `app/page.tsx`, `app/dashboard/page.tsx` and `app/packs/page.tsx` (server
+  components that call a service), `contracts/workspace.ts` (two types from `lib/`), `lib/api-response.ts`
+  (`next/server`) and `lib/knowledge-sync.manager.ts` (calls a service). They need a row before W9-08. Scope, data
+  safety and SPEC constraints are unchanged.
 
 ### W6-05a `scripts/ops/_lib`: cli and hub-client, approval scripts
 - Type: refactor; Size: ~350; Deps: D3 (W3-06, W5-06 inside); Parallel: yes with W6-01..W6-04; OWNER-NOTIFY: no

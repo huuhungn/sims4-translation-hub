@@ -1,8 +1,5 @@
-// Wiki import run fingerprint and bucket builders, moved verbatim from the list route and the archive service
-// (W6-11a; the archive pair gained an `Archive` prefix so both fit in one file). The two copies still differ
-// (namespaceScope, empty-string trimming, the fanon source label); W6-11b makes one fingerprint.
-
-// List route (`app/api/knowledge/wiki-runs/route.ts`) builders.
+// Wiki import run fingerprint (one for the list route and the archive service, SPEC default 13) and the two bucket
+// builders, which still differ on the fanon source label.
 
 export function getSummaryString(summary: Record<string, unknown>, key: string): string | null {
   const value = summary[key];
@@ -14,19 +11,20 @@ export function getSummaryNumber(summary: Record<string, unknown>, key: string):
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/** A blank string counts as missing, so a blank `maxRevisionTimestamp` still falls back to `dumpTimestamp`. */
 export function getWikiRunFingerprint(run: {
   processedCount: number;
   summary: Record<string, unknown>;
 }): string {
-  const sourceLabel = getSummaryString(run.summary, 'sourceLabel') ?? 'unknown_source';
-  const apiMode = getSummaryString(run.summary, 'apiMode') ?? 'local';
-  const namespaceScope = getSummaryString(run.summary, 'namespaceScope') ?? inferNamespaceScope(sourceLabel);
+  const sourceLabel = readString(run.summary, 'sourceLabel') ?? 'unknown_source';
+  const apiMode = readString(run.summary, 'apiMode') ?? 'local';
+  const namespaceScope = readString(run.summary, 'namespaceScope') ?? inferNamespaceScope(sourceLabel);
   const pageCount = getSummaryNumber(run.summary, 'pageCount') ?? 'n/a';
   const chunkCount = getSummaryNumber(run.summary, 'chunkCount') ?? run.processedCount;
   const maxRevisionId = getSummaryNumber(run.summary, 'maxRevisionId') ?? 'n/a';
   const maxRevisionTimestamp =
-    getSummaryString(run.summary, 'maxRevisionTimestamp') ??
-    getSummaryString(run.summary, 'dumpTimestamp') ??
+    readString(run.summary, 'maxRevisionTimestamp') ??
+    readString(run.summary, 'dumpTimestamp') ??
     'n/a';
 
   return [
@@ -59,7 +57,7 @@ export function inferNamespaceScope(sourceLabel: string | null | undefined): 'ma
   return 'unknown';
 }
 
-// Archive service (`services/wiki-run-archive.service.ts`) builders.
+// Archive service (`services/wiki-run-archive.service.ts`) helpers.
 
 export type WikiRunRow = {
   id: string;
@@ -78,29 +76,6 @@ export function asObject(value: unknown): Record<string, unknown> {
 export function readString(summary: Record<string, unknown>, key: string): string | null {
   const value = summary[key];
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
-}
-
-export function readNumber(summary: Record<string, unknown>, key: string): number | string {
-  const value = summary[key];
-  return typeof value === 'number' && Number.isFinite(value) ? value : 'n/a';
-}
-
-export function getArchiveWikiRunFingerprint(input: {
-  processedCount: number;
-  summary: Record<string, unknown>;
-}): string {
-  return [
-    readString(input.summary, 'sourceLabel') ?? 'unknown_source',
-    readString(input.summary, 'apiMode') ?? 'local',
-    readNumber(input.summary, 'pageCount'),
-    readNumber(input.summary, 'chunkCount') === 'n/a'
-      ? input.processedCount
-      : readNumber(input.summary, 'chunkCount'),
-    readNumber(input.summary, 'maxRevisionId'),
-    readString(input.summary, 'maxRevisionTimestamp') ??
-      readString(input.summary, 'dumpTimestamp') ??
-      'n/a',
-  ].join('|');
 }
 
 export function getArchiveWikiRunBucket(row: WikiRunRow): string {

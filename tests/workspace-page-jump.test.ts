@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getFirstJumpPage, getPageJumpStep, type PageJump } from '../lib/workspace-page-jump';
+import { getPageJumpStep, type PageJump } from '../lib/workspace-page-jump';
 
 const row = (id: string, status = 'needs_review') => ({ id: `target:${id}`, sourceId: id, status });
 const jump = (patch: Partial<PageJump> = {}): PageJump => ({
@@ -47,14 +47,4 @@ test('after a reload of the same page only the rows that slid in count', () => {
 
 test('nothing is left when the reload finds fewer pages than the open one', () => {
   assert.deepEqual(getPageJumpStep(jump(), { rows: [row('z')], page: 1, totalPages: 1 }), { stop: 'end' });
-});
-
-test('a filtered page with approved rows is loaded again before the page after it', () => {
-  const base = { rows: [row('a', 'approved'), row('b')], page: 2, direction: 1, unapprovedOnly: true, filtered: true } as const;
-  assert.equal(getFirstJumpPage(base), 2);
-  assert.equal(getFirstJumpPage({ ...base, rows: [row('b')] }), 3);
-  assert.equal(getFirstJumpPage({ ...base, filtered: false }), 3);
-  assert.equal(getFirstJumpPage({ ...base, direction: -1 }), 1);
-  // Right after an approval the list may not show the new status yet.
-  assert.equal(getFirstJumpPage({ ...base, rows: [row('b')], unapprovedOnly: false }), 2);
 });

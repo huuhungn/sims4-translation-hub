@@ -42,7 +42,7 @@ import {
 } from 'lucide-react';
 import { formatNumber } from '@/lib/format-number';
 import { findRowToOpen } from '@/lib/workspace-open-row';
-import { getFirstJumpPage, getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
+import { getPageJumpStep, PAGE_JUMP_LIMIT, pageJumpRowKey, type PageJump } from '@/lib/workspace-page-jump';
 import { cn } from '@/lib/utils';
 import { RECOMMENDED_SCORE_PERCENT } from '@/domain/approval-policy/auto-approval';
 import { toBulkApprovalUndoEntries, type BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
@@ -2419,6 +2419,7 @@ function WorkspacePageContent() {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [pageJumping, setPageJumping] = useState(false);
   // Undo for the last bulk approve, shown only while its own success message is on screen.
   const [bulkApproveUndo, setBulkApproveUndo] = useState<{ entries: BulkApprovalUndoEntry[]; message: string } | null>(null);
   const [undoingBulkApprove, setUndoingBulkApprove] = useState(false);
@@ -2743,7 +2744,7 @@ function WorkspacePageContent() {
   const detailAiBusy = isQueueItemBusy(detailQueueItem) || isDetailProcessing;
   const detailEvaluationBusy = isEvaluationQueueItemBusy(detailQueueItem);
   const detailGenerationBusy = isGenerationQueueItemBusy(detailQueueItem);
-  const detailMutationLocked = detailAiBusy;
+  const detailMutationLocked = detailAiBusy || pageJumping;
   const evaluateOptionsLabel =
     evaluatingSuggestionId === -1
       ? 'Đang xếp hàng…'
@@ -3219,11 +3220,16 @@ function WorkspacePageContent() {
     }
   }, [detail, draftText, loadDraftBaseline, resetDraftHistory, selectedId]);
 
-  // A move to the next unapproved row that waits for another page; `from` is the load it started after.
-  const pageJumpRef = useRef<(PageJump & { from: { page: number } | null }) | null>(null);
+  // A move to the next unapproved row that waits for another page. `from` and `fromState` are what the list showed at
+  // the start. Until it ends the draft, the ticks and the open row are locked: the landing would drop a change to them.
+  const pageJumpRef = useRef<(PageJump & { from: { page: number }; fromState: typeof listState }) | null>(null);
+  const setPageJump = useCallback((jump: typeof pageJumpRef.current) => {
+    pageJumpRef.current = jump;
+    setPageJumping(jump !== null);
+  }, []);
   useEffect(() => {
-    pageJumpRef.current = null;
-  }, [aiScoreFilter, contentFilter, deferredSearchQuery, scopeKey, sortOrder, sourceFilter, statusFilter, workspacePageSize]);
+    setPageJump(null);
+  }, [aiScoreFilter, contentFilter, deferredSearchQuery, scopeKey, setPageJump, sortOrder, sourceFilter, statusFilter, workspacePageSize]);
 
   // After the draft effect above: a rename here changes its ref, and it must not see that with the old selection.
   const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
@@ -3232,16 +3238,17 @@ function WorkspacePageContent() {
     if (openRowInList) rowsWithOpenRowRef.current = items;
 
     const jump = pageJumpRef.current;
-    if (jump && (listState.kind === 'error' || (listState.kind === 'ready' && listState.refreshError))) {
-      pageJumpRef.current = null;
+    const loadFailed = listState.kind === 'error' || (listState.kind === 'ready' && Boolean(listState.refreshError));
+    if (jump && loadFailed && listState !== jump.fromState) {
+      setPageJump(null);
     } else if (jump && loadedWorkspacePage && loadedWorkspacePage !== jump.from && loadedWorkspacePage.page === workspacePage) {
       const step = getPageJumpStep(jump, { rows: items, page: workspacePage, totalPages: workspaceTotalPages });
       if ('page' in step) {
-        pageJumpRef.current = { ...jump, page: step.page, pagesLeft: jump.pagesLeft - 1, from: loadedWorkspacePage };
+        setPageJump({ ...jump, page: step.page, pagesLeft: jump.pagesLeft - 1, from: loadedWorkspacePage, fromState: listState });
         setWorkspacePage(step.page);
         return;
       }
-      pageJumpRef.current = null;
+      setPageJump(null);
       if ('open' in step) {
         setSelectedId(step.open);
         return;
@@ -3282,6 +3289,7 @@ function WorkspacePageContent() {
     loadedWorkspacePage,
     renameRow,
     selectedId,
+    setPageJump,
     setSelectedId,
     setWorkspacePage,
     workspacePage,
@@ -3778,10 +3786,10 @@ function WorkspacePageContent() {
     (nextPage: number) => {
       const safePage = Math.min(Math.max(1, Math.floor(nextPage || 1)), Math.max(1, workspaceTotalPages));
       clearSelection();
-      pageJumpRef.current = null;
+      setPageJump(null);
       setWorkspacePage(safePage);
     },
-    [clearSelection, setWorkspacePage, workspaceTotalPages]
+    [clearSelection, setPageJump, setWorkspacePage, workspaceTotalPages]
   );
 
   const applyPageJumpValue = useCallback(() => {
@@ -4605,6 +4613,7 @@ function WorkspacePageContent() {
     index: number,
     isCheckboxClick = false
   ) => {
+    if (pageJumpRef.current) return;
     if (isCheckboxClick) {
       setAllWorkspaceSelected(false);
     }
@@ -4612,11 +4621,13 @@ function WorkspacePageContent() {
   }, [selectionHandleInteraction]);
 
   const handleCheckboxInteraction = useCallback((id: string, index: number) => {
+    if (pageJumpRef.current) return;
     setAllWorkspaceSelected(false);
     selectionHandleCheckboxInteraction(id, index);
   }, [selectionHandleCheckboxInteraction]);
 
   const toggleSelectAllVisible = useCallback(() => {
+    if (pageJumpRef.current) return;
     setAllWorkspaceSelected(false);
 
     if (allVisibleSelected) {
@@ -4629,6 +4640,7 @@ function WorkspacePageContent() {
   }, [allVisibleSelected, selectableVisibleItemIds, setSelectedIds]);
 
   const selectAllAcrossWorkspace = () => {
+    if (pageJumpRef.current) return;
     if (totalItems <= 0) {
       return;
     }
@@ -5607,16 +5619,20 @@ function WorkspacePageContent() {
 
   /** Goes on to the pages after (or before) this one when it holds no row to move to. */
   const startPageJump = (direction: 1 | -1, unapprovedOnly: boolean) => {
-    if (pageJumpRef.current || listState.kind !== 'ready') return;
-    const rows = itemsRef.current;
-    const page = getFirstJumpPage({ rows, page: workspacePage, direction, unapprovedOnly, filtered: hasActiveWorkspaceFilter });
+    if (pageJumpRef.current || !loadedWorkspacePage) return;
+    // After a failed load the rows are still those of the page before it.
+    const { page: shownPage } = loadedWorkspacePage;
+    // Under a filter the rows saved or approved here leave this page at the next load and rows of the next page slide
+    // into their place, so this page is loaded again first.
+    const page = direction === 1 && hasActiveWorkspaceFilter ? shownPage : shownPage + direction;
     const jump = {
       direction,
       unapprovedOnly,
       page,
       pagesLeft: PAGE_JUMP_LIMIT,
-      seen: new Set(rows.map(pageJumpRowKey)),
+      seen: new Set(itemsRef.current.map(pageJumpRowKey)),
       from: loadedWorkspacePage,
+      fromState: listState,
     };
     if (page < 1 || page > workspaceTotalPages || (unapprovedOnly && statusFilter === 'approved')) {
       setSuccessMessage(getJumpEndMessage(jump));
@@ -5626,7 +5642,7 @@ function WorkspacePageContent() {
       setErrorMessage('Dòng tiếp theo nằm ở trang khác. Hãy bỏ chọn các dòng đang tích rồi chuyển, vì sang trang sẽ mất các dấu tích.');
       return;
     }
-    pageJumpRef.current = jump;
+    setPageJump(jump);
     setErrorMessage(null);
     if (page === workspacePage) refreshList();
     else setWorkspacePage(page);
@@ -5737,6 +5753,7 @@ function WorkspacePageContent() {
       };
       const goToRow = (nextItem: WorkspaceListItem) => {
         event.preventDefault();
+        if (pageJumpRef.current) return;
         if (!draftBlocksMove()) setSelectedId(nextItem.id);
       };
       const rowKeyAction = getWorkspaceRowKeyAction(event, {
@@ -7752,7 +7769,9 @@ function WorkspacePageContent() {
                         onKeyUp={(event) => rememberDraftSelection(event.currentTarget)}
                         onSelect={(event) => rememberDraftSelection(event.currentTarget)}
                         spellCheck={false}
-                        disabled={savingSuggestion || detailMutationLocked}
+                        disabled={savingSuggestion || detailAiBusy}
+                        // Read-only, not disabled: the focus stays here for the row that opens next.
+                        readOnly={pageJumping}
                         placeholder="Soạn gợi ý bản dịch mới tại đây…"
                         className="min-h-[180px] w-full rounded-2xl border border-border bg-card/50 px-4 py-4 text-sm leading-relaxed text-foreground outline-none transition-all duration-200 placeholder:text-muted-foreground focus:border-blue-500/40 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-80"
                       />

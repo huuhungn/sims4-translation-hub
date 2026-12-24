@@ -17,23 +17,6 @@ export type PageJump = {
 // The row id changes with the first translation, the source id does not.
 export const pageJumpRowKey = (row: Row) => row.sourceId ?? row.id;
 
-/**
- * The first page to load. Under a filter the rows approved here leave this page at the next load and rows of the next
- * page slide into their place, so this page is loaded again first.
- */
-export function getFirstJumpPage(input: {
-  rows: ReadonlyArray<Row>;
-  page: number;
-  direction: 1 | -1;
-  unapprovedOnly: boolean;
-  filtered: boolean;
-}): number {
-  const { rows, page, direction, unapprovedOnly, filtered } = input;
-  if (direction === -1) return page - 1;
-  const approvedHere = !unapprovedOnly || rows.some((row) => row.status === 'approved');
-  return filtered && approvedHere ? page : page + 1;
-}
-
 /** What to do with the page that was just loaded: open a row of it, load another page, or stop. */
 export function getPageJumpStep(
   jump: PageJump,

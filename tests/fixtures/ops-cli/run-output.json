@@ -218,6 +218,39 @@
       ".omx/state/full-game-automation-runs/full-game-2026-01-02T03-04-05-678Z-00000000.json": "{\n  \"runId\": \"full-game-2026-01-02T03-04-05-678Z-00000000\",\n  \"createdAt\": \"2026-01-02T03:04:05.678Z\",\n  \"updatedAt\": \"2026-01-02T03:04:05.678Z\",\n  \"selectedRows\": [\n    {\n      \"id\": 101,\n      \"status\": \"needs_review\",\n      \"bucket\": \"stale_or_not_scored\",\n      \"shouldTranslate\": false,\n      \"reason\": \"Row needs fresh scored evidence before approval trust.\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    },\n    {\n      \"id\": 102,\n      \"status\": \"needs_review\",\n      \"bucket\": \"stale_or_not_scored\",\n      \"shouldTranslate\": false,\n      \"reason\": \"Row needs fresh scored evidence before approval trust.\",\n      \"sourcePreview\": \"Give {0.SimFirstName} the very very very very very very very very very very very very very very very very very very very very very very ver...\"\n    }\n  ],\n  \"nextIndex\": 2,\n  \"windowSize\": 25,\n  \"translateChunkSize\": 3,\n  \"evaluateChunkSize\": 1,\n  \"maxLlmOptions\": null,\n  \"rowTimeoutMs\": 180000,\n  \"evaluationMode\": \"quality\",\n  \"includeApprovedWarnings\": false,\n  \"deepReviewLimit\": 0,\n  \"inFlightWindow\": null,\n  \"queuedTranslateIds\": [],\n  \"queuedEvaluationIds\": [\n    101,\n    102\n  ],\n  \"queuedDeepEvaluateIds\": [],\n  \"approvedIds\": [\n    101,\n    102\n  ],\n  \"skippedApprovalIds\": [],\n  \"failedJobIds\": [],\n  \"windows\": [\n    {\n      \"index\": 1,\n      \"ids\": [\n        101,\n        102\n      ],\n      \"translateIds\": [],\n      \"evaluateIds\": [\n        101,\n        102\n      ],\n      \"deepEvaluateIds\": [],\n      \"approvedIds\": [\n        101,\n        102\n      ],\n      \"skippedIds\": [],\n      \"actionCounts\": {\n        \"approved\": 2\n      },\n      \"notScoredCount\": 1,\n      \"hardBlockerCount\": 0,\n      \"failedJobCount\": 0,\n      \"startedAt\": \"2026-01-02T03:04:05.678Z\",\n      \"finishedAt\": \"2026-01-02T03:04:05.678Z\"\n    }\n  ],\n  \"consecutiveHighNotScoredWindows\": 1,\n  \"stopReason\": null,\n  \"reportPath\": \".omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.md\",\n  \"jsonReportPath\": \".omx/reports/full-game-automation-full-game-2026-01-02T03-04-05-678Z-00000000.json\"\n}\n"
     }
   },
+  "glossary-impact-audit": {
+    "exitCode": null,
+    "requests": [],
+    "stdout": [
+      "Glossary impact audit complete.",
+      "Approved rows needing review: 0",
+      "Report: out/g.md"
+    ],
+    "files": {
+      "out/g.md": "{\"terms\":[],\"totals\":{\"approvedReview\":0},\"options\":{\"sampleLimit\":5,\"terms\":[\"Sim\",\"Lot\"],\"statuses\":[\"approved\"],\"includeEvidence\":true}}"
+    }
+  },
+  "glossary-impact-audit, json": {
+    "exitCode": null,
+    "requests": [],
+    "stdout": [
+      "{\n  \"terms\": [],\n  \"totals\": {\n    \"approvedReview\": 0\n  },\n  \"options\": {\n    \"sampleLimit\": 20,\n    \"includeEvidence\": false\n  }\n}"
+    ],
+    "files": {}
+  },
+  "glossary-term-suggestions": {
+    "exitCode": 0,
+    "requests": [],
+    "stdout": [
+      "Project 101: 2 approved rows, 2 glossary rows.",
+      "Candidates: 2",
+      "  1. Book Shop | 1 strings, 1x, case 1 | Mở Tiệm Đá Quý (100%)",
+      "Written: terms.csv"
+    ],
+    "files": {
+      "terms.csv": "term,category,occurrences,source,sample_context,vietnamese,vi_share,rows,case_ratio\n\"Book Shop\",\"string_mined\",1,\"approved-strings\",\"Open the Gem Shop or the Book Shop, then the Rose Shop.\",\"Mở Tiệm Đá Quý\",1,1,1\n\"Gem Shop\",\"string_mined\",1,\"approved-strings\",\"Open the Gem Shop or the Book Shop, then the Rose Shop.\",\"Mở Tiệm Đá Quý\",1,1,1"
+    }
+  },
   "quality-evaluation-run": {
     "exitCode": 0,
     "requests": [

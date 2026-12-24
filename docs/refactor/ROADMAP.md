@@ -127,7 +127,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W4-02 | Trigram indexes as a migration | db-schema | todo | - |
 | W4-03 | Repair migration for objects proven missing (conditional) | db-schema | todo | - |
 | W4-04 | Snapshot rebaseline, schema-declared indexes, generate-empty check | db-schema | todo | - |
-| W4-05 | Live apply of W4-01..W4-04 | db-schema | todo | - |
+| W4-05 | Live apply of W4-01..W4-04 | db-schema | merged | - |
 | W5-00 | `domain/text/` moves and worker image `domain` folder | pure-move | todo | - |
 | W5-01 | `domain/stbl/` file moves | pure-move | todo | - |
 | W5-02 | STBL codec consolidation and `services` off `scripts/release` | refactor | todo | - |

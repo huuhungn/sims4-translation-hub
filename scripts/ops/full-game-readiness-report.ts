@@ -1,5 +1,5 @@
 import '../../lib/env-loader-config';
-import { readdir, readFile, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -12,6 +12,7 @@ import { getOpsQueueHealth } from '../../services/ops.service';
 import { getActivePrompts } from '../../services/prompt.service';
 import type { CandidateScore } from '../../types';
 import { buildApprovedQualityAudit } from './approved-quality-sweep';
+import { REPORT_DIR, timestampSlug, writeReportPair } from './_lib/reports';
 
 type ScoreFreshnessSummary = {
   translationsWithScores: number;
@@ -55,7 +56,6 @@ type Gate = {
   detail: string;
 };
 
-const REPORT_DIR = path.join('.omx', 'reports');
 const FANON_REFERENCE_CONFIDENCE = 'fanon_reference';
 const MANUAL_REVIEW_HARD_BLOCKERS = new Set([
   'source_copy',
@@ -76,10 +76,6 @@ const APPROVED_WARNING_KEEP_CATEGORIES = new Set([
 
 function percent(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 1000) / 10 : 0;
-}
-
-function stamp(): string {
-  return new Date().toISOString().replace(/[:.]/g, '-');
 }
 
 async function getScoreFreshnessSummary(): Promise<ScoreFreshnessSummary> {
@@ -436,8 +432,7 @@ async function main() {
       ? 'Ready to run staged full-game automation: Translate missing -> Evaluate quality -> Eval+Approve eligible rows.'
       : 'Not ready for unattended full-game approval. Continue stale-score re-evaluation, legacy not-scored cleanup, and manual-review evidence triage first.',
   };
-  await mkdir(REPORT_DIR, { recursive: true });
-  const markdownPath = path.join(REPORT_DIR, `full-game-readiness-${stamp()}.md`);
+  const markdownPath = path.join(REPORT_DIR, `full-game-readiness-${timestampSlug()}.md`);
   const jsonPath = markdownPath.replace(/\.md$/, '.json');
   const lines = [
     '# Full Game Automation Readiness',
@@ -475,8 +470,7 @@ async function main() {
     report.recommendation,
     '',
   ];
-  await writeFile(markdownPath, `${lines.join('\n')}\n`, 'utf8');
-  await writeFile(jsonPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  await writeReportPair(markdownPath, `${lines.join('\n')}\n`, jsonPath, report);
   console.log(`[full-game-readiness] report=${markdownPath}`);
   console.log(`[full-game-readiness] json=${jsonPath}`);
   console.log(`[full-game-readiness] ready=${report.readyForFullAutomation ? 'yes' : 'no'}`);

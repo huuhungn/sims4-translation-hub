@@ -1,6 +1,6 @@
 import '../../lib/env-loader-config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
@@ -35,6 +35,8 @@ import {
 } from '../../services/full-translate/run-state';
 import { readNumber, readValue } from './_lib/cli';
 import { apiPost } from './_lib/hub-client';
+import { compactPreview, timestampSlug, writeReportPair } from './_lib/reports';
+import { createdAfter, intersects, LIVE_STATUSES } from './_lib/run-state';
 
 type EvaluationMode = 'quality' | 'balanced' | 'latency' | 'deep';
 type WindowPhase = 'translate' | 'evaluate' | 'deep_evaluate';
@@ -193,7 +195,6 @@ const DEFAULT_EVALUATE_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 180_000;
 const QUALITY_STOP_FAILURE_RATE = 0.1;
 const QUALITY_STOP_NOT_SCORED_RATE = 0.2;
-const LIVE_STATUSES: OpsJobStatus[] = ['active', 'waiting', 'delayed', 'paused'];
 const TERMINAL_STATUSES: OpsJobStatus[] = ['completed', 'failed'];
 
 function parseEvaluationMode(raw: string | null): EvaluationMode {
@@ -230,11 +231,6 @@ export function parseArgs(argv = process.argv.slice(2)): RunArgs {
     reportPath: readValue(argv, '--report'),
     jsonReportPath: readValue(argv, '--json-report'),
   };
-}
-
-function compactPreview(value: string, max = 140): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  return normalized.length <= max ? normalized : `${normalized.slice(0, max - 1)}...`;
 }
 
 function normalizeCandidates(value: unknown): string[] {
@@ -532,7 +528,7 @@ async function loadState(runId: string): Promise<RunState> {
 }
 
 async function createState(args: RunArgs): Promise<RunState> {
-  const runId = args.runId ?? `full-game-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
+  const runId = args.runId ?? `full-game-${timestampSlug()}-${randomUUID().slice(0, 8)}`;
   const freshness = await getFreshnessContext();
   const now = new Date().toISOString();
   return {
@@ -562,16 +558,6 @@ async function createState(args: RunArgs): Promise<RunState> {
     reportPath: args.reportPath ?? defaultReportPath(runId),
     jsonReportPath: args.jsonReportPath ?? defaultJsonReportPath(runId),
   };
-}
-
-function intersects(job: OpsJobRow, ids: Set<number>): boolean {
-  return (job.translationIds ?? []).some((id) => ids.has(id));
-}
-
-function createdAfter(job: OpsJobRow, sinceMs: number | null): boolean {
-  if (!sinceMs || !job.createdAt) return true;
-  const createdMs = new Date(job.createdAt).getTime();
-  return Number.isFinite(createdMs) && createdMs >= sinceMs - 60_000;
 }
 
 async function listMatchingJobs(input: {
@@ -907,8 +893,6 @@ function formatRecord(record: Record<string, number>): string[] {
 
 async function writeReports(state: RunState): Promise<void> {
   const report = await buildReportModel(state);
-  await mkdir(path.dirname(state.reportPath), { recursive: true });
-  await mkdir(path.dirname(state.jsonReportPath), { recursive: true });
   const lines = [
     '# Full Game Automation Run',
     '',
@@ -976,8 +960,7 @@ async function writeReports(state: RunState): Promise<void> {
       : ['- unavailable']),
     '',
   ];
-  await writeFile(state.reportPath, `${lines.join('\n')}\n`, 'utf8');
-  await writeFile(state.jsonReportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  await writeReportPair(state.reportPath, `${lines.join('\n')}\n`, state.jsonReportPath, report);
   await saveState(state);
 }
 

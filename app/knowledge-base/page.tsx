@@ -15,12 +15,12 @@ import {
   RefreshCcw,
   Search,
   Server,
-  ShieldAlert,
   Square,
   TerminalSquare,
   XCircle,
 } from 'lucide-react';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
+import { WorkspaceConfirmDialog } from '@/components/workspace/WorkspaceConfirmDialog';
 import {
   buildKnowledgeSyncUiProgress,
   formatKnowledgeCount,
@@ -532,7 +532,7 @@ export default function KnowledgeBasePage() {
   }, [logs]);
 
   const addLog = useCallback((msg: string, type: KnowledgeLog['type'] = 'info') => {
-    const time = new Date().toLocaleTimeString('en-US', {
+    const time = new Date().toLocaleTimeString('vi-VN', {
       hour12: false,
       hour: '2-digit',
       minute: '2-digit',
@@ -1013,36 +1013,19 @@ export default function KnowledgeBasePage() {
         <RagQualityLabPanel />
       </div>
 
-      {confirmWikiFullOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 px-4">
-          <div className="w-full max-w-lg rounded-3xl border border-[#FDE68A] bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center gap-3 text-[#92400E]">
-              <ShieldAlert className="h-7 w-7" />
-              <h2 className="text-xl font-black">Xác nhận ảnh chụp wiki toàn bộ</h2>
-            </div>
-            <p className="mb-5 text-sm font-medium leading-relaxed text-[#4A6B7C]">
-              Wiki toàn bộ quét mọi trang thuộc namespace chính qua Fandom API và có thể đánh dấu dòng wiki cũ là bị thiếu. Chỉ dùng khi chủ động dựng lại toàn bộ, không dùng cho cập nhật định kỳ.
-            </p>
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setConfirmWikiFullOpen(false)}
-                className="rounded-xl border border-[#CBD5E1] px-4 py-2 text-sm font-black text-[#334155] transition hover:bg-[#F8FAFC]"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={() => {
-                  setConfirmWikiFullOpen(false);
-                  void queueKnowledgeSync('sync_wiki_full', { confirmFullSnapshot: true });
-                }}
-                className="rounded-xl bg-[#F59E0B] px-4 py-2 text-sm font-black text-white transition hover:bg-[#D97706]"
-              >
-                Chạy ảnh chụp wiki toàn bộ
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <WorkspaceConfirmDialog
+        isOpen={confirmWikiFullOpen}
+        title="Xác nhận ảnh chụp wiki toàn bộ"
+        description="Wiki toàn bộ quét mọi trang thuộc namespace chính qua Fandom API và có thể đánh dấu dòng wiki cũ là bị thiếu. Chỉ dùng khi chủ động dựng lại toàn bộ, không dùng cho cập nhật định kỳ."
+        confirmLabel="Chạy ảnh chụp wiki toàn bộ"
+        confirming={false}
+        tone="warning"
+        onCancel={() => setConfirmWikiFullOpen(false)}
+        onConfirm={() => {
+          setConfirmWikiFullOpen(false);
+          void queueKnowledgeSync('sync_wiki_full', { confirmFullSnapshot: true });
+        }}
+      />
     </AdminPageShell>
   );
 }
@@ -1073,7 +1056,7 @@ function formatAuditDate(value: string | null | undefined): string {
   if (!value) return 'không rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString('en-US', {
+  return date.toLocaleString('vi-VN', {
     hour12: false,
     year: 'numeric',
     month: '2-digit',
@@ -1087,7 +1070,7 @@ function formatWikiTimestamp(value: string | null | undefined): string {
   if (!value) return 'không rõ';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return `${date.toLocaleString('en-US', {
+  return `${date.toLocaleString('vi-VN', {
     timeZone: 'UTC',
     hour12: false,
     year: 'numeric',
@@ -1155,7 +1138,7 @@ function dedupeWikiObservationsByPage(observations: WikiSourceObservation[]): Wi
 }
 
 function formatChunkCountLabel(totalChunks: number): string | null {
-  return totalChunks > 1 ? `Đã lập chỉ mục ${totalChunks.toLocaleString()} đoạn RAG` : null;
+  return totalChunks > 1 ? `Đã lập chỉ mục ${totalChunks.toLocaleString('vi-VN')} đoạn RAG` : null;
 }
 
 function formatFreshnessLag(seconds: number | null | undefined): string {
@@ -1399,7 +1382,7 @@ function RagMaintenancePanel() {
         }),
         'Không đưa được việc bổ sung bộ nhớ đã duyệt vào hàng đợi.'
       );
-      setNotice(`Đã đưa việc bổ sung bộ nhớ đã duyệt vào hàng đợi cho tối đa ${limit.toLocaleString()} bản dịch đã duyệt.`);
+      setNotice(`Đã đưa việc bổ sung bộ nhớ đã duyệt vào hàng đợi cho tối đa ${limit.toLocaleString('vi-VN')} bản dịch đã duyệt.`);
       await loadStatus();
     } catch (backfillError) {
       setError(backfillError instanceof Error ? backfillError.message : 'Không đưa được việc bổ sung bộ nhớ đã duyệt vào hàng đợi.');
@@ -1452,7 +1435,7 @@ function RagMaintenancePanel() {
   };
   const latestMetrics = status?.ragQuality?.latestMetrics ?? null;
   const latestRunLabel = latestMetrics
-    ? `Lượt chạy #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString()} ca | ${formatAuditDate(latestMetrics.createdAt)}`
+    ? `Lượt chạy #${latestMetrics.runId} | ${latestMetrics.evaluatedCases.toLocaleString('vi-VN')} ca | ${formatAuditDate(latestMetrics.createdAt)}`
     : 'Chưa có lượt chạy được lưu';
   const evaluationCaseCount =
     latestMetrics?.evaluatedCases ?? status?.ragQuality?.evaluationCases?.total ?? 0;
@@ -1462,7 +1445,7 @@ function RagMaintenancePanel() {
     0;
   const thresholdChecks = [
     {
-      label: `Thiếu bộ nhớ ${missingApprovedMemory.toLocaleString()}`,
+      label: `Thiếu bộ nhớ ${missingApprovedMemory.toLocaleString('vi-VN')}`,
       ok: missingApprovedMemory <= 0,
       detail: 'yêu cầu 0',
     },
@@ -1484,9 +1467,9 @@ function RagMaintenancePanel() {
       detail: `tối đa ${formatMetricThreshold(thresholds.maxWarningRate)}`,
     },
     {
-      label: `Ca chấm điểm ${evaluationCaseCount.toLocaleString()}`,
+      label: `Ca chấm điểm ${evaluationCaseCount.toLocaleString('vi-VN')}`,
       ok: evaluationCaseCount >= thresholds.minEvalCases,
-      detail: `tối thiểu ${thresholds.minEvalCases.toLocaleString()}`,
+      detail: `tối thiểu ${thresholds.minEvalCases.toLocaleString('vi-VN')}`,
     },
   ];
   const topIssues = [
@@ -1984,7 +1967,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
         throw new Error(payload?.error?.message ?? 'Không lưu trữ được các lượt chạy wiki đã bị thay thế.');
       }
       const archived = Number(payload.data?.archived ?? 0);
-      setAuditNotice(archived > 0 ? `Đã lưu trữ ${archived.toLocaleString()} lượt chạy wiki bị thay thế.` : 'Không có lượt chạy wiki bị thay thế nào cần lưu trữ.');
+      setAuditNotice(archived > 0 ? `Đã lưu trữ ${archived.toLocaleString('vi-VN')} lượt chạy wiki bị thay thế.` : 'Không có lượt chạy wiki bị thay thế nào cần lưu trữ.');
       await loadRuns();
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : 'Không lưu trữ được các lượt chạy wiki đã bị thay thế.');
@@ -2002,7 +1985,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
       setPrunePreview(result);
       setAuditNotice(
         result.pruned && result.pruned > 0
-          ? `${result.pruned.toLocaleString()} lượt chạy wiki đã lưu trữ đủ điều kiện để dọn.`
+          ? `${result.pruned.toLocaleString('vi-VN')} lượt chạy wiki đã lưu trữ đủ điều kiện để dọn.`
           : 'Chưa có lượt chạy wiki đã lưu trữ nào đủ cũ để dọn.'
       );
     } catch (pruneError) {
@@ -2030,7 +2013,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
         keepRecentDeltas: 5,
       });
       setPrunePreview(result);
-      setAuditNotice(`Đã dọn ${Number(result.pruned ?? 0).toLocaleString()} lượt chạy wiki đã lưu trữ.`);
+      setAuditNotice(`Đã dọn ${Number(result.pruned ?? 0).toLocaleString('vi-VN')} lượt chạy wiki đã lưu trữ.`);
       await loadRuns();
     } catch (pruneError) {
       setError(pruneError instanceof Error ? pruneError.message : 'Không dọn được lịch sử lượt chạy wiki đã lưu trữ.');
@@ -2213,7 +2196,7 @@ function WikiImportAuditPanel({ refreshNonce }: { refreshNonce: number }) {
                 </div>
                 {prunePreview ? (
                   <div className="mt-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] font-bold leading-5 text-[#4A6B7C]">
-                    Đủ điều kiện: {Number(prunePreview.pruned ?? 0).toLocaleString()} / đã quét {Number(prunePreview.scanned ?? 0).toLocaleString()}.
+                    Đủ điều kiện: {Number(prunePreview.pruned ?? 0).toLocaleString('vi-VN')} / đã quét {Number(prunePreview.scanned ?? 0).toLocaleString('vi-VN')}.
                     Mốc cắt: {formatAuditDate(prunePreview.cutoff ?? null)}. Giữ lại lượt Full API mới nhất, Dump mới nhất và 5 nhóm Delta mới nhất.
                   </div>
                 ) : null}

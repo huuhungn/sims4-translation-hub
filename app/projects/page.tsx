@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
 import { AdminSearchInput } from '@/components/admin/AdminSearchInput';
@@ -134,7 +135,7 @@ function formatImportedAt(value: string | null): string {
     return 'Không rõ ngày nhập';
   }
 
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString('vi-VN');
 }
 
 export default function ProjectsPage() {
@@ -148,6 +149,7 @@ export default function ProjectsPage() {
   const [importing, setImporting] = useState(false);
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
+  const [updatingProject, setUpdatingProject] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [identifierRequestError, setIdentifierRequestError] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmState>(null);
@@ -503,9 +505,10 @@ export default function ProjectsPage() {
 
   const handleUpdateProject = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editingProjectId) return;
+    if (!editingProjectId || updatingProject) return;
 
     setMessage(null);
+    setUpdatingProject(true);
     try {
       const response = await fetch(`/api/projects/${editingProjectId}`, {
         method: 'PUT',
@@ -533,6 +536,8 @@ export default function ProjectsPage() {
         type: 'error',
         text: error instanceof Error ? error.message : 'Không cập nhật được dự án mod.',
       });
+    } finally {
+      setUpdatingProject(false);
     }
   };
 
@@ -587,7 +592,7 @@ export default function ProjectsPage() {
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
           title="Xóa dự án mod này?"
-          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString()} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
+          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
           confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
           error={message?.type === 'error' ? message.text : null}
@@ -601,66 +606,68 @@ export default function ProjectsPage() {
         />
 
         {editingProjectId ? (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/45 px-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
-              <div className="border-b border-border px-5 py-4">
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Sửa dự án</div>
-                <div className="mt-1 text-lg font-bold text-foreground">Cập nhật metadata của mod an toàn</div>
+          <AdminFormDialog
+            eyebrow="Sửa dự án"
+            title="Cập nhật metadata của mod an toàn"
+            error={message?.type === 'error' ? message.text : null}
+            busy={updatingProject}
+            onClose={() => setEditingProjectId(null)}
+          >
+            <form onSubmit={(event) => void handleUpdateProject(event)} className="space-y-4 px-5 py-5">
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tên mod</span>
+                  <input
+                    value={editForm.name}
+                    onChange={(event) => setEditForm((current) => ({ ...current, name: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                  />
+                </label>
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Người tạo / tác giả</span>
+                  <input
+                    value={editForm.author}
+                    onChange={(event) => setEditForm((current) => ({ ...current, author: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                  />
+                </label>
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod ID</span>
+                  <input
+                    value={editForm.key}
+                    onChange={(event) => setEditForm((current) => ({ ...current, key: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
+                  />
+                </label>
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tiền tố mod</span>
+                  <input
+                    value={editForm.namespace}
+                    onChange={(event) => setEditForm((current) => ({ ...current, namespace: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
+                  />
+                </label>
               </div>
-              <form onSubmit={(event) => void handleUpdateProject(event)} className="space-y-4 px-5 py-5">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tên mod</span>
-                    <input
-                      value={editForm.name}
-                      onChange={(event) => setEditForm((current) => ({ ...current, name: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Người tạo / tác giả</span>
-                    <input
-                      value={editForm.author}
-                      onChange={(event) => setEditForm((current) => ({ ...current, author: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Mod ID</span>
-                    <input
-                      value={editForm.key}
-                      onChange={(event) => setEditForm((current) => ({ ...current, key: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Tiền tố mod</span>
-                    <input
-                      value={editForm.namespace}
-                      onChange={(event) => setEditForm((current) => ({ ...current, namespace: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 font-mono text-sm text-foreground"
-                    />
-                  </label>
-                </div>
-                <div className="flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setEditingProjectId(null)}
-                    className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground"
-                  >
-                    <PencilLine className="h-4 w-4" />
-                    Lưu thay đổi
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingProjectId(null)}
+                  disabled={updatingProject}
+                  className="disabled:opacity-50 rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingProject}
+                  className="disabled:opacity-50 inline-flex min-h-12 items-center gap-2 rounded-xl border border-badge-emerald-border bg-badge-emerald px-5 py-3 text-sm font-bold text-badge-emerald-foreground"
+                >
+                  <PencilLine className="h-4 w-4" />
+                  Lưu thay đổi
+                </button>
+              </div>
+            </form>
+          </AdminFormDialog>
         ) : null}
 
         <AppErrorBoundary

@@ -245,7 +245,7 @@ export default function MemoryPage() {
       setConfirmState(null);
       setMessage({
         type: 'success',
-        text: `Đã xóa ${Number(payload.data?.deletedCount ?? 0).toLocaleString()} bản ghi bộ nhớ kiểm thử E2E.`,
+        text: `Đã xóa ${Number(payload.data?.deletedCount ?? 0).toLocaleString('vi-VN')} bản ghi bộ nhớ kiểm thử E2E.`,
       });
     } catch (error) {
       setMessage({
@@ -344,7 +344,7 @@ export default function MemoryPage() {
             <div>
               <div className="font-bold text-foreground">Cấu hình embedding đang dùng</div>
               <p className="mt-1 leading-6">
-                Mô hình đặt trong OLLAMA_EMBED_MODEL, {EMBEDDING_VECTOR_DIMENSIONS.toLocaleString()} chiều. Chẩn đoán phiên bản và độ phủ nằm trong cài đặt Prompt.
+                Mô hình đặt trong OLLAMA_EMBED_MODEL, {EMBEDDING_VECTOR_DIMENSIONS.toLocaleString('vi-VN')} chiều. Chẩn đoán phiên bản và độ phủ nằm trong cài đặt Prompt.
               </p>
             </div>
           </div>
@@ -355,7 +355,7 @@ export default function MemoryPage() {
             <div>
               <div className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-800">Dọn bộ nhớ kiểm thử</div>
               <div className="mt-1 text-sm font-bold text-foreground">
-                {e2eMemoryCount.toLocaleString()} bản ghi bộ nhớ ngữ nghĩa E2E
+                {e2eMemoryCount.toLocaleString('vi-VN')} bản ghi bộ nhớ ngữ nghĩa E2E
               </div>
               <p className="mt-2 max-w-3xl text-xs font-semibold leading-5 text-muted-foreground">
                 Chỉ dùng cho dữ liệu mẫu cục bộ. Thao tác này gỡ các bản ghi bộ nhớ ngữ nghĩa có dự án hoặc phạm vi bắt đầu bằng E2E_, không xóa vector từ điển hay bản dịch gốc.
@@ -391,7 +391,7 @@ export default function MemoryPage() {
                     mode: 'testScope',
                     prefix: 'E2E_',
                     count: e2eMemoryCount,
-                    label: `${e2eMemoryCount.toLocaleString()} bản ghi bộ nhớ ngữ nghĩa E2E`,
+                    label: `${e2eMemoryCount.toLocaleString('vi-VN')} bản ghi bộ nhớ ngữ nghĩa E2E`,
                   })
                 }
                 disabled={deletingTestScope || e2eMemoryCount === 0}
@@ -423,7 +423,7 @@ export default function MemoryPage() {
           title={confirmState?.mode === 'testScope' ? 'Xóa bộ nhớ kiểm thử E2E?' : 'Xóa bộ nhớ vector?'}
           description={
             confirmState?.mode === 'testScope'
-              ? `Thao tác này xóa vĩnh viễn ${confirmState.count.toLocaleString()} bản ghi bộ nhớ ngữ nghĩa có dự án hoặc phạm vi bắt đầu bằng ${confirmState.prefix}. Vector từ điển và bản dịch gốc không bị xóa.`
+              ? `Thao tác này xóa vĩnh viễn ${confirmState.count.toLocaleString('vi-VN')} bản ghi bộ nhớ ngữ nghĩa có dự án hoặc phạm vi bắt đầu bằng ${confirmState.prefix}. Vector từ điển và bản dịch gốc không bị xóa.`
               : `Thao tác này xóa vĩnh viễn ${confirmState?.label ?? 'các bản ghi bộ nhớ vector đã chọn'}.`
           }
           confirmLabel={confirmState?.mode === 'testScope' ? 'Xóa bộ nhớ E2E' : 'Xóa bộ nhớ'}
@@ -560,7 +560,7 @@ export default function MemoryPage() {
                           <div>{row.projectName ?? row.projectKind}</div>
                           <div className="mt-1">{row.sourceLabel ?? row.sourceScopeKey}</div>
                         </td>
-                        <td className="px-4 py-4 text-xs text-muted-foreground">{new Date(row.updatedAt).toLocaleString()}</td>
+                        <td className="px-4 py-4 text-xs text-muted-foreground">{new Date(row.updatedAt).toLocaleString('vi-VN')}</td>
                         <td className="px-4 py-4">
                           <button
                             type="button"

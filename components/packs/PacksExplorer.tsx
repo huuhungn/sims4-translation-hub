@@ -298,7 +298,7 @@ function PackSyncDetailPanel({ result }: { result: PackSyncDetails | null }) {
                     </span>
                   </div>
                   <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
-                    {source.matchedCount.toLocaleString()} khớp / {source.fetchedCount.toLocaleString()} đã lấy
+                    {source.matchedCount.toLocaleString('vi-VN')} khớp / {source.fetchedCount.toLocaleString('vi-VN')} đã lấy
                   </div>
                   {source.message ? <div className="mt-1 line-clamp-2 text-[11px] text-muted-foreground/80">{source.message}</div> : null}
                 </div>
@@ -428,14 +428,14 @@ function StatsStrip({ packs }: { packs: SimsPackDto[] }) {
     <section className="grid gap-3 md:grid-cols-[minmax(180px,0.7fr)_1.3fr]">
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Tổng số pack</div>
-        <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{packs.length.toLocaleString()}</div>
+        <div className="mt-2 text-3xl font-black tracking-tight text-foreground">{packs.length.toLocaleString('vi-VN')}</div>
       </div>
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <div className="text-xs font-black uppercase tracking-[0.22em] text-muted-foreground">Phân loại pack</div>
         <div className="mt-3 flex flex-wrap gap-2">
           {visibleCounts.map((type) => (
             <span key={type} className={cn('rounded-full border px-3 py-1.5 text-xs font-black', PACK_TYPE_CLASSES[type])}>
-              {(counts.get(type) ?? 0).toLocaleString()} {PACK_TYPE_LABELS[type]}
+              {(counts.get(type) ?? 0).toLocaleString('vi-VN')} {PACK_TYPE_LABELS[type]}
             </span>
           ))}
         </div>
@@ -941,7 +941,7 @@ export function PacksExplorer({
       setClearArmed(true);
       setNotice({
         tone: 'error',
-        text: `Bấm lại nút đặt lại pack đã đồng bộ để xóa ${syncedCount.toLocaleString()} dòng do đồng bộ quản lý. ${manualCount.toLocaleString()} dòng thủ công, gồm cả ảnh đã tải lên, sẽ được giữ lại.`,
+        text: `Bấm lại nút đặt lại pack đã đồng bộ để xóa ${syncedCount.toLocaleString('vi-VN')} dòng do đồng bộ quản lý. ${manualCount.toLocaleString('vi-VN')} dòng thủ công, gồm cả ảnh đã tải lên, sẽ được giữ lại.`,
       });
       return;
     }
@@ -1043,15 +1043,15 @@ export function PacksExplorer({
             <div className="border-t border-sidebar-foreground/15 bg-sidebar p-6 text-sidebar-foreground lg:border-l lg:border-t-0 lg:p-10">
               <div className="grid h-full content-center gap-4 sm:grid-cols-3 lg:grid-cols-1">
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
-                  <div className="text-3xl font-black">{packs.length.toLocaleString()}</div>
+                  <div className="text-3xl font-black">{packs.length.toLocaleString('vi-VN')}</div>
                   <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Pack đã biết</div>
                 </div>
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
-                  <div className="text-3xl font-black">{typeOptions.length.toLocaleString()}</div>
+                  <div className="text-3xl font-black">{typeOptions.length.toLocaleString('vi-VN')}</div>
                   <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Loại pack</div>
                 </div>
                 <div className="rounded-2xl border border-sidebar-foreground/25 bg-white/10 p-5 shadow-sm shadow-black/10">
-                  <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam') || pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference')).length.toLocaleString()}</div>
+                  <div className="text-3xl font-black">{packs.filter((pack) => pack.syncSource.includes('steam') || pack.syncSource.includes('ea_store') || pack.syncSource.includes('modders_reference')).length.toLocaleString('vi-VN')}</div>
                   <div className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-sidebar-foreground/78">Đã bổ sung nguồn</div>
                 </div>
               </div>
@@ -1135,7 +1135,7 @@ export function PacksExplorer({
         </section>
 
         <div className="flex items-center justify-between gap-3 text-sm font-bold text-muted-foreground">
-          <span>Đang hiện {visiblePacks.length.toLocaleString()} / {packs.length.toLocaleString()} pack</span>
+          <span>Đang hiện {visiblePacks.length.toLocaleString('vi-VN')} / {packs.length.toLocaleString('vi-VN')} pack</span>
           <span>{selectedType === 'all' ? 'Mọi loại pack' : PACK_TYPE_LABELS[selectedType]}</span>
         </div>
 

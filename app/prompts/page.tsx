@@ -824,7 +824,7 @@ export default function PromptsPage() {
       setMessage({
         type: evaluatedCases > 0 ? 'success' : 'error',
         text: evaluatedCases > 0
-          ? `Đã chấm điểm chất lượng RAG xong: ${evaluatedCases.toLocaleString()} trường hợp, ${seededCases.toLocaleString()} trường hợp khởi tạo${latestRunId ? `, lượt chạy #${latestRunId}` : ''}.`
+          ? `Đã chấm điểm chất lượng RAG xong: ${evaluatedCases.toLocaleString('vi-VN')} trường hợp, ${seededCases.toLocaleString('vi-VN')} trường hợp khởi tạo${latestRunId ? `, lượt chạy #${latestRunId}` : ''}.`
           : 'Đã chấm điểm chất lượng RAG xong nhưng không có trường hợp nào để chấm. Hãy duyệt bản dịch và bổ sung bộ nhớ đã duyệt, rồi chạy lại chấm điểm chất lượng.',
       });
       void loadRagHealth({ silent: true });
@@ -1097,7 +1097,7 @@ export default function PromptsPage() {
 
       setMessage({
         type: 'success',
-        text: `Đã yêu cầu dừng lập chỉ mục lại từ điển: đã báo dừng ${Number(data.data?.activeJobsSignaled ?? 0).toLocaleString()} lô xử lý đang chạy, đã gỡ ${Number(data.data?.queuedJobsRemoved ?? 0).toLocaleString()} lô xử lý đang chờ.`,
+        text: `Đã yêu cầu dừng lập chỉ mục lại từ điển: đã báo dừng ${Number(data.data?.activeJobsSignaled ?? 0).toLocaleString('vi-VN')} lô xử lý đang chạy, đã gỡ ${Number(data.data?.queuedJobsRemoved ?? 0).toLocaleString('vi-VN')} lô xử lý đang chờ.`,
       });
       void loadDictionaryIndexStatus({ silent: true });
       void loadRagHealth({ silent: true });
@@ -1112,7 +1112,7 @@ export default function PromptsPage() {
     const failures = dictionaryOperations?.failureSummary?.recentFailures ?? ragHealth?.failureSummary?.recentFailures ?? [];
     try {
       await navigator.clipboard.writeText(failures.map((failure) => failure.sourceId).join('\n'));
-      setMessage({ type: 'success', text: `Đã sao chép ${failures.length.toLocaleString()} ID nguồn lỗi gần đây.` });
+      setMessage({ type: 'success', text: `Đã sao chép ${failures.length.toLocaleString('vi-VN')} ID nguồn lỗi gần đây.` });
     } catch {
       setMessage({ type: 'error', text: 'Không sao chép được ID nguồn lỗi.' });
     }
@@ -1122,7 +1122,7 @@ export default function PromptsPage() {
     const failures = dictionaryOperations?.failureSummary?.recentFailures ?? ragHealth?.failureSummary?.recentFailures ?? [];
     try {
       await navigator.clipboard.writeText(JSON.stringify(failures, null, 2));
-      setMessage({ type: 'success', text: `Đã sao chép ${failures.length.toLocaleString()} bản ghi lỗi gần đây dạng JSON.` });
+      setMessage({ type: 'success', text: `Đã sao chép ${failures.length.toLocaleString('vi-VN')} bản ghi lỗi gần đây dạng JSON.` });
     } catch {
       setMessage({ type: 'error', text: 'Không sao chép được JSON lỗi.' });
     }
@@ -1148,7 +1148,7 @@ export default function PromptsPage() {
 
       setMessage({
         type: 'success',
-        text: `Đã xếp hàng thử lại cho ${Number(data.data?.queuedCount ?? 0).toLocaleString()} nguồn NaN bị cách ly.`,
+        text: `Đã xếp hàng thử lại cho ${Number(data.data?.queuedCount ?? 0).toLocaleString('vi-VN')} nguồn NaN bị cách ly.`,
       });
       void loadDictionaryIndexStatus({ silent: true });
       void loadRagHealth({ silent: true });
@@ -1196,7 +1196,7 @@ export default function PromptsPage() {
 
       setMessage({
         type: 'success',
-        text: `Đã đặt lại vector từ điển: đã xóa ${Number(data.data?.embeddingsDeleted ?? 0).toLocaleString()} embedding, ${Number(data.data?.failuresDeleted ?? 0).toLocaleString()} lỗi, ${Number(data.data?.runsDeleted ?? 0).toLocaleString()} lượt chạy.`,
+        text: `Đã đặt lại vector từ điển: đã xóa ${Number(data.data?.embeddingsDeleted ?? 0).toLocaleString('vi-VN')} embedding, ${Number(data.data?.failuresDeleted ?? 0).toLocaleString('vi-VN')} lỗi, ${Number(data.data?.runsDeleted ?? 0).toLocaleString('vi-VN')} lượt chạy.`,
       });
       void loadDictionaryIndexStatus({ silent: true });
       void loadRagHealth({ silent: true });
@@ -1230,7 +1230,7 @@ export default function PromptsPage() {
       if (dryRun) {
         setMessage({
           type: 'success',
-          text: `Chạy thử khởi tạo bảng thuật ngữ: ${(data.data.toInsert?.length ?? 0).toLocaleString()} mục sẽ thêm, ${(data.data.toUpdate?.length ?? 0).toLocaleString()} dòng hệ thống sẽ cập nhật, ${(data.data.preservedManual?.length ?? 0).toLocaleString()} dòng thủ công được giữ, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString()} mục bỏ qua vì mơ hồ.`,
+          text: `Chạy thử khởi tạo bảng thuật ngữ: ${(data.data.toInsert?.length ?? 0).toLocaleString('vi-VN')} mục sẽ thêm, ${(data.data.toUpdate?.length ?? 0).toLocaleString('vi-VN')} dòng hệ thống sẽ cập nhật, ${(data.data.preservedManual?.length ?? 0).toLocaleString('vi-VN')} dòng thủ công được giữ, ${(data.data.skippedAmbiguous?.length ?? 0).toLocaleString('vi-VN')} mục bỏ qua vì mơ hồ.`,
         });
       } else {
         setMessage({
@@ -1261,7 +1261,7 @@ export default function PromptsPage() {
       const needsReviewRows = Number(data.data?.totals?.needsReview ?? 0);
       setMessage({
         type: 'success',
-        text: `Đã tải báo cáo ảnh hưởng của bảng thuật ngữ: ${approvedRows.toLocaleString()} dòng đã duyệt, ${needsReviewRows.toLocaleString()} dòng chưa duyệt cần soát.`,
+        text: `Đã tải báo cáo ảnh hưởng của bảng thuật ngữ: ${approvedRows.toLocaleString('vi-VN')} dòng đã duyệt, ${needsReviewRows.toLocaleString('vi-VN')} dòng chưa duyệt cần soát.`,
       });
     } catch {
       setMessage({ type: 'error', text: 'Không tải được báo cáo ảnh hưởng của bảng thuật ngữ.' });
@@ -1310,7 +1310,7 @@ export default function PromptsPage() {
       await navigator.clipboard.writeText(rowIds);
       setMessage({
         type: 'success',
-        text: `Đã sao chép ${filteredGlossaryImpactRows.length.toLocaleString()} ID dòng thuật ngữ đang hiển thị cho bộ lọc ${glossaryImpactFilter.replace(/_/g, ' ')}.`,
+        text: `Đã sao chép ${filteredGlossaryImpactRows.length.toLocaleString('vi-VN')} ID dòng thuật ngữ đang hiển thị cho bộ lọc ${glossaryImpactFilter.replace(/_/g, ' ')}.`,
       });
     } catch {
       setMessage({ type: 'error', text: 'Không sao chép được ID dòng thuật ngữ đang hiển thị.' });
@@ -1345,7 +1345,7 @@ export default function PromptsPage() {
       }
       setMessage({
         type: 'success',
-        text: `Đã xếp hàng chấm điểm sâu cho ${uniqueTranslationIds.length.toLocaleString()} dòng (${label}). Tác vụ chỉ chấm điểm, không duyệt dòng nào.`,
+        text: `Đã xếp hàng chấm điểm sâu cho ${uniqueTranslationIds.length.toLocaleString('vi-VN')} dòng (${label}). Tác vụ chỉ chấm điểm, không duyệt dòng nào.`,
       });
       return true;
     } catch {
@@ -1416,7 +1416,7 @@ export default function PromptsPage() {
       const skippedCount = Number(data.data?.skippedCount ?? 0);
       setMessage({
         type: 'success',
-        text: `Đã xếp hàng dịch bằng AI cho ${acceptedCount.toLocaleString()} dòng (${label}); ${skippedCount.toLocaleString()} dòng đã có trong hàng đợi hoặc bị bỏ qua. Hãy chấm điểm sâu sau khi có gợi ý.`,
+        text: `Đã xếp hàng dịch bằng AI cho ${acceptedCount.toLocaleString('vi-VN')} dòng (${label}); ${skippedCount.toLocaleString('vi-VN')} dòng đã có trong hàng đợi hoặc bị bỏ qua. Hãy chấm điểm sâu sau khi có gợi ý.`,
       });
       return true;
     } catch {
@@ -1475,7 +1475,7 @@ export default function PromptsPage() {
 
       setMessage({
         type: 'success',
-        text: `Đã xếp hàng bổ sung bộ nhớ ngữ nghĩa: ${Number(data.data?.queuedCount ?? 0).toLocaleString()} tác vụ.`,
+        text: `Đã xếp hàng bổ sung bộ nhớ ngữ nghĩa: ${Number(data.data?.queuedCount ?? 0).toLocaleString('vi-VN')} tác vụ.`,
       });
       void loadRagHealth({ silent: true });
     } catch {
@@ -1605,8 +1605,8 @@ export default function PromptsPage() {
   const staleScoreCount = scoreFreshness?.staleCandidateScores ?? 0;
   const scoredCandidateCount = scoreFreshness?.candidateScores ?? 0;
   const scoreFreshnessDetail = staleScoreCount > 0
-    ? `${staleScoreCount.toLocaleString()} phương án đã chấm cần chấm lại`
-    : `${scoredCandidateCount.toLocaleString()} phương án đã chấm còn mới`;
+    ? `${staleScoreCount.toLocaleString('vi-VN')} phương án đã chấm cần chấm lại`
+    : `${scoredCandidateCount.toLocaleString('vi-VN')} phương án đã chấm còn mới`;
   const scoreFreshnessDescription = staleScoreCount > 0
     ? 'Điểm được tạo bằng prompt chấm điểm, phiên bản hoặc mô hình cũ hơn. Việc này không ảnh hưởng vector từ điển/RAG, nhưng hãy chấm điểm lại phương án trước khi tin vào phương án đề xuất hoặc tự động duyệt.'
     : 'Điểm khớp với prompt chấm điểm, phiên bản bộ chấm và mô hình chat hiện tại.';
@@ -1641,12 +1641,12 @@ export default function PromptsPage() {
           detail: preflight.ollama.ok
             ? `${preflight.ollama.embeddingModel} sẵn sàng${
                 preflight.ollama.observedEmbeddingDimensions
-                  ? ` (${preflight.ollama.observedEmbeddingDimensions.toLocaleString()}d)`
+                  ? ` (${preflight.ollama.observedEmbeddingDimensions.toLocaleString('vi-VN')}d)`
                   : ''
               }${preflight.ollama.embeddingSmokeTest === false ? (ollamaBusyWarning ? ', bỏ qua kiểm tra nhanh vì Tác vụ AI đang bận' : ', kiểm tra nhanh thất bại') : ''}`
             : preflight.ollama.error ?? 'Mô hình embedding chưa sẵn sàng',
           description: preflight.ollama.expectedEmbeddingDimensions
-            ? `Số chiều vector mong đợi: ${preflight.ollama.expectedEmbeddingDimensions.toLocaleString()}.`
+            ? `Số chiều vector mong đợi: ${preflight.ollama.expectedEmbeddingDimensions.toLocaleString('vi-VN')}.`
             : undefined,
         },
         {
@@ -1673,8 +1673,8 @@ export default function PromptsPage() {
               preflight.dictionaryQueue.queueHealth.active -
                 (preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ?? 0)
             )} đang chạy gây chặn, ` +
-            `${(preflight.dictionaryQueue.queueHealth.waiting + (preflight.dictionaryQueue.queueHealth.delayed ?? 0)).toLocaleString()} đang chờ` +
-            `${preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ? `, ${preflight.dictionaryIndexRuns.resetAvailability.staleActiveJobs.toLocaleString()} bản ghi dừng đã cũ` : ''}`,
+            `${(preflight.dictionaryQueue.queueHealth.waiting + (preflight.dictionaryQueue.queueHealth.delayed ?? 0)).toLocaleString('vi-VN')} đang chờ` +
+            `${preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs ? `, ${preflight.dictionaryIndexRuns.resetAvailability.staleActiveJobs.toLocaleString('vi-VN')} bản ghi dừng đã cũ` : ''}`,
           description: preflight.dictionaryIndexRuns?.resetAvailability?.staleActiveJobs
             ? 'Các dòng BullMQ đang chạy đã được yêu cầu dừng mà không có lượt chạy lưu bền hiện tại sẽ bị bỏ qua khi Tiếp tục/Lập chỉ mục lại.'
             : undefined,
@@ -1683,8 +1683,8 @@ export default function PromptsPage() {
           label: 'Bảng thuật ngữ',
           ok: preflight.glossary.totalEntries > 0,
           detail:
-            `${preflight.glossary.totalEntries.toLocaleString()} thuật ngữ, ${preflight.glossary.lockedEntries.toLocaleString()} bị khóa` +
-            `${preflight.glossary.excludedEntries ? `, ${preflight.glossary.excludedEntries.toLocaleString()} bị loại trừ` : ''}`,
+            `${preflight.glossary.totalEntries.toLocaleString('vi-VN')} thuật ngữ, ${preflight.glossary.lockedEntries.toLocaleString('vi-VN')} bị khóa` +
+            `${preflight.glossary.excludedEntries ? `, ${preflight.glossary.excludedEntries.toLocaleString('vi-VN')} bị loại trừ` : ''}`,
           description: preflight.glossary.recentExcludedTerms?.length
             ? `Thuật ngữ bị loại trừ vẫn được lưu lại nhưng không bao giờ được áp dụng. Mới loại trừ gần đây: ${preflight.glossary.recentExcludedTerms.join(', ')}.`
             : undefined,
@@ -1692,7 +1692,7 @@ export default function PromptsPage() {
         {
           label: 'Bộ nhớ đã duyệt',
           ok: preflight.semanticMemory.semanticMemoryRows > 0 || preflight.semanticMemory.approvedTranslations === 0,
-          detail: `${preflight.semanticMemory.semanticMemoryRows.toLocaleString()} dòng bộ nhớ, ${preflight.semanticMemory.approvedTranslations.toLocaleString()} chuỗi đã duyệt`,
+          detail: `${preflight.semanticMemory.semanticMemoryRows.toLocaleString('vi-VN')} dòng bộ nhớ, ${preflight.semanticMemory.approvedTranslations.toLocaleString('vi-VN')} chuỗi đã duyệt`,
         },
         {
           label: 'Độ tin cậy bộ nhớ',
@@ -1717,13 +1717,13 @@ export default function PromptsPage() {
           ok: (ragQuality?.evaluationCases.total ?? 0) > 0,
           detail: ragQuality
             ? ragQuality.latestMetrics
-              ? `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} trace | ${ragQuality.evaluationCases.total.toLocaleString()} trường hợp chấm | lượt chạy mới nhất #${ragQuality.latestMetrics.runId}`
-              : `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString()} trace | ${ragQuality.evaluationCases.total.toLocaleString()} trường hợp chấm | chưa có lượt chấm được lưu`
+              ? `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString('vi-VN')} trace | ${ragQuality.evaluationCases.total.toLocaleString('vi-VN')} trường hợp chấm | lượt chạy mới nhất #${ragQuality.latestMetrics.runId}`
+              : `${ragQuality.retrievalVersion} | ${ragQuality.traces.total.toLocaleString('vi-VN')} trace | ${ragQuality.evaluationCases.total.toLocaleString('vi-VN')} trường hợp chấm | chưa có lượt chấm được lưu`
             : 'Không có số liệu chất lượng RAG',
           description: ragQuality
             ? ragQuality.latestMetrics
-              ? `Đã lưu chỉ số lúc ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}. Cảnh báo chất lượng ${formatMetricPercent(qualityWarningRate)}, cảnh báo vận hành ${formatMetricPercent(operationalWarningRate)}, rerank dự phòng ${formatMetricPercent(rerankFallbackRate)}.`
-              : `Chưa có trường hợp/lượt chấm, cần xử lý. Rerank: ${ragQuality.rerank.strategy}, giới hạn thời gian ${ragQuality.rerank.timeoutMs.toLocaleString()}ms.`
+              ? `Đã lưu chỉ số lúc ${new Date(ragQuality.latestMetrics.createdAt).toLocaleString('vi-VN')}. Cảnh báo chất lượng ${formatMetricPercent(qualityWarningRate)}, cảnh báo vận hành ${formatMetricPercent(operationalWarningRate)}, rerank dự phòng ${formatMetricPercent(rerankFallbackRate)}.`
+              : `Chưa có trường hợp/lượt chấm, cần xử lý. Rerank: ${ragQuality.rerank.strategy}, giới hạn thời gian ${ragQuality.rerank.timeoutMs.toLocaleString('vi-VN')}ms.`
             : undefined,
         },
       ]
@@ -1791,7 +1791,7 @@ export default function PromptsPage() {
   const semanticBackfillLimit = semanticBackfill?.suggestedLimit ?? 0;
   const semanticBackfillHelper = semanticBackfill
     ? semanticBackfillRecommended
-      ? `${semanticBackfillMissing.toLocaleString()} bản dịch đã duyệt cần bộ nhớ ngữ nghĩa. Mỗi lần xếp hàng tối đa ${semanticBackfillLimit.toLocaleString()}.`
+      ? `${semanticBackfillMissing.toLocaleString('vi-VN')} bản dịch đã duyệt cần bộ nhớ ngữ nghĩa. Mỗi lần xếp hàng tối đa ${semanticBackfillLimit.toLocaleString('vi-VN')}.`
       : 'Bộ nhớ ngữ nghĩa đã duyệt đang cập nhật; hiện chưa cần tác vụ bổ sung.'
     : 'Chạy Kiểm tra trước để xem bộ nhớ bản dịch đã duyệt còn thiếu gì.';
   const dictionaryRawMissingSources = dictionaryIndex?.missingSources ?? 0;
@@ -2031,16 +2031,16 @@ export default function PromptsPage() {
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
                   <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Embedding</div>
-                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryIndex?.embeddingRows ?? 0).toLocaleString()}</div>
+                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryIndex?.embeddingRows ?? 0).toLocaleString('vi-VN')}</div>
                 </div>
                 <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
                   <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Lỗi</div>
-                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryFailureSummary?.totalFailures ?? 0).toLocaleString()}</div>
+                  <div className="mt-1 text-lg font-black text-foreground">{Number(dictionaryFailureSummary?.totalFailures ?? 0).toLocaleString('vi-VN')}</div>
                 </div>
                 <div className="rounded-xl border border-border bg-muted/60 px-4 py-3">
                   <div className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">Hàng đợi</div>
                   <div className="mt-1 text-lg font-black text-foreground">
-                    {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString()} đang chạy / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString()} đang chờ
+                    {Number(dictionaryResetAvailability?.activeJobs ?? 0).toLocaleString('vi-VN')} đang chạy / {Number(dictionaryResetAvailability?.queuedJobs ?? 0).toLocaleString('vi-VN')} đang chờ
                   </div>
                 </div>
               </div>
@@ -2336,7 +2336,7 @@ export default function PromptsPage() {
                 <div className="mt-1 text-sm font-bold text-foreground">
                   {indexLoading || !dictionaryIndex
                     ? 'Đang kiểm tra trạng thái chỉ mục…'
-                    : `${currentIndexedSources.toLocaleString()} embedding hiện hành | ${staleIndexedSources.toLocaleString()} đã cũ | ${(dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex.missingSources).toLocaleString()} đang chờ`}
+                    : `${currentIndexedSources.toLocaleString('vi-VN')} embedding hiện hành | ${staleIndexedSources.toLocaleString('vi-VN')} đã cũ | ${(dictionaryEffectiveProgress?.pendingSources ?? dictionaryIndex.missingSources).toLocaleString('vi-VN')} đang chờ`}
                 </div>
                 {dictionaryIndex && (
                   <div className="mt-1 text-xs font-medium text-muted-foreground">
@@ -2346,7 +2346,7 @@ export default function PromptsPage() {
                 <p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">
                   Lập chỉ mục lại sẽ tạo embedding vector cho các ngôn ngữ đã chọn trong Dictionary Explorer để bước tạo bản dịch/chấm điểm lấy được ngữ cảnh tham khảo theo ngữ nghĩa. Tham khảo từ điển khớp chính xác trong cùng instance vẫn dùng mọi dòng từ điển, không cần embedding vector.
                   {dictionaryIndex?.totalDictionaryRows && dictionaryIndex.totalDictionaryRows !== dictionaryIndex.dictionaryRows
-                    ? ` ${dictionaryIndex.dictionaryRows.toLocaleString()}/${dictionaryIndex.totalDictionaryRows.toLocaleString()} dòng từ điển lập chỉ mục vector được theo phạm vi ngôn ngữ hiện tại.`
+                    ? ` ${dictionaryIndex.dictionaryRows.toLocaleString('vi-VN')}/${dictionaryIndex.totalDictionaryRows.toLocaleString('vi-VN')} dòng từ điển lập chỉ mục vector được theo phạm vi ngôn ngữ hiện tại.`
                     : ''}
                 </p>
               </div>
@@ -2442,7 +2442,7 @@ export default function PromptsPage() {
           </div>
           {staleStopRequestedActiveJobs > 0 ? (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">
-              {staleStopRequestedActiveJobs.toLocaleString()} bản ghi tác vụ BullMQ đang chạy đã được yêu cầu dừng vẫn còn, nhưng lượt chạy từ điển đã dừng. Tiếp tục/Lập chỉ mục lại không còn bị chặn; tác vụ cũ vẫn giữ khóa hủy và sẽ được dọn sau khi worker phục hồi hoặc đối soát tác vụ treo.
+              {staleStopRequestedActiveJobs.toLocaleString('vi-VN')} bản ghi tác vụ BullMQ đang chạy đã được yêu cầu dừng vẫn còn, nhưng lượt chạy từ điển đã dừng. Tiếp tục/Lập chỉ mục lại không còn bị chặn; tác vụ cũ vẫn giữ khóa hủy và sẽ được dọn sau khi worker phục hồi hoặc đối soát tác vụ treo.
             </div>
           ) : null}
           {dictionaryQueueDisabledReason ? (
@@ -2464,31 +2464,31 @@ export default function PromptsPage() {
           <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
             <DictionaryMetricTile
               label="Embedding hiện hành"
-              value={indexLoading || !dictionaryIndex ? 'Đang kiểm tra…' : currentIndexedSources.toLocaleString()}
+              value={indexLoading || !dictionaryIndex ? 'Đang kiểm tra…' : currentIndexedSources.toLocaleString('vi-VN')}
               description={dictionaryIndex ? `${dictionaryIndex.coveragePercent.toFixed(2)}% độ phủ` : 'Đang tải trạng thái chỉ mục…'}
               tone="emerald"
             />
             <DictionaryMetricTile
               label="Đang chờ"
-              value={dictionaryPendingSources.toLocaleString()}
+              value={dictionaryPendingSources.toLocaleString('vi-VN')}
               description="Chưa lập chỉ mục vector"
               tone={dictionaryPendingSources > 0 ? 'amber' : 'emerald'}
             />
             <DictionaryMetricTile
               label="Hàng đợi"
               value={dictionaryQueueState}
-              description={`${blockingActiveDictionaryJobs.toLocaleString()} đang chạy gây chặn / ${(dictionaryQueueHealth.waiting + dictionaryDelayedJobs).toLocaleString()} đang chờ${staleStopRequestedActiveJobs > 0 ? ` / ${staleStopRequestedActiveJobs.toLocaleString()} lệnh dừng đã cũ` : ''}`}
+              description={`${blockingActiveDictionaryJobs.toLocaleString('vi-VN')} đang chạy gây chặn / ${(dictionaryQueueHealth.waiting + dictionaryDelayedJobs).toLocaleString('vi-VN')} đang chờ${staleStopRequestedActiveJobs > 0 ? ` / ${staleStopRequestedActiveJobs.toLocaleString('vi-VN')} lệnh dừng đã cũ` : ''}`}
               tone={dictionaryQueueTone}
             />
             <DictionaryMetricTile
               label="Lượt chạy"
               value={dictionaryRunState}
-              description={displayDictionaryRun ? `Cập nhật ${new Date(displayDictionaryRun.updatedAt).toLocaleString()}` : 'Chưa có lượt chạy nào được lưu'}
+              description={displayDictionaryRun ? `Cập nhật ${new Date(displayDictionaryRun.updatedAt).toLocaleString('vi-VN')}` : 'Chưa có lượt chạy nào được lưu'}
               tone={dictionaryRunTone}
             />
             <DictionaryMetricTile
               label="Dòng không có vector"
-              value={`${dictionaryQuarantinedSources.toLocaleString()} bị cách ly / ${dictionarySkippedSources.toLocaleString()} bỏ qua`}
+              value={`${dictionaryQuarantinedSources.toLocaleString('vi-VN')} bị cách ly / ${dictionarySkippedSources.toLocaleString('vi-VN')} bỏ qua`}
               description={dictionarySkipDescription}
               tone={dictionaryQuarantinedSources > 0 ? 'rose' : 'slate'}
             />
@@ -2560,7 +2560,7 @@ export default function PromptsPage() {
                 <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-xs font-semibold leading-5 text-purple-900">
                   <div className="font-black uppercase tracking-[0.14em]">Báo cáo khởi tạo bảng thuật ngữ</div>
                   <div className="mt-2">
-                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString()} mục sẽ thêm, {(glossarySeedPreview.toUpdate?.length ?? 0).toLocaleString()} dòng hệ thống sẽ cập nhật, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString()} mục đã có, {(glossarySeedPreview.preservedManual?.length ?? 0).toLocaleString()} dòng thủ công được giữ, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString()} mục bỏ qua vì mơ hồ.
+                    {(glossarySeedPreview.toInsert?.length ?? 0).toLocaleString('vi-VN')} mục sẽ thêm, {(glossarySeedPreview.toUpdate?.length ?? 0).toLocaleString('vi-VN')} dòng hệ thống sẽ cập nhật, {(glossarySeedPreview.alreadyPresent?.length ?? 0).toLocaleString('vi-VN')} mục đã có, {(glossarySeedPreview.preservedManual?.length ?? 0).toLocaleString('vi-VN')} dòng thủ công được giữ, {(glossarySeedPreview.skippedAmbiguous?.length ?? 0).toLocaleString('vi-VN')} mục bỏ qua vì mơ hồ.
                   </div>
                   {glossarySeedPreview.toInsert?.length ? (
                     <div className="mt-2">
@@ -2600,10 +2600,10 @@ export default function PromptsPage() {
                     <div>
                       <div className="font-black uppercase tracking-[0.14em]">Soát ảnh hưởng bảng thuật ngữ</div>
                       <div className="mt-2 text-cyan-900">
-                        {glossaryImpactAudit.totals.approvedReview.toLocaleString()} dòng đã duyệt và {glossaryImpactAudit.totals.needsReview.toLocaleString()} dòng chưa duyệt cần soát thuật ngữ. Chấm điểm sâu chỉ chấm điểm, không duyệt.
+                        {glossaryImpactAudit.totals.approvedReview.toLocaleString('vi-VN')} dòng đã duyệt và {glossaryImpactAudit.totals.needsReview.toLocaleString('vi-VN')} dòng chưa duyệt cần soát thuật ngữ. Chấm điểm sâu chỉ chấm điểm, không duyệt.
                       </div>
                       <div className="mt-1 text-[11px] text-cyan-800">
-                        Tạo lúc {new Date(glossaryImpactAudit.generatedAt).toLocaleString()} · giới hạn mẫu {glossaryImpactAudit.sampleLimit.toLocaleString()}
+                        Tạo lúc {new Date(glossaryImpactAudit.generatedAt).toLocaleString('vi-VN')} · giới hạn mẫu {glossaryImpactAudit.sampleLimit.toLocaleString('vi-VN')}
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -2636,7 +2636,7 @@ export default function PromptsPage() {
                         type="button"
                         onClick={() => void deepEvaluateNextGlossaryImpactBatch()}
                         disabled={deepEvaluatingGlossaryRows || filteredGlossaryImpactRows.length === 0}
-                        title={`Xếp hàng ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length).toLocaleString()} dòng thuật ngữ đang hiển thị tiếp theo theo bộ lọc hiện tại. Chỉ chấm điểm, không duyệt.`}
+                        title={`Xếp hàng ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, filteredGlossaryImpactRows.length).toLocaleString('vi-VN')} dòng thuật ngữ đang hiển thị tiếp theo theo bộ lọc hiện tại. Chỉ chấm điểm, không duyệt.`}
                         className={actionButtonClass('purple')}
                       >
                         {deepEvaluatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -2646,7 +2646,7 @@ export default function PromptsPage() {
                         type="button"
                         onClick={() => void translateNextGlossaryImpactBatch()}
                         disabled={translatingGlossaryRows || visibleGlossaryTranslateCount === 0}
-                        title={`Xếp hàng dịch bằng AI cho ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount).toLocaleString()} dòng đang hiển thị tiếp theo mà bằng chứng đề xuất dịch bằng AI trước khi soát.`}
+                        title={`Xếp hàng dịch bằng AI cho ${Math.min(GLOSSARY_IMPACT_BATCH_SIZE, visibleGlossaryTranslateCount).toLocaleString('vi-VN')} dòng đang hiển thị tiếp theo mà bằng chứng đề xuất dịch bằng AI trước khi soát.`}
                         className={actionButtonClass('emerald')}
                       >
                         {translatingGlossaryRows ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
@@ -2677,10 +2677,10 @@ export default function PromptsPage() {
                       <div key={term.englishTerm} className="rounded-lg border border-cyan-200 bg-white/70 px-3 py-2">
                         <div className="font-black text-foreground">{term.englishTerm} -&gt; {term.canonicalVietnamese}</div>
                         <div className="mt-1 text-[11px] text-cyan-800">
-                          {term.canonicalPresent.toLocaleString()} đạt / {term.canonicalMissing.toLocaleString()} thiếu
+                          {term.canonicalPresent.toLocaleString('vi-VN')} đạt / {term.canonicalMissing.toLocaleString('vi-VN')} thiếu
                         </div>
                         <div className="mt-1 text-[11px] text-cyan-800">
-                          Đã duyệt {term.approvedReview.toLocaleString()} · cần soát {term.needsReview.toLocaleString()}
+                          Đã duyệt {term.approvedReview.toLocaleString('vi-VN')} · cần soát {term.needsReview.toLocaleString('vi-VN')}
                         </div>
                         <div className="mt-1 text-[11px] text-cyan-700">
                           {Object.entries(term.variantCounts).slice(0, 3).map(([label, count]) => `${label}: ${count}`).join('; ') || 'Không phát hiện biến thể'}
@@ -2703,7 +2703,7 @@ export default function PromptsPage() {
                       >
                         {filter.label}
                         <span className="rounded-full bg-background/80 px-1.5 py-0.5 text-[10px] text-cyan-900">
-                          {glossaryImpactFilterCounts[filter.value].toLocaleString()}
+                          {glossaryImpactFilterCounts[filter.value].toLocaleString('vi-VN')}
                         </span>
                       </button>
                     ))}
@@ -2857,13 +2857,13 @@ export default function PromptsPage() {
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
                   <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Bộ nhớ đã duyệt</div>
                   <div className="mt-1 text-sm font-bold text-foreground">
-                    {preflight.semanticMemory.semanticMemoryRows.toLocaleString()} / {preflight.semanticMemory.approvedTranslations.toLocaleString()}
+                    {preflight.semanticMemory.semanticMemoryRows.toLocaleString('vi-VN')} / {preflight.semanticMemory.approvedTranslations.toLocaleString('vi-VN')}
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
                   <div className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">Trường hợp chấm</div>
                   <div className="mt-1 text-sm font-bold text-foreground">
-                    {(ragQuality?.evaluationCases.total ?? 0).toLocaleString()}
+                    {(ragQuality?.evaluationCases.total ?? 0).toLocaleString('vi-VN')}
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-background/80 px-4 py-3">
@@ -2887,7 +2887,7 @@ export default function PromptsPage() {
             ) : null}
             {ragQuality?.latestMetrics ? (
               <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold leading-5 text-blue-800">
-                Lượt chạy mới nhất #{ragQuality.latestMetrics.runId}: {ragQuality.latestMetrics.evaluatedCases.toLocaleString()} trường hợp, lưu lúc {new Date(ragQuality.latestMetrics.createdAt).toLocaleString()}.
+                Lượt chạy mới nhất #{ragQuality.latestMetrics.runId}: {ragQuality.latestMetrics.evaluatedCases.toLocaleString('vi-VN')} trường hợp, lưu lúc {new Date(ragQuality.latestMetrics.createdAt).toLocaleString('vi-VN')}.
               </div>
             ) : null}
           </div>
@@ -2928,7 +2928,7 @@ export default function PromptsPage() {
             ].map(([label, value, className]) => (
               <div key={String(label)} className={cn('rounded-xl border px-3 py-2', String(className))}>
                 <div className="text-[11px] font-black uppercase tracking-[0.14em]">{label}</div>
-                <div className="mt-1 text-lg font-black">{Number(value).toLocaleString()}</div>
+                <div className="mt-1 text-lg font-black">{Number(value).toLocaleString('vi-VN')}</div>
               </div>
             ))}
           </div>
@@ -2944,7 +2944,7 @@ export default function PromptsPage() {
               ].map(([label, value, className]) => (
                 <div key={String(label)} className={cn('rounded-xl border px-3 py-2', String(className))}>
                   <div className="text-[11px] font-black uppercase tracking-[0.14em]">{label}</div>
-                  <div className="mt-1 text-lg font-black">{Number(value).toLocaleString()}</div>
+                  <div className="mt-1 text-lg font-black">{Number(value).toLocaleString('vi-VN')}</div>
                 </div>
               ))}
             </div>
@@ -2983,11 +2983,11 @@ export default function PromptsPage() {
               </div>
               <div className="mt-3 grid gap-2 text-xs font-semibold text-muted-foreground sm:grid-cols-3">
                 <div>Phạm vi ngôn ngữ: {displayDictionaryRun.localeScope}</div>
-                <div>Đã xử lý: {displayDictionaryRun.processed.toLocaleString()} / {displayDictionaryRun.totalSources.toLocaleString()}</div>
-                <div>Đã lập chỉ mục: {displayDictionaryRun.indexed.toLocaleString()} | Bỏ qua: {displayDictionaryRun.skipped.toLocaleString()} | Thất bại: {displayDictionaryRun.failed.toLocaleString()}</div>
+                <div>Đã xử lý: {displayDictionaryRun.processed.toLocaleString('vi-VN')} / {displayDictionaryRun.totalSources.toLocaleString('vi-VN')}</div>
+                <div>Đã lập chỉ mục: {displayDictionaryRun.indexed.toLocaleString('vi-VN')} | Bỏ qua: {displayDictionaryRun.skipped.toLocaleString('vi-VN')} | Thất bại: {displayDictionaryRun.failed.toLocaleString('vi-VN')}</div>
                 <div>Vị trí: <span className="font-mono">{displayDictionaryRun.cursor ?? 'không có'}</span></div>
-                <div>Cập nhật: {new Date(displayDictionaryRun.updatedAt).toLocaleString()}</div>
-                <div>Kích thước lô: {displayDictionaryRun.batchSize.toLocaleString()}</div>
+                <div>Cập nhật: {new Date(displayDictionaryRun.updatedAt).toLocaleString('vi-VN')}</div>
+                <div>Kích thước lô: {displayDictionaryRun.batchSize.toLocaleString('vi-VN')}</div>
               </div>
               {displayDictionaryRun.skipped > 0 ? (
                 <div className="mt-3 rounded-xl border border-border bg-background px-4 py-3 text-xs font-semibold leading-5 text-muted-foreground">
@@ -3036,7 +3036,7 @@ export default function PromptsPage() {
                 </div>
               </div>
               <div className="mt-2 leading-5">
-                {dictionaryFailureSummary.totalFailures.toLocaleString()} lỗi theo nguồn đang theo dõi, {dictionaryFailureSummary.quarantinedFailures.toLocaleString()} nguồn bị cách ly không thể thử lại.
+                {dictionaryFailureSummary.totalFailures.toLocaleString('vi-VN')} lỗi theo nguồn đang theo dõi, {dictionaryFailureSummary.quarantinedFailures.toLocaleString('vi-VN')} nguồn bị cách ly không thể thử lại.
                 {' '}
                 Một lô lập chỉ mục lại vẫn có thể hoàn tất khi bỏ qua các dòng này; nhờ vậy lượt chạy tiếp tục thay vì làm hỏng cả hàng đợi.
               </div>
@@ -3080,7 +3080,7 @@ export default function PromptsPage() {
                       {row.isCurrent ? 'Hiện hành' : 'Đã cũ'}: {row.key}
                     </span>
                     <span className="shrink-0 font-mono font-semibold text-muted-foreground">
-                      {row.indexedSources.toLocaleString()} nguồn / {row.embeddingRows.toLocaleString()} dòng
+                      {row.indexedSources.toLocaleString('vi-VN')} nguồn / {row.embeddingRows.toLocaleString('vi-VN')} dòng
                     </span>
                   </div>
                 ))}
@@ -3094,7 +3094,7 @@ export default function PromptsPage() {
                 Phạm vi chỉ mục vector: <span className="font-mono font-black">{dictionaryVectorLocaleLabel}</span>. Các ngôn ngữ khác trong từ điển vẫn dùng được, nhưng chỉ làm tham khảo chéo ngôn ngữ trong cùng instance.
               </div>
               <div className="mt-1">
-                Dòng ngôn ngữ chỉ để tham khảo: <span className="font-mono font-black">{dictionaryReferenceOnlyLocaleRows.toLocaleString()}</span>. Các dòng này giúp làm rõ giọng văn, Simlish hoặc ý đồ bản địa hóa chính thức, nhưng không thể tăng độ tin cậy tự động duyệt nếu không có bộ nhớ tiếng Việt đã duyệt.
+                Dòng ngôn ngữ chỉ để tham khảo: <span className="font-mono font-black">{dictionaryReferenceOnlyLocaleRows.toLocaleString('vi-VN')}</span>. Các dòng này giúp làm rõ giọng văn, Simlish hoặc ý đồ bản địa hóa chính thức, nhưng không thể tăng độ tin cậy tự động duyệt nếu không có bộ nhớ tiếng Việt đã duyệt.
               </div>
             </div>
           ) : null}
@@ -3123,10 +3123,10 @@ export default function PromptsPage() {
           ) : null}
           {lastReindexJob ? (
             <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-800">
-              Đã xếp hàng yêu cầu lập chỉ mục lại lúc {new Date(lastReindexJob.queuedAt).toLocaleString()}
+              Đã xếp hàng yêu cầu lập chỉ mục lại lúc {new Date(lastReindexJob.queuedAt).toLocaleString('vi-VN')}
               {lastReindexJob.id ? ` | Tác vụ: ${lastReindexJob.id}` : ''}
               {' | '}
-              Kích thước lô: {lastReindexJob.batchLimit.toLocaleString()}
+              Kích thước lô: {lastReindexJob.batchLimit.toLocaleString('vi-VN')}
             </div>
           ) : null}
           {latestDictionaryJob ? (
@@ -3134,9 +3134,9 @@ export default function PromptsPage() {
               Tác vụ lập chỉ mục gần nhất: <span className="font-mono text-foreground">{latestDictionaryJob.id}</span> | Trạng thái: {latestDictionaryJobCompletedWithQuarantines ? 'hoàn tất, có mục bị cách ly' : latestDictionaryJob.status}
               {latestDictionaryJob.attemptsMade !== undefined ? ` | Số lần thử: ${latestDictionaryJob.attemptsMade}` : ''}
               {latestDictionaryProgress?.fetched !== undefined
-                ? ` | Lô: đã xử lý ${(latestDictionaryProgress.processed ?? 0).toLocaleString()} / ${latestDictionaryProgress.fetched.toLocaleString()}`
+                ? ` | Lô: đã xử lý ${(latestDictionaryProgress.processed ?? 0).toLocaleString('vi-VN')} / ${latestDictionaryProgress.fetched.toLocaleString('vi-VN')}`
                 : ''}
-              {latestDictionaryProgress?.failed ? ` | Lỗi trong lô: ${latestDictionaryProgress.failed.toLocaleString()}` : ''}
+              {latestDictionaryProgress?.failed ? ` | Lỗi trong lô: ${latestDictionaryProgress.failed.toLocaleString('vi-VN')}` : ''}
               {latestDictionaryProgress?.stoppedEarly ? ' | Tạm dừng sớm' : ''}
               {latestDictionaryProgress?.currentSourceId ? ` | Nguồn hiện tại: ${latestDictionaryProgress.currentSourceId}` : ''}
             </div>
@@ -3170,8 +3170,8 @@ export default function PromptsPage() {
               </div>
               <div className="mt-2">
                 {dictionaryPendingSources > 0
-                  ? `${dictionaryPendingSources.toLocaleString()} dòng nguồn từ điển vẫn cần lập chỉ mục vector. Độ phủ thô cũng báo ${dictionaryRawMissingSources.toLocaleString()} dòng chưa được phủ.`
-                  : `${dictionaryRawMissingSources.toLocaleString()} dòng từ điển thô nằm ngoài độ phủ vector hiện tại, nhưng số đang chờ thực tế là 0. Các dòng này đã được bỏ qua, ít thông tin, bị cách ly, chỉ đã cũ, hoặc không cần xử lý trong luồng lập chỉ mục lại hiện tại.`}
+                  ? `${dictionaryPendingSources.toLocaleString('vi-VN')} dòng nguồn từ điển vẫn cần lập chỉ mục vector. Độ phủ thô cũng báo ${dictionaryRawMissingSources.toLocaleString('vi-VN')} dòng chưa được phủ.`
+                  : `${dictionaryRawMissingSources.toLocaleString('vi-VN')} dòng từ điển thô nằm ngoài độ phủ vector hiện tại, nhưng số đang chờ thực tế là 0. Các dòng này đã được bỏ qua, ít thông tin, bị cách ly, chỉ đã cũ, hoặc không cần xử lý trong luồng lập chỉ mục lại hiện tại.`}
               </div>
               {dictionaryMissingActionHint ? (
                 <div className="mt-2 rounded-lg border border-current/20 bg-background/70 px-3 py-2 text-[11px] font-black uppercase tracking-[0.1em]">
@@ -3196,7 +3196,7 @@ export default function PromptsPage() {
                       <div className="mt-1 font-mono text-sm font-black">
                         {label === 'Lượt chạy hiện tại'
                           ? (dictionaryMissingDiagnostics.currentRunStatus ?? 'không có')
-                          : Number(value).toLocaleString()}
+                          : Number(value).toLocaleString('vi-VN')}
                       </div>
                     </div>
                   ))}
@@ -3209,7 +3209,7 @@ export default function PromptsPage() {
             <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
               Việc lập vector từ điển đã cập nhật đầy đủ. Bước tạo bản dịch/chấm điểm có thể tự dùng các tham khảo vector từ điển hiện có.
               {dictionaryRawMissingSources > 0
-                ? ` Độ phủ thô vẫn liệt kê ${dictionaryRawMissingSources.toLocaleString()} dòng không cần xử lý, nhưng không còn việc lập chỉ mục lại nào cho các nguồn đang dùng.`
+                ? ` Độ phủ thô vẫn liệt kê ${dictionaryRawMissingSources.toLocaleString('vi-VN')} dòng không cần xử lý, nhưng không còn việc lập chỉ mục lại nào cho các nguồn đang dùng.`
                 : ''}
             </div>
           ) : null}
@@ -3442,7 +3442,7 @@ export default function PromptsPage() {
                   <div className="text-[11px] font-black uppercase tracking-[0.16em] text-blue-700">Bằng chứng RAG được chọn</div>
                   <div className="mt-1 text-xs font-semibold text-blue-900">
                     {contextPreview.contextPack.retrievalTrace?.retrievalVersion ?? 'sims4-rag-v1'} |{' '}
-                    {contextPreview.contextPack.retrievalTrace?.latencyMs?.toLocaleString() ?? '0'}ms |{' '}
+                    {contextPreview.contextPack.retrievalTrace?.latencyMs?.toLocaleString('vi-VN') ?? '0'}ms |{' '}
                     {contextPreview.contextPack.rerankUsed || contextPreview.contextPack.retrievalTrace?.rerank?.used ? 'Có dùng LLM rerank' : 'Kết hợp lai'}
                   </div>
                 </div>
@@ -3721,8 +3721,8 @@ function PromptDiffCard({ label, diff }: { label: string; diff: PromptDiffPrevie
         </span>
       </div>
       <div className="mt-2 font-mono text-[11px] font-semibold leading-5 text-muted-foreground">
-        Hiện tại {diff.currentLength.toLocaleString()} ký tự / Đề xuất {diff.recommendedLength.toLocaleString()} ký tự
-        {diff.firstDifferenceIndex !== null ? ` / khác biệt đầu tiên tại ${diff.firstDifferenceIndex.toLocaleString()}` : ''}
+        Hiện tại {diff.currentLength.toLocaleString('vi-VN')} ký tự / Đề xuất {diff.recommendedLength.toLocaleString('vi-VN')} ký tự
+        {diff.firstDifferenceIndex !== null ? ` / khác biệt đầu tiên tại ${diff.firstDifferenceIndex.toLocaleString('vi-VN')}` : ''}
       </div>
       {!diff.matchesRecommended ? (
         <div className="mt-2 grid gap-2">
@@ -3763,7 +3763,7 @@ function PreflightChecklist({
           </div>
         </div>
         <span className="text-xs font-semibold text-muted-foreground">
-          Kiểm tra lúc {new Date(checkedAt).toLocaleString()}
+          Kiểm tra lúc {new Date(checkedAt).toLocaleString('vi-VN')}
         </span>
       </div>
       <div className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-muted/20">
@@ -3830,7 +3830,7 @@ function CoverageRow({ row }: { row: DictionaryIndexBreakdown }) {
       <div className="flex items-center justify-between gap-3 text-xs">
         <span className="min-w-0 truncate font-bold text-foreground">{row.key}</span>
         <span className="shrink-0 font-mono font-semibold text-muted-foreground">
-          {row.indexedSources.toLocaleString()} / {row.dictionaryRows.toLocaleString()} ({row.coveragePercent.toFixed(2)}%)
+          {row.indexedSources.toLocaleString('vi-VN')} / {row.dictionaryRows.toLocaleString('vi-VN')} ({row.coveragePercent.toFixed(2)}%)
         </span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-background">

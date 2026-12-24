@@ -105,10 +105,22 @@ type ExactWorkspaceCounts = {
 export type WorkspaceListState =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'ready' }
+  /** refreshError: the last reload failed, so the rows are from the load before it. */
+  | { kind: 'ready'; refreshError?: string }
   | { kind: 'empty'; emptyReason: WorkspaceEmptyReason }
   | { kind: 'refetching' }
   | { kind: 'error'; message: string };
+
+export function getFailedListState(input: { hasItems: boolean; timedOut: boolean; error: unknown }): WorkspaceListState {
+  const message = input.timedOut
+    ? 'Yêu cầu tải danh sách chuỗi bị quá thời gian.'
+    : input.error instanceof Error
+      ? input.error.message
+      : 'Không tải được danh sách chuỗi.';
+  return input.hasItems
+    ? { kind: 'ready', refreshError: `${message.replace(/[.\s]+$/, '')}. Đang giữ trang đã tải gần nhất, có thể không khớp bộ lọc hay số trang đang chọn.` }
+    : { kind: 'error', message };
+}
 
 const WORKSPACE_LIST_TIMEOUT_MS = 15000;
 const WORKSPACE_LIST_MAX_RETRIES = 2;
@@ -632,15 +644,7 @@ export function useWorkspaceList(input: {
           return;
         }
 
-        const message =
-          timedOut
-            ? itemsRef.current.length > 0
-              ? 'Yêu cầu tải danh sách chuỗi bị quá thời gian. Đang giữ trang đã tải gần nhất; hãy thử lại khi sẵn sàng.'
-              : 'Yêu cầu tải danh sách chuỗi bị quá thời gian. Trang vẫn dùng được; hãy tải lại Không gian dịch.'
-            : error instanceof Error
-              ? error.message
-              : 'Không tải được danh sách chuỗi.';
-        setListState(itemsRef.current.length > 0 ? { kind: 'ready' } : { kind: 'error', message });
+        setListState(getFailedListState({ hasItems: itemsRef.current.length > 0, timedOut, error }));
       } finally {
         if (requestAbortRef.current === controller) {
           requestAbortRef.current = null;
@@ -734,7 +738,8 @@ export function useWorkspaceList(input: {
 
   const listLoading = listState.kind === 'loading';
   const listRefetching = listState.kind === 'refetching';
-  const listError = listState.kind === 'error' ? listState.message : null;
+  const listError =
+    listState.kind === 'error' ? listState.message : listState.kind === 'ready' ? (listState.refreshError ?? null) : null;
   const removeItem = useCallback(
     (id: string) =>
       startTransition(() => {

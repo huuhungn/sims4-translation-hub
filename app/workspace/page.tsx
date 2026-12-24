@@ -1633,7 +1633,7 @@ function getDisplayStatusMeta(status: unknown) {
 function formatUpdatedAt(value: string | null | undefined): string {
   if (!value) return 'Không rõ';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Không rõ' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'Không rõ' : date.toLocaleString('vi-VN');
 }
 
 function getErrorMessageFromPayload(payload: { error?: { message?: string } } | undefined, fallback: string): string {
@@ -6405,15 +6405,35 @@ function WorkspacePageContent() {
         </WorkspaceConfirmDialog>
 
         <AnimatePresence>
-          {activeErrorMessage ? (
+          {errorMessage ?? optionsError ? (
             <motion.div
               key="error-message"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
+              role="alert"
               className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
             >
-              {activeErrorMessage}
+              {errorMessage ?? optionsError}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* On its own, so that an older error of another action cannot hide that the rows are out of date. */}
+        <AnimatePresence>
+          {listErrorForDisplay ? (
+            <motion.div
+              key="list-error"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700"
+            >
+              {listErrorForDisplay}
+              <button type="button" onClick={refreshList} className={cn(compactActionButtonBase, actionButtonVariants.outline, 'normal-case tracking-normal')}>
+                Tải lại danh sách
+              </button>
             </motion.div>
           ) : null}
         </AnimatePresence>

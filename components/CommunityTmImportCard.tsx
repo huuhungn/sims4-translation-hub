@@ -69,8 +69,8 @@ export function CommunityTmImportCard() {
         <div className="mt-4 flex items-start gap-3 rounded-2xl border border-badge-emerald-border bg-badge-emerald px-4 py-3 text-sm font-semibold text-badge-emerald-foreground">
           <CheckCircle2 className="mt-0.5 h-5 w-5" />
           <span>
-            {result.fileName}: đã đọc {result.counts.parsed.toLocaleString()}, đã thêm{' '}
-            {result.counts.inserted.toLocaleString()}, bỏ qua {result.counts.skipped.toLocaleString()}.
+            {result.fileName}: đã đọc {result.counts.parsed.toLocaleString('vi-VN')}, đã thêm{' '}
+            {result.counts.inserted.toLocaleString('vi-VN')}, bỏ qua {result.counts.skipped.toLocaleString('vi-VN')}.
           </span>
         </div>
       ) : null}

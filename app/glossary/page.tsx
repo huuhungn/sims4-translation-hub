@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Ban, CheckCircle2, Loader2, PencilLine, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
 import { AdminEmptyState } from '@/components/admin/AdminEmptyState';
+import { AdminFormDialog } from '@/components/admin/AdminFormDialog';
 import { AdminInfoCallout } from '@/components/admin/AdminInfoCallout';
 import { AdminPagination } from '@/components/admin/AdminPagination';
 import { AdminPageShell } from '@/components/admin/AdminPageShell';
@@ -90,8 +91,12 @@ export default function GlossaryPage() {
   const [excludingEntry, setExcludingEntry] = useState<GlossaryEntry | null>(null);
   const [excludeReason, setExcludeReason] = useState('');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const requestRef = useRef(0);
+  // Reloads run from the effect, so they use the search and filters of that moment.
+  const [reloadToken, setReloadToken] = useState(0);
 
   const loadEntries = useCallback(async () => {
+    const request = (requestRef.current += 1);
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -107,11 +112,14 @@ export default function GlossaryPage() {
       if (!response.ok || !payload.success) {
         throw new Error(payload.error?.message || 'Không tải được bảng thuật ngữ.');
       }
+      // A slow answer to an older search must not replace the newest one.
+      if (request !== requestRef.current) return;
 
       setEntries(payload.data ?? []);
       setTotal(payload.total ?? 0);
       setTotalPages(Math.max(payload.totalPages || 1, 1));
     } catch (error) {
+      if (request !== requestRef.current) return;
       setEntries([]);
       setTotal(0);
       setTotalPages(1);
@@ -120,7 +128,7 @@ export default function GlossaryPage() {
         text: error instanceof Error ? error.message : 'Không tải được bảng thuật ngữ.',
       });
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   }, [lockedFilter, page, query, statusFilter]);
 
@@ -132,15 +140,17 @@ export default function GlossaryPage() {
     return () => {
       window.clearTimeout(kickoff);
     };
-  }, [loadEntries]);
+  }, [loadEntries, reloadToken]);
 
   const openCreateModal = () => {
+    setMessage(null);
     setEditingId(null);
     setForm(INITIAL_FORM);
     setModalOpen(true);
   };
 
   const openEditModal = (entry: GlossaryEntry) => {
+    setMessage(null);
     setEditingId(entry.id);
     setForm({
       englishTerm: entry.englishTerm,
@@ -190,7 +200,7 @@ export default function GlossaryPage() {
         type: 'success',
         text: editingId ? 'Đã cập nhật thuật ngữ.' : 'Đã tạo thuật ngữ.',
       });
-      await loadEntries();
+      setReloadToken((current) => current + 1);
     } catch (error) {
       setMessage({
         type: 'error',
@@ -226,7 +236,7 @@ export default function GlossaryPage() {
         type: 'success',
         text: nextStatus === 'excluded' ? 'Đã loại thuật ngữ.' : 'Đã chấp nhận thuật ngữ.',
       });
-      await loadEntries();
+      setReloadToken((current) => current + 1);
       return true;
     } catch (error) {
       setMessage({
@@ -254,7 +264,7 @@ export default function GlossaryPage() {
 
       setDeletingId(null);
       setMessage({ type: 'success', text: 'Đã xóa thuật ngữ.' });
-      await loadEntries();
+      setReloadToken((current) => current + 1);
     } catch (error) {
       setMessage({
         type: 'error',
@@ -281,37 +291,26 @@ export default function GlossaryPage() {
       render: (entry) => entry.rulesContext || <span className="text-muted-foreground">Không có quy tắc thêm</span>,
     },
     {
-      key: 'lock',
-      header: 'Khóa',
-      render: (entry) => (
-        <span
-          className={cn(
-            'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
-            entry.isLocked
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
-              : 'border-border bg-muted text-muted-foreground'
-          )}
-        >
-          {entry.isLocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
-          {entry.isLocked ? 'Đã khóa' : 'Không khóa'}
-        </span>
-      ),
-    },
-    {
-      key: 'ambiguous',
-      header: 'Khớp',
-      render: (entry) =>
-        entry.ambiguous ? (
-          <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-700">
-            Mơ hồ
-          </span>
-        ) : null,
-    },
-    {
       key: 'status',
       header: 'Trạng thái',
       render: (entry) => (
-        <div className="max-w-[240px]">
+        <div className="flex max-w-[240px] flex-col items-start gap-1.5 whitespace-nowrap">
+          <span
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
+              entry.isLocked
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+                : 'border-border bg-muted text-muted-foreground'
+            )}
+          >
+            {entry.isLocked ? <ShieldCheck className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
+            {entry.isLocked ? 'Đã khóa' : 'Không khóa'}
+          </span>
+          {entry.ambiguous ? (
+            <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-700">
+              Mơ hồ
+            </span>
+          ) : null}
           <span
             className={cn(
               'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide',
@@ -324,7 +323,7 @@ export default function GlossaryPage() {
             {entry.status === 'excluded' ? 'Đã loại' : 'Đã chấp nhận'}
           </span>
           {entry.status === 'excluded' && entry.excludedReason ? (
-            <p className="mt-1.5 break-words text-xs text-muted-foreground">{entry.excludedReason}</p>
+            <p className="whitespace-normal break-words text-xs text-muted-foreground">{entry.excludedReason}</p>
           ) : null}
         </div>
       ),
@@ -332,13 +331,13 @@ export default function GlossaryPage() {
     {
       key: 'updated',
       header: 'Cập nhật',
-      render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString()}</span>,
+      render: (entry) => <span className="text-xs text-muted-foreground">{new Date(entry.updatedAt).toLocaleString('vi-VN')}</span>,
     },
     {
       key: 'actions',
       header: 'Thao tác',
       render: (entry) => (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={() => {
@@ -428,7 +427,7 @@ export default function GlossaryPage() {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-700"
+                className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm font-bold text-emerald-700"
               >
                 <Plus className="h-4 w-4" />
                 Thêm nhanh
@@ -499,114 +498,110 @@ export default function GlossaryPage() {
         />
 
         {modalOpen ? (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-foreground/45 px-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-border bg-background shadow-2xl shadow-foreground/10">
-              <div className="border-b border-border px-5 py-4">
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                  {editingId ? 'Sửa thuật ngữ' : 'Thuật ngữ mới'}
-                </div>
-                <div className="mt-1 text-lg font-bold text-foreground">
-                  {editingId ? 'Cập nhật hướng dẫn thuật ngữ' : 'Tạo thuật ngữ mới'}
-                </div>
-              </div>
-              <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4 px-5 py-5">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Thuật ngữ tiếng Anh</span>
-                    <input
-                      value={form.englishTerm}
-                      onChange={(event) => setForm((current) => ({ ...current, englishTerm: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Thuật ngữ tiếng Việt</span>
-                    <input
-                      value={form.vietnameseTerm}
-                      onChange={(event) => setForm((current) => ({ ...current, vietnameseTerm: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                    />
-                  </label>
-                </div>
-                <label className="space-y-2 block">
-                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Quy tắc / ngữ cảnh</span>
-                  <textarea
-                    value={form.rulesContext}
-                    onChange={(event) => setForm((current) => ({ ...current, rulesContext: event.target.value }))}
-                    className="min-h-[180px] w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                  />
-                </label>
-                <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+          <AdminFormDialog
+            eyebrow={editingId ? 'Sửa thuật ngữ' : 'Thuật ngữ mới'}
+            title={editingId ? 'Cập nhật hướng dẫn thuật ngữ' : 'Tạo thuật ngữ mới'}
+            error={message?.type === 'error' ? message.text : null}
+            busy={saving}
+            onClose={() => setModalOpen(false)}
+          >
+            <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4 px-5 py-5">
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Thuật ngữ tiếng Anh</span>
                   <input
-                    type="checkbox"
-                    checked={form.isLocked}
-                    onChange={(event) => setForm((current) => ({ ...current, isLocked: event.target.checked }))}
-                    className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
-                  />
-                  Khóa thuật ngữ này để chèn vào prompt
-                </label>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Biến thể chấp nhận (cách nhau bằng dấu phẩy)</span>
-                    <input
-                      value={form.acceptVariants}
-                      onChange={(event) => setForm((current) => ({ ...current, acceptVariants: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                    />
-                  </label>
-                  <label className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Biến thể bản tiếng Anh (cách nhau bằng dấu phẩy)</span>
-                    <input
-                      value={form.sourceVariants}
-                      onChange={(event) => setForm((current) => ({ ...current, sourceVariants: event.target.value }))}
-                      className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
-                    />
-                  </label>
-                </div>
-                <label className="space-y-2 block">
-                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Cụm từ loại trừ (cách nhau bằng |)</span>
-                  <input
-                    value={form.excludePattern}
-                    placeholder="a lot|lots of"
-                    onChange={(event) => setForm((current) => ({ ...current, excludePattern: event.target.value }))}
+                    value={form.englishTerm}
+                    onChange={(event) => setForm((current) => ({ ...current, englishTerm: event.target.value }))}
                     className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                   />
                 </label>
-                <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Thuật ngữ tiếng Việt</span>
                   <input
-                    type="checkbox"
-                    checked={form.caseSensitive}
-                    onChange={(event) => setForm((current) => ({ ...current, caseSensitive: event.target.checked }))}
-                    className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                    value={form.vietnameseTerm}
+                    onChange={(event) => setForm((current) => ({ ...current, vietnameseTerm: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                   />
-                  Phân biệt hoa thường
                 </label>
-                <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+              </div>
+              <label className="space-y-2 block">
+                <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Quy tắc / ngữ cảnh</span>
+                <textarea
+                  value={form.rulesContext}
+                  onChange={(event) => setForm((current) => ({ ...current, rulesContext: event.target.value }))}
+                  className="min-h-[180px] w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                />
+              </label>
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+                <input
+                  type="checkbox"
+                  checked={form.isLocked}
+                  onChange={(event) => setForm((current) => ({ ...current, isLocked: event.target.checked }))}
+                  className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                />
+                Khóa thuật ngữ này để chèn vào prompt
+              </label>
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Biến thể chấp nhận (cách nhau bằng dấu phẩy)</span>
                   <input
-                    type="checkbox"
-                    checked={form.ambiguous}
-                    onChange={(event) => setForm((current) => ({ ...current, ambiguous: event.target.checked }))}
-                    className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                    value={form.acceptVariants}
+                    onChange={(event) => setForm((current) => ({ ...current, acceptVariants: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
                   />
-                  Mơ hồ (chỉ để tham khảo)
                 </label>
-                <div className="flex justify-end gap-3">
-                  <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70">
-                    <X className="mr-2 inline h-4 w-4" />
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-emerald-950 disabled:opacity-50"
-                  >
-                    {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <PencilLine className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                    {editingId ? 'Cập nhật thuật ngữ' : 'Tạo thuật ngữ'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
+                <label className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Biến thể bản tiếng Anh (cách nhau bằng dấu phẩy)</span>
+                  <input
+                    value={form.sourceVariants}
+                    onChange={(event) => setForm((current) => ({ ...current, sourceVariants: event.target.value }))}
+                    className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                  />
+                </label>
+              </div>
+              <label className="space-y-2 block">
+                <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Cụm từ loại trừ (cách nhau bằng |)</span>
+                <input
+                  value={form.excludePattern}
+                  placeholder="a lot|lots of"
+                  onChange={(event) => setForm((current) => ({ ...current, excludePattern: event.target.value }))}
+                  className="min-h-12 w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground"
+                />
+              </label>
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+                <input
+                  type="checkbox"
+                  checked={form.caseSensitive}
+                  onChange={(event) => setForm((current) => ({ ...current, caseSensitive: event.target.checked }))}
+                  className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                />
+                Phân biệt hoa thường
+              </label>
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-secondary px-4 py-3 text-sm text-foreground/80">
+                <input
+                  type="checkbox"
+                  checked={form.ambiguous}
+                  onChange={(event) => setForm((current) => ({ ...current, ambiguous: event.target.checked }))}
+                  className="h-4 w-4 rounded border-border bg-secondary text-emerald-700"
+                />
+                Mơ hồ (chỉ để tham khảo)
+              </label>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setModalOpen(false)} disabled={saving} className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm font-semibold text-foreground/70 disabled:opacity-50">
+                  <X className="mr-2 inline h-4 w-4" />
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-emerald-950 disabled:opacity-50"
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : editingId ? <PencilLine className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {editingId ? 'Cập nhật thuật ngữ' : 'Tạo thuật ngữ'}
+                </button>
+              </div>
+            </form>
+          </AdminFormDialog>
         ) : null}
 
         <AppErrorBoundary
@@ -618,7 +613,7 @@ export default function GlossaryPage() {
             subtitle="Thuật ngữ khóa được chèn vào prompt và dùng để giữ thống nhất khi xuất."
             countLabel="đang hiển thị"
             countValue={total}
-            loading={loading}
+            loading={loading && entries.length === 0}
             empty={!loading && entries.length === 0}
             emptyState={
               <AdminEmptyState

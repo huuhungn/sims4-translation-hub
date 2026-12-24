@@ -356,7 +356,7 @@ function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummar
         <div>
           <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Chẩn đoán lượt nhập</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            Chi tiết khớp: {inserted.toLocaleString()} thêm mới + {updated.toLocaleString()} cập nhật + {unchanged.toLocaleString()} không đổi + {protectedApproved.toLocaleString()} được giữ = {matchedBreakdown.toLocaleString()} / {matched.toLocaleString()} bản gốc khớp.
+            Chi tiết khớp: {inserted.toLocaleString('vi-VN')} thêm mới + {updated.toLocaleString('vi-VN')} cập nhật + {unchanged.toLocaleString('vi-VN')} không đổi + {protectedApproved.toLocaleString('vi-VN')} được giữ = {matchedBreakdown.toLocaleString('vi-VN')} / {matched.toLocaleString('vi-VN')} bản gốc khớp.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -369,7 +369,7 @@ function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummar
 
       {protectedApproved > 0 ? (
         <div className="rounded-xl border border-badge-emerald-border bg-badge-emerald px-4 py-3 text-sm font-semibold text-badge-emerald-foreground">
-          Đã giữ nguyên {protectedApproved.toLocaleString()} dòng đã duyệt. Văn bản nhập vào được thêm thành phương án của người dịch thay vì ghi đè bản dịch đã duyệt.
+          Đã giữ nguyên {protectedApproved.toLocaleString('vi-VN')} dòng đã duyệt. Văn bản nhập vào được thêm thành phương án của người dịch thay vì ghi đè bản dịch đã duyệt.
         </div>
       ) : null}
 
@@ -381,7 +381,7 @@ function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummar
           ['Mẫu mồ côi', diagnostics.orphanSamples.length],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-border bg-muted px-4 py-3">
-            <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
+            <div className="text-xl font-black text-foreground">{Number(value).toLocaleString('vi-VN')}</div>
             <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
           </div>
         ))}
@@ -393,7 +393,7 @@ function ImportDiagnosticsCard({ summary, diagnostics }: { summary: UploadSummar
           <div className="mt-2 flex flex-wrap gap-2">
             {orphanReasonEntries.map(([reason, count]) => (
               <span key={reason} className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground/70">
-                {reason.replace(/_/g, ' ')}: {count.toLocaleString()}
+                {reason.replace(/_/g, ' ')}: {count.toLocaleString('vi-VN')}
               </span>
             ))}
           </div>
@@ -1042,7 +1042,7 @@ function getRunTargetDiagnostics(run: ImportRunSummary): {
 }
 
 function getRunCreatedAt(run: ImportRunSummary): string {
-  return new Date(run.createdAt).toLocaleString();
+  return new Date(run.createdAt).toLocaleString('vi-VN');
 }
 
 function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
@@ -1133,13 +1133,13 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                       <td className="px-3 py-3 font-semibold text-foreground">{run.sourceKind}</td>
                       <td className="px-3 py-3 text-foreground/80">{getRunModeLabel(run)}</td>
                       <td className="px-3 py-3 text-foreground/80">
-                        {run.processedCount.toLocaleString()} / {run.receivedCount.toLocaleString()}
+                        {run.processedCount.toLocaleString('vi-VN')} / {run.receivedCount.toLocaleString('vi-VN')}
                       </td>
                       <td className="px-3 py-3 text-foreground/80">
-                        +{run.insertedCount.toLocaleString()} / {run.changedCount.toLocaleString()} đã đổi
+                        +{run.insertedCount.toLocaleString('vi-VN')} / {run.changedCount.toLocaleString('vi-VN')} đã đổi
                       </td>
-                      <td className="px-3 py-3 text-foreground/80">{run.missingCount.toLocaleString()}</td>
-                      <td className="px-3 py-3 text-muted-foreground">{new Date(run.updatedAt).toLocaleString()}</td>
+                      <td className="px-3 py-3 text-foreground/80">{run.missingCount.toLocaleString('vi-VN')}</td>
+                      <td className="px-3 py-3 text-muted-foreground">{new Date(run.updatedAt).toLocaleString('vi-VN')}</td>
                       <td className="px-3 py-3">
                         <button
                           type="button"
@@ -1165,7 +1165,7 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                             <div>
                               <div className="font-bold uppercase tracking-widest text-foreground/70">Bộ đếm</div>
                               <div className="mt-1">
-                                {run.unchangedCount.toLocaleString()} không đổi, {run.staleTranslationsCount.toLocaleString()} lỗi thời, {run.orphanCount.toLocaleString()} mồ côi
+                                {run.unchangedCount.toLocaleString('vi-VN')} không đổi, {run.staleTranslationsCount.toLocaleString('vi-VN')} lỗi thời, {run.orphanCount.toLocaleString('vi-VN')} mồ côi
                               </div>
                             </div>
                             <div>
@@ -1194,13 +1194,13 @@ function RecentImportsPanel({ refreshKey }: { refreshKey: number }) {
                               <div className="md:col-span-2 xl:col-span-4">
                                 <div className="font-bold uppercase tracking-widest text-foreground/70">Chẩn đoán gộp bản dịch</div>
                                 <div className="mt-1">
-                                  {targetDiagnostics.protectedApprovedCount.toLocaleString()} đã duyệt được giữ, {targetDiagnostics.candidateAddedCount.toLocaleString()} phương án đã thêm, {targetDiagnostics.exactDuplicateSkippedCount.toLocaleString()} trùng khớp hoàn toàn bị bỏ qua, {targetDiagnostics.keysWithVariantCount.toLocaleString()} key có biến thể, {targetDiagnostics.variantRecordCount.toLocaleString()} bản ghi biến thể.
+                                  {targetDiagnostics.protectedApprovedCount.toLocaleString('vi-VN')} đã duyệt được giữ, {targetDiagnostics.candidateAddedCount.toLocaleString('vi-VN')} phương án đã thêm, {targetDiagnostics.exactDuplicateSkippedCount.toLocaleString('vi-VN')} trùng khớp hoàn toàn bị bỏ qua, {targetDiagnostics.keysWithVariantCount.toLocaleString('vi-VN')} key có biến thể, {targetDiagnostics.variantRecordCount.toLocaleString('vi-VN')} bản ghi biến thể.
                                 </div>
                                 {Object.keys(targetDiagnostics.orphanReasonCounts).length > 0 ? (
                                   <div className="mt-2 flex flex-wrap gap-2">
                                     {Object.entries(targetDiagnostics.orphanReasonCounts).map(([reason, count]) => (
                                       <span key={reason} className="rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-foreground/70">
-                                        {reason.replace(/_/g, ' ')}: {count.toLocaleString()}
+                                        {reason.replace(/_/g, ' ')}: {count.toLocaleString('vi-VN')}
                                       </span>
                                     ))}
                                   </div>
@@ -1270,12 +1270,12 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     },
     {
       label: 'Kiểm tra',
-      description: rows.length > 0 ? `${rows.length.toLocaleString()} dòng sẵn sàng` : 'Quy tắc tiêu đề và dòng',
+      description: rows.length > 0 ? `${rows.length.toLocaleString('vi-VN')} dòng sẵn sàng` : 'Quy tắc tiêu đề và dòng',
       state: rows.length > 0 ? 'done' : phase === 'error' ? 'blocked' : 'pending',
     },
     {
       label: 'Tải lên',
-      description: summary ? 'Đã tải lên xong các phần' : `Mỗi phần ${CHUNK_SIZE.toLocaleString()} dòng`,
+      description: summary ? 'Đã tải lên xong các phần' : `Mỗi phần ${CHUNK_SIZE.toLocaleString('vi-VN')} dòng`,
       state: phase === 'success' ? 'done' : phase === 'uploading' ? 'current' : 'pending',
     },
   ];
@@ -1401,8 +1401,8 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
       setMessage({
         type: 'success',
         text: skippedBlankRows > 0
-          ? `Đã đọc ${parsed.rows.length.toLocaleString()} dòng. Sẽ bỏ qua ${skippedBlankRows.toLocaleString()} dòng có Source Text trống.`
-          : `Đã đọc ${parsed.rows.length.toLocaleString()} dòng. Hãy xem lại phần xem trước rồi bắt đầu tải lên.`,
+          ? `Đã đọc ${parsed.rows.length.toLocaleString('vi-VN')} dòng. Sẽ bỏ qua ${skippedBlankRows.toLocaleString('vi-VN')} dòng có Source Text trống.`
+          : `Đã đọc ${parsed.rows.length.toLocaleString('vi-VN')} dòng. Hãy xem lại phần xem trước rồi bắt đầu tải lên.`,
       });
     } catch (error) {
       setPhase('error');
@@ -1557,7 +1557,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
     setSummary(totals);
     setDiagnostics(config.mode === 'vietnamese' && hasUploadDiagnostics(diagnosticsTotals) ? diagnosticsTotals : null);
     setPhase('success');
-    setMessage({ type: 'success', text: `Tải lên hoàn tất. Đã gửi ${uploadRows.length.toLocaleString()} dòng trong ${uploadChunks.length.toLocaleString()} phần.` });
+    setMessage({ type: 'success', text: `Tải lên hoàn tất. Đã gửi ${uploadRows.length.toLocaleString('vi-VN')} dòng trong ${uploadChunks.length.toLocaleString('vi-VN')} phần.` });
     abortRef.current = null;
     isAbortedRef.current = false;
     onUploadComplete?.();
@@ -1638,15 +1638,15 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
           <div className="border-t border-border bg-muted p-6 lg:border-l lg:border-t-0">
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
               <div className="rounded-2xl border border-border bg-card p-4">
-                <div className="text-2xl font-black text-foreground">{rows.length.toLocaleString()}</div>
+                <div className="text-2xl font-black text-foreground">{rows.length.toLocaleString('vi-VN')}</div>
                 <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Dòng đã đọc</div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-4">
-                <div className="text-2xl font-black text-foreground">{chunks.length.toLocaleString()}</div>
+                <div className="text-2xl font-black text-foreground">{chunks.length.toLocaleString('vi-VN')}</div>
                 <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Số phần</div>
               </div>
               <div className="rounded-2xl border border-border bg-card p-4">
-                <div className="text-2xl font-black text-foreground">{CHUNK_SIZE.toLocaleString()}</div>
+                <div className="text-2xl font-black text-foreground">{CHUNK_SIZE.toLocaleString('vi-VN')}</div>
                 <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Dòng / phần</div>
               </div>
             </div>
@@ -1692,7 +1692,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h3 className="text-lg font-black text-foreground">Đang tải lên phần {progress.currentChunk}/{progress.totalChunks}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Đã tải lên {progress.uploadedRows.toLocaleString()}/{progress.totalRows.toLocaleString()} dòng.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Đã tải lên {progress.uploadedRows.toLocaleString('vi-VN')}/{progress.totalRows.toLocaleString('vi-VN')} dòng.</p>
             </div>
             {phase === 'uploading' ? (
               <Button type="button" variant="danger" onClick={() => {
@@ -1715,7 +1715,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
         <Card className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
           {config.summaryFields.map((field) => (
             <div key={field.key}>
-              <div className="text-2xl font-black text-foreground">{(summary[field.key] ?? 0).toLocaleString()}</div>
+              <div className="text-2xl font-black text-foreground">{(summary[field.key] ?? 0).toLocaleString('vi-VN')}</div>
               <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{field.label}</div>
             </div>
           ))}
@@ -1732,7 +1732,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
             <div>
               <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Tóm tắt kiểm tra</h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                {validationSummary.totalRows.toLocaleString()} dòng, {validationSummary.importableTextCount.toLocaleString()} nhập được, {validationSummary.localeCount.toLocaleString()} locale, {validationSummary.packCount.toLocaleString()} pack.
+                {validationSummary.totalRows.toLocaleString('vi-VN')} dòng, {validationSummary.importableTextCount.toLocaleString('vi-VN')} nhập được, {validationSummary.localeCount.toLocaleString('vi-VN')} locale, {validationSummary.packCount.toLocaleString('vi-VN')} pack.
               </p>
             </div>
             {config.mode === 'source' ? (
@@ -1775,7 +1775,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
               ['Locale không rõ', validationSummary.unknownLocales.length],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
-                <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
+                <div className="text-xl font-black text-foreground">{Number(value).toLocaleString('vi-VN')}</div>
                 <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
               </div>
             ))}
@@ -1837,7 +1837,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                       ['Phạm vi', snapshotPreview.scopeCount],
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-xl border border-border bg-card px-4 py-3">
-                        <div className="text-xl font-black text-foreground">{Number(value).toLocaleString()}</div>
+                        <div className="text-xl font-black text-foreground">{Number(value).toLocaleString('vi-VN')}</div>
                         <div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{label}</div>
                       </div>
                     ))}
@@ -1859,9 +1859,9 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                             <tr key={`${scope.pack}-${scope.locale}`}>
                               <td className="px-3 py-2 font-semibold text-foreground">{scope.pack}</td>
                               <td className="px-3 py-2 text-foreground/80">{scope.locale}</td>
-                              <td className="px-3 py-2 text-foreground/80">{scope.incomingCount.toLocaleString()}</td>
-                              <td className="px-3 py-2 text-foreground/80">{scope.activeCount.toLocaleString()}</td>
-                              <td className="px-3 py-2 font-bold text-badge-amber-foreground">{scope.missingCount.toLocaleString()}</td>
+                              <td className="px-3 py-2 text-foreground/80">{scope.incomingCount.toLocaleString('vi-VN')}</td>
+                              <td className="px-3 py-2 text-foreground/80">{scope.activeCount.toLocaleString('vi-VN')}</td>
+                              <td className="px-3 py-2 font-bold text-badge-amber-foreground">{scope.missingCount.toLocaleString('vi-VN')}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1904,7 +1904,7 @@ function UploadModePanel({ config, onUploadComplete }: { config: UploadConfig; o
                       <span>
                         <span className="block font-bold">Xác nhận cập nhật dòng bị thiếu</span>
                         <span className="mt-1 block text-xs leading-5">
-                          Tôi hiểu snapshot đầy đủ này có thể đánh dấu thiếu {snapshotPreview.missingCount.toLocaleString()} dòng bản gốc đang hoạt động.
+                          Tôi hiểu snapshot đầy đủ này có thể đánh dấu thiếu {snapshotPreview.missingCount.toLocaleString('vi-VN')} dòng bản gốc đang hoạt động.
                         </span>
                       </span>
                     </label>

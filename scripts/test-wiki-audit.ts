@@ -138,7 +138,7 @@ function testKnowledgeUiAuditPanel() {
   assert.doesNotMatch(pageSource, /\/ local \{formatAuditDate\(.*wikiRevisionTimestamp/);
   assert.match(pageSource, /dedupeWikiSamplesByPage/);
   assert.match(pageSource, /dedupeWikiObservationsByPage/);
-  assert.match(pageSource, /Đã lập chỉ mục \$\{totalChunks\.toLocaleString\(\)\} đoạn RAG/);
+  assert.match(pageSource, /Đã lập chỉ mục \$\{totalChunks\.toLocaleString\('vi-VN'\)\} đoạn RAG/);
   assert.doesNotMatch(pageSource, /chunk \{sample\.chunkIndex \+ 1\}\/\{sample\.totalChunks\}/);
   assert.match(pageSource, /Thời điểm wiki trong DB hiện tại/);
   assert.match(pageSource, /Đang chờ theo nguồn/);

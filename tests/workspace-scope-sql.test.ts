@@ -276,7 +276,7 @@ test('the score freshness SQL copies send the recorded SQL', async () => {
   }
 
   {
-    // The script runs main() on import: a dry run (no approval call), reports to the stubbed fs, exit to the stub.
+    // The script runs main() on import: a dry run (no approval call), report files to the stubbed writer, exit to the stub.
     const label = 'scripts/ops/approve-current-eligible-run.ts listEligibleRows';
     let exited: (code: number) => void = () => {};
     const exit = new Promise<number>((resolve) => (exited = resolve));
@@ -291,7 +291,7 @@ test('the score freshness SQL copies send the recorded SQL', async () => {
       ['getFreshness', 'listEligibleRows'],
       {
         '../../lib/env-loader-config': {},
-        'node:fs/promises': { mkdir: async () => {}, writeFile: async () => {} },
+        './_lib/reports': { REPORT_DIR: 'reports', timestampSlug: () => 'now', writeReportPair: async () => {} },
         '../../lib/env-loader': { loadLocalEnvFile: () => {}, printDbTarget: () => {} },
         '../../services/prompt.service': promptStub(),
         '../../services/ollama.service': { getConfiguredEvaluationChatModelName: () => MODEL },

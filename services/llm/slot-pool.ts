@@ -28,10 +28,6 @@ function sleepWithAbort(ms: number, signal: AbortSignal | undefined, label: stri
   });
 }
 
-const ollamaChatSlotWaiters: OllamaChatSlotWaiter[] = [];
-let activeOllamaChatSlots = 0;
-const openModelChatSlotWaiters: OllamaChatSlotWaiter[] = [];
-let activeOpenModelChatSlots = 0;
 const nineRouterChatSlotWaiters: OllamaChatSlotWaiter[] = [];
 let activeNineRouterChatSlots = 0;
 const ollamaRagSlotWaiters: OllamaChatSlotWaiter[] = [];
@@ -54,26 +50,133 @@ end
 return 1000
 `;
 
-function getOllamaChatConcurrency(): number {
-  const parsed = Number(env.OLLAMA_CHAT_MAX_CONCURRENT);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
+function atLeastOne(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : fallback;
 }
+
+type SlotRequest = {
+  label?: string;
+  signal?: AbortSignal;
+  queueTimeoutMs?: number | null;
+};
+
+/** The getters read `env` on every call. `name` and `busyWith` only word the refusals. */
+function createSlotPool(config: {
+  name: string;
+  slotName: string;
+  busyWith: string;
+  order: 'priority' | 'fifo';
+  maxConcurrent: () => number;
+  queueTimeoutMs: () => number;
+}) {
+  const waiters: OllamaChatSlotWaiter[] = [];
+  let active = 0;
+
+  function remove(waiter: OllamaChatSlotWaiter): void {
+    const index = waiters.indexOf(waiter);
+    if (index >= 0) {
+      waiters.splice(index, 1);
+    }
+    if (waiter.timeout) {
+      clearTimeout(waiter.timeout);
+    }
+    waiter.signal?.removeEventListener('abort', waiter.abort);
+  }
+
+  function release(): void {
+    active = Math.max(0, active - 1);
+    const maxConcurrent = config.maxConcurrent();
+    while (active < maxConcurrent && waiters.length > 0) {
+      const waiter = waiters[0];
+      remove(waiter);
+      active += 1;
+      waiter.resolve(release);
+    }
+  }
+
+  function normalizeQueueTimeoutMs(value: number | null | undefined): number | null {
+    const timeoutMs = Number(value ?? config.queueTimeoutMs());
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      return null;
+    }
+
+    return Math.max(1_000, Math.floor(timeoutMs));
+  }
+
+  async function acquire(input: SlotRequest = {}): Promise<() => void> {
+    if (input.signal?.aborted) {
+      throw input.signal.reason ?? new OllamaError(`${config.name} request was canceled before it started.`);
+    }
+
+    if (active < config.maxConcurrent()) {
+      active += 1;
+      return release;
+    }
+
+    const label = input.label ?? `${config.name} request`;
+    const queueTimeoutMs = normalizeQueueTimeoutMs(input.queueTimeoutMs);
+
+    return new Promise((resolve, reject) => {
+      const waiter: OllamaChatSlotWaiter = {
+        label,
+        priority: getLocalAiPriority(),
+        resolve,
+        reject,
+        signal: input.signal,
+        timeout: null,
+        abort: () => {
+          remove(waiter);
+          reject(input.signal?.reason ?? new OllamaError(`${label} was canceled while waiting for the ${config.slotName}.`));
+        },
+      };
+
+      if (queueTimeoutMs !== null) {
+        waiter.timeout = setTimeout(() => {
+          remove(waiter);
+          reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the ${config.slotName}. Try again after current ${config.busyWith} finishes.`));
+        }, queueTimeoutMs);
+      }
+
+      input.signal?.addEventListener('abort', waiter.abort, { once: true });
+      if (config.order === 'priority') {
+        enqueueLocalAiWaiter(waiters, waiter);
+      } else {
+        waiters.push(waiter);
+      }
+    });
+  }
+
+  return {
+    acquire,
+    snapshot: () => ({ active, waiting: waiters.length, maxConcurrent: config.maxConcurrent() }),
+  };
+}
+
+const ollamaChatPool = createSlotPool({
+  name: 'Ollama chat',
+  slotName: 'local Ollama chat slot',
+  busyWith: 'AI work',
+  order: 'priority',
+  maxConcurrent: () => atLeastOne(env.OLLAMA_CHAT_MAX_CONCURRENT, 1),
+  queueTimeoutMs: () => env.OLLAMA_CHAT_QUEUE_TIMEOUT_MS,
+});
+
+const openModelChatPool = createSlotPool({
+  name: 'OpenModel chat',
+  slotName: 'OpenModel chat slot',
+  busyWith: 'AI work',
+  order: 'fifo',
+  maxConcurrent: () => atLeastOne(env.OPENMODEL_CHAT_MAX_CONCURRENT, 1),
+  queueTimeoutMs: () => env.OPENMODEL_CHAT_QUEUE_TIMEOUT_MS,
+});
 
 export function getOllamaChatSlotSnapshot(): {
   active: number;
   waiting: number;
   maxConcurrent: number;
 } {
-  return {
-    active: activeOllamaChatSlots,
-    waiting: ollamaChatSlotWaiters.length,
-    maxConcurrent: getOllamaChatConcurrency(),
-  };
-}
-
-function getOpenModelChatConcurrency(): number {
-  const parsed = Number(env.OPENMODEL_CHAT_MAX_CONCURRENT);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
+  return ollamaChatPool.snapshot();
 }
 
 function getOpenModelChatRequestsPerMinute(): number {
@@ -99,9 +202,7 @@ export function getOpenModelChatSlotSnapshot(): {
   windowSeconds: number;
 } {
   return {
-    active: activeOpenModelChatSlots,
-    waiting: openModelChatSlotWaiters.length,
-    maxConcurrent: getOpenModelChatConcurrency(),
+    ...openModelChatPool.snapshot(),
     requestsPerMinute: getOpenModelChatRequestsPerMinute(),
     windowSeconds: 60,
   };
@@ -164,28 +265,6 @@ export function getAiJobLlmTimeoutMs(): number {
   return Math.max(15_000, Math.floor(Number(env.EVALUATION_LLM_TIMEOUT_MS) || 0));
 }
 
-function removeOllamaChatWaiter(waiter: OllamaChatSlotWaiter): void {
-  const index = ollamaChatSlotWaiters.indexOf(waiter);
-  if (index >= 0) {
-    ollamaChatSlotWaiters.splice(index, 1);
-  }
-  if (waiter.timeout) {
-    clearTimeout(waiter.timeout);
-  }
-  waiter.signal?.removeEventListener('abort', waiter.abort);
-}
-
-function removeOpenModelChatWaiter(waiter: OllamaChatSlotWaiter): void {
-  const index = openModelChatSlotWaiters.indexOf(waiter);
-  if (index >= 0) {
-    openModelChatSlotWaiters.splice(index, 1);
-  }
-  if (waiter.timeout) {
-    clearTimeout(waiter.timeout);
-  }
-  waiter.signal?.removeEventListener('abort', waiter.abort);
-}
-
 function removeNineRouterChatWaiter(waiter: OllamaChatSlotWaiter): void {
   const index = nineRouterChatSlotWaiters.indexOf(waiter);
   if (index >= 0) {
@@ -195,24 +274,6 @@ function removeNineRouterChatWaiter(waiter: OllamaChatSlotWaiter): void {
     clearTimeout(waiter.timeout);
   }
   waiter.signal?.removeEventListener('abort', waiter.abort);
-}
-
-function normalizeOllamaChatQueueTimeoutMs(value: number | null | undefined): number | null {
-  const timeoutMs = Number(value ?? env.OLLAMA_CHAT_QUEUE_TIMEOUT_MS);
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return null;
-  }
-
-  return Math.max(1_000, Math.floor(timeoutMs));
-}
-
-function normalizeOpenModelChatQueueTimeoutMs(value: number | null | undefined): number | null {
-  const timeoutMs = Number(value ?? env.OPENMODEL_CHAT_QUEUE_TIMEOUT_MS);
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return null;
-  }
-
-  return Math.max(1_000, Math.floor(timeoutMs));
 }
 
 function normalizeNineRouterChatQueueTimeoutMs(value: number | null | undefined): number | null {
@@ -231,131 +292,6 @@ function normalizeOllamaRagQueueTimeoutMs(value: number | null | undefined): num
   }
 
   return Math.max(1_000, Math.floor(timeoutMs));
-}
-
-function releaseOllamaChatSlot(): void {
-  activeOllamaChatSlots = Math.max(0, activeOllamaChatSlots - 1);
-  drainOllamaChatSlots();
-}
-
-function grantOllamaChatSlot(waiter: OllamaChatSlotWaiter): void {
-  removeOllamaChatWaiter(waiter);
-  activeOllamaChatSlots += 1;
-  waiter.resolve(releaseOllamaChatSlot);
-}
-
-function drainOllamaChatSlots(): void {
-  const maxConcurrent = getOllamaChatConcurrency();
-  while (activeOllamaChatSlots < maxConcurrent && ollamaChatSlotWaiters.length > 0) {
-    const waiter = ollamaChatSlotWaiters[0];
-    if (!waiter) return;
-    grantOllamaChatSlot(waiter);
-  }
-}
-
-async function acquireOllamaChatSlot(input: {
-  label?: string;
-  signal?: AbortSignal;
-  queueTimeoutMs?: number | null;
-} = {}): Promise<() => void> {
-  if (input.signal?.aborted) {
-    throw input.signal.reason ?? new OllamaError('Ollama chat request was canceled before it started.');
-  }
-
-  if (activeOllamaChatSlots < getOllamaChatConcurrency()) {
-    activeOllamaChatSlots += 1;
-    return releaseOllamaChatSlot;
-  }
-
-  const label = input.label ?? 'Ollama chat request';
-  const queueTimeoutMs = normalizeOllamaChatQueueTimeoutMs(input.queueTimeoutMs);
-
-  return new Promise((resolve, reject) => {
-    const waiter: OllamaChatSlotWaiter = {
-      label,
-      priority: getLocalAiPriority(),
-      resolve,
-      reject,
-      signal: input.signal,
-      timeout: null,
-      abort: () => {
-        removeOllamaChatWaiter(waiter);
-        reject(input.signal?.reason ?? new OllamaError(`${label} was canceled while waiting for the local Ollama chat slot.`));
-      },
-    };
-
-    if (queueTimeoutMs !== null) {
-      waiter.timeout = setTimeout(() => {
-        removeOllamaChatWaiter(waiter);
-        reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the local Ollama chat slot. Try again after current AI work finishes.`));
-      }, queueTimeoutMs);
-    }
-
-    input.signal?.addEventListener('abort', waiter.abort, { once: true });
-    enqueueLocalAiWaiter(ollamaChatSlotWaiters, waiter);
-  });
-}
-
-function releaseOpenModelChatSlot(): void {
-  activeOpenModelChatSlots = Math.max(0, activeOpenModelChatSlots - 1);
-  drainOpenModelChatSlots();
-}
-
-function grantOpenModelChatSlot(waiter: OllamaChatSlotWaiter): void {
-  removeOpenModelChatWaiter(waiter);
-  activeOpenModelChatSlots += 1;
-  waiter.resolve(releaseOpenModelChatSlot);
-}
-
-function drainOpenModelChatSlots(): void {
-  const maxConcurrent = getOpenModelChatConcurrency();
-  while (activeOpenModelChatSlots < maxConcurrent && openModelChatSlotWaiters.length > 0) {
-    const waiter = openModelChatSlotWaiters[0];
-    if (!waiter) return;
-    grantOpenModelChatSlot(waiter);
-  }
-}
-
-async function acquireOpenModelChatSlot(input: {
-  label?: string;
-  signal?: AbortSignal;
-  queueTimeoutMs?: number | null;
-} = {}): Promise<() => void> {
-  if (input.signal?.aborted) {
-    throw input.signal.reason ?? new OllamaError('OpenModel chat request was canceled before it started.');
-  }
-
-  if (activeOpenModelChatSlots < getOpenModelChatConcurrency()) {
-    activeOpenModelChatSlots += 1;
-    return releaseOpenModelChatSlot;
-  }
-
-  const label = input.label ?? 'OpenModel chat request';
-  const queueTimeoutMs = normalizeOpenModelChatQueueTimeoutMs(input.queueTimeoutMs);
-
-  return new Promise((resolve, reject) => {
-    const waiter: OllamaChatSlotWaiter = {
-      label,
-      resolve,
-      reject,
-      signal: input.signal,
-      timeout: null,
-      abort: () => {
-        removeOpenModelChatWaiter(waiter);
-        reject(input.signal?.reason ?? new OllamaError(`${label} was canceled while waiting for the OpenModel chat slot.`));
-      },
-    };
-
-    if (queueTimeoutMs !== null) {
-      waiter.timeout = setTimeout(() => {
-        removeOpenModelChatWaiter(waiter);
-        reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the OpenModel chat slot. Try again after current AI work finishes.`));
-      }, queueTimeoutMs);
-    }
-
-    input.signal?.addEventListener('abort', waiter.abort, { once: true });
-    openModelChatSlotWaiters.push(waiter);
-  });
 }
 
 function releaseNineRouterChatSlot(): void {
@@ -567,7 +503,7 @@ export async function runWithOllamaChatSlot<T>(
     onAcquired?: () => void | Promise<void>;
   } = {}
 ): Promise<T> {
-  const release = await acquireOllamaChatSlot(options);
+  const release = await ollamaChatPool.acquire(options);
   try {
     await unloadEmbeddingModelBeforeChat(options.label);
     await options.onAcquired?.();
@@ -587,7 +523,7 @@ export async function runWithOpenModelChatSlot<T>(
   } = {}
 ): Promise<T> {
   await waitForOpenModelRateLimit({ label: options.label, signal: options.signal });
-  const release = await acquireOpenModelChatSlot(options);
+  const release = await openModelChatPool.acquire(options);
   try {
     await options.onAcquired?.();
     return await task();

@@ -84,6 +84,8 @@ assert.equal(credit('Read the Translation', 'Đọc Bản Dịch'), false, 'the 
 assert.equal(credit('Visit www.ea.com', 'Truy cập www.ea.com'), false, 'a site of the source');
 assert.ok(credit('See the town.', 'Ghé choithesim.com.'), 'a website at the end of a sentence');
 assert.ok(credit('Visit www.ea.com', 'Truy cập choithesim.com'), 'another site than the one of the source');
+for (const link of ['https://evil.xyz', 'www.evil.io', 'http://bit.ly/abc']) assert.ok(credit('See the town.', `Ghé ${link}.`), link);
+assert.equal(credit('See https://help.ea.com/vi/.', 'Xem https://help.ea.com/vi/.'), false, 'a link of the source');
 assert.ok(credit('Good morning.', 'Dịch bởi Ai Đó.'), 'a translated-by line');
 assert.equal(credit('The epidemic script', 'Kịch bản dịch bệnh'), false, 'epidemic, not translation');
 assert.equal(credit('Ask them to move over', 'Bảo người dịch sang một bên'), false, 'to move over');

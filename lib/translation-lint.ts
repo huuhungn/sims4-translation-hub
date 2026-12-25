@@ -73,7 +73,8 @@ const PLANTED_CREDITS: { target: RegExp; source: RegExp }[] = [
   { target: /phiên bản .*thực hiện bởi/iu, source: /\bby\b/i },
   { target: /(?<!\p{L})(?:phuong khong|(?:admin )?lemt)(?!\p{L})/iu, source: /phuong khong|lemt/i },
 ];
-const WEBSITE = /(?<![\w-])[\w-]{3,}\.(?:com|vn|net|org|info|me)(?!\w|\.\w)/gi;
+// A bare name counts only with a common ending ("ether...net!" is text); after https:// or www. any host counts.
+const WEBSITE = /(?<=https?:\/\/)[\w.-]*\w|(?<![\w.-])www\.[\w.-]*\w|(?<![\w-])[\w-]{3,}\.(?:com|vn|net|org|info|me)(?!\w|\.\w)/gi;
 
 function hasPlantedCredit(source: string, target: string) {
   const sourceText = source.toLowerCase();

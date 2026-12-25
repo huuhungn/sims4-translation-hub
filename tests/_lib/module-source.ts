@@ -104,6 +104,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   ],
   'services/evaluation.service.ts': [
     'services/evaluation.service.ts',
+    'services/evaluation/timeouts.ts',
+    'services/evaluation/context-compaction.ts',
+    'services/evaluation/workspace-drafts.ts',
+    'services/evaluation/candidate-scoring.ts',
+    'services/evaluation/tie-break.ts',
     'domain/evaluation/schemas.ts',
     'domain/evaluation/llm-output-parse.ts',
     'domain/evaluation/known-term-policies.ts',
@@ -129,7 +134,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/rag-health.service.ts': 'services/rag-health.service.ts',
   'services/rag-retrieval.service.ts': 'services/rag-retrieval.service.ts',
   'services/semantic-memory.service.ts': 'services/semantic-memory.service.ts',
-  'services/translation-suggestions.service.ts': 'services/translation-suggestions.service.ts',
+  'services/translation-suggestions.service.ts': [
+    'services/translation-suggestions.service.ts',
+    'services/suggestions/workspace-options.service.ts',
+    'services/suggestions/crud.service.ts',
+  ],
   'services/wiki-run-archive.service.ts': [
     'services/wiki-run-archive.service.ts',
     'domain/knowledge/wiki-run-fingerprint.ts',

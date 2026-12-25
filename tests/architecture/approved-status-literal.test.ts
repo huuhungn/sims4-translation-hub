@@ -11,7 +11,7 @@ import { readSources } from '../_lib/module-source';
 const ROOT = path.join(__dirname, '..', '..');
 
 export const APPROVED_STATUS_LITERAL_ALLOWLIST = [
-  'services/translation-suggestions.service.ts',
+  'services/suggestions/crud.service.ts',
   'services/workspace.service.ts',
 ];
 

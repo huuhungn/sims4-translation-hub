@@ -295,14 +295,14 @@ switch ($Command) {
         if ($LASTEXITCODE -ne 0 -or -not $image) { throw 'docker inspect of the scratch db container failed.' }
         # One name per stack, so a container left by a killed run is removed before the next one starts.
         $restoreName = "$project-restore"
-        Invoke-Native { docker rm -f $restoreName *> $null }
+        Invoke-Native { docker rm -f -v $restoreName *> $null }
         try {
             # The leaf name matched $dumpName above, so it is safe inside the bash command.
-            $restoreCmd = "exec pg_restore -h 127.0.0.1 -w -U postgres -d $scratchDb --no-owner --exit-on-error < <(dd if=/dump/$(Split-Path -Leaf $Dump) bs=28k status=none)"
+            $restoreCmd = "exec timeout 6h pg_restore -h 127.0.0.1 -w -U postgres -d $scratchDb --no-owner --exit-on-error < <(dd if=/dump/$(Split-Path -Leaf $Dump) bs=28k status=none)"
             Invoke-Native { docker run --rm --name $restoreName --network "container:$id" -v "$(Split-Path -Parent $Dump):/dump:ro" $image bash -c $restoreCmd }
             if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
         } finally {
-            Invoke-Native { docker rm -f $restoreName *> $null }
+            Invoke-Native { docker rm -f -v $restoreName *> $null }
         }
         Write-Host ("[scratch-stack] restored in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds)
         if (-not $NoMigrate) {

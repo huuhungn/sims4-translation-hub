@@ -192,9 +192,15 @@ Register-ScheduledTask -TaskName 'Sims4Hub-DbBackup' -Action $action -Trigger $t
 The execution time limit stops a run that hangs inside `pg_dump`, the restore check or a `psql` call (these calls
 have no deadline of their own); `-StartWhenAvailable` runs a missed Sunday as soon as the machine is on.
 
-When Task Scheduler kills a run at the limit, the script's `finally` block does not run. Two things can be left
-behind: the db container still up (when this run started it with `-StartDb`) and a partial `.dump` without a
-`.sha256`. To recover, run `docker compose stop db` in the repo root, then sweep partial dumps (next section).
+When Task Scheduler kills a run at the limit, the script's `finally` block does not run. Up to four things can be
+left behind. Clean up in this order, because the database can only be dropped while the db container is up:
+
+1. The restore container `sims4_restore_check_<stamp>`. It goes on restoring without the script, for six hours at
+   most: `docker rm -f -v <name>`.
+2. The scratch database of the same name: `docker exec sims4-db psql -U postgres -c "drop database <name> with (force)"`.
+   The next run with `-VerifyRestore` warns when one is still there.
+3. The db container still up, when this run started it with `-StartDb`: `docker compose stop db` in the repo root.
+4. A partial `.dump` without a `.sha256`: sweep it as described in the next section.
 
 ### Sweep partial dumps by hand
 
@@ -212,9 +218,7 @@ whose log line says `FAILED` or is missing is a partial dump: delete it by hand 
 restore check failed.
 
 With `-StartDb` the task starts the database itself and stops it again; without Docker running it logs the failure
-and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not running. A run killed during the restore
-check can also leave its restore container and scratch database, both named `sims4_restore_check_<stamp>`: remove the
-container with `docker rm -f <name>`, then `drop database <name> with (force)`. Remove the task with
+and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not running. Remove the task with
 `Unregister-ScheduledTask -TaskName Sims4Hub-DbBackup`.
 
 ## Restore for real

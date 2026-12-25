@@ -513,6 +513,10 @@ try {
     if ($VerifyRestore) {
         $scratch = 'sims4_restore_check_' + (Get-Date -Format 'yyyyMMddHHmmss')
         Write-Host "[backup-db] restore check into scratch database $scratch"
+        $leftover = Invoke-Psql 'postgres' "select datname from pg_database where datname like 'sims4\_restore\_check\_%'"
+        if ($leftover) {
+            Write-Warning "Scratch databases of another run exist: $($leftover -join ', '). If no other backup-db.ps1 is running, remove them (docs/ops/db-backup-restore.md, after a killed run)."
+        }
         try {
             Invoke-Psql 'postgres' "create database $scratch" | Out-Null
             try {
@@ -524,9 +528,10 @@ try {
                 $image = Invoke-Native { docker inspect -f '{{.Image}}' $Container }
                 if ($LASTEXITCODE -ne 0 -or -not $image) { throw "docker inspect $Container failed." }
                 $restoreArgs = @('run', '--rm', '--name', $scratch, '--network', "container:$Container", '-v', "${Dest}:/dump:ro", $image, 'bash', '-c')
-                # exec: pg_restore is the container's main process, so its exit code and Ctrl+C are not lost in a shell.
+                # exec: the exit code and Ctrl+C are not lost in a shell. timeout: when this script is killed, the container
+                # keeps running, and this is the only thing that ends a restore that hangs.
                 # $fileName and the other values are limited to plain characters by the parameter patterns.
-                $restoreCmd = "exec pg_restore -h 127.0.0.1 -w -U $DbUser -d $scratch --no-owner --exit-on-error"
+                $restoreCmd = "exec timeout 6h pg_restore -h 127.0.0.1 -w -U $DbUser -d $scratch --no-owner --exit-on-error"
                 $restoreInput = "< <(dd if=/dump/$fileName bs=28k status=none)"
                 if ($Slim) {
                     # The post-data section re-adds the foreign keys into the skipped (empty) tables, so those references
@@ -557,7 +562,7 @@ try {
                 if ($bad -gt 0) { throw "$bad table count(s) differ between the live and restored databases." }
             } finally {
                 # Ctrl+C can leave the restore container running; on a normal run --rm already removed it.
-                [void](Invoke-Docker @('rm', '-f', $scratch) 120)
+                [void](Invoke-Docker @('rm', '-f', '-v', $scratch) 120)
                 # A failed drop (pg_restore still running after Ctrl+C) must not hide the original error.
                 try {
                     Invoke-Psql 'postgres' "drop database if exists $scratch with (force)" | Out-Null

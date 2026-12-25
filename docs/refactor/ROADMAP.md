@@ -2904,10 +2904,14 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Acceptance / Rollback: `evaluation.service.ts` keeps orchestrators plus barrel / `REVERT`.
 - **Roadmap correction (split, characterize-first rule).** `processSingleEvaluation` and the evaluation job handler write
   protected rows through the evaluation and approval writers; `tests/architecture/untouched-writers.json` listed both
-  with `characterizedBy: null`, and W3-02 covers only `services/evaluation.service.ts`. So the wave runs as two PRs:
-  **W7-04a**, tests only: `tests/db/evaluation-worker.db.test.ts` runs jobs through the real worker on TEST and pins the
-  outcome, progress, rows and queued jobs; **W7-04b**, the move above, with that fixture unchanged and `STD` including
-  `test:db`.
+  with `characterizedBy: null`, and W3-02 covers only `services/evaluation.service.ts`. The whole move is also about
+  1,760 moved lines, over the 1,500 cap. So the wave runs as three PRs: **W7-04a**, tests only:
+  `tests/db/evaluation-worker.db.test.ts` runs jobs through the real worker on TEST and pins the outcome, progress, rows
+  and queued jobs; **W7-04b**, the service: `services/evaluation/{timeouts,context-compaction,tie-break}.ts`, plus
+  `workspace-drafts.ts` and `candidate-scoring.ts`, because the acceptance line leaves only the orchestrators and the
+  barrel in `evaluation.service.ts`; **W7-04c**, the worker: `processSingleEvaluation` with its row helpers into
+  `services/evaluation/run-row.ts` and the run-circuit Redis snapshot into `run-circuit.ts`. Both moves keep the W7-04a
+  fixture unchanged and run `STD` with `test:db`.
 
 ### W7-05 Suggestions service split
 - Type: pure-move; Size: block moves plus ~80; Deps: D4, W0-09c, W3-11; Parallel: yes with W7-01..W7-04, W7-06a/b,

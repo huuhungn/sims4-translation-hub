@@ -405,12 +405,12 @@ async function main() {
   printDbTarget();
   const [scoreFreshness, approvedAudit, queueHealth, latestQualityRun, knowledgeSummary] = await Promise.all([
     getScoreFreshnessSummary(),
-    buildApprovedQualityAudit({ includePasses: false, maxFindings: 1000 }),
+    buildApprovedQualityAudit({ includePasses: false, maxFindings: 1 }),
     getOpsQueueHealth(),
     findLatestQualityRunReport(),
     getKnowledgeSummary(),
   ]);
-  const severeApprovedFindings = approvedAudit.findings.filter((finding) => finding.severity === 'severe').length;
+  const severeApprovedFindings = approvedAudit.severeCount;
   const gates = buildGates({ scoreFreshness, severeApprovedFindings, latestQualityRun, queueHealth });
   const readyForFullAutomation = gates.every((gate) => gate.ok);
   const fanonReferenceChunks = knowledgeSummary

@@ -1,11 +1,15 @@
 import '../../lib/env-loader-config';
 import path from 'node:path';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
+import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { glossary, translations } from '../../db/schema';
+import { normalizeComparableText, stripVietnameseMarks } from '../../domain/evaluation/known-term-policies';
+import { stripProtectedSyntax } from '../../domain/text/protected-syntax';
 import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { EVALUATION_VERSION, buildEvaluationPromptHash, isCandidateScoreStale, type EvaluationFreshnessContext } from '../../lib/evaluation-metadata';
-import { buildTranslationReviewAudit, type ReviewGlossaryEntry } from '../../lib/translation-review-audit';
+import { decodeSimsText } from '../../lib/textUtils';
+import { buildGlossaryAudit, type ReviewGlossaryEntry } from '../../lib/translation-review-audit';
 import { inspectTranslationCandidate } from '../../services/evaluation.service';
 import { getConfiguredEvaluationChatModelName } from '../../services/ollama.service';
 import { getActivePrompts } from '../../services/prompt.service';
@@ -144,6 +148,9 @@ const DEFAULT_REPAIR_LIMIT = 200;
 const DEFAULT_CHUNK_SIZE = 1;
 const DEFAULT_ROW_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_RUNTIME_MINUTES = 8 * 60;
+// The audit runs inside the web process: it reads pages of rows and gives the event loop a turn after each time slice.
+const AUDIT_PAGE_ROWS = 500;
+const AUDIT_SLICE_MS = 20;
 const TERMINAL_JOB_STATUSES = new Set(['completed', 'failed']);
 
 function readNumber<Name extends string>(flags: Flags<Name>, name: NoInfer<Name>): number | null {
@@ -365,6 +372,43 @@ export function shouldDowngradeApprovedLanguageGuard(input: {
   return hasApprovedAuditVietnameseSignal(input.targetText) || targetEnglishRemainderIsAllowed(input.sourceText, input.targetText);
 }
 
+type GlossaryEntryFacts = {
+  token: string;
+  /** Plain words of a term that stays English in the target; null for a translated term. */
+  preservedWords: string[] | null;
+  /** Lower-case source spellings; null when lower-casing is not enough to rule the term out. */
+  spellings: string[] | null;
+};
+
+// In this range two characters match under the "iu" flags exactly when their lower-case forms are equal. Outside it
+// they may not ("\u017F" matches "s"), so such text goes to the real matcher.
+const SIMPLE_CASE_TEXT = /^[\0-\u017E\u2000-\u206F]*$/;
+
+// What the row check needs from a glossary entry alone. A scan passes the same entries for every row, and normalizing
+// them again each time was a large part of its cost. Entries are read-only once loaded.
+const glossaryEntryFacts = new WeakMap<ReviewGlossaryEntry, GlossaryEntryFacts>();
+
+function getPlainWords(value: string): string[] {
+  return stripVietnameseMarks(value).match(/[a-z0-9]+/g) ?? [];
+}
+
+function getGlossaryEntryFacts(entry: ReviewGlossaryEntry): GlossaryEntryFacts {
+  let facts = glossaryEntryFacts.get(entry);
+  if (!facts) {
+    const preserved = normalizeComparableText(entry.englishTerm) === normalizeComparableText(entry.vietnameseTerm);
+    const spellings = [decodeSimsText(entry.englishTerm), ...(entry.sourceVariants ?? [])]
+      .map((term) => term.trim())
+      .filter(Boolean);
+    facts = {
+      token: normalizeLatinToken(entry.englishTerm),
+      preservedWords: preserved ? getPlainWords(stripProtectedSyntax(entry.englishTerm)) : null,
+      spellings: spellings.every((term) => SIMPLE_CASE_TEXT.test(term)) ? spellings.map((term) => term.toLowerCase()) : null,
+    };
+    glossaryEntryFacts.set(entry, facts);
+  }
+  return facts;
+}
+
 function normalizeGlossaryTerm(value: string): string {
   return normalizedText(value).toLocaleLowerCase('vi-VN');
 }
@@ -373,7 +417,10 @@ export function isApprovedQualityGlossaryEntryRelevantForSource(
   sourceText: string,
   entry: Pick<ReviewGlossaryEntry, 'englishTerm'>
 ): boolean {
-  const term = normalizeLatinToken(entry.englishTerm);
+  return isGlossaryTokenRelevantForSource(sourceText, normalizeLatinToken(entry.englishTerm));
+}
+
+function isGlossaryTokenRelevantForSource(sourceText: string, term: string): boolean {
   if (term === 'needs') {
     return /\bNeeds\b/.test(sourceText);
   }
@@ -387,7 +434,34 @@ function filterApprovedQualityGlossaryEntries(
   sourceText: string,
   glossaryEntries: ReviewGlossaryEntry[]
 ): ReviewGlossaryEntry[] {
-  return glossaryEntries.filter((entry) => isApprovedQualityGlossaryEntryRelevantForSource(sourceText, entry));
+  return glossaryEntries.filter((entry) => isGlossaryTokenRelevantForSource(sourceText, getGlossaryEntryFacts(entry).token));
+}
+
+/** Drops the entries whose spellings are nowhere in the source, before the slower whole-word matching. */
+function getPossibleGlossaryEntries(sourceText: string, glossaryEntries: ReviewGlossaryEntry[]): ReviewGlossaryEntry[] {
+  const source = decodeSimsText(sourceText);
+  if (!SIMPLE_CASE_TEXT.test(source)) return glossaryEntries;
+  const lowerSource = source.toLowerCase();
+  return glossaryEntries.filter(
+    (entry) => getGlossaryEntryFacts(entry).spellings?.some((term) => lowerSource.includes(term)) ?? true
+  );
+}
+
+/**
+ * The entries `inspectTranslationCandidate` can use: terms that stay English and share a word with the source. It
+ * ignores the others, but only after normalizing each of them again for every row.
+ */
+function getPreservedGlossaryMatches(sourceText: string, glossaryEntries: ReviewGlossaryEntry[]): ReviewGlossaryEntry[] {
+  const source = stripProtectedSyntax(sourceText);
+  const simpleCase = SIMPLE_CASE_TEXT.test(source);
+  // The inspection reads the source as is, without its literal "\n" line breaks and without "|suffix" parts; each
+  // reading can split the words differently.
+  const readings = [source, source.replace(/\\[nr]/g, ' '), source.replace(/\|[A-Za-z0-9_.-]+/g, ' ')];
+  const sourceWords = new Set(getPlainWords(readings.join(' ')));
+  return glossaryEntries.filter((entry) => {
+    const words = getGlossaryEntryFacts(entry).preservedWords;
+    return words !== null && (!simpleCase || words.length === 0 || words.some((word) => sourceWords.has(word)));
+  });
 }
 
 function isSameAsSourceLockedTerm(entry: ReviewGlossaryEntry): boolean {
@@ -425,17 +499,14 @@ export function classifyApprovedQualityRow(input: {
 }): ApprovedQualityFinding {
   const targetText = input.row.vietnameseText ?? '';
   const glossaryEntries = filterApprovedQualityGlossaryEntries(input.row.englishText, input.glossaryEntries);
-  const glossaryMatches = glossaryEntries.map((entry) => ({
-    englishTerm: entry.englishTerm,
-    vietnameseTerm: entry.vietnameseTerm,
-  }));
+  const glossaryMatches = getPreservedGlossaryMatches(input.row.englishText, glossaryEntries);
   const safety = inspectTranslationCandidate(input.row.englishText, targetText, { glossaryMatches });
-  // Lint dismissals are intentionally not passed: the sweep reads only protected syntax and glossary, never lint.
-  const reviewAudit = buildTranslationReviewAudit({
-    sourceText: input.row.englishText,
+  // Not the full review audit: the sweep never reads lint, and the format status above covers protected syntax.
+  const { lockedMissing } = buildGlossaryAudit(
+    input.row.englishText,
     targetText,
-    glossaryEntries,
-  });
+    getPossibleGlossaryEntries(input.row.englishText, glossaryEntries)
+  );
   const severeReasons: ApprovedSweepReason[] = [];
   const warningReasons: ApprovedSweepReason[] = [];
 
@@ -467,13 +538,13 @@ export function classifyApprovedQualityRow(input: {
     if (flag === 'mixed_language') addUnique(downgradeLanguageGuard ? warningReasons : severeReasons, 'mixed_language');
   }
 
-  if (safety.formatStatus === 'mismatch' || reviewAudit.protectedSyntax.status === 'mismatch') {
+  if (safety.formatStatus === 'mismatch') {
     addUnique(severeReasons, 'protected_syntax_mismatch');
   }
-  const lockedMissingSameAsSource = reviewAudit.glossaryAudit.lockedMissing.filter(
+  const lockedMissingSameAsSource = lockedMissing.filter(
     (entry) => isSameAsSourceLockedTerm(entry) && !isAcceptableSameAsSourceLockedTermVariant(entry, targetText)
   );
-  const lockedMissingActionable = reviewAudit.glossaryAudit.lockedMissing.filter((entry) => !isSameAsSourceLockedTerm(entry));
+  const lockedMissingActionable = lockedMissing.filter((entry) => !isSameAsSourceLockedTerm(entry));
   if (lockedMissingActionable.length > 0) {
     addUnique(severeReasons, 'locked_glossary_missing');
   }
@@ -501,7 +572,7 @@ export function classifyApprovedQualityRow(input: {
     languageStatus: safety.languageStatus,
     formatStatus: safety.formatStatus,
     riskFlags: safety.riskFlags,
-    lockedMissing: reviewAudit.glossaryAudit.lockedMissing.map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`),
+    lockedMissing: lockedMissing.map((entry) => `${entry.englishTerm} -> ${entry.vietnameseTerm}`),
     autoApproveBlockedReason: safety.autoApproveBlockedReason,
     staleCandidateScore,
     needsRepair: severeReasons.length > 0,
@@ -522,7 +593,7 @@ async function buildFreshnessContext(): Promise<EvaluationFreshnessContext | nul
   }
 }
 
-export function approvedRowsQuery() {
+export function approvedRowsQuery(afterId = 0) {
   return db
     .select({
       id: translations.id,
@@ -535,13 +606,12 @@ export function approvedRowsQuery() {
       candidateScores: translations.candidateScores,
     })
     .from(translations)
-    .where(eq(translations.status, 'approved'))
+    .where(and(eq(translations.status, 'approved'), gt(translations.id, afterId)))
     .orderBy(asc(translations.id));
 }
 
-async function listApprovedRows(limit: number | null): Promise<ApprovedSweepRow[]> {
-  const query = approvedRowsQuery();
-  const rows = limit ? await query.limit(limit) : await query;
+async function listApprovedRows(afterId: number, limit: number): Promise<ApprovedSweepRow[]> {
+  const rows = await approvedRowsQuery(afterId).limit(limit);
   return rows.map((row) => ({
     ...row,
     candidateScores: (row.candidateScores as CandidateScore[] | null) ?? null,
@@ -963,20 +1033,38 @@ export async function buildApprovedQualityAudit(options: {
   limit?: number | null;
   includePasses?: boolean;
   maxFindings?: number;
+  /** Stops the scan at the next slice or page; the promise rejects with the signal's reason. */
+  signal?: AbortSignal;
 } = {}): Promise<ApprovedQualityAuditResult> {
   loadLocalEnvFile();
-  const [rows, freshness] = await Promise.all([
-    listApprovedRows(options.limit ?? null),
-    buildFreshnessContext(),
-  ]);
-  const glossaryByProject = await loadGlossaryEntries(rows.map((row) => row.projectId));
-  const allFindings = rows.map((row) =>
-    classifyApprovedQualityRow({
-      row,
-      glossaryEntries: row.projectId ? glossaryByProject.get(row.projectId) ?? [] : [],
-      freshness,
-    })
-  );
+  const limit = options.limit || Infinity;
+  const freshness = await buildFreshnessContext();
+  const glossaryByProject = new Map<string, ReviewGlossaryEntry[]>();
+  const allFindings: ApprovedQualityFinding[] = [];
+  let sliceStart = performance.now();
+  let rows: ApprovedSweepRow[];
+  let pageSize: number;
+  do {
+    options.signal?.throwIfAborted();
+    pageSize = Math.min(AUDIT_PAGE_ROWS, limit - allFindings.length);
+    rows = await listApprovedRows(allFindings.at(-1)?.translationId ?? 0, pageSize);
+    const newProjectIds = rows.map((row) => row.projectId).filter((id) => id !== null && !glossaryByProject.has(id));
+    const loaded = await loadGlossaryEntries(newProjectIds);
+    for (const id of newProjectIds) if (id) glossaryByProject.set(id, loaded.get(id) ?? []);
+
+    for (const row of rows) {
+      if (performance.now() - sliceStart >= AUDIT_SLICE_MS) {
+        await yieldToEventLoop();
+        options.signal?.throwIfAborted();
+        sliceStart = performance.now();
+      }
+      allFindings.push(classifyApprovedQualityRow({
+        row,
+        glossaryEntries: row.projectId ? glossaryByProject.get(row.projectId) ?? [] : [],
+        freshness,
+      }));
+    }
+  } while (rows.length === pageSize && allFindings.length < limit);
   const flagged = allFindings.filter((finding) => finding.severity !== 'pass');
   const returnedFindings = options.includePasses ? allFindings : flagged;
   const maxFindings = options.maxFindings ?? returnedFindings.length;

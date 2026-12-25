@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { buildApprovedQualityAudit } from '@/scripts/ops/approved-quality-sweep';
-import { formatErrorResponse } from '@/lib/errors';
+import { AppError, formatErrorResponse } from '@/lib/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +11,9 @@ const querySchema = z.object({
   includePasses: z.enum(['1', 'true']).optional(),
 });
 
+// One scan at a time in this process: a second one would only slow down the first and every other request.
+let scanRunning = false;
+
 export async function GET(request: NextRequest) {
   try {
     const parsed = querySchema.parse({
@@ -18,14 +21,28 @@ export async function GET(request: NextRequest) {
       maxFindings: request.nextUrl.searchParams.get('maxFindings') || undefined,
       includePasses: request.nextUrl.searchParams.get('includePasses') || undefined,
     });
-    const audit = await buildApprovedQualityAudit({
-      limit: parsed.limit ?? null,
-      includePasses: parsed.includePasses !== undefined,
-      maxFindings: parsed.maxFindings,
-    });
-
-    return NextResponse.json({ success: true, data: audit });
+    if (scanRunning) {
+      throw new AppError(
+        'An approved-quality scan is already running. Wait for it to finish, then try again.',
+        409,
+        'APPROVED_QUALITY_SCAN_RUNNING'
+      );
+    }
+    scanRunning = true;
+    try {
+      const audit = await buildApprovedQualityAudit({
+        limit: parsed.limit ?? null,
+        includePasses: parsed.includePasses !== undefined,
+        maxFindings: parsed.maxFindings,
+        signal: request.signal,
+      });
+      return NextResponse.json({ success: true, data: audit });
+    } finally {
+      scanRunning = false;
+    }
   } catch (error) {
+    // The client closed the request: the scan stopped and nobody reads this answer.
+    if (request.signal.aborted && error === request.signal.reason) return new NextResponse(null, { status: 499 });
     const formatted = formatErrorResponse(error);
     return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
   }

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 process.env.SKIP_ENV_VALIDATION = '';
 process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:1/test';
 process.env.ADMIN_PASSWORD ||= 'test';
+process.env.ADMIN_SESSION_SECRET ||= 'test-only-session-secret-0123456789';
 for (const key of ['OLLAMA_CHAT_MODEL', 'EVALUATION_CHAT_MODEL', 'TRANSLATION_DRAFT_MODEL', 'OLLAMA_RERANK_MODEL', 'OLLAMA_EMBED_MODEL']) {
   delete process.env[key];
 }

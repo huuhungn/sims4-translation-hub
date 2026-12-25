@@ -3187,6 +3187,14 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Files: `services/full-translate/run-state.ts`, the routes named, route tests.
 - Verify: `STD`; `MCP-CHECK`; route tests for invalid `runId` (400).
 - Rollback: `REVERT`.
+- Roadmap correction (W8-07 executor, 2026-12-25): (1) M4 is already done: run-id-paths #226 (live since D4) put
+  `RUN_ID_PATTERN` into the path helpers of `run-state.ts` that the API and the worker share, and
+  `tests/full-translate-run-id.test.ts` holds the 400 tests, so this wave does not touch `run-state.ts`. (2) The embed
+  route was the only importer of `lib/knowledge-sync.manager.ts`, so that file goes too; embedding runs through
+  `POST /api/etl/knowledge-sync` and its worker. This also clears that file's boundary-allowlist entry, which the
+  W6-04 note says needed a row before W9-08. (3) Together the deletions are over the size rule, so the wave is two PRs:
+  W8-07a (embed route and manager), then W8-07b (`debug/seed`, its W3-10 cases and its `untouched-writers.json`
+  entries). Scope, data safety and SPEC constraints are unchanged.
 
 ### W8-08 Image optimizer and security headers
 - Type: security-fix; Size: ~80; Deps: D4; Parallel: yes; OWNER-NOTIFY: no

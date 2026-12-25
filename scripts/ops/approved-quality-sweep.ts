@@ -1045,7 +1045,7 @@ function shareFindings(findings: ApprovedQualityFinding[], max: number): Approve
   }
   const kept = new Set<ApprovedQualityFinding>();
   const queues = new Set([...byReason.values()].map((list) => list.values()));
-  while (kept.size < max) {
+  while (kept.size < max && queues.size > 0) {
     for (const queue of queues) {
       let next = queue.next();
       while (!next.done && kept.has(next.value)) next = queue.next();

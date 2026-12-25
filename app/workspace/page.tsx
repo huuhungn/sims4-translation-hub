@@ -3598,8 +3598,10 @@ function WorkspacePageContent() {
 
   const handleEvaluateApprovedWarnings = async () => {
     if (!approvedAudit || approvedAuditEvaluating) return;
+    // Only the rows whose warning a new score can clear: the others would be queued again after every scan.
     const warningIds = approvedAudit.findings
-      .filter((finding) => finding.severity === 'warning')
+      .filter((finding) => finding.severity === 'warning'
+        && finding.reasons.some((reason) => reason === 'missing_candidate_score' || reason === 'stale_candidate_score'))
       .map((finding) => finding.translationId);
 
     if (warningIds.length === 0) {

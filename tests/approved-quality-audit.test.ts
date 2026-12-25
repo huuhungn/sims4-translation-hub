@@ -120,6 +120,10 @@ test('shares a short list between the reasons, so a common one does not hide a r
   assert.equal(audit.findings.filter((finding) => finding.reasons.includes('source_copy')).length, 5);
   assert.equal(ids.length, 100);
   assert.deepEqual(ids, [...new Set(ids)].sort((left, right) => left - right));
+
+  const single = await buildApprovedQualityAudit({ maxFindings: 1 });
+  assert.equal(single.findings.length, 1);
+  assert.equal(single.severeCount, audit.severeCount);
 });
 
 test('stops when the client disconnects, and a new scan works', async () => {

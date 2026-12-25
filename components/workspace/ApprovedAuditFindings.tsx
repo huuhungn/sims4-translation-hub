@@ -48,7 +48,7 @@ export const ApprovedAuditFindings = memo(function ApprovedAuditFindings(props: 
         <>
           {rows.length < open.count ? (
             <p className="mt-2 text-amber-900">
-              Đang liệt kê {formatNumber(rows.length)} / {formatNumber(open.count)} dòng: mỗi lần quét chỉ tải {formatNumber(findings.length)} dòng, chia đều cho các loại lỗi. Sửa bớt rồi
+              Đang liệt kê {formatNumber(rows.length)} / {formatNumber(open.count)} dòng: mỗi lần quét chỉ tải {formatNumber(findings.length)} dòng, lấy lần lượt từ từng loại lỗi. Sửa bớt rồi
               quét lại để thấy phần còn lại.
             </p>
           ) : null}

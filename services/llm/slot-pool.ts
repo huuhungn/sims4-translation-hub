@@ -28,10 +28,6 @@ function sleepWithAbort(ms: number, signal: AbortSignal | undefined, label: stri
   });
 }
 
-const nineRouterChatSlotWaiters: OllamaChatSlotWaiter[] = [];
-let activeNineRouterChatSlots = 0;
-const ollamaRagSlotWaiters: OllamaChatSlotWaiter[] = [];
-let activeOllamaRagSlots = 0;
 const OPENMODEL_RATE_LIMIT_WINDOW_MS = 60_000;
 const OPENMODEL_RATE_LIMIT_KEY = 'sims4:openmodel:chat:rpm';
 const NINEROUTER_RATE_LIMIT_KEY = 'sims4:9router:chat:rpm';
@@ -171,6 +167,24 @@ const openModelChatPool = createSlotPool({
   queueTimeoutMs: () => env.OPENMODEL_CHAT_QUEUE_TIMEOUT_MS,
 });
 
+const nineRouterChatPool = createSlotPool({
+  name: '9Router chat',
+  slotName: '9Router chat slot',
+  busyWith: 'AI work',
+  order: 'fifo',
+  maxConcurrent: () => atLeastOne(env.NINEROUTER_CHAT_MAX_CONCURRENT, 2),
+  queueTimeoutMs: () => env.NINEROUTER_CHAT_QUEUE_TIMEOUT_MS,
+});
+
+const ollamaRagPool = createSlotPool({
+  name: 'Ollama RAG',
+  slotName: 'local Ollama RAG slot',
+  busyWith: 'local RAG work',
+  order: 'priority',
+  maxConcurrent: () => atLeastOne(env.OLLAMA_RAG_MAX_CONCURRENT, 1),
+  queueTimeoutMs: () => env.OLLAMA_RAG_QUEUE_TIMEOUT_MS,
+});
+
 export function getOllamaChatSlotSnapshot(): {
   active: number;
   waiting: number;
@@ -180,18 +194,11 @@ export function getOllamaChatSlotSnapshot(): {
 }
 
 function getOpenModelChatRequestsPerMinute(): number {
-  const parsed = Number(env.OPENMODEL_CHAT_MAX_REQUESTS_PER_MINUTE);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(10, Math.floor(parsed)) : 9;
-}
-
-function getNineRouterChatConcurrency(): number {
-  const parsed = Number(env.NINEROUTER_CHAT_MAX_CONCURRENT);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 2;
+  return Math.min(10, atLeastOne(env.OPENMODEL_CHAT_MAX_REQUESTS_PER_MINUTE, 9));
 }
 
 function getNineRouterChatRequestsPerMinute(): number {
-  const parsed = Number(env.NINEROUTER_CHAT_MAX_REQUESTS_PER_MINUTE);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 30;
+  return atLeastOne(env.NINEROUTER_CHAT_MAX_REQUESTS_PER_MINUTE, 30);
 }
 
 export function getOpenModelChatSlotSnapshot(): {
@@ -216,17 +223,10 @@ export function getNineRouterChatSlotSnapshot(): {
   windowSeconds: number;
 } {
   return {
-    active: activeNineRouterChatSlots,
-    waiting: nineRouterChatSlotWaiters.length,
-    maxConcurrent: getNineRouterChatConcurrency(),
+    ...nineRouterChatPool.snapshot(),
     requestsPerMinute: getNineRouterChatRequestsPerMinute(),
     windowSeconds: 60,
   };
-}
-
-function getOllamaRagConcurrency(): number {
-  const parsed = Number(env.OLLAMA_RAG_MAX_CONCURRENT);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
 }
 
 export function getOllamaRagSlotSnapshot(): {
@@ -234,11 +234,7 @@ export function getOllamaRagSlotSnapshot(): {
   waiting: number;
   maxConcurrent: number;
 } {
-  return {
-    active: activeOllamaRagSlots,
-    waiting: ollamaRagSlotWaiters.length,
-    maxConcurrent: getOllamaRagConcurrency(),
-  };
+  return ollamaRagPool.snapshot();
 }
 
 export function getAiJobOllamaChatQueueTimeoutMs(): number | null {
@@ -265,234 +261,48 @@ export function getAiJobLlmTimeoutMs(): number {
   return Math.max(15_000, Math.floor(Number(env.EVALUATION_LLM_TIMEOUT_MS) || 0));
 }
 
-function removeNineRouterChatWaiter(waiter: OllamaChatSlotWaiter): void {
-  const index = nineRouterChatSlotWaiters.indexOf(waiter);
-  if (index >= 0) {
-    nineRouterChatSlotWaiters.splice(index, 1);
-  }
-  if (waiter.timeout) {
-    clearTimeout(waiter.timeout);
-  }
-  waiter.signal?.removeEventListener('abort', waiter.abort);
-}
+function createRateLimiter(config: { name: string; key: string; requestsPerMinute: () => number }) {
+  return async (input: { label?: string; signal?: AbortSignal } = {}): Promise<void> => {
+    const limit = config.requestsPerMinute();
+    const redis = getRedisConnection();
+    const label = input.label ?? `${config.name} chat request`;
 
-function normalizeNineRouterChatQueueTimeoutMs(value: number | null | undefined): number | null {
-  const timeoutMs = Number(value ?? env.NINEROUTER_CHAT_QUEUE_TIMEOUT_MS);
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return null;
-  }
+    while (true) {
+      if (input.signal?.aborted) {
+        throw input.signal.reason ?? new OllamaError(`${label} was canceled before it reached the ${config.name} rate limiter.`);
+      }
 
-  return Math.max(1_000, Math.floor(timeoutMs));
-}
+      const now = Date.now();
+      const member = `${now}:${process.pid}:${Math.random().toString(36).slice(2)}`;
+      const waitMs = Number(
+        await redis.eval(
+          OPENMODEL_RATE_LIMIT_SCRIPT,
+          1,
+          config.key,
+          limit,
+          now,
+          OPENMODEL_RATE_LIMIT_WINDOW_MS,
+          member
+        )
+      );
 
-function normalizeOllamaRagQueueTimeoutMs(value: number | null | undefined): number | null {
-  const timeoutMs = Number(value ?? env.OLLAMA_RAG_QUEUE_TIMEOUT_MS);
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return null;
-  }
-
-  return Math.max(1_000, Math.floor(timeoutMs));
-}
-
-function releaseNineRouterChatSlot(): void {
-  activeNineRouterChatSlots = Math.max(0, activeNineRouterChatSlots - 1);
-  drainNineRouterChatSlots();
-}
-
-function grantNineRouterChatSlot(waiter: OllamaChatSlotWaiter): void {
-  removeNineRouterChatWaiter(waiter);
-  activeNineRouterChatSlots += 1;
-  waiter.resolve(releaseNineRouterChatSlot);
-}
-
-function drainNineRouterChatSlots(): void {
-  const maxConcurrent = getNineRouterChatConcurrency();
-  while (activeNineRouterChatSlots < maxConcurrent && nineRouterChatSlotWaiters.length > 0) {
-    const waiter = nineRouterChatSlotWaiters[0];
-    if (!waiter) return;
-    grantNineRouterChatSlot(waiter);
-  }
-}
-
-async function acquireNineRouterChatSlot(input: {
-  label?: string;
-  signal?: AbortSignal;
-  queueTimeoutMs?: number | null;
-} = {}): Promise<() => void> {
-  if (input.signal?.aborted) {
-    throw input.signal.reason ?? new OllamaError('9Router chat request was canceled before it started.');
-  }
-
-  if (activeNineRouterChatSlots < getNineRouterChatConcurrency()) {
-    activeNineRouterChatSlots += 1;
-    return releaseNineRouterChatSlot;
-  }
-
-  const label = input.label ?? '9Router chat request';
-  const queueTimeoutMs = normalizeNineRouterChatQueueTimeoutMs(input.queueTimeoutMs);
-
-  return new Promise((resolve, reject) => {
-    const waiter: OllamaChatSlotWaiter = {
-      label,
-      resolve,
-      reject,
-      signal: input.signal,
-      timeout: null,
-      abort: () => {
-        removeNineRouterChatWaiter(waiter);
-        reject(input.signal?.reason ?? new OllamaError(`${label} was canceled while waiting for the 9Router chat slot.`));
-      },
-    };
-
-    if (queueTimeoutMs !== null) {
-      waiter.timeout = setTimeout(() => {
-        removeNineRouterChatWaiter(waiter);
-        reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the 9Router chat slot. Try again after current AI work finishes.`));
-      }, queueTimeoutMs);
+      if (!Number.isFinite(waitMs) || waitMs <= 0) return;
+      await sleepWithAbort(Math.min(waitMs + 50, OPENMODEL_RATE_LIMIT_WINDOW_MS), input.signal, label);
     }
-
-    input.signal?.addEventListener('abort', waiter.abort, { once: true });
-    nineRouterChatSlotWaiters.push(waiter);
-  });
+  };
 }
 
-async function waitForOpenModelRateLimit(input: {
-  label?: string;
-  signal?: AbortSignal;
-} = {}): Promise<void> {
-  const limit = getOpenModelChatRequestsPerMinute();
-  const redis = getRedisConnection();
-  const label = input.label ?? 'OpenModel chat request';
+const waitForOpenModelRateLimit = createRateLimiter({
+  name: 'OpenModel',
+  key: OPENMODEL_RATE_LIMIT_KEY,
+  requestsPerMinute: getOpenModelChatRequestsPerMinute,
+});
 
-  while (true) {
-    if (input.signal?.aborted) {
-      throw input.signal.reason ?? new OllamaError(`${label} was canceled before it reached the OpenModel rate limiter.`);
-    }
-
-    const now = Date.now();
-    const member = `${now}:${process.pid}:${Math.random().toString(36).slice(2)}`;
-    const waitMs = Number(
-      await redis.eval(
-        OPENMODEL_RATE_LIMIT_SCRIPT,
-        1,
-        OPENMODEL_RATE_LIMIT_KEY,
-        limit,
-        now,
-        OPENMODEL_RATE_LIMIT_WINDOW_MS,
-        member
-      )
-    );
-
-    if (!Number.isFinite(waitMs) || waitMs <= 0) return;
-    await sleepWithAbort(Math.min(waitMs + 50, OPENMODEL_RATE_LIMIT_WINDOW_MS), input.signal, label);
-  }
-}
-
-async function waitForNineRouterRateLimit(input: {
-  label?: string;
-  signal?: AbortSignal;
-} = {}): Promise<void> {
-  const limit = getNineRouterChatRequestsPerMinute();
-  const redis = getRedisConnection();
-  const label = input.label ?? '9Router chat request';
-
-  while (true) {
-    if (input.signal?.aborted) {
-      throw input.signal.reason ?? new OllamaError(`${label} was canceled before it reached the 9Router rate limiter.`);
-    }
-
-    const now = Date.now();
-    const member = `${now}:${process.pid}:${Math.random().toString(36).slice(2)}`;
-    const waitMs = Number(
-      await redis.eval(
-        OPENMODEL_RATE_LIMIT_SCRIPT,
-        1,
-        NINEROUTER_RATE_LIMIT_KEY,
-        limit,
-        now,
-        OPENMODEL_RATE_LIMIT_WINDOW_MS,
-        member
-      )
-    );
-
-    if (!Number.isFinite(waitMs) || waitMs <= 0) return;
-    await sleepWithAbort(Math.min(waitMs + 50, OPENMODEL_RATE_LIMIT_WINDOW_MS), input.signal, label);
-  }
-}
-
-function removeOllamaRagWaiter(waiter: OllamaChatSlotWaiter): void {
-  const index = ollamaRagSlotWaiters.indexOf(waiter);
-  if (index >= 0) {
-    ollamaRagSlotWaiters.splice(index, 1);
-  }
-  if (waiter.timeout) {
-    clearTimeout(waiter.timeout);
-  }
-  waiter.signal?.removeEventListener('abort', waiter.abort);
-}
-
-function releaseOllamaRagSlot(): void {
-  activeOllamaRagSlots = Math.max(0, activeOllamaRagSlots - 1);
-  drainOllamaRagSlots();
-}
-
-function grantOllamaRagSlot(waiter: OllamaChatSlotWaiter): void {
-  removeOllamaRagWaiter(waiter);
-  activeOllamaRagSlots += 1;
-  waiter.resolve(releaseOllamaRagSlot);
-}
-
-function drainOllamaRagSlots(): void {
-  const maxConcurrent = getOllamaRagConcurrency();
-  while (activeOllamaRagSlots < maxConcurrent && ollamaRagSlotWaiters.length > 0) {
-    const waiter = ollamaRagSlotWaiters[0];
-    if (!waiter) return;
-    grantOllamaRagSlot(waiter);
-  }
-}
-
-async function acquireOllamaRagSlot(input: {
-  label?: string;
-  signal?: AbortSignal;
-  queueTimeoutMs?: number | null;
-} = {}): Promise<() => void> {
-  if (input.signal?.aborted) {
-    throw input.signal.reason ?? new OllamaError('Ollama RAG request was canceled before it started.');
-  }
-
-  if (activeOllamaRagSlots < getOllamaRagConcurrency()) {
-    activeOllamaRagSlots += 1;
-    return releaseOllamaRagSlot;
-  }
-
-  const label = input.label ?? 'Ollama RAG request';
-  const queueTimeoutMs = normalizeOllamaRagQueueTimeoutMs(input.queueTimeoutMs);
-
-  return new Promise((resolve, reject) => {
-    const waiter: OllamaChatSlotWaiter = {
-      label,
-      priority: getLocalAiPriority(),
-      resolve,
-      reject,
-      signal: input.signal,
-      timeout: null,
-      abort: () => {
-        removeOllamaRagWaiter(waiter);
-        reject(input.signal?.reason ?? new OllamaError(`${label} was canceled while waiting for the local Ollama RAG slot.`));
-      },
-    };
-
-    if (queueTimeoutMs !== null) {
-      waiter.timeout = setTimeout(() => {
-        removeOllamaRagWaiter(waiter);
-        reject(new OllamaError(`${label} waited ${queueTimeoutMs}ms for the local Ollama RAG slot. Try again after current local RAG work finishes.`));
-      }, queueTimeoutMs);
-    }
-
-    input.signal?.addEventListener('abort', waiter.abort, { once: true });
-    enqueueLocalAiWaiter(ollamaRagSlotWaiters, waiter);
-  });
-}
+const waitForNineRouterRateLimit = createRateLimiter({
+  name: '9Router',
+  key: NINEROUTER_RATE_LIMIT_KEY,
+  requestsPerMinute: getNineRouterChatRequestsPerMinute,
+});
 
 export async function runWithOllamaChatSlot<T>(
   task: () => Promise<T>,
@@ -542,7 +352,7 @@ export async function runWithNineRouterChatSlot<T>(
   } = {}
 ): Promise<T> {
   await waitForNineRouterRateLimit({ label: options.label, signal: options.signal });
-  const release = await acquireNineRouterChatSlot(options);
+  const release = await nineRouterChatPool.acquire(options);
   try {
     await options.onAcquired?.();
     return await task();
@@ -559,7 +369,7 @@ export async function runWithOllamaRagSlot<T>(
     queueTimeoutMs?: number | null;
   } = {}
 ): Promise<T> {
-  const release = await acquireOllamaRagSlot(options);
+  const release = await ollamaRagPool.acquire(options);
   try {
     return await task();
   } finally {

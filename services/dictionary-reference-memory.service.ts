@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import type { JobType } from 'bullmq';
 import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import {
@@ -8,7 +6,7 @@ import {
   dictionaryReferenceIndexRuns,
   lot51StringSources,
 } from '@/db/schema';
-import { AppError, DatabaseError, getErrorMessage } from '@/lib/errors';
+import { AppError, DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import {
   EMBEDDING_VECTOR_ANN_DIMENSIONS,
@@ -16,23 +14,87 @@ import {
   EMBEDDING_VECTOR_DIMENSIONS,
   EMBEDDING_VECTOR_SQL_TYPE,
 } from '@/lib/embedding-config';
-import {
-  DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
-  getDictionaryReferenceIndexQueue,
-  getDictionaryReferenceReindexRunCancellationJobId,
-  getDictionaryReferenceReindexRunId,
-  type DictionaryReferenceIndexJobData,
-} from '@/lib/queue';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
-import { getPackDisplayName } from '@/lib/sims-reference';
-import {
-  clearJobCancellation,
-  getJobCancellationRequest,
-  isJobCancellationError,
-  requestJobCancellation,
-} from '@/lib/job-cancellation';
+import { isJobCancellationError } from '@/lib/job-cancellation';
 import { embedTextWithOllama } from './context.service';
+import {
+  buildDictionaryEmbeddingAttempts,
+  buildDictionaryEmbeddingInput,
+  buildDictionaryReferenceCurrentSourceHash,
+  buildDictionaryReferenceSourceHash,
+  compactDictionaryTextForEmbedding,
+  DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+  getDictionaryEmbeddingInputPreview,
+  hashText,
+  truncatePreview,
+  type DictionaryEmbeddingInput,
+} from './dictionary-reference/embedding-input';
+import {
+  buildFailureFilters,
+  clearDictionaryReferenceIndexFailures,
+  getDictionaryReferenceIndexFailureSummary,
+  type DictionaryReferenceIndexFailureFilter,
+  type DictionaryReferenceIndexFailureSummary,
+} from './dictionary-reference/failures.service';
+import {
+  getCrossLocaleReferenceLocaleRank,
+  getDictionaryReferenceVectorLocaleConfig,
+  normalizeLimit,
+  shouldVectorIndexDictionaryReferenceLocale,
+} from './dictionary-reference/locale-config';
+import {
+  getDictionaryReferenceResetAvailability,
+  type DictionaryReferenceResetAvailability,
+} from './dictionary-reference/reset.service';
+import {
+  classifyDictionaryReferenceIndexError,
+  getActiveDictionarySourceFilter,
+  getRootErrorMessage,
+  getStaleDictionaryReferenceEmbeddingFilter,
+  getStalledReindexFailureReason,
+  isRecoverableSourceEmbeddingError,
+  markDictionaryReferenceIndexRunStopped,
+  queueDictionaryReferenceJob,
+  serializeRun,
+  type DictionaryReferenceIndexRunSummary,
+  type DictionaryReferenceReindexBatchResult,
+} from './dictionary-reference/runs.service';
 import { verifyModelExists } from './ollama.service';
+
+export {
+  buildDictionaryEmbeddingAttempts,
+  buildDictionaryEmbeddingInput,
+  DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
+  type DictionaryEmbeddingInput,
+} from './dictionary-reference/embedding-input';
+export {
+  clearDictionaryReferenceIndexFailures,
+  type DictionaryReferenceIndexFailureFilter,
+  type DictionaryReferenceIndexFailureSummary,
+} from './dictionary-reference/failures.service';
+export { shouldVectorIndexDictionaryReferenceLocale } from './dictionary-reference/locale-config';
+export {
+  resetDictionaryReferenceVectorIndex,
+  type DictionaryReferenceResetAvailability,
+  type DictionaryReferenceResetResult,
+  type DictionaryReferenceResetScope,
+} from './dictionary-reference/reset.service';
+export {
+  applyDictionaryReferenceIndexBatchResult,
+  classifyDictionaryReferenceIndexError,
+  getDictionaryReferenceReindexQueueActivity,
+  markDictionaryReferenceIndexRunRunning,
+  markDictionaryReferenceIndexRunStopped,
+  requestDictionaryReferenceReindexRunStop,
+  resumeDictionaryReferenceReindexRun,
+  scheduleDictionaryReferenceReindexAll,
+  scheduleDictionaryReferenceSync,
+  updateDictionaryReferenceIndexRunProgress,
+  type DictionaryReferenceIndexRunStatus,
+  type DictionaryReferenceIndexRunSummary,
+  type DictionaryReferenceReindexBatchResult,
+  type DictionaryReferenceReindexQueueActivity,
+} from './dictionary-reference/runs.service';
 
 export interface DictionaryReferenceMatch {
   sourceId: string;
@@ -43,95 +105,6 @@ export interface DictionaryReferenceMatch {
   text: string;
   distance: number | null;
   matchType: 'exact_instance' | 'vector' | 'lexical';
-}
-
-export const DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION = 'dictionary-embedding-text-hygiene-v8-qwen3-4096';
-
-export interface DictionaryEmbeddingInput {
-  rawText: string;
-  rawTextHash: string;
-  embeddingInputVersion: string;
-  embeddingText: string;
-  embeddingTextHash: string;
-  sanitizedText: string;
-  warnings: string[];
-  lowInformation: boolean;
-  reason: string | null;
-}
-
-export interface DictionaryReferenceReindexBatchResult {
-  fetched: number;
-  indexed: number;
-  skipped: number;
-  removed: number;
-  failed: number;
-  failures: Array<{
-    sourceId: string;
-    message: string;
-  }>;
-  nextCursor: string | null;
-  done: boolean;
-  stoppedEarly?: boolean;
-  stoppedReason?: string;
-}
-
-export type DictionaryReferenceIndexRunStatus =
-  | 'queued'
-  | 'running'
-  | 'stopping'
-  | 'completed'
-  | 'paused'
-  | 'failed'
-  | 'stopped';
-
-export interface DictionaryReferenceIndexRunSummary {
-  runId: string;
-  status: DictionaryReferenceIndexRunStatus;
-  mode: string;
-  localeScope: string;
-  packScope: string | null;
-  cursor: string | null;
-  currentSourceId: string | null;
-  batchSize: number;
-  totalSources: number;
-  fetched: number;
-  processed: number;
-  indexed: number;
-  skipped: number;
-  removed: number;
-  failed: number;
-  progressPercent: number;
-  lastError: string | null;
-  stoppedReason: string | null;
-  startedAt: string | null;
-  completedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface DictionaryReferenceIndexFailureSummary {
-  totalFailures: number;
-  retryableFailures: number;
-  quarantinedFailures: number;
-  recentFailures: Array<{
-    sourceId: string;
-    runId: string;
-    locale: string;
-    pack: string;
-    errorCode: string;
-    errorMessage: string;
-    retryable: boolean;
-    attempts: number;
-    lastSeenAt: string;
-    sourceTextPreview: string | null;
-    embeddingTextPreview: string | null;
-    embeddingInputVersion: string | null;
-    sanitizerWarnings: string[];
-  }>;
-  byErrorCode: Array<{
-    errorCode: string;
-    count: number;
-  }>;
 }
 
 export interface DictionaryReferenceVersionBreakdown {
@@ -459,16 +432,6 @@ export async function getDictionaryReferenceMissingDiagnosticsSamples(
   };
 }
 
-export interface DictionaryReferenceIndexFailureFilter {
-  sourceIds?: string[];
-  runId?: string;
-  locale?: string;
-  pack?: string;
-  errorCode?: string;
-  retryable?: boolean;
-  limit?: number;
-}
-
 export interface DictionaryReferenceIndexFailureListItem {
   id: number;
   sourceId: string;
@@ -504,35 +467,6 @@ export interface DictionaryReferenceIndexFailureListItem {
   } | null;
 }
 
-export interface DictionaryReferenceResetAvailability {
-  canReset: boolean;
-  blockers: string[];
-  activeJobs: number;
-  queuedJobs: number;
-  staleActiveJobs?: number;
-  stopRequestedActiveJobs?: number;
-}
-
-export interface DictionaryReferenceReindexQueueActivity {
-  activeJobs: number;
-  queuedJobs: number;
-  blockingActiveJobs: number;
-  blockingQueuedJobs: number;
-  stopRequestedActiveJobs: number;
-  staleStopRequestedActiveJobs: number;
-}
-
-export interface DictionaryReferenceResetResult {
-  scope: DictionaryReferenceResetScope;
-  embeddingsDeleted: number;
-  failuresDeleted: number;
-  runsDeleted: number;
-  queueJobsRemoved: number;
-  resetAvailability: DictionaryReferenceResetAvailability;
-}
-
-export type DictionaryReferenceResetScope = 'selected' | 'run' | 'pack' | 'locale' | 'model' | 'all';
-
 export interface DictionaryReferenceCoverageBreakdown {
   key: string;
   dictionaryRows: number;
@@ -542,336 +476,11 @@ export interface DictionaryReferenceCoverageBreakdown {
   coveragePercent: number;
 }
 
-function buildDictionaryReferenceSourceHash(input: {
-  sourceHash: string;
-  rawTextHash: string;
-  embeddingTextHash: string;
-  pack: string;
-  locale: string;
-  embeddingModel: string;
-  embeddingInputVersion: string;
-}): string {
-  return createHash('sha256')
-    .update(JSON.stringify(input))
-    .digest('hex');
-}
-
-function hashText(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-function truncatePreview(value: string, maxChars = 500): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  if (normalized.length <= maxChars) return normalized;
-  return `${normalized.slice(0, maxChars).replace(/\s+\S*$/, '').trim()}...`;
-}
-
-function getDictionaryEmbeddingInputPreview(row: {
-  value: string;
-  pack: string;
-  lang: string;
-}): {
-  full: string;
-  compact: string;
-  minimal: string;
-  sanitized: string;
-  embeddingText: string;
-  embeddingInputVersion: string;
-  warnings: string[];
-  lowInformation: boolean;
-  reason: string | null;
-} {
-  const input = buildDictionaryEmbeddingInput(row);
-
-  return {
-    full: input.embeddingText,
-    compact: input.embeddingText,
-    minimal: input.embeddingText,
-    sanitized: input.sanitizedText,
-    embeddingText: input.embeddingText,
-    embeddingInputVersion: input.embeddingInputVersion,
-    warnings: input.warnings,
-    lowInformation: input.lowInformation,
-    reason: input.reason,
-  };
-}
-
-function isTokenLikeBracketContent(value: string): boolean {
-  const content = value.trim();
-  if (!content) return true;
-  if (/\s/.test(content)) return false;
-  return (
-    /^[A-Z0-9_.:|/\-]+$/.test(content) ||
-    /^(sim|pronoun|gender|trait|buff|commodity|career|skill|object|npc|player|target)/i.test(content) ||
-    /[%{}<>]/.test(content)
-  );
-}
-
-function sanitizeDictionaryTextForEmbedding(value: string): string {
-  return sanitizeDictionaryTextForEmbeddingWithWarnings(value).text;
-}
-
-function sanitizeDictionaryTextForEmbeddingWithWarnings(value: string): {
-  text: string;
-  warnings: string[];
-} {
-  const warnings = new Set<string>();
-  let text = value
-    .normalize('NFKC')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, () => {
-      warnings.add('control_chars_removed');
-      return ' ';
-    })
-    .replace(/[\uD800-\uDFFF]/g, () => {
-      warnings.add('invalid_surrogate_removed');
-      return ' ';
-    })
-    .replace(/<\/?[A-Za-z][^<>]{0,120}>/g, () => {
-      warnings.add('html_like_tags_removed');
-      return ' SIM_TAG ';
-    })
-    .replace(/\{[^{}\r\n]{1,160}\}/g, () => {
-      warnings.add('sims_placeholders_normalized');
-      return ' SIM_PLACEHOLDER ';
-    })
-    .replace(/%%|%\w+/g, () => {
-      warnings.add('percent_tokens_normalized');
-      return ' SIM_TOKEN ';
-    })
-    .replace(/\[([^\]\r\n]{0,120})\]/g, (match, inner: string) => {
-      if (isTokenLikeBracketContent(inner)) {
-        warnings.add('bracket_tokens_normalized');
-        return ' SIM_TOKEN ';
-      }
-      warnings.add('bracket_text_unwrapped');
-      return ` ${inner} `;
-    });
-
-  if (/\s{2,}/.test(text)) {
-    warnings.add('whitespace_collapsed_for_embedding');
-  }
-
-  text = text.replace(/\s+/g, ' ').trim();
-
-  return {
-    text,
-    warnings: Array.from(warnings),
-  };
-}
-
-function truncateDictionaryEmbeddingInput(value: string, maxChars = 1200): string {
-  const normalized = value.replace(/\s+/g, ' ').trim();
-  if (normalized.length <= maxChars) {
-    return normalized;
-  }
-
-  return normalized.slice(0, maxChars).replace(/\s+\S*$/, '').trim() || normalized.slice(0, maxChars);
-}
-
-export function buildDictionaryEmbeddingInput(row: {
-  value: string;
-  pack: string;
-  lang: string;
-}): DictionaryEmbeddingInput {
-  const packLabel = row.pack && row.pack !== 'BASE_GAME' ? getPackDisplayName(row.pack) || row.pack : 'Base Game';
-  const { text: sanitizedText, warnings } = sanitizeDictionaryTextForEmbeddingWithWarnings(row.value);
-  const contentWords = sanitizedText
-    .replace(/\bSIM_(PLACEHOLDER|TOKEN|TAG)\b/g, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-  const lowInformation =
-    sanitizedText.length === 0 ||
-    contentWords.length === 0 ||
-    (contentWords.length === 1 && contentWords[0].length <= 1);
-  const reason = lowInformation
-    ? 'Dictionary source has no meaningful lexical content after Sims token/tag cleanup.'
-    : null;
-  const embeddingText = truncateDictionaryEmbeddingInput(
-    `[The Sims 4 ${packLabel}] [${row.lang}] ${sanitizedText}`,
-    1200
-  );
-
-  return {
-    rawText: row.value,
-    rawTextHash: hashText(row.value),
-    embeddingInputVersion: DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
-    embeddingText,
-    embeddingTextHash: hashText(embeddingText),
-    sanitizedText,
-    warnings,
-    lowInformation,
-    reason,
-  };
-}
-
-function buildDictionaryReferenceCurrentSourceHash(row: {
-  sourceHash: string;
-  value: string;
-  pack: string;
-  lang: string;
-}): string {
-  const embeddingInput = buildDictionaryEmbeddingInput(row);
-  return buildDictionaryReferenceSourceHash({
-    sourceHash: row.sourceHash,
-    rawTextHash: embeddingInput.rawTextHash,
-    embeddingTextHash: embeddingInput.embeddingTextHash,
-    pack: row.pack,
-    locale: row.lang,
-    embeddingModel: env.OLLAMA_EMBED_MODEL,
-    embeddingInputVersion: embeddingInput.embeddingInputVersion,
-  });
-}
-
-const EMBEDDING_STOP_WORDS = new Set([
-  'the',
-  'and',
-  'that',
-  'this',
-  'with',
-  'from',
-  'into',
-  'your',
-  'you',
-  'for',
-  'are',
-  'was',
-  'were',
-  'will',
-  'would',
-  'could',
-  'should',
-  'have',
-  'has',
-  'had',
-  'not',
-  'but',
-  'about',
-  'while',
-  'when',
-  'where',
-  'what',
-  'who',
-  'all',
-  'one',
-  'out',
-  'before',
-  'after',
-]);
-
-const EMBEDDING_GENERIC_MARKETING_WORDS = new Set([
-  'perfect',
-  'great',
-  'good',
-  'best',
-  'beautiful',
-  'wonderful',
-  'lovely',
-  'nice',
-  'little',
-  'ready',
-]);
-
-function compactDictionaryTextForEmbedding(value: string): string {
-  const words = sanitizeDictionaryTextForEmbedding(value)
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .split(/\s+/)
-    .map((word) => word.trim())
-    .filter(Boolean)
-    .filter((word) => word.length > 2 || /^SIM_/.test(word))
-    .filter((word) => !EMBEDDING_STOP_WORDS.has(word.toLowerCase()))
-    .slice(0, 80);
-
-  return words.join(' ') || 'empty dictionary reference';
-}
-
-function getDictionaryEmbeddingSentenceAnchor(value: string): string {
-  const sanitized = sanitizeDictionaryTextForEmbedding(value);
-  const sentences = sanitized
-    .split(/(?<=[.!?])\s+/u)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean)
-    .filter((sentence) => {
-      const lexicalWords = sentence
-        .replace(/\bSIM_(PLACEHOLDER|TOKEN|TAG)\b/g, ' ')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
-        .split(/\s+/)
-        .filter((word) => word.length > 2);
-
-      return lexicalWords.length >= 3;
-    });
-  const anchor = sentences[0] ?? sanitized;
-
-  return truncateDictionaryEmbeddingInput(anchor, 260) || compactDictionaryTextForEmbedding(value);
-}
-
-function getDictionaryEmbeddingKeywordAnchor(value: string): string {
-  const words = sanitizeDictionaryTextForEmbedding(value)
-    .replace(/\bSIM_(PLACEHOLDER|TOKEN|TAG)\b/g, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .split(/\s+/)
-    .map((word) => word.trim())
-    .filter(Boolean)
-    .filter((word) => word.length > 2)
-    .filter((word) => !EMBEDDING_STOP_WORDS.has(word.toLowerCase()))
-    .filter((word) => !EMBEDDING_GENERIC_MARKETING_WORDS.has(word.toLowerCase()));
-  const seen = new Set<string>();
-  const uniqueWords = words.filter((word) => {
-    const key = word.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  return uniqueWords.slice(0, 24).join(' ') || compactDictionaryTextForEmbedding(value);
-}
-
-function getDictionaryEmbeddingSemanticAnchor(value: string): string {
-  const words = sanitizeDictionaryTextForEmbedding(value)
-    .replace(/\bSIM_(PLACEHOLDER|TOKEN|TAG)\b/g, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .split(/\s+/)
-    .map((word) => word.trim())
-    .filter(Boolean)
-    .filter((word) => word.length > 2)
-    .filter((word) => !EMBEDDING_STOP_WORDS.has(word.toLowerCase()))
-    .filter((word) => !EMBEDDING_GENERIC_MARKETING_WORDS.has(word.toLowerCase()));
-  const seen = new Set<string>();
-  const uniqueWords = words.filter((word) => {
-    const key = word.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  return uniqueWords.slice(0, 12).join(' ') || 'dictionary reference text';
-}
-
-function preserveRawDictionaryTextForEmbedding(value: string): string {
-  return value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 type DictionaryReferenceIndexCancellationOptions = {
   signal?: AbortSignal;
   timeoutMs?: number;
   assertNotCancelled?: () => Promise<void>;
   runId?: string;
-};
-
-type DictionaryReferenceEmbeddingAttempt = {
-  label:
-    | 'full'
-    | 'source_only'
-    | 'raw_preserve'
-    | 'sentence_anchor'
-    | 'compact'
-    | 'keyword_anchor'
-    | 'semantic_anchor';
-  text: string;
-  warning: string | null;
 };
 
 type DictionaryReferenceEmbeddingResult = {
@@ -956,205 +565,6 @@ async function embedDictionaryReferenceText(
   );
 }
 
-export function buildDictionaryEmbeddingAttempts(input: DictionaryEmbeddingInput): DictionaryReferenceEmbeddingAttempt[] {
-  const attempts: DictionaryReferenceEmbeddingAttempt[] = [];
-  const seen = new Set<string>();
-  const addAttempt = (attempt: DictionaryReferenceEmbeddingAttempt) => {
-    const normalized = truncateDictionaryEmbeddingInput(attempt.text, 1200);
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
-    attempts.push({ ...attempt, text: normalized });
-  };
-
-  addAttempt({
-    label: 'full',
-    text: input.embeddingText,
-    warning: null,
-  });
-  addAttempt({
-    label: 'source_only',
-    text: input.sanitizedText,
-    warning: 'embedding_fallback_source_only',
-  });
-  addAttempt({
-    label: 'raw_preserve',
-    text: preserveRawDictionaryTextForEmbedding(input.rawText),
-    warning: 'embedding_fallback_raw_preserve',
-  });
-  addAttempt({
-    label: 'sentence_anchor',
-    text: getDictionaryEmbeddingSentenceAnchor(input.rawText),
-    warning: 'embedding_fallback_sentence_anchor',
-  });
-  addAttempt({
-    label: 'compact',
-    text: compactDictionaryTextForEmbedding(input.rawText),
-    warning: 'embedding_fallback_compact',
-  });
-  addAttempt({
-    label: 'keyword_anchor',
-    text: getDictionaryEmbeddingKeywordAnchor(input.rawText),
-    warning: 'embedding_fallback_keyword_anchor',
-  });
-  addAttempt({
-    label: 'semantic_anchor',
-    text: getDictionaryEmbeddingSemanticAnchor(input.rawText),
-    warning: 'embedding_fallback_semantic_anchor',
-  });
-
-  return attempts;
-}
-
-function normalizeLimit(value: number | undefined, fallback: number, max: number): number {
-  if (!value || Number.isNaN(value) || value < 1) {
-    return fallback;
-  }
-
-  return Math.min(Math.floor(value), max);
-}
-
-const CROSS_LOCALE_REFERENCE_LOCALE_PRIORITY = [
-  'English',
-  'French',
-  'German',
-  'Spanish',
-  'Italian',
-  'Portuguese',
-  'Dutch',
-  'Polish',
-  'Japanese',
-  'Korean',
-  'Chinese',
-  'Russian',
-] as const;
-
-function getCrossLocaleReferenceLocaleRank(locale: string): number {
-  const normalized = locale.toLowerCase();
-  const index = CROSS_LOCALE_REFERENCE_LOCALE_PRIORITY.findIndex((candidate) =>
-    normalized.startsWith(candidate.toLowerCase())
-  );
-
-  return index === -1 ? CROSS_LOCALE_REFERENCE_LOCALE_PRIORITY.length : index;
-}
-
-function getDictionaryReferenceVectorLocaleConfig(): {
-  locales: string[];
-  isAllLocaleVectorIndex: boolean;
-} {
-  const rawLocales = env.DICTIONARY_REFERENCE_VECTOR_LOCALES
-    .split(',')
-    .map((locale) => locale.trim())
-    .filter(Boolean);
-
-  if (rawLocales.some((locale) => locale === '*' || locale.toLowerCase() === 'all')) {
-    return { locales: [], isAllLocaleVectorIndex: true };
-  }
-
-  return {
-    locales: rawLocales.length > 0 ? rawLocales : ['English'],
-    isAllLocaleVectorIndex: false,
-  };
-}
-
-export function shouldVectorIndexDictionaryReferenceLocale(locale: string): boolean {
-  const config = getDictionaryReferenceVectorLocaleConfig();
-  return config.isAllLocaleVectorIndex || config.locales.includes(locale);
-}
-
-function getDictionaryReferenceVectorLocaleScopeLabel(): string {
-  const config = getDictionaryReferenceVectorLocaleConfig();
-  return config.isAllLocaleVectorIndex ? 'all' : config.locales.join(',') || 'English';
-}
-
-function serializeRun(row: typeof dictionaryReferenceIndexRuns.$inferSelect): DictionaryReferenceIndexRunSummary {
-  const totalSources = Number(row.totalSources ?? 0);
-  const processed = Number(row.processed ?? 0);
-
-  return {
-    runId: row.runId,
-    status: row.status as DictionaryReferenceIndexRunStatus,
-    mode: row.mode,
-    localeScope: row.localeScope,
-    packScope: row.packScope,
-    cursor: row.cursor,
-    currentSourceId: row.currentSourceId,
-    batchSize: Number(row.batchSize ?? 0),
-    totalSources,
-    fetched: Number(row.fetched ?? 0),
-    processed,
-    indexed: Number(row.indexed ?? 0),
-    skipped: Number(row.skipped ?? 0),
-    removed: Number(row.removed ?? 0),
-    failed: Number(row.failed ?? 0),
-    progressPercent:
-      totalSources > 0 ? Math.min(100, Math.round((processed / totalSources) * 10000) / 100) : 0,
-    lastError: row.lastError,
-    stoppedReason: row.stoppedReason,
-    startedAt: row.startedAt?.toISOString() ?? null,
-    completedAt: row.completedAt?.toISOString() ?? null,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: row.updatedAt.toISOString(),
-  };
-}
-
-export function classifyDictionaryReferenceIndexError(error: unknown): {
-  code: string;
-  retryable: boolean;
-  infrastructure: boolean;
-} {
-  const message = getRootErrorMessage(error);
-  if (/low-information dictionary reference|no meaningful lexical content/i.test(message)) {
-    return {
-      code: 'skipped_low_information',
-      retryable: false,
-      infrastructure: false,
-    };
-  }
-
-  if (isRecoverableSourceEmbeddingError(error)) {
-    return {
-      code: 'embedding_non_finite',
-      retryable: false,
-      infrastructure: false,
-    };
-  }
-
-  if (/fetch failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|AbortError|timeout|timed out|Ollama/i.test(message)) {
-    return {
-      code: 'embedding_provider_unavailable',
-      retryable: true,
-      infrastructure: true,
-    };
-  }
-
-  if (/database|postgres|SQL|relation|constraint/i.test(message)) {
-    return {
-      code: 'database_error',
-      retryable: true,
-      infrastructure: true,
-    };
-  }
-
-  return {
-    code: 'source_index_error',
-    retryable: true,
-    infrastructure: false,
-  };
-}
-
-function getRootErrorMessage(error: unknown): string {
-  if (error instanceof DatabaseError && error.originalError) {
-    return getRootErrorMessage(error.originalError);
-  }
-
-  return getErrorMessage(error);
-}
-
-function isRecoverableSourceEmbeddingError(error: unknown): boolean {
-  const message = getRootErrorMessage(error);
-  return /unsupported value:\s*NaN|non-finite value|contains NaN/i.test(message);
-}
-
 export function validateDictionaryEmbeddingVector(sourceId: string, embedding: unknown): asserts embedding is number[] {
   if (!Array.isArray(embedding)) {
     throw new Error(`Embedding for source ${sourceId} is not an array.`);
@@ -1172,250 +582,11 @@ export function validateDictionaryEmbeddingVector(sourceId: string, embedding: u
   }
 }
 
-async function queueDictionaryReferenceJob(
-  action: 'sync' | 'remove' | 'reindex_all',
-  input: { sourceId?: string; cursor?: string; limit?: number; runId?: string; mode?: 'new' | 'resume' | 'stale' } = {}
-): Promise<unknown> {
-  const queue = getDictionaryReferenceIndexQueue();
-  const stablePart = input.sourceId ?? input.cursor ?? 'root';
-  const jobId =
-    action === 'reindex_all'
-      ? `${DICTIONARY_REFERENCE_INDEX_QUEUE_NAME}-${action}-${input.runId ?? `manual-${Date.now().toString(36)}`}-${stablePart}`
-      : `${DICTIONARY_REFERENCE_INDEX_QUEUE_NAME}-${action}-${stablePart}`;
-
-  return await queue.add(
-    'dictionary-reference-index',
-    { action, ...input },
-    {
-      jobId,
-    }
-  );
-}
-
-async function findRunningDictionaryReferenceReindexJob(): Promise<unknown | null> {
-  const queue = getDictionaryReferenceIndexQueue();
-
-  try {
-    const [jobs, currentRunIds] = await Promise.all([
-      queue.getJobs(['active', 'waiting', 'delayed']),
-      getCurrentDictionaryReferenceReindexRunIds(),
-    ]);
-
-    for (const job of jobs) {
-      const data = job.data as Partial<DictionaryReferenceIndexJobData> | undefined;
-      if (data?.action !== 'reindex_all') {
-        continue;
-      }
-
-      const state = typeof job.getState === 'function' ? await job.getState() : 'unknown';
-      if (await isStaleStopRequestedReindexJob(job as DictionaryReferenceQueueJobRecord, state, currentRunIds)) {
-        continue;
-      }
-
-      return job;
-    }
-
-    return null;
-  } catch (error) {
-    console.warn('[DictionaryReference] Failed to inspect running reindex jobs before enqueue.', error);
-    return null;
-  }
-}
-
 function getCurrentEmbeddingVersionFilter() {
   return eq(
     dictionaryReferenceEmbeddings.embeddingInputVersion,
     DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION
   );
-}
-
-function getStaleDictionaryReferenceEmbeddingFilter() {
-  return or(
-    isNull(dictionaryReferenceEmbeddings.id),
-    sql`coalesce(${dictionaryReferenceEmbeddings.embeddingInputVersion}, '') <> ${DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION}`
-  );
-}
-
-function getActiveDictionarySourceFilter() {
-  return eq(lot51StringSources.sourceLifecycle, 'active');
-}
-
-async function countIndexableDictionaryReferenceRows(mode: 'new' | 'resume' | 'stale' = 'new'): Promise<number> {
-  const vectorLocaleConfig = getDictionaryReferenceVectorLocaleConfig();
-  const localeFilter = vectorLocaleConfig.isAllLocaleVectorIndex
-    ? undefined
-    : inArray(lot51StringSources.lang, vectorLocaleConfig.locales);
-  const query = db
-    .select({ total: count() })
-    .from(lot51StringSources);
-  const [row] =
-    mode === 'stale'
-      ? await query
-          .leftJoin(
-            dictionaryReferenceEmbeddings,
-            and(
-              eq(dictionaryReferenceEmbeddings.sourceId, lot51StringSources.id),
-              eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL)
-            )
-          )
-          .where(and(localeFilter, getActiveDictionarySourceFilter(), getStaleDictionaryReferenceEmbeddingFilter()))
-      : await query.where(and(localeFilter, getActiveDictionarySourceFilter()));
-
-  return Number(row?.total ?? 0);
-}
-
-async function getDictionaryReferenceIndexRunById(runId: string): Promise<DictionaryReferenceIndexRunSummary | null> {
-  const [row] = await db
-    .select()
-    .from(dictionaryReferenceIndexRuns)
-    .where(eq(dictionaryReferenceIndexRuns.runId, runId))
-    .limit(1);
-
-  return row ? serializeRun(row) : null;
-}
-
-async function findLatestResumableDictionaryReferenceIndexRun(): Promise<DictionaryReferenceIndexRunSummary | null> {
-  const [row] = await db
-    .select()
-    .from(dictionaryReferenceIndexRuns)
-    .where(inArray(dictionaryReferenceIndexRuns.status, ['paused', 'failed', 'stopped']))
-    .orderBy(desc(dictionaryReferenceIndexRuns.updatedAt), desc(dictionaryReferenceIndexRuns.id))
-    .limit(1);
-
-  return row ? serializeRun(row) : null;
-}
-
-async function upsertDictionaryReferenceIndexRun(input: {
-  runId: string;
-  status: DictionaryReferenceIndexRunStatus;
-  mode: 'new' | 'resume' | 'stale';
-  cursor?: string | null;
-  limit: number;
-  stoppedReason?: string | null;
-  lastError?: string | null;
-}): Promise<DictionaryReferenceIndexRunSummary> {
-  const totalSources = await countIndexableDictionaryReferenceRows(input.mode);
-  const [row] = await db
-    .insert(dictionaryReferenceIndexRuns)
-    .values({
-      runId: input.runId,
-      status: input.status,
-      mode: input.mode,
-      localeScope: getDictionaryReferenceVectorLocaleScopeLabel(),
-      cursor: input.cursor ?? null,
-      batchSize: input.limit,
-      totalSources,
-      stoppedReason: input.stoppedReason ?? null,
-      lastError: input.lastError ?? null,
-      createdAt: sql`now()`,
-      updatedAt: sql`now()`,
-    })
-    .onConflictDoUpdate({
-      target: dictionaryReferenceIndexRuns.runId,
-      set: {
-        status: input.status,
-        mode: input.mode,
-        localeScope: getDictionaryReferenceVectorLocaleScopeLabel(),
-        cursor: input.cursor ?? null,
-        batchSize: input.limit,
-        totalSources,
-        stoppedReason: input.stoppedReason ?? null,
-        lastError: input.lastError ?? null,
-        completedAt: null,
-        updatedAt: sql`now()`,
-      },
-    })
-    .returning();
-
-  return serializeRun(row);
-}
-
-export async function markDictionaryReferenceIndexRunRunning(input: {
-  runId: string;
-  cursor?: string | null;
-  currentSourceId?: string | null;
-  limit?: number;
-}): Promise<void> {
-  await db
-    .update(dictionaryReferenceIndexRuns)
-    .set({
-      status: 'running',
-      cursor: input.cursor ?? null,
-      currentSourceId: input.currentSourceId ?? null,
-      ...(input.limit ? { batchSize: input.limit } : {}),
-      startedAt: sql`coalesce(${dictionaryReferenceIndexRuns.startedAt}, now())`,
-      stoppedReason: null,
-      updatedAt: sql`now()`,
-    })
-    .where(eq(dictionaryReferenceIndexRuns.runId, input.runId));
-}
-
-export async function updateDictionaryReferenceIndexRunProgress(input: {
-  runId: string;
-  cursor?: string | null;
-  currentSourceId?: string | null;
-}): Promise<void> {
-  await db
-    .update(dictionaryReferenceIndexRuns)
-    .set({
-      cursor: input.cursor ?? null,
-      currentSourceId: input.currentSourceId ?? null,
-      updatedAt: sql`now()`,
-    })
-    .where(eq(dictionaryReferenceIndexRuns.runId, input.runId));
-}
-
-export async function applyDictionaryReferenceIndexBatchResult(input: {
-  runId: string;
-  cursor?: string | null;
-  result: DictionaryReferenceReindexBatchResult;
-}): Promise<DictionaryReferenceIndexRunSummary | null> {
-  const status: DictionaryReferenceIndexRunStatus = input.result.stoppedEarly
-    ? 'paused'
-    : input.result.done
-      ? 'completed'
-      : 'queued';
-  const cursor = input.result.stoppedEarly
-    ? input.cursor ?? null
-    : input.result.nextCursor ?? input.cursor ?? null;
-  const [row] = await db
-    .update(dictionaryReferenceIndexRuns)
-    .set({
-      status,
-      cursor,
-      currentSourceId: cursor,
-      fetched: sql`${dictionaryReferenceIndexRuns.fetched} + ${input.result.fetched}`,
-      processed: sql`${dictionaryReferenceIndexRuns.processed} + ${input.result.indexed + input.result.skipped + input.result.removed + input.result.failed}`,
-      indexed: sql`${dictionaryReferenceIndexRuns.indexed} + ${input.result.indexed}`,
-      skipped: sql`${dictionaryReferenceIndexRuns.skipped} + ${input.result.skipped}`,
-      removed: sql`${dictionaryReferenceIndexRuns.removed} + ${input.result.removed}`,
-      failed: sql`${dictionaryReferenceIndexRuns.failed} + ${input.result.failed}`,
-      lastError: input.result.failures.at(-1)?.message ?? null,
-      stoppedReason: input.result.stoppedReason ?? null,
-      completedAt: status === 'completed' || status === 'paused' ? sql`now()` : null,
-      updatedAt: sql`now()`,
-    })
-    .where(eq(dictionaryReferenceIndexRuns.runId, input.runId))
-    .returning();
-
-  return row ? serializeRun(row) : null;
-}
-
-export async function markDictionaryReferenceIndexRunStopped(input: {
-  runId: string;
-  status: Extract<DictionaryReferenceIndexRunStatus, 'failed' | 'stopped'>;
-  reason: string;
-}): Promise<void> {
-  await db
-    .update(dictionaryReferenceIndexRuns)
-    .set({
-      status: input.status,
-      lastError: input.reason,
-      stoppedReason: input.reason,
-      completedAt: sql`now()`,
-      updatedAt: sql`now()`,
-    })
-    .where(eq(dictionaryReferenceIndexRuns.runId, input.runId));
 }
 
 async function isDictionaryReferenceSourceQuarantined(input: {
@@ -1528,457 +699,6 @@ async function recordDictionaryReferenceIndexFailure(input: {
     });
 
   return { ...classification, message };
-}
-
-export async function scheduleDictionaryReferenceSync(sourceId: string): Promise<void> {
-  try {
-    await queueDictionaryReferenceJob('sync', { sourceId });
-  } catch (error) {
-    console.error(`[DictionaryReference] Failed to queue sync for source ${sourceId}`, error);
-  }
-}
-
-type DictionaryReferenceQueueJobRecord = {
-  id?: string | number | null;
-  data?: Partial<DictionaryReferenceIndexJobData>;
-  failedReason?: string | null;
-  getState?: () => Promise<string>;
-  remove?: () => Promise<void>;
-};
-
-async function getReindexQueueJobs(statuses: JobType[] = ['active', 'waiting', 'delayed']): Promise<DictionaryReferenceQueueJobRecord[]> {
-  const queue = getDictionaryReferenceIndexQueue();
-  const jobs = await queue.getJobs(statuses);
-  return jobs
-    .map((job) => job as DictionaryReferenceQueueJobRecord)
-    .filter((job) => job.data?.action === 'reindex_all');
-}
-
-function getRunIdFromQueueJob(job: DictionaryReferenceQueueJobRecord): string | null {
-  return getDictionaryReferenceReindexRunId({
-    data: job.data,
-    jobId: job.id === null || job.id === undefined ? null : String(job.id),
-  });
-}
-
-function isBullMqStalledJobReason(reason: string | null | undefined): boolean {
-  return /job stalled more than allowable limit/i.test(reason ?? '');
-}
-
-async function getStalledReindexFailureReason(runId: string): Promise<string | null> {
-  const failedJobs = await getReindexQueueJobs(['failed']);
-  const stalledJob = failedJobs.find((job) => (
-    getRunIdFromQueueJob(job) === runId && isBullMqStalledJobReason(job.failedReason)
-  ));
-
-  return stalledJob?.failedReason ?? null;
-}
-
-async function getCurrentDictionaryReferenceReindexRunIds(): Promise<Set<string>> {
-  const rows = await db
-    .select({ runId: dictionaryReferenceIndexRuns.runId })
-    .from(dictionaryReferenceIndexRuns)
-    .where(inArray(dictionaryReferenceIndexRuns.status, ['queued', 'running', 'stopping']));
-
-  return new Set(rows.map((row) => row.runId));
-}
-
-async function isStaleStopRequestedReindexJob(
-  job: DictionaryReferenceQueueJobRecord,
-  state: string,
-  currentRunIds: Set<string>
-): Promise<boolean> {
-  if (state !== 'active') {
-    return false;
-  }
-
-  const runId = getRunIdFromQueueJob(job);
-  const jobId = job.id === null || job.id === undefined ? null : String(job.id);
-  if (!runId || !jobId || currentRunIds.has(runId)) {
-    return false;
-  }
-
-  const cancelRequest = await getJobCancellationRequest(DICTIONARY_REFERENCE_INDEX_QUEUE_NAME, jobId);
-  return Boolean(cancelRequest);
-}
-
-export async function getDictionaryReferenceReindexQueueActivity(): Promise<DictionaryReferenceReindexQueueActivity> {
-  const [jobs, currentRunIds] = await Promise.all([
-    getReindexQueueJobs(['active', 'waiting', 'delayed']),
-    getCurrentDictionaryReferenceReindexRunIds(),
-  ]);
-  const activity: DictionaryReferenceReindexQueueActivity = {
-    activeJobs: 0,
-    queuedJobs: 0,
-    blockingActiveJobs: 0,
-    blockingQueuedJobs: 0,
-    stopRequestedActiveJobs: 0,
-    staleStopRequestedActiveJobs: 0,
-  };
-
-  for (const job of jobs) {
-    const state = job.getState ? await job.getState() : 'unknown';
-    if (state === 'waiting' || state === 'delayed') {
-      activity.queuedJobs += 1;
-      activity.blockingQueuedJobs += 1;
-      continue;
-    }
-
-    if (state !== 'active') {
-      continue;
-    }
-
-    activity.activeJobs += 1;
-    const jobId = job.id === null || job.id === undefined ? null : String(job.id);
-    const cancelRequest = jobId
-      ? await getJobCancellationRequest(DICTIONARY_REFERENCE_INDEX_QUEUE_NAME, jobId)
-      : null;
-    if (cancelRequest) {
-      activity.stopRequestedActiveJobs += 1;
-    }
-
-    if (await isStaleStopRequestedReindexJob(job, state, currentRunIds)) {
-      activity.staleStopRequestedActiveJobs += 1;
-      continue;
-    }
-
-    activity.blockingActiveJobs += 1;
-  }
-
-  return activity;
-}
-
-export async function requestDictionaryReferenceReindexRunStop(runId: string): Promise<{
-  runId: string;
-  status: 'stopping' | 'stopped';
-  activeJobsSignaled: number;
-  queuedJobsRemoved: number;
-  cancelRequest: Awaited<ReturnType<typeof requestJobCancellation>>;
-  runCancelRequest: Awaited<ReturnType<typeof requestJobCancellation>>;
-  run: DictionaryReferenceIndexRunSummary | null;
-}> {
-  try {
-    const cleanRunId = runId.trim();
-    if (!cleanRunId) {
-      throw new AppError('runId is required to stop a dictionary reindex run.', 400, 'RUN_ID_REQUIRED');
-    }
-
-    const jobs = await getReindexQueueJobs(['active', 'waiting', 'delayed']);
-    let activeJobsSignaled = 0;
-    let queuedJobsRemoved = 0;
-    let cancelRequest: Awaited<ReturnType<typeof requestJobCancellation>> | null = null;
-    const runCancelJobId = getDictionaryReferenceReindexRunCancellationJobId(cleanRunId);
-    const runCancelRequest = await requestJobCancellation({
-      queueName: DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
-      jobId: runCancelJobId,
-      reason: 'Dictionary reference reindex run stop requested by user.',
-    });
-
-    for (const job of jobs) {
-      if (getRunIdFromQueueJob(job) !== cleanRunId) continue;
-      const jobId = job.id === null || job.id === undefined ? null : String(job.id);
-      if (!jobId) continue;
-      const state = job.getState ? await job.getState() : 'unknown';
-      if ((state === 'waiting' || state === 'delayed') && job.remove) {
-        await job.remove();
-        await clearJobCancellation(DICTIONARY_REFERENCE_INDEX_QUEUE_NAME, jobId);
-        queuedJobsRemoved += 1;
-        continue;
-      }
-
-      if (state === 'active') {
-        cancelRequest = await requestJobCancellation({
-          queueName: DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
-          jobId,
-          reason: 'Dictionary reference reindex active batch stop requested by user.',
-        });
-        activeJobsSignaled += 1;
-      }
-    }
-
-    const status = activeJobsSignaled > 0 ? 'stopping' : 'stopped';
-    const [row] = await db
-      .update(dictionaryReferenceIndexRuns)
-      .set({
-        status,
-        stoppedReason:
-          status === 'stopping'
-            ? 'Dictionary reference reindex stop requested; waiting for active Docker worker batch to abort.'
-            : 'Dictionary reference reindex stopped before another batch started.',
-        lastError: null,
-        completedAt: status === 'stopped' ? sql`now()` : null,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(dictionaryReferenceIndexRuns.runId, cleanRunId))
-      .returning();
-
-    return {
-      runId: cleanRunId,
-      status,
-      activeJobsSignaled,
-      queuedJobsRemoved,
-      cancelRequest: cancelRequest ?? runCancelRequest,
-      runCancelRequest,
-      run: row ? serializeRun(row) : null,
-    };
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new DatabaseError(`Failed to stop dictionary reference reindex run '${runId}'`, error);
-  }
-}
-
-export async function resumeDictionaryReferenceReindexRun(input: {
-  runId: string;
-  limit?: number;
-}): Promise<{
-  job: unknown;
-  run: DictionaryReferenceIndexRunSummary;
-}> {
-  const cleanRunId = input.runId.trim();
-  if (!cleanRunId) {
-    throw new AppError('runId is required to resume a dictionary reindex run.', 400, 'RUN_ID_REQUIRED');
-  }
-
-  await clearJobCancellation(
-    DICTIONARY_REFERENCE_INDEX_QUEUE_NAME,
-    getDictionaryReferenceReindexRunCancellationJobId(cleanRunId)
-  );
-
-  return scheduleDictionaryReferenceReindexAll({
-    mode: 'resume',
-    runId: cleanRunId,
-    limit: input.limit,
-  });
-}
-
-export async function scheduleDictionaryReferenceReindexAll(input: {
-  limit?: number;
-  mode?: 'new' | 'resume' | 'stale';
-  runId?: string;
-} = {}): Promise<{
-  job: unknown;
-  run: DictionaryReferenceIndexRunSummary;
-}> {
-  const existingReindexJob = await findRunningDictionaryReferenceReindexJob();
-  if (existingReindexJob) {
-    const data =
-      existingReindexJob && typeof existingReindexJob === 'object' && 'data' in existingReindexJob
-        ? (existingReindexJob as { data?: Partial<DictionaryReferenceIndexJobData> }).data
-        : null;
-    const jobId =
-      existingReindexJob && typeof existingReindexJob === 'object' && 'id' in existingReindexJob
-        ? (existingReindexJob as { id?: string | number | null }).id
-        : null;
-    const runningRunId = getDictionaryReferenceReindexRunId({ data, jobId });
-    const runningRun =
-      runningRunId ? await getDictionaryReferenceIndexRunById(runningRunId) : null;
-
-    return {
-      job: existingReindexJob,
-      run:
-        runningRun ??
-        (await upsertDictionaryReferenceIndexRun({
-          runId: runningRunId ?? `manual-${Date.now().toString(36)}`,
-          status: 'queued',
-          mode: 'resume',
-          limit: normalizeLimit(input.limit, env.DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE, 500),
-        })),
-    };
-  }
-
-  const limit = normalizeLimit(input.limit, env.DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE, 500);
-  const requestedMode = input.mode ?? 'new';
-  const resumableRun =
-    requestedMode === 'resume'
-      ? input.runId
-        ? await getDictionaryReferenceIndexRunById(input.runId)
-        : await findLatestResumableDictionaryReferenceIndexRun()
-      : null;
-  const runId = resumableRun?.runId ?? input.runId ?? `manual-${Date.now().toString(36)}`;
-  const cursor = requestedMode === 'resume' ? resumableRun?.cursor ?? null : null;
-  const runMode =
-    requestedMode === 'resume'
-      ? (resumableRun?.mode === 'stale' ? 'stale' : 'new')
-      : requestedMode;
-  const run = await upsertDictionaryReferenceIndexRun({
-    runId,
-    status: 'queued',
-    mode: runMode,
-    cursor,
-    limit,
-  });
-  const job = await queueDictionaryReferenceJob('reindex_all', {
-    limit,
-    runId,
-    cursor: cursor ?? undefined,
-    mode: runMode,
-  });
-
-  return { job, run };
-}
-
-function normalizeResetSourceIds(value: string[] | undefined): string[] {
-  return Array.from(new Set((value ?? []).map((item) => item.trim()).filter(Boolean))).slice(0, 1000);
-}
-
-async function removeDictionaryReindexQueueJobs(statuses: JobType[]): Promise<number> {
-  let removed = 0;
-  const jobs = await getReindexQueueJobs(statuses);
-  for (const job of jobs) {
-    if (!job.remove) continue;
-    await job.remove();
-    if (job.id !== null && job.id !== undefined) {
-      await clearJobCancellation(DICTIONARY_REFERENCE_INDEX_QUEUE_NAME, String(job.id));
-    }
-    removed += 1;
-  }
-  return removed;
-}
-
-export async function resetDictionaryReferenceVectorIndex(input: {
-  scope: DictionaryReferenceResetScope;
-  confirmation?: string;
-  sourceIds?: string[];
-  runId?: string;
-  pack?: string;
-  locale?: string;
-  model?: string;
-}): Promise<DictionaryReferenceResetResult> {
-  try {
-    const availability = await getDictionaryReferenceResetAvailability();
-    if (!availability.canReset) {
-      throw new AppError(
-        `Dictionary vector reset is blocked: ${availability.blockers.join(' | ')}`,
-        412,
-        'PRECONDITION_FAILED'
-      );
-    }
-
-    if (input.scope === 'all' && input.confirmation !== 'RESET_DICTIONARY_VECTOR_INDEX') {
-      throw new AppError(
-        'Full dictionary vector reset requires confirmation token RESET_DICTIONARY_VECTOR_INDEX.',
-        400,
-        'CONFIRMATION_REQUIRED'
-      );
-    }
-
-    const sourceIds = normalizeResetSourceIds(input.sourceIds);
-    let embeddingsDeleted = 0;
-    let failuresDeleted = 0;
-    let runsDeleted = 0;
-    let queueJobsRemoved = 0;
-    const model = input.model?.trim() || env.OLLAMA_EMBED_MODEL;
-    if (!model && ['selected', 'pack', 'locale', 'model'].includes(input.scope)) {
-      throw new AppError('This reset scope needs an embedding model: pass model or set OLLAMA_EMBED_MODEL.', 400, 'RESET_MODEL_REQUIRED');
-    }
-
-    if (input.scope === 'selected') {
-      if (sourceIds.length === 0) {
-        throw new AppError('Selected reset requires at least one sourceId.', 400, 'RESET_SCOPE_REQUIRED');
-      }
-      const embeddingRows = await db
-        .delete(dictionaryReferenceEmbeddings)
-        .where(
-          and(
-            inArray(dictionaryReferenceEmbeddings.sourceId, sourceIds),
-            eq(dictionaryReferenceEmbeddings.embeddingModel, model)
-          )
-        )
-        .returning({ id: dictionaryReferenceEmbeddings.id });
-      embeddingsDeleted = embeddingRows.length;
-      failuresDeleted = (
-        await clearDictionaryReferenceIndexFailures({ sourceIds })
-      ).removedCount;
-    } else if (input.scope === 'run') {
-      const runId = input.runId?.trim();
-      if (!runId) {
-        throw new AppError('Run reset requires runId.', 400, 'RESET_SCOPE_REQUIRED');
-      }
-      const failureRows = await db
-        .delete(dictionaryReferenceIndexFailures)
-        .where(eq(dictionaryReferenceIndexFailures.runId, runId))
-        .returning({ id: dictionaryReferenceIndexFailures.id });
-      failuresDeleted = failureRows.length;
-      const runRows = await db
-        .delete(dictionaryReferenceIndexRuns)
-        .where(eq(dictionaryReferenceIndexRuns.runId, runId))
-        .returning({ id: dictionaryReferenceIndexRuns.id });
-      runsDeleted = runRows.length;
-    } else if (input.scope === 'pack') {
-      const pack = input.pack?.trim();
-      if (!pack) {
-        throw new AppError('Pack reset requires pack.', 400, 'RESET_SCOPE_REQUIRED');
-      }
-      const embeddingRows = await db
-        .delete(dictionaryReferenceEmbeddings)
-        .where(
-          and(
-            eq(dictionaryReferenceEmbeddings.pack, pack),
-            eq(dictionaryReferenceEmbeddings.embeddingModel, model)
-          )
-        )
-        .returning({ id: dictionaryReferenceEmbeddings.id });
-      embeddingsDeleted = embeddingRows.length;
-      failuresDeleted = (
-        await clearDictionaryReferenceIndexFailures({ pack })
-      ).removedCount;
-    } else if (input.scope === 'locale') {
-      const locale = input.locale?.trim();
-      if (!locale) {
-        throw new AppError('Locale reset requires locale.', 400, 'RESET_SCOPE_REQUIRED');
-      }
-      const embeddingRows = await db
-        .delete(dictionaryReferenceEmbeddings)
-        .where(
-          and(
-            eq(dictionaryReferenceEmbeddings.locale, locale),
-            eq(dictionaryReferenceEmbeddings.embeddingModel, model)
-          )
-        )
-        .returning({ id: dictionaryReferenceEmbeddings.id });
-      embeddingsDeleted = embeddingRows.length;
-      failuresDeleted = (
-        await clearDictionaryReferenceIndexFailures({ locale })
-      ).removedCount;
-    } else if (input.scope === 'model') {
-      const embeddingRows = await db
-        .delete(dictionaryReferenceEmbeddings)
-        .where(eq(dictionaryReferenceEmbeddings.embeddingModel, model))
-        .returning({ id: dictionaryReferenceEmbeddings.id });
-      embeddingsDeleted = embeddingRows.length;
-      const failureRows = await db
-        .delete(dictionaryReferenceIndexFailures)
-        .where(eq(dictionaryReferenceIndexFailures.embeddingModel, model))
-        .returning({ id: dictionaryReferenceIndexFailures.id });
-      failuresDeleted = failureRows.length;
-    } else {
-      queueJobsRemoved = await removeDictionaryReindexQueueJobs(['waiting', 'delayed', 'completed', 'failed']);
-      const embeddingRows = await db
-        .delete(dictionaryReferenceEmbeddings)
-        .returning({ id: dictionaryReferenceEmbeddings.id });
-      embeddingsDeleted = embeddingRows.length;
-      const failureRows = await db
-        .delete(dictionaryReferenceIndexFailures)
-        .returning({ id: dictionaryReferenceIndexFailures.id });
-      failuresDeleted = failureRows.length;
-      const runRows = await db
-        .delete(dictionaryReferenceIndexRuns)
-        .returning({ id: dictionaryReferenceIndexRuns.id });
-      runsDeleted = runRows.length;
-    }
-
-    return {
-      scope: input.scope,
-      embeddingsDeleted,
-      failuresDeleted,
-      runsDeleted,
-      queueJobsRemoved,
-      resetAvailability: await getDictionaryReferenceResetAvailability(),
-    };
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new DatabaseError('Failed to reset dictionary reference vector index data', error);
-  }
 }
 
 export async function getDictionaryReferenceIndexStatus(): Promise<DictionaryReferenceIndexStatus> {
@@ -2219,39 +939,6 @@ async function getDictionaryReferenceEffectiveProgress(input?: {
   };
 }
 
-async function getDictionaryReferenceResetAvailability(): Promise<DictionaryReferenceResetAvailability> {
-  const blockers: string[] = [];
-  let activity: DictionaryReferenceReindexQueueActivity = {
-    activeJobs: 0,
-    queuedJobs: 0,
-    blockingActiveJobs: 0,
-    blockingQueuedJobs: 0,
-    stopRequestedActiveJobs: 0,
-    staleStopRequestedActiveJobs: 0,
-  };
-
-  try {
-    activity = await getDictionaryReferenceReindexQueueActivity();
-  } catch (error) {
-    blockers.push(`Could not inspect dictionary queue: ${getRootErrorMessage(error)}`);
-  }
-
-  if (activity.blockingActiveJobs > 0 || activity.blockingQueuedJobs > 0) {
-    blockers.push(
-      `Dictionary reindex queue is busy: ${activity.blockingActiveJobs} active, ${activity.blockingQueuedJobs} queued.`
-    );
-  }
-
-  return {
-    canReset: blockers.length === 0,
-    blockers,
-    activeJobs: activity.blockingActiveJobs,
-    queuedJobs: activity.blockingQueuedJobs,
-    staleActiveJobs: activity.staleStopRequestedActiveJobs,
-    stopRequestedActiveJobs: activity.stopRequestedActiveJobs,
-  };
-}
-
 export async function getDictionaryReferenceIndexOperationalStatus(): Promise<DictionaryReferenceIndexOperationalStatus> {
   try {
     const [recentRows, currentRows, resumableRows, failureSummary, resetAvailability] = await Promise.all([
@@ -2312,105 +999,9 @@ export async function getDictionaryReferenceIndexOperationalStatus(): Promise<Di
   }
 }
 
-async function getDictionaryReferenceIndexFailureSummary(): Promise<DictionaryReferenceIndexFailureSummary> {
-  const [
-    [totalRow],
-    [retryableRow],
-    [quarantinedRow],
-    recentRows,
-    byErrorRows,
-  ] = await Promise.all([
-    db.select({ total: count() }).from(dictionaryReferenceIndexFailures),
-    db
-      .select({ total: count() })
-      .from(dictionaryReferenceIndexFailures)
-      .where(eq(dictionaryReferenceIndexFailures.retryable, true)),
-    db
-      .select({ total: count() })
-      .from(dictionaryReferenceIndexFailures)
-      .where(eq(dictionaryReferenceIndexFailures.retryable, false)),
-    db
-      .select({
-        sourceId: dictionaryReferenceIndexFailures.sourceId,
-        runId: dictionaryReferenceIndexFailures.runId,
-        locale: dictionaryReferenceIndexFailures.locale,
-        pack: dictionaryReferenceIndexFailures.pack,
-        errorCode: dictionaryReferenceIndexFailures.errorCode,
-        errorMessage: dictionaryReferenceIndexFailures.errorMessage,
-        retryable: dictionaryReferenceIndexFailures.retryable,
-        attempts: dictionaryReferenceIndexFailures.attempts,
-        lastSeenAt: dictionaryReferenceIndexFailures.lastSeenAt,
-        sourceTextPreview: dictionaryReferenceIndexFailures.sourceTextPreview,
-        embeddingTextPreview: dictionaryReferenceIndexFailures.embeddingTextPreview,
-        embeddingInputVersion: dictionaryReferenceIndexFailures.embeddingInputVersion,
-        sanitizerWarnings: dictionaryReferenceIndexFailures.sanitizerWarnings,
-      })
-      .from(dictionaryReferenceIndexFailures)
-      .orderBy(desc(dictionaryReferenceIndexFailures.lastSeenAt), desc(dictionaryReferenceIndexFailures.id))
-      .limit(10),
-    db
-      .select({
-        errorCode: dictionaryReferenceIndexFailures.errorCode,
-        total: count(),
-      })
-      .from(dictionaryReferenceIndexFailures)
-      .groupBy(dictionaryReferenceIndexFailures.errorCode)
-      .orderBy(sql`count(*) desc`),
-  ]);
-
-  return {
-    totalFailures: Number(totalRow?.total ?? 0),
-    retryableFailures: Number(retryableRow?.total ?? 0),
-    quarantinedFailures: Number(quarantinedRow?.total ?? 0),
-    recentFailures: recentRows.map((row) => ({
-      sourceId: row.sourceId,
-      runId: row.runId,
-      locale: row.locale,
-      pack: row.pack,
-      errorCode: row.errorCode,
-      errorMessage: row.errorMessage,
-      retryable: row.retryable,
-      attempts: Number(row.attempts ?? 0),
-      lastSeenAt: row.lastSeenAt.toISOString(),
-      sourceTextPreview: row.sourceTextPreview,
-      embeddingTextPreview: row.embeddingTextPreview,
-      embeddingInputVersion: row.embeddingInputVersion,
-      sanitizerWarnings: row.sanitizerWarnings ?? [],
-    })),
-    byErrorCode: byErrorRows.map((row) => ({
-      errorCode: row.errorCode,
-      count: Number(row.total ?? 0),
-    })),
-  };
-}
-
 function normalizeFailureLimit(limit?: number): number {
   if (!limit || Number.isNaN(limit) || limit < 1) return 50;
   return Math.min(Math.floor(limit), 500);
-}
-
-function buildFailureFilters(input: DictionaryReferenceIndexFailureFilter = {}): SQL<unknown> | undefined {
-  const filters: Array<SQL<unknown>> = [];
-  if (input.sourceIds?.length) {
-    filters.push(inArray(dictionaryReferenceIndexFailures.sourceId, input.sourceIds));
-  }
-  if (input.runId) {
-    filters.push(eq(dictionaryReferenceIndexFailures.runId, input.runId));
-  }
-  if (input.locale) {
-    filters.push(eq(dictionaryReferenceIndexFailures.locale, input.locale));
-  }
-  if (input.pack) {
-    filters.push(eq(dictionaryReferenceIndexFailures.pack, input.pack));
-  }
-  if (input.errorCode) {
-    filters.push(eq(dictionaryReferenceIndexFailures.errorCode, input.errorCode));
-  }
-  if (typeof input.retryable === 'boolean') {
-    filters.push(eq(dictionaryReferenceIndexFailures.retryable, input.retryable));
-  }
-
-  return filters.length > 0 ? and(...filters) : undefined;
 }
 
 function serializeFailureListItem(row: {
@@ -2532,35 +1123,6 @@ export async function listDictionaryReferenceIndexFailures(
     };
   } catch (error) {
     throw new DatabaseError('Failed to list dictionary reference index failures', error);
-  }
-}
-
-export async function clearDictionaryReferenceIndexFailures(
-  input: DictionaryReferenceIndexFailureFilter = {}
-): Promise<{
-  removedCount: number;
-  removedSourceIds: string[];
-  failureSummary: DictionaryReferenceIndexFailureSummary;
-}> {
-  try {
-    const whereExpr = buildFailureFilters(input);
-    if (!whereExpr) {
-      throw new AppError('Refusing to clear dictionary failures without a scope filter.', 400, 'RESET_SCOPE_REQUIRED');
-    }
-
-    const removed = await db
-      .delete(dictionaryReferenceIndexFailures)
-      .where(whereExpr)
-      .returning({ sourceId: dictionaryReferenceIndexFailures.sourceId });
-
-    return {
-      removedCount: removed.length,
-      removedSourceIds: Array.from(new Set(removed.map((row) => row.sourceId))),
-      failureSummary: await getDictionaryReferenceIndexFailureSummary(),
-    };
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new DatabaseError('Failed to clear dictionary reference index failures', error);
   }
 }
 

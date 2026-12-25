@@ -453,11 +453,14 @@ function getPossibleGlossaryEntries(sourceText: string, glossaryEntries: ReviewG
  */
 function getPreservedGlossaryMatches(sourceText: string, glossaryEntries: ReviewGlossaryEntry[]): ReviewGlossaryEntry[] {
   const source = stripProtectedSyntax(sourceText);
-  // Read with and without the literal "\n" line breaks, which otherwise stick to the next word.
-  const sourceWords = new Set(getPlainWords(`${source} ${source.replace(/\\[nr]/g, ' ')}`));
+  const simpleCase = SIMPLE_CASE_TEXT.test(source);
+  // The inspection reads the source as is, without its literal "\n" line breaks and without "|suffix" parts; each
+  // reading can split the words differently.
+  const readings = [source, source.replace(/\\[nr]/g, ' '), source.replace(/\|[A-Za-z0-9_.-]+/g, ' ')];
+  const sourceWords = new Set(getPlainWords(readings.join(' ')));
   return glossaryEntries.filter((entry) => {
     const words = getGlossaryEntryFacts(entry).preservedWords;
-    return words !== null && (words.length === 0 || words.some((word) => sourceWords.has(word)));
+    return words !== null && (!simpleCase || words.length === 0 || words.some((word) => sourceWords.has(word)));
   });
 }
 

@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     }
   } catch (error) {
     // The client closed the request: the scan stopped and nobody reads this answer.
-    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
+    if (request.signal.aborted && error === request.signal.reason) return new NextResponse(null, { status: 499 });
     const formatted = formatErrorResponse(error);
     return NextResponse.json({ success: false, error: formatted.error }, { status: formatted.status });
   }

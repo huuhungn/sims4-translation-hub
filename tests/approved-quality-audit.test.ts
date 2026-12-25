@@ -47,7 +47,8 @@ function fakeDatabase(options: { failRows?: boolean } = {}): number[] {
     if (sql.includes('from "glossary"')) return Array.from({ length: TERM_COUNT }, glossaryRow);
     if (!sql.includes('from "translations"')) return [];
     if (options.failRows) throw new Error('rows query failed');
-    const [limit, afterId] = [Number(params.at(-1)), Number(params.at(-2))];
+    // A query without a limit or a start id gets every row.
+    const [limit, afterId] = [Number(params.at(-1)) || ROW_COUNT, Number(params.at(-2)) || 0];
     pages.push(afterId);
     const count = Math.max(0, Math.min(limit, ROW_COUNT - afterId));
     return Array.from({ length: count }, (_, index) => approvedRow(afterId + index + 1));
@@ -59,6 +60,12 @@ function fakeDatabase(options: { failRows?: boolean } = {}): number[] {
   };
   mock.method(db.$client, 'unsafe', unsafe as never);
   return pages;
+}
+
+/** Every clock reading is one time slice later, so the number of pauses does not depend on the speed of the machine. */
+function slowClock(): void {
+  let now = 0;
+  mock.method(performance, 'now', () => (now += 20));
 }
 
 const scan = (query = '', signal?: AbortSignal) =>
@@ -73,6 +80,7 @@ test.afterEach(() => mock.restoreAll());
 
 test('serves other work while a scan runs', async () => {
   fakeDatabase();
+  slowClock();
   let running = true;
   let turns = 0;
   const other = (async () => {
@@ -87,7 +95,7 @@ test('serves other work while a scan runs', async () => {
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.data.auditedCount, ROW_COUNT);
-  assert.ok(turns >= 3, `other work got ${turns} turns during the scan`);
+  assert.ok(turns >= 100, `other work got ${turns} turns during the scan`);
 });
 
 test('reads every approved row once, in pages, and respects the limit', async () => {
@@ -103,6 +111,7 @@ test('reads every approved row once, in pages, and respects the limit', async ()
 
 test('stops when the client disconnects, and a new scan works', async () => {
   const pages = fakeDatabase();
+  slowClock();
   const client = new AbortController();
   setImmediate(() => client.abort());
   const response = await scan('', client.signal);

@@ -9,22 +9,20 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   experimental: {
-    serverActions: {
-      bodySizeLimit: '500mb',
-    },
     proxyClientMaxBodySize: 500000000,
   },
-  images: {
-    remotePatterns: [
+  // No CSP yet: app/layout.tsx sets the theme with an inline script.
+  async headers() {
+    return [
       {
-        protocol: 'https',
-        hostname: '**',
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'same-origin' },
+        ],
       },
-      {
-        protocol: 'http',
-        hostname: '**',
-      },
-    ],
+    ];
   },
 };
 

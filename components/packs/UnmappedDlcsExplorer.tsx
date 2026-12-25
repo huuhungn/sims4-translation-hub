@@ -253,6 +253,7 @@ function DlcCard({
             src={dlc.headerImage}
             alt={dlc.name}
             fill
+            unoptimized
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="object-cover opacity-80 transition-transform duration-700 group-hover:scale-110 group-hover:opacity-100"
           />

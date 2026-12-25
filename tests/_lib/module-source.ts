@@ -94,7 +94,14 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/ai-context-pack.service.ts': 'services/ai-context-pack.service.ts',
   'services/batch-translation.service.ts': 'services/batch-translation.service.ts',
   'services/context.service.ts': 'services/context.service.ts',
-  'services/dictionary-reference-memory.service.ts': 'services/dictionary-reference-memory.service.ts',
+  'services/dictionary-reference-memory.service.ts': [
+    'services/dictionary-reference-memory.service.ts',
+    'services/dictionary-reference/embedding-input.ts',
+    'services/dictionary-reference/locale-config.ts',
+    'services/dictionary-reference/runs.service.ts',
+    'services/dictionary-reference/failures.service.ts',
+    'services/dictionary-reference/reset.service.ts',
+  ],
   'services/evaluation.service.ts': [
     'services/evaluation.service.ts',
     'services/evaluation/timeouts.ts',

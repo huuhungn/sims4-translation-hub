@@ -2944,15 +2944,23 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Goal: plan 8, first half: run serialization, error classification, run upsert/progress/stop, queue and
   stop/resume/schedule into `services/dictionary-reference/runs.service.ts`; `normalizeResetSourceIds`,
   `removeDictionaryReindexQueueJobs`, `resetDictionaryVectorIndex` and reset availability into `reset.service.ts`.
-  `DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION` stays in the file that keeps `buildDictionaryReferenceSourceHash`;
-  HNSW predicate literals untouched (db M4).
+  `DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION` stays in the file that keeps `buildDictionaryReferenceSourceHash`
+  (`services/dictionary-reference/embedding-input.ts`); HNSW predicate literals untouched (db M4).
 - Verify: `STD` with `test:db`; `MOVE-CHECK`; `MCP-CHECK`; W3-08 and `test:dictionary-reindex` unchanged.
 - Acceptance / Rollback: 15 importers unchanged / `REVERT`.
+- Roadmap correction (2026-12-25): two new service files alone would import the old file back, and `madge` (W6-03) fails
+  on that cycle: `runs` needs the version constant, `normalizeLimit` and the locale config, and `reset` calls
+  `clearDictionaryReferenceIndexFailures`. So this wave also moves, verbatim, the pure embedding-input block with the
+  version constant into `embedding-input.ts` and the limit and locale helpers into `locale-config.ts` (both named in
+  plan 8), and the clear function with its filter builder and failure summary into `failures.service.ts`. For W7-06b
+  that leaves quarantine/record and failure list/retry for `failures.service.ts`, and the embedding calls, sync and batch
+  reindex for `indexer.service.ts`. Same code, no importer changes.
 
 ### W7-06b Dictionary-reference service split: failures and indexer
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-06a; Parallel: as W7-06a; OWNER-NOTIFY: no
-- Files: quarantine/record and failure list/clear/retry into `failures.service.ts`; the source-hash and indexing
-  block (from `buildDictionaryReferenceSourceHash` up to `normalizeLimit`) into `indexer.service.ts`.
+- Files: quarantine/record and failure list/retry into `failures.service.ts` (the clear function, its filter builder and
+  the summary moved in W7-06a); the embedding calls, sync and batch reindex into `indexer.service.ts`.
+  `embedding-input.ts` (source hash and version constant) and `locale-config.ts` stay as W7-06a left them.
 - Verify / Acceptance / Rollback: as W7-06a.
 
 ### W7-07 Ollama service into `services/llm/`

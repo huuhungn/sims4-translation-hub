@@ -2902,6 +2902,12 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `workers/evaluation.worker.ts` into `services/evaluation/run-row.ts`; the worker only wires BullMQ (arch A6).
 - Verify: `STD`; `MOVE-CHECK`; `MCP-CHECK`; W3-02 unchanged.
 - Acceptance / Rollback: `evaluation.service.ts` keeps orchestrators plus barrel / `REVERT`.
+- **Roadmap correction (split, characterize-first rule).** `processSingleEvaluation` and the evaluation job handler write
+  protected rows through the evaluation and approval writers; `tests/architecture/untouched-writers.json` listed both
+  with `characterizedBy: null`, and W3-02 covers only `services/evaluation.service.ts`. So the wave runs as two PRs:
+  **W7-04a**, tests only: `tests/db/evaluation-worker.db.test.ts` runs jobs through the real worker on TEST and pins the
+  outcome, progress, rows and queued jobs; **W7-04b**, the move above, with that fixture unchanged and `STD` including
+  `test:db`.
 
 ### W7-05 Suggestions service split
 - Type: pure-move; Size: block moves plus ~80; Deps: D4, W0-09c, W3-11; Parallel: yes with W7-01..W7-04, W7-06a/b,

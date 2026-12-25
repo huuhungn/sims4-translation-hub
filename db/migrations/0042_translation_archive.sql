@@ -1,4 +1,4 @@
-CREATE TABLE "translation_archive" (
+CREATE TABLE IF NOT EXISTS "translation_archive" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"translation_id" integer NOT NULL,
 	"translation" jsonb NOT NULL,

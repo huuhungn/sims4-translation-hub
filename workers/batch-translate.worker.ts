@@ -30,6 +30,29 @@ async function updateBatchTranslateProgress(
   }
 }
 
+/** Kept in the job data, because a failed job is retried and the next attempt must know these rows too. */
+async function recordAppliedTranslation(job: Job<WorkspaceBatchTranslateJobData>, translationId: number) {
+  const appliedTranslationIds = [...new Set([...(job.data.appliedTranslationIds ?? []), translationId])];
+  try {
+    await job.updateData({ ...job.data, appliedTranslationIds }); // sets job.data before it writes to Redis
+  } catch (error) {
+    console.warn(`[BatchTranslateWorker] Job ${job.id}: failed to record applied translation ${translationId}.`, error);
+  }
+}
+
+async function markNotAppliedRows(
+  job: Job<WorkspaceBatchTranslateJobData>,
+  translations: Array<{ id: number }>,
+  reason: string
+) {
+  const applied = new Set(job.data.appliedTranslationIds);
+  await Promise.all(
+    translations
+      .filter((translation) => !applied.has(translation.id))
+      .map((translation) => markBatchTranslationFailure(translation.id, reason))
+  );
+}
+
 export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
   WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME,
   async (job: Job<WorkspaceBatchTranslateJobData>) => {
@@ -159,6 +182,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
           evaluationReason: `${result.reasoning} Draft model: ${result.modelName} (${result.draftProfile}).`,
           validation: result.validation,
         });
+        await recordAppliedTranslation(job, result.translationId);
         await updateBatchTranslateProgress(job, {
           stage: 'applying_results',
           completed: index + 1,
@@ -194,14 +218,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
           message: reason,
           elapsedMs: Date.now() - startedAtMs,
         });
-        await Promise.all(
-          translations.map((translation) =>
-            markBatchTranslationFailure(
-              translation.id,
-              reason
-            )
-          )
-        );
+        await markNotAppliedRows(job, translations, reason);
         job.discard();
         await clearJobCancellation(WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId);
         throw error;
@@ -212,14 +229,7 @@ export const batchTranslateWorker = new Worker<WorkspaceBatchTranslateJobData>(
         error
       );
 
-      await Promise.all(
-        translations.map((translation) =>
-          markBatchTranslationFailure(
-            translation.id,
-            `Batch AI translation failed for this chunk. ${reason}`
-          )
-        )
-      );
+      await markNotAppliedRows(job, translations, `Batch AI translation failed for this chunk. ${reason}`);
 
       throw error;
     }

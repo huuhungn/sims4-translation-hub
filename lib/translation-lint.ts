@@ -25,6 +25,7 @@ export type TranslationLintCode =
   | 'stray_angle_bracket'
   | 'escaped_quote'
   | 'typographic_dash'
+  | 'translator_credit'
   | 'length_ratio'
   | 'bracket_balance'
   | StandardsLintCode;
@@ -65,6 +66,14 @@ export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLi
 ]);
 
 type Segment = { text: string; isProtected: boolean };
+
+// Community translations that were imported once had the translator's name, an advert or a site planted in game text.
+const PLANTED_CREDITS: { target: RegExp; source: RegExp }[] = [
+  { target: /https?:\/\/|\bwww\.|(?<![\w-])[\w-]{3,}\.(?:com|vn|net|org)(?![\w.])/i, source: /https?:\/\/|\bwww\.|\.(?:com|vn|net|org)\b/i },
+  { target: /việt h(?:óa|oá)(?!\p{L})|(?<!\p{L})(?:bản dịch|người dịch|dịch giả)(?!\p{L}| chuyển)/iu, source: /translat|vietnam|interpret/i },
+  { target: /phiên bản .*thực hiện bởi/iu, source: /\bby\b/i },
+  { target: /(?<!\p{L})(?:phuong khong|(?:admin )?lemt)(?!\p{L})/iu, source: /phuong khong|lemt/i },
+];
 
 // ZWJ/ZWNJ (U+200D/U+200C) are left alone: they are meaningful inside emoji and some scripts.
 const INVISIBLE_PATTERN = /[\u200B\u2060\uFEFF\u00A0]/;
@@ -562,6 +571,10 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
       message: 'Uses a long dash (\u2014 or \u2013) that players cannot type; write "-" instead.',
       fixed: normalizeTypographicDashes(target),
     });
+  }
+
+  if (PLANTED_CREDITS.some((credit) => credit.target.test(target) && !credit.source.test(source))) {
+    issues.push({ code: 'translator_credit', message: 'Names a translator, a translation or a website that the source does not have.' });
   }
 
   if (testOutsideProtected(target, / {2,}/) && !testOutsideProtected(source, / {2,}/)) {

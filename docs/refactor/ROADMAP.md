@@ -3040,6 +3040,11 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `evaluationReason`); `MCP-CHECK` (phase header).
 - Acceptance: a cancelled or failed batch never demotes or relabels a row whose result it applied.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-11 executor, 2026-12-25): the wave is two PRs. `scripts/check-untouched-writers.mjs` blocks
+  added lines in `workers/batch-translate.worker.ts` until a merged test characterizes it. W7-11a adds
+  `tests/db/batch-translate-worker.db.test.ts` with the old outcome (all four rows marked) and sets `characterizedBy` of
+  the worker's entry in `tests/architecture/untouched-writers.json`; W7-11b changes the worker and the expectations. The
+  test is the DB case, because importing the worker opens its Redis connection and the service writes the compared rows.
 
 ## Phase 8: hardening of destructive and exposed paths
 

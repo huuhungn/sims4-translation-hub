@@ -164,7 +164,7 @@
   { "file": "services/project-source.service.ts", "symbol": "importProjectSourceStrings", "calls": ["markProjectTranslationsStale", "upsertProjectSourceProjection"], "characterizedBy": null },
   { "file": "services/translation-suggestions.service.ts", "symbol": "autoApproveWorkspaceOption", "calls": ["approveTranslationSuggestion", "createTranslationSuggestion"], "characterizedBy": "tests/db/approve-best.db.test.ts" },
   { "file": "services/translation-suggestions.service.ts", "symbol": "bulkApproveHighestScoredTranslations", "calls": ["approveTranslationSuggestion", "autoApproveWorkspaceOption"], "characterizedBy": "tests/db/approve-best.db.test.ts" },
-  { "file": "workers/batch-translate.worker.ts", "symbol": "<module>", "calls": ["applyBatchGeneratedSuggestion", "markBatchTranslationFailure"], "characterizedBy": null },
+  { "file": "workers/batch-translate.worker.ts", "symbol": "<module>", "calls": ["applyBatchGeneratedSuggestion", "markBatchTranslationFailure"], "characterizedBy": "tests/db/batch-translate-worker.db.test.ts" },
   { "file": "workers/evaluation.worker.ts", "symbol": "<module>", "calls": ["processSingleEvaluation"], "characterizedBy": "tests/db/evaluation-worker.db.test.ts" },
   { "file": "workers/evaluation.worker.ts", "symbol": "processSingleEvaluation", "calls": ["applyCandidateEvaluationResult", "applyGeneratedFallbackResult", "clearWorkspaceEvaluationScores", "finalizeWorkspaceOptionEvaluations", "markCandidateEvaluationFailure", "recordWorkspaceOptionEvaluationScore"], "characterizedBy": "tests/db/evaluation-worker.db.test.ts" },
   { "file": "workers/semantic-index.worker.ts", "symbol": "<module>", "calls": ["removeSemanticMemoryByTranslationId", "syncSemanticMemoryForTranslation"], "characterizedBy": null },

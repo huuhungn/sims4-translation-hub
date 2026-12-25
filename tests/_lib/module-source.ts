@@ -120,7 +120,12 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/wiki-run-archive.service.ts',
     'domain/knowledge/wiki-run-fingerprint.ts',
   ],
-  'services/workspace.service.ts': 'services/workspace.service.ts',
+  'services/workspace.service.ts': [
+    'services/workspace.service.ts',
+    'services/workspace/row-id.ts',
+    'services/workspace/filters-sql.ts',
+    'services/workspace/list-item.ts',
+  ],
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
   'workers/evaluation.worker.ts': 'workers/evaluation.worker.ts',
   'workers/knowledge-sync.worker.ts': 'workers/knowledge-sync.worker.ts',

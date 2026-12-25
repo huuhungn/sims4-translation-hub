@@ -120,6 +120,11 @@ assert.equal(codes('Pay 1,234.50', 'Trả 1234,50').includes('number_mismatch'),
 assert.ok(codes('Cost: 0.125', 'Giá: 125').includes('number_mismatch'), 'fractions are not thousands');
 assert.ok(codes('Temperature: -5', 'Nhiệt độ: 5').includes('number_mismatch'), 'sign matters');
 assert.equal(codes('Ages 5-6', 'Tuổi 5-6').includes('number_mismatch'), false, 'ranges are not negatives');
+assert.equal(codes('S', 'T7').includes('number_mismatch'), false, 'a weekday letter becomes a numbered weekday');
+assert.equal(codes("<span class = 'monday'>M</span> <span class = 'tuesday'>T</span>", "<span class = 'monday'>T2</span> <span class = 'tuesday'>T3</span>").includes('number_mismatch'), false);
+assert.equal(codes('<b>M</b><b>T</b>', '<b>T2</b><b>T3</b>').includes('number_mismatch'), false, 'tags without a space between them');
+assert.ok(codes('S', 'T8').includes('number_mismatch'), 'there is no weekday T8');
+assert.ok(codes('Model T', 'Mẫu T5').includes('number_mismatch'), 'only for a source made of weekday letters');
 
 // Repeated words, with Vietnamese reduplication allowed.
 assert.ok(codes('The house', 'Ngôi nhà của của bạn').includes('repeated_word'));

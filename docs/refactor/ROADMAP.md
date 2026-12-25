@@ -2866,7 +2866,16 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `deriveWorkspaceDisplayStatus`) into `filters-sql.ts`; `deriveWorkspaceDisplayStatus` and `toWorkspaceListItem` into
   `list-item.ts`.
 - Verify: `STD`; `MOVE-CHECK`; W3-03 SQL snapshots unchanged.
-- Acceptance / Rollback: 21 importers unchanged / `REVERT`.
+- Acceptance / Rollback: 23 importers unchanged / `REVERT`.
+- Roadmap correction (W7-01 executor, 2026-12-25): (1) 23 files import the barrel today (21 under `app/api`, the
+  bulk-AI worker, `scripts/release/export-package.ts`), not 21. (2) madge counts type imports as edges, so the types the
+  moved code needs move with it: the filter types (`WorkspaceAiScoreFilter`, `WorkspaceListOptions`,
+  `WorkspaceFilterScope`, `WorkspaceStatusFilter`, `WorkspaceSourceStateFilter`) into `filters-sql.ts` and
+  `WorkspaceListItem` into `list-item.ts`; the barrel re-exports the ones it exported before. (3) Three interfaces and
+  two functions that sit inside the named ranges but belong to later blocks stay in `workspace.service.ts`:
+  `WorkspaceDictionarySyncResult`, `sanitizeExportFilename` and `resolveWorkspaceAssignment` (W7-02a),
+  `WorkspaceFocusResolveInput` and `WorkspaceFocusResolveResult` (W7-02b). (4) `STD` includes `test:db`, and the phase
+  header requires `MCP-CHECK`.
 
 ### W7-02a Workspace service: dictionary sync, export
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-01; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no

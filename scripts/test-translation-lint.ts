@@ -122,6 +122,7 @@ assert.ok(codes('Temperature: -5', 'Nhiệt độ: 5').includes('number_mismatch
 assert.equal(codes('Ages 5-6', 'Tuổi 5-6').includes('number_mismatch'), false, 'ranges are not negatives');
 assert.equal(codes('S', 'T7').includes('number_mismatch'), false, 'a weekday letter becomes a numbered weekday');
 assert.equal(codes("<span class = 'monday'>M</span> <span class = 'tuesday'>T</span>", "<span class = 'monday'>T2</span> <span class = 'tuesday'>T3</span>").includes('number_mismatch'), false);
+assert.equal(codes('<b>M</b><b>T</b>', '<b>T2</b><b>T3</b>').includes('number_mismatch'), false, 'tags without a space between them');
 assert.ok(codes('S', 'T8').includes('number_mismatch'), 'there is no weekday T8');
 assert.ok(codes('Model T', 'Mẫu T5').includes('number_mismatch'), 'only for a source made of weekday letters');
 

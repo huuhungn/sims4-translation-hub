@@ -3123,9 +3123,10 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Roadmap correction (2026-12-25): the Files line named only the session module, `lib/env.ts`, `.env.example` and the
   proxy test. That cannot make a missing secret fail the startup of `web`: `proxy.ts` never imports `lib/env.ts`
   (security M1), and the standalone server loads it only with the first route that needs it. `instrumentation.ts` now
-  loads it at server start and exits on an invalid one (the worker already did), and compose requires the key like `ADMIN_PASSWORD`, so a deploy
-  without it stops at `LIVE-COMPOSE config`, before a container is replaced. A session without "remember" lasts 12
-  hours (security M1). From this merge on, host scripts that load `lib/env.ts` need the key in `.env` too.
+  loads it at server start and exits on an invalid one (the worker already did), and compose requires the key like
+  `ADMIN_PASSWORD`, so a deploy without it stops at `LIVE-COMPOSE config`, before a container is replaced. A session
+  without "remember" lasts 12 hours (security M1). From this merge on, host scripts that load `lib/env.ts` need the
+  key in `.env` too.
 
 ### W8-06b Login throttling and constant-time compare
 - Type: security-fix; Size: ~150; Deps: W8-06a; Parallel: as W8-06a; OWNER-NOTIFY: no

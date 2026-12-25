@@ -81,7 +81,7 @@ assert.equal(capped.warningCount, 250);
 assert.equal(capped.errorCount, 1);
 assert.equal(capped.issues[0].code, 'invalid_key');
 
-// Export preflight passes the current source text (services/workspace.service.ts, loadStblExportRows), not the
+// Export preflight passes the current source text (services/workspace/export.service.ts, loadStblExportRows), not the
 // stale english_text. Real case: the base-game source 0x05C96583 gained a <font> tag and the translation follows it.
 const fontTarget = "<font color='#EC262E'>Mở khóa bằng cách mua vật phẩm tại cửa hàng đồ cũ ThrifTea.</font>";
 const fontSource = "<font color='#EC262E'>Unlock by purchasing the item at ThrifTea's thrift store.</font>";

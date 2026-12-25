@@ -2924,6 +2924,15 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   compares against it.
 - Verify: `STD` with `test:db` (W0-09b/c and W3-11 expected JSON unchanged); `MOVE-CHECK`; `MCP-CHECK`.
 - Acceptance / Rollback: as plan 7 / `REVERT`.
+- Roadmap correction (W7-05 executor, 2026-12-25): (1) About 2,350 lines move, over the 1,500 moved-line cap, so the
+  wave is two PRs: W7-05a (route-shape recapture, `workspace-options` and `crud`) and W7-05b (`scores`,
+  `bulk-approve`; the old file becomes the barrel). `listWorkspaceOptions` lives in `workspace-options.service.ts`, not
+  in `crud` as plan 7 had it. (2) The seeder skips the ready suggestion under `--page-fixture`, because the `NET-CHECK`
+  baselines were captured without it; `capture-mcp-route-shapes.ts` needs no change. (3) The delegating-writers scan of
+  `tests/architecture/untouched-writers.test.ts` did not follow a barrel, so every caller of a moved writer would have
+  left the list; it now follows named re-exports. (4) `check-untouched-writers.mjs` asks that a test names the writer's
+  module at the merge base, which no test can do for a file the PR creates; a moved entry with the same symbol and the
+  same `characterizedBy` is now checked against the module it moved from. Scope, SPEC and data safety are unchanged.
 
 ### W7-06a Dictionary-reference service split: runs and reset
 - Type: pure-move; Size: block moves plus ~60; Deps: D4 (W3-08, W0-08a, W6-03, W6-10b inside); Parallel: yes with

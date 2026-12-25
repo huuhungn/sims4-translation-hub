@@ -3062,6 +3062,10 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `tests/db/batch-translate-worker.db.test.ts` with the old outcome (all four rows marked) and sets `characterizedBy` of
   the worker's entry in `tests/architecture/untouched-writers.json`; W7-11b changes the worker and the expectations. The
   test is the DB case, because importing the worker opens its Redis connection and the service writes the compared rows.
+- Roadmap correction (W7-11b, 2026-12-25): the queue retries a failed job (`attempts: 3` in `lib/queue.ts`), so a set held
+  in memory is empty in the next attempt, and an attempt that fails before it applies anything would still mark the rows
+  of the attempt before it. The applied ids are therefore kept in the job data: `lib/queue.ts` joins the Files line for
+  one optional field, `appliedTranslationIds`, on `WorkspaceBatchTranslateJobData`.
 
 ## Phase 8: hardening of destructive and exposed paths
 

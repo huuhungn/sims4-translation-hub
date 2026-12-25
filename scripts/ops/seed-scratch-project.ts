@@ -109,10 +109,11 @@ async function main(): Promise<void> {
         })),
       )
       .returning({ id: translations.id });
-    // MCP-CHECK only: pins the item shape of the suggestions route. The NET-CHECK baselines were captured without it.
+    // MCP-CHECK only: pins the item shape of the suggestions route, on a row whose detail route is not captured.
+    // The NET-CHECK baselines were captured without it.
     if (!flags.has('--page-fixture')) {
       await tx.insert(translationSuggestions).values({
-        translationId: rows[SEED_ROWS.findIndex((row) => row.role === 'read')].id,
+        translationId: rows[SEED_ROWS.findIndex((row) => row.role === 'generate')].id,
         suggestedText: 'Gợi ý có sẵn',
         source: 'ai',
         status: 'ready',

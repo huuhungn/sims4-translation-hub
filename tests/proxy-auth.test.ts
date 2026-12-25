@@ -1,11 +1,13 @@
 // Behavioural test of proxy.ts auth (Next 16 proxy convention, next/experimental/testing/server helpers).
 // The app/api folder list is read at runtime, so a new API folder is covered without editing this file.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import { NextRequest } from 'next/server';
 import { getRedirectUrl, unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
-import { ADMIN_SESSION_COOKIE_NAME, createAdminSessionToken } from '../lib/admin-session';
+import { ADMIN_REMEMBER_MAX_AGE_SECONDS, ADMIN_SESSION_COOKIE_NAME, createAdminSessionToken } from '../lib/admin-session';
 import { config, proxy } from '../proxy';
 
 const ORIGIN = 'http://hub.test';
@@ -25,8 +27,18 @@ function passesThrough(response: Response): boolean {
   return response.headers.get('x-middleware-next') === '1';
 }
 
-async function sessionCookie(): Promise<string> {
-  return `${ADMIN_SESSION_COOKIE_NAME}=${await createAdminSessionToken({ remember: false })}`;
+async function sessionCookie(remember = false): Promise<string> {
+  return `${ADMIN_SESSION_COOKIE_NAME}=${await createAdminSessionToken({ remember })}`;
+}
+
+function signedCookie(exp: number | null, secret: string): string {
+  const claims = { sub: 'admin', role: 'super-admin', iat: 1, exp, remember: false };
+  const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  return `${ADMIN_SESSION_COOKIE_NAME}=${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
+}
+
+async function statusWith(cookie: string): Promise<number> {
+  return (await proxy(request('/api/workspace/probe', cookie))).status;
 }
 
 test('app/api has the folders this test walks, auth included', () => {
@@ -85,6 +97,66 @@ test('a valid session passes API and page paths', async () => {
     assert.ok(passesThrough(await proxy(request(`/api/${folder}/probe`, cookie))), `/api/${folder} with session`);
   }
   assert.ok(passesThrough(await proxy(request('/workspace', cookie))));
+});
+
+test('every session expires on the server: 12 hours, or 30 days with remember', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+  for (const [remember, seconds] of [[false, 12 * 60 * 60], [true, ADMIN_REMEMBER_MAX_AGE_SECONDS]] as const) {
+    const cookie = await sessionCookie(remember);
+    t.mock.timers.tick(seconds * 1000);
+    assert.equal(await statusWith(cookie), 200, `remember=${remember} before expiry`);
+    t.mock.timers.tick(1000);
+    assert.equal(await statusWith(cookie), 401, `remember=${remember} after expiry`);
+    assert.ok(getRedirectUrl(await proxy(request('/workspace', cookie))), 'an expired session goes to /login');
+  }
+});
+
+// Until W8-06a a session without "remember" was signed with exp null and stayed valid forever.
+test('a correctly signed token without an expiry does not pass', async () => {
+  const secret = process.env.ADMIN_SESSION_SECRET!;
+  assert.equal(await statusWith(signedCookie(Math.floor(Date.now() / 1000) + 60, secret)), 200);
+  assert.equal(await statusWith(signedCookie(null, secret)), 401);
+});
+
+// Until W8-06a the signing key fell back to ADMIN_PASSWORD, then to a constant in the source.
+test('without a long enough ADMIN_SESSION_SECRET no token is issued or accepted', async (t) => {
+  const { ADMIN_SESSION_SECRET: secret } = process.env;
+  t.after(() => {
+    process.env.ADMIN_SESSION_SECRET = secret;
+    delete process.env.ADMIN_PASSWORD;
+  });
+  const exp = Math.floor(Date.now() / 1000) + 60;
+  process.env.ADMIN_PASSWORD = 'a-password-that-is-longer-than-32-characters';
+  for (const value of ['', 'x'.repeat(31)]) {
+    process.env.ADMIN_SESSION_SECRET = value;
+    await assert.rejects(createAdminSessionToken({ remember: false }), /ADMIN_SESSION_SECRET/);
+    for (const key of [process.env.ADMIN_PASSWORD, 'dev-only-admin-session-secret', value || 'unset']) {
+      assert.equal(await statusWith(signedCookie(exp, key)), 401);
+    }
+  }
+});
+
+test('the web server does not start without a long enough ADMIN_SESSION_SECRET', () => {
+  const start = (ADMIN_SESSION_SECRET: string) =>
+    spawnSync(process.execPath, ['--import', 'tsx', '-e', "require('./instrumentation.ts').register()"], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        NEXT_RUNTIME: 'nodejs',
+        SKIP_ENV_VALIDATION: '',
+        npm_lifecycle_event: '',
+        ADMIN_PASSWORD: 'startup-test',
+        ADMIN_SESSION_SECRET,
+      },
+    });
+  for (const value of ['', 'x'.repeat(31)]) {
+    const run = start(value);
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /ADMIN_SESSION_SECRET/);
+  }
+  const valid = start('x'.repeat(32));
+  assert.equal(valid.status, 0, valid.stderr);
 });
 
 test('config.matcher runs the proxy on API and page paths, not on static assets', () => {

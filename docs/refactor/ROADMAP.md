@@ -2885,6 +2885,12 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   from `loadStblExportRows` up to `listWorkspaceStrings` into `export.service.ts`.
 - Verify: `STD` with `test:db`; `MOVE-CHECK`; `MCP-CHECK`; STBL goldens and W3-04 unchanged.
 - Acceptance / Rollback: as above.
+- Roadmap correction (W7-02a executor, 2026-12-25): (1) `scheduleSemanticRemovalBatch` and
+  `summarizeSemanticScheduleResults` sit in the named range, but only the bulk delete, bulk approve, revert and bulk
+  unapprove functions call them, so they stay in `workspace.service.ts` and move with the mutations (W7-03).
+  (2) `resolveWorkspaceAssignment` serves the dictionary sync, the list/count/bulk-id queries (W7-02b) and two mutations
+  (W7-03), so it goes with `WorkspaceAssignment` into `services/workspace/assignment.ts`; neither later file then has to
+  import the dictionary sync. (3) `sanitizeExportFilename` and the export result types move into `export.service.ts`.
 
 ### W7-02b Workspace service: list/count queries, detail and focus
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-02a; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no

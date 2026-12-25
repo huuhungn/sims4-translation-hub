@@ -425,16 +425,23 @@ its "FREEZE task inventory" subsection (W3-06, or a docs PR after `FREEZE` step 
 
 ### Pinned baseline dump (RefactorBase)
 
-- `D:\dev-cold\Sims4Hub_RefactorBase_2026-12-14_v1.dump`, 9,720,311,753 bytes, sha256
-  `248c2bfac5d520440d543c65065e0744a9ca8f47fda5373715c3aafca16afade` (`.sha256` present). Full dump, not slim;
+- The pinned base is now `D:\dev-cold\Sims4Hub_PreDeploy_2026-12-16_v2.dump` (D2 pre-deploy dump, data of
+  2026-12-16), 9,722,023,714 bytes, sha256 `b3f35c02811599e187b71af8b9c5869ed91c2cffe25993781b6f47bc3de18ff9`
+  (`.sha256` present). Full dump, not slim; `-VerifyRestore` passed (TOC 385 entries, 31 with data; approved 167,546).
+  Its step-3 result is next to it as `<dump>.baseline.txt`: approved 167,546, md5 `a7106a19cea6fdbae57b733a07a58cf9`;
+  `translation_versions` 1,260,315, max id 1,260,453; `semantic_translation_memory` 167,543; 38 migration rows. The
+  tables below are still the W0-06 facts of 2026-12-14.
+- `Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin` keeps the dump out of the `-Keep` and `-KeepTotal` rotation of
+  `backup-db.ps1`. Delete the `.pin` file only after W10-01 merges; the next run then rotates the dump like any other.
+- The original W0-06 dump below is lost: it is no longer in `D:\dev-cold` (cause unknown, the backup log shows no
+  deletion). Its facts are kept as the record of what W0-06 measured.
+- `D:\dev-cold\Sims4Hub_RefactorBase_2026-12-14_v1.dump` (lost), 9,720,311,753 bytes, sha256
+  `248c2bfac5d520440d543c65065e0744a9ca8f47fda5373715c3aafca16afade`. Full dump, not slim;
   `-VerifyRestore` passed (TOC 381 entries, 30 with data; restore 447 s; row counts equal for `translations`
   167,546, `project_files` 114, `lot51_string_sources` 3,408,906, `glossary` 402, `translation_versions` 1,243,111,
   approved 167,546). Dump time 1,173 s.
-- The step-3 baseline is saved next to it as `<dump>.baseline.txt`. Keep this dump until W10-01 merges, whatever the
-  rotation of other dumps (`-Keep` only rotates its own `<Topic>_<Purpose>_` prefix, so no task touches it).
-- It was the only full-series dump in `D:\dev-cold` when taken, so `scratch-stack.ps1 restore` without `-Dump` picks it
-  until a newer full dump exists. Full dumps are now about 9.7 GB, not the 7 GB `SPACE-CHECK` assumes; at the check
-  `D:` had 141.6 GB free (need at least 3 x 9.7 + 10 = 39 GB).
+- Full dumps are now about 9.7 GB, not the 7 GB `SPACE-CHECK` assumes; at the W0-06 check `D:` had 141.6 GB free
+  (need at least 3 x 9.7 + 10 = 39 GB).
 
 ### Program baseline (`STEP3`)
 

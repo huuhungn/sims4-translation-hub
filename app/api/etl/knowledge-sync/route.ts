@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getKnowledgeSyncQueue, KNOWLEDGE_SYNC_QUEUE_NAME, type KnowledgeSyncJobData } from '@/lib/queue';
@@ -29,6 +30,18 @@ const bodySchema = z.object({
   batchSize: z.number().int().min(1).max(100).optional(),
   confirmFullSnapshot: z.boolean().optional(),
 });
+
+// The folder the ETL scripts read: the worker's defaults lie in it, and docker-compose mounts it into the worker.
+const ETL_DATA_DIR = 'Sims4_XML';
+const PATH_FIELDS = ['wikiDumpPath', 'xmlRoot', 'stblPath'] as const;
+
+// The scripts resolve a value against the same cwd. The check is textual because the web container has no such mount.
+// shortcut: a symlink inside the folder is followed; check real paths in the worker if untrusted code can write there.
+function isInsideEtlDataDir(value: string): boolean {
+  if (value.split(/[\\/]/).includes('..') || /^[a-z]:(?![\\/])/i.test(value)) return false;
+  const relative = path.relative(path.resolve(ETL_DATA_DIR), path.resolve(value));
+  return relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative);
+}
 
 export async function GET() {
   try {
@@ -69,6 +82,12 @@ export async function POST(request: Request) {
     }
     if (body.action === 'sync_wiki_full' && body.wikiLimit && body.wikiLimit > 0) {
       throw new ValidationError('Wiki Full Snapshot cannot run with a row limit. Use an API dry-run/audit for limited crawls, or remove the limit for a complete snapshot.');
+    }
+    for (const field of PATH_FIELDS) {
+      const value = body[field];
+      if (value && !isInsideEtlDataDir(value)) {
+        throw new ValidationError(`${field} must be a path inside the ${ETL_DATA_DIR} folder, without "..".`);
+      }
     }
     const data: KnowledgeSyncJobData = {
       action: body.action,

@@ -41,7 +41,7 @@ const glossaryRow = (_: unknown, id: number) => ({
 });
 
 /** Answers the audit's queries and returns the first id asked for by each page of rows. */
-function fakeDatabase(options: { failRows?: boolean } = {}): number[] {
+function fakeDatabase(options: { failRows?: boolean; copiedFrom?: number } = {}): number[] {
   const pages: number[] = [];
   const answer = (sql: string, params: unknown[]): Answer => {
     if (sql.includes('from "glossary"')) return Array.from({ length: TERM_COUNT }, glossaryRow);
@@ -51,7 +51,10 @@ function fakeDatabase(options: { failRows?: boolean } = {}): number[] {
     const [limit, afterId] = [Number(params.at(-1)) || ROW_COUNT, Number(params.at(-2)) || 0];
     pages.push(afterId);
     const count = Math.max(0, Math.min(limit, ROW_COUNT - afterId));
-    return Array.from({ length: count }, (_, index) => approvedRow(afterId + index + 1));
+    return Array.from({ length: count }, (_, index) => {
+      const row = approvedRow(afterId + index + 1);
+      return row.id >= (options.copiedFrom ?? Infinity) ? { ...row, vietnameseText: row.englishText } : row;
+    });
   };
   const unsafe = (sql: string, params: unknown[] = []) => {
     const rows = new Promise<Answer>((resolve) => resolve(answer(sql, params)));
@@ -107,6 +110,16 @@ test('reads every approved row once, in pages, and respects the limit', async ()
 
   const limited = await buildApprovedQualityAudit({ includePasses: true, limit: 501 });
   assert.equal(limited.auditedCount, 501);
+});
+
+test('shares a short list between the reasons, so a common one does not hide a rare one', async () => {
+  fakeDatabase({ copiedFrom: 1196 });
+  const audit = await buildApprovedQualityAudit({ maxFindings: 100 });
+  const ids = audit.findings.map((finding) => finding.translationId);
+  assert.equal(audit.topReasons.find((item) => item.reason === 'source_copy')?.count, 5);
+  assert.equal(audit.findings.filter((finding) => finding.reasons.includes('source_copy')).length, 5);
+  assert.equal(ids.length, 100);
+  assert.deepEqual(ids, [...new Set(ids)].sort((left, right) => left - right));
 });
 
 test('stops when the client disconnects, and a new scan works', async () => {

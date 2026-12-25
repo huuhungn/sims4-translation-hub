@@ -87,10 +87,17 @@ async function runJob(jobId: string, reply: string, options: JobsOptions = {}, o
 }
 
 const THIRD_ROW_ERROR = 'Failed to apply batch AI suggestion for translation #3';
-// Two rows whose result was applied, then two that the job did not reach.
-const expectedRows = (reason: string) => [TEXTS[0], TEXTS[1], null, null].map((suggestion) => ({ status: 'needs_review', reason, suggestion }));
+// Two rows whose result was applied keep it; the two that the job did not reach get the failure text.
+const expectedRows = (reason: string) => [
+  ...[1, 2].map((n) => ({
+    status: 'ai_translated',
+    reason: `Replayed reason ${n}. Draft model: ${REPLAY_MODEL} (default).`,
+    suggestion: TEXTS[n - 1],
+  })),
+  ...[3, 4].map(() => ({ status: 'needs_review', reason, suggestion: null })),
+];
 
-test('a job cancelled after its second applied row marks every row and is not retried', async () => {
+test('a job cancelled after its second applied row marks only the other rows and is not retried', async () => {
   const jobId = 'cancel-after-two';
   const result = await runJob(jobId, batchReply(TEXTS), { attempts: 3 }, (count) => {
     if (count === 2) {
@@ -100,13 +107,13 @@ test('a job cancelled after its second applied row marks every row and is not re
   assert.deepEqual(result, { error: 'Stopped by the test', state: 'failed', applied: [1, 2], rows: expectedRows('Stopped by the test') });
 });
 
-test('a job that fails on its third row marks every row', async () => {
+test('a job that fails on its third row marks only the rows it did not apply', async () => {
   const result = await runJob('fail-after-two', batchReply(THIRD_ROW_FAILS));
   const rows = expectedRows(`Batch AI translation failed for this chunk. ${THIRD_ROW_ERROR}`);
   assert.deepEqual(result, { error: THIRD_ROW_ERROR, state: 'failed', applied: [1, 2], rows });
 });
 
-test('a retry that fails before it applies a row marks every row', async () => {
+test('a retry that fails before it applies a row keeps the rows of the first attempt', async () => {
   const { error, ...result } = await runJob('retry-fails', batchReply(THIRD_ROW_FAILS), { attempts: 2, backoff: 0 });
   assert.match(error, /service is down/);
   const rows = expectedRows(`Batch AI translation failed for this chunk. ${error}`);

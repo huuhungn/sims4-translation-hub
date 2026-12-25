@@ -1,0 +1,7026 @@
+{
+ "missing row": {
+  "outcome": {
+   "completed": {
+    "skipped": true,
+    "reason": "Translation not found",
+    "rowTimingReports": [
+     {
+      "translationId": 999,
+      "fallbackReason": "Translation not found",
+      "evaluationMode": "quality",
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": []
+     }
+    ],
+    "translationId": 999,
+    "recommendedOptionKey": null,
+    "autoApprovedOptionKey": null,
+    "approvalStatus": "skipped",
+    "blockedReason": "Translation not found",
+    "timing": {
+     "translationId": 999,
+     "fallbackReason": "Translation not found",
+     "evaluationMode": "quality",
+     "qualityFallbackReason": null,
+     "approvedMemoryCircuitOpen": false,
+     "timedOutSources": [],
+     "skippedOptionalSources": []
+    }
+   }
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 999,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "skipped",
+    "translationId": 999,
+    "completed": 1,
+    "total": 1,
+    "message": "Translation not found",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 1
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   }
+  ],
+  "translations": [],
+  "versions": [],
+  "suggestions": [],
+  "audit": [],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-0",
+    "data": {
+     "translationId": 999
+    }
+   }
+  ]
+ },
+ "options of every status, forced approval": {
+  "outcome": {
+   "completed": {
+    "translationIds": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "evaluatedCount": 4,
+    "failedCount": 0,
+    "failedIds": [],
+    "approvedCount": 4,
+    "blockedCount": 0,
+    "skippedCount": 0,
+    "approvalResults": [
+     {
+      "translationId": 1,
+      "recommendedOptionKey": "suggestion:2",
+      "autoApprovedOptionKey": "suggestion:2",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "timing": {
+       "translationId": 1,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      }
+     },
+     {
+      "translationId": 2,
+      "recommendedOptionKey": "suggestion:4",
+      "autoApprovedOptionKey": "suggestion:4",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "timing": {
+       "translationId": 2,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      }
+     },
+     {
+      "translationId": 3,
+      "recommendedOptionKey": "suggestion:6",
+      "autoApprovedOptionKey": "suggestion:6",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "timing": {
+       "translationId": 3,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      }
+     },
+     {
+      "translationId": 4,
+      "recommendedOptionKey": "suggestion:8",
+      "autoApprovedOptionKey": "suggestion:8",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "timing": {
+       "translationId": 4,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      }
+     }
+    ],
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": [
+     {
+      "translationId": 1,
+      "fallbackReason": null,
+      "evaluationMode": "latency",
+      "thinkingEnabled": false,
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "retrySkipped": false,
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": [],
+      "runCircuitKey": "matrix_run"
+     },
+     {
+      "translationId": 2,
+      "fallbackReason": null,
+      "evaluationMode": "latency",
+      "thinkingEnabled": false,
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "retrySkipped": false,
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": [],
+      "runCircuitKey": "matrix_run"
+     },
+     {
+      "translationId": 3,
+      "fallbackReason": null,
+      "evaluationMode": "latency",
+      "thinkingEnabled": false,
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "retrySkipped": false,
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": [],
+      "runCircuitKey": "matrix_run"
+     },
+     {
+      "translationId": 4,
+      "fallbackReason": null,
+      "evaluationMode": "latency",
+      "thinkingEnabled": false,
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "retrySkipped": false,
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": [],
+      "runCircuitKey": "matrix_run"
+     }
+    ],
+    "evaluationMode": "latency",
+    "results": [
+     {
+      "translationId": 1,
+      "evaluatedOptions": 2,
+      "scores": [
+       {
+        "optionKey": "suggestion:2",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       },
+       {
+        "optionKey": "suggestion:1",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       }
+      ],
+      "recommendedOptionKey": "suggestion:2",
+      "autoApprovedOptionKey": "suggestion:2",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "closeTie": false,
+      "sourceCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "runCircuitKey": "matrix_run",
+      "runCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "rowTiming": {
+       "translationId": 1,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      },
+      "rowTimingReports": [
+       {
+        "translationId": 1,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 2,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 3,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 4,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       }
+      ],
+      "llmAttemptCount": 0,
+      "llmScoredOptionCount": 0,
+      "deterministicScoredOptionCount": 2,
+      "missingLlmOptionCount": 0,
+      "llmFallbackReason": null,
+      "thinkingEnabled": false
+     },
+     {
+      "translationId": 2,
+      "evaluatedOptions": 2,
+      "scores": [
+       {
+        "optionKey": "suggestion:4",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       },
+       {
+        "optionKey": "suggestion:3",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       }
+      ],
+      "recommendedOptionKey": "suggestion:4",
+      "autoApprovedOptionKey": "suggestion:4",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "closeTie": false,
+      "sourceCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "runCircuitKey": "matrix_run",
+      "runCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "rowTiming": {
+       "translationId": 2,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      },
+      "rowTimingReports": [
+       {
+        "translationId": 1,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 2,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 3,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 4,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       }
+      ],
+      "llmAttemptCount": 0,
+      "llmScoredOptionCount": 0,
+      "deterministicScoredOptionCount": 2,
+      "missingLlmOptionCount": 0,
+      "llmFallbackReason": null,
+      "thinkingEnabled": false
+     },
+     {
+      "translationId": 3,
+      "evaluatedOptions": 2,
+      "scores": [
+       {
+        "optionKey": "suggestion:6",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       },
+       {
+        "optionKey": "suggestion:5",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       }
+      ],
+      "recommendedOptionKey": "suggestion:6",
+      "autoApprovedOptionKey": "suggestion:6",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "closeTie": false,
+      "sourceCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "runCircuitKey": "matrix_run",
+      "runCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "rowTiming": {
+       "translationId": 3,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      },
+      "rowTimingReports": [
+       {
+        "translationId": 1,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 2,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 3,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 4,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       }
+      ],
+      "llmAttemptCount": 0,
+      "llmScoredOptionCount": 0,
+      "deterministicScoredOptionCount": 2,
+      "missingLlmOptionCount": 0,
+      "llmFallbackReason": null,
+      "thinkingEnabled": false
+     },
+     {
+      "translationId": 4,
+      "evaluatedOptions": 2,
+      "scores": [
+       {
+        "optionKey": "suggestion:8",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       },
+       {
+        "optionKey": "suggestion:7",
+        "scoreStatus": "scored",
+        "isNotScored": false,
+        "notScoredReason": null,
+        "score": 9,
+        "scorePercent": 86,
+        "absoluteScore": 86,
+        "qualityVerdict": "usable"
+       }
+      ],
+      "recommendedOptionKey": "suggestion:8",
+      "autoApprovedOptionKey": "suggestion:8",
+      "approvalStatus": "approved",
+      "blockedReason": null,
+      "closeTie": false,
+      "sourceCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "runCircuitKey": "matrix_run",
+      "runCircuitSummary": {
+       "threshold": 2,
+       "thresholds": {
+        "approved_memory": 2,
+        "dictionary_vector_lexical": 3,
+        "cross_encoder_rerank": 2
+       },
+       "timeoutCounts": {
+        "approved_memory": 0,
+        "dictionary_vector_lexical": 0,
+        "cross_encoder_rerank": 0
+       },
+       "openSources": [],
+       "lastWarnings": {}
+      },
+      "rowTiming": {
+       "translationId": 4,
+       "fallbackReason": null,
+       "evaluationMode": "latency",
+       "thinkingEnabled": false,
+       "pronounAdvisoryUsed": true,
+       "llmScoredOptionCount": 0,
+       "retrySkipped": false,
+       "qualityFallbackReason": null,
+       "approvedMemoryCircuitOpen": false,
+       "timedOutSources": [],
+       "skippedOptionalSources": [],
+       "runCircuitKey": "matrix_run"
+      },
+      "rowTimingReports": [
+       {
+        "translationId": 1,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 2,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 3,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       },
+       {
+        "translationId": 4,
+        "fallbackReason": null,
+        "evaluationMode": "latency",
+        "thinkingEnabled": false,
+        "pronounAdvisoryUsed": true,
+        "llmScoredOptionCount": 0,
+        "retrySkipped": false,
+        "qualityFallbackReason": null,
+        "approvedMemoryCircuitOpen": false,
+        "timedOutSources": [],
+        "skippedOptionalSources": [],
+        "runCircuitKey": "matrix_run"
+       }
+      ],
+      "llmAttemptCount": 0,
+      "llmScoredOptionCount": 0,
+      "deterministicScoredOptionCount": 2,
+      "missingLlmOptionCount": 0,
+      "llmFallbackReason": null,
+      "thinkingEnabled": false
+     }
+    ]
+   }
+  },
+  "progress": [
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 0,
+    "total": 4,
+    "message": "Evaluating translation 1 of 4",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "building_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "message": "Building shared evaluation context",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "optionKey": "suggestion:2",
+    "message": "Recording score 1 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:2",
+    "message": "Recorded score 1 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:1",
+    "message": "Recording score 2 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 2,
+    "total": 2,
+    "optionKey": "suggestion:1",
+    "message": "Recorded score 2 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 1,
+    "completed": 2,
+    "total": 2,
+    "message": "Finalizing recommendation and approval checks",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 1,
+    "completed": 2,
+    "total": 2,
+    "message": "Approved suggestion:2",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 1,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 1,
+    "total": 4,
+    "message": "Completed 1 of 4 translations",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 1,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 2,
+    "completed": 1,
+    "total": 4,
+    "message": "Evaluating translation 2 of 4",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 1,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 2,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "building_context",
+    "translationId": 2,
+    "completed": 0,
+    "total": 2,
+    "message": "Building shared evaluation context",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 2,
+    "completed": 0,
+    "total": 2,
+    "optionKey": "suggestion:4",
+    "message": "Recording score 1 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 2,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:4",
+    "message": "Recorded score 1 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "2 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 2,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:3",
+    "message": "Recording score 2 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 2,
+    "completed": 2,
+    "total": 2,
+    "optionKey": "suggestion:3",
+    "message": "Recorded score 2 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "2 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 2,
+    "completed": 2,
+    "total": 2,
+    "message": "Finalizing recommendation and approval checks",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 2,
+    "completed": 2,
+    "total": 2,
+    "message": "Approved suggestion:4",
+    "approvalResults": "2 items",
+    "approvalSummary": {
+     "approved": 2,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "2 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 2,
+    "completed": 2,
+    "total": 4,
+    "message": "Completed 2 of 4 translations",
+    "approvalResults": "2 items",
+    "approvalSummary": {
+     "approved": 2,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "2 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 3,
+    "completed": 2,
+    "total": 4,
+    "message": "Evaluating translation 3 of 4",
+    "approvalResults": "2 items",
+    "approvalSummary": {
+     "approved": 2,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "2 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 3,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "building_context",
+    "translationId": 3,
+    "completed": 0,
+    "total": 2,
+    "message": "Building shared evaluation context",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 3,
+    "completed": 0,
+    "total": 2,
+    "optionKey": "suggestion:6",
+    "message": "Recording score 1 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 3,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:6",
+    "message": "Recorded score 1 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "3 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 3,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:5",
+    "message": "Recording score 2 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 3,
+    "completed": 2,
+    "total": 2,
+    "optionKey": "suggestion:5",
+    "message": "Recorded score 2 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "3 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 3,
+    "completed": 2,
+    "total": 2,
+    "message": "Finalizing recommendation and approval checks",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 3,
+    "completed": 2,
+    "total": 2,
+    "message": "Approved suggestion:6",
+    "approvalResults": "3 items",
+    "approvalSummary": {
+     "approved": 3,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "3 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 3,
+    "completed": 3,
+    "total": 4,
+    "message": "Completed 3 of 4 translations",
+    "approvalResults": "3 items",
+    "approvalSummary": {
+     "approved": 3,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "3 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 4,
+    "completed": 3,
+    "total": 4,
+    "message": "Evaluating translation 4 of 4",
+    "approvalResults": "3 items",
+    "approvalSummary": {
+     "approved": 3,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "3 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 4,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "building_context",
+    "translationId": 4,
+    "completed": 0,
+    "total": 2,
+    "message": "Building shared evaluation context",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 4,
+    "completed": 0,
+    "total": 2,
+    "optionKey": "suggestion:8",
+    "message": "Recording score 1 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 4,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:8",
+    "message": "Recorded score 1 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "4 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 4,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:7",
+    "message": "Recording score 2 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 4,
+    "completed": 2,
+    "total": 2,
+    "optionKey": "suggestion:7",
+    "message": "Recorded score 2 of 2",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "4 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 4,
+    "completed": 2,
+    "total": 2,
+    "message": "Finalizing recommendation and approval checks",
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 4,
+    "completed": 2,
+    "total": 2,
+    "message": "Approved suggestion:8",
+    "approvalResults": "4 items",
+    "approvalSummary": {
+     "approved": 4,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "llmAttemptCount": 0,
+    "llmScoredOptionCount": 0,
+    "deterministicScoredOptionCount": 2,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "4 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 4,
+    "completed": 4,
+    "total": 4,
+    "message": "Completed 4 of 4 translations",
+    "approvalResults": "4 items",
+    "approvalSummary": {
+     "approved": 4,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "4 items",
+    "evaluationMode": "latency"
+   },
+   {
+    "stage": "completed",
+    "translationId": 4,
+    "completed": 4,
+    "total": 4,
+    "message": "Evaluation chunk complete: approved 4, blocked 0, skipped 0, failed 0",
+    "approvalResults": "4 items",
+    "approvalSummary": {
+     "approved": 4,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": "matrix_run",
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "4 items",
+    "evaluationMode": "latency"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x0000000000000003",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": "English text 3",
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 3",
+    "vietnameseText": "Gợi ý khác",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A pending",
+     "Ứng viên B pending"
+    ],
+    "candidateScores": [
+     {
+      "id": "SUG-2",
+      "rank": 1,
+      "text": "Gợi ý khác",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:2 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 1,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": true,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": null,
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     },
+     {
+      "id": "SUG-1",
+      "rank": 2,
+      "text": "Gợi ý mới",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:1 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 2,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": "RAG context is degraded and requires manual review before auto-approve.",
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 9,
+    "evaluationReason": "Workspace option suggestion:2 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+    "version": 2,
+    "lastEditedBy": "system",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 2,
+    "instanceId": "0x0000000000000004",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": "English text 4",
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 4",
+    "vietnameseText": "Gợi ý khác",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A ai_translated",
+     "Ứng viên B ai_translated"
+    ],
+    "candidateScores": [
+     {
+      "id": "SUG-4",
+      "rank": 1,
+      "text": "Gợi ý khác",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:4 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 1,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": true,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": null,
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     },
+     {
+      "id": "SUG-3",
+      "rank": 2,
+      "text": "Gợi ý mới",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:3 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 2,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": "RAG context is degraded and requires manual review before auto-approve.",
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 9,
+    "evaluationReason": "Workspace option suggestion:4 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+    "version": 2,
+    "lastEditedBy": "system",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 3,
+    "instanceId": "0x0000000000000005",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": "English text 5",
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 5",
+    "vietnameseText": "Gợi ý khác",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A approved",
+     "Ứng viên B approved"
+    ],
+    "candidateScores": [
+     {
+      "id": "SUG-6",
+      "rank": 1,
+      "text": "Gợi ý khác",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:6 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 1,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": true,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": null,
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     },
+     {
+      "id": "SUG-5",
+      "rank": 2,
+      "text": "Gợi ý mới",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:5 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 2,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": "RAG context is degraded and requires manual review before auto-approve.",
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 9,
+    "evaluationReason": "Workspace option suggestion:6 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+    "version": 2,
+    "lastEditedBy": "system",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 4,
+    "instanceId": "0x0000000000000006",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": "English text 6",
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 6",
+    "vietnameseText": "Gợi ý khác",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A human_edited",
+     "Ứng viên B human_edited"
+    ],
+    "candidateScores": [
+     {
+      "id": "SUG-8",
+      "rank": 1,
+      "text": "Gợi ý khác",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:8 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 1,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": true,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": null,
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     },
+     {
+      "id": "SUG-7",
+      "rank": 2,
+      "text": "Gợi ý mới",
+      "score": 9,
+      "rubric": {
+       "simsTone": 86,
+       "contextFit": 86,
+       "formatIntegrity": 100,
+       "meaningAccuracy": 86,
+       "vietnameseNaturalness": 86,
+       "terminologyConsistency": 86
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Workspace option suggestion:7 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 2,
+      "retrySkipped": false,
+      "scorePercent": 86,
+      "absoluteScore": 86,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "latency",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-1",
+      "llmAttemptCount": 0,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": true,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 0,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": "matrix_run",
+      "autoApproveBlockedReason": "RAG context is degraded and requires manual review before auto-approve.",
+      "evaluatedByLlmOptionKeys": [],
+      "deterministicScoredOptionCount": 2
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 9,
+    "evaluationReason": "Workspace option suggestion:8 passed deterministic language and format guards. The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.",
+    "version": 2,
+    "lastEditedBy": "system",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "version": 2,
+    "vietnameseText": "Gợi ý khác",
+    "editedBy": "system",
+    "editSource": "approve_suggestion"
+   },
+   {
+    "id": 2,
+    "translationId": 2,
+    "version": 2,
+    "vietnameseText": "Gợi ý khác",
+    "editedBy": "system",
+    "editSource": "approve_suggestion"
+   },
+   {
+    "id": 3,
+    "translationId": 3,
+    "version": 2,
+    "vietnameseText": "Gợi ý khác",
+    "editedBy": "system",
+    "editSource": "approve_suggestion"
+   },
+   {
+    "id": 4,
+    "translationId": 4,
+    "version": 2,
+    "vietnameseText": "Gợi ý khác",
+    "editedBy": "system",
+    "editSource": "approve_suggestion"
+   }
+  ],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "suggestedText": "Gợi ý mới",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 2,
+    "translationId": 1,
+    "suggestedText": "Gợi ý khác",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 3,
+    "translationId": 2,
+    "suggestedText": "Gợi ý mới",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 4,
+    "translationId": 2,
+    "suggestedText": "Gợi ý khác",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 5,
+    "translationId": 3,
+    "suggestedText": "Gợi ý mới",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 6,
+    "translationId": 3,
+    "suggestedText": "Gợi ý khác",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 7,
+    "translationId": 4,
+    "suggestedText": "Gợi ý mới",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 8,
+    "translationId": 4,
+    "suggestedText": "Gợi ý khác",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:2",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 1,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:1",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 1,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 3,
+    "action": "translation.option_evaluation_finalized",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "closeTie": false,
+     "autoApprove": true,
+     "approvalMode": "explicit_best",
+     "llmJudgeResolved": false,
+     "memoryTrustState": "bootstrap",
+     "autoApprovePolicy": "bootstrap_auto_approved",
+     "llmJudgeReasoning": null,
+     "memoryTrustReasons": [
+      "Approved semantic memory has 0/50 required rows.",
+      "1 approved translation(s) are not backfilled into semantic memory.",
+      "RAG eval cases have 0/50 required cases.",
+      "No persisted RAG quality run with evaluated cases is available."
+     ],
+     "recommendedOptionKey": "suggestion:2"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 4,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 5,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 4,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:4",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 2,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 6,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 3,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:3",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 2,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 7,
+    "action": "translation.option_evaluation_finalized",
+    "entityType": "translations",
+    "entityId": 2,
+    "details": {
+     "closeTie": false,
+     "autoApprove": true,
+     "approvalMode": "explicit_best",
+     "llmJudgeResolved": false,
+     "memoryTrustState": "bootstrap",
+     "autoApprovePolicy": "bootstrap_auto_approved",
+     "llmJudgeReasoning": null,
+     "memoryTrustReasons": [
+      "Approved semantic memory has 0/50 required rows.",
+      "2 approved translation(s) are not backfilled into semantic memory.",
+      "RAG eval cases have 0/50 required cases.",
+      "No persisted RAG quality run with evaluated cases is available."
+     ],
+     "recommendedOptionKey": "suggestion:4"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 8,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 4,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 2
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 9,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 6,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:6",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 3,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 10,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 5,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:5",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 3,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 11,
+    "action": "translation.option_evaluation_finalized",
+    "entityType": "translations",
+    "entityId": 3,
+    "details": {
+     "closeTie": false,
+     "autoApprove": true,
+     "approvalMode": "explicit_best",
+     "llmJudgeResolved": false,
+     "memoryTrustState": "bootstrap",
+     "autoApprovePolicy": "bootstrap_auto_approved",
+     "llmJudgeReasoning": null,
+     "memoryTrustReasons": [
+      "Approved semantic memory has 0/50 required rows.",
+      "3 approved translation(s) are not backfilled into semantic memory.",
+      "RAG eval cases have 0/50 required cases.",
+      "No persisted RAG quality run with evaluated cases is available."
+     ],
+     "recommendedOptionKey": "suggestion:6"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 12,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 6,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 3
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 13,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 8,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:8",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 4,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 14,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 7,
+    "details": {
+     "score": 9,
+     "optionKey": "suggestion:7",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 86,
+     "absoluteScore": 86,
+     "translationId": 4,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 15,
+    "action": "translation.option_evaluation_finalized",
+    "entityType": "translations",
+    "entityId": 4,
+    "details": {
+     "closeTie": false,
+     "autoApprove": true,
+     "approvalMode": "explicit_best",
+     "llmJudgeResolved": false,
+     "memoryTrustState": "bootstrap",
+     "autoApprovePolicy": "bootstrap_auto_approved",
+     "llmJudgeReasoning": null,
+     "memoryTrustReasons": [
+      "Approved semantic memory has 0/50 required rows.",
+      "3 approved translation(s) are not backfilled into semantic memory.",
+      "RAG eval cases have 0/50 required cases.",
+      "No persisted RAG quality run with evaluated cases is available."
+     ],
+     "recommendedOptionKey": "suggestion:8"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 16,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 8,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 4
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "semantic-index",
+    "name": "semantic-index",
+    "id": "semantic-sync-1-*",
+    "data": {
+     "translationId": 1,
+     "action": "sync"
+    }
+   },
+   {
+    "queue": "semantic-index",
+    "name": "semantic-index",
+    "id": "semantic-sync-2-*",
+    "data": {
+     "translationId": 2,
+     "action": "sync"
+    }
+   },
+   {
+    "queue": "semantic-index",
+    "name": "semantic-index",
+    "id": "semantic-sync-3-*",
+    "data": {
+     "translationId": 3,
+     "action": "sync"
+    }
+   },
+   {
+    "queue": "semantic-index",
+    "name": "semantic-index",
+    "id": "semantic-sync-4-*",
+    "data": {
+     "translationId": 4,
+     "action": "sync"
+    }
+   },
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-1",
+    "data": {
+     "translationIds": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "forceApprove": true,
+     "evaluationMode": "latency",
+     "runCircuitKey": "matrix run"
+    }
+   }
+  ]
+ },
+ "options, strict auto-approve": {
+  "outcome": {
+   "completed": {
+    "translationId": 1,
+    "evaluatedOptions": 2,
+    "scores": [
+     {
+      "optionKey": "suggestion:2",
+      "scoreStatus": "scored",
+      "isNotScored": false,
+      "notScoredReason": null,
+      "score": 10,
+      "scorePercent": 99,
+      "absoluteScore": 99,
+      "qualityVerdict": "excellent"
+     },
+     {
+      "optionKey": "suggestion:1",
+      "scoreStatus": "scored",
+      "isNotScored": false,
+      "notScoredReason": null,
+      "score": 8,
+      "scorePercent": 80,
+      "absoluteScore": 80,
+      "qualityVerdict": "usable"
+     }
+    ],
+    "recommendedOptionKey": "suggestion:2",
+    "autoApprovedOptionKey": "suggestion:2",
+    "approvalStatus": "approved",
+    "blockedReason": null,
+    "closeTie": false,
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": null,
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTiming": {
+     "translationId": 1,
+     "fallbackReason": null,
+     "evaluationMode": "quality",
+     "thinkingEnabled": false,
+     "pronounAdvisoryUsed": true,
+     "llmScoredOptionCount": 2,
+     "retrySkipped": false,
+     "qualityFallbackReason": null,
+     "approvedMemoryCircuitOpen": false,
+     "timedOutSources": [],
+     "skippedOptionalSources": []
+    },
+    "rowTimingReports": [
+     {
+      "translationId": 1,
+      "fallbackReason": null,
+      "evaluationMode": "quality",
+      "thinkingEnabled": false,
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 2,
+      "retrySkipped": false,
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": []
+     }
+    ],
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 2,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false
+   }
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "building_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "message": "Building shared evaluation context",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "waiting_for_chat_slot",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "message": "Waiting for chat provider slot",
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "evaluating_options_batch",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "message": "Evaluating 2 options in one AI pass",
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "optionKey": "suggestion:2",
+    "message": "Recording score 1 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:2",
+    "message": "Recorded score 1 of 2",
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 2,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 1,
+    "total": 2,
+    "optionKey": "suggestion:1",
+    "message": "Recording score 2 of 2"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 2,
+    "total": 2,
+    "optionKey": "suggestion:1",
+    "message": "Recorded score 2 of 2",
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 2,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 1,
+    "completed": 2,
+    "total": 2,
+    "message": "Finalizing recommendation and approval checks",
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 2,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 1,
+    "completed": 2,
+    "total": 2,
+    "message": "Approved suggestion:2",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 1,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 2,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x0000000000000009",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": "English text 9",
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 9",
+    "vietnameseText": "Gợi ý khác",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A pending",
+     "Ứng viên B pending"
+    ],
+    "candidateScores": [
+     {
+      "id": "SUG-2",
+      "rank": 1,
+      "text": "Gợi ý khác",
+      "score": 10,
+      "rubric": {
+       "simsTone": 99,
+       "contextFit": 99,
+       "formatIntegrity": 99,
+       "meaningAccuracy": 99,
+       "vietnameseNaturalness": 99,
+       "terminologyConsistency": 99
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "RAG context is degraded and requires manual review before auto-approve. Replayed option score 99",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 1,
+      "retrySkipped": false,
+      "scorePercent": 99,
+      "absoluteScore": 99,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "quality",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "evaluationJobId": "characterize-2",
+      "llmAttemptCount": 1,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": false,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": true,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 2,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": null,
+      "autoApproveBlockedReason": null,
+      "evaluatedByLlmOptionKeys": [
+       "suggestion:2",
+       "suggestion:1"
+      ],
+      "deterministicScoredOptionCount": 0
+     },
+     {
+      "id": "SUG-1",
+      "rank": 2,
+      "text": "Gợi ý mới",
+      "score": 8,
+      "rubric": {
+       "simsTone": 80,
+       "contextFit": 80,
+       "formatIntegrity": 80,
+       "meaningAccuracy": 80,
+       "vietnameseNaturalness": 80,
+       "terminologyConsistency": 80
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed option score 80",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 2,
+      "retrySkipped": false,
+      "scorePercent": 80,
+      "absoluteScore": 80,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "quality",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "usable",
+      "evaluationJobId": "characterize-2",
+      "llmAttemptCount": 1,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": false,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 2,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": null,
+      "autoApproveBlockedReason": "RAG context is degraded and requires manual review before auto-approve.",
+      "evaluatedByLlmOptionKeys": [
+       "suggestion:2",
+       "suggestion:1"
+      ],
+      "deterministicScoredOptionCount": 0
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 10,
+    "evaluationReason": "RAG context is degraded and requires manual review before auto-approve. Replayed option score 99",
+    "version": 2,
+    "lastEditedBy": "system",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "version": 2,
+    "vietnameseText": "Gợi ý khác",
+    "editedBy": "system",
+    "editSource": "approve_suggestion"
+   }
+  ],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "suggestedText": "Gợi ý mới",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 2,
+    "translationId": 1,
+    "suggestedText": "Gợi ý khác",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "score": 10,
+     "optionKey": "suggestion:2",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 99,
+     "absoluteScore": 99,
+     "translationId": 1,
+     "qualityVerdict": "excellent",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "score": 8,
+     "optionKey": "suggestion:1",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 80,
+     "absoluteScore": 80,
+     "translationId": 1,
+     "qualityVerdict": "usable",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 3,
+    "action": "translation.option_evaluation_finalized",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "closeTie": false,
+     "autoApprove": true,
+     "approvalMode": "strict_auto",
+     "llmJudgeResolved": false,
+     "memoryTrustState": "bootstrap",
+     "autoApprovePolicy": "bootstrap_auto_approved",
+     "llmJudgeReasoning": null,
+     "memoryTrustReasons": [
+      "No approved translations exist yet, so there is no trusted Vietnamese memory.",
+      "Approved semantic memory has 0/50 required rows.",
+      "RAG eval cases have 0/50 required cases.",
+      "No persisted RAG quality run with evaluated cases is available."
+     ],
+     "recommendedOptionKey": "suggestion:2"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 4,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "semantic-index",
+    "name": "semantic-index",
+    "id": "semantic-sync-1-*",
+    "data": {
+     "translationId": 1,
+     "action": "sync"
+    }
+   },
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-2",
+    "data": {
+     "translationId": 1
+    }
+   }
+  ]
+ },
+ "options, evaluate only": {
+  "outcome": {
+   "completed": {
+    "translationId": 1,
+    "evaluatedOptions": 1,
+    "scores": [
+     {
+      "optionKey": "suggestion:1",
+      "scoreStatus": "scored",
+      "isNotScored": false,
+      "notScoredReason": null,
+      "score": 10,
+      "scorePercent": 99,
+      "absoluteScore": 99,
+      "qualityVerdict": "excellent"
+     }
+    ],
+    "recommendedOptionKey": "suggestion:1",
+    "autoApprovedOptionKey": null,
+    "approvalStatus": "skipped",
+    "blockedReason": null,
+    "closeTie": false,
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": null,
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTiming": {
+     "translationId": 1,
+     "fallbackReason": null,
+     "evaluationMode": "quality",
+     "thinkingEnabled": false,
+     "pronounAdvisoryUsed": true,
+     "llmScoredOptionCount": 1,
+     "retrySkipped": false,
+     "qualityFallbackReason": null,
+     "approvedMemoryCircuitOpen": false,
+     "timedOutSources": [],
+     "skippedOptionalSources": []
+    },
+    "rowTimingReports": [
+     {
+      "translationId": 1,
+      "fallbackReason": null,
+      "evaluationMode": "quality",
+      "thinkingEnabled": false,
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 1,
+      "retrySkipped": false,
+      "qualityFallbackReason": null,
+      "approvedMemoryCircuitOpen": false,
+      "timedOutSources": [],
+      "skippedOptionalSources": []
+     }
+    ],
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 1,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false
+   }
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "building_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Building shared evaluation context",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "waiting_for_chat_slot",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Waiting for chat provider slot",
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "evaluating_options_batch",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Evaluating 1 options in one AI pass",
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "optionKey": "suggestion:1",
+    "message": "Recording score 1 of 1"
+   },
+   {
+    "stage": "recording_scores",
+    "translationId": 1,
+    "completed": 1,
+    "total": 1,
+    "optionKey": "suggestion:1",
+    "message": "Recorded score 1 of 1",
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 1,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 1,
+    "completed": 1,
+    "total": 1,
+    "message": "Finalizing recommendation",
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 1,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "finalizing",
+    "translationId": 1,
+    "completed": 1,
+    "total": 1,
+    "message": "Finalized recommendation",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 1
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "llmAttemptCount": 1,
+    "llmScoredOptionCount": 1,
+    "deterministicScoredOptionCount": 0,
+    "missingLlmOptionCount": 0,
+    "llmFallbackReason": null,
+    "thinkingEnabled": false,
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x000000000000000c",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 12",
+    "vietnameseText": "Bản dịch approved",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A approved",
+     "Ứng viên B approved"
+    ],
+    "candidateScores": [
+     {
+      "id": "SUG-1",
+      "rank": 1,
+      "text": "Gợi ý mới",
+      "score": 10,
+      "rubric": {
+       "simsTone": 99,
+       "contextFit": 99,
+       "formatIntegrity": 99,
+       "meaningAccuracy": 99,
+       "vietnameseNaturalness": 99,
+       "terminologyConsistency": 99
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "RAG context is degraded and requires manual review before auto-approve. Replayed option score 99",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "relativeRank": 1,
+      "retrySkipped": false,
+      "scorePercent": 99,
+      "absoluteScore": 99,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "evaluationMode": "quality",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "evaluationJobId": "characterize-3",
+      "llmAttemptCount": 1,
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "thinkingEnabled": false,
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "deterministicOnly": false,
+      "evaluationJobName": "evaluate",
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "llmFallbackReason": null,
+      "deepEvaluateReason": null,
+      "ragEvidenceSummary": "candidate:2",
+      "autoApproveEligible": true,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "pronounAdvisoryUsed": true,
+      "llmScoredOptionCount": 1,
+      "missingLlmOptionCount": 0,
+      "qualityFallbackReason": null,
+      "evaluationRunCircuitKey": null,
+      "autoApproveBlockedReason": null,
+      "evaluatedByLlmOptionKeys": [
+       "suggestion:1"
+      ],
+      "deterministicScoredOptionCount": 0
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 10,
+    "evaluationReason": "RAG context is degraded and requires manual review before auto-approve. Replayed option score 99",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "suggestedText": "Gợi ý mới",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.option_evaluated",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "score": 10,
+     "optionKey": "suggestion:1",
+     "riskFlags": [],
+     "scoreStatus": "scored",
+     "scorePercent": 99,
+     "absoluteScore": 99,
+     "translationId": 1,
+     "qualityVerdict": "excellent",
+     "groundingWarnings": [],
+     "autoApproveEligible": false,
+     "contextCompleteness": "degraded_review_required"
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.option_evaluation_finalized",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "closeTie": false,
+     "autoApprove": false,
+     "approvalMode": "strict_auto",
+     "llmJudgeResolved": false,
+     "memoryTrustState": "bootstrap",
+     "autoApprovePolicy": "bootstrap_auto_approved",
+     "llmJudgeReasoning": null,
+     "memoryTrustReasons": [
+      "Approved semantic memory has 0/50 required rows.",
+      "1 approved translation(s) are not backfilled into semantic memory.",
+      "RAG eval cases have 0/50 required cases.",
+      "No persisted RAG quality run with evaluated cases is available."
+     ],
+     "recommendedOptionKey": "suggestion:1"
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-3",
+    "data": {
+     "translationId": 1,
+     "autoApprove": false
+    }
+   }
+  ]
+ },
+ "candidates of every status": {
+  "outcome": {
+   "completed": {
+    "translationIds": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "evaluatedCount": 4,
+    "failedCount": 0,
+    "failedIds": [],
+    "approvedCount": 0,
+    "blockedCount": 0,
+    "skippedCount": 0,
+    "approvalResults": [],
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": null,
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": [],
+    "evaluationMode": "quality",
+    "results": [
+     {
+      "translationId": 1,
+      "winningCandidateIndex": 0,
+      "bestScore": 9,
+      "finalStatus": "ai_translated",
+      "fallbackGenerated": false
+     },
+     {
+      "translationId": 2,
+      "winningCandidateIndex": 0,
+      "bestScore": 9,
+      "finalStatus": "ai_translated",
+      "fallbackGenerated": false
+     },
+     {
+      "translationId": 3,
+      "winningCandidateIndex": 0,
+      "bestScore": 9,
+      "finalStatus": "approved",
+      "fallbackGenerated": false
+     },
+     {
+      "translationId": 4,
+      "winningCandidateIndex": 0,
+      "bestScore": 9,
+      "finalStatus": "human_edited",
+      "fallbackGenerated": false
+     }
+    ]
+   }
+  },
+  "progress": [
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 0,
+    "total": 4,
+    "message": "Evaluating translation 1 of 4",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 1,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "applying_candidate_result",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Applying best candidate"
+   },
+   {
+    "stage": "completed",
+    "translationId": 1,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 1,
+    "total": 4,
+    "message": "Completed 1 of 4 translations",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 2,
+    "completed": 1,
+    "total": 4,
+    "message": "Evaluating translation 2 of 4",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 2,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 2,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 2,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "applying_candidate_result",
+    "translationId": 2,
+    "completed": 2,
+    "total": 3,
+    "message": "Applying best candidate"
+   },
+   {
+    "stage": "completed",
+    "translationId": 2,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 2,
+    "completed": 2,
+    "total": 4,
+    "message": "Completed 2 of 4 translations",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 3,
+    "completed": 2,
+    "total": 4,
+    "message": "Evaluating translation 3 of 4",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 3,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 3,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 3,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "applying_candidate_result",
+    "translationId": 3,
+    "completed": 2,
+    "total": 3,
+    "message": "Applying best candidate"
+   },
+   {
+    "stage": "completed",
+    "translationId": 3,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 3,
+    "completed": 3,
+    "total": 4,
+    "message": "Completed 3 of 4 translations",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 4,
+    "completed": 3,
+    "total": 4,
+    "message": "Evaluating translation 4 of 4",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 4,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 4,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 4,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "applying_candidate_result",
+    "translationId": 4,
+    "completed": 2,
+    "total": 3,
+    "message": "Applying best candidate"
+   },
+   {
+    "stage": "completed",
+    "translationId": 4,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 4,
+    "completed": 4,
+    "total": 4,
+    "message": "Completed 4 of 4 translations",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "completed",
+    "translationId": 4,
+    "completed": 4,
+    "total": 4,
+    "message": "Evaluation chunk complete: approved 0, blocked 0, skipped 0, failed 0",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x000000000000000f",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 15",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": "Ứng viên A pending",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A pending",
+      "score": 9,
+      "rubric": {
+       "simsTone": 90,
+       "contextFit": 90,
+       "formatIntegrity": 90,
+       "meaningAccuracy": 90,
+       "vietnameseNaturalness": 90,
+       "terminologyConsistency": 90
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 9",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 90,
+      "absoluteScore": 90,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B pending",
+      "score": 6,
+      "rubric": {
+       "simsTone": 60,
+       "contextFit": 60,
+       "formatIntegrity": 60,
+       "meaningAccuracy": 60,
+       "vietnameseNaturalness": 60,
+       "terminologyConsistency": 60
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 6",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 60,
+      "absoluteScore": 60,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "weak",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "ai_translated",
+    "confidenceScore": 9,
+    "evaluationReason": "Replayed candidate score 9",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 2,
+    "instanceId": "0x0000000000000010",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 16",
+    "vietnameseText": "Bản dịch ai_translated",
+    "aiSuggestion": "Ứng viên A ai_translated",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A ai_translated",
+      "score": 9,
+      "rubric": {
+       "simsTone": 90,
+       "contextFit": 90,
+       "formatIntegrity": 90,
+       "meaningAccuracy": 90,
+       "vietnameseNaturalness": 90,
+       "terminologyConsistency": 90
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 9",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 90,
+      "absoluteScore": 90,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B ai_translated",
+      "score": 6,
+      "rubric": {
+       "simsTone": 60,
+       "contextFit": 60,
+       "formatIntegrity": 60,
+       "meaningAccuracy": 60,
+       "vietnameseNaturalness": 60,
+       "terminologyConsistency": 60
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 6",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 60,
+      "absoluteScore": 60,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "weak",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "ai_translated",
+    "confidenceScore": 9,
+    "evaluationReason": "Replayed candidate score 9",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 3,
+    "instanceId": "0x0000000000000011",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 17",
+    "vietnameseText": "Bản dịch approved",
+    "aiSuggestion": "Ứng viên A approved",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A approved",
+      "score": 9,
+      "rubric": {
+       "simsTone": 90,
+       "contextFit": 90,
+       "formatIntegrity": 90,
+       "meaningAccuracy": 90,
+       "vietnameseNaturalness": 90,
+       "terminologyConsistency": 90
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 9",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 90,
+      "absoluteScore": 90,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B approved",
+      "score": 6,
+      "rubric": {
+       "simsTone": 60,
+       "contextFit": 60,
+       "formatIntegrity": 60,
+       "meaningAccuracy": 60,
+       "vietnameseNaturalness": 60,
+       "terminologyConsistency": 60
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 6",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 60,
+      "absoluteScore": 60,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "weak",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "approved",
+    "confidenceScore": 9,
+    "evaluationReason": "Replayed candidate score 9",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 4,
+    "instanceId": "0x0000000000000012",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 18",
+    "vietnameseText": "Bản dịch human_edited",
+    "aiSuggestion": "Ứng viên A human_edited",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A human_edited",
+      "score": 9,
+      "rubric": {
+       "simsTone": 90,
+       "contextFit": 90,
+       "formatIntegrity": 90,
+       "meaningAccuracy": 90,
+       "vietnameseNaturalness": 90,
+       "terminologyConsistency": 90
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 9",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 90,
+      "absoluteScore": 90,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B human_edited",
+      "score": 6,
+      "rubric": {
+       "simsTone": 60,
+       "contextFit": 60,
+       "formatIntegrity": 60,
+       "meaningAccuracy": 60,
+       "vietnameseNaturalness": 60,
+       "terminologyConsistency": 60
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 6",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 60,
+      "absoluteScore": 60,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "weak",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "human_edited",
+    "confidenceScore": 9,
+    "evaluationReason": "Replayed candidate score 9",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "suggestedText": "Ứng viên A pending",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 2,
+    "translationId": 2,
+    "suggestedText": "Ứng viên A ai_translated",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 3,
+    "translationId": 3,
+    "suggestedText": "Ứng viên A approved",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   },
+   {
+    "id": 4,
+    "translationId": 4,
+    "suggestedText": "Ứng viên A human_edited",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.candidates_evaluated",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "bestScore": 9,
+     "instanceId": "0x000000000000000f",
+     "suggestionId": 1,
+     "candidateCount": 2,
+     "protectedStatus": false,
+     "winningCandidateIndex": 0
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 3,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 2
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 4,
+    "action": "translation.candidates_evaluated",
+    "entityType": "translations",
+    "entityId": 2,
+    "details": {
+     "bestScore": 9,
+     "instanceId": "0x0000000000000010",
+     "suggestionId": 2,
+     "candidateCount": 2,
+     "protectedStatus": false,
+     "winningCandidateIndex": 0
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 5,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 3,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 3
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 6,
+    "action": "translation.candidates_evaluated",
+    "entityType": "translations",
+    "entityId": 3,
+    "details": {
+     "bestScore": 9,
+     "instanceId": "0x0000000000000011",
+     "suggestionId": 3,
+     "candidateCount": 2,
+     "protectedStatus": true,
+     "winningCandidateIndex": 0
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 7,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 4,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 4
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 8,
+    "action": "translation.candidates_evaluated",
+    "entityType": "translations",
+    "entityId": 4,
+    "details": {
+     "bestScore": 9,
+     "instanceId": "0x0000000000000012",
+     "suggestionId": 4,
+     "candidateCount": 2,
+     "protectedStatus": true,
+     "winningCandidateIndex": 0
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-4",
+    "data": {
+     "translationIds": [
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   }
+  ]
+ },
+ "candidates below the threshold, generated fallback": {
+  "outcome": {
+   "completed": {
+    "translationId": 1,
+    "winningCandidateIndex": 0,
+    "bestScore": 3,
+    "finalStatus": "ai_translated",
+    "fallbackGenerated": true
+   }
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 1,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "generating_fallback",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Generating fallback translation"
+   },
+   {
+    "stage": "waiting_for_chat_slot",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Waiting for chat provider slot before fallback generation"
+   },
+   {
+    "stage": "generating_fallback",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Generating fallback translation"
+   },
+   {
+    "stage": "completed",
+    "translationId": 1,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x0000000000000015",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 21",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": "Bản dịch dự phòng",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A pending",
+      "score": 3,
+      "rubric": {
+       "simsTone": 30,
+       "contextFit": 30,
+       "formatIntegrity": 30,
+       "meaningAccuracy": 30,
+       "vietnameseNaturalness": 30,
+       "terminologyConsistency": 30
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 3",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 30,
+      "absoluteScore": 30,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "bad",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B pending",
+      "score": 2,
+      "rubric": {
+       "simsTone": 20,
+       "contextFit": 20,
+       "formatIntegrity": 20,
+       "meaningAccuracy": 20,
+       "vietnameseNaturalness": 20,
+       "terminologyConsistency": 20
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 2",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 20,
+      "absoluteScore": 20,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "bad",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "ai_translated",
+    "confidenceScore": 3,
+    "evaluationReason": "Fallback generated after low-confidence evaluation. Replayed candidate score 3",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "suggestedText": "Bản dịch dự phòng",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.fallback_generated",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "bestScore": 3,
+     "instanceId": "0x0000000000000015",
+     "suggestionId": 1,
+     "candidateCount": 2,
+     "protectedStatus": false
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-5",
+    "data": {
+     "translationId": 1
+    }
+   }
+  ]
+ },
+ "candidates below the threshold, fallback fails": {
+  "outcome": {
+   "completed": {
+    "translationId": 1,
+    "winningCandidateIndex": 0,
+    "bestScore": 3,
+    "finalStatus": "ai_translated",
+    "fallbackGenerated": false
+   }
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 1,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "generating_fallback",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Generating fallback translation"
+   },
+   {
+    "stage": "waiting_for_chat_slot",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Waiting for chat provider slot before fallback generation"
+   },
+   {
+    "stage": "generating_fallback",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Generating fallback translation"
+   },
+   {
+    "stage": "applying_candidate_result",
+    "translationId": 1,
+    "completed": 2,
+    "total": 3,
+    "message": "Applying best candidate after fallback failed"
+   },
+   {
+    "stage": "completed",
+    "translationId": 1,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x0000000000000018",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 24",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": "Ứng viên A pending",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A pending",
+      "score": 3,
+      "rubric": {
+       "simsTone": 30,
+       "contextFit": 30,
+       "formatIntegrity": 30,
+       "meaningAccuracy": 30,
+       "vietnameseNaturalness": 30,
+       "terminologyConsistency": 30
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 3",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 30,
+      "absoluteScore": 30,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "bad",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B pending",
+      "score": 2,
+      "rubric": {
+       "simsTone": 20,
+       "contextFit": 20,
+       "formatIntegrity": 20,
+       "meaningAccuracy": 20,
+       "vietnameseNaturalness": 20,
+       "terminologyConsistency": 20
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 2",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 20,
+      "absoluteScore": 20,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "bad",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "ai_translated",
+    "confidenceScore": 3,
+    "evaluationReason": "Replayed candidate score 3",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 1,
+    "suggestedText": "Ứng viên A pending",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.candidates_evaluated",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "bestScore": 3,
+     "instanceId": "0x0000000000000018",
+     "suggestionId": 1,
+     "candidateCount": 2,
+     "protectedStatus": false,
+     "winningCandidateIndex": 0
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-6",
+    "data": {
+     "translationId": 1
+    }
+   }
+  ]
+ },
+ "candidate scoring fails, single row": {
+  "outcome": {
+   "failed": "LLM returned 1 candidate scores for 2 candidates"
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 1,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "failed",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "LLM returned 1 candidate scores for 2 candidates"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x000000000000001b",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 27",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A pending",
+     "Ứng viên B pending"
+    ],
+    "candidateScores": null,
+    "originalRow": null,
+    "status": "needs_review",
+    "confidenceScore": null,
+    "evaluationReason": "LLM returned 1 candidate scores for 2 candidates",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.candidate_evaluation_failed",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "reason": "LLM returned 1 candidate scores for 2 candidates",
+     "instanceId": "0x000000000000001b",
+     "protectedStatus": false
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-7",
+    "data": {
+     "translationId": 1
+    }
+   }
+  ]
+ },
+ "candidate scoring fails inside a chunk": {
+  "outcome": {
+   "completed": {
+    "translationIds": [
+     1,
+     2
+    ],
+    "evaluatedCount": 1,
+    "failedCount": 1,
+    "failedIds": [
+     {
+      "translationId": 1,
+      "reason": "LLM returned 1 candidate scores for 2 candidates"
+     }
+    ],
+    "approvedCount": 0,
+    "blockedCount": 0,
+    "skippedCount": 1,
+    "approvalResults": [
+     {
+      "translationId": 1,
+      "recommendedOptionKey": null,
+      "autoApprovedOptionKey": null,
+      "approvalStatus": "skipped",
+      "blockedReason": "LLM returned 1 candidate scores for 2 candidates"
+     }
+    ],
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitKey": null,
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": [
+     {
+      "translationId": 1,
+      "fallbackReason": "LLM returned 1 candidate scores for 2 candidates",
+      "evaluationMode": "quality",
+      "timedOutSources": [],
+      "skippedOptionalSources": []
+     }
+    ],
+    "evaluationMode": "quality",
+    "results": [
+     {
+      "translationId": 2,
+      "winningCandidateIndex": 0,
+      "bestScore": 9,
+      "finalStatus": "ai_translated",
+      "fallbackGenerated": false
+     }
+    ]
+   }
+  },
+  "progress": [
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "message": "Evaluating translation 1 of 2",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 1,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 1,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "failed",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "LLM returned 1 candidate scores for 2 candidates"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 1,
+    "total": 2,
+    "message": "Completed 1 of 2 translations",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 1
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 2,
+    "completed": 1,
+    "total": 2,
+    "message": "Evaluating translation 2 of 2",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 1
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 2,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "saving_context",
+    "translationId": 2,
+    "completed": 0,
+    "total": 3,
+    "message": "Saving translation context"
+   },
+   {
+    "stage": "evaluating_candidates",
+    "translationId": 2,
+    "completed": 1,
+    "total": 3,
+    "message": "Scoring legacy candidates"
+   },
+   {
+    "stage": "applying_candidate_result",
+    "translationId": 2,
+    "completed": 2,
+    "total": 3,
+    "message": "Applying best candidate"
+   },
+   {
+    "stage": "completed",
+    "translationId": 2,
+    "completed": 3,
+    "total": 3,
+    "message": "Evaluation complete"
+   },
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 2,
+    "completed": 2,
+    "total": 2,
+    "message": "Completed 2 of 2 translations",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 1
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "completed",
+    "translationId": 2,
+    "completed": 2,
+    "total": 2,
+    "message": "Evaluation chunk complete: approved 0, blocked 0, skipped 1, failed 1",
+    "approvalResults": "1 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 1
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "1 items",
+    "evaluationMode": "quality"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x000000000000001e",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 30",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A pending",
+     "Ứng viên B pending"
+    ],
+    "candidateScores": null,
+    "originalRow": null,
+    "status": "needs_review",
+    "confidenceScore": null,
+    "evaluationReason": "LLM returned 1 candidate scores for 2 candidates",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 2,
+    "instanceId": "0x000000000000001f",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 31",
+    "vietnameseText": "Bản dịch needs_review",
+    "aiSuggestion": "Ứng viên A needs_review",
+    "candidates": [],
+    "candidateScores": [
+     {
+      "id": "A",
+      "rank": 1,
+      "text": "Ứng viên A needs_review",
+      "score": 9,
+      "rubric": {
+       "simsTone": 90,
+       "contextFit": 90,
+       "formatIntegrity": 90,
+       "meaningAccuracy": 90,
+       "vietnameseNaturalness": 90,
+       "terminologyConsistency": 90
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 9",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 1,
+      "scorePercent": 90,
+      "absoluteScore": 90,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "excellent",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     },
+     {
+      "id": "B",
+      "rank": 2,
+      "text": "Ứng viên B needs_review",
+      "score": 6,
+      "rubric": {
+       "simsTone": 60,
+       "contextFit": 60,
+       "formatIntegrity": 60,
+       "meaningAccuracy": 60,
+       "vietnameseNaturalness": 60,
+       "terminologyConsistency": 60
+      },
+      "modelName": "replay-eval:test",
+      "reasoning": "Replayed candidate score 6",
+      "riskFlags": [],
+      "promptHash": "a393f1fe086499d84532b0e3f5464666fe2917a71d031ddf20f248e452d15d71",
+      "rerankUsed": false,
+      "scoreStatus": "scored",
+      "formatStatus": "pass",
+      "qualityHints": [],
+      "relativeRank": 2,
+      "scorePercent": 60,
+      "absoluteScore": 60,
+      "ragTrustLevel": "candidate",
+      "contextProfile": "compact_label",
+      "languageStatus": "vietnamese",
+      "qualityVerdict": "weak",
+      "qualityWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "evidenceWarnings": [
+       "no_approved_memory_evidence"
+      ],
+      "retrievalVersion": "sims4-rag-v2",
+      "sourceCacheStats": {
+       "glossary": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "approved_memory": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "exact_reference": {
+        "cacheHit": false,
+        "sourceTier": "critical"
+       },
+       "dictionary_vector_lexical": {
+        "cacheHit": false,
+        "sourceTier": "optional"
+       }
+      },
+      "evaluationVersion": "sims4-eval-v3.0",
+      "groundingWarnings": [],
+      "ragEvidenceSummary": "candidate:3",
+      "autoApproveEligible": false,
+      "contextCompleteness": "degraded_review_required",
+      "operationalWarnings": [],
+      "autoApproveBlockedReason": null
+     }
+    ],
+    "originalRow": null,
+    "status": "ai_translated",
+    "confidenceScore": 9,
+    "evaluationReason": "Replayed candidate score 9",
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [
+   {
+    "id": 1,
+    "translationId": 2,
+    "suggestedText": "Ứng viên A needs_review",
+    "source": "ai",
+    "status": "ready",
+    "errorMessage": null,
+    "createdBy": "system"
+   }
+  ],
+  "audit": [
+   {
+    "id": 1,
+    "action": "translation.candidate_evaluation_failed",
+    "entityType": "translations",
+    "entityId": 1,
+    "details": {
+     "reason": "LLM returned 1 candidate scores for 2 candidates",
+     "instanceId": "0x000000000000001e",
+     "protectedStatus": false
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 2,
+    "action": "translation.suggestion_created",
+    "entityType": "translation_suggestions",
+    "entityId": 1,
+    "details": {
+     "draft": false,
+     "source": "ai",
+     "created": true,
+     "translationId": 2
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 3,
+    "action": "translation.candidates_evaluated",
+    "entityType": "translations",
+    "entityId": 2,
+    "details": {
+     "bestScore": 9,
+     "instanceId": "0x000000000000001f",
+     "suggestionId": 1,
+     "candidateCount": 2,
+     "protectedStatus": false,
+     "winningCandidateIndex": 0
+    },
+    "performedBy": "system"
+   }
+  ],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-8",
+    "data": {
+     "translationIds": [
+      1,
+      2
+     ]
+    }
+   }
+  ]
+ },
+ "cancelled, single row": {
+  "outcome": {
+   "failed": "Stopped by the test"
+  },
+  "progress": [
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "stopped",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Stopped by the test"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x0000000000000022",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 34",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A pending",
+     "Ứng viên B pending"
+    ],
+    "candidateScores": null,
+    "originalRow": null,
+    "status": "pending",
+    "confidenceScore": null,
+    "evaluationReason": null,
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [],
+  "audit": [],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-9",
+    "data": {
+     "translationId": 1
+    }
+   }
+  ]
+ },
+ "cancelled chunk": {
+  "outcome": {
+   "failed": "Stopped by the test"
+  },
+  "progress": [
+   {
+    "stage": "evaluating_translation_chunk",
+    "translationId": 1,
+    "completed": 0,
+    "total": 2,
+    "message": "Evaluating translation 1 of 2",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   },
+   {
+    "stage": "loading_translation",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Loading translation row"
+   },
+   {
+    "stage": "stopped",
+    "translationId": 1,
+    "completed": 0,
+    "total": 1,
+    "message": "Stopped by the test"
+   },
+   {
+    "stage": "stopped",
+    "translationId": 1,
+    "completed": 1,
+    "total": 2,
+    "message": "Stopped after 1/2 rows. Stopped by the test",
+    "approvalResults": "0 items",
+    "approvalSummary": {
+     "approved": 0,
+     "blocked": 0,
+     "skipped": 0
+    },
+    "sourceCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "runCircuitSummary": {
+     "threshold": 2,
+     "thresholds": {
+      "approved_memory": 2,
+      "dictionary_vector_lexical": 3,
+      "cross_encoder_rerank": 2
+     },
+     "timeoutCounts": {
+      "approved_memory": 0,
+      "dictionary_vector_lexical": 0,
+      "cross_encoder_rerank": 0
+     },
+     "openSources": [],
+     "lastWarnings": {}
+    },
+    "rowTimingReports": "0 items",
+    "evaluationMode": "quality"
+   }
+  ],
+  "translations": [
+   {
+    "id": 1,
+    "instanceId": "0x0000000000000025",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 37",
+    "vietnameseText": "Bản dịch pending",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A pending",
+     "Ứng viên B pending"
+    ],
+    "candidateScores": null,
+    "originalRow": null,
+    "status": "pending",
+    "confidenceScore": null,
+    "evaluationReason": null,
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   },
+   {
+    "id": 2,
+    "instanceId": "0x0000000000000026",
+    "sourceId": null,
+    "entryKey": null,
+    "entryPack": null,
+    "targetLocale": "Vietnamese",
+    "sourceContentHashAtLastEdit": null,
+    "sourceTextAtLastReview": null,
+    "dlcTag": "BASE_GAME",
+    "sourceScopeKind": "pack",
+    "sourceScopeKey": "BASE_GAME",
+    "sourceLabel": null,
+    "categoryTag": null,
+    "stringKey": null,
+    "englishText": "English text 38",
+    "vietnameseText": "Bản dịch ai_translated",
+    "aiSuggestion": null,
+    "candidates": [
+     "Ứng viên A ai_translated",
+     "Ứng viên B ai_translated"
+    ],
+    "candidateScores": null,
+    "originalRow": null,
+    "status": "ai_translated",
+    "confidenceScore": null,
+    "evaluationReason": null,
+    "version": 1,
+    "lastEditedBy": "seed-editor",
+    "lastTargetImportRunId": null,
+    "lastTargetImportState": null
+   }
+  ],
+  "versions": [],
+  "suggestions": [],
+  "audit": [],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-10",
+    "data": {
+     "translationIds": [
+      1,
+      2
+     ]
+    }
+   }
+  ]
+ },
+ "no ids": {
+  "outcome": {
+   "failed": "Evaluation job did not include any translation IDs."
+  },
+  "progress": [],
+  "translations": [],
+  "versions": [],
+  "suggestions": [],
+  "audit": [],
+  "queued": [
+   {
+    "queue": "translation-evaluator",
+    "name": "evaluate",
+    "id": "characterize-11",
+    "data": {
+     "translationIds": [
+      0,
+      -1
+     ]
+    }
+   }
+  ]
+ }
+}

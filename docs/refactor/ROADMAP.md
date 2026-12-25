@@ -662,8 +662,8 @@ Steps (inside the window):
 2. In the live DB container, connected to `postgres`: terminate other sessions on `sims4_translation_hub`;
    `ALTER DATABASE sims4_translation_hub RENAME TO sims4_translation_hub_failed_<yyyymmddhhmm>`;
    `CREATE DATABASE sims4_translation_hub`.
-3. `cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub --no-owner --exit-on-error < <dump>"`
-   (cmd redirection, as `backup-db.ps1` does; PowerShell 5.1 pipes corrupt binary streams).
+3. `pg_restore` into `sims4_translation_hub` with the commands of `docs/ops/db-backup-restore.md`, "Restore for real"
+   (a throwaway container reads the dump; the old `docker exec -i ... < <dump>` is several times slower).
 4. SPEC step-3 queries equal the dump's saved baseline. App rollback to the image tag that matches the dump. `FREEZE`
    step 7. The `_failed_` database is dropped only after the next verified full dump. The DB name and URL stay the
    same, so no tracked file changes.

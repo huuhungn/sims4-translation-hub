@@ -473,8 +473,8 @@ worktree's head), then
 fresh restore, never one after the other on the same copy: the page sessions write, and the MCP routes queue jobs and
 approve rows that the ai-tasks list and the prompts counts then show (seen in #214). Never the default newest-dump restore: newer dumps
 carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
-without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
-with no code change, and states the cause; a wave PR never edits these fixtures.
+without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture and the docs
+that describe the baseline, runs on main with no code change, and states the cause; a wave PR never edits these fixtures.
 
 The pinned base is `Sims4Hub_PreDeploy_2026-12-16_v2.dump` (the D2 pre-deploy dump, data as of D2, verified, with its
 `.sha256` and `.baseline.txt`). It replaces the W0-06 `Sims4Hub_RefactorBase_2026-12-14_v1.dump`, which was lost from

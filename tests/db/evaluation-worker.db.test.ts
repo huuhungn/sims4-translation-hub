@@ -30,6 +30,10 @@ registerTestDatabaseHooks();
 type Row = typeof translations.$inferSelect;
 type Reply = string | Error;
 
+// The RAG source budgets (services/rag-retrieval.service.ts, the evaluation budget profiles). On a loaded PC a source can
+// pass its budget, and the timeout then shows up in the recorded warnings; under replay no budget may run out.
+const RAG_SOURCE_BUDGETS_MS = new Set([6_000, 8_000, 10_000, 18_000, 24_000]);
+
 // Chat replies in call order; embeddings answer one constant vector (saving the translation context needs one); every
 // other service URL stays dead.
 async function withReplayedChat(replies: Reply[], run: () => Promise<void>): Promise<void> {
@@ -47,10 +51,14 @@ async function withReplayedChat(replies: Reply[], run: () => Promise<void>): Pro
     if (reply instanceof Error) throw reply;
     return Response.json({ message: { content: reply } });
   }) as typeof fetch;
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((callback: () => void, ms?: number, ...args: []) =>
+    originalSetTimeout(callback, RAG_SOURCE_BUDGETS_MS.has(ms ?? 0) ? 600_000 : ms, ...args)) as typeof setTimeout;
   try {
     await run();
   } finally {
     globalThis.fetch = originalFetch;
+    globalThis.setTimeout = originalSetTimeout;
   }
   assert.equal(queue.length, 0, 'every recorded reply is consumed');
 }

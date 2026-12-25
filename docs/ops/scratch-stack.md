@@ -56,8 +56,8 @@ Each page runs once, in that order: the workspace session writes and queues the 
 second run on the same restore differs, and `--page ai-tasks` alone on a fresh restore fails. `MCP-CHECK` and `NET-CHECK`
 each run on their own fresh restore, never one after the other on the same copy: after the page sessions `MCP-CHECK`
 differs, and after `MCP-CHECK` the AI tasks list shows the jobs its routes queued and the prompts page counts the rows
-they approved. The `NET-CHECK` baselines are recaptured on their own fresh restore after the open UI PRs that change
-these pages merge, and before D5. Ids, times, dates and durations are normalized; timer-driven requests are
+they approved. A clean copy shows 8 done AI tasks jobs and a prompts count of 10; 15 done plus 1 failed, or a count of
+12, means `MCP-CHECK` used the copy first. Ids, times, dates and durations are normalized; timer-driven requests are
 listed once per page under `polled`, the rest once per step, sorted. Without `--check` the fixtures are rewritten.
 
 ## Guard

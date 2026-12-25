@@ -295,6 +295,13 @@
       "when": 1779890400000,
       "tag": "0041_snapshot_rebaseline",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798198743200,
+      "tag": "0042_translation_archive",
+      "breakpoints": true
     }
   ]
 }

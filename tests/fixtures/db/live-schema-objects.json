@@ -2318,6 +2318,48 @@
       ]
     },
     {
+      "name": "translation_archive",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "notNull": true,
+          "default": "now()"
+        },
+        {
+          "name": "deleted_by",
+          "type": "text",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "id",
+          "type": "integer",
+          "notNull": true,
+          "default": "nextval('translation_archive_id_seq'::regclass)"
+        },
+        {
+          "name": "translation",
+          "type": "jsonb",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "translation_id",
+          "type": "integer",
+          "notNull": true,
+          "default": null
+        },
+        {
+          "name": "versions",
+          "type": "jsonb",
+          "notNull": true,
+          "default": null
+        }
+      ]
+    },
+    {
       "name": "translation_context_rules",
       "schema": "public",
       "columns": [
@@ -3575,6 +3617,11 @@
       "definition": "CREATE UNIQUE INDEX source_import_runs_pkey ON public.source_import_runs USING btree (id)"
     },
     {
+      "name": "translation_archive_pkey",
+      "table": "translation_archive",
+      "definition": "CREATE UNIQUE INDEX translation_archive_pkey ON public.translation_archive USING btree (id)"
+    },
+    {
       "name": "idx_translation_context_rules_active",
       "table": "translation_context_rules",
       "definition": "CREATE INDEX idx_translation_context_rules_active ON public.translation_context_rules USING btree (is_active)"
@@ -4080,6 +4127,12 @@
       "type": "f",
       "table": "source_import_runs",
       "definition": "FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL"
+    },
+    {
+      "name": "translation_archive_pkey",
+      "type": "p",
+      "table": "translation_archive",
+      "definition": "PRIMARY KEY (id)"
     },
     {
       "name": "translation_context_rules_pkey",

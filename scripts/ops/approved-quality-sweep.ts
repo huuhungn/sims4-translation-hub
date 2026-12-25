@@ -1029,6 +1029,33 @@ export async function runApprovedQualitySweep(args: SweepArgs): Promise<SweepSum
   return { ...summary, reportPath };
 }
 
+/**
+ * At most `max` findings, still by row id, taken from each reason in turn: the first ones by id would nearly all have the
+ * most common reason (on a whole game, "no score yet") and hide the rows of the rare ones.
+ */
+function shareFindings(findings: ApprovedQualityFinding[], max: number): ApprovedQualityFinding[] {
+  if (findings.length <= max) return findings;
+  const byReason = new Map<string, ApprovedQualityFinding[]>();
+  for (const finding of findings) {
+    for (const reason of finding.reasons.length ? finding.reasons : ['']) {
+      const list = byReason.get(reason);
+      if (list) list.push(finding);
+      else byReason.set(reason, [finding]);
+    }
+  }
+  const kept = new Set<ApprovedQualityFinding>();
+  const queues = new Set([...byReason.values()].map((list) => list.values()));
+  while (kept.size < max && queues.size > 0) {
+    for (const queue of queues) {
+      let next = queue.next();
+      while (!next.done && kept.has(next.value)) next = queue.next();
+      if (next.done) queues.delete(queue);
+      else if (kept.size < max) kept.add(next.value);
+    }
+  }
+  return findings.filter((finding) => kept.has(finding));
+}
+
 export async function buildApprovedQualityAudit(options: {
   limit?: number | null;
   includePasses?: boolean;
@@ -1076,7 +1103,7 @@ export async function buildApprovedQualityAudit(options: {
     severeCount: allFindings.filter((finding) => finding.severity === 'severe').length,
     warningCount: allFindings.filter((finding) => finding.severity === 'warning').length,
     topReasons: buildReasonCounts(flagged),
-    findings: returnedFindings.slice(0, maxFindings),
+    findings: shareFindings(returnedFindings, maxFindings),
     generatedAt: new Date().toISOString(),
   };
 }

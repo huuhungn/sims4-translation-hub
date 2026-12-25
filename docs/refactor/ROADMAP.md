@@ -662,8 +662,8 @@ Steps (inside the window):
 2. In the live DB container, connected to `postgres`: terminate other sessions on `sims4_translation_hub`;
    `ALTER DATABASE sims4_translation_hub RENAME TO sims4_translation_hub_failed_<yyyymmddhhmm>`;
    `CREATE DATABASE sims4_translation_hub`.
-3. `cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub --no-owner --exit-on-error < <dump>"`
-   (cmd redirection, as `backup-db.ps1` does; PowerShell 5.1 pipes corrupt binary streams).
+3. `pg_restore` into `sims4_translation_hub` with the commands of `docs/ops/db-backup-restore.md`, "Restore for real"
+   (a throwaway container reads the dump; the old `docker exec -i ... < <dump>` is several times slower).
 4. SPEC step-3 queries equal the dump's saved baseline. App rollback to the image tag that matches the dump. `FREEZE`
    step 7. The `_failed_` database is dropped only after the next verified full dump. The DB name and URL stay the
    same, so no tracked file changes.
@@ -2995,6 +2995,12 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Verify: `STD`; W3-07 test unchanged.
 - Acceptance: four copies gone; order, timeout and abort identical.
 - Rollback: `REVERT`.
+- Roadmap correction (at da25b86): the wave is three PRs. (1) The W3-07 test stubs the Redis limiter so that it always
+  admits, so no merged test covered the wait path that `createRateLimiter` rewrites: **W7-08a** pins it first, together
+  with the refusal texts and the reading of the limits, in `tests/slot-pool-rate-limit.test.ts` (no product code). (2)
+  The refactor itself changes about 620 lines, over the size budget, because the removed copies count: **W7-08b** adds
+  `createSlotPool` and moves the Ollama chat and OpenModel pools onto it, one per enqueue strategy; **W7-08c** moves
+  the 9Router and RAG pools and adds `createRateLimiter`. Both tests stay unchanged in b and c.
 
 ### W7-09 `evaluateWorkspaceOptionsBatch` phases
 - Type: refactor; Size: ~300; Deps: W7-04; Parallel: yes; OWNER-NOTIFY: no
@@ -3051,6 +3057,11 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `evaluationReason`); `MCP-CHECK` (phase header).
 - Acceptance: a cancelled or failed batch never demotes or relabels a row whose result it applied.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-11 executor, 2026-12-25): the wave is two PRs. `scripts/check-untouched-writers.mjs` blocks
+  added lines in `workers/batch-translate.worker.ts` until a merged test characterizes it. W7-11a adds
+  `tests/db/batch-translate-worker.db.test.ts` with the old outcome (all four rows marked) and sets `characterizedBy` of
+  the worker's entry in `tests/architecture/untouched-writers.json`; W7-11b changes the worker and the expectations. The
+  test is the DB case, because importing the worker opens its Redis connection and the service writes the compared rows.
 
 ## Phase 8: hardening of destructive and exposed paths
 

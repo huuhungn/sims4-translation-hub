@@ -4,7 +4,7 @@
 import { REPLAY_MODEL } from './eval-replay-env';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { Job, JobsOptions } from 'bullmq';
+import type { JobsOptions, Queue } from 'bullmq';
 import { asc } from 'drizzle-orm';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
@@ -46,51 +46,67 @@ async function withReplayedChat(replies: string[], run: () => Promise<void>): Pr
   }
 }
 
-/** Runs one job over four pending rows until its last attempt ends; returns the error and the rows. */
+/**
+ * Runs one job over four pending rows until its last attempt ends. Returns its error and final state, the
+ * `applying_results` counts (one per applied row) and the rows.
+ */
 async function runJob(jobId: string, reply: string, options: JobsOptions = {}, onApplied?: (count: number) => void) {
   const { rows } = await seedTranslationStatuses(['pending', 'pending', 'pending', 'pending']);
-  const onProgress = (_job: Job, step: unknown) => {
+  const applied: number[] = [];
+  batchTranslateWorker.on('progress', (_job, step) => {
     const { stage, completed } = step as { stage: string; completed: number };
-    if (stage === 'applying_results') onApplied?.(completed);
-  };
-  batchTranslateWorker.on('progress', onProgress);
+    if (stage !== 'applying_results') return;
+    applied.push(completed);
+    onApplied?.(completed);
+  });
   const finished = new Promise<string>((resolve) => {
-    const onFailed = (job: Job | undefined, error: Error) => {
-      if (error.name !== 'JobCancellationError' && job && job.attemptsMade < (job.opts.attempts ?? 1)) return;
-      batchTranslateWorker.off('failed', onFailed);
-      resolve(error.message);
-    };
-    batchTranslateWorker.on('failed', onFailed);
+    batchTranslateWorker.once('completed', () => resolve('the job completed'));
+    batchTranslateWorker.on('failed', (job, error) => {
+      if (error.name === 'JobCancellationError' || !job || job.attemptsMade >= (job.opts.attempts ?? 1)) resolve(error.message);
+    });
   });
+  const queue = getWorkspaceBatchTranslateQueue() as Queue;
   let error = '';
-  await withReplayedChat([reply], async () => {
-    await getWorkspaceBatchTranslateQueue().add('batch-translate', { translationIds: rows.map((row) => row.id) }, { jobId, attempts: 1, ...options });
-    error = await finished;
-  });
-  batchTranslateWorker.off('progress', onProgress);
-  const after = await db.select().from(translations).orderBy(asc(translations.id));
-  return { error, rows: after.map(({ status, evaluationReason }) => ({ status, reason: evaluationReason })) };
+  try {
+    await withReplayedChat([reply], async () => {
+      await queue.add('batch-translate', { translationIds: rows.map((row) => row.id) }, { jobId, attempts: 1, ...options });
+      error = await finished;
+    });
+  } finally {
+    for (const event of ['progress', 'completed', 'failed'] as const) batchTranslateWorker.removeAllListeners(event);
+  }
+  const saved = await db.select().from(translations).orderBy(asc(translations.id));
+  return {
+    error,
+    state: await queue.getJobState(jobId),
+    applied,
+    rows: saved.map(({ status, evaluationReason, aiSuggestion }) => ({ status, reason: evaluationReason, suggestion: aiSuggestion })),
+  };
 }
 
-const marked = (reason: string) => ({ status: 'needs_review', reason });
+const THIRD_ROW_ERROR = 'Failed to apply batch AI suggestion for translation #3';
+// Two rows whose result was applied, then two that the job did not reach.
+const expectedRows = (reason: string) => [TEXTS[0], TEXTS[1], null, null].map((suggestion) => ({ status: 'needs_review', reason, suggestion }));
 
-test('a job cancelled after its second applied row marks every row', async () => {
+test('a job cancelled after its second applied row marks every row and is not retried', async () => {
   const jobId = 'cancel-after-two';
-  const { error, rows } = await runJob(jobId, batchReply(TEXTS), { attempts: 3 }, (count) => {
+  const result = await runJob(jobId, batchReply(TEXTS), { attempts: 3 }, (count) => {
     if (count === 2) {
       void requestJobCancellation({ queueName: WORKSPACE_BATCH_TRANSLATE_QUEUE_NAME, jobId, reason: 'Stopped by the test' });
     }
   });
-  assert.equal(error, 'Stopped by the test');
-  assert.deepEqual(rows, Array.from({ length: 4 }, () => marked('Stopped by the test')));
+  assert.deepEqual(result, { error: 'Stopped by the test', state: 'failed', applied: [1, 2], rows: expectedRows('Stopped by the test') });
 });
 
 test('a job that fails on its third row marks every row', async () => {
-  const { error, rows } = await runJob('fail-after-two', batchReply(THIRD_ROW_FAILS));
-  assert.deepEqual(rows, Array.from({ length: 4 }, () => marked(`Batch AI translation failed for this chunk. ${error}`)));
+  const result = await runJob('fail-after-two', batchReply(THIRD_ROW_FAILS));
+  const rows = expectedRows(`Batch AI translation failed for this chunk. ${THIRD_ROW_ERROR}`);
+  assert.deepEqual(result, { error: THIRD_ROW_ERROR, state: 'failed', applied: [1, 2], rows });
 });
 
 test('a retry that fails before it applies a row marks every row', async () => {
-  const { error, rows } = await runJob('retry-fails', batchReply(THIRD_ROW_FAILS), { attempts: 2, backoff: 0 });
-  assert.deepEqual(rows, Array.from({ length: 4 }, () => marked(`Batch AI translation failed for this chunk. ${error}`)));
+  const { error, ...result } = await runJob('retry-fails', batchReply(THIRD_ROW_FAILS), { attempts: 2, backoff: 0 });
+  assert.match(error, /service is down/);
+  const rows = expectedRows(`Batch AI translation failed for this chunk. ${error}`);
+  assert.deepEqual(result, { state: 'failed', applied: [1, 2], rows });
 });

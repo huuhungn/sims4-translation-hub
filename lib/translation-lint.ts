@@ -593,7 +593,10 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   if (!endsWithProtected(source) && !endsWithProtected(target)) {
     const sourceEnd = trailingPunctuation(source);
     const targetEnd = trailingPunctuation(target);
-    if (sourceEnd.kind !== targetEnd.kind) {
+    // A name kept from the source brings its own mark along when Vietnamese word order puts it last ("Get Up! Alarm Clock").
+    const lastWord = target.trimEnd().match(/\p{Lu}[\p{L}\p{N}]*[!?]+$/u)?.[0];
+    const endsWithSourceName = !sourceEnd.literal && !!lastWord && source.split(/\s+/).includes(lastWord);
+    if (sourceEnd.kind !== targetEnd.kind && !endsWithSourceName) {
       const trimmedTarget = target.replace(/[ \t]+$/, '');
       const trailing = target.slice(trimmedTarget.length);
       const withoutEnd = trimmedTarget.slice(0, trimmedTarget.length - targetEnd.literal.length);

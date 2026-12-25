@@ -1,4 +1,4 @@
-import { compareProtectedSyntax, extractProtectedSyntax } from './protected-syntax';
+import { compareProtectedSyntax, ENGLISH_ONLY_MODIFIER_PATTERN, extractProtectedSyntax } from './protected-syntax';
 import { findStandardsIssues, type StandardsLintCode } from './translation-standards';
 import { findWorkspaceProtectedRanges } from './workspace-text-utils';
 
@@ -25,6 +25,7 @@ export type TranslationLintCode =
   | 'stray_angle_bracket'
   | 'escaped_quote'
   | 'typographic_dash'
+  | 'english_token_modifier'
   | 'translator_credit'
   | 'length_ratio'
   | 'bracket_balance'
@@ -42,7 +43,8 @@ export type TranslationLintIssue = {
 /**
  * Style-level warnings a reviewer may dismiss on one row. Everything else is a hard defect or a review blocker:
  * encoding_damage (U+FFFD boxes), syntax_mismatch and stray_angle_bracket (the game cuts the text or misreads tags),
- * escaped_quote (the game prints the backslash), translator_credit (a planted name or advert), and the
+ * escaped_quote (the game prints the backslash), translator_credit (a planted name or advert),
+ * english_token_modifier (the game prints an English "a" or "s"), and the
  * technical text hygiene codes (not_nfc, lookalike_characters, invisible_characters).
  */
 export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLintCode>([
@@ -580,6 +582,15 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     });
   }
 
+  const withoutEnglishModifiers = target.replace(ENGLISH_ONLY_MODIFIER_PATTERN, '');
+  if (withoutEnglishModifiers !== target) {
+    issues.push({
+      code: 'english_token_modifier',
+      message: 'Keeps |enAn or |enHouseholdNamePlural; the game prints an English "a" or "s" with it. Leave the modifier out.',
+      fixed: withoutEnglishModifiers,
+    });
+  }
+
   if (hasPlantedCredit(source, target)) {
     issues.push({ code: 'translator_credit', message: 'Names a translator, a translation or a website that the source does not have.' });
   }
@@ -711,11 +722,13 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   issues.push(...findStandardsIssues(visibleText(source), visibleText(target)));
 
   // Safety net: a style fix must never add, drop or reshape protected syntax.
-  const tokensBefore = protectedTokens(target);
+  // The English-only modifiers are left out of the comparison, because one fix removes them on purpose.
+  const tokensOf = (text: string) => protectedTokens(text.replace(ENGLISH_ONLY_MODIFIER_PATTERN, ''));
+  const tokensBefore = tokensOf(target);
   for (const issue of issues) {
     if (issue.fixed === undefined) continue;
     // Check both the editor's protected ranges and the review audit's syntax rules (%s, [tokens], tags...).
-    if (protectedTokens(issue.fixed) !== tokensBefore || !compareProtectedSyntax(target, issue.fixed).matches) delete issue.fixed;
+    if (tokensOf(issue.fixed) !== tokensBefore || !compareProtectedSyntax(target, issue.fixed).matches) delete issue.fixed;
   }
 
   return issues;

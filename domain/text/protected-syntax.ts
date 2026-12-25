@@ -104,12 +104,20 @@ function sequence(values: ProtectedSyntaxItem[]): string[] {
 // placeholder keeps its meaning, so a placeholder with or without the modifier is the same one.
 const XX_UPPER_MODIFIER_PATTERN = /\|xxupper(?=\})/gi;
 
+// Modifiers with English grammar only: |enAn prints "a"/"an" before the name, |enHouseholdNamePlural adds "s" to it.
+// The game prints both in any language ("a Katrina", "Katrinas"), so a translation leaves them out.
+export const ENGLISH_ONLY_MODIFIER_PATTERN = /\|(?:enAn|enHouseholdNamePlural)(?=\})/gi;
+
+function withoutFreeModifiers(value: string): string {
+  return value.replace(XX_UPPER_MODIFIER_PATTERN, '').replace(ENGLISH_ONLY_MODIFIER_PATTERN, '');
+}
+
 /** The same for two items that stand for the same tag, whatever the words inside a branch are. */
 export function syntaxKey(item: ProtectedSyntaxItem): string {
   const branch = matchBranch(item);
-  if (!branch) return sequence([item])[0].replace(XX_UPPER_MODIFIER_PATTERN, '');
+  if (!branch) return withoutFreeModifiers(sequence([item])[0]);
   const inner = [...branch.inner.matchAll(BRANCH_INNER_SYNTAX_PATTERN)].map((match) => match[0]);
-  return `placeholder:{${branch.letters}${branch.slot}.*${inner.join('').replace(XX_UPPER_MODIFIER_PATTERN, '')}}`;
+  return `placeholder:{${branch.letters}${branch.slot}.*${withoutFreeModifiers(inner.join(''))}}`;
 }
 
 function diffSequence(left: string[], right: string[]): string[] {
@@ -600,7 +608,7 @@ export function repairGeneratedProtectedSyntax(
       const candidateItem = candidatePicked[index];
       if (!sourceItem || !candidateItem) continue;
       if (sourceItem.kind !== candidateItem.kind || sourceItem.text === candidateItem.text) continue;
-      // A translated branch with the same letters, slot and inner syntax, or a placeholder that only differs by |xxUpper, is correct.
+      // A translated branch with the same letters, slot and inner syntax, or a placeholder that only differs by a free modifier (|xxUpper, |enAn), is correct.
       if (sourceItem.kind === 'placeholder' && syntaxKey(sourceItem) === syntaxKey(candidateItem)) continue;
 
       repaired =

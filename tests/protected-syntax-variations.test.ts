@@ -27,6 +27,13 @@ assert.equal(
 );
 assert.equal(repairGeneratedProtectedSyntax('{0.SimPronounSubjective} won', '{0.SimPronounSubjective|xxUpper} thắng').text, '{0.SimPronounSubjective|xxUpper} thắng');
 
+// |enAn and |enHouseholdNamePlural print an English "a" or "s", so a translation may leave them out; a repair does not put them back.
+assert.equal(matches('There is {2.String|enAn} here', 'Ở đây có {2.String}'), true);
+assert.equal(matches('Visit the {1.String|enHouseholdNamePlural}', 'Ghé Thăm Nhà {1.String}'), true);
+assert.equal(matches('There is {2.String|enAn} here', 'Ở đây có {1.String}'), false, 'another slot');
+assert.equal(matches('There is {2.String|enAn} here', 'Ở đây có'), false, 'a lost placeholder');
+assert.equal(repairGeneratedProtectedSyntax('There is {2.String|enAn} here', 'Ở đây có {2.String}').text, 'Ở đây có {2.String}');
+
 // Gender branch letters in lowercase or mixed case are the same branches as uppercase ones.
 assert.equal(matches('{m0.he}{f0.she} is sad', '{m0.anh ấy}{f0.cô ấy} buồn'), true);
 assert.equal(matches('{m0.his}{F0.her} dog', '{m0.chó của anh ấy}{F0.chó của cô ấy}'), true);

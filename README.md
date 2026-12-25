@@ -63,6 +63,8 @@ WORKER_CONCURRENCY=5
 # App
 NODE_ENV=development
 ADMIN_PASSWORD=
+# Signs the session cookie; at least 32 characters.
+ADMIN_SESSION_SECRET=
 
 # Infrastructure (Optional)
 CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token
@@ -70,7 +72,8 @@ CLOUDFLARE_TUNNEL_TOKEN=your_cloudflare_tunnel_token
 
 ### 3. Database Initialization
 
-`ADMIN_PASSWORD` must be set in `.env`; Docker Compose refuses to start `web` and `worker` without it.
+`ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` must be set in `.env`; Docker Compose refuses to start `web` and `worker`
+without them. `.env.example` has a command that generates the secret.
 
 On a fresh install, initialize extensions, apply migrations and seed prompts once. `init-db` sits behind the `setup`
 profile, so `docker compose up` never runs it (and never migrates) by side effect:

@@ -1,13 +1,6 @@
 {
 "writers": [
   {
-    "file": "app/api/debug/seed/route.ts",
-    "symbol": "seedWorkspace",
-    "tables": ["translations"],
-    "reason": "Debug seed route: re-points translations to the seeded project and file. Characterized by W3-10; W8-07 deletes the route.",
-    "characterizedBy": "tests/db/route-writers.db.test.ts"
-  },
-  {
     "file": "app/api/dictionary/strings/route.ts",
     "symbol": "DELETE",
     "tables": ["translations"],
@@ -107,8 +100,6 @@
   }
 ],
 "delegating": [
-  { "file": "app/api/debug/seed/route.ts", "symbol": "POST", "calls": ["handleSeedRequest"], "characterizedBy": null },
-  { "file": "app/api/debug/seed/route.ts", "symbol": "handleSeedRequest", "calls": ["seedWorkspace"], "characterizedBy": null },
   { "file": "app/api/dlc/import/route.ts", "symbol": "POST", "calls": ["importDlcXmlRules"], "characterizedBy": null },
   { "file": "app/api/dlc/rules/[id]/route.ts", "symbol": "DELETE", "calls": ["deleteTranslationContextRule"], "characterizedBy": null },
   { "file": "app/api/dlc/rules/[id]/route.ts", "symbol": "PATCH", "calls": ["updateTranslationContextRule"], "characterizedBy": null },

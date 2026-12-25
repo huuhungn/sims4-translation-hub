@@ -1,7 +1,6 @@
 {
   "app/api/ai/context-preview/route.ts": 3,
   "app/api/ai/debug-bundle/route.ts": 3,
-  "app/api/debug/seed/route.ts": 3,
   "app/api/dictionary/stats/route.ts": 3,
   "app/api/dictionary/strings/route.ts": 3,
   "app/api/ingest/lookup/route.ts": 3,
@@ -21,6 +20,5 @@
   "app/packs/page.tsx": 1,
   "app/page.tsx": 1,
   "contracts/workspace.ts": 2,
-  "lib/api-response.ts": 1,
-  "lib/knowledge-sync.manager.ts": 1
+  "lib/api-response.ts": 1
 }

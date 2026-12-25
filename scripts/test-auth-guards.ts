@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readModuleSource } from '../tests/_lib/module-source';
 import { getSafeNextPath } from '../lib/safe-next-path';
 
@@ -40,11 +41,12 @@ for (const candidate of ['/a', '//b', '/\\c', '/\t/d', '/%2F%2Fe', '/.//f', '/..
 }
 
 const proxySource = readModuleSource('proxy.ts');
-assert.doesNotMatch(proxySource, /debug\/seed/, 'debug seed route must require admin auth');
 assert.match(proxySource, /getSafeNextPath\(request\.nextUrl\.searchParams\.get\('next'\)\)/);
 
-const seedSource = readModuleSource('app/api/debug/seed/route.ts');
-assert.doesNotMatch(seedSource, /export async function GET/, 'seed must not change data on GET');
+// W8-07: the seed route re-pointed approved rows, and a GET (so any link) started or stopped the embedding job.
+for (const route of ['app/api/debug/seed/route.ts', 'app/api/etl/embed/route.ts']) {
+  assert.ok(!existsSync(route), `${route} was removed on purpose`);
+}
 
 const loginSource = readModuleSource('app/login/page.tsx');
 assert.match(loginSource, /from '@\/lib\/safe-next-path'/);

@@ -1,5 +1,5 @@
 // W1-02: the tracked docker-compose.yml, resolved by `docker compose config` alone (no override), publishes only on
-// loopback, needs ADMIN_PASSWORD, and starts neither init-db nor the tunnel by default. `config` only reads files;
+// loopback, needs ADMIN_PASSWORD and ADMIN_SESSION_SECRET, and starts neither init-db nor the tunnel by default. `config` only reads files;
 // the copy lives in a temp folder with its own project name and env file, so the repo `.env` is never loaded.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -29,7 +29,7 @@ function config(envFile: string, profiles: string[] = [], file = 'docker-compose
     writeFileSync(path.join(dir, '.env'), envFile);
     writeFileSync(path.join(dir, '.env.scratch'), ''); // the scratch file's env_file must exist
     const env = { ...process.env };
-    for (const key of Object.keys(env)) if (/PASSWORD$/.test(key) || key.startsWith('COMPOSE_')) delete env[key];
+    for (const key of Object.keys(env)) if (/(PASSWORD|SECRET)$/.test(key) || key.startsWith('COMPOSE_')) delete env[key];
     const args = ['compose', '-p', 's4hub-compose-test', '--project-directory', dir, '-f', path.join(dir, 'docker-compose.yml'),
       '--env-file', path.join(dir, '.env'), ...profiles.flatMap((p) => ['--profile', p]), 'config', '--format', 'json'];
     const run = spawnSync('docker', args, { encoding: 'utf8', env });
@@ -43,21 +43,25 @@ function config(envFile: string, profiles: string[] = [], file = 'docker-compose
 // CI runners have Docker; a PC without it skips instead of failing.
 const skip = !hasCompose && !process.env.CI ? 'docker compose is not available' : false;
 
+const SECRET = 'ADMIN_SESSION_SECRET=compose-test\n';
+// The example with the session secret filled in, so the refusal tests below reach the password they are about.
+const example = readFileSync('.env.example', 'utf8').replace(/^ADMIN_SESSION_SECRET=.*\n/m, SECRET);
+
 // Each refusal test leaves exactly one required key empty: some compose versions report only the first missing key.
 test('compose refuses to resolve without ADMIN_PASSWORD (no default admin password)', { skip }, () => {
-  const run = config('NODE_ENV=production\nREDIS_PASSWORD=compose-test\n');
+  const run = config(`NODE_ENV=production\nREDIS_PASSWORD=compose-test\n${SECRET}`);
   assert.notEqual(run.status, 0);
   assert.ok(run.stderr.includes('ADMIN_PASSWORD'), run.stderr);
 });
 
 test('an unedited copy of .env.example does not start web and worker (empty ADMIN_PASSWORD)', { skip }, () => {
-  const run = config(readFileSync('.env.example', 'utf8').replace(/^REDIS_PASSWORD=.*$/m, 'REDIS_PASSWORD=compose-test'));
+  const run = config(example.replace(/^REDIS_PASSWORD=.*$/m, 'REDIS_PASSWORD=compose-test'));
   assert.notEqual(run.status, 0);
   assert.ok(run.stderr.includes('ADMIN_PASSWORD'), run.stderr);
 });
 
 test('default services publish on 127.0.0.1 only and never depend on init-db', { skip }, () => {
-  const { status, stderr, services } = config('ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n');
+  const { status, stderr, services } = config(`ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n${SECRET}`);
   assert.equal(status, 0, stderr);
   assert.deepEqual(Object.keys(services!).sort(), ['db', 'redis', 'web', 'worker']);
   const hostIps = Object.values(services!).flatMap((s) => (s.ports ?? []).map((p) => p.host_ip));
@@ -70,15 +74,21 @@ test('default services publish on 127.0.0.1 only and never depend on init-db', {
 });
 
 test('init-db and the tunnel start only with their profiles', { skip }, () => {
-  assert.ok(config('ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n', ['setup']).services?.['init-db']);
-  assert.ok(config('ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n', ['tunnel']).services?.tunnel);
+  assert.ok(config(`ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n${SECRET}`, ['setup']).services?.['init-db']);
+  assert.ok(config(`ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n${SECRET}`, ['tunnel']).services?.tunnel);
+});
+
+test('compose refuses to resolve without ADMIN_SESSION_SECRET', { skip }, () => {
+  const run = config('ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=compose-test\n');
+  assert.notEqual(run.status, 0);
+  assert.ok(run.stderr.includes('ADMIN_SESSION_SECRET'), run.stderr);
 });
 
 // W1-03: Redis runs with --requirepass in all three compose files, its healthcheck authenticates, and web and worker
 // connect with the same password.
 test('compose refuses to resolve without REDIS_PASSWORD, also from an unedited .env.example', { skip }, () => {
-  const exampleWithAdmin = readFileSync('.env.example', 'utf8').replace(/^ADMIN_PASSWORD=.*$/m, 'ADMIN_PASSWORD=compose-test');
-  for (const envFile of ['ADMIN_PASSWORD=compose-test\n', exampleWithAdmin]) {
+  const exampleWithAdmin = example.replace(/^ADMIN_PASSWORD=.*$/m, 'ADMIN_PASSWORD=compose-test');
+  for (const envFile of [`ADMIN_PASSWORD=compose-test\n${SECRET}`, exampleWithAdmin]) {
     const run = config(envFile);
     assert.notEqual(run.status, 0);
     assert.ok(run.stderr.includes('REDIS_PASSWORD'), run.stderr);
@@ -87,7 +97,7 @@ test('compose refuses to resolve without REDIS_PASSWORD, also from an unedited .
 
 test('redis requires a password in the tracked, SCRATCH and TEST compose files', { skip }, () => {
   const stacks: [string, Record<string, Service> | undefined, string][] = [
-    ['docker-compose.yml', config('ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=pw-live\n').services, 'pw-live'],
+    ['docker-compose.yml', config(`ADMIN_PASSWORD=compose-test\nREDIS_PASSWORD=pw-live\n${SECRET}`).services, 'pw-live'],
     ['docker-compose.scratch.yml', config('SCRATCH_DB_PASSWORD=db\nSCRATCH_REDIS_PASSWORD=pw-scratch\n', [], 'docker-compose.scratch.yml').services, 'pw-scratch'],
     ['docker-compose.test.yml', config('', [], 'docker-compose.test.yml').services, new URL(DEFAULT_TEST_REDIS_URL).password],
   ];

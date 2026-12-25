@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 process.env.SKIP_ENV_VALIDATION = '';
 process.env.DATABASE_URL ||= 'postgres://test:test@127.0.0.1:1/test';
 process.env.ADMIN_PASSWORD ||= 'test';
+process.env.ADMIN_SESSION_SECRET ||= 'test-only-session-secret-0123456789';
 process.env.OLLAMA_EMBED_MODEL = 'test-embed';
 process.env.OLLAMA_BASE_URL = 'http://ollama.test';
 process.env.OLLAMA_FALLBACK_BASE_URLS = 'http://ollama.test';

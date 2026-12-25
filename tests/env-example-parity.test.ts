@@ -21,7 +21,7 @@ test('every key of .env.example is read by the env schema or by docker-compose.y
   assert.deepEqual(missing(exampleKeys, [...schemaKeys, ...composeKeys]), []);
 });
 
-test('the example values pass the env schema once the required password is set', () => {
-  const result = envSchema.safeParse({ ...example, ADMIN_PASSWORD: 'example' });
+test('the example values pass the env schema once the required password and session secret are set', () => {
+  const result = envSchema.safeParse({ ...example, ADMIN_PASSWORD: 'example', ADMIN_SESSION_SECRET: 'x'.repeat(32) });
   assert.deepEqual(result.error?.issues ?? [], []);
 });

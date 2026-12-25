@@ -2220,7 +2220,57 @@
   "GET /api/workspace/strings/:id/suggestions": {
     "status": 200,
     "body": {
-      "data": [],
+      "data": [
+        {
+          "absoluteScore": "null",
+          "autoApproveBlockedReason": "null",
+          "autoApproveEligible": "boolean",
+          "completedAt": "null",
+          "contextPackHash": "null",
+          "createdAt": "string",
+          "createdBy": "string",
+          "deepEvaluateReason": "null",
+          "errorMessage": "null",
+          "evaluatedAt": "null",
+          "evaluationJobCreatedAt": "null",
+          "evaluationJobId": "null",
+          "evaluationJobName": "null",
+          "evaluationRunCircuitKey": "null",
+          "evidenceWarnings": [],
+          "groundingWarnings": [],
+          "id": "number",
+          "isNotScored": "boolean",
+          "isRecommended": "boolean",
+          "isScoreStale": "boolean",
+          "kind": "string",
+          "llmFallbackReason": "null",
+          "modelName": "null",
+          "notScoredReason": "null",
+          "operationalWarnings": [],
+          "optionKey": "string",
+          "originLabels": [
+            "string"
+          ],
+          "promptHash": "null",
+          "qualityFallbackReason": "null",
+          "qualityWarnings": [],
+          "rawId": "number",
+          "relativeRank": "null",
+          "riskFlags": [],
+          "rubric": "null",
+          "score": "null",
+          "scorePercent": "null",
+          "scoreRank": "null",
+          "scoreReasoning": "null",
+          "source": "string",
+          "sourceLabel": "string",
+          "status": "string",
+          "suggestedText": "string",
+          "text": "string",
+          "translationId": "number",
+          "updatedAt": "string"
+        }
+      ],
       "success": "boolean"
     }
   },

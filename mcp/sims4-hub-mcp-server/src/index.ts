@@ -145,6 +145,10 @@ function writesEnabled(): boolean {
   return process.env.SIMS4_MCP_ENABLE_WRITES === '1';
 }
 
+function bulkDestructiveEnabled(): boolean {
+  return (process.env.SIMS4_MCP_ENABLE_BULK_DESTRUCTIVE ?? process.env.SIMS4_MCP_ENABLE_WRITES) === '1';
+}
+
 function toStructuredContent(payload: unknown): Record<string, unknown> {
   if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
     return payload as Record<string, unknown>;
@@ -173,6 +177,21 @@ async function runWriteApiTool(
 ): Promise<ToolResult> {
   if (!writesEnabled()) return disabledWriteResult(toolName);
   return runApiTool(summary, request);
+}
+
+// Bulk unapprove, deletes and resets: they need the writes flag and the bulk-destructive flag.
+async function runBulkDestructiveApiTool(
+  toolName: string,
+  summary: string,
+  request: () => Promise<ApiEnvelope>
+): Promise<ToolResult> {
+  if (writesEnabled() && !bulkDestructiveEnabled()) {
+    return errorResult(
+      `${toolName} is disabled because SIMS4_MCP_ENABLE_BULK_DESTRUCTIVE is set but not to 1.`,
+      { code: 'BULK_DESTRUCTIVE_DISABLED', toolName }
+    );
+  }
+  return runWriteApiTool(toolName, summary, request);
 }
 
 server.registerTool(
@@ -335,7 +354,7 @@ server.registerTool(
     },
   },
   async (input) =>
-    runWriteApiTool('sims4_rag_trace_prune', 'Sims 4 RAG retrieval traces pruned.', () =>
+    runBulkDestructiveApiTool('sims4_rag_trace_prune', 'Sims 4 RAG retrieval traces pruned.', () =>
       client.post('/api/ai/rag-traces/prune', {
         olderThanDays: input.olderThanDays,
       })
@@ -678,7 +697,7 @@ server.registerTool(
     },
   },
   async (input) =>
-    runWriteApiTool('sims4_dictionary_reindex_failures_clear', 'Dictionary reindex failures cleared.', () =>
+    runBulkDestructiveApiTool('sims4_dictionary_reindex_failures_clear', 'Dictionary reindex failures cleared.', () =>
       client.post('/api/dictionary/reference-reindex/failures/clear', {
         sourceIds: input.sourceIds,
         runId: input.runId,
@@ -997,7 +1016,7 @@ server.registerTool(
     },
   },
   async (input) =>
-    runWriteApiTool('sims4_glossary_delete', 'Glossary term deleted.', () =>
+    runBulkDestructiveApiTool('sims4_glossary_delete', 'Glossary term deleted.', () =>
       client.delete(`/api/glossary/${input.id}`)
     )
 );
@@ -1192,7 +1211,7 @@ server.registerTool(
     },
   },
   async (input) =>
-    runWriteApiTool('sims4_workspace_delete_suggestion', 'Workspace suggestion deleted.', () =>
+    runBulkDestructiveApiTool('sims4_workspace_delete_suggestion', 'Workspace suggestion deleted.', () =>
       client.delete(`/api/workspace/suggestions/${input.suggestionId}`)
     )
 );
@@ -1281,7 +1300,7 @@ server.registerTool(
     },
   },
   async (input) =>
-    runWriteApiTool('sims4_workspace_bulk_unapprove_strings', 'Workspace strings bulk unapproved.', () =>
+    runBulkDestructiveApiTool('sims4_workspace_bulk_unapprove_strings', 'Workspace strings bulk unapproved.', () =>
       client.post('/api/workspace/strings/bulk-unapprove', {
         ids: input.translationIds,
       })
@@ -1357,7 +1376,7 @@ server.registerTool(
     },
   },
   async (input) =>
-    runWriteApiTool('sims4_dictionary_reference_reset', 'Dictionary reference vector reset completed.', () =>
+    runBulkDestructiveApiTool('sims4_dictionary_reference_reset', 'Dictionary reference vector reset completed.', () =>
       client.post('/api/dictionary/reference-reindex/reset', {
         scope: input.scope,
         confirmation: input.confirmation,

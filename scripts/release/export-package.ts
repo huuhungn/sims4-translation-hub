@@ -112,7 +112,7 @@ async function main() {
   `)) as unknown as { file_id: string; instance_id: string; vietnamese_text: string; active: boolean }[];
   const packByFile = new Map<string, ExpectedPack & { instance: bigint }>();
   for (const file of files) {
-    // Same stable name as the exporter's package instance (services/workspace.service.ts buildPackageInstance).
+    // Same stable name as the exporter's package instance (services/workspace/export.service.ts buildPackageInstance).
     const instance = buildStblInstance(`sims4-translation-hub:${file.project_id}:${file.slug}`);
     packByFile.set(file.id, { name: file.slug, instance, strings: new Map() });
   }

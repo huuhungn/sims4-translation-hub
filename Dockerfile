@@ -38,8 +38,9 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs && chown nextjs:nodejs /ap
 COPY --chown=nextjs:nodejs package.json package-lock.json ./
 USER nextjs
 # A cache of its own: this step runs as nextjs and cannot write into files that root left in the other one.
+# npm exits 0 when an optional platform package fails to download; loading sharp makes that count as a failed try.
 RUN --mount=type=cache,id=sims4-npm-runner,target=/npm-cache,mode=0777 \
-  for try in 1 2 3 4 5; do npm ci --omit=dev --cache /npm-cache --prefer-offline --maxsockets 5 && exit 0; sleep 5; done; exit 1
+  for try in 1 2 3 4 5; do npm ci --omit=dev --cache /npm-cache --prefer-offline --maxsockets 5 && node -e "require('sharp')" && exit 0; sleep 5; done; exit 1
 
 # Next standalone output for the web process.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

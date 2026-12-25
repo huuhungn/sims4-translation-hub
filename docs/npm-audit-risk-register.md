@@ -1,23 +1,40 @@
 # npm Audit Risk Register
 
-Last reviewed: 2026-12-16 (refactor wave W2-01 for the root package, W2-04 for the MCP server tree).
+Last reviewed: 2026-12-25 (Dependabot alerts on the root package; the MCP server tree was last reviewed 2026-12-16).
 
 ## Current Residual Findings
 
-`npm audit` on the root package: 14 findings, 2 high, 12 moderate, 0 critical (`npm audit --omit=dev`: 10, 2 high,
-8 moderate); the Package column names all 14. Removing `langchain`, `@langchain/community` and `@langchain/openai` (W2-01) did not change the count:
-none of the findings came only through them. Every remaining fix npm offers is a semver-major change.
+`npm audit` on the root package (with or without `--omit=dev`): 2 moderate findings, 0 high, 0 critical. Both are one
+advisory, reported for `cron-parser` and for its parent `bullmq`.
 
 | Package | Severity | Advisory | Path | Runtime | Reachable | Decision |
 |---|---|---|---|---|---|---|
-| `unzipper` 0.10.14 | high | GHSA-2756-j7rr-9464 (Zip Slip) | `exceljs` -> `unzipper` | yes | no: only `exceljs/lib/stream/xlsx/workbook-reader.js` requires it; app code reads xlsx with `workbook.xlsx.load` (JSZip) and never uses `stream.xlsx`/`WorkbookReader` | keep; npm's fix is `exceljs@3.4.0`, a major downgrade |
-| `exceljs` 4.4.0 | high | through `archiver`, `unzipper`, `uuid` | direct | yes | see the rows of its dependencies | keep |
-| `archiver`, `archiver-utils`, `zip-stream` | moderate | through `glob` | `exceljs` -> `archiver` | yes | no: only `exceljs/lib/stream/xlsx/workbook-writer.js` requires `archiver`; app code writes with `writeBuffer` (JSZip) | keep |
-| `glob` 7.2.3 | moderate | GHSA-c6wh-w8c3-cv3g (`ignore` bypass when root contains braces) | `exceljs` -> `archiver` -> `archiver-utils`; `exceljs` -> `unzipper` -> `rimraf` | yes | no: both parents are on the unused streaming paths above | keep |
-| `rimraf` 2.7.1 | moderate | through `glob` | `exceljs` -> `unzipper` | yes | no (unused streaming reader) | keep |
-| `uuid` 8.3.2 | moderate | GHSA-w5hq-g745-h8pq (v3/v5/v6 with `buf`) | `exceljs` -> `uuid` | yes | no: `exceljs` calls only `v4()` without a buffer | keep |
-| `bullmq`, `semver` 7.7.4 | moderate | GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing) | `bullmq` -> `semver` | yes | no user input: `bullmq` compares Redis server version strings | keep; the fix is `bullmq` 6.x, and `bullmq` 5.x is frozen for the refactor program |
-| `drizzle-kit`, `esbuild` <=0.24.2, `@esbuild-kit/core-utils`, `@esbuild-kit/esm-loader` | moderate | GHSA-67mh-4wv8-2f99 (dev server) | `drizzle-kit` -> `@esbuild-kit/esm-loader` | no (dev) | no: the migration CLI never starts the esbuild dev server | keep; the fix is `drizzle-kit@0.18.1`, and `drizzle-kit` 0.31.x is frozen |
+| `bullmq`, `cron-parser` 4.9.0 | moderate | GHSA-r9w7-75q6-r884 (heap exhaustion while parsing a cron expression) | `bullmq` -> `cron-parser` | yes | no: `bullmq` 5 parses cron only in `repeat.js` and `job-scheduler.js`; the app uses no `repeat` option and no job scheduler, and takes no cron expression from users | keep; see below |
+
+Why `cron-parser` stays:
+
+- The newest `bullmq` 5.x (5.81.6) still pins `cron-parser` 4.9.0.
+- No `overrides` entry: `bullmq` 5 calls `parseExpression`, and `cron-parser` 5 replaced it with
+  `CronExpressionParser.parse`.
+- `bullmq` 6 removes APIs the app uses: `Job#discard()` (seven workers call it; the replacement is
+  `UnrecoverableError`) and the `paused` job state (routes, `workers/workspace-bulk-ai.worker.ts` and ops scripts pass
+  it to `getJobs` or filter on it). The refactor program also keeps `bullmq` on 5.x (`docs/refactor/audit/stack.md`).
+  Take 6.x as its own PR, with those call sites migrated and a check against a copy of the live Redis data.
+
+## Overrides
+
+`package.json` `overrides` moves four transitive packages past their advisories. Drop an entry once the parent ships a
+fixed range itself.
+
+| Override | Advisory | Why the parent still works |
+|---|---|---|
+| `bullmq` -> `semver` ^7.8.6 | GHSA-rfgr-cjwv-66j6 | same major; `bullmq` calls only `valid`, `coerce` and `lt` on Redis version strings |
+| `exceljs` -> `unzipper` ^0.12.5 | GHSA-2756-j7rr-9464 | only `exceljs/lib/stream/xlsx/workbook-reader.js` uses it (`Parse({ forceStream: true })`); app code never takes that path. It is in `serverExternalPackages` (`next.config.ts`) because its lazy `require('@aws-sdk/client-s3')` breaks the Turbopack build |
+| `exceljs` -> `uuid` ^11.1.1 | GHSA-w5hq-g745-h8pq | `exceljs` calls only `require('uuid').v4()` |
+| `@esbuild-kit/core-utils` -> `esbuild` ^0.25.4 | GHSA-67mh-4wv8-2f99 | dev only; `drizzle-kit` declares `@esbuild-kit/esm-loader` but no file of it imports it |
+
+The overrides do not change the prebuilt browser bundle of `exceljs` (`dist/exceljs.min.js`), which carries its own
+copies of its dependencies.
 
 ## MCP server (`mcp/sims4-hub-mcp-server`)
 
@@ -37,17 +54,16 @@ forwards only web (3000) and Redis (16379), not Postgres. Revisit if any Postgre
 
 ## Decision
 
-Do not run `npm audit fix --force`. Each forced fix downgrades `exceljs` or `drizzle-kit`, or moves `bullmq` to a new
-major; all three are frozen or would need their own verified pass:
+Do not run `npm audit fix --force`: its only remaining offer is `bullmq` 6 (see above). Verify a change to these
+parents or overrides with:
 
-- `exceljs`: the xlsx round-trip tests (`test:dictionary-import-hardening`, `test:community-tm-import`) and `npm run
-  build`. A later option is an `overrides` entry for `unzipper`, `uuid` and `archiver` at patched versions, verified by
-  the same tests.
-- `drizzle-kit`: `npx drizzle-kit generate`, `npx drizzle-kit migrate`, existing migration output stability and
-  `npm run build`.
+- `exceljs`: `tests/stbl-golden.test.ts` (in `npm test`; writes and reads xlsx) and `npm run build` (CI does not run it).
+- `drizzle-kit`: `npx drizzle-kit check`, `npm run db:check-generate-empty` and `npm run db:migrate` on an empty database.
+- `bullmq`: `npm test` and `npm run test:db` (real queues and workers).
 
 ## Completed Remediation
 
+- 2026-12-25: `overrides` for `semver`, `unzipper`, `uuid` and `esbuild` (see above); root `npm audit` 14 findings to 2.
 - 2026-12-16 (W2-04): `npm audit fix` in the MCP server tree (12 findings to 0, see above).
 - 2026-12-16 (W2-01): removed the unused `langchain`, `@langchain/community` and `@langchain/openai` packages and
   their tree (`@langchain/classic`, `@langchain/langgraph*`, `openai` and others, 28 packages).

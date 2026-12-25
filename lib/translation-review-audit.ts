@@ -83,7 +83,7 @@ export function buildProtectedSyntaxAudit(sourceText: string, targetText: string
   };
 }
 
-function buildGlossaryAudit(
+export function buildGlossaryAudit(
   sourceText: string,
   targetText: string,
   glossaryEntries: ReviewGlossaryEntry[]
@@ -96,13 +96,14 @@ function buildGlossaryAudit(
     const englishTerm = entry.englishTerm?.trim();
     const vietnameseTerm = entry.vietnameseTerm?.trim();
     if (!englishTerm || !vietnameseTerm) continue;
+    const sourceMatched = sourceHasTerm(decodeSimsText(englishTerm), source, entry);
+    if (!sourceMatched) continue;
+
+    // Built only for the few terms in the source: the locale-aware lower-casing is slow over a whole glossary.
     const key = `${englishTerm.toLocaleLowerCase('en-US')}::${vietnameseTerm.toLocaleLowerCase('vi-VN')}`;
     if (deduped.has(key)) continue;
 
     const isLocked = entry.isLocked !== false;
-    const sourceMatched = sourceHasTerm(decodeSimsText(englishTerm), source, entry);
-    if (!sourceMatched) continue;
-
     deduped.set(key, {
       ...entry,
       englishTerm,

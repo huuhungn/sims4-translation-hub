@@ -473,8 +473,8 @@ worktree's head), then
 fresh restore, never one after the other on the same copy: the page sessions write, and the MCP routes queue jobs and
 approve rows that the ai-tasks list and the prompts counts then show (seen in #214). Never the default newest-dump restore: newer dumps
 carry owner edits and new projects, which change first-array-element shapes and the page's project selector and counts
-without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture, runs on main
-with no code change, and states the cause; a wave PR never edits these fixtures.
+without any code change. A baseline is recaptured only in its own PR that changes nothing but the fixture and the docs
+that describe the baseline, runs on main with no code change, and states the cause; a wave PR never edits these fixtures.
 
 The pinned base is `Sims4Hub_PreDeploy_2026-12-16_v2.dump` (the D2 pre-deploy dump, data as of D2, verified, with its
 `.sha256` and `.baseline.txt`). It replaces the W0-06 `Sims4Hub_RefactorBase_2026-12-14_v1.dump`, which was lost from
@@ -485,9 +485,8 @@ rename, move or unpin it while any wave still needs `MCP-CHECK`, `NET-CHECK` or 
 fixture is recaptured on this dump (#214, which also carries this rule change on orchestrator request). On this
 data the newest accepted glossary term has no source variants, so `GET /api/glossary` and `GET /api/glossary/:id` pin
 `sourceVariants: []` and no longer its item type: W7-05 compares that item type by hand, like the suggestion item
-shape in the W0-13b note. The `NET-CHECK` baselines are still the ones captured on
-the old 12-14 dump: they are recaptured on their own fresh restore of this dump after the open UI PRs that change the
-workspace, prompts and ai-tasks pages merge, and before D5.
+shape in the W0-13b note. The `NET-CHECK` baselines were recaptured on this dump after D4 (NET-BASELINE), on a copy
+no `MCP-CHECK` ran on, with the UI PRs up to #215 in. The `.pin` file is deleted after W10-01 merges.
 
 ### `MCP-CHECK`
 
@@ -856,7 +855,9 @@ committed, SCRATCH working, live facts and baseline dump recorded.
      scheduled task by name with its action, and every supervisor script under `Documents\ops` that calls the hub or
      the repo (for example the night supervisors under `Documents\ops\home-pc\sims4\`), by path. This wave's own `FREEZE` uses it.
   1. `SPACE-CHECK`; `scripts\ops\backup-db.ps1 -VerifyRestore -Purpose RefactorBase` (full): the pinned baseline
-     dump. Its path and sha256 go in the section. It is kept until W10-01 merges, whatever the rotation of other dumps.
+     dump. Its path and sha256 go in the section. It is kept until W10-01 merges, whatever the rotation of other dumps
+     (this dump was lost; its replacement is kept by a `.pin` file, deleted after W10-01 merges: "Pinned SCRATCH for
+     baselines").
   2. `drizzle.__drizzle_migrations` rows versus journal entries 0014, 0016, 0024, 0025, 0026 (expected `created_at`
      1778266488672 and 1778269517710 for 0025/0026).
   3. `pg_enum` labels of `sims_pack_type`; per-status counts; NULL `file_id` count; `pg_stat_user_indexes`; presence of
@@ -3439,7 +3440,8 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
      - the mod-override package loads with no duplicate-key warning;
      - screenshots attached to the report. If the home PC is unreachable, mark `blocked: home PC offline` and notify.
   6. Final status sync of this table; write `docs/refactor/FINAL-REPORT.md` (commands run, outputs, screenshots, open
-     items). The `RefactorBase` dump may rotate after this wave merges.
+     items). After this wave merges, delete `D:\dev-cold\Sims4Hub_PreDeploy_2026-12-16_v2.dump.pin` by hand; the
+     `RefactorBase` dump then rotates like any other.
 - Acceptance: all of the program Done definition below holds.
 - Rollback: not applicable (live is only dumped and queried read-only); any failure reopens the responsible wave as a
   fix wave.

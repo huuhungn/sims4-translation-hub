@@ -248,4 +248,23 @@ assert.deepEqual(
   [[19, 22]]
 );
 
+// A whole-table scan repeats each term for every row: its pattern is compiled once, and a repeated call answers the same.
+const NativeRegExp = globalThis.RegExp;
+let compiled = 0;
+globalThis.RegExp = new Proxy(NativeRegExp, {
+  construct(target, args) {
+    compiled += 1;
+    return Reflect.construct(target, args);
+  },
+});
+try {
+  for (let row = 0; row < 50; row += 1) {
+    assert.equal(targetHasTerm('Mua lô cache này', 'Lô Cache'), true);
+    assert.equal(targetHasTerm('Mua lô cache này', 'Lô Cache', [], true), false);
+  }
+} finally {
+  globalThis.RegExp = NativeRegExp;
+}
+assert.equal(compiled, 2, 'one pattern per term and case rule');
+
 console.log('glossary matching tests passed');

@@ -22,18 +22,18 @@ const W0_09C = 'tests/db/approved-protection-writers.db.test.ts';
 const W1_06 = 'tests/db/bulk-delete.db.test.ts';
 const MATRIX: Record<string, string> = {
   'app/api/workspace/migrate-imports/route.ts#POST': W0_09B,
-  'services/translation-suggestions.service.ts#approveTranslationSuggestion': W0_09B,
+  'services/suggestions/crud.service.ts#approveTranslationSuggestion': W0_09B,
+  'services/suggestions/crud.service.ts#completeProcessingAiSuggestion': W0_09C,
+  'services/suggestions/crud.service.ts#createProcessingAiSuggestion': W0_09C,
+  'services/suggestions/crud.service.ts#createTranslationSuggestion': W0_09C,
+  'services/suggestions/crud.service.ts#deleteTranslationHistory': W0_09C,
+  'services/suggestions/crud.service.ts#deleteTranslationSuggestion': W0_09C,
+  'services/suggestions/crud.service.ts#failProcessingAiSuggestion': W0_09C,
+  'services/suggestions/crud.service.ts#updateTranslationSuggestion': W0_09C,
   'services/translation-suggestions.service.ts#clearWorkspaceEvaluationScores': W0_09C,
   'services/translation-suggestions.service.ts#clearWorkspaceOptionEvaluationScore': W0_09C,
-  'services/translation-suggestions.service.ts#completeProcessingAiSuggestion': W0_09C,
-  'services/translation-suggestions.service.ts#createProcessingAiSuggestion': W0_09C,
-  'services/translation-suggestions.service.ts#createTranslationSuggestion': W0_09C,
-  'services/translation-suggestions.service.ts#deleteTranslationHistory': W0_09C,
-  'services/translation-suggestions.service.ts#deleteTranslationSuggestion': W0_09C,
-  'services/translation-suggestions.service.ts#failProcessingAiSuggestion': W0_09C,
   'services/translation-suggestions.service.ts#finalizeWorkspaceOptionEvaluations': W0_09C,
   'services/translation-suggestions.service.ts#recordWorkspaceOptionEvaluationScore': W0_09C,
-  'services/translation-suggestions.service.ts#updateTranslationSuggestion': W0_09C,
   'services/translation.service.ts#applyBatchGeneratedSuggestion': W0_09A,
   'services/translation.service.ts#applyCandidateEvaluationResult': W0_09A,
   'services/translation.service.ts#applyGeneratedFallbackResult': W0_09A,
@@ -110,10 +110,10 @@ function resolveModule(from: string, spec: string): string | null {
 
 // Every call to a plain or namespace-qualified name, as [`file#caller`, `module#callee`]. A name comes from a named
 // import (renamed or not), a namespace import, `const { a } = await import(...)`, or else the file itself.
-// shortcut: re-exports, default imports (`import x from`, and the `x` of `import x, { y }`), `this.method()` calls,
+// shortcut: `export * from`, default imports (`import x from`, and the `x` of `import x, { y }`), `this.method()` calls,
 // function values passed around or held in objects and `import('...').then((m) => m.fn())` are not followed, so a new
-// caller written that way passes unlisted; a move wave that leaves a re-export shim updates the moved entries' paths
-// here, and the first such caller adds the form to scanCalls.
+// caller written that way passes unlisted, and the first such caller adds the form to scanCalls. A caller that imports
+// through a barrel (`export { a } from './b'`) is followed by scanReexports; a move wave updates only the moved entries' paths.
 function scanCalls(file: string, text: string): Array<[string, string]> {
   const named = new Map<string, string>();
   const namespaces = new Map<string, string>();
@@ -148,15 +148,30 @@ function scanCalls(file: string, text: string): Array<[string, string]> {
   return out;
 }
 
+// `export { a as b } from './c'`, as `module#b` -> `c#a`.
+function scanReexports(file: string, text: string): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  for (const node of ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true).statements) {
+    if (!ts.isExportDeclaration(node) || !node.moduleSpecifier || !ts.isStringLiteral(node.moduleSpecifier)) continue;
+    const mod = resolveModule(file, node.moduleSpecifier.text);
+    if (!mod || !node.exportClause || !ts.isNamedExports(node.exportClause)) continue;
+    for (const el of node.exportClause.elements) out.push([`${moduleStem(file)}#${el.name.text}`, `${mod}#${(el.propertyName ?? el.name).text}`]);
+  }
+  return out;
+}
+
 // Functions that write the four tables only by calling a writer, directly or through another such function, mapped to
 // the names they call. A caller that is itself a matrix or listed writer stays out: its own entry covers its outcome.
-function findDelegating(calls: Array<[string, string]>, writerKeys: Set<string>): Map<string, string[]> {
+function findDelegating(calls: Array<[string, string]>, writerKeys: Set<string>, reexports: Array<[string, string]> = []): Map<string, string[]> {
+  const barrels = new Map(reexports);
+  const definedAt = (key: string): string => (barrels.has(key) ? definedAt(barrels.get(key)!) : key);
   const stemKey = (key: string) => `${moduleStem(key.split('#')[0])}#${key.split('#')[1]}`;
   const targets = new Set([...writerKeys].map(stemKey));
   const found = new Map<string, Set<string>>();
   for (let grew = true; grew;) {
     grew = false;
-    for (const [caller, callee] of calls) {
+    for (const [caller, imported] of calls) {
+      const callee = definedAt(imported);
       if (!targets.has(callee) || writerKeys.has(caller) || stemKey(caller) === callee) continue;
       const names = found.get(caller) ?? new Set<string>();
       if (names.has(callee.split('#')[1])) continue;
@@ -206,15 +221,19 @@ test('the call scanner resolves imports and follows delegation through other fun
     'services/a.ts': "import { write as w } from './w';\nexport async function renamed() { await w(); }",
     'app/api/x/route.ts': "import * as svc from '@/services/w';\nexport async function POST() { return svc.write(); }",
     'scripts/y.ts': "async function main() { const { renamed } = await import('../services/a'); await renamed(); }\nmain();",
+    'services/barrel.ts': "export { write, viaSameFile as via } from './w';\nexport { unrelated } from '@/lib/z';",
+    'workers/b.ts': "import { via } from '@/services/barrel';\nexport async function viaBarrel() { await via(); }",
     'lib/z.ts': "import { other } from '@/services/w';\nexport function write() {}\nexport const unrelated = () => { other(); write(); };",
   };
   const calls = Object.entries(files).flatMap(([file, text]) => scanCalls(file, text));
-  assert.deepEqual(Object.fromEntries(findDelegating(calls, new Set(['services/w.ts#write']))), {
+  const reexports = Object.entries(files).flatMap(([file, text]) => scanReexports(file, text));
+  assert.deepEqual(Object.fromEntries(findDelegating(calls, new Set(['services/w.ts#write']), reexports)), {
     'services/w.ts#viaSameFile': ['write'],
     'services/a.ts#renamed': ['write'],
     'app/api/x/route.ts#POST': ['write'],
     'scripts/y.ts#main': ['renamed'],
     'scripts/y.ts#<module>': ['main'],
+    'workers/b.ts#viaBarrel': ['viaSameFile'],
   });
   // A caller that is a writer itself is not delegating.
   assert.deepEqual([...findDelegating(calls, new Set(['services/w.ts#write', 'services/a.ts#renamed'])).keys()].sort(), [
@@ -226,7 +245,8 @@ test('every function that writes only through a writer is in the delegating list
   const writerKeys = new Set([...Object.keys(MATRIX), ...ENTRIES.map(keyOf)]);
   // Test scripts call writers on purpose; listing them would block edits to the tests themselves.
   const files = scannedFiles().filter((file) => !file.startsWith('scripts/test-'));
-  const found = findDelegating(files.flatMap((file) => scanCalls(file, readSources(file))), writerKeys);
+  const reexports = files.flatMap((file) => scanReexports(file, readSources(file)));
+  const found = findDelegating(files.flatMap((file) => scanCalls(file, readSources(file))), writerKeys, reexports);
   const listed = new Map(DELEGATING.map((entry) => [keyOf(entry), entry]));
   const missing = [...found.keys()].filter((key) => !listed.has(key)).sort();
   assert.deepEqual(missing, [], `list these delegating writers under "delegating" in ${LIST_FILE}`);

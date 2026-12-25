@@ -22,7 +22,6 @@ import { registerTestDatabaseHooks } from './harness';
 import { recordQueuedJobs } from './queue-recorder';
 import { seedTranslationStatuses } from './seed-translation-statuses';
 
-const FIXTURE = 'tests/fixtures/evaluation-worker.expected.json';
 const UPDATE = process.env.UPDATE_EVALUATION_WORKER_FIXTURE === '1';
 
 after(() => evaluationWorker.close()); // before the harness closes the shared Redis connection
@@ -187,7 +186,7 @@ async function runJob(name: string, { seed, data, replies = [], cancel }: Case) 
 
 const recorded: Record<string, unknown> = {};
 after(() => {
-  if (UPDATE) writeFileSync(FIXTURE, `${JSON.stringify(recorded, null, 1)}\n`);
+  if (UPDATE) writeFileSync('tests/fixtures/evaluation-worker.expected.json', `${JSON.stringify(recorded, null, 1)}\n`);
 });
 
 for (const [name, spec] of Object.entries(CASES)) {
@@ -195,7 +194,7 @@ for (const [name, spec] of Object.entries(CASES)) {
     const actual = JSON.parse(JSON.stringify(stripVolatile(await runJob(name, spec))));
     recorded[name] = actual;
     if (UPDATE) return;
-    const expected = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, unknown>;
-    assert.deepEqual(actual, expected[name], `${name} differs from ${FIXTURE}`);
+    const expected = JSON.parse(readFileSync('tests/fixtures/evaluation-worker.expected.json', 'utf8')) as Record<string, unknown>;
+    assert.deepEqual(actual, expected[name], `${name} differs from the recorded outcome`);
   });
 }

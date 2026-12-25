@@ -100,6 +100,7 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/dictionary-reference/locale-config.ts',
     'services/dictionary-reference/runs.service.ts',
     'services/dictionary-reference/failures.service.ts',
+    'services/dictionary-reference/indexer.service.ts',
     'services/dictionary-reference/reset.service.ts',
   ],
   'services/evaluation.service.ts': [
@@ -138,6 +139,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/translation-suggestions.service.ts',
     'services/suggestions/workspace-options.service.ts',
     'services/suggestions/crud.service.ts',
+    'services/suggestions/scores.service.ts',
+    'services/suggestions/bulk-approve.service.ts',
   ],
   'services/wiki-run-archive.service.ts': [
     'services/wiki-run-archive.service.ts',
@@ -150,7 +153,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/workspace/list-item.ts',
   ],
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
-  'workers/evaluation.worker.ts': 'workers/evaluation.worker.ts',
+  'workers/evaluation.worker.ts': [
+    'workers/evaluation.worker.ts',
+    'services/evaluation/run-circuit.ts',
+    'services/evaluation/run-row.ts',
+  ],
   'workers/knowledge-sync.worker.ts': 'workers/knowledge-sync.worker.ts',
   'workers/workspace-ai-generation.worker.ts': 'workers/workspace-ai-generation.worker.ts',
   'workers/workspace-bulk-ai.worker.ts': ['workers/workspace-bulk-ai.worker.ts', 'lib/full-translate-args.ts'],

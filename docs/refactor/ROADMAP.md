@@ -171,6 +171,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W7-05 | Suggestions service split | pure-move | todo | - |
 | W7-06a | Dictionary-reference service split: runs and reset | pure-move | todo | - |
 | W7-06b | Dictionary-reference service split: failures and indexer | pure-move | todo | - |
+| W7-06c | Dictionary-reference service split: status and retrieval | pure-move | todo | - |
 | W7-07 | Ollama service into `services/llm/` | pure-move | todo | - |
 | W7-08 | `createSlotPool` | refactor | todo | - |
 | W7-09 | `evaluateWorkspaceOptionsBatch` phases | refactor | todo | - |
@@ -297,7 +298,7 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
     `MCP-CHECK`, and W8-02 runs `D-PROC`), W9-01, W9-01b, W9-02, W9-03a-c, W9-04a-c, W9-05, W9-06, W9-07a-c, W9-09, D5, D6, W10-01.
   - `env:TEST` (`npm run test:db` or the TEST compose): W0-08a, W0-08b, W0-08r, W0-09a, W0-09b, W0-09c, W1-03,
     W1-05, W1-06, W1-07, W2-05a, W2-05b, W3-03, W3-04, W3-08, W3-10, W3-11, W3-12, W5-03, W5-09, W6-10a, W7-02a,
-    W7-02b, W7-03, W7-05, W7-06a, W7-06b, W7-11, W8-03a, W8-03b, W8-04, W8-05, W8-10, W8-11, W8-12, W8-13, W8-14,
+    W7-02b, W7-03, W7-05, W7-06a, W7-06b, W7-06c, W7-11, W8-03a, W8-03b, W8-04, W8-05, W8-10, W8-11, W8-12, W8-13, W8-14,
     W9-07a-c, W10-01, and any other wave whose `STD` run includes
     `test:db` (a change under `services/`, `workers/`, `db/` or `app/api`).
 - **Claim race.** After posting a claim (file or `env:` lock), re-read the tracking issue. If an overlapping claim
@@ -662,8 +663,8 @@ Steps (inside the window):
 2. In the live DB container, connected to `postgres`: terminate other sessions on `sims4_translation_hub`;
    `ALTER DATABASE sims4_translation_hub RENAME TO sims4_translation_hub_failed_<yyyymmddhhmm>`;
    `CREATE DATABASE sims4_translation_hub`.
-3. `cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub --no-owner --exit-on-error < <dump>"`
-   (cmd redirection, as `backup-db.ps1` does; PowerShell 5.1 pipes corrupt binary streams).
+3. `pg_restore` into `sims4_translation_hub` with the commands of `docs/ops/db-backup-restore.md`, "Restore for real"
+   (a throwaway container reads the dump; the old `docker exec -i ... < <dump>` is several times slower).
 4. SPEC step-3 queries equal the dump's saved baseline. App rollback to the image tag that matches the dump. `FREEZE`
    step 7. The `_failed_` database is dropped only after the next verified full dump. The DB name and URL stay the
    same, so no tracked file changes.
@@ -2947,7 +2948,9 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `tests/architecture/untouched-writers.test.ts` did not follow a barrel, so every caller of a moved writer would have
   left the list; it now follows named re-exports. (4) `check-untouched-writers.mjs` asks that a test names the writer's
   module at the merge base, which no test can do for a file the PR creates; a moved entry with the same symbol and the
-  same `characterizedBy` is now checked against the module it moved from. Scope, SPEC and data safety are unchanged.
+  same `characterizedBy` is now checked against the module it moved from. The PR that moves it also makes the test name
+  the new module, so the check still passes for the next PR that edits that file. Scope, SPEC and data safety are
+  unchanged.
 
 ### W7-06a Dictionary-reference service split: runs and reset
 - Type: pure-move; Size: block moves plus ~60; Deps: D4 (W3-08, W0-08a, W6-03, W6-10b inside); Parallel: yes with
@@ -2974,6 +2977,17 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `embedding-input.ts` (source hash and version constant) and `locale-config.ts` stay as W7-06a left them.
 - Verify / Acceptance / Rollback: as W7-06a.
 
+### W7-06c Dictionary-reference service split: status and retrieval
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-06b; Parallel: as W7-06a; OWNER-NOTIFY: no
+- Goal: added from the W7-06b review (2026-12-25). Plan 8 names two more files that no wave created, so
+  `services/dictionary-reference-memory.service.ts` still held about 1,000 lines of code and SPEC G6 (a facade of
+  re-exports) stayed unmet. Move the missing-reference diagnostics, index status, effective progress, operational
+  status and coverage merge into `services/dictionary-reference/status.service.ts`; the exact lookup, the vector SQL
+  builders, the lexical preflight and `getDictionaryReferenceMatches` into
+  `services/dictionary-reference/retrieval.service.ts`. The old file keeps only re-exports; its export names and the HNSW
+  predicate literals do not change.
+- Verify / Acceptance / Rollback: as W7-06a, and the old file holds only `export ... from` statements.
+
 ### W7-07 Ollama service into `services/llm/`
 - Type: pure-move; Size: block moves plus ~60; Deps: D4; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no
 - Goal: plan 6 minus the pool change: `local-ai-priority`, `provider-config`, `chat-invoke`, `rerank`; pools moved
@@ -2993,6 +3007,12 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Verify: `STD`; W3-07 test unchanged.
 - Acceptance: four copies gone; order, timeout and abort identical.
 - Rollback: `REVERT`.
+- Roadmap correction (at da25b86): the wave is three PRs. (1) The W3-07 test stubs the Redis limiter so that it always
+  admits, so no merged test covered the wait path that `createRateLimiter` rewrites: **W7-08a** pins it first, together
+  with the refusal texts and the reading of the limits, in `tests/slot-pool-rate-limit.test.ts` (no product code). (2)
+  The refactor itself changes about 620 lines, over the size budget, because the removed copies count: **W7-08b** adds
+  `createSlotPool` and moves the Ollama chat and OpenModel pools onto it, one per enqueue strategy; **W7-08c** moves
+  the 9Router and RAG pools and adds `createRateLimiter`. Both tests stay unchanged in b and c.
 
 ### W7-09 `evaluateWorkspaceOptionsBatch` phases
 - Type: refactor; Size: ~300; Deps: W7-04; Parallel: yes; OWNER-NOTIFY: no
@@ -3000,6 +3020,15 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Files: `services/evaluation.service.ts` (that function only).
 - Verify: `STD`; W3-02 snapshots unchanged.
 - Acceptance / Rollback: as goal / `REVERT`.
+- Roadmap correction (split, 2026-12-25): W3-02 does not reach the branches this wave touches: a skipped retry, the
+  option limit, a forced manual review, a passed row deadline, a deadline that runs out between two attempts, the safety
+  fallback and the queue callbacks. The function is also one closure of about 170 lines inside a block, so its
+  re-indentation alone is about 340 changed lines. The wave runs as three PRs: **W7-09a**, tests only: replay cases for
+  those branches in `tests/evaluation-flow.test.ts`, with new keys in `tests/fixtures/llm/eval-workspace.expected.json`
+  (existing keys byte-identical); **W7-09b**: `prepare` and `reconcile` become private functions and the counters move
+  into one `progress` object, the closure stays in place; **W7-09c**: the closure becomes the private `llmPass` and the
+  retry block `retryPass`, both moved with only their indentation and call names changed. b and c leave the W7-09a
+  fixture unchanged and run `STD` with `test:db`, `MOVE-CHECK` and `MCP-CHECK` (phase header).
 
 ### W7-10a Ops library parts into `services/ops/`
 - Type: pure-move; Size: block moves plus ~100; Deps: W7-03, W7-05; Parallel: yes with W7-08, W7-09; OWNER-NOTIFY: no
@@ -3040,6 +3069,15 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `evaluationReason`); `MCP-CHECK` (phase header).
 - Acceptance: a cancelled or failed batch never demotes or relabels a row whose result it applied.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-11 executor, 2026-12-25): the wave is two PRs. `scripts/check-untouched-writers.mjs` blocks
+  added lines in `workers/batch-translate.worker.ts` until a merged test characterizes it. W7-11a adds
+  `tests/db/batch-translate-worker.db.test.ts` with the old outcome (all four rows marked) and sets `characterizedBy` of
+  the worker's entry in `tests/architecture/untouched-writers.json`; W7-11b changes the worker and the expectations. The
+  test is the DB case, because importing the worker opens its Redis connection and the service writes the compared rows.
+- Roadmap correction (W7-11b, 2026-12-25): the queue retries a failed job (`attempts: 3` in `lib/queue.ts`), so a set held
+  in memory is empty in the next attempt, and an attempt that fails before it applies anything would still mark the rows
+  of the attempt before it. The applied ids are therefore kept in the job data: `lib/queue.ts` joins the Files line for
+  one optional field, `appliedTranslationIds`, on `WorkspaceBatchTranslateJobData`.
 
 ## Phase 8: hardening of destructive and exposed paths
 

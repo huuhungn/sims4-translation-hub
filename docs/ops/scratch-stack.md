@@ -33,8 +33,9 @@ selftest                # guard refusals and dump selection on fake inputs; touc
 `Sims4Hub_<Purpose>_<date>_vN.dump`, `.sha256` present, purpose not ending in `Slim` (any case), no
 `<dump>.slim-fixups.sql`. A slim dump is refused also with `-Dump` (it needs the multi-pass restore of
 [db-backup-restore.md](db-backup-restore.md)). It needs twice the dump size free on D:, stops scratch web and worker,
-drops and recreates `sims4_hub_scratch`, restores with `cmd.exe` redirection (Windows PowerShell 5.1 pipes corrupt
-binary streams), then runs `npm run db:migrate` against SCRATCH unless `-NoMigrate`. Baselines (`MCP-CHECK`,
+drops and recreates `sims4_hub_scratch`, restores from a throwaway `s4hub-scratch-restore` container that mounts the
+dump folder read-only (see "How a restore reads the dump" in [db-backup-restore.md](db-backup-restore.md); the dump
+must be on a local drive), then runs `npm run db:migrate` against SCRATCH unless `-NoMigrate`. Baselines (`MCP-CHECK`,
 `NET-CHECK`) always pass the pinned dump `D:\dev-cold\Sims4Hub_PreDeploy_2026-12-16_v2.dump` with `-Dump` (it replaced
 the lost `RefactorBase` dump; see `docs/refactor/ROADMAP.md`, "Pinned SCRATCH for baselines").
 

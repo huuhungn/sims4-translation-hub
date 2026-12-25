@@ -3025,6 +3025,13 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `evaluationReason`); `MCP-CHECK` (phase header).
 - Acceptance: a cancelled or failed batch never demotes or relabels a row whose result it applied.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-11 executor, 2026-12-25): (1) the queue retries a failed job (`attempts: 3` in `lib/queue.ts`),
+  so a set held in memory is empty in the next attempt, and an attempt that fails before it applies anything would
+  still mark the rows of the attempt before it. The applied ids are therefore kept in the job data: `lib/queue.ts` joins
+  the Files line for one optional field, `appliedTranslationIds`, on `WorkspaceBatchTranslateJobData`. (2) The test is
+  the DB case, `tests/db/batch-translate-worker.db.test.ts`: importing the worker opens its Redis connection, and the
+  statuses to compare are written by the service. Its first commit pins the old outcome (all four rows marked), the
+  change commit the new one; a third case covers the retry.
 
 ## Phase 8: hardening of destructive and exposed paths
 

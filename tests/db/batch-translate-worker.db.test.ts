@@ -73,8 +73,12 @@ async function runJob(jobId: string, reply: string, options: JobsOptions = {}, o
 }
 
 const marked = (reason: string) => ({ status: 'needs_review', reason });
+const applied = [1, 2].map((n) => ({
+  status: 'ai_translated',
+  reason: `Replayed reason ${n}. Draft model: ${REPLAY_MODEL} (default).`,
+}));
 
-test('a job cancelled after its second applied row marks every row', async () => {
+test('a job cancelled after its second applied row marks only the other rows', async () => {
   const jobId = 'cancel-after-two';
   const { error, rows } = await runJob(jobId, batchReply(TEXTS), { attempts: 3 }, (count) => {
     if (count === 2) {
@@ -82,15 +86,17 @@ test('a job cancelled after its second applied row marks every row', async () =>
     }
   });
   assert.equal(error, 'Stopped by the test');
-  assert.deepEqual(rows, Array.from({ length: 4 }, () => marked('Stopped by the test')));
+  assert.deepEqual(rows, [...applied, marked('Stopped by the test'), marked('Stopped by the test')]);
 });
 
-test('a job that fails on its third row marks every row', async () => {
+test('a job that fails on its third row marks only the rows it did not apply', async () => {
   const { error, rows } = await runJob('fail-after-two', batchReply(THIRD_ROW_FAILS));
-  assert.deepEqual(rows, Array.from({ length: 4 }, () => marked(`Batch AI translation failed for this chunk. ${error}`)));
+  const failed = marked(`Batch AI translation failed for this chunk. ${error}`);
+  assert.deepEqual(rows, [...applied, failed, failed]);
 });
 
-test('a retry that fails before it applies a row marks every row', async () => {
+test('a retry that fails before it applies a row keeps the rows of the first attempt', async () => {
   const { error, rows } = await runJob('retry-fails', batchReply(THIRD_ROW_FAILS), { attempts: 2, backoff: 0 });
-  assert.deepEqual(rows, Array.from({ length: 4 }, () => marked(`Batch AI translation failed for this chunk. ${error}`)));
+  const failed = marked(`Batch AI translation failed for this chunk. ${error}`);
+  assert.deepEqual(rows, [...applied, failed, failed]);
 });

@@ -5,7 +5,7 @@ import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { glossary, translations } from '../../db/schema';
 import { normalizeComparableText, stripVietnameseMarks } from '../../domain/evaluation/known-term-policies';
-import { stripProtectedSyntax } from '../../domain/text/protected-syntax';
+import { compareProtectedSyntax, stripProtectedSyntax } from '../../domain/text/protected-syntax';
 import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { EVALUATION_VERSION, buildEvaluationPromptHash, isCandidateScoreStale, type EvaluationFreshnessContext } from '../../lib/evaluation-metadata';
 import { decodeSimsText } from '../../lib/textUtils';
@@ -286,6 +286,13 @@ function isNonLanguageExactCopy(sourceText: string, targetText: string): boolean
   return Boolean(source && source === target && !/\p{L}/u.test(source));
 }
 
+/** Names of game assets (arrowGEN_01, "barPro2x1_EP03GEN placeholder description") that the game keeps in English on purpose. */
+function isInternalNameExactCopy(sourceText: string, targetText: string): boolean {
+  const source = normalizedText(sourceText);
+  if (!source || source !== normalizedText(targetText)) return false;
+  return /[a-z0-9]_[a-z0-9]/i.test(stripProtectedSyntax(source)) || /\bplaceholder (?:name|desc(?:ription)?)$/i.test(source);
+}
+
 function isProtectedOnlyExactCopy(sourceText: string, targetText: string): boolean {
   const source = normalizedText(sourceText);
   const target = normalizedText(targetText);
@@ -523,6 +530,7 @@ export function classifyApprovedQualityRow(input: {
     if (
       flag === 'source_copy' &&
       (isNonLanguageExactCopy(input.row.englishText, targetText) ||
+        isInternalNameExactCopy(input.row.englishText, targetText) ||
         isLikelyApprovedAuditProperNameCopy(input.row.englishText, targetText) ||
         isProtectedOnlyExactCopy(input.row.englishText, targetText))
     ) {
@@ -538,7 +546,8 @@ export function classifyApprovedQualityRow(input: {
     if (flag === 'mixed_language') addUnique(downgradeLanguageGuard ? warningReasons : severeReasons, 'mixed_language');
   }
 
-  if (safety.formatStatus === 'mismatch') {
+  // formatStatus also fails when only an English " - " is written another way in Vietnamese: no tag or variable is wrong then.
+  if (safety.formatStatus === 'mismatch' && !compareProtectedSyntax(input.row.englishText, targetText).matches) {
     addUnique(severeReasons, 'protected_syntax_mismatch');
   }
   const lockedMissingSameAsSource = lockedMissing.filter(

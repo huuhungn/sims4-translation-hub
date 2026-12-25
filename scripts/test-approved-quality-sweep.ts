@@ -205,6 +205,23 @@ async function main() {
   assert.equal(protectedMismatch.severity, 'severe');
   assert.ok(protectedMismatch.severeReasons.includes('protected_syntax_mismatch'));
 
+  const reasonsOf = (englishText: string, vietnameseText: string) =>
+    classifyApprovedQualityRow({
+      row: { id: 90, projectId: null, sourceScopeKey: 'BASE_GAME', dlcTag: null, englishText, vietnameseText, candidateScores: null },
+      glossaryEntries: [],
+      freshness,
+    }).reasons;
+  // An English dash that the Vietnamese sentence writes as a comma is not a tag mismatch; a lost variable beside it is.
+  assert.equal(
+    reasonsOf('{0.SimFirstName} is home - at last.', 'Cuối cùng {0.SimFirstName} cũng đã về nhà.').includes('protected_syntax_mismatch'),
+    false
+  );
+  assert.ok(reasonsOf('{0.SimFirstName} is home - at last.', 'Cuối cùng cũng đã về nhà.').includes('protected_syntax_mismatch'));
+  for (const assetName of ['arrowGEN_01', '(Debug) jig_3x3_solo_foalFrolic', 'barPro2x1_EP03GENportableLow placeholder description', 'pileSmallGENfish placeholder name']) {
+    assert.equal(reasonsOf(assetName, assetName).includes('source_copy'), false, assetName);
+  }
+  assert.ok(reasonsOf('Open the front door', 'Open the front door').includes('source_copy'));
+
   const glossaryMissing = classifyApprovedQualityRow({
     row: {
       id: 3,

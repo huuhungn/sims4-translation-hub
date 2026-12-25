@@ -379,239 +379,228 @@ async function prepareWorkspaceBatch(
   };
 }
 
-export async function evaluateWorkspaceOptionsBatch(
-  translation: TranslationForEvaluation,
-  options: WorkspaceBatchOption[],
-  runtime: WorkspaceBatchRuntime = {},
-  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
-): Promise<WorkspaceOptionBatchEvaluation[]> {
-  const evaluationStartedAt = Date.now();
-  const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
-  if (evaluableOptions.length === 0) return [];
-  const batch = await prepareWorkspaceBatch(translation, evaluableOptions, runtime, buildContextPack, evaluationStartedAt);
-  const { evaluationMode, contextPack, promptMode, llmOptions, prompts, thinkingEnabled, progress } = batch;
+// One LLM attempt: records the accepted scores in `progress` and returns the options that are still unscored.
+async function runWorkspaceBatchLlmPass(
+  batch: WorkspaceBatch,
+  optionsToScore: WorkspaceBatchOption[],
+  attemptLabel: string,
+  options: { retry?: boolean } = {}
+): Promise<WorkspaceBatchOption[]> {
+  const { translation, runtime, evaluationMode, contextPack, promptMode, prompts, thinkingEnabled, progress } = batch;
   const { parsedByOptionKey, evaluatedByLlmOptionKeys } = progress;
+  const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
+  const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
+  const parser = createJsonOutputParser(workspaceOptionBatchEvaluationSchema);
 
-  if (llmOptions.length > 0) {
-    const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
-    const retryLlmTimeoutMs = runtime.retryLlmTimeoutMs ?? getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode);
-    const parser = createJsonOutputParser(workspaceOptionBatchEvaluationSchema);
+  const llmOptionKeyByOptionKey = new Map(
+    optionsToScore.map((option, index) => [option.optionKey, `opt_${index + 1}`])
+  );
+  const optionKeyByLlmOptionKey = new Map(
+    [...llmOptionKeyByOptionKey.entries()].map(([optionKey, llmOptionKey]) => [llmOptionKey, optionKey])
+  );
+  const validOptionKeys = optionsToScore.map((option) => option.optionKey);
+  const validLlmOptionKeys = optionsToScore.map((option) => llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey);
+  const optionsText = optionsToScore
+    .map((option, index) => [
+      `[${index + 1}] optionKey=${llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey}`,
+      `Source: ${option.sourceLabel || option.kind}`,
+      `VI: ${option.suggestedText}`,
+    ].join('\n'))
+    .join('\n\n');
 
-    const invokeWorkspaceOptionScores = async (
-      optionsToScore: typeof llmOptions,
-      attemptLabel: string,
-      options: { retry?: boolean } = {}
-    ): Promise<typeof llmOptions> => {
-      const llmOptionKeyByOptionKey = new Map(
-        optionsToScore.map((option, index) => [option.optionKey, `opt_${index + 1}`])
-      );
-      const optionKeyByLlmOptionKey = new Map(
-        [...llmOptionKeyByOptionKey.entries()].map(([optionKey, llmOptionKey]) => [llmOptionKey, optionKey])
-      );
-      const validOptionKeys = optionsToScore.map((option) => option.optionKey);
-      const validLlmOptionKeys = optionsToScore.map((option) => llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey);
-      const optionsText = optionsToScore
-        .map((option, index) => [
-          `[${index + 1}] optionKey=${llmOptionKeyByOptionKey.get(option.optionKey) ?? option.optionKey}`,
-          `Source: ${option.sourceLabel || option.kind}`,
-          `VI: ${option.suggestedText}`,
-        ].join('\n'))
-        .join('\n\n');
-
-      let queueWaitStartedAt: number | null = null;
-      let acquiredAt: number | null = null;
-      const llmAttemptStartedAt = Date.now();
-      progress.llmAttemptCount += 1;
-      let rawEvaluationOutput: unknown;
-      try {
-        const requestedTimeoutMs = options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs;
-        const effectiveTimeoutMs = capAttemptTimeoutForRowDeadline(
-          requestedTimeoutMs,
-          runtime.rowDeadlineAtMs
-        );
-        if (effectiveTimeoutMs === null) {
-          progress.llmFallbackReason =
-            `${attemptLabel}: ${getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 0) ?? 'row_timeout'}`;
-          return optionsToScore;
-        }
-        const llmSlotOptions = {
-          label: `Batch option scoring for translation ${translation.id}`,
-          queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
-          onQueueWaitStart: async () => {
-            queueWaitStartedAt = Date.now();
-            await runtime.onLlmQueueWaitStart?.();
-          },
-          onAcquired: async () => {
-            acquiredAt = Date.now();
-            if (queueWaitStartedAt !== null) {
-              progress.ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
-            }
-            await runtime.onLlmBatchStart?.();
-          },
-        };
-        rawEvaluationOutput = await runEvaluationLlmTaskWithSlot(
-          async (signal) => {
-            if (options.retry) {
-              const promptInput = {
-                englishText: translation.englishText,
-                formatRules: contextPack.formatRules,
-                glossaryText: contextPack.glossaryText,
-                optionsText,
-                validOptionKeys: validLlmOptionKeys.join(', '),
-                format_instructions: parser.getFormatInstructions(),
-              };
-              const prompt = renderPromptTemplate(WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE, promptInput);
-              return invokeConfiguredChatTextWithSlot(
-                {
-                  prompt,
-                  modelName: getConfiguredEvaluationChatModelName(),
-                  timeoutMs: effectiveTimeoutMs,
-                  useFallbackBaseUrls: true,
-                  numPredict: numPredictWithThinking(WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT, thinkingEnabled),
-                  format: 'json',
-                  think: thinkingEnabled,
-                  signal,
-                },
-                llmSlotOptions
-              );
-            }
-
-            const promptInput = {
-              customGuidance: prompts.evaluationPrompt,
-              englishText: translation.englishText,
-              promptMode,
-              sourceMeta: contextPack.sourceMeta,
-              formatRules: contextPack.formatRules,
-              approvedMemory: contextPack.approvedMemory,
-              crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
-              dictionaryContext: contextPack.dictionaryContext,
-              qualityHintsText: contextPack.qualityHintsText,
-              candidateMemory: contextPack.candidateMemory,
-              glossaryText: contextPack.glossaryText,
-              pronounContext: contextPack.pronounContext,
-              optionsText,
-              validOptionKeys: validLlmOptionKeys.join(', '),
-              format_instructions: parser.getFormatInstructions(),
-            };
-            const prompt = renderPromptTemplate(WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE, promptInput);
-            return invokeConfiguredChatTextWithSlot(
-              {
-                prompt,
-                modelName: getConfiguredEvaluationChatModelName(),
-                timeoutMs: effectiveTimeoutMs,
-                useFallbackBaseUrls: true,
-                numPredict: numPredictWithThinking(WORKSPACE_BATCH_EVAL_NUM_PREDICT, thinkingEnabled),
-                format: 'json',
-                think: thinkingEnabled,
-                signal,
-              },
-              llmSlotOptions
-            );
-          },
-          {
-            label: `Batch option scoring for translation ${translation.id}`,
-            timeoutMs: effectiveTimeoutMs,
-          }
-        );
-      } catch (error) {
-        const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
-        progress.llmEvalMs += attemptDurationMs;
-        if (options.retry) {
-          progress.retryMs += attemptDurationMs;
-        }
-        const reason = error instanceof Error ? error.message : 'Unknown workspace option batch LLM failure';
-        progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
-        console.warn(
-          `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
-            'Keeping unscored options for the manual-review fallback.'
-        );
-        return optionsToScore;
-      }
-      const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
-      progress.llmEvalMs += attemptDurationMs;
-      if (options.retry) {
-        progress.retryMs += attemptDurationMs;
-      }
-      const parseStartedAt = Date.now();
-      let parsed: WorkspaceOptionBatchParsed;
-      try {
-        parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validLlmOptionKeys);
-      } catch (error) {
-        progress.parseMs += Date.now() - parseStartedAt;
-        const reason = error instanceof Error ? error.message : 'Unknown workspace option batch parse failure';
-        progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
-        console.warn(
-          `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
-            'Keeping unparsed options for the manual-review fallback.'
-        );
-        return optionsToScore;
-      }
-      parsed = {
-        optionScores: parsed.optionScores.map((score) => ({
-          ...score,
-          optionKey: optionKeyByLlmOptionKey.get(score.optionKey) ?? score.optionKey,
-        })),
-      };
-      progress.parseMs += Date.now() - parseStartedAt;
-      const reconciled = reconcileWorkspaceOptionBatchScores(
-        parsed,
-        validOptionKeys,
-        [...parsedByOptionKey.keys()]
-      );
-
-      for (const warning of reconciled.warnings) {
-        console.warn(`[Evaluation] ${attemptLabel} for translation ${translation.id}: ${warning}`);
-      }
-      for (const score of reconciled.acceptedScores) {
-        parsedByOptionKey.set(score.optionKey, score);
-        if (!evaluatedByLlmOptionKeys.includes(score.optionKey)) {
-          evaluatedByLlmOptionKeys.push(score.optionKey);
-        }
-      }
-
-      const missingOptionKeySet = new Set(reconciled.missingOptionKeys);
-      return optionsToScore.filter((option) => missingOptionKeySet.has(option.optionKey));
-    };
-
-    let missingLlmOptions = await invokeWorkspaceOptionScores(llmOptions, 'batch option scoring');
-    if (missingLlmOptions.length > 0 && !runtime.skipLlmRetry) {
-      missingLlmOptions = await invokeWorkspaceOptionScores(missingLlmOptions, 'batch option scoring retry', {
-        retry: true,
-      });
-      if ((evaluationMode === 'quality' || evaluationMode === 'deep') && missingLlmOptions.length > 1) {
-        const stillMissingAfterSingleOptionRescue: typeof llmOptions = [];
-        for (const option of missingLlmOptions) {
-          const missingSingleOption = await invokeWorkspaceOptionScores(
-            [option],
-            `single-option quality rescue for ${option.optionKey}`,
-            { retry: true }
-          );
-          stillMissingAfterSingleOptionRescue.push(...missingSingleOption);
-        }
-        missingLlmOptions = stillMissingAfterSingleOptionRescue;
-      }
-    } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
-      progress.retrySkipped = true;
+  let queueWaitStartedAt: number | null = null;
+  let acquiredAt: number | null = null;
+  const llmAttemptStartedAt = Date.now();
+  progress.llmAttemptCount += 1;
+  let rawEvaluationOutput: unknown;
+  try {
+    const requestedTimeoutMs = options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs;
+    const effectiveTimeoutMs = capAttemptTimeoutForRowDeadline(
+      requestedTimeoutMs,
+      runtime.rowDeadlineAtMs
+    );
+    if (effectiveTimeoutMs === null) {
       progress.llmFallbackReason =
-        progress.llmFallbackReason ??
-        `LLM retry skipped for latency-sensitive row; ${missingLlmOptions.length} option score(s) require manual review.`;
+        `${attemptLabel}: ${getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 0) ?? 'row_timeout'}`;
+      return optionsToScore;
     }
+    const llmSlotOptions = {
+      label: `Batch option scoring for translation ${translation.id}`,
+      queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
+      onQueueWaitStart: async () => {
+        queueWaitStartedAt = Date.now();
+        await runtime.onLlmQueueWaitStart?.();
+      },
+      onAcquired: async () => {
+        acquiredAt = Date.now();
+        if (queueWaitStartedAt !== null) {
+          progress.ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
+        }
+        await runtime.onLlmBatchStart?.();
+      },
+    };
+    rawEvaluationOutput = await runEvaluationLlmTaskWithSlot(
+      async (signal) => {
+        if (options.retry) {
+          const promptInput = {
+            englishText: translation.englishText,
+            formatRules: contextPack.formatRules,
+            glossaryText: contextPack.glossaryText,
+            optionsText,
+            validOptionKeys: validLlmOptionKeys.join(', '),
+            format_instructions: parser.getFormatInstructions(),
+          };
+          const prompt = renderPromptTemplate(WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE, promptInput);
+          return invokeConfiguredChatTextWithSlot(
+            {
+              prompt,
+              modelName: getConfiguredEvaluationChatModelName(),
+              timeoutMs: effectiveTimeoutMs,
+              useFallbackBaseUrls: true,
+              numPredict: numPredictWithThinking(WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT, thinkingEnabled),
+              format: 'json',
+              think: thinkingEnabled,
+              signal,
+            },
+            llmSlotOptions
+          );
+        }
 
-    progress.missingLlmOptionCount = missingLlmOptions.length;
-    if (missingLlmOptions.length > 0) {
-      progress.llmFallbackReason =
-        progress.llmFallbackReason ??
-        `LLM omitted ${missingLlmOptions.length} option score(s): ${missingLlmOptions
-          .map((option) => option.optionKey)
-          .join(', ')}`;
-      console.warn(
-        `[Evaluation] Translation ${translation.id}: using manual-review fallback for ${missingLlmOptions.length} ` +
-          `workspace option(s) omitted by LLM: ${missingLlmOptions.map((option) => option.optionKey).join(', ')}`
-      );
+        const promptInput = {
+          customGuidance: prompts.evaluationPrompt,
+          englishText: translation.englishText,
+          promptMode,
+          sourceMeta: contextPack.sourceMeta,
+          formatRules: contextPack.formatRules,
+          approvedMemory: contextPack.approvedMemory,
+          crossLocaleExactReferences: contextPack.crossLocaleExactReferences,
+          dictionaryContext: contextPack.dictionaryContext,
+          qualityHintsText: contextPack.qualityHintsText,
+          candidateMemory: contextPack.candidateMemory,
+          glossaryText: contextPack.glossaryText,
+          pronounContext: contextPack.pronounContext,
+          optionsText,
+          validOptionKeys: validLlmOptionKeys.join(', '),
+          format_instructions: parser.getFormatInstructions(),
+        };
+        const prompt = renderPromptTemplate(WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE, promptInput);
+        return invokeConfiguredChatTextWithSlot(
+          {
+            prompt,
+            modelName: getConfiguredEvaluationChatModelName(),
+            timeoutMs: effectiveTimeoutMs,
+            useFallbackBaseUrls: true,
+            numPredict: numPredictWithThinking(WORKSPACE_BATCH_EVAL_NUM_PREDICT, thinkingEnabled),
+            format: 'json',
+            think: thinkingEnabled,
+            signal,
+          },
+          llmSlotOptions
+        );
+      },
+      {
+        label: `Batch option scoring for translation ${translation.id}`,
+        timeoutMs: effectiveTimeoutMs,
+      }
+    );
+  } catch (error) {
+    const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
+    progress.llmEvalMs += attemptDurationMs;
+    if (options.retry) {
+      progress.retryMs += attemptDurationMs;
+    }
+    const reason = error instanceof Error ? error.message : 'Unknown workspace option batch LLM failure';
+    progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
+    console.warn(
+      `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
+        'Keeping unscored options for the manual-review fallback.'
+    );
+    return optionsToScore;
+  }
+  const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
+  progress.llmEvalMs += attemptDurationMs;
+  if (options.retry) {
+    progress.retryMs += attemptDurationMs;
+  }
+  const parseStartedAt = Date.now();
+  let parsed: WorkspaceOptionBatchParsed;
+  try {
+    parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validLlmOptionKeys);
+  } catch (error) {
+    progress.parseMs += Date.now() - parseStartedAt;
+    const reason = error instanceof Error ? error.message : 'Unknown workspace option batch parse failure';
+    progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
+    console.warn(
+      `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
+        'Keeping unparsed options for the manual-review fallback.'
+    );
+    return optionsToScore;
+  }
+  parsed = {
+    optionScores: parsed.optionScores.map((score) => ({
+      ...score,
+      optionKey: optionKeyByLlmOptionKey.get(score.optionKey) ?? score.optionKey,
+    })),
+  };
+  progress.parseMs += Date.now() - parseStartedAt;
+  const reconciled = reconcileWorkspaceOptionBatchScores(
+    parsed,
+    validOptionKeys,
+    [...parsedByOptionKey.keys()]
+  );
+
+  for (const warning of reconciled.warnings) {
+    console.warn(`[Evaluation] ${attemptLabel} for translation ${translation.id}: ${warning}`);
+  }
+  for (const score of reconciled.acceptedScores) {
+    parsedByOptionKey.set(score.optionKey, score);
+    if (!evaluatedByLlmOptionKeys.includes(score.optionKey)) {
+      evaluatedByLlmOptionKeys.push(score.optionKey);
     }
   }
 
-  return reconcileWorkspaceBatch(batch);
+  const missingOptionKeySet = new Set(reconciled.missingOptionKeys);
+  return optionsToScore.filter((option) => missingOptionKeySet.has(option.optionKey));
+}
+
+async function runWorkspaceBatchRetryPass(batch: WorkspaceBatch, missingLlmOptions: WorkspaceBatchOption[]): Promise<void> {
+  const { translation, runtime, evaluationMode, progress } = batch;
+  if (missingLlmOptions.length > 0 && !runtime.skipLlmRetry) {
+    missingLlmOptions = await runWorkspaceBatchLlmPass(batch, missingLlmOptions, 'batch option scoring retry', {
+      retry: true,
+    });
+    if ((evaluationMode === 'quality' || evaluationMode === 'deep') && missingLlmOptions.length > 1) {
+      const stillMissingAfterSingleOptionRescue: WorkspaceBatchOption[] = [];
+      for (const option of missingLlmOptions) {
+        const missingSingleOption = await runWorkspaceBatchLlmPass(
+          batch,
+          [option],
+          `single-option quality rescue for ${option.optionKey}`,
+          { retry: true }
+        );
+        stillMissingAfterSingleOptionRescue.push(...missingSingleOption);
+      }
+      missingLlmOptions = stillMissingAfterSingleOptionRescue;
+    }
+  } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
+    progress.retrySkipped = true;
+    progress.llmFallbackReason =
+      progress.llmFallbackReason ??
+      `LLM retry skipped for latency-sensitive row; ${missingLlmOptions.length} option score(s) require manual review.`;
+  }
+
+  progress.missingLlmOptionCount = missingLlmOptions.length;
+  if (missingLlmOptions.length > 0) {
+    progress.llmFallbackReason =
+      progress.llmFallbackReason ??
+      `LLM omitted ${missingLlmOptions.length} option score(s): ${missingLlmOptions
+        .map((option) => option.optionKey)
+        .join(', ')}`;
+    console.warn(
+      `[Evaluation] Translation ${translation.id}: using manual-review fallback for ${missingLlmOptions.length} ` +
+        `workspace option(s) omitted by LLM: ${missingLlmOptions.map((option) => option.optionKey).join(', ')}`
+    );
+  }
 }
 
 function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEvaluation[] {
@@ -802,6 +791,23 @@ function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEva
       },
     };
   });
+}
+
+export async function evaluateWorkspaceOptionsBatch(
+  translation: TranslationForEvaluation,
+  options: WorkspaceBatchOption[],
+  runtime: WorkspaceBatchRuntime = {},
+  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
+): Promise<WorkspaceOptionBatchEvaluation[]> {
+  const evaluationStartedAt = Date.now();
+  const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
+  if (evaluableOptions.length === 0) return [];
+  const batch = await prepareWorkspaceBatch(translation, evaluableOptions, runtime, buildContextPack, evaluationStartedAt);
+  if (batch.llmOptions.length > 0) {
+    const missingLlmOptions = await runWorkspaceBatchLlmPass(batch, batch.llmOptions, 'batch option scoring');
+    await runWorkspaceBatchRetryPass(batch, missingLlmOptions);
+  }
+  return reconcileWorkspaceBatch(batch);
 }
 
 export async function evaluateSingleTranslationText(

@@ -1,7 +1,7 @@
 {
   "scripts/test-ai-task-workspace-links.ts": 145,
   "scripts/test-approved-quality-sweep.ts": 24,
-  "scripts/test-auth-guards.ts": 4,
+  "scripts/test-auth-guards.ts": 2,
   "scripts/test-dictionary-import-hardening.ts": 29,
   "scripts/test-dictionary-reindex-classification.ts": 29,
   "scripts/test-evaluation-guards.ts": 359,

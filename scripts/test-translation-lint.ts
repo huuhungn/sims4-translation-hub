@@ -82,6 +82,11 @@ assert.ok(credit('Jill will change this.', 'Lemt sẽ thay đổi điều này.'
 assert.equal(credit('Is this wood locally-sourced?', 'Gỗ này có phải từ địa phương không?'), false, 'ordinary words');
 assert.equal(credit('Read the Translation', 'Đọc Bản Dịch'), false, 'the source is about a translation');
 assert.equal(credit('Visit www.ea.com', 'Truy cập www.ea.com'), false, 'a site of the source');
+assert.ok(credit('See the town.', 'Ghé choithesim.com.'), 'a website at the end of a sentence');
+assert.ok(credit('Visit www.ea.com', 'Truy cập choithesim.com'), 'another site than the one of the source');
+assert.ok(credit('Good morning.', 'Dịch bởi Ai Đó.'), 'a translated-by line');
+assert.equal(credit('The epidemic script', 'Kịch bản dịch bệnh'), false, 'epidemic, not translation');
+assert.equal(credit('Ask them to move over', 'Bảo người dịch sang một bên'), false, 'to move over');
 assert.equal(codes('Get-Up! Clock', 'Đồng Hồ Get-Up!').includes('end_punctuation'), false, 'a hyphenated name counts as one word');
 assert.ok(codes('A! B', 'xA!').includes('end_punctuation'), 'only a whole word counts');
 assert.ok(codes('Get Up Alarm Clock', 'Đồng Hồ Báo Thức Get Up!').includes('end_punctuation'), 'the source must have the name with its mark');

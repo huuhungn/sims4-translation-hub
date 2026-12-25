@@ -42,7 +42,7 @@ export type TranslationLintIssue = {
 /**
  * Style-level warnings a reviewer may dismiss on one row. Everything else is a hard defect or a review blocker:
  * encoding_damage (U+FFFD boxes), syntax_mismatch and stray_angle_bracket (the game cuts the text or misreads tags),
- * escaped_quote (the game prints the backslash), and the
+ * escaped_quote (the game prints the backslash), translator_credit (a planted name or advert), and the
  * technical text hygiene codes (not_nfc, lookalike_characters, invisible_characters).
  */
 export const DISMISSABLE_LINT_CODES: ReadonlySet<string> = new Set<TranslationLintCode>([
@@ -69,11 +69,17 @@ type Segment = { text: string; isProtected: boolean };
 
 // Community translations that were imported once had the translator's name, an advert or a site planted in game text.
 const PLANTED_CREDITS: { target: RegExp; source: RegExp }[] = [
-  { target: /https?:\/\/|\bwww\.|(?<![\w-])[\w-]{3,}\.(?:com|vn|net|org)(?![\w.])/i, source: /https?:\/\/|\bwww\.|\.(?:com|vn|net|org)\b/i },
-  { target: /việt h(?:óa|oá)(?!\p{L})|(?<!\p{L})(?:bản dịch|người dịch|dịch giả)(?!\p{L}| chuyển)/iu, source: /translat|vietnam|interpret/i },
+  { target: /việt h(?:óa|oá)(?!\p{L})|(?<!\p{L})(?:bản dịch|người dịch|dịch giả)(?!\p{L}| (?:chuyển|bệnh|vụ|sang))|(?<!\p{L})dịch bởi(?!\p{L})/iu, source: /translat|vietnam|interpret/i },
   { target: /phiên bản .*thực hiện bởi/iu, source: /\bby\b/i },
   { target: /(?<!\p{L})(?:phuong khong|(?:admin )?lemt)(?!\p{L})/iu, source: /phuong khong|lemt/i },
 ];
+const WEBSITE = /(?<![\w-])[\w-]{3,}\.(?:com|vn|net|org|info|me)(?!\w|\.\w)/gi;
+
+function hasPlantedCredit(source: string, target: string) {
+  const sourceText = source.toLowerCase();
+  return PLANTED_CREDITS.some((credit) => credit.target.test(target) && !credit.source.test(source))
+    || (target.match(WEBSITE) ?? []).some((site) => !sourceText.includes(site.toLowerCase()));
+}
 
 // ZWJ/ZWNJ (U+200D/U+200C) are left alone: they are meaningful inside emoji and some scripts.
 const INVISIBLE_PATTERN = /[\u200B\u2060\uFEFF\u00A0]/;
@@ -573,7 +579,7 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     });
   }
 
-  if (PLANTED_CREDITS.some((credit) => credit.target.test(target) && !credit.source.test(source))) {
+  if (hasPlantedCredit(source, target)) {
     issues.push({ code: 'translator_credit', message: 'Names a translator, a translation or a website that the source does not have.' });
   }
 

@@ -127,7 +127,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   ],
   'services/workspace.service.ts': 'services/workspace.service.ts',
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
-  'workers/evaluation.worker.ts': 'workers/evaluation.worker.ts',
+  'workers/evaluation.worker.ts': [
+    'workers/evaluation.worker.ts',
+    'services/evaluation/run-circuit.ts',
+    'services/evaluation/run-row.ts',
+  ],
   'workers/knowledge-sync.worker.ts': 'workers/knowledge-sync.worker.ts',
   'workers/workspace-ai-generation.worker.ts': 'workers/workspace-ai-generation.worker.ts',
   'workers/workspace-bulk-ai.worker.ts': ['workers/workspace-bulk-ai.worker.ts', 'lib/full-translate-args.ts'],

@@ -240,30 +240,35 @@ export async function evaluateTranslationCandidates(
   };
 }
 
-export async function evaluateWorkspaceOptionsBatch(
+type WorkspaceBatchOption = Pick<WorkspaceOptionDto, 'optionKey' | 'suggestedText' | 'sourceLabel' | 'kind'>;
+
+interface WorkspaceBatchRuntime {
+  onLlmQueueWaitStart?: () => void | Promise<void>;
+  onLlmBatchStart?: () => void | Promise<void>;
+  sourceCircuitBreaker?: RagSourceCircuitBreaker;
+  ragBudgetProfile?: RagRetrievalBudgetProfile;
+  useForceApprovalSafetyFallback?: boolean;
+  llmTimeoutMs?: number;
+  retryLlmTimeoutMs?: number;
+  maxLlmOptions?: number;
+  skipLlmRetry?: boolean;
+  forceSkipPronounAdvisory?: boolean;
+  forceManualReviewReason?: string;
+  rowDeadlineAtMs?: number;
+  evaluationMode?: EvaluationMode;
+}
+
+// The inputs every phase reads, plus `progress`, the only part that the LLM and retry passes change.
+type WorkspaceBatch = Awaited<ReturnType<typeof prepareWorkspaceBatch>>;
+
+async function prepareWorkspaceBatch(
   translation: TranslationForEvaluation,
-  options: Array<Pick<WorkspaceOptionDto, 'optionKey' | 'suggestedText' | 'sourceLabel' | 'kind'>>,
-  runtime: {
-    onLlmQueueWaitStart?: () => void | Promise<void>;
-    onLlmBatchStart?: () => void | Promise<void>;
-    sourceCircuitBreaker?: RagSourceCircuitBreaker;
-    ragBudgetProfile?: RagRetrievalBudgetProfile;
-    useForceApprovalSafetyFallback?: boolean;
-    llmTimeoutMs?: number;
-    retryLlmTimeoutMs?: number;
-    maxLlmOptions?: number;
-    skipLlmRetry?: boolean;
-    forceSkipPronounAdvisory?: boolean;
-    forceManualReviewReason?: string;
-    rowDeadlineAtMs?: number;
-    evaluationMode?: EvaluationMode;
-  } = {},
-  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
-): Promise<WorkspaceOptionBatchEvaluation[]> {
-  const evaluationStartedAt = Date.now();
+  evaluableOptions: WorkspaceBatchOption[],
+  runtime: WorkspaceBatchRuntime,
+  buildContextPack: typeof buildAiContextPack,
+  evaluationStartedAt: number
+) {
   const evaluationMode = runtime.evaluationMode ?? 'quality';
-  const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
-  if (evaluableOptions.length === 0) return [];
   const initialRowDeadlineFallbackReason = getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 10_000);
   const initialForceManualReviewReason =
     runtime.forceManualReviewReason?.trim() ||
@@ -340,17 +345,52 @@ export async function evaluateWorkspaceOptionsBatch(
     .map((entry) => entry.option.optionKey);
   const deferredLlmOptionKeySet = new Set(deferredLlmOptionKeys);
   const prompts = await getActivePrompts();
-  const parsedByOptionKey = new Map<string, WorkspaceOptionParsedScore>();
-  const evaluatedByLlmOptionKeys: string[] = [];
   const thinkingEnabled = evaluationMode === 'deep';
-  let ollamaQueueWaitMs = 0;
-  let llmEvalMs = 0;
-  let parseMs = 0;
-  let retryMs = 0;
-  let llmAttemptCount = 0;
-  let missingLlmOptionCount = 0;
-  let llmFallbackReason: string | null = forceManualReviewReason;
-  let retrySkipped = false;
+
+  return {
+    translation,
+    runtime,
+    evaluationStartedAt,
+    evaluationMode,
+    evaluableOptions,
+    contextPack,
+    contextBuildMs,
+    safetyByOptionKey,
+    promptMode,
+    forceManualReviewReason,
+    llmOptions,
+    deferredLlmOptionKeys,
+    deferredLlmOptionKeySet,
+    prompts,
+    thinkingEnabled,
+    progress: {
+      parsedByOptionKey: new Map<string, WorkspaceOptionParsedScore>(),
+      evaluatedByLlmOptionKeys: [] as string[],
+      ollamaQueueWaitMs: 0,
+      llmEvalMs: 0,
+      parseMs: 0,
+      retryMs: 0,
+      llmAttemptCount: 0,
+      // A forced manual review sends no option to the LLM, so every deferred option counts as missing.
+      missingLlmOptionCount: forceManualReviewReason ? deferredLlmOptionKeys.length : 0,
+      llmFallbackReason: forceManualReviewReason,
+      retrySkipped: false,
+    },
+  };
+}
+
+export async function evaluateWorkspaceOptionsBatch(
+  translation: TranslationForEvaluation,
+  options: WorkspaceBatchOption[],
+  runtime: WorkspaceBatchRuntime = {},
+  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
+): Promise<WorkspaceOptionBatchEvaluation[]> {
+  const evaluationStartedAt = Date.now();
+  const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
+  if (evaluableOptions.length === 0) return [];
+  const batch = await prepareWorkspaceBatch(translation, evaluableOptions, runtime, buildContextPack, evaluationStartedAt);
+  const { evaluationMode, contextPack, promptMode, llmOptions, prompts, thinkingEnabled, progress } = batch;
+  const { parsedByOptionKey, evaluatedByLlmOptionKeys } = progress;
 
   if (llmOptions.length > 0) {
     const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
@@ -381,7 +421,7 @@ export async function evaluateWorkspaceOptionsBatch(
       let queueWaitStartedAt: number | null = null;
       let acquiredAt: number | null = null;
       const llmAttemptStartedAt = Date.now();
-      llmAttemptCount += 1;
+      progress.llmAttemptCount += 1;
       let rawEvaluationOutput: unknown;
       try {
         const requestedTimeoutMs = options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs;
@@ -390,7 +430,7 @@ export async function evaluateWorkspaceOptionsBatch(
           runtime.rowDeadlineAtMs
         );
         if (effectiveTimeoutMs === null) {
-          llmFallbackReason =
+          progress.llmFallbackReason =
             `${attemptLabel}: ${getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 0) ?? 'row_timeout'}`;
           return optionsToScore;
         }
@@ -404,7 +444,7 @@ export async function evaluateWorkspaceOptionsBatch(
           onAcquired: async () => {
             acquiredAt = Date.now();
             if (queueWaitStartedAt !== null) {
-              ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
+              progress.ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
             }
             await runtime.onLlmBatchStart?.();
           },
@@ -475,12 +515,12 @@ export async function evaluateWorkspaceOptionsBatch(
         );
       } catch (error) {
         const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
-        llmEvalMs += attemptDurationMs;
+        progress.llmEvalMs += attemptDurationMs;
         if (options.retry) {
-          retryMs += attemptDurationMs;
+          progress.retryMs += attemptDurationMs;
         }
         const reason = error instanceof Error ? error.message : 'Unknown workspace option batch LLM failure';
-        llmFallbackReason = `${attemptLabel}: ${reason}`;
+        progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
         console.warn(
           `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
             'Keeping unscored options for the manual-review fallback.'
@@ -488,18 +528,18 @@ export async function evaluateWorkspaceOptionsBatch(
         return optionsToScore;
       }
       const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
-      llmEvalMs += attemptDurationMs;
+      progress.llmEvalMs += attemptDurationMs;
       if (options.retry) {
-        retryMs += attemptDurationMs;
+        progress.retryMs += attemptDurationMs;
       }
       const parseStartedAt = Date.now();
       let parsed: WorkspaceOptionBatchParsed;
       try {
         parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validLlmOptionKeys);
       } catch (error) {
-        parseMs += Date.now() - parseStartedAt;
+        progress.parseMs += Date.now() - parseStartedAt;
         const reason = error instanceof Error ? error.message : 'Unknown workspace option batch parse failure';
-        llmFallbackReason = `${attemptLabel}: ${reason}`;
+        progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
         console.warn(
           `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
             'Keeping unparsed options for the manual-review fallback.'
@@ -512,7 +552,7 @@ export async function evaluateWorkspaceOptionsBatch(
           optionKey: optionKeyByLlmOptionKey.get(score.optionKey) ?? score.optionKey,
         })),
       };
-      parseMs += Date.now() - parseStartedAt;
+      progress.parseMs += Date.now() - parseStartedAt;
       const reconciled = reconcileWorkspaceOptionBatchScores(
         parsed,
         validOptionKeys,
@@ -551,16 +591,16 @@ export async function evaluateWorkspaceOptionsBatch(
         missingLlmOptions = stillMissingAfterSingleOptionRescue;
       }
     } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
-      retrySkipped = true;
-      llmFallbackReason =
-        llmFallbackReason ??
+      progress.retrySkipped = true;
+      progress.llmFallbackReason =
+        progress.llmFallbackReason ??
         `LLM retry skipped for latency-sensitive row; ${missingLlmOptions.length} option score(s) require manual review.`;
     }
 
-    missingLlmOptionCount = missingLlmOptions.length;
+    progress.missingLlmOptionCount = missingLlmOptions.length;
     if (missingLlmOptions.length > 0) {
-      llmFallbackReason =
-        llmFallbackReason ??
+      progress.llmFallbackReason =
+        progress.llmFallbackReason ??
         `LLM omitted ${missingLlmOptions.length} option score(s): ${missingLlmOptions
           .map((option) => option.optionKey)
           .join(', ')}`;
@@ -569,9 +609,17 @@ export async function evaluateWorkspaceOptionsBatch(
           `workspace option(s) omitted by LLM: ${missingLlmOptions.map((option) => option.optionKey).join(', ')}`
       );
     }
-  } else if (forceManualReviewReason && deferredLlmOptionKeys.length > 0) {
-    missingLlmOptionCount = deferredLlmOptionKeys.length;
   }
+
+  return reconcileWorkspaceBatch(batch);
+}
+
+function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEvaluation[] {
+  const { translation, runtime, evaluationStartedAt, evaluationMode, evaluableOptions, contextPack, contextBuildMs } = batch;
+  const { safetyByOptionKey, forceManualReviewReason, llmOptions, deferredLlmOptionKeys } = batch;
+  const { deferredLlmOptionKeySet, prompts, thinkingEnabled } = batch;
+  const { parsedByOptionKey, evaluatedByLlmOptionKeys, ollamaQueueWaitMs, llmEvalMs, parseMs, retryMs } = batch.progress;
+  const { llmAttemptCount, missingLlmOptionCount, llmFallbackReason, retrySkipped } = batch.progress;
 
   const deferredFallbackReason = deferredLlmOptionKeys.length > 0
     ? `Deferred ${deferredLlmOptionKeys.length} option(s) due ${

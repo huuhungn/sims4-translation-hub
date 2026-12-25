@@ -3097,12 +3097,20 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
   step in D5)
 - Goal: security M1, M2 (part): no fallback secret outside tests; `ADMIN_SESSION_SECRET` required (min 32) in the env
   schema; server-side expiry for every token.
-- Files: the session module under `lib/` (claim names it), `lib/env.ts`, `.env.example`, `tests/proxy-auth.test.ts`.
+- Files: `lib/admin-session.ts`, `lib/env.ts`, `instrumentation.ts` (new), `docker-compose.yml` (the
+  `ADMIN_SESSION_SECRET` line in `x-app-env`), `.env.example`, `README.md`, `scripts/run-tests.mjs` (a forced test
+  value), `tests/proxy-auth.test.ts`, `tests/env-example-parity.test.ts`, `tests/compose-safe-defaults.test.ts`.
 - Steps: the D5 owner generates and sets `ADMIN_SESSION_SECRET` in the live `.env` before `DEPLOY` step 5 (never
   printed); the notice says existing sessions log out once.
 - Verify: `STD`; proxy test extended (expired token 401; missing secret fails startup outside tests); on SCRATCH: login,
   then an expired token is refused.
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-25): the Files line named only the session module, `lib/env.ts`, `.env.example` and the
+  proxy test. That cannot make a missing secret fail the startup of `web`: `proxy.ts` never imports `lib/env.ts`
+  (security M1), and the standalone server loads it only with the first route that needs it. `instrumentation.ts` now
+  loads it at server start (the worker already did), and compose requires the key like `ADMIN_PASSWORD`, so a deploy
+  without it stops at `LIVE-COMPOSE config`, before a container is replaced. A session without "remember" lasts 12
+  hours (security M1). From this merge on, host scripts that load `lib/env.ts` need the key in `.env` too.
 
 ### W8-06b Login throttling and constant-time compare
 - Type: security-fix; Size: ~150; Deps: W8-06a; Parallel: as W8-06a; OWNER-NOTIFY: no

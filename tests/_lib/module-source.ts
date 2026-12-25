@@ -94,7 +94,14 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/ai-context-pack.service.ts': 'services/ai-context-pack.service.ts',
   'services/batch-translation.service.ts': 'services/batch-translation.service.ts',
   'services/context.service.ts': 'services/context.service.ts',
-  'services/dictionary-reference-memory.service.ts': 'services/dictionary-reference-memory.service.ts',
+  'services/dictionary-reference-memory.service.ts': [
+    'services/dictionary-reference-memory.service.ts',
+    'services/dictionary-reference/embedding-input.ts',
+    'services/dictionary-reference/locale-config.ts',
+    'services/dictionary-reference/runs.service.ts',
+    'services/dictionary-reference/failures.service.ts',
+    'services/dictionary-reference/reset.service.ts',
+  ],
   'services/evaluation.service.ts': [
     'services/evaluation.service.ts',
     'services/evaluation/timeouts.ts',
@@ -127,7 +134,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'services/rag-health.service.ts': 'services/rag-health.service.ts',
   'services/rag-retrieval.service.ts': 'services/rag-retrieval.service.ts',
   'services/semantic-memory.service.ts': 'services/semantic-memory.service.ts',
-  'services/translation-suggestions.service.ts': 'services/translation-suggestions.service.ts',
+  'services/translation-suggestions.service.ts': [
+    'services/translation-suggestions.service.ts',
+    'services/suggestions/workspace-options.service.ts',
+    'services/suggestions/crud.service.ts',
+  ],
   'services/wiki-run-archive.service.ts': [
     'services/wiki-run-archive.service.ts',
     'domain/knowledge/wiki-run-fingerprint.ts',

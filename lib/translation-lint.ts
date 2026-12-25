@@ -660,7 +660,9 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
   }
 
   const sourceNumbers = extractNumbers(source);
-  const targetNumbers = extractNumbers(target);
+  // Vietnamese names Monday to Saturday by number: a calendar's M T W T F S is T2 T3 T4 T5 T6 T7.
+  const isWeekdayLetters = /^[SMTWF](?:\s+[SMTWF])*$/.test(source.replace(/<[^>]*>/g, '').trim());
+  const targetNumbers = extractNumbers(isWeekdayLetters ? target.replace(/\bT[2-7]\b/g, '') : target);
   if (sourceNumbers.join('|') !== targetNumbers.join('|')) {
     issues.push({
       code: 'number_mismatch',

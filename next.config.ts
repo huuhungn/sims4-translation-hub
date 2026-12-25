@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: 'standalone',
   /** Exclude Node.js-only packages from the Next.js webpack bundle */
-  serverExternalPackages: ['postgres', 'drizzle-orm'],
+  // unzipper (through exceljs) lazily requires the optional @aws-sdk/client-s3, which the bundler cannot resolve.
+  serverExternalPackages: ['postgres', 'drizzle-orm', 'unzipper'],
   turbopack: {
     root: process.cwd(),
   },

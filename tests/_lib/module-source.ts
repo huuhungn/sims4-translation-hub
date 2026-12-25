@@ -133,6 +133,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/translation-suggestions.service.ts',
     'services/suggestions/workspace-options.service.ts',
     'services/suggestions/crud.service.ts',
+    'services/suggestions/scores.service.ts',
+    'services/suggestions/bulk-approve.service.ts',
   ],
   'services/wiki-run-archive.service.ts': [
     'services/wiki-run-archive.service.ts',

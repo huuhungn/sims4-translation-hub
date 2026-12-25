@@ -2943,7 +2943,9 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `tests/architecture/untouched-writers.test.ts` did not follow a barrel, so every caller of a moved writer would have
   left the list; it now follows named re-exports. (4) `check-untouched-writers.mjs` asks that a test names the writer's
   module at the merge base, which no test can do for a file the PR creates; a moved entry with the same symbol and the
-  same `characterizedBy` is now checked against the module it moved from. Scope, SPEC and data safety are unchanged.
+  same `characterizedBy` is now checked against the module it moved from. The PR that moves it also makes the test name
+  the new module, so the check still passes for the next PR that edits that file. Scope, SPEC and data safety are
+  unchanged.
 
 ### W7-06a Dictionary-reference service split: runs and reset
 - Type: pure-move; Size: block moves plus ~60; Deps: D4 (W3-08, W0-08a, W6-03, W6-10b inside); Parallel: yes with

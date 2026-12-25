@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readModuleSource } from '../tests/_lib/module-source';
 import { getSafeNextPath } from '../lib/safe-next-path';
 
@@ -45,6 +46,11 @@ assert.match(proxySource, /getSafeNextPath\(request\.nextUrl\.searchParams\.get\
 
 const seedSource = readModuleSource('app/api/debug/seed/route.ts');
 assert.doesNotMatch(seedSource, /export async function GET/, 'seed must not change data on GET');
+
+// W8-07: a GET to this route, so any link, started or stopped the embedding job.
+for (const route of ['app/api/etl/embed/route.ts']) {
+  assert.ok(!existsSync(route), `${route} was removed on purpose`);
+}
 
 const loginSource = readModuleSource('app/login/page.tsx');
 assert.match(loginSource, /from '@\/lib\/safe-next-path'/);

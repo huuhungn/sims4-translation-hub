@@ -21,6 +21,5 @@
   "app/packs/page.tsx": 1,
   "app/page.tsx": 1,
   "contracts/workspace.ts": 2,
-  "lib/api-response.ts": 1,
-  "lib/knowledge-sync.manager.ts": 1
+  "lib/api-response.ts": 1
 }

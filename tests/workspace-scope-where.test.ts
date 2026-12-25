@@ -1,7 +1,7 @@
-// Pins the WHERE every bulk-delete path sends today, without a database. The where builders inside
-// services/workspace.service.ts are module-private, so the two bulk-delete functions run against a recording fake of
-// `db` and each captured WHERE is rendered with drizzle's `.toSQL()`. Since W1-06 the scope delete keeps approved and
-// human_edited rows unless `includeApproved` is passed.
+// Pins the WHERE every bulk-delete path sends today, without a database. The where builders live in
+// services/workspace/filters-sql.ts; to pin what is really sent, the two bulk-delete functions run against a
+// recording fake of `db` and each captured WHERE is rendered with drizzle's `.toSQL()`. Since W1-06 the scope delete
+// keeps approved and human_edited rows unless `includeApproved` is passed.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import type { SQL } from 'drizzle-orm';

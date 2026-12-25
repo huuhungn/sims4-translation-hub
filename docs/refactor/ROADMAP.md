@@ -3008,6 +3008,15 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Files: `services/evaluation.service.ts` (that function only).
 - Verify: `STD`; W3-02 snapshots unchanged.
 - Acceptance / Rollback: as goal / `REVERT`.
+- Roadmap correction (split, 2026-12-25): W3-02 does not reach the branches this wave touches: a skipped retry, the
+  option limit, a forced manual review, a passed row deadline, a deadline that runs out between two attempts, the safety
+  fallback and the queue callbacks. The function is also one closure of about 170 lines inside a block, so its
+  re-indentation alone is about 340 changed lines. The wave runs as three PRs: **W7-09a**, tests only: replay cases for
+  those branches in `tests/evaluation-flow.test.ts`, with new keys in `tests/fixtures/llm/eval-workspace.expected.json`
+  (existing keys byte-identical); **W7-09b**: `prepare` and `reconcile` become private functions and the counters move
+  into one `progress` object, the closure stays in place; **W7-09c**: the closure becomes the private `llmPass` and the
+  retry block `retryPass`, both moved with only their indentation and call names changed. b and c leave the W7-09a
+  fixture unchanged and run `STD` with `test:db`, `MOVE-CHECK` and `MCP-CHECK` (phase header).
 
 ### W7-10a Ops library parts into `services/ops/`
 - Type: pure-move; Size: block moves plus ~100; Deps: W7-03, W7-05; Parallel: yes with W7-08, W7-09; OWNER-NOTIFY: no

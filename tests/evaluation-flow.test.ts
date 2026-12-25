@@ -159,12 +159,29 @@ const runtimeByScenario: Record<string, Record<string, unknown>> = {
   malformed: { evaluationMode: 'quality' },
   // Distinct values show which runtime field reaches the batch call and which the retry calls.
   timeout: { evaluationMode: 'quality', llmTimeoutMs: 20, retryLlmTimeoutMs: 30 },
+  // The branches that leave options to manual review without a retry or without any LLM call.
+  skip_retry: { evaluationMode: 'quality', skipLlmRetry: true, forceSkipPronounAdvisory: true },
+  option_limit: { evaluationMode: 'quality', maxLlmOptions: 1 },
+  option_limit_latency: { evaluationMode: 'latency', maxLlmOptions: 1 },
+  forced_manual_review: { evaluationMode: 'quality', forceManualReviewReason: 'rag_circuit_open' },
+  row_deadline_passed: { evaluationMode: 'quality', rowDeadlineAtMs: 1 },
+  safety_fallback: { evaluationMode: 'latency', useForceApprovalSafetyFallback: true },
 };
 // Scenarios that reuse another scenario's recorded replies.
 const replyKeyByScenario: Record<string, string> = {
   missing_option_deep: 'missing_option',
   valid_balanced: 'valid_quality',
   valid_latency: 'valid_quality',
+};
+// Scenarios that end after the first reply of `missing_option` (it scores opt_1 only), or before any LLM call.
+const firstReplyOnly = workspaceReplies.missing_option!.slice(0, 1);
+const shortRepliesByScenario: Record<string, unknown[]> = {
+  skip_retry: firstReplyOnly,
+  option_limit: firstReplyOnly,
+  option_limit_latency: firstReplyOnly,
+  forced_manual_review: [],
+  row_deadline_passed: [],
+  safety_fallback: [],
 };
 // A broken timeout wiring falls back to the 12 h getter value and hangs the stubbed call: fail fast instead.
 const REPLAY_TEST_OPTIONS = { timeout: 10_000 };
@@ -174,9 +191,12 @@ test.before(async () => { await loadEvaluation(); });
 const workspaceRuns: Record<string, Awaited<ReturnType<typeof withReplayedChat>>> = {};
 
 for (const [scenario, runtime] of Object.entries(runtimeByScenario)) {
-  test(`evaluateWorkspaceOptionsBatch replay: ${scenario}`, REPLAY_TEST_OPTIONS, async () => {
+  test(`evaluateWorkspaceOptionsBatch replay: ${scenario}`, REPLAY_TEST_OPTIONS, async (t) => {
     const { evaluateWorkspaceOptionsBatch } = await loadEvaluation();
-    const run = await withReplayedChat(workspaceReplies[replyKeyByScenario[scenario] ?? scenario], () =>
+    // Its context pack holds the measured build time, so contextPackHash is only stable with a stopped clock.
+    if (scenario === 'row_deadline_passed') t.mock.method(Date, 'now', () => 1_700_000_000_000);
+    const replies = shortRepliesByScenario[scenario] ?? workspaceReplies[replyKeyByScenario[scenario] ?? scenario];
+    const run = await withReplayedChat(replies, () =>
       evaluateWorkspaceOptionsBatch(translation, options, runtime, buildContextPack)
     );
     workspaceRuns[scenario] = run;
@@ -187,6 +207,48 @@ for (const [scenario, runtime] of Object.entries(runtimeByScenario)) {
     });
   });
 }
+
+test('evaluateWorkspaceOptionsBatch: a row deadline that runs out after the first reply stops the retry', REPLAY_TEST_OPTIONS, async (t) => {
+  const { evaluateWorkspaceOptionsBatch } = await loadEvaluation();
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const events: string[] = [];
+  const run = await withReplayedChat(firstReplyOnly, () =>
+    evaluateWorkspaceOptionsBatch(translation, options, {
+      evaluationMode: 'quality',
+      rowDeadlineAtMs: now + 60_000,
+      onLlmQueueWaitStart: () => { events.push('queue-wait'); },
+      onLlmBatchStart: () => {
+        events.push('batch-start');
+        now += 59_000; // 1 s left: not enough for a second attempt
+      },
+    }, buildContextPack)
+  );
+  assert.ok('value' in run.result);
+  assert.equal(run.calls.length, 1);
+  assert.deepEqual(events, ['queue-wait', 'batch-start']);
+  assert.deepEqual(run.result.value.map((option) => [option.optionKey, option.result.scoreStatus]), [
+    ['SUG-11', 'scored'],
+    ['SUG-12', 'not_scored'],
+    ['HIST-13', 'scored'],
+  ]);
+  const { llmFallbackReason, llmAttemptCount, missingLlmOptionCount, retrySkipped } = run.result.value[1].result;
+  assert.deepEqual({ llmFallbackReason, llmAttemptCount, missingLlmOptionCount, retrySkipped }, {
+    llmFallbackReason: 'batch option scoring retry: row_timeout',
+    llmAttemptCount: 2,
+    missingLlmOptionCount: 1,
+    retrySkipped: false,
+  });
+});
+
+test('evaluateWorkspaceOptionsBatch: blank options need no context pack and no LLM call', async () => {
+  const { evaluateWorkspaceOptionsBatch } = await loadEvaluation();
+  const blank = options.map((option) => ({ ...option, suggestedText: '  ' }));
+  assert.deepEqual(
+    await evaluateWorkspaceOptionsBatch(translation, blank, {}, async () => assert.fail('no context pack expected')),
+    []
+  );
+});
 
 for (const scenario of ['valid', 'missing_candidate', 'malformed']) {
   test(`evaluateTranslationCandidates replay: ${scenario}`, REPLAY_TEST_OPTIONS, async () => {

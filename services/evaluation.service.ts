@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { numPredictWithThinking } from '@/lib/thinking-budget';
 import {
   getAiJobLlmTimeoutMs,
@@ -12,19 +11,11 @@ import { renderPromptTemplate } from '@/domain/prompts/render';
 import {
   CANDIDATE_EVALUATION_PROMPT_TEMPLATE,
   SINGLE_CANDIDATE_EVALUATION_PROMPT_TEMPLATE,
-  TIE_BREAK_PROMPT_TEMPLATE,
   WORKSPACE_OPTION_BATCH_PROMPT_TEMPLATE,
   WORKSPACE_OPTION_RETRY_PROMPT_TEMPLATE,
 } from '@/domain/prompts/templates';
-import { buildAiContextPack, type AiContextPack } from './ai-context-pack.service';
-import {
-  hasStrongApprovedEvidence,
-  RAG_RETRIEVAL_VERSION,
-  type RagRetrievalBudgetProfile,
-  type RagSourceCircuitBreaker,
-} from './rag-retrieval.service';
-import { decodeSimsText } from '@/lib/textUtils';
-import { getRagContextProfile } from '@/lib/rag-profile';
+import { buildAiContextPack } from './ai-context-pack.service';
+import type { RagRetrievalBudgetProfile, RagSourceCircuitBreaker } from './rag-retrieval.service';
 import { env } from '@/lib/env';
 import { buildEvaluationMetadata } from '@/lib/evaluation-metadata';
 import type { EvaluationMode } from '@/lib/evaluation-mode';
@@ -37,29 +28,52 @@ import {
   singleCandidateEvaluationSchema,
   workspaceOptionBatchEvaluationSchema,
   type CandidateEvaluationResult,
-  type EvaluationSafetyCheck,
-  type LlmEvaluationDraft,
   type SingleTranslationEvaluationResult,
   type WorkspaceOptionBatchEvaluation,
   type WorkspaceOptionBatchParsed,
   type WorkspaceOptionParsedScore,
 } from '@/domain/evaluation/schemas';
 import { parseWorkspaceOptionBatchEvaluationOutput } from '@/domain/evaluation/llm-output-parse';
-import {
-  validateReasoningGroundingWithMetadata,
-  type EvaluationSafetyOptions,
-} from '@/domain/evaluation/deterministic-checks';
+import { validateReasoningGroundingWithMetadata } from '@/domain/evaluation/deterministic-checks';
 import {
   getEvaluationQualityVerdict,
   inspectTranslationCandidate,
   normalizeRubric,
   shouldUseDeterministicWorkspaceScore,
 } from '@/domain/evaluation/safety';
+import { getCandidateScorePercent } from '@/domain/evaluation/candidate-policy';
 import {
-  applyCandidateCloseTiePolicy as applyCandidateCloseTiePolicyAt,
-  finalizeCandidateEvaluation as finalizeCandidateEvaluationAt,
-  getCandidateScorePercent,
-} from '@/domain/evaluation/candidate-policy';
+  applyCandidateCloseTiePolicy,
+  applyRagEvidenceGateToCandidate,
+  applyRagEvidenceGateToSingleResult,
+  deterministicBlockedEvaluation,
+  finalizeCandidateEvaluation,
+  toCandidateScore,
+} from './evaluation/candidate-scoring';
+import {
+  buildManualReviewOnlyContextPack,
+  compactContextPackForEvaluation,
+  getEvaluationPromptMode,
+  shouldUseManualReviewOnlyContext,
+} from './evaluation/context-compaction';
+import {
+  capAttemptTimeoutForRowDeadline,
+  EVALUATION_RAG_BUDGET_PROFILE,
+  getEvaluationWorkspaceBatchLlmTimeoutMs,
+  getEvaluationWorkspaceRetryLlmTimeoutMs,
+  getRowDeadlineFallbackReason,
+  runEvaluationLlmTaskWithSlot,
+} from './evaluation/timeouts';
+import {
+  buildDeferredWorkspaceDraft,
+  buildDeterministicWorkspaceDraft,
+  buildForceApprovalSafetyFallbackWorkspaceDraft,
+  buildManualReviewDeferredWorkspaceDraft,
+  buildMissingLlmWorkspaceDraft,
+  categorizeNotScoredReason,
+  getWorkspaceOptionLlmPriority,
+  shouldUseForceApprovalSafetyFallback,
+} from './evaluation/workspace-drafts';
 
 export {
   candidateEvaluationSchema,
@@ -78,650 +92,31 @@ export {
   inspectTranslationCandidate,
   shouldUseDeterministicWorkspaceScore,
 } from '@/domain/evaluation/safety';
-
-export class EvaluationTimeoutError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'EvaluationTimeoutError';
-  }
-}
-
-export async function withEvaluationLlmTimeout<T>(
-  task: (signal: AbortSignal) => Promise<T>,
-  timeoutMs = getAiJobLlmTimeoutMs(),
-  label = 'Evaluation LLM call'
-): Promise<T> {
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeout = new Promise<T>((_, reject) => {
-    timer = setTimeout(() => {
-      const error = new EvaluationTimeoutError(`${label} timed out after ${timeoutMs}ms.`);
-      controller.abort(error);
-      reject(error);
-    }, timeoutMs);
-  });
-
-  try {
-    return await Promise.race([task(controller.signal), timeout]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-async function runEvaluationLlmTaskWithSlot<T>(
-  task: (signal: AbortSignal) => Promise<T>,
-  options: {
-    label: string;
-    timeoutMs?: number;
-    onQueueWaitStart?: () => void | Promise<void>;
-    onAcquired?: () => void | Promise<void>;
-  }
-): Promise<T> {
-  return withEvaluationLlmTimeout(task, options.timeoutMs ?? getAiJobLlmTimeoutMs(), options.label);
-}
+export { applyCandidateCloseTiePolicy, finalizeCandidateEvaluation } from './evaluation/candidate-scoring';
+export {
+  compactContextPackForEvaluation,
+  getEvaluationPromptMode,
+  isCompactEvaluationSource,
+} from './evaluation/context-compaction';
+export {
+  resolveConsistentTieBreakResults,
+  resolveTieWithLlmJudge,
+  tieBreakSchema,
+  type TieBreakCandidate,
+  type TieBreakResult,
+} from './evaluation/tie-break';
+export {
+  EVALUATION_RAG_BUDGET_PROFILE,
+  EvaluationTimeoutError,
+  getEvaluationWorkspaceBatchLlmTimeoutMs,
+  getEvaluationWorkspaceRetryLlmTimeoutMs,
+  withEvaluationLlmTimeout,
+} from './evaluation/timeouts';
 
 const WORKSPACE_BATCH_EVAL_NUM_PREDICT = 2800;
 const WORKSPACE_BATCH_EVAL_RETRY_NUM_PREDICT = 900;
-const EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH = 180;
 const EVALUATION_LONG_SOURCE_LLM_OPTION_LIMIT = 2;
 const EVALUATION_DEFAULT_LLM_OPTION_LIMIT = 5;
-const EVALUATION_WORKSPACE_BATCH_LLM_TIMEOUT_MS = 90_000;
-const EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS = 45_000;
-const WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT = 86;
-export const EVALUATION_RAG_BUDGET_PROFILE: RagRetrievalBudgetProfile = {
-  label: 'evaluation_hybrid_reliable',
-  criticalSourceTimeoutMs: 18_000,
-  optionalSourceTimeoutMs: 18_000,
-  dictionaryVectorTimeoutMs: 24_000,
-  rerankTimeoutMs: 8_000,
-  gameKnowledgeTimeoutMs: 10_000,
-};
-
-export function getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
-  if (evaluationMode === 'quality' || evaluationMode === 'deep') {
-    return getAiJobLlmTimeoutMs();
-  }
-  return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_LLM_TIMEOUT_MS);
-}
-
-export function getEvaluationWorkspaceRetryLlmTimeoutMs(evaluationMode: EvaluationMode = 'quality'): number {
-  if (evaluationMode === 'quality' || evaluationMode === 'deep') {
-    return getAiJobLlmTimeoutMs();
-  }
-  return Math.min(getAiJobLlmTimeoutMs(), EVALUATION_WORKSPACE_BATCH_RETRY_TIMEOUT_MS);
-}
-
-// The domain policy takes the auto-approve threshold as a parameter; these wrappers pass the env value.
-export function finalizeCandidateEvaluation(
-  englishText: string,
-  vietnameseText: string,
-  draft: LlmEvaluationDraft,
-  options: EvaluationSafetyOptions = {}
-): SingleTranslationEvaluationResult {
-  return finalizeCandidateEvaluationAt(englishText, vietnameseText, draft, env.AUTO_APPROVE_MIN_SCORE_PERCENT, options);
-}
-
-export function applyCandidateCloseTiePolicy(candidates: CandidateScore[]): CandidateScore[] {
-  return applyCandidateCloseTiePolicyAt(candidates, env.AUTO_APPROVE_MIN_SCORE_PERCENT);
-}
-
-function deterministicBlockedEvaluation(
-  englishText: string,
-  vietnameseText: string,
-  reasoning: string
-): SingleTranslationEvaluationResult {
-  return finalizeCandidateEvaluation(englishText, vietnameseText, {
-    score: 10,
-    rubric: {
-      meaningAccuracy: 0,
-      vietnameseNaturalness: 0,
-      terminologyConsistency: 0,
-      simsTone: 0,
-      formatIntegrity: 100,
-      contextFit: 0,
-    },
-    reasoning,
-  });
-}
-
-function buildDeterministicWorkspaceDraft(safety: EvaluationSafetyCheck): LlmEvaluationDraft {
-  if (safety.deterministicPassReason && safety.riskFlags.length === 0 && safety.formatStatus === 'pass') {
-    return {
-      score: 98,
-      rubric: {
-        meaningAccuracy: 100,
-        vietnameseNaturalness: 96,
-        terminologyConsistency: 100,
-        simsTone: 95,
-        formatIntegrity: 100,
-        contextFit: 98,
-      },
-      reasoning: safety.deterministicPassReason,
-    };
-  }
-
-  const score = Math.max(1, Math.min(100, safety.maxScorePercent));
-  const reasoning =
-    safety.autoApproveBlockedReason ??
-    'This option has a deterministic safety issue and does not need LLM scoring.';
-
-  return {
-    score,
-    rubric: {
-      meaningAccuracy: score,
-      vietnameseNaturalness: score,
-      terminologyConsistency: score,
-      simsTone: score,
-      formatIntegrity: safety.formatStatus === 'pass' ? 100 : 0,
-      contextFit: score,
-    },
-    reasoning,
-  };
-}
-
-function shouldUseForceApprovalSafetyFallback(safety: EvaluationSafetyCheck): boolean {
-  return safety.riskFlags.length === 0 && safety.languageStatus === 'vietnamese' && safety.formatStatus === 'pass';
-}
-
-function buildForceApprovalSafetyFallbackWorkspaceDraft(optionKey: string): LlmEvaluationDraft {
-  const score = WORKSPACE_FORCE_SAFE_FALLBACK_SCORE_PERCENT;
-  return {
-    score,
-    rubric: {
-      meaningAccuracy: score,
-      vietnameseNaturalness: score,
-      terminologyConsistency: score,
-      simsTone: score,
-      formatIntegrity: 100,
-      contextFit: score,
-    },
-    reasoning:
-      `Workspace option ${optionKey} passed deterministic language and format guards. ` +
-      'The LLM evaluator was skipped under explicit force-approve latency mode, so this remains below strict auto-approve threshold.',
-  };
-}
-
-function buildMissingLlmWorkspaceDraft(optionKey: string): LlmEvaluationDraft {
-  return {
-    scoreStatus: 'not_scored',
-    score: 1,
-    rubric: normalizeRubric(null, 1),
-    reasoning: `LLM did not return a score for workspace option ${optionKey}. Manual re-evaluation is required.`,
-  };
-}
-
-function buildDeferredWorkspaceDraft(optionKey: string, evaluationMode: EvaluationMode): LlmEvaluationDraft {
-  const modeReason = evaluationMode === 'quality'
-    ? 'the quality-first evaluator had already selected the strongest LLM-scored options'
-    : 'the long-source evaluation latency budget was reached';
-  return {
-    scoreStatus: 'not_scored',
-    score: 1,
-    rubric: normalizeRubric(null, 1),
-    reasoning:
-      `Workspace option ${optionKey} was not sent to the LLM because ${modeReason}. ` +
-      'Manual re-evaluation is required.',
-  };
-}
-
-function buildManualReviewDeferredWorkspaceDraft(optionKey: string, reason: string): LlmEvaluationDraft {
-  return {
-    scoreStatus: 'not_scored',
-    score: 1,
-    rubric: normalizeRubric(null, 1),
-    reasoning:
-      `Workspace option ${optionKey} was not sent to the LLM because ${reason}. ` +
-      'Manual re-evaluation is required.',
-  };
-}
-
-function categorizeNotScoredReason(reason: string | null | undefined): CandidateScore['notScoredReasonCategory'] | undefined {
-  if (!reason) return undefined;
-  const normalized = reason.toLowerCase();
-  if (normalized.includes('row_timeout') || normalized.includes('row deadline') || normalized.includes('deadline')) {
-    return 'row_timeout';
-  }
-  if (normalized.includes('did not receive done or success') || normalized.includes('stream')) {
-    return 'llm_stream_error';
-  }
-  if (normalized.includes('parse') || normalized.includes('json') || normalized.includes('unparseable')) {
-    return 'parse_error';
-  }
-  if (normalized.includes('timed out') || normalized.includes('timeout')) {
-    return 'llm_timeout';
-  }
-  return undefined;
-}
-
-function getWorkspaceOptionLlmPriority(
-  option: Pick<WorkspaceOptionDto, 'sourceLabel' | 'kind'>,
-  safety: EvaluationSafetyCheck | undefined
-): number {
-  if (!safety) return 0;
-  const languageScore =
-    safety.languageStatus === 'vietnamese'
-      ? 80
-      : safety.languageStatus === 'mixed'
-        ? 25
-        : safety.languageStatus === 'unknown'
-          ? 0
-          : -100;
-  const formatScore =
-    safety.formatStatus === 'pass'
-      ? 45
-      : -45;
-  const riskScore = safety.riskFlags.length === 0
-    ? 30
-    : -25 * safety.riskFlags.length;
-  const sourceLabel = option.sourceLabel.toLowerCase();
-  const sourceScore =
-    option.kind === 'history' || sourceLabel.includes('upload') || sourceLabel.includes('manual')
-      ? 12
-      : sourceLabel.includes('ai')
-        ? 6
-        : 0;
-  return languageScore + formatScore + riskScore + sourceScore;
-}
-
-export function isCompactEvaluationSource(englishText: string, contextPack?: Pick<AiContextPack, 'glossaryMatches'>): boolean {
-  void contextPack;
-  const profile = getRagContextProfile(englishText);
-  if (profile === 'compact_label' || profile === 'long_marketing_or_tagged') return true;
-  return decodeSimsText(englishText).trim().length >= EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH;
-}
-
-function takeNumberedBlocks(value: string, maxBlocks: number): string {
-  if (value === 'None') return value;
-  const blocks = value
-    .split(/\n{2,}(?=\d+\.\s)/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-  if (blocks.length <= maxBlocks) return value;
-  return blocks.slice(0, maxBlocks).join('\n\n');
-}
-
-function takeDictionaryReferences(value: string, maxReferences: number): string {
-  if (value === 'None') return value;
-  const lines = value.split('\n');
-  let referenceCount = 0;
-  const selected: string[] = [];
-
-  for (const line of lines) {
-    if (line.trim().startsWith('[dictionary-')) {
-      referenceCount += 1;
-      if (referenceCount > maxReferences) {
-        continue;
-      }
-    }
-    selected.push(line);
-  }
-
-  return selected.join('\n').trim() || 'None';
-}
-
-function takeReferenceLines(value: string, referencePrefix: string, maxReferences: number): string {
-  if (value === 'None') return value;
-  const lines = value.split('\n');
-  let referenceCount = 0;
-  const selected: string[] = [];
-
-  for (const line of lines) {
-    if (line.trim().startsWith(referencePrefix)) {
-      referenceCount += 1;
-      if (referenceCount > maxReferences) {
-        continue;
-      }
-    }
-    selected.push(line);
-  }
-
-  return selected.join('\n').trim() || 'None';
-}
-
-function applyCharacterBudget(value: string, maxChars: number, reason = 'evaluation prompt budget'): string {
-  if (value === 'None' || value.length <= maxChars) return value;
-  const clipped = value.slice(0, Math.max(0, maxChars - 80)).replace(/\s+\S*$/, '').trim();
-  return `${clipped}\n[context clipped for ${reason}]`;
-}
-
-export function compactContextPackForEvaluation(
-  contextPack: AiContextPack,
-  englishText: string,
-  evaluationMode: EvaluationMode = 'latency'
-): AiContextPack {
-  if (!isCompactEvaluationSource(englishText, contextPack)) {
-    return contextPack;
-  }
-
-  const profile = getRagContextProfile(englishText);
-  const sourceLength = decodeSimsText(englishText).trim().length;
-  const isLongSource =
-    profile === 'long_marketing_or_tagged' ||
-    sourceLength >= EVALUATION_LONG_SOURCE_COMPACT_MIN_LENGTH;
-  const qualityMode = evaluationMode === 'quality' || evaluationMode === 'deep';
-  const veryLongSource = sourceLength >= Number(env.EVALUATION_LONG_ROW_MIN_LENGTH ?? 700);
-  const qualityVeryLongSource = sourceLength >= Number(env.EVALUATION_QUALITY_LONG_ROW_MIN_LENGTH ?? 2_500);
-  const budgetReason = evaluationMode === 'deep'
-    ? 'deep evaluation prompt budget'
-    : qualityMode
-      ? 'quality evaluation prompt budget'
-      : 'evaluation latency budget';
-  const approvedMemory = applyCharacterBudget(
-    takeNumberedBlocks(contextPack.approvedMemory, 2),
-    qualityMode ? (qualityVeryLongSource ? 1_400 : 1_800) : (veryLongSource ? 900 : 1_400),
-    budgetReason
-  );
-  const crossLocaleExactReferences = isLongSource
-    ? applyCharacterBudget(
-        takeReferenceLines(contextPack.crossLocaleExactReferences, '[cross-locale-', 3),
-        qualityMode ? (qualityVeryLongSource ? 1_000 : 1_200) : (veryLongSource ? 700 : 1_000),
-        budgetReason
-      )
-    : contextPack.crossLocaleExactReferences;
-  const dictionaryContext = applyCharacterBudget(
-    takeDictionaryReferences(contextPack.dictionaryContext, 3),
-    qualityMode ? (qualityVeryLongSource ? 1_000 : 1_200) : (veryLongSource ? 700 : 1_000),
-    budgetReason
-  );
-  const gameKnowledgeContext = 'None';
-  const candidateMemory = isLongSource && (!qualityMode || qualityVeryLongSource) ? 'None' : contextPack.candidateMemory;
-  const contextText = [
-    approvedMemory,
-    crossLocaleExactReferences,
-    dictionaryContext,
-    candidateMemory,
-  ]
-    .filter((value) => value !== 'None')
-    .join('\n\n') || 'None';
-
-  return {
-    ...contextPack,
-    approvedMemory,
-    crossLocaleExactReferences,
-    dictionaryContext,
-    candidateMemory,
-    vectorDictionaryReferences: contextPack.vectorDictionaryReferences.slice(0, 3),
-    gameKnowledgeContext,
-    gameKnowledgeMatches: [],
-    contextText,
-  };
-}
-
-export function getEvaluationPromptMode(
-  englishText: string,
-  contextPack?: Pick<AiContextPack, 'glossaryMatches'>
-): 'compact' | 'long_compact' | 'full' {
-  if (!isCompactEvaluationSource(englishText, contextPack)) return 'full';
-  const profile = getRagContextProfile(englishText);
-  return profile === 'compact_label' ? 'compact' : 'long_compact';
-}
-
-function getRemainingRowDeadlineMs(rowDeadlineAtMs?: number): number | null {
-  if (!rowDeadlineAtMs || !Number.isFinite(rowDeadlineAtMs)) return null;
-  return Math.max(0, Math.floor(rowDeadlineAtMs - Date.now()));
-}
-
-function getRowDeadlineFallbackReason(rowDeadlineAtMs?: number, minimumRemainingMs = 5_000): string | null {
-  const remainingMs = getRemainingRowDeadlineMs(rowDeadlineAtMs);
-  if (remainingMs === null || remainingMs > minimumRemainingMs) return null;
-  return `row_timeout: ${remainingMs}ms remaining in the per-row evaluation budget`;
-}
-
-function capAttemptTimeoutForRowDeadline(
-  requestedTimeoutMs: number,
-  rowDeadlineAtMs?: number
-): number | null {
-  const remainingMs = getRemainingRowDeadlineMs(rowDeadlineAtMs);
-  if (remainingMs === null) return requestedTimeoutMs;
-  const reserveMs = 1_500;
-  if (remainingMs <= reserveMs + 1_000) return null;
-  return Math.max(1_000, Math.min(requestedTimeoutMs, remainingMs - reserveMs));
-}
-
-function shouldUseManualReviewOnlyContext(reason: string | null, rowDeadlineAtMs?: number): boolean {
-  if (!reason) return false;
-  return Boolean(rowDeadlineAtMs) || reason.includes('long_source_manual_review');
-}
-
-function buildManualReviewOnlyContextPack(
-  translation: TranslationForEvaluation,
-  reason: string,
-  contextBuildMs: number
-): AiContextPack {
-  const contextProfile = getRagContextProfile(translation.englishText);
-  const operationalWarnings = ['row_timeout', reason, 'context_skipped_for_manual_review'];
-  const latencyBreakdown = {
-    glossaryMs: 0,
-    approvedMemoryMs: 0,
-    exactReferenceMs: 0,
-    dictionaryVectorMs: 0,
-    gameKnowledgeMs: 0,
-    rerankMs: 0,
-    totalMs: contextBuildMs,
-    contextBuildMs,
-  };
-  const retrievalPlan = {
-    contextProfile,
-    reason: 'Evaluation requested manual-review fallback before heavy RAG context build.',
-    dictionaryLimit: 0,
-    selectedEvidenceLimit: 0,
-    skippedOptionalSources: ['approved_memory', 'dictionary_vector_lexical', 'game_knowledge', 'cross_encoder_rerank'],
-    routingReasons: ['row_timeout_manual_review_context_skip'],
-  };
-  const retrievalTrace = {
-    retrievalVersion: RAG_RETRIEVAL_VERSION,
-    queryHash: `manual-review:${translation.id ?? translation.instanceId}`,
-    modelName: getConfiguredEvaluationChatModelName(),
-    embeddingModel: env.OLLAMA_EMBED_MODEL,
-    latencyMs: contextBuildMs,
-    evidence: [],
-    selectedEvidence: [],
-    evidenceWarnings: ['row_timeout_context_skipped'],
-    qualityWarnings: [],
-    operationalWarnings,
-    timedOutSources: [],
-    contextCompleteness: 'degraded_review_required',
-    contextProfile,
-    retrievalPlan,
-    latencyBreakdown,
-    skippedOptionalSources: retrievalPlan.skippedOptionalSources,
-    cacheHits: [],
-    sourceCacheStats: {},
-    rerank: {
-      requested: false,
-      used: false,
-      reason: 'Skipped because row timeout/manual-review fallback was selected before RAG rerank.',
-      selectedIds: [],
-      warning: null,
-      latencyMs: 0,
-    },
-    glossaryMatches: [],
-    approvedMemoryMatches: [],
-    exactDictionaryReferences: [],
-    vectorDictionaryReferences: [],
-  } satisfies AiContextPack['retrievalTrace'];
-
-  return {
-    sourceMeta: [
-      `translationId: ${translation.id ?? 'unknown'}`,
-      `instanceId: ${translation.instanceId}`,
-      `pack: ${translation.dlcTag || translation.sourceScopeKey || 'unknown'}`,
-    ].join('\n'),
-    formatRules: 'Preserve protected syntax exactly. Full RAG context was skipped because this row exceeded the evaluation budget.',
-    glossaryText: 'None',
-    approvedMemory: 'None',
-    crossLocaleExactReferences: 'None',
-    dictionaryContext: 'None',
-    qualityHintsText: 'Manual review required because evaluation context was skipped for latency.',
-    candidateMemory: 'None',
-    pronounContext: 'None',
-    gameKnowledgeContext: 'None',
-    contextText: 'Manual-review fallback context only.',
-    approvedMemoryMatches: [],
-    exactDictionaryReferences: [],
-    vectorDictionaryReferences: [],
-    gameKnowledgeMatches: [],
-    retrievalTrace,
-    selectedEvidence: [],
-    evidenceWarnings: retrievalTrace.evidenceWarnings,
-    qualityWarnings: [],
-    operationalWarnings,
-    timedOutSources: [],
-    contextCompleteness: 'degraded_review_required',
-    contextProfile,
-    retrievalPlan,
-    latencyBreakdown,
-    skippedOptionalSources: retrievalPlan.skippedOptionalSources,
-    cacheHits: [],
-    sourceCacheStats: {},
-    qualityHints: [],
-    glossaryMatches: [],
-    rerankUsed: false,
-  };
-}
-
-function toCandidateScore(input: {
-  id: string;
-  text: string;
-  finalized: SingleTranslationEvaluationResult;
-  rank?: number;
-  metadata?: ReturnType<typeof buildEvaluationMetadata>;
-  scoreStatus?: CandidateScore['scoreStatus'];
-}): CandidateScore {
-  const scoreStatus = input.scoreStatus ?? 'scored';
-  return {
-    id: input.id,
-    text: input.text,
-    scoreStatus,
-    score: input.finalized.score,
-    scorePercent: input.finalized.scorePercent,
-    absoluteScore: input.finalized.absoluteScore,
-    relativeRank: input.rank ?? 0,
-    qualityVerdict: input.finalized.qualityVerdict,
-    reasoning: input.finalized.reasoning,
-    rank: input.rank ?? 0,
-    rubric: input.finalized.rubric,
-    riskFlags: input.finalized.riskFlags,
-    groundingWarnings: input.finalized.groundingWarnings ?? [],
-    languageStatus: input.finalized.languageStatus,
-    formatStatus: input.finalized.formatStatus,
-    autoApproveEligible: scoreStatus === 'not_scored' ? false : input.finalized.autoApproveEligible,
-    autoApproveBlockedReason:
-      scoreStatus === 'not_scored'
-        ? 'The evaluator did not return a usable score; retry evaluation before approval.'
-        : input.finalized.autoApproveBlockedReason,
-    ...input.metadata,
-  };
-}
-
-function applyRagEvidenceGateToCandidate<TCandidate extends CandidateScore>(
-  candidate: TCandidate,
-  contextPack: Awaited<ReturnType<typeof buildAiContextPack>>,
-  sourceText: string
-): TCandidate {
-  if (!candidate.autoApproveEligible) return candidate;
-  const longSourceReviewThreshold = env.EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH;
-  if ((candidate.evaluationMode ?? 'quality') === 'quality' && sourceText.trim().length >= longSourceReviewThreshold) {
-    return {
-      ...candidate,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: `Long source text (${sourceText.trim().length} chars) requires manual review before auto-approve.`,
-      reasoning: `Long source text requires manual review before auto-approve. ${candidate.reasoning}`.trim(),
-    };
-  }
-  if (candidate.qualityFallbackReason) {
-    return {
-      ...candidate,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Quality-first evaluation fell back to manual review before auto-approve.',
-      reasoning: `Quality-first evaluation fell back to manual review: ${candidate.qualityFallbackReason}. ${candidate.reasoning}`.trim(),
-    };
-  }
-  if (contextPack.contextCompleteness === 'degraded_review_required') {
-    return {
-      ...candidate,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'RAG context is degraded and requires manual review before auto-approve.',
-      reasoning: `RAG context is degraded and requires manual review before auto-approve. ${candidate.reasoning}`.trim(),
-    };
-  }
-  if (contextPack.evidenceWarnings.includes('locked_glossary_not_selected')) {
-    return {
-      ...candidate,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Locked glossary evidence was not selected, so manual review is required.',
-      reasoning: `Locked glossary evidence was not selected, so manual review is required. ${candidate.reasoning}`.trim(),
-    };
-  }
-  if (!hasStrongApprovedEvidence(contextPack.selectedEvidence)) {
-    return {
-      ...candidate,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Auto-approve requires strong approved-memory evidence; dictionary and cross-locale references are context only.',
-      reasoning: `Auto-approve requires strong approved-memory evidence. ${candidate.reasoning}`.trim(),
-    };
-  }
-  if (contextPack.evidenceWarnings.includes('reference_only_context')) {
-    return {
-      ...candidate,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Only reference context was selected; approved memory evidence is required for auto-approve.',
-      reasoning: `Only reference context was selected; approved memory evidence is required. ${candidate.reasoning}`.trim(),
-    };
-  }
-
-  return candidate;
-}
-
-function applyRagEvidenceGateToSingleResult(
-  result: SingleTranslationEvaluationResult,
-  contextPack: Awaited<ReturnType<typeof buildAiContextPack>>,
-  sourceText: string
-): SingleTranslationEvaluationResult {
-  if (!result.autoApproveEligible) return result;
-  const longSourceReviewThreshold = env.EVALUATION_LONG_SOURCE_AUTO_APPROVE_REVIEW_MIN_LENGTH;
-  if ((result.evaluationMode ?? 'quality') === 'quality' && sourceText.trim().length >= longSourceReviewThreshold) {
-    return {
-      ...result,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: `Long source text (${sourceText.trim().length} chars) requires manual review before auto-approve.`,
-      reasoning: `Long source text requires manual review before auto-approve. ${result.reasoning}`.trim(),
-    };
-  }
-  if (contextPack.contextCompleteness === 'degraded_review_required') {
-    return {
-      ...result,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'RAG context is degraded and requires manual review before auto-approve.',
-      reasoning: `RAG context is degraded and requires manual review before auto-approve. ${result.reasoning}`.trim(),
-    };
-  }
-  if (contextPack.evidenceWarnings.includes('locked_glossary_not_selected')) {
-    return {
-      ...result,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Locked glossary evidence was not selected, so manual review is required.',
-      reasoning: `Locked glossary evidence was not selected, so manual review is required. ${result.reasoning}`.trim(),
-    };
-  }
-  if (!hasStrongApprovedEvidence(contextPack.selectedEvidence)) {
-    return {
-      ...result,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Auto-approve requires strong approved-memory evidence; dictionary and cross-locale references are context only.',
-      reasoning: `Auto-approve requires strong approved-memory evidence. ${result.reasoning}`.trim(),
-    };
-  }
-  if (contextPack.evidenceWarnings.includes('reference_only_context')) {
-    return {
-      ...result,
-      autoApproveEligible: false,
-      autoApproveBlockedReason: 'Only reference context was selected; approved memory evidence is required for auto-approve.',
-      reasoning: `Only reference context was selected; approved memory evidence is required. ${result.reasoning}`.trim(),
-    };
-  }
-  return result;
-}
 
 export async function evaluateTranslationCandidates(
   translation: TranslationForEvaluation,
@@ -845,30 +240,35 @@ export async function evaluateTranslationCandidates(
   };
 }
 
-export async function evaluateWorkspaceOptionsBatch(
+type WorkspaceBatchOption = Pick<WorkspaceOptionDto, 'optionKey' | 'suggestedText' | 'sourceLabel' | 'kind'>;
+
+interface WorkspaceBatchRuntime {
+  onLlmQueueWaitStart?: () => void | Promise<void>;
+  onLlmBatchStart?: () => void | Promise<void>;
+  sourceCircuitBreaker?: RagSourceCircuitBreaker;
+  ragBudgetProfile?: RagRetrievalBudgetProfile;
+  useForceApprovalSafetyFallback?: boolean;
+  llmTimeoutMs?: number;
+  retryLlmTimeoutMs?: number;
+  maxLlmOptions?: number;
+  skipLlmRetry?: boolean;
+  forceSkipPronounAdvisory?: boolean;
+  forceManualReviewReason?: string;
+  rowDeadlineAtMs?: number;
+  evaluationMode?: EvaluationMode;
+}
+
+// The inputs every phase reads, plus `progress`, the only part that the LLM and retry passes change.
+type WorkspaceBatch = Awaited<ReturnType<typeof prepareWorkspaceBatch>>;
+
+async function prepareWorkspaceBatch(
   translation: TranslationForEvaluation,
-  options: Array<Pick<WorkspaceOptionDto, 'optionKey' | 'suggestedText' | 'sourceLabel' | 'kind'>>,
-  runtime: {
-    onLlmQueueWaitStart?: () => void | Promise<void>;
-    onLlmBatchStart?: () => void | Promise<void>;
-    sourceCircuitBreaker?: RagSourceCircuitBreaker;
-    ragBudgetProfile?: RagRetrievalBudgetProfile;
-    useForceApprovalSafetyFallback?: boolean;
-    llmTimeoutMs?: number;
-    retryLlmTimeoutMs?: number;
-    maxLlmOptions?: number;
-    skipLlmRetry?: boolean;
-    forceSkipPronounAdvisory?: boolean;
-    forceManualReviewReason?: string;
-    rowDeadlineAtMs?: number;
-    evaluationMode?: EvaluationMode;
-  } = {},
-  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
-): Promise<WorkspaceOptionBatchEvaluation[]> {
-  const evaluationStartedAt = Date.now();
+  evaluableOptions: WorkspaceBatchOption[],
+  runtime: WorkspaceBatchRuntime,
+  buildContextPack: typeof buildAiContextPack,
+  evaluationStartedAt: number
+) {
   const evaluationMode = runtime.evaluationMode ?? 'quality';
-  const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
-  if (evaluableOptions.length === 0) return [];
   const initialRowDeadlineFallbackReason = getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 10_000);
   const initialForceManualReviewReason =
     runtime.forceManualReviewReason?.trim() ||
@@ -945,17 +345,52 @@ export async function evaluateWorkspaceOptionsBatch(
     .map((entry) => entry.option.optionKey);
   const deferredLlmOptionKeySet = new Set(deferredLlmOptionKeys);
   const prompts = await getActivePrompts();
-  const parsedByOptionKey = new Map<string, WorkspaceOptionParsedScore>();
-  const evaluatedByLlmOptionKeys: string[] = [];
   const thinkingEnabled = evaluationMode === 'deep';
-  let ollamaQueueWaitMs = 0;
-  let llmEvalMs = 0;
-  let parseMs = 0;
-  let retryMs = 0;
-  let llmAttemptCount = 0;
-  let missingLlmOptionCount = 0;
-  let llmFallbackReason: string | null = forceManualReviewReason;
-  let retrySkipped = false;
+
+  return {
+    translation,
+    runtime,
+    evaluationStartedAt,
+    evaluationMode,
+    evaluableOptions,
+    contextPack,
+    contextBuildMs,
+    safetyByOptionKey,
+    promptMode,
+    forceManualReviewReason,
+    llmOptions,
+    deferredLlmOptionKeys,
+    deferredLlmOptionKeySet,
+    prompts,
+    thinkingEnabled,
+    progress: {
+      parsedByOptionKey: new Map<string, WorkspaceOptionParsedScore>(),
+      evaluatedByLlmOptionKeys: [] as string[],
+      ollamaQueueWaitMs: 0,
+      llmEvalMs: 0,
+      parseMs: 0,
+      retryMs: 0,
+      llmAttemptCount: 0,
+      // A forced manual review sends no option to the LLM, so every deferred option counts as missing.
+      missingLlmOptionCount: forceManualReviewReason ? deferredLlmOptionKeys.length : 0,
+      llmFallbackReason: forceManualReviewReason,
+      retrySkipped: false,
+    },
+  };
+}
+
+export async function evaluateWorkspaceOptionsBatch(
+  translation: TranslationForEvaluation,
+  options: WorkspaceBatchOption[],
+  runtime: WorkspaceBatchRuntime = {},
+  buildContextPack: typeof buildAiContextPack = buildAiContextPack // test seam: replay tests pass a fixture pack
+): Promise<WorkspaceOptionBatchEvaluation[]> {
+  const evaluationStartedAt = Date.now();
+  const evaluableOptions = options.filter((option) => option.suggestedText.trim().length > 0);
+  if (evaluableOptions.length === 0) return [];
+  const batch = await prepareWorkspaceBatch(translation, evaluableOptions, runtime, buildContextPack, evaluationStartedAt);
+  const { evaluationMode, contextPack, promptMode, llmOptions, prompts, thinkingEnabled, progress } = batch;
+  const { parsedByOptionKey, evaluatedByLlmOptionKeys } = progress;
 
   if (llmOptions.length > 0) {
     const batchLlmTimeoutMs = runtime.llmTimeoutMs ?? getEvaluationWorkspaceBatchLlmTimeoutMs(evaluationMode);
@@ -986,7 +421,7 @@ export async function evaluateWorkspaceOptionsBatch(
       let queueWaitStartedAt: number | null = null;
       let acquiredAt: number | null = null;
       const llmAttemptStartedAt = Date.now();
-      llmAttemptCount += 1;
+      progress.llmAttemptCount += 1;
       let rawEvaluationOutput: unknown;
       try {
         const requestedTimeoutMs = options.retry ? retryLlmTimeoutMs : batchLlmTimeoutMs;
@@ -995,7 +430,7 @@ export async function evaluateWorkspaceOptionsBatch(
           runtime.rowDeadlineAtMs
         );
         if (effectiveTimeoutMs === null) {
-          llmFallbackReason =
+          progress.llmFallbackReason =
             `${attemptLabel}: ${getRowDeadlineFallbackReason(runtime.rowDeadlineAtMs, 0) ?? 'row_timeout'}`;
           return optionsToScore;
         }
@@ -1009,7 +444,7 @@ export async function evaluateWorkspaceOptionsBatch(
           onAcquired: async () => {
             acquiredAt = Date.now();
             if (queueWaitStartedAt !== null) {
-              ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
+              progress.ollamaQueueWaitMs += acquiredAt - queueWaitStartedAt;
             }
             await runtime.onLlmBatchStart?.();
           },
@@ -1080,12 +515,12 @@ export async function evaluateWorkspaceOptionsBatch(
         );
       } catch (error) {
         const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
-        llmEvalMs += attemptDurationMs;
+        progress.llmEvalMs += attemptDurationMs;
         if (options.retry) {
-          retryMs += attemptDurationMs;
+          progress.retryMs += attemptDurationMs;
         }
         const reason = error instanceof Error ? error.message : 'Unknown workspace option batch LLM failure';
-        llmFallbackReason = `${attemptLabel}: ${reason}`;
+        progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
         console.warn(
           `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
             'Keeping unscored options for the manual-review fallback.'
@@ -1093,18 +528,18 @@ export async function evaluateWorkspaceOptionsBatch(
         return optionsToScore;
       }
       const attemptDurationMs = Date.now() - (acquiredAt ?? llmAttemptStartedAt);
-      llmEvalMs += attemptDurationMs;
+      progress.llmEvalMs += attemptDurationMs;
       if (options.retry) {
-        retryMs += attemptDurationMs;
+        progress.retryMs += attemptDurationMs;
       }
       const parseStartedAt = Date.now();
       let parsed: WorkspaceOptionBatchParsed;
       try {
         parsed = parseWorkspaceOptionBatchEvaluationOutput(rawEvaluationOutput, validLlmOptionKeys);
       } catch (error) {
-        parseMs += Date.now() - parseStartedAt;
+        progress.parseMs += Date.now() - parseStartedAt;
         const reason = error instanceof Error ? error.message : 'Unknown workspace option batch parse failure';
-        llmFallbackReason = `${attemptLabel}: ${reason}`;
+        progress.llmFallbackReason = `${attemptLabel}: ${reason}`;
         console.warn(
           `[Evaluation] ${attemptLabel} for translation ${translation.id}: ${reason}. ` +
             'Keeping unparsed options for the manual-review fallback.'
@@ -1117,7 +552,7 @@ export async function evaluateWorkspaceOptionsBatch(
           optionKey: optionKeyByLlmOptionKey.get(score.optionKey) ?? score.optionKey,
         })),
       };
-      parseMs += Date.now() - parseStartedAt;
+      progress.parseMs += Date.now() - parseStartedAt;
       const reconciled = reconcileWorkspaceOptionBatchScores(
         parsed,
         validOptionKeys,
@@ -1156,16 +591,16 @@ export async function evaluateWorkspaceOptionsBatch(
         missingLlmOptions = stillMissingAfterSingleOptionRescue;
       }
     } else if (missingLlmOptions.length > 0 && runtime.skipLlmRetry) {
-      retrySkipped = true;
-      llmFallbackReason =
-        llmFallbackReason ??
+      progress.retrySkipped = true;
+      progress.llmFallbackReason =
+        progress.llmFallbackReason ??
         `LLM retry skipped for latency-sensitive row; ${missingLlmOptions.length} option score(s) require manual review.`;
     }
 
-    missingLlmOptionCount = missingLlmOptions.length;
+    progress.missingLlmOptionCount = missingLlmOptions.length;
     if (missingLlmOptions.length > 0) {
-      llmFallbackReason =
-        llmFallbackReason ??
+      progress.llmFallbackReason =
+        progress.llmFallbackReason ??
         `LLM omitted ${missingLlmOptions.length} option score(s): ${missingLlmOptions
           .map((option) => option.optionKey)
           .join(', ')}`;
@@ -1174,9 +609,17 @@ export async function evaluateWorkspaceOptionsBatch(
           `workspace option(s) omitted by LLM: ${missingLlmOptions.map((option) => option.optionKey).join(', ')}`
       );
     }
-  } else if (forceManualReviewReason && deferredLlmOptionKeys.length > 0) {
-    missingLlmOptionCount = deferredLlmOptionKeys.length;
   }
+
+  return reconcileWorkspaceBatch(batch);
+}
+
+function reconcileWorkspaceBatch(batch: WorkspaceBatch): WorkspaceOptionBatchEvaluation[] {
+  const { translation, runtime, evaluationStartedAt, evaluationMode, evaluableOptions, contextPack, contextBuildMs } = batch;
+  const { safetyByOptionKey, forceManualReviewReason, llmOptions, deferredLlmOptionKeys } = batch;
+  const { deferredLlmOptionKeySet, prompts, thinkingEnabled } = batch;
+  const { parsedByOptionKey, evaluatedByLlmOptionKeys, ollamaQueueWaitMs, llmEvalMs, parseMs, retryMs } = batch.progress;
+  const { llmAttemptCount, missingLlmOptionCount, llmFallbackReason, retrySkipped } = batch.progress;
 
   const deferredFallbackReason = deferredLlmOptionKeys.length > 0
     ? `Deferred ${deferredLlmOptionKeys.length} option(s) due ${
@@ -1455,121 +898,4 @@ export async function evaluateSingleTranslationText(
       contextPack,
     }),
   };
-}
-
-// ---------------------------------------------------------------------------
-// LLM Judge: Tie-Breaker for Close-Tie Candidates
-// ---------------------------------------------------------------------------
-
-export const tieBreakSchema = z.object({
-  winnerId: z.string().min(1),
-  reasoning: z.string(),
-});
-
-export interface TieBreakCandidate {
-  id: string;
-  text: string;
-  scorePercent: number;
-  reasoning: string;
-}
-
-export interface TieBreakResult {
-  winnerId: string;
-  reasoning: string;
-}
-
-export function resolveConsistentTieBreakResults(
-  first: TieBreakResult | null,
-  second: TieBreakResult | null
-): TieBreakResult | null {
-  if (!first || !second || first.winnerId !== second.winnerId) {
-    return null;
-  }
-
-  return {
-    winnerId: first.winnerId,
-    reasoning: `${first.reasoning} Position-swap check agreed.`,
-  };
-}
-
-async function invokeTieBreakJudge(input: {
-  englishText: string;
-  candidates: TieBreakCandidate[];
-}): Promise<TieBreakResult | null> {
-  try {
-    const parser = createJsonOutputParser(tieBreakSchema);
-
-    const candidatesList = input.candidates
-      .map((c) => `[${c.id}] (${c.scorePercent}%) ${c.text}`)
-      .join('\n');
-
-    const validIds = input.candidates.map((c) => c.id);
-
-    const result = await runEvaluationLlmTaskWithSlot(
-      async (signal) => {
-        const formattedPrompt = renderPromptTemplate(TIE_BREAK_PROMPT_TEMPLATE, {
-            englishText: input.englishText,
-            candidatesList,
-            validIds: validIds.join(', '),
-            format_instructions: parser.getFormatInstructions(),
-        });
-        const rawOutput = await invokeConfiguredChatTextWithSlot(
-          {
-            prompt: formattedPrompt,
-            modelName: getConfiguredEvaluationChatModelName(),
-            timeoutMs: getAiJobLlmTimeoutMs(),
-            useFallbackBaseUrls: true,
-            format: 'json',
-            signal,
-          },
-          {
-            label: 'Evaluation tie-break judge',
-            queueTimeoutMs: getAiJobOllamaChatQueueTimeoutMs(),
-          }
-        );
-        return await parser.parse(rawOutput);
-      },
-      {
-        label: 'Evaluation tie-break judge',
-      }
-    );
-
-    if (!validIds.includes(result.winnerId)) {
-      console.warn(
-        `[LLM Judge] Returned winnerId "${result.winnerId}" is not in candidate list [${validIds.join(', ')}]. Discarding.`
-      );
-      return null;
-    }
-
-    return {
-      winnerId: result.winnerId,
-      reasoning: result.reasoning,
-    };
-  } catch (error) {
-    console.warn('[LLM Judge] Tie-break resolution failed. Falling back to manual review.', error);
-    return null;
-  }
-}
-
-/**
- * Invokes a lightweight LLM prompt twice, swapping candidate order on the
- * second pass. Inconsistent winners are treated as unresolved close ties so
- * auto-approve falls back to manual review.
- */
-export async function resolveTieWithLlmJudge(input: {
-  englishText: string;
-  candidates: TieBreakCandidate[];
-}): Promise<TieBreakResult | null> {
-  if (input.candidates.length < 2) return null;
-
-  const first = await invokeTieBreakJudge(input);
-  const second = await invokeTieBreakJudge({
-    ...input,
-    candidates: [...input.candidates].reverse(),
-  });
-  const consistent = resolveConsistentTieBreakResults(first, second);
-  if (!consistent) {
-    console.warn('[LLM Judge] Position-swap tie-break check disagreed. Falling back to manual review.');
-  }
-  return consistent;
 }

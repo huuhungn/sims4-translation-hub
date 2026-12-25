@@ -100,6 +100,7 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/dictionary-reference/locale-config.ts',
     'services/dictionary-reference/runs.service.ts',
     'services/dictionary-reference/failures.service.ts',
+    'services/dictionary-reference/indexer.service.ts',
     'services/dictionary-reference/reset.service.ts',
   ],
   'services/evaluation.service.ts': [
@@ -150,6 +151,9 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/workspace/row-id.ts',
     'services/workspace/filters-sql.ts',
     'services/workspace/list-item.ts',
+    'services/workspace/assignment.ts',
+    'services/workspace/dictionary-sync.service.ts',
+    'services/workspace/export.service.ts',
   ],
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
   'workers/evaluation.worker.ts': [

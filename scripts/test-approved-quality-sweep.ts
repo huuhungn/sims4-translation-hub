@@ -718,6 +718,34 @@ async function main() {
   assert.match(warningReviewSource, /focusTranslationId=\$\{translationId\}/);
   assert.match(warningReviewSource, /approved-warning-review-\$\{stamp\}\.md/);
 
+  // The quick term filter in front of the whole-word matching never hides a term the matcher would find.
+  const classifyWithTerm = (
+    englishText: string,
+    vietnameseText: string,
+    entry: { englishTerm: string; vietnameseTerm: string; sourceVariants?: string[] }
+  ) =>
+    classifyApprovedQualityRow({
+      row: { id: 900, projectId: null, sourceScopeKey: 'BASE_GAME', dlcTag: null, englishText, vietnameseText, candidateScores: null },
+      glossaryEntries: [{ ...entry, isLocked: true }],
+      freshness,
+    });
+  const lotTerm = { englishTerm: 'Lot', vietnameseTerm: 'Lô Đất', sourceVariants: ['Lots'] };
+  assert.deepEqual(classifyWithTerm('Two LOTS here', 'Hai nơi ở đây', lotTerm).lockedMissing, ['Lot -> Lô Đất']);
+  assert.deepEqual(classifyWithTerm('Two lotus here', 'Hai hoa sen ở đây', lotTerm).lockedMissing, []);
+  const entityTerm = { englishTerm: 'Cats &amp; Dogs', vietnameseTerm: 'Chó Mèo' };
+  assert.deepEqual(classifyWithTerm('Play Cats & Dogs now', 'Chơi ngay bây giờ', entityTerm).lockedMissing, ['Cats &amp; Dogs -> Chó Mèo']);
+  // "\u017F" matches "s" without case but lower-cases to itself, so such text must reach the real matcher.
+  const posterTerm = { englishTerm: 'Poster', vietnameseTerm: 'Áp Phích' };
+  assert.deepEqual(classifyWithTerm('Buy a Po\u017Fter', 'Mua một tấm tranh', posterTerm).lockedMissing, ['Poster -> Áp Phích']);
+  // A term that stays English still counts as kept when it follows a literal line break.
+  const keptTerm = { englishTerm: 'zorbix', vietnameseTerm: 'zorbix' };
+  assert.equal(classifyWithTerm(String.raw`\nzorbix`, String.raw`\nzorbix`, keptTerm).languageStatus, 'vietnamese');
+  // The same holds for text that lower-casing cannot compare, and for a word that ends at a "|suffix".
+  const keptPoster = { englishTerm: 'poster', vietnameseTerm: 'poster' };
+  assert.equal(classifyWithTerm('po\u017Fter', 'po\u017Fter', keptPoster).languageStatus, 'vietnamese');
+  const keptSuffix = { englishTerm: 'esume', vietnameseTerm: 'esume' };
+  assert.deepEqual(classifyWithTerm('menu|r\u00E9sume', 'xin esume', keptSuffix).riskFlags, []);
+
   // The sweep lints against the source export checks (#77), not the english_text kept from the last edit.
   const approvedRowsSql = approvedRowsQuery().toSQL().sql;
   assert.ok(approvedRowsSql.includes('"lot51_string_sources"'), 'sweep reads the Lot51 source text');

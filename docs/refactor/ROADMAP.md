@@ -3159,8 +3159,9 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Files: `lib/admin-session.ts`, `lib/env.ts`, `instrumentation.ts` (new), `docker-compose.yml` (the
   `ADMIN_SESSION_SECRET` line in `x-app-env`), `.env.example`, `README.md`, `scripts/run-tests.mjs` (a forced test
   value), `tests/proxy-auth.test.ts`, `tests/env-example-parity.test.ts`, `tests/compose-safe-defaults.test.ts`.
-- Steps: the D5 owner generates and sets `ADMIN_SESSION_SECRET` in the live `.env` before `DEPLOY` step 5 (never
-  printed); the notice says existing sessions log out once.
+- Steps: the D5 owner generates and sets `ADMIN_SESSION_SECRET` in the live `.env` at `DEPLOY` step 3, before the
+  step-4 `LIVE-COMPOSE config` (never printed), and always before the root checkout moves to a main that contains this
+  wave; the notice says existing sessions log out once.
 - Verify: `STD`; proxy test extended (expired token 401; missing secret fails startup outside tests); on SCRATCH: login,
   then an expired token is refused.
 - Rollback: `REVERT`.
@@ -3170,7 +3171,9 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
   loads it at server start and exits on an invalid one (the worker already did), and compose requires the key like
   `ADMIN_PASSWORD`, so a deploy without it stops at `LIVE-COMPOSE config`, before a container is replaced. A session
   without "remember" lasts 12 hours (security M1). From this merge on, host scripts that load `lib/env.ts` need the
-  key in `.env` too.
+  key in `.env` too. So does every compose command run from a checkout with this file, also for one service:
+  `backup-db.ps1 -StartDb` (task `Sims4Hub-DbBackup`) runs `docker compose up -d db` in the root checkout when
+  `sims4-db` is down, and that fails without the key. The running older image ignores the extra key.
 
 ### W8-06b Login throttling and constant-time compare
 - Type: security-fix; Size: ~150; Deps: W8-06a; Parallel: as W8-06a; OWNER-NOTIFY: no
@@ -3324,7 +3327,8 @@ W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the 
 ### D5 Deploy gate 5
 - Type: ops (live deploy); Deps: every W7-* and W8-* row merged or skipped (W7-01..W7-11, W8-02..W8-14; W8-02
   live-applied); OWNER-NOTIFY: yes
-- Steps: set `ADMIN_SESSION_SECRET` (W8-06a) at `DEPLOY` step 5; `DEPLOY`; status-sync PR. This is the first deploy of
+- Steps: `DEPLOY`, with `ADMIN_SESSION_SECRET` (W8-06a, at least 32 characters, never printed) written into the live
+  `.env` at `DEPLOY` step 3, before the step-4 `LIVE-COMPOSE config`; status-sync PR. This is the first deploy of
   the moved mutation code, so the `DEPLOY` dump is mandatory and is checked for `.sha256` before the build.
 - Acceptance: as D1; login works with the new secret; MCP tools list unchanged from this PC's MCP client; `NET-CHECK`
   for all three pages passes on main at the deployed sha (pinned SCRATCH), so a baseline broken by Phases 4-8 is found

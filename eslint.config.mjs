@@ -20,7 +20,7 @@ const inside = (...paths) => `^(?:@/|${RELATIVE_UP})(?:${paths.join("|")})(?:/|$
 // shortcut: kept by hand, add a new server-only lib module here; the test only checks that every name still exists.
 export const SERVER_ONLY_LIB = [
   "admin-session", "api-response", "community-tm-import", "context-provider", "env", "env-loader", "env-loader-config",
-  "evaluation-metadata", "evaluation-model", "full-translate-args", "job-cancellation", "knowledge-sync.manager",
+  "evaluation-metadata", "evaluation-model", "full-translate-args", "job-cancellation",
   "lint-dismissal", "load-local-env", "package-writer", "queue", "runtime-paths", "translation-draft-model",
 ];
 

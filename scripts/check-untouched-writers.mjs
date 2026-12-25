@@ -29,12 +29,19 @@ export function parseNumstat(text) {
 export const moduleStem = (file) => file.replace(/\.[cm]?[jt]sx?$/, '');
 
 // The entries in force: every base entry with its base value (also when the PR drops or edits it), plus entries
-// the PR adds. baseEntries is null when the list does not exist at the base yet.
+// the PR adds. An added entry that replaces a characterized base entry of the same symbol is a move: its test names
+// the module it moved from (`movedFrom`). baseEntries is null when the list does not exist at the base yet.
 export function effectiveEntries(baseEntries, headEntries) {
   if (!baseEntries) return headEntries;
   const key = (entry) => `${entry.file}#${entry.symbol}`;
   const atBase = new Set(baseEntries.map(key));
-  return [...baseEntries, ...headEntries.filter((entry) => !atBase.has(key(entry)))];
+  const atHead = new Set(headEntries.map(key));
+  const added = headEntries.filter((entry) => !atBase.has(key(entry))).map((entry) => {
+    const from = baseEntries.find((base) => base.symbol === entry.symbol && base.characterizedBy !== null
+      && base.characterizedBy === entry.characterizedBy && !atHead.has(key(base)));
+    return from ? { ...entry, movedFrom: from.file } : entry;
+  });
+  return [...baseEntries, ...added];
 }
 
 // entries: effectiveEntries output; added: parseNumstat output; readAtBase(path): the file text at the base or null.
@@ -48,10 +55,11 @@ export function findViolations(entries, added, readAtBase) {
       continue;
     }
     const text = readAtBase(entry.characterizedBy);
+    const named = moduleStem(entry.movedFrom ?? entry.file);
     if (text === null) {
       violations.push(`${where}: characterizedBy ${entry.characterizedBy} does not exist at the merge base; merge it in an earlier PR`);
-    } else if (!text.includes(moduleStem(entry.file))) {
-      violations.push(`${where}: characterizedBy ${entry.characterizedBy} does not name ${moduleStem(entry.file)} at the merge base`);
+    } else if (!text.includes(named)) {
+      violations.push(`${where}: characterizedBy ${entry.characterizedBy} does not name ${named} at the merge base`);
     }
   }
   return violations;

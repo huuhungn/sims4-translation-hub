@@ -104,6 +104,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   ],
   'services/evaluation.service.ts': [
     'services/evaluation.service.ts',
+    'services/evaluation/timeouts.ts',
+    'services/evaluation/context-compaction.ts',
+    'services/evaluation/workspace-drafts.ts',
+    'services/evaluation/candidate-scoring.ts',
+    'services/evaluation/tie-break.ts',
     'domain/evaluation/schemas.ts',
     'domain/evaluation/llm-output-parse.ts',
     'domain/evaluation/known-term-policies.ts',
@@ -133,6 +138,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/translation-suggestions.service.ts',
     'services/suggestions/workspace-options.service.ts',
     'services/suggestions/crud.service.ts',
+    'services/suggestions/scores.service.ts',
+    'services/suggestions/bulk-approve.service.ts',
   ],
   'services/wiki-run-archive.service.ts': [
     'services/wiki-run-archive.service.ts',
@@ -145,7 +152,11 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/workspace/list-item.ts',
   ],
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
-  'workers/evaluation.worker.ts': 'workers/evaluation.worker.ts',
+  'workers/evaluation.worker.ts': [
+    'workers/evaluation.worker.ts',
+    'services/evaluation/run-circuit.ts',
+    'services/evaluation/run-row.ts',
+  ],
   'workers/knowledge-sync.worker.ts': 'workers/knowledge-sync.worker.ts',
   'workers/workspace-ai-generation.worker.ts': 'workers/workspace-ai-generation.worker.ts',
   'workers/workspace-bulk-ai.worker.ts': ['workers/workspace-bulk-ai.worker.ts', 'lib/full-translate-args.ts'],

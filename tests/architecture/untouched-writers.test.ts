@@ -30,10 +30,10 @@ const MATRIX: Record<string, string> = {
   'services/suggestions/crud.service.ts#deleteTranslationSuggestion': W0_09C,
   'services/suggestions/crud.service.ts#failProcessingAiSuggestion': W0_09C,
   'services/suggestions/crud.service.ts#updateTranslationSuggestion': W0_09C,
-  'services/translation-suggestions.service.ts#clearWorkspaceEvaluationScores': W0_09C,
-  'services/translation-suggestions.service.ts#clearWorkspaceOptionEvaluationScore': W0_09C,
-  'services/translation-suggestions.service.ts#finalizeWorkspaceOptionEvaluations': W0_09C,
-  'services/translation-suggestions.service.ts#recordWorkspaceOptionEvaluationScore': W0_09C,
+  'services/suggestions/scores.service.ts#clearWorkspaceEvaluationScores': W0_09C,
+  'services/suggestions/scores.service.ts#clearWorkspaceOptionEvaluationScore': W0_09C,
+  'services/suggestions/scores.service.ts#finalizeWorkspaceOptionEvaluations': W0_09C,
+  'services/suggestions/scores.service.ts#recordWorkspaceOptionEvaluationScore': W0_09C,
   'services/translation.service.ts#applyBatchGeneratedSuggestion': W0_09A,
   'services/translation.service.ts#applyCandidateEvaluationResult': W0_09A,
   'services/translation.service.ts#applyGeneratedFallbackResult': W0_09A,
@@ -321,6 +321,14 @@ test('check-untouched-writers reads the list at the merge base, so the PR cannot
   const added: Entry = { ...base, symbol: 'newWriter' };
   assert.equal(effectiveEntries([base], [base, added]).length, 2);
   assert.deepEqual(effectiveEntries(null, [added]), [added]);
+  // A characterized writer moved to a new file keeps its test, which names the old module; an uncharacterized one, or
+  // a new writer that reuses the symbol while the old entry stays, gets no such pass.
+  const done: Entry = { ...base, characterizedBy: 'tests/db/old.db.test.ts' };
+  const moved: Entry = { ...done, file: 'services/project/delete.service.ts' };
+  const movedNumstat = { 'services/project/delete.service.ts': 40 };
+  assert.deepEqual(findViolations(effectiveEntries([done], [moved]), movedNumstat, read), []);
+  assert.equal(findViolations(effectiveEntries([base], [moved]), movedNumstat, read).length, 1);
+  assert.equal(findViolations(effectiveEntries([done], [done, moved]), movedNumstat, read).length, 1);
   // A characterization merged earlier (the base value is set) passes.
   assert.deepEqual(findViolations(effectiveEntries([{ ...base, characterizedBy: 'tests/db/old.db.test.ts' }], [base]), numstat, read), []);
 });

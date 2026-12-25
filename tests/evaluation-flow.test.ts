@@ -191,8 +191,10 @@ test.before(async () => { await loadEvaluation(); });
 const workspaceRuns: Record<string, Awaited<ReturnType<typeof withReplayedChat>>> = {};
 
 for (const [scenario, runtime] of Object.entries(runtimeByScenario)) {
-  test(`evaluateWorkspaceOptionsBatch replay: ${scenario}`, REPLAY_TEST_OPTIONS, async () => {
+  test(`evaluateWorkspaceOptionsBatch replay: ${scenario}`, REPLAY_TEST_OPTIONS, async (t) => {
     const { evaluateWorkspaceOptionsBatch } = await loadEvaluation();
+    // Its context pack holds the measured build time, so contextPackHash is only stable with a stopped clock.
+    if (scenario === 'row_deadline_passed') t.mock.method(Date, 'now', () => 1_700_000_000_000);
     const replies = shortRepliesByScenario[scenario] ?? workspaceReplies[replyKeyByScenario[scenario] ?? scenario];
     const run = await withReplayedChat(replies, () =>
       evaluateWorkspaceOptionsBatch(translation, options, runtime, buildContextPack)
@@ -206,42 +208,37 @@ for (const [scenario, runtime] of Object.entries(runtimeByScenario)) {
   });
 }
 
-test('evaluateWorkspaceOptionsBatch: a row deadline that runs out after the first reply stops the retry', REPLAY_TEST_OPTIONS, async () => {
+test('evaluateWorkspaceOptionsBatch: a row deadline that runs out after the first reply stops the retry', REPLAY_TEST_OPTIONS, async (t) => {
   const { evaluateWorkspaceOptionsBatch } = await loadEvaluation();
-  const realNow = Date.now;
-  let now = realNow();
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
   const events: string[] = [];
-  Date.now = () => now;
-  try {
-    const run = await withReplayedChat(firstReplyOnly, () =>
-      evaluateWorkspaceOptionsBatch(translation, options, {
-        evaluationMode: 'quality',
-        rowDeadlineAtMs: now + 60_000,
-        onLlmQueueWaitStart: () => { events.push('queue-wait'); },
-        onLlmBatchStart: () => {
-          events.push('batch-start');
-          now += 59_000; // 1 s left: not enough for a second attempt
-        },
-      }, buildContextPack)
-    );
-    assert.ok('value' in run.result);
-    assert.equal(run.calls.length, 1);
-    assert.deepEqual(events, ['queue-wait', 'batch-start']);
-    assert.deepEqual(run.result.value.map((option) => [option.optionKey, option.result.scoreStatus]), [
-      ['SUG-11', 'scored'],
-      ['SUG-12', 'not_scored'],
-      ['HIST-13', 'scored'],
-    ]);
-    const { llmFallbackReason, llmAttemptCount, missingLlmOptionCount, retrySkipped } = run.result.value[1].result;
-    assert.deepEqual({ llmFallbackReason, llmAttemptCount, missingLlmOptionCount, retrySkipped }, {
-      llmFallbackReason: 'batch option scoring retry: row_timeout',
-      llmAttemptCount: 2,
-      missingLlmOptionCount: 1,
-      retrySkipped: false,
-    });
-  } finally {
-    Date.now = realNow;
-  }
+  const run = await withReplayedChat(firstReplyOnly, () =>
+    evaluateWorkspaceOptionsBatch(translation, options, {
+      evaluationMode: 'quality',
+      rowDeadlineAtMs: now + 60_000,
+      onLlmQueueWaitStart: () => { events.push('queue-wait'); },
+      onLlmBatchStart: () => {
+        events.push('batch-start');
+        now += 59_000; // 1 s left: not enough for a second attempt
+      },
+    }, buildContextPack)
+  );
+  assert.ok('value' in run.result);
+  assert.equal(run.calls.length, 1);
+  assert.deepEqual(events, ['queue-wait', 'batch-start']);
+  assert.deepEqual(run.result.value.map((option) => [option.optionKey, option.result.scoreStatus]), [
+    ['SUG-11', 'scored'],
+    ['SUG-12', 'not_scored'],
+    ['HIST-13', 'scored'],
+  ]);
+  const { llmFallbackReason, llmAttemptCount, missingLlmOptionCount, retrySkipped } = run.result.value[1].result;
+  assert.deepEqual({ llmFallbackReason, llmAttemptCount, missingLlmOptionCount, retrySkipped }, {
+    llmFallbackReason: 'batch option scoring retry: row_timeout',
+    llmAttemptCount: 2,
+    missingLlmOptionCount: 1,
+    retrySkipped: false,
+  });
 });
 
 test('evaluateWorkspaceOptionsBatch: blank options need no context pack and no LLM call', async () => {

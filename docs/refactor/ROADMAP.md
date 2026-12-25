@@ -2945,8 +2945,9 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 
 ### W7-06b Dictionary-reference service split: failures and indexer
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-06a; Parallel: as W7-06a; OWNER-NOTIFY: no
-- Files: quarantine/record and failure list/clear/retry into `failures.service.ts`; the source-hash and indexing
-  block (from `buildDictionaryReferenceSourceHash` up to `normalizeLimit`) into `indexer.service.ts`.
+- Files: quarantine/record and failure list/retry into `failures.service.ts` (the clear function, its filter builder and
+  the summary moved in W7-06a); the embedding calls, sync and batch reindex into `indexer.service.ts`.
+  `embedding-input.ts` (source hash and version constant) and `locale-config.ts` stay as W7-06a left them.
 - Verify / Acceptance / Rollback: as W7-06a.
 
 ### W7-07 Ollama service into `services/llm/`

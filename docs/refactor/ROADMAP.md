@@ -2957,6 +2957,10 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   verbatim.
 - Verify: `STD`; `MOVE-CHECK`; `MCP-CHECK`.
 - Acceptance / Rollback: 19 importers and 5 test scripts unchanged / `REVERT`.
+- Roadmap correction (at 09142e1): the pools need a file of their own, `services/llm/slot-pool.ts` (hotspots plan 6
+  names it, this section did not). `createTimeoutFetch` and `createOllamaFetch` go to `provider-config`, not to
+  `chat-invoke` as in plan 6: the chat slot calls `createOllamaFetch` through `unloadEmbeddingModelBeforeChat`, so with
+  plan 6's cut `slot-pool` and `chat-invoke` would import each other and `madge` would report a cycle.
 
 ### W7-08 `createSlotPool`
 - Type: refactor; Size: ~300; Deps: W7-07; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no

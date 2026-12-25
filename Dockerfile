@@ -10,7 +10,10 @@ RUN apk add --no-cache libc6-compat
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci
+# `npm ci` does not resume a download that breaks off (`network read ETIMEDOUT`). The cache mount keeps what has arrived,
+# so the next try only fetches the rest; the lockfile's integrity hashes still check every package.
+RUN --mount=type=cache,id=sims4-npm-deps,target=/npm-cache \
+  for try in 1 2 3 4 5; do npm ci --cache /npm-cache --prefer-offline --maxsockets 5 && exit 0; sleep 5; done; exit 1
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
@@ -34,7 +37,10 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs && chown nextjs:nodejs /ap
 # gives node_modules the runtime owner without a `chown -R` layer that copies it.
 COPY --chown=nextjs:nodejs package.json package-lock.json ./
 USER nextjs
-RUN npm ci --omit=dev && npm cache clean --force
+# A cache of its own: this step runs as nextjs and cannot write into files that root left in the other one.
+# npm exits 0 when an optional platform package fails to download; loading sharp makes that count as a failed try.
+RUN --mount=type=cache,id=sims4-npm-runner,target=/npm-cache,mode=0777 \
+  for try in 1 2 3 4 5; do npm ci --omit=dev --cache /npm-cache --prefer-offline --maxsockets 5 && node -e "require('sharp')" && exit 0; sleep 5; done; exit 1
 
 # Next standalone output for the web process.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

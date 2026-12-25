@@ -17,6 +17,7 @@
     2. pg_restore --list on the file (the dump's table of contents must parse);
     3. with -VerifyRestore: restore into a scratch database named sims4_restore_check_<stamp> in the same
        container, compare row counts of key tables with the live database, then drop the scratch database.
+       pg_restore runs in a throwaway container that reads the dump from a read-only mount of -Dest;
        When this check fails the dump is renamed to <file>.bad. A slim dump is restored in three passes (pre-data,
        data plus <file>.slim-fixups.sql, post-data), see -Slim;
     4. <file>.sha256 next to the dump, written only after every check above passed. A dump without its .sha256
@@ -516,20 +517,30 @@ try {
             Invoke-Psql 'postgres' "create database $scratch" | Out-Null
             try {
                 $started = Get-Date
-                $restoreCmd = "docker exec -i $Container pg_restore -U $DbUser -d $scratch --no-owner --exit-on-error"
+                # pg_restore runs in a throwaway container (same image, same network) with the dump mounted read-only,
+                # because `docker exec -i` stdin is slow on Docker Desktop. dd does the reading, 28 KB at a time: every
+                # read() on the mount is one request, so pg_restore's own 4 KB reads are slower than the pipe was, and
+                # reads of 32 KB and more need a 64 KB kernel buffer that can fail with "Cannot allocate memory".
+                $image = Invoke-Native { docker inspect -f '{{.Image}}' $Container }
+                if ($LASTEXITCODE -ne 0 -or -not $image) { throw "docker inspect $Container failed." }
+                $restoreArgs = @('run', '--rm', '--name', $scratch, '--network', "container:$Container", '-v', "${Dest}:/dump:ro", $image, 'bash', '-c')
+                # exec: pg_restore is the container's main process, so its exit code and Ctrl+C are not lost in a shell.
+                # $fileName and the other values are limited to plain characters by the parameter patterns.
+                $restoreCmd = "exec pg_restore -h 127.0.0.1 -w -U $DbUser -d $scratch --no-owner --exit-on-error"
+                $restoreInput = "< <(dd if=/dump/$fileName bs=28k status=none)"
                 if ($Slim) {
                     # The post-data section re-adds the foreign keys into the skipped (empty) tables, so those references
                     # are nulled between data and post-data.
                     foreach ($section in 'pre-data', 'data') {
-                        cmd /c "$restoreCmd --section=$section < `"$file`""
+                        Invoke-Native { docker @restoreArgs "$restoreCmd --section=$section $restoreInput" }
                         if ($LASTEXITCODE -ne 0) { throw "pg_restore --section=$section into the scratch database failed." }
                     }
                     cmd /c "docker exec -i $Container psql -U $DbUser -d $scratch -v ON_ERROR_STOP=1 -q < `"$file.slim-fixups.sql`""
                     if ($LASTEXITCODE -ne 0) { throw 'the slim fixups failed in the scratch database.' }
-                    cmd /c "$restoreCmd --section=post-data < `"$file`""
+                    Invoke-Native { docker @restoreArgs "$restoreCmd --section=post-data $restoreInput" }
                     if ($LASTEXITCODE -ne 0) { throw 'pg_restore --section=post-data into the scratch database failed.' }
                 } else {
-                    cmd /c "$restoreCmd < `"$file`""
+                    Invoke-Native { docker @restoreArgs "$restoreCmd $restoreInput" }
                     if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
                 }
                 Write-Host ("[backup-db] restored in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds)
@@ -545,6 +556,8 @@ try {
                 # A DIFF can also mean the hub wrote rows after the dump started; rerun with the web and worker stopped.
                 if ($bad -gt 0) { throw "$bad table count(s) differ between the live and restored databases." }
             } finally {
+                # Ctrl+C can leave the restore container running; on a normal run --rm already removed it.
+                [void](Invoke-Docker @('rm', '-f', $scratch) 120)
                 # A failed drop (pg_restore still running after Ctrl+C) must not hide the original error.
                 try {
                     Invoke-Psql 'postgres' "drop database if exists $scratch with (force)" | Out-Null

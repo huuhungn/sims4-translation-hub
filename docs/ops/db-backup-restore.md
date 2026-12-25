@@ -146,7 +146,30 @@ What the checks mean:
   `translation_versions` with the live database, then drops the scratch database even when the check fails.
   It needs free space in the Docker disk for a second copy of the database (about 11 GB in December 2026 for a
   full dump, less for a slim one). Stop `web` and `worker` first, or a count can differ because the hub wrote rows
-  after the dump started.
+  after the dump started. `pg_restore` runs in a throwaway container named after the scratch database (same image as
+  the db container, same network), see "How a restore reads the dump"; `-Dest` must be a folder on a local drive that
+  Docker Desktop can mount.
+
+### How a restore reads the dump
+
+`pg_restore` does not get the file through `docker exec -i ... < dump`: that stdin path is the slow part on Docker
+Desktop (the session waits on `ClientRead`, issue #98). A throwaway container mounts the dump folder read-only and
+runs `pg_restore ... < <(dd if=/dump/<name> bs=28k status=none)` against `127.0.0.1` in the db container's network
+(the image trusts local connections, so no password is passed). Keep the read size:
+
+- The mount does not cache: every `read()` is one request to Windows. `pg_restore <file>` reads 4 KB at a time and was
+  often slower than the old pipe, so there is no `pg_restore -j` here (it needs the file itself as input).
+- A read of 32 KB or more makes the Linux kernel allocate a 64 KB contiguous buffer, which fails under memory pressure
+  (`Cannot allocate memory`; `page allocation failure: order:4` in `dmesg`). `cat` and `dd bs=4M` both hit this.
+
+If `dd` fails, `pg_restore` reports `could not read from input file: end of file` and exits 1; `dd`'s own message is
+the line above it.
+
+Measured on 2026-12-25 with the CPU at 100%, the slim dump `Sims4Hub_PreDeploySlim_2026-12-25_v1.dump` (833 MB) into
+a throwaway Postgres, the whole restore took 2073 s through the pipe (another restore was running too) and 733 s with
+`dd`: the `data` section went from 1460 s to 158 s, and most of what is left is `post-data` (index builds, 564 s),
+which reading faster does not change. Times on this PC vary several fold with its load, so compare runs made back to
+back.
 
 Reference run, 2026-12-14 (11 GB database): `Sims4Hub_DbBackup_2026-12-14_v1.dump`, 7.08 GB, dump 22 min, table of
 contents 381 entries (30 with table data), restore check 13 min with every counted table equal (translations
@@ -189,7 +212,9 @@ whose log line says `FAILED` or is missing is a partial dump: delete it by hand 
 restore check failed.
 
 With `-StartDb` the task starts the database itself and stops it again; without Docker running it logs the failure
-and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not running. Remove it with
+and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not running. A run killed during the restore
+check can also leave its restore container and scratch database, both named `sims4_restore_check_<stamp>`: remove the
+container with `docker rm -f <name>`, then `drop database <name> with (force)`. Remove the task with
 `Unregister-ScheduledTask -TaskName Sims4Hub-DbBackup`.
 
 ## Restore for real
@@ -201,9 +226,13 @@ hub without a database. Take a fresh dump first (`-Purpose BeforeRestore`).
 $dump = 'D:\dev-cold\Sims4Hub_DbBackup_2026-12-14_v1.dump'
 # 1. Check the file you are about to restore against its .sha256.
 (Get-FileHash $dump -Algorithm SHA256).Hash.ToLowerInvariant(); Get-Content "$dump.sha256"
-# 2. Restore into a new database (cmd.exe redirection keeps the binary stream intact).
+# 2. Restore into a new database (see "How a restore reads the dump").
 docker exec sims4-db psql -U postgres -c "create database sims4_translation_hub_new"
-cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error < $dump"
+$run = 'run', '--rm', '--network', 'container:sims4-db', '-v', "$(Split-Path -Parent $dump):/dump:ro",
+  (docker inspect -f '{{.Image}}' sims4-db), 'bash', '-c'
+$restore = 'exec pg_restore -h 127.0.0.1 -w -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error'
+$from = "< <(dd if=/dump/$(Split-Path -Leaf $dump) bs=28k status=none)"
+docker @run "$restore $from"
 # 3. Read back before touching the live database.
 docker exec sims4-db psql -U postgres -d sims4_translation_hub_new -Atc "select status, count(*) from translations group by status"
 # 4. Swap: stop the app, keep the old database under another name, put the new one in place.
@@ -215,15 +244,16 @@ docker compose up -d web worker
 ```
 
 For a slim dump (`...Slim_...dump`) the single `pg_restore` of step 2 becomes four commands, because the foreign keys into the skipped
-tables must be added after the references to them are cleared:
+tables must be added after the references to them are cleared. Stop at the first one that fails (`$LASTEXITCODE`):
 
 ```powershell
 $dump = 'D:\dev-cold\Sims4Hub_DbBackupSlim_2026-12-14_v1.dump'
 docker exec sims4-db psql -U postgres -c "create database sims4_translation_hub_new"
-cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error --section=pre-data < $dump"
-cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error --section=data < $dump"
-cmd /c "docker exec -i sims4-db psql -U postgres -d sims4_translation_hub_new -v ON_ERROR_STOP=1 -q < $dump.slim-fixups.sql"
-cmd /c "docker exec -i sims4-db pg_restore -U postgres -d sims4_translation_hub_new --no-owner --exit-on-error --section=post-data < $dump"
+# $run, $restore and $from as in step 2 above.
+docker @run "$restore --section=pre-data $from"
+docker @run "$restore --section=data $from"
+cmd /c "docker exec -i sims4-db psql -U postgres -d sims4_translation_hub_new -v ON_ERROR_STOP=1 -q < `"$dump.slim-fixups.sql`""
+docker @run "$restore --section=post-data $from"
 ```
 
 Then continue with step 3 and the swap, and rebuild the skipped tables (next section).

@@ -289,9 +289,21 @@ switch ($Command) {
         Invoke-ScratchPsql 'postgres' "create database $scratchDb" | Out-Null
         $id = Get-DbContainer
         $started = Get-Date
-        # cmd.exe redirection, as backup-db.ps1: Windows PowerShell 5.1 pipes corrupt binary streams.
-        cmd /c "docker exec -i $id pg_restore -U postgres -d $scratchDb --no-owner --exit-on-error < `"$Dump`""
-        if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
+        # As backup-db.ps1: a throwaway container reads the dump from a read-only mount with dd (28 KB reads, see
+        # there) and pipes it to pg_restore; `docker exec -i` stdin is slow on Docker Desktop.
+        $image = Invoke-Native { docker inspect -f '{{.Image}}' $id }
+        if ($LASTEXITCODE -ne 0 -or -not $image) { throw 'docker inspect of the scratch db container failed.' }
+        # One name per stack, so a container left by a killed run is removed before the next one starts.
+        $restoreName = "$project-restore"
+        Invoke-Native { docker rm -f $restoreName *> $null }
+        try {
+            # The leaf name matched $dumpName above, so it is safe inside the bash command.
+            $restoreCmd = "exec pg_restore -h 127.0.0.1 -w -U postgres -d $scratchDb --no-owner --exit-on-error < <(dd if=/dump/$(Split-Path -Leaf $Dump) bs=28k status=none)"
+            Invoke-Native { docker run --rm --name $restoreName --network "container:$id" -v "$(Split-Path -Parent $Dump):/dump:ro" $image bash -c $restoreCmd }
+            if ($LASTEXITCODE -ne 0) { throw 'pg_restore into the scratch database failed.' }
+        } finally {
+            Invoke-Native { docker rm -f $restoreName *> $null }
+        }
         Write-Host ("[scratch-stack] restored in {0:N0} s" -f ((Get-Date) - $started).TotalSeconds)
         if (-not $NoMigrate) {
             $dbPassword = (Read-EnvFile $envFile)['SCRATCH_DB_PASSWORD']

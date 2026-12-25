@@ -69,12 +69,30 @@ function blankExcluded(text: string, phrases: string | null | undefined): string
   return mask ? text.split('').map((char, index) => (mask[index] ? ' ' : char)).join('') : text;
 }
 
-function containsTerm(term: string, text: string, caseSensitive: boolean): boolean {
-  // Terms made only of punctuation cannot use word boundaries.
-  if (!/[\p{L}\p{N}]/u.test(term)) {
-    return caseSensitive ? text.includes(term) : text.toLowerCase().includes(term.toLowerCase());
+// Compiled word patterns by term, one map per case rule: a scan tests every glossary term on every row, and compiling
+// cost more than matching. Only the stateless "u" and "iu" flags may be cached; a shared "g" or "y" pattern would keep
+// its lastIndex. `null` marks a term made only of punctuation, which cannot use word boundaries.
+const MAX_WORD_PATTERNS = 5000;
+const caseSensitivePatterns = new Map<string, RegExp | null>();
+const caseInsensitivePatterns = new Map<string, RegExp | null>();
+
+function wordPattern(term: string, caseSensitive: boolean): RegExp | null {
+  const patterns = caseSensitive ? caseSensitivePatterns : caseInsensitivePatterns;
+  let pattern = patterns.get(term);
+  if (pattern === undefined) {
+    if (patterns.size >= MAX_WORD_PATTERNS) patterns.clear();
+    pattern = /[\p{L}\p{N}]/u.test(term)
+      ? new RegExp(`${BEFORE_WORD}${escapeRegExp(term)}${AFTER_WORD}`, caseSensitive ? 'u' : 'iu')
+      : null;
+    patterns.set(term, pattern);
   }
-  return new RegExp(`${BEFORE_WORD}${escapeRegExp(term)}${AFTER_WORD}`, caseSensitive ? 'u' : 'iu').test(text);
+  return pattern;
+}
+
+function containsTerm(term: string, text: string, caseSensitive: boolean): boolean {
+  const pattern = wordPattern(term, caseSensitive);
+  if (pattern) return pattern.test(text);
+  return caseSensitive ? text.includes(term) : text.toLowerCase().includes(term.toLowerCase());
 }
 
 export function sourceHasTerm(englishTerm: string, sourceText: string, rule: GlossaryMatchRule = {}): boolean {

@@ -106,10 +106,14 @@ const XX_UPPER_MODIFIER_PATTERN = /\|xxupper(?=\})/gi;
 
 // Modifiers with English grammar only: |enAn prints "a"/"an" before the name, |enHouseholdNamePlural adds "s" to it.
 // The game prints both in any language ("a Katrina", "Katrinas"), so a translation leaves them out.
-export const ENGLISH_ONLY_MODIFIER_PATTERN = /\|(?:enAn|enHouseholdNamePlural)(?=\})/gi;
+const ENGLISH_ONLY_MODIFIER_PATTERN = /\|(?:enAn|enHouseholdNamePlural)(?=[|}])/gi;
+
+export function withoutEnglishOnlyModifiers(value: string): string {
+  return value.replace(ENGLISH_ONLY_MODIFIER_PATTERN, '');
+}
 
 function withoutFreeModifiers(value: string): string {
-  return value.replace(XX_UPPER_MODIFIER_PATTERN, '').replace(ENGLISH_ONLY_MODIFIER_PATTERN, '');
+  return withoutEnglishOnlyModifiers(value).replace(XX_UPPER_MODIFIER_PATTERN, '');
 }
 
 /** The same for two items that stand for the same tag, whatever the words inside a branch are. */
@@ -560,9 +564,11 @@ function restoreDroppedXxUpper(sourceItems: ProtectedSyntaxItem[], text: string)
 }
 
 export function repairGeneratedProtectedSyntax(
-  sourceText: string,
+  originalSourceText: string,
   candidateText: string
 ): ProtectedSyntaxRepairResult {
+  // Nothing below may put an English-only modifier back.
+  const sourceText = withoutEnglishOnlyModifiers(originalSourceText);
   let repaired = decodeSimsText(candidateText).trim();
   const original = repaired;
 
@@ -638,6 +644,7 @@ export function formatProtectedSyntaxSummary(sourceText: string): string {
     `Sims protected literals: ${sims}`,
     `Line breaks: ${comparison.sourceLineBreaks}`,
     'Preserve this sequence exactly. Do not replace § with ?, S, $, or another symbol.',
+    ...(withoutEnglishOnlyModifiers(sourceText) !== sourceText ? ['Exception: leave out the modifiers |enAn and |enHouseholdNamePlural ({0.String|enAn} -> {0.String}); they print an English "a" or "s".'] : []),
     ...(hasGenderBranch(sourceText) ? ['Exception: translate the plain words inside branches ({M0.…}{F0.…}, {S0.…}{P0.…}).'] : []),
   ].join('\n');
 }

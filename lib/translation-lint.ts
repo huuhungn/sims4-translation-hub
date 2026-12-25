@@ -1,4 +1,4 @@
-import { compareProtectedSyntax, ENGLISH_ONLY_MODIFIER_PATTERN, extractProtectedSyntax } from './protected-syntax';
+import { compareProtectedSyntax, withoutEnglishOnlyModifiers, extractProtectedSyntax } from './protected-syntax';
 import { findStandardsIssues, type StandardsLintCode } from './translation-standards';
 import { findWorkspaceProtectedRanges } from './workspace-text-utils';
 
@@ -582,7 +582,7 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     });
   }
 
-  const withoutEnglishModifiers = target.replace(ENGLISH_ONLY_MODIFIER_PATTERN, '');
+  const withoutEnglishModifiers = withoutEnglishOnlyModifiers(target);
   if (withoutEnglishModifiers !== target) {
     issues.push({
       code: 'english_token_modifier',
@@ -723,7 +723,7 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
 
   // Safety net: a style fix must never add, drop or reshape protected syntax.
   // The English-only modifiers are left out of the comparison, because one fix removes them on purpose.
-  const tokensOf = (text: string) => protectedTokens(text.replace(ENGLISH_ONLY_MODIFIER_PATTERN, ''));
+  const tokensOf = (text: string) => protectedTokens(withoutEnglishOnlyModifiers(text));
   const tokensBefore = tokensOf(target);
   for (const issue of issues) {
     if (issue.fixed === undefined) continue;

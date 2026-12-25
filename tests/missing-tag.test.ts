@@ -40,4 +40,5 @@ test('a pronoun written as a gender branch of the same Sim is not offered', () =
 
 test('a sentence-start pronoun without its modifier counts as present', () => {
   assert.equal(getNextMissingTag('{0.SimPronounSubjective|xxUpper} left', '{0.SimPronounSubjective} đã đi'), null);
+  assert.equal(getNextMissingTag('Got {0.String|enAn}', 'Có'), '{0.String}');
 });

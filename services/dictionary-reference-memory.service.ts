@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   dictionaryReferenceEmbeddings,
@@ -6,60 +6,41 @@ import {
   dictionaryReferenceIndexRuns,
   lot51StringSources,
 } from '@/db/schema';
-import { AppError, DatabaseError } from '@/lib/errors';
+import { DatabaseError } from '@/lib/errors';
 import { env } from '@/lib/env';
 import {
   EMBEDDING_VECTOR_ANN_DIMENSIONS,
   EMBEDDING_VECTOR_ANN_SQL_TYPE,
-  EMBEDDING_VECTOR_DIMENSIONS,
   EMBEDDING_VECTOR_SQL_TYPE,
 } from '@/lib/embedding-config';
 import { isRelevantVectorDistance } from '@/lib/vector-thresholds';
 import { isJobCancellationError } from '@/lib/job-cancellation';
-import { embedTextWithOllama } from './context.service';
 import {
-  buildDictionaryEmbeddingAttempts,
   buildDictionaryEmbeddingInput,
-  buildDictionaryReferenceCurrentSourceHash,
-  buildDictionaryReferenceSourceHash,
   compactDictionaryTextForEmbedding,
   DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION,
-  getDictionaryEmbeddingInputPreview,
-  hashText,
-  truncatePreview,
-  type DictionaryEmbeddingInput,
 } from './dictionary-reference/embedding-input';
 import {
-  buildFailureFilters,
-  clearDictionaryReferenceIndexFailures,
   getDictionaryReferenceIndexFailureSummary,
-  type DictionaryReferenceIndexFailureFilter,
   type DictionaryReferenceIndexFailureSummary,
 } from './dictionary-reference/failures.service';
+import { embedDictionaryReferenceText } from './dictionary-reference/indexer.service';
 import {
   getCrossLocaleReferenceLocaleRank,
   getDictionaryReferenceVectorLocaleConfig,
   normalizeLimit,
-  shouldVectorIndexDictionaryReferenceLocale,
 } from './dictionary-reference/locale-config';
 import {
   getDictionaryReferenceResetAvailability,
   type DictionaryReferenceResetAvailability,
 } from './dictionary-reference/reset.service';
 import {
-  classifyDictionaryReferenceIndexError,
   getActiveDictionarySourceFilter,
-  getRootErrorMessage,
-  getStaleDictionaryReferenceEmbeddingFilter,
   getStalledReindexFailureReason,
-  isRecoverableSourceEmbeddingError,
   markDictionaryReferenceIndexRunStopped,
-  queueDictionaryReferenceJob,
   serializeRun,
   type DictionaryReferenceIndexRunSummary,
-  type DictionaryReferenceReindexBatchResult,
 } from './dictionary-reference/runs.service';
-import { verifyModelExists } from './ollama.service';
 
 export {
   buildDictionaryEmbeddingAttempts,
@@ -69,9 +50,19 @@ export {
 } from './dictionary-reference/embedding-input';
 export {
   clearDictionaryReferenceIndexFailures,
+  listDictionaryReferenceIndexFailures,
+  retryDictionaryReferenceIndexFailures,
   type DictionaryReferenceIndexFailureFilter,
+  type DictionaryReferenceIndexFailureListItem,
   type DictionaryReferenceIndexFailureSummary,
 } from './dictionary-reference/failures.service';
+export {
+  reindexDictionaryReferenceBatch,
+  removeDictionaryReferenceBySourceId,
+  syncDictionaryReferenceForSource,
+  validateDictionaryEmbeddingVector,
+  type DictionaryReferenceReindexProgress,
+} from './dictionary-reference/indexer.service';
 export { shouldVectorIndexDictionaryReferenceLocale } from './dictionary-reference/locale-config';
 export {
   resetDictionaryReferenceVectorIndex,
@@ -188,19 +179,6 @@ export interface DictionaryReferenceIndexOperationalStatus {
   failureSummary: DictionaryReferenceIndexFailureSummary;
   effectiveProgress: DictionaryReferenceEffectiveProgress;
   resetAvailability: DictionaryReferenceResetAvailability;
-}
-
-export interface DictionaryReferenceReindexProgress {
-  stage: 'running';
-  cursor: string | null;
-  currentSourceId: string | null;
-  fetched: number;
-  processed: number;
-  indexed: number;
-  skipped: number;
-  removed: number;
-  failed: number;
-  limit: number;
 }
 
 export interface DictionaryReferenceIndexStatus {
@@ -432,41 +410,6 @@ export async function getDictionaryReferenceMissingDiagnosticsSamples(
   };
 }
 
-export interface DictionaryReferenceIndexFailureListItem {
-  id: number;
-  sourceId: string;
-  runId: string;
-  sourceHash: string;
-  instanceId: string;
-  instanceIdShort: string;
-  locale: string;
-  pack: string;
-  embeddingModel: string;
-  errorCode: string;
-  errorMessage: string;
-  retryable: boolean;
-  attempts: number;
-  firstSeenAt: string;
-  lastSeenAt: string;
-  sourceText: string | null;
-  sanitizedPreview: string | null;
-  sourceTextPreview: string | null;
-  embeddingTextPreview: string | null;
-  embeddingInputVersion: string | null;
-  sanitizerWarnings: string[];
-  embeddingInputPreview: {
-    full: string;
-    compact: string;
-    minimal: string;
-    embeddingText: string;
-    sanitizedText: string;
-    embeddingInputVersion: string;
-    warnings: string[];
-    lowInformation: boolean;
-    reason: string | null;
-  } | null;
-}
-
 export interface DictionaryReferenceCoverageBreakdown {
   key: string;
   dictionaryRows: number;
@@ -476,229 +419,11 @@ export interface DictionaryReferenceCoverageBreakdown {
   coveragePercent: number;
 }
 
-type DictionaryReferenceIndexCancellationOptions = {
-  signal?: AbortSignal;
-  timeoutMs?: number;
-  assertNotCancelled?: () => Promise<void>;
-  runId?: string;
-};
-
-type DictionaryReferenceEmbeddingResult = {
-  embedding: number[];
-  embeddingText: string;
-  embeddingTextHash: string;
-  warnings: string[];
-};
-
-async function assertDictionaryReferenceIndexNotCancelled(
-  options: DictionaryReferenceIndexCancellationOptions = {}
-): Promise<void> {
-  if (options.signal?.aborted) {
-    const reason = options.signal.reason;
-    if (reason instanceof Error) throw reason;
-    throw new Error('Dictionary reference indexing was aborted.');
-  }
-
-  await options.assertNotCancelled?.();
-}
-
-async function findStoredDictionaryEmbedding(text: string): Promise<number[] | null> {
-  const [row] = await db
-    .select({ embedding: dictionaryReferenceEmbeddings.embedding })
-    .from(dictionaryReferenceEmbeddings)
-    .where(
-      and(
-        eq(dictionaryReferenceEmbeddings.embeddingTextHash, hashText(text)),
-        eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL),
-        isNotNull(dictionaryReferenceEmbeddings.embedding)
-      )
-    )
-    .limit(1);
-  return row?.embedding ?? null;
-}
-
-async function embedDictionaryReferenceText(
-  input: DictionaryEmbeddingInput,
-  options: DictionaryReferenceIndexCancellationOptions & {
-    /** Query path only: reuse a vector already indexed for the identical text. Indexing always re-embeds. */
-    reuseStoredVector?: boolean;
-  } = {}
-): Promise<DictionaryReferenceEmbeddingResult> {
-  const attempts = buildDictionaryEmbeddingAttempts(input);
-  const failedAttempts: string[] = [];
-  let lastError: unknown = null;
-
-  for (const attempt of attempts) {
-    await assertDictionaryReferenceIndexNotCancelled(options);
-    try {
-      const embedding = await embedTextWithOllama(
-        attempt.text,
-        options.timeoutMs ?? env.DICTIONARY_REFERENCE_EMBED_TIMEOUT_MS,
-        {
-          signal: options.signal,
-          storedVector: options.reuseStoredVector ? () => findStoredDictionaryEmbedding(attempt.text) : undefined,
-        }
-      );
-      const warnings = attempt.warning ? [...input.warnings, attempt.warning] : input.warnings;
-      return {
-        embedding,
-        embeddingText: attempt.text,
-        embeddingTextHash: hashText(attempt.text),
-        warnings,
-      };
-    } catch (error) {
-      if (options.signal?.aborted || isJobCancellationError(error)) {
-        throw error;
-      }
-
-      lastError = error;
-      failedAttempts.push(attempt.label);
-      if (!isRecoverableSourceEmbeddingError(error)) {
-        throw error;
-      }
-    }
-  }
-
-  throw new Error(
-    `Dictionary embedding failed after ${failedAttempts.join(', ')} input fallback attempts. ` +
-      `Last error: ${getRootErrorMessage(lastError)}`
-  );
-}
-
-export function validateDictionaryEmbeddingVector(sourceId: string, embedding: unknown): asserts embedding is number[] {
-  if (!Array.isArray(embedding)) {
-    throw new Error(`Embedding for source ${sourceId} is not an array.`);
-  }
-
-  if (embedding.length !== EMBEDDING_VECTOR_DIMENSIONS) {
-    throw new Error(
-      `Embedding for source ${sourceId} has ${embedding.length} dimensions; expected ${EMBEDDING_VECTOR_DIMENSIONS}.`
-    );
-  }
-
-  const invalidIndex = embedding.findIndex((value) => !Number.isFinite(value));
-  if (invalidIndex >= 0) {
-    throw new Error(`Embedding for source ${sourceId} contains a non-finite value at index ${invalidIndex}.`);
-  }
-}
-
 function getCurrentEmbeddingVersionFilter() {
   return eq(
     dictionaryReferenceEmbeddings.embeddingInputVersion,
     DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION
   );
-}
-
-async function isDictionaryReferenceSourceQuarantined(input: {
-  sourceId: string;
-  sourceHash: string;
-}): Promise<boolean> {
-  const [row] = await db
-    .select({ id: dictionaryReferenceIndexFailures.id })
-    .from(dictionaryReferenceIndexFailures)
-    .where(
-      and(
-        eq(dictionaryReferenceIndexFailures.sourceId, input.sourceId),
-        eq(dictionaryReferenceIndexFailures.sourceHash, input.sourceHash),
-        eq(dictionaryReferenceIndexFailures.embeddingModel, env.OLLAMA_EMBED_MODEL),
-        eq(dictionaryReferenceIndexFailures.retryable, false),
-        // Old NaN quarantines predate the latest fallback inputs, so let them retry once under the newer policy.
-        or(
-          sql`${dictionaryReferenceIndexFailures.errorCode} <> 'embedding_non_finite'`,
-          ilike(dictionaryReferenceIndexFailures.errorMessage, '%raw_preserve%')
-        )
-      )
-    )
-    .limit(1);
-
-  return Boolean(row);
-}
-
-async function recordDictionaryReferenceIndexFailure(input: {
-  runId: string;
-  sourceId: string;
-  error: unknown;
-}): Promise<{ code: string; retryable: boolean; infrastructure: boolean; message: string }> {
-  const [source] = await db
-    .select({
-      id: lot51StringSources.id,
-      sourceHash: lot51StringSources.sourceHash,
-      instanceId: lot51StringSources.instanceId,
-      instanceIdShort: lot51StringSources.instanceIdShort,
-      pack: lot51StringSources.pack,
-      locale: lot51StringSources.lang,
-      value: lot51StringSources.value,
-    })
-    .from(lot51StringSources)
-    .where(eq(lot51StringSources.id, input.sourceId))
-    .limit(1);
-
-  const classification = classifyDictionaryReferenceIndexError(input.error);
-  const message = getRootErrorMessage(input.error);
-  if (!source) {
-    return { ...classification, message };
-  }
-
-  const embeddingInput = buildDictionaryEmbeddingInput({
-    value: source.value,
-    pack: source.pack,
-    lang: source.locale,
-  });
-  const sourceHash = buildDictionaryReferenceSourceHash({
-    sourceHash: source.sourceHash,
-    rawTextHash: embeddingInput.rawTextHash,
-    embeddingTextHash: embeddingInput.embeddingTextHash,
-    pack: source.pack,
-    locale: source.locale,
-    embeddingModel: env.OLLAMA_EMBED_MODEL,
-    embeddingInputVersion: embeddingInput.embeddingInputVersion,
-  });
-  const now = new Date();
-  await db
-    .insert(dictionaryReferenceIndexFailures)
-    .values({
-      runId: input.runId,
-      sourceId: source.id,
-      sourceHash,
-      instanceId: source.instanceId,
-      instanceIdShort: source.instanceIdShort,
-      pack: source.pack,
-      locale: source.locale,
-      embeddingModel: env.OLLAMA_EMBED_MODEL,
-      embeddingInputVersion: embeddingInput.embeddingInputVersion,
-      sourceTextPreview: truncatePreview(source.value),
-      embeddingTextPreview: truncatePreview(embeddingInput.embeddingText),
-      sanitizerWarnings: embeddingInput.warnings,
-      errorCode: classification.code,
-      errorMessage: message,
-      retryable: classification.retryable,
-      attempts: 1,
-      firstSeenAt: now,
-      lastSeenAt: now,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: [
-        dictionaryReferenceIndexFailures.sourceId,
-        dictionaryReferenceIndexFailures.embeddingModel,
-        dictionaryReferenceIndexFailures.sourceHash,
-      ],
-      set: {
-        runId: input.runId,
-        embeddingInputVersion: embeddingInput.embeddingInputVersion,
-        sourceTextPreview: truncatePreview(source.value),
-        embeddingTextPreview: truncatePreview(embeddingInput.embeddingText),
-        sanitizerWarnings: embeddingInput.warnings,
-        errorCode: classification.code,
-        errorMessage: message,
-        retryable: classification.retryable,
-        attempts: sql`${dictionaryReferenceIndexFailures.attempts} + 1`,
-        lastSeenAt: now,
-        updatedAt: now,
-      },
-    });
-
-  return { ...classification, message };
 }
 
 export async function getDictionaryReferenceIndexStatus(): Promise<DictionaryReferenceIndexStatus> {
@@ -999,179 +724,6 @@ export async function getDictionaryReferenceIndexOperationalStatus(): Promise<Di
   }
 }
 
-function normalizeFailureLimit(limit?: number): number {
-  if (!limit || Number.isNaN(limit) || limit < 1) return 50;
-  return Math.min(Math.floor(limit), 500);
-}
-
-function serializeFailureListItem(row: {
-  id: number;
-  sourceId: string;
-  runId: string;
-  sourceHash: string;
-  instanceId: string;
-  instanceIdShort: string;
-  locale: string;
-  pack: string;
-  embeddingModel: string;
-  errorCode: string;
-  errorMessage: string;
-  retryable: boolean;
-  attempts: number;
-  firstSeenAt: Date;
-  lastSeenAt: Date;
-  sourceText: string | null;
-  sourceTextPreview: string | null;
-  embeddingTextPreview: string | null;
-  embeddingInputVersion: string | null;
-  sanitizerWarnings: string[] | null;
-}): DictionaryReferenceIndexFailureListItem {
-  const preview = row.sourceText
-    ? getDictionaryEmbeddingInputPreview({
-        value: row.sourceText,
-        pack: row.pack,
-        lang: row.locale,
-      })
-    : null;
-
-  return {
-    id: row.id,
-    sourceId: row.sourceId,
-    runId: row.runId,
-    sourceHash: row.sourceHash,
-    instanceId: row.instanceId,
-    instanceIdShort: row.instanceIdShort,
-    locale: row.locale,
-    pack: row.pack,
-    embeddingModel: row.embeddingModel,
-    errorCode: row.errorCode,
-    errorMessage: row.errorMessage,
-    retryable: row.retryable,
-    attempts: Number(row.attempts ?? 0),
-    firstSeenAt: row.firstSeenAt.toISOString(),
-    lastSeenAt: row.lastSeenAt.toISOString(),
-    sourceText: row.sourceText,
-    sourceTextPreview: row.sourceTextPreview,
-    embeddingTextPreview: row.embeddingTextPreview,
-    embeddingInputVersion: row.embeddingInputVersion,
-    sanitizerWarnings: row.sanitizerWarnings ?? [],
-    sanitizedPreview: preview?.sanitized ?? null,
-    embeddingInputPreview: preview
-      ? {
-          full: preview.full,
-          compact: preview.compact,
-          minimal: preview.minimal,
-          embeddingText: preview.embeddingText,
-          sanitizedText: preview.sanitized,
-          embeddingInputVersion: preview.embeddingInputVersion,
-          warnings: preview.warnings,
-          lowInformation: preview.lowInformation,
-          reason: preview.reason,
-        }
-      : null,
-  };
-}
-
-export async function listDictionaryReferenceIndexFailures(
-  input: DictionaryReferenceIndexFailureFilter = {}
-): Promise<{
-  failures: DictionaryReferenceIndexFailureListItem[];
-  total: number;
-  limit: number;
-  filters: DictionaryReferenceIndexFailureFilter;
-}> {
-  try {
-    const limit = normalizeFailureLimit(input.limit);
-    const whereExpr = buildFailureFilters(input);
-    const [[totalRow], rows] = await Promise.all([
-      db.select({ total: count() }).from(dictionaryReferenceIndexFailures).where(whereExpr),
-      db
-        .select({
-          id: dictionaryReferenceIndexFailures.id,
-          sourceId: dictionaryReferenceIndexFailures.sourceId,
-          runId: dictionaryReferenceIndexFailures.runId,
-          sourceHash: dictionaryReferenceIndexFailures.sourceHash,
-          instanceId: dictionaryReferenceIndexFailures.instanceId,
-          instanceIdShort: dictionaryReferenceIndexFailures.instanceIdShort,
-          locale: dictionaryReferenceIndexFailures.locale,
-          pack: dictionaryReferenceIndexFailures.pack,
-          embeddingModel: dictionaryReferenceIndexFailures.embeddingModel,
-          errorCode: dictionaryReferenceIndexFailures.errorCode,
-          errorMessage: dictionaryReferenceIndexFailures.errorMessage,
-          retryable: dictionaryReferenceIndexFailures.retryable,
-          attempts: dictionaryReferenceIndexFailures.attempts,
-          firstSeenAt: dictionaryReferenceIndexFailures.firstSeenAt,
-          lastSeenAt: dictionaryReferenceIndexFailures.lastSeenAt,
-          sourceTextPreview: dictionaryReferenceIndexFailures.sourceTextPreview,
-          embeddingTextPreview: dictionaryReferenceIndexFailures.embeddingTextPreview,
-          embeddingInputVersion: dictionaryReferenceIndexFailures.embeddingInputVersion,
-          sanitizerWarnings: dictionaryReferenceIndexFailures.sanitizerWarnings,
-          sourceText: lot51StringSources.value,
-        })
-        .from(dictionaryReferenceIndexFailures)
-        .leftJoin(lot51StringSources, eq(dictionaryReferenceIndexFailures.sourceId, lot51StringSources.id))
-        .where(whereExpr)
-        .orderBy(desc(dictionaryReferenceIndexFailures.lastSeenAt), desc(dictionaryReferenceIndexFailures.id))
-        .limit(limit),
-    ]);
-
-    return {
-      failures: rows.map(serializeFailureListItem),
-      total: Number(totalRow?.total ?? 0),
-      limit,
-      filters: input,
-    };
-  } catch (error) {
-    throw new DatabaseError('Failed to list dictionary reference index failures', error);
-  }
-}
-
-export async function retryDictionaryReferenceIndexFailures(
-  input: DictionaryReferenceIndexFailureFilter = {}
-): Promise<{
-  clearedCount: number;
-  queuedCount: number;
-  sourceIds: string[];
-  failureSummary: DictionaryReferenceIndexFailureSummary;
-}> {
-  try {
-    const whereExpr = buildFailureFilters(input);
-    if (!whereExpr) {
-      throw new AppError('Refusing to retry dictionary failures without a scope filter.', 400, 'RESET_SCOPE_REQUIRED');
-    }
-
-    const failures = await db
-      .select({ sourceId: dictionaryReferenceIndexFailures.sourceId })
-      .from(dictionaryReferenceIndexFailures)
-      .where(whereExpr)
-      .limit(normalizeFailureLimit(input.limit));
-    const sourceIds = Array.from(new Set(failures.map((row) => row.sourceId)));
-    if (sourceIds.length === 0) {
-      return {
-        clearedCount: 0,
-        queuedCount: 0,
-        sourceIds: [],
-        failureSummary: await getDictionaryReferenceIndexFailureSummary(),
-      };
-    }
-
-    const clearResult = await clearDictionaryReferenceIndexFailures({ sourceIds });
-    for (const sourceId of sourceIds) {
-      await queueDictionaryReferenceJob('sync', { sourceId });
-    }
-
-    return {
-      clearedCount: clearResult.removedCount,
-      queuedCount: sourceIds.length,
-      sourceIds,
-      failureSummary: await getDictionaryReferenceIndexFailureSummary(),
-    };
-  } catch (error) {
-    if (error instanceof AppError) throw error;
-    throw new DatabaseError('Failed to retry dictionary reference index failures', error);
-  }
-}
-
 function mergeDictionaryReferenceCoverage(
   sourceRows: Array<{ key: string; dictionaryRows: number }>,
   embeddingRows: Array<{ key: string; embeddingRows: number; indexedSources: number }>
@@ -1204,332 +756,6 @@ function mergeDictionaryReferenceCoverage(
       };
     })
     .sort((a, b) => b.dictionaryRows - a.dictionaryRows || a.key.localeCompare(b.key));
-}
-
-export async function removeDictionaryReferenceBySourceId(sourceId: string): Promise<void> {
-  try {
-    await db
-      .delete(dictionaryReferenceEmbeddings)
-      .where(eq(dictionaryReferenceEmbeddings.sourceId, sourceId));
-  } catch (error) {
-    throw new DatabaseError(`Failed to remove dictionary reference embedding for source ${sourceId}`, error);
-  }
-}
-
-export async function syncDictionaryReferenceForSource(
-  sourceId: string,
-  options: DictionaryReferenceIndexCancellationOptions = {}
-): Promise<{
-  action: 'indexed' | 'removed' | 'skipped';
-}> {
-  try {
-    await assertDictionaryReferenceIndexNotCancelled(options);
-    const [source] = await db
-      .select({
-        id: lot51StringSources.id,
-        instanceId: lot51StringSources.instanceId,
-        instanceIdShort: lot51StringSources.instanceIdShort,
-        value: lot51StringSources.value,
-        pack: lot51StringSources.pack,
-        lang: lot51StringSources.lang,
-        sourceHash: lot51StringSources.sourceHash,
-        sourceLifecycle: lot51StringSources.sourceLifecycle,
-      })
-      .from(lot51StringSources)
-      .where(eq(lot51StringSources.id, sourceId))
-      .limit(1);
-
-    if (!source || source.value.trim().length === 0 || source.sourceLifecycle === 'missing') {
-      await removeDictionaryReferenceBySourceId(sourceId);
-      return { action: 'removed' };
-    }
-
-    if (!shouldVectorIndexDictionaryReferenceLocale(source.lang)) {
-      await removeDictionaryReferenceBySourceId(sourceId);
-      return { action: 'removed' };
-    }
-
-    const embeddingInput = buildDictionaryEmbeddingInput(source);
-    const sourceHash = buildDictionaryReferenceSourceHash({
-      sourceHash: source.sourceHash,
-      rawTextHash: embeddingInput.rawTextHash,
-      embeddingTextHash: embeddingInput.embeddingTextHash,
-      pack: source.pack,
-      locale: source.lang,
-      embeddingModel: env.OLLAMA_EMBED_MODEL,
-      embeddingInputVersion: embeddingInput.embeddingInputVersion,
-    });
-
-    const [existing] = await db
-      .select({
-        id: dictionaryReferenceEmbeddings.id,
-        sourceHash: dictionaryReferenceEmbeddings.sourceHash,
-      })
-      .from(dictionaryReferenceEmbeddings)
-      .where(
-        and(
-          eq(dictionaryReferenceEmbeddings.sourceId, sourceId),
-          eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL)
-        )
-      )
-      .limit(1);
-
-    if (existing?.sourceHash === sourceHash) {
-      return { action: 'skipped' };
-    }
-
-    if (embeddingInput.lowInformation) {
-      await removeDictionaryReferenceBySourceId(sourceId);
-      return { action: 'skipped' };
-    }
-
-    let embeddingResult: DictionaryReferenceEmbeddingResult;
-    try {
-      embeddingResult = await embedDictionaryReferenceText(embeddingInput, options);
-    } catch (error) {
-      if (options.signal?.aborted || isJobCancellationError(error)) {
-        await assertDictionaryReferenceIndexNotCancelled(options);
-        throw error;
-      }
-
-      if (isRecoverableSourceEmbeddingError(error)) {
-        await removeDictionaryReferenceBySourceId(sourceId);
-        if (options.runId) {
-          await recordDictionaryReferenceIndexFailure({
-            runId: options.runId,
-            sourceId,
-            error,
-          });
-        }
-        console.warn(
-          `[DictionaryReference] Source ${sourceId} will use lexical-only fallback because Ollama returned a non-finite embedding.`
-        );
-        return { action: 'skipped' };
-      }
-
-      throw error;
-    }
-    validateDictionaryEmbeddingVector(sourceId, embeddingResult.embedding);
-    await assertDictionaryReferenceIndexNotCancelled(options);
-    const now = new Date();
-
-    await db
-      .insert(dictionaryReferenceEmbeddings)
-      .values({
-        sourceId,
-        instanceId: source.instanceId,
-        instanceIdShort: source.instanceIdShort,
-        pack: source.pack,
-        locale: source.lang,
-        text: source.value,
-        embedding: embeddingResult.embedding,
-        embeddingModel: env.OLLAMA_EMBED_MODEL,
-        embeddingInputVersion: embeddingInput.embeddingInputVersion,
-        embeddingText: embeddingResult.embeddingText,
-        embeddingTextHash: embeddingResult.embeddingTextHash,
-        sanitizerWarnings: embeddingResult.warnings,
-        sourceHash,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [dictionaryReferenceEmbeddings.sourceId, dictionaryReferenceEmbeddings.embeddingModel],
-        set: {
-          instanceId: source.instanceId,
-          instanceIdShort: source.instanceIdShort,
-          pack: source.pack,
-          locale: source.lang,
-          text: source.value,
-          embedding: embeddingResult.embedding,
-          embeddingInputVersion: embeddingInput.embeddingInputVersion,
-          embeddingText: embeddingResult.embeddingText,
-          embeddingTextHash: embeddingResult.embeddingTextHash,
-          sanitizerWarnings: embeddingResult.warnings,
-          sourceHash,
-          updatedAt: now,
-        },
-      });
-
-    await db
-      .delete(dictionaryReferenceIndexFailures)
-      .where(
-        and(
-          eq(dictionaryReferenceIndexFailures.sourceId, sourceId),
-          eq(dictionaryReferenceIndexFailures.embeddingModel, env.OLLAMA_EMBED_MODEL)
-        )
-      )
-      .catch((error) => {
-        console.warn(`[DictionaryReference] Indexed source ${sourceId}, but failed to clear old failure records.`, error);
-      });
-
-    return { action: 'indexed' };
-  } catch (error) {
-    if (options.signal?.aborted || isJobCancellationError(error)) {
-      await assertDictionaryReferenceIndexNotCancelled(options);
-      throw error;
-    }
-    throw new DatabaseError(`Failed to sync dictionary reference embedding for source ${sourceId}`, error);
-  }
-}
-
-export async function reindexDictionaryReferenceBatch(input: {
-  runId?: string;
-  cursor?: string;
-  limit?: number;
-  mode?: 'new' | 'resume' | 'stale';
-  onProgress?: (progress: DictionaryReferenceReindexProgress) => Promise<void>;
-  signal?: AbortSignal;
-  assertNotCancelled?: () => Promise<void>;
-} = {}): Promise<DictionaryReferenceReindexBatchResult> {
-  const limit = normalizeLimit(input.limit, env.DICTIONARY_REFERENCE_REINDEX_BATCH_SIZE, 500);
-  await assertDictionaryReferenceIndexNotCancelled(input);
-  await verifyModelExists(env.OLLAMA_EMBED_MODEL);
-  await assertDictionaryReferenceIndexNotCancelled(input);
-  const vectorLocaleConfig = getDictionaryReferenceVectorLocaleConfig();
-  const localeFilter = vectorLocaleConfig.isAllLocaleVectorIndex
-    ? undefined
-    : inArray(lot51StringSources.lang, vectorLocaleConfig.locales);
-  const cursorFilter = input.cursor ? gt(lot51StringSources.id, input.cursor) : undefined;
-  const rowsQuery = db
-    .select({
-      id: lot51StringSources.id,
-      sourceHash: lot51StringSources.sourceHash,
-      value: lot51StringSources.value,
-      pack: lot51StringSources.pack,
-      lang: lot51StringSources.lang,
-    })
-    .from(lot51StringSources);
-  const rows =
-    input.mode === 'stale'
-      ? await rowsQuery
-          .leftJoin(
-            dictionaryReferenceEmbeddings,
-            and(
-              eq(dictionaryReferenceEmbeddings.sourceId, lot51StringSources.id),
-              eq(dictionaryReferenceEmbeddings.embeddingModel, env.OLLAMA_EMBED_MODEL)
-            )
-          )
-          .where(and(localeFilter, cursorFilter, getActiveDictionarySourceFilter(), getStaleDictionaryReferenceEmbeddingFilter()))
-          .orderBy(asc(lot51StringSources.id))
-          .limit(limit)
-      : await rowsQuery
-          .where(and(localeFilter, cursorFilter, getActiveDictionarySourceFilter()))
-          .orderBy(asc(lot51StringSources.id))
-          .limit(limit);
-
-  let indexed = 0;
-  let skipped = 0;
-  let removed = 0;
-  let failed = 0;
-  let consecutiveFailures = 0;
-  const failures: DictionaryReferenceReindexBatchResult['failures'] = [];
-
-  const reportProgress = async (currentSourceId: string | null) => {
-    await assertDictionaryReferenceIndexNotCancelled(input);
-    await input.onProgress?.({
-      stage: 'running',
-      cursor: input.cursor ?? null,
-      currentSourceId,
-      fetched: rows.length,
-      processed: indexed + skipped + removed + failed,
-      indexed,
-      skipped,
-      removed,
-      failed,
-      limit,
-    });
-  };
-
-  for (const row of rows) {
-    await assertDictionaryReferenceIndexNotCancelled(input);
-    await reportProgress(row.id);
-    try {
-      if (
-        input.runId &&
-        (await isDictionaryReferenceSourceQuarantined({
-          sourceId: row.id,
-          sourceHash: buildDictionaryReferenceCurrentSourceHash(row),
-        }))
-      ) {
-        skipped += 1;
-        await reportProgress(row.id);
-        continue;
-      }
-
-      const result = await syncDictionaryReferenceForSource(row.id, { ...input, runId: input.runId });
-      await assertDictionaryReferenceIndexNotCancelled(input);
-      consecutiveFailures = 0;
-      if (result.action === 'indexed') indexed += 1;
-      if (result.action === 'skipped') skipped += 1;
-      if (result.action === 'removed') removed += 1;
-    } catch (error) {
-      if (input.signal?.aborted || isJobCancellationError(error)) {
-        await assertDictionaryReferenceIndexNotCancelled(input);
-        throw error;
-      }
-      failed += 1;
-      const message = getRootErrorMessage(error);
-      const recordedFailure = input.runId
-        ? await recordDictionaryReferenceIndexFailure({
-            runId: input.runId,
-            sourceId: row.id,
-            error,
-          }).catch((recordError) => {
-            console.warn(
-              `[DictionaryReference] Failed to persist index failure for source ${row.id}.`,
-              recordError
-            );
-            return classifyDictionaryReferenceIndexError(error);
-          })
-        : classifyDictionaryReferenceIndexError(error);
-      const recoverableSourceError = !recordedFailure.infrastructure;
-      if (!recordedFailure.retryable) {
-        await removeDictionaryReferenceBySourceId(row.id);
-      }
-      consecutiveFailures = recoverableSourceError ? 0 : consecutiveFailures + 1;
-      if (failures.length < 25) {
-        failures.push({ sourceId: row.id, message });
-      }
-      console.warn(
-        `[DictionaryReference] Skipping source ${row.id} during reindex` +
-          `${recoverableSourceError ? ` after ${recordedFailure.code}` : ''}: ${message}`
-      );
-
-      if (consecutiveFailures >= 5) {
-        const stoppedReason =
-          `Dictionary reference reindex paused after ${consecutiveFailures} consecutive infrastructure failures. ` +
-          `Last error: ${message}`;
-        await reportProgress(row.id);
-
-        return {
-          fetched: rows.length,
-          indexed,
-          skipped,
-          removed,
-          failed,
-          failures,
-          nextCursor: null,
-          done: true,
-          stoppedEarly: true,
-          stoppedReason,
-        };
-      }
-    }
-
-    await reportProgress(row.id);
-    await assertDictionaryReferenceIndexNotCancelled(input);
-  }
-
-  const nextCursor = rows.length === limit ? rows.at(-1)?.id ?? null : null;
-  return {
-    fetched: rows.length,
-    indexed,
-    skipped,
-    removed,
-    failed,
-    failures,
-    nextCursor,
-    done: nextCursor === null,
-  };
 }
 
 export async function getExactDictionaryReferences(input: {

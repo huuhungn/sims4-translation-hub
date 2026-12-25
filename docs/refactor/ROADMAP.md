@@ -171,6 +171,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W7-05 | Suggestions service split | pure-move | todo | - |
 | W7-06a | Dictionary-reference service split: runs and reset | pure-move | todo | - |
 | W7-06b | Dictionary-reference service split: failures and indexer | pure-move | todo | - |
+| W7-06c | Dictionary-reference service split: status and retrieval | pure-move | todo | - |
 | W7-07 | Ollama service into `services/llm/` | pure-move | todo | - |
 | W7-08 | `createSlotPool` | refactor | todo | - |
 | W7-09 | `evaluateWorkspaceOptionsBatch` phases | refactor | todo | - |
@@ -297,7 +298,7 @@ exists, W0-00 is done and nobody reruns it). It is done when the tracking issue 
     `MCP-CHECK`, and W8-02 runs `D-PROC`), W9-01, W9-01b, W9-02, W9-03a-c, W9-04a-c, W9-05, W9-06, W9-07a-c, W9-09, D5, D6, W10-01.
   - `env:TEST` (`npm run test:db` or the TEST compose): W0-08a, W0-08b, W0-08r, W0-09a, W0-09b, W0-09c, W1-03,
     W1-05, W1-06, W1-07, W2-05a, W2-05b, W3-03, W3-04, W3-08, W3-10, W3-11, W3-12, W5-03, W5-09, W6-10a, W7-02a,
-    W7-02b, W7-03, W7-05, W7-06a, W7-06b, W7-11, W8-03a, W8-03b, W8-04, W8-05, W8-10, W8-11, W8-12, W8-13, W8-14,
+    W7-02b, W7-03, W7-05, W7-06a, W7-06b, W7-06c, W7-11, W8-03a, W8-03b, W8-04, W8-05, W8-10, W8-11, W8-12, W8-13, W8-14,
     W9-07a-c, W10-01, and any other wave whose `STD` run includes
     `test:db` (a change under `services/`, `workers/`, `db/` or `app/api`).
 - **Claim race.** After posting a claim (file or `env:` lock), re-read the tracking issue. If an overlapping claim
@@ -2975,6 +2976,17 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   the summary moved in W7-06a); the embedding calls, sync and batch reindex into `indexer.service.ts`.
   `embedding-input.ts` (source hash and version constant) and `locale-config.ts` stay as W7-06a left them.
 - Verify / Acceptance / Rollback: as W7-06a.
+
+### W7-06c Dictionary-reference service split: status and retrieval
+- Type: pure-move; Size: block moves plus ~60; Deps: W7-06b; Parallel: as W7-06a; OWNER-NOTIFY: no
+- Goal: added from the W7-06b review (2026-12-25). Plan 8 names two more files that no wave created, so
+  `services/dictionary-reference-memory.service.ts` still held about 1,000 lines of code and SPEC G6 (a facade of
+  re-exports) stayed unmet. Move the missing-reference diagnostics, index status, effective progress, operational
+  status and coverage merge into `services/dictionary-reference/status.service.ts`; the exact lookup, the vector SQL
+  builders, the lexical preflight and `getDictionaryReferenceMatches` into
+  `services/dictionary-reference/retrieval.service.ts`. The old file keeps only re-exports; its export names and the HNSW
+  predicate literals do not change.
+- Verify / Acceptance / Rollback: as W7-06a, and the old file holds only `export ... from` statements.
 
 ### W7-07 Ollama service into `services/llm/`
 - Type: pure-move; Size: block moves plus ~60; Deps: D4; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no

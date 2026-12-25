@@ -36,6 +36,8 @@ export interface WorkspaceBatchTranslateJobData {
   translationIds: number[];
   taskKind?: 'batch_translate';
   draftModelName?: string | null;
+  /** Written by the worker: rows whose result is applied. A later attempt of the job reads it. */
+  appliedTranslationIds?: number[];
 }
 
 export type WorkspaceBulkAiOperation = 'batch_translate' | 'evaluate' | 'evaluate_approve' | 'full_translate';

@@ -72,7 +72,7 @@ async function main(): Promise<void> {
 
   // Imported only after the guard: `@/db` connects with whatever DATABASE_URL holds.
   const { db } = await import('../../db');
-  const { projectFiles, projects, translations } = await import('../../db/schema');
+  const { projectFiles, projects, translations, translationSuggestions } = await import('../../db/schema');
   const { eq } = await import('drizzle-orm');
 
   const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.key, SEED_PROJECT_KEY));
@@ -109,12 +109,21 @@ async function main(): Promise<void> {
         })),
       )
       .returning({ id: translations.id });
+    // MCP-CHECK only: pins the item shape of the suggestions route. The NET-CHECK baselines were captured without it.
+    if (!flags.has('--page-fixture')) {
+      await tx.insert(translationSuggestions).values({
+        translationId: rows[SEED_ROWS.findIndex((row) => row.role === 'read')].id,
+        suggestedText: 'Gợi ý có sẵn',
+        source: 'ai',
+        status: 'ready',
+        createdBy: 'scratch-seed',
+      });
+    }
     return { projectId: project.id, fileId: file.id, translationIds: rows.map((row) => row.id) };
   });
   if (result) console.log(JSON.stringify({ ...result, seeded: true }));
 
   if (flags.has('--page-fixture')) {
-    const { translationSuggestions } = await import('../../db/schema');
     const [page] = await db.select({ id: projects.id }).from(projects).where(eq(projects.key, PAGE_FIXTURE_PROJECT_KEY));
     if (page) {
       console.log(JSON.stringify({ pageFixtureProjectId: page.id, seeded: false }));

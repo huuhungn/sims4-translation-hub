@@ -74,6 +74,8 @@ assert.equal(fixFor('Done', 'Xong.', 'end_punctuation'), 'Xong');
 assert.equal(fixFor('Done.', 'Xong', 'end_punctuation'), 'Xong.');
 assert.equal(codes('Get Up! Alarm Clock', 'Đồng Hồ Báo Thức Get Up!').includes('end_punctuation'), false, 'a kept name keeps its own mark');
 assert.ok(codes('Get Up! Alarm Clock', 'Đồng Hồ Báo Thức!').includes('end_punctuation'), 'a mark that is not part of the name is still reported');
+assert.equal(codes('Get-Up! Clock', 'Đồng Hồ Get-Up!').includes('end_punctuation'), false, 'a hyphenated name counts as one word');
+assert.ok(codes('A! B', 'xA!').includes('end_punctuation'), 'only a whole word counts');
 assert.ok(codes('Get Up Alarm Clock', 'Đồng Hồ Báo Thức Get Up!').includes('end_punctuation'), 'the source must have the name with its mark');
 assert.equal(codes('Hi {0.SimFirstName}', 'Chào {0.SimFirstName}.').includes('end_punctuation'), false, 'source ends with a token');
 assert.equal(fixFor('Build a house', 'xây nhà', 'first_letter_case'), 'Xây nhà');

@@ -594,8 +594,8 @@ export function lintTranslation(sourceText: string, targetText: string): Transla
     const sourceEnd = trailingPunctuation(source);
     const targetEnd = trailingPunctuation(target);
     // A name kept from the source brings its own mark along when Vietnamese word order puts it last ("Get Up! Alarm Clock").
-    const lastWord = target.trimEnd().match(/\p{Lu}[\p{L}\p{N}]*[!?]+$/u)?.[0];
-    const endsWithSourceName = !sourceEnd.literal && !!lastWord && source.split(/\s+/).includes(lastWord);
+    const lastWord = target.trimEnd().split(/\s+/).pop() ?? '';
+    const endsWithSourceName = !sourceEnd.literal && /^\p{Lu}.*[!?]$/u.test(lastWord) && source.split(/\s+/).includes(lastWord);
     if (sourceEnd.kind !== targetEnd.kind && !endsWithSourceName) {
       const trimmedTarget = target.replace(/[ \t]+$/, '');
       const trailing = target.slice(trimmedTarget.length);

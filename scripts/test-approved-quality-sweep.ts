@@ -205,22 +205,36 @@ async function main() {
   assert.equal(protectedMismatch.severity, 'severe');
   assert.ok(protectedMismatch.severeReasons.includes('protected_syntax_mismatch'));
 
-  const reasonsOf = (englishText: string, vietnameseText: string) =>
+  const findingOf = (englishText: string, vietnameseText: string) =>
     classifyApprovedQualityRow({
       row: { id: 90, projectId: null, sourceScopeKey: 'BASE_GAME', dlcTag: null, englishText, vietnameseText, candidateScores: null },
       glossaryEntries: [],
       freshness,
-    }).reasons;
-  // An English dash that the Vietnamese sentence writes as a comma is not a tag mismatch; a lost variable beside it is.
+    });
+  const reasonsOf = (englishText: string, vietnameseText: string) => findingOf(englishText, vietnameseText).reasons;
+  // An English dash that the Vietnamese sentence leaves out is not a tag mismatch; a lost variable beside it is.
   assert.equal(
     reasonsOf('{0.SimFirstName} is home - at last.', 'Cuối cùng {0.SimFirstName} cũng đã về nhà.').includes('protected_syntax_mismatch'),
     false
   );
   assert.ok(reasonsOf('{0.SimFirstName} is home - at last.', 'Cuối cùng cũng đã về nhà.').includes('protected_syntax_mismatch'));
-  for (const assetName of ['arrowGEN_01', '(Debug) jig_3x3_solo_foalFrolic', 'barPro2x1_EP03GENportableLow placeholder description', 'pileSmallGENfish placeholder name']) {
+  for (const assetName of ['arrowGEN_01', 'InEP03/GameObjects/StreetDeco_EP03_ArtsQuarter_subway:Catalog', '(Debug) jig_3x3_solo_foalFrolic', 'barPro2x1_EP03GENportableLow placeholder description', 'pileSmallGENfish placeholder name']) {
     assert.equal(reasonsOf(assetName, assetName).includes('source_copy'), false, assetName);
   }
-  assert.ok(reasonsOf('Open the front door', 'Open the front door').includes('source_copy'));
+  for (const sentence of [
+    'Open the front door',
+    'Enter testing_cheats true in the cheat box to unlock every option.',
+    'Follow @Sim_Lover99 for more decorating tips!',
+    'Please enter a placeholder name',
+  ]) {
+    assert.ok(reasonsOf(sentence, sentence).includes('source_copy'), sentence);
+  }
+  // In a label the dash can be structure: still listed, as a warning.
+  for (const [label, joined] of [['{0.String} - {1.String}', '{0.String}{1.String}'], ['Roof - Flat Round', 'Mái Nhà Phẳng Tròn']]) {
+    const finding = findingOf(label, joined);
+    assert.ok(finding.warningReasons.includes('protected_syntax_mismatch'), label);
+    assert.equal(finding.severeReasons.includes('protected_syntax_mismatch'), false, label);
+  }
 
   const glossaryMissing = classifyApprovedQualityRow({
     row: {

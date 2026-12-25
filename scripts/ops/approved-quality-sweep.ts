@@ -290,7 +290,8 @@ function isNonLanguageExactCopy(sourceText: string, targetText: string): boolean
 function isInternalNameExactCopy(sourceText: string, targetText: string): boolean {
   const source = normalizedText(sourceText);
   if (!source || source !== normalizedText(targetText)) return false;
-  return /[a-z0-9]_[a-z0-9]/i.test(stripProtectedSyntax(source)) || /\bplaceholder (?:name|desc(?:ription)?)$/i.test(source);
+  // The name leads and at most two words follow ("placeholder name", "set1"), so a sentence that mentions one is still reported.
+  return /^(?:\(debug\) )?(?:[\w/]*[a-z0-9]_[a-z0-9]\S*(?: \S+){0,2}|\w+ placeholder (?:name|desc(?:ription)?))$/i.test(source);
 }
 
 function isProtectedOnlyExactCopy(sourceText: string, targetText: string): boolean {
@@ -546,9 +547,11 @@ export function classifyApprovedQualityRow(input: {
     if (flag === 'mixed_language') addUnique(downgradeLanguageGuard ? warningReasons : severeReasons, 'mixed_language');
   }
 
-  // formatStatus also fails when only an English " - " is written another way in Vietnamese: no tag or variable is wrong then.
-  if (safety.formatStatus === 'mismatch' && !compareProtectedSyntax(input.row.englishText, targetText).matches) {
-    addUnique(severeReasons, 'protected_syntax_mismatch');
+  // formatStatus is the evaluator's stricter verdict: it also fails when only an English " - " is gone. No tag or variable
+  // is wrong then, so a sentence passes here; in a label the dash can be structure, which is worth a look.
+  if (safety.formatStatus === 'mismatch') {
+    if (!compareProtectedSyntax(input.row.englishText, targetText).matches) addUnique(severeReasons, 'protected_syntax_mismatch');
+    else if (isShortLabelLike(stripProtectedSyntax(input.row.englishText))) addUnique(warningReasons, 'protected_syntax_mismatch');
   }
   const lockedMissingSameAsSource = lockedMissing.filter(
     (entry) => isSameAsSourceLockedTerm(entry) && !isAcceptableSameAsSourceLockedTermVariant(entry, targetText)

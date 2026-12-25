@@ -15,7 +15,9 @@ import { batchTranslateWorker } from '@/workers/batch-translate.worker';
 import { registerTestDatabaseHooks } from './harness';
 import { seedTranslationStatuses } from './seed-translation-statuses';
 
-after(() => batchTranslateWorker.close()); // before the harness closes the shared Redis connection
+// Before the harness closes the shared Redis connection. Forced, because no job runs any more and a plain close never
+// ends when BullMQ is just reconnecting its blocking connection (seen under CPU load).
+after(() => batchTranslateWorker.close(true));
 registerTestDatabaseHooks();
 
 const TEXTS = ['Bản dịch một', 'Bản dịch hai', 'Bản dịch ba', 'Bản dịch bốn'];

@@ -5,7 +5,7 @@
 // before the first query, so the dead DATABASE_URL of `npm test` is never reached. The 404 answers need a database:
 // tests/db/route-writers.db.test.ts (W3-10b). Regenerate the fixture (only from unchanged route code) with:
 //   UPDATE_ROUTE_REFUSALS_FIXTURE=1 npm test
-// Write handlers with no refusal path: `POST /api/debug/seed` and `POST /api/workspace/migrate-imports` (no input),
+// Write handlers with no refusal path: `POST /api/workspace/migrate-imports` (no input),
 // `POST /api/workspace/queue-status` (an unreadable body means "no tracked ids").
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';

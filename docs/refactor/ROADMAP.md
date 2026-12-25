@@ -2867,7 +2867,16 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `deriveWorkspaceDisplayStatus`) into `filters-sql.ts`; `deriveWorkspaceDisplayStatus` and `toWorkspaceListItem` into
   `list-item.ts`.
 - Verify: `STD`; `MOVE-CHECK`; W3-03 SQL snapshots unchanged.
-- Acceptance / Rollback: 21 importers unchanged / `REVERT`.
+- Acceptance / Rollback: 23 importers unchanged / `REVERT`.
+- Roadmap correction (W7-01 executor, 2026-12-25): (1) 23 files import the barrel today (21 under `app/api`, the
+  bulk-AI worker, `scripts/release/export-package.ts`), not 21. (2) madge counts type imports as edges, so the types the
+  moved code needs move with it: the filter types (`WorkspaceAiScoreFilter`, `WorkspaceListOptions`,
+  `WorkspaceFilterScope`, `WorkspaceStatusFilter`, `WorkspaceSourceStateFilter`) into `filters-sql.ts` and
+  `WorkspaceListItem` into `list-item.ts`; the barrel re-exports the ones it exported before. (3) Three interfaces and
+  two functions that sit inside the named ranges but belong to later blocks stay in `workspace.service.ts`:
+  `WorkspaceDictionarySyncResult`, `sanitizeExportFilename` and `resolveWorkspaceAssignment` (W7-02a),
+  `WorkspaceFocusResolveInput` and `WorkspaceFocusResolveResult` (W7-02b). (4) `STD` includes `test:db`, and the phase
+  header requires `MCP-CHECK`.
 
 ### W7-02a Workspace service: dictionary sync, export
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-01; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no
@@ -2956,6 +2965,10 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   verbatim.
 - Verify: `STD`; `MOVE-CHECK`; `MCP-CHECK`.
 - Acceptance / Rollback: 19 importers and 5 test scripts unchanged / `REVERT`.
+- Roadmap correction (at 09142e1): the pools need a file of their own, `services/llm/slot-pool.ts` (hotspots plan 6
+  names it, this section did not). `createTimeoutFetch` and `createOllamaFetch` go to `provider-config`, not to
+  `chat-invoke` as in plan 6: the chat slot calls `createOllamaFetch` through `unloadEmbeddingModelBeforeChat`, so with
+  plan 6's cut `slot-pool` and `chat-invoke` would import each other and `madge` would report a cycle.
 
 ### W7-08 `createSlotPool`
 - Type: refactor; Size: ~300; Deps: W7-07; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no

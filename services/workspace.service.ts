@@ -11,8 +11,7 @@ import {
   gameStringContexts,
 } from '@/db/schema';
 import type { PgSelect } from 'drizzle-orm/pg-core';
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { containsPattern } from '@/lib/like-pattern';
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type {
@@ -37,8 +36,6 @@ import type {
   WorkspaceBulkApproveDataOf,
   WorkspaceBulkUnapproveDataOf,
   WorkspaceDetailOf,
-  WorkspaceDisplayStatus,
-  WorkspaceListItemOf,
 } from '@/contracts/workspace';
 import type { WorkspaceOptionDto } from '@/contracts/workspace-options';
 import { currentSourceReviewSnapshotSql, currentSourceTextAtReviewSql } from '@/services/source-snapshot.service';
@@ -50,37 +47,53 @@ import { readStbl, stripTestMarker, type StblResource } from '@/domain/stbl/pack
 import { getLoadedGameVersion } from './game-string-context.service';
 import { writePronounsAsBranches } from '@/domain/stbl/pronoun-branches';
 import { markTestStringIfFits } from '@/lib/test-package-marker';
-import { buildReviewSignalWhere, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
+import type { WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
 import { isProtectedStatus, PROTECTED_STATUS_SQL_LIST } from '@/domain/translation-status';
 import { unprotectedStatusSql } from '@/services/translation-status-sql';
-import { buildVisibilityScoreSql, parseVisibilityOffset, type WorkspaceSort } from '@/services/workspace-visibility';
+import { buildVisibilityScoreSql, parseVisibilityOffset } from '@/services/workspace-visibility';
 import { preflightStblEntries, type StblPreflightResult } from '@/lib/stbl-preflight';
 import { normalizeWorkspaceVietnameseTextForSave } from '@/lib/workspace-save-text';
 import { recordApprovalFeedback, recordBulkApprovalFeedback } from '@/services/feedback-loop.service';
 import { listLintDismissals } from '@/services/lint-dismissal.service';
+import {
+  buildAiScoreWhere,
+  buildSuggestionSelects,
+  buildVanillaSourceFileJoin,
+  buildVanillaSourceWhereClause,
+  buildVanillaTargetJoinForSource,
+  buildWorkspaceApprovedSearchWhere,
+  buildWorkspaceScopeWhere,
+  buildWorkspaceSourceCursorWhere,
+  buildWorkspaceWhereClause,
+  decodeWorkspaceSourceCursor,
+  encodeWorkspaceSourceCursor,
+  vanillaCountHasVisibleFilter,
+  vanillaCountNeedsTargetJoin,
+  type WorkspaceAiScoreFilter,
+  type WorkspaceListOptions,
+  type WorkspaceSourceStateFilter,
+  type WorkspaceStatusFilter,
+} from '@/services/workspace/filters-sql';
+import { toWorkspaceListItem, type WorkspaceListItem } from '@/services/workspace/list-item';
+import {
+  getPage,
+  getPageSize,
+  getUniquePositiveIds,
+  makeSourceRowId,
+  makeTargetRowId,
+  parseWorkspaceRowId,
+} from '@/services/workspace/row-id';
 
-export type WorkspaceAiScoreFilter = 'all' | 'evaluated' | 'pending' | 'high_confidence' | 'low_confidence';
 export { WORKSPACE_CONTENT_FILTERS, type WorkspaceContentFilter } from '@/services/workspace-review-signal-sql';
 export { WORKSPACE_SORTS, type WorkspaceSort } from '@/services/workspace-visibility';
-
-export interface WorkspaceListOptions {
-  projectId?: string;
-  fileId?: string;
-  packs?: string[];
-  status?: WorkspaceStatusFilter;
-  sourceState?: WorkspaceSourceStateFilter;
-  aiScore?: WorkspaceAiScoreFilter;
-  content?: WorkspaceContentFilter;
-  /** 'visibility' lists the strings players see most first; its cursor is the row offset. Default keeps the stored order. */
-  sort?: WorkspaceSort;
-  editorId?: string;
-  search?: string;
-  cursor?: string;
-  page?: number;
-  limit?: number;
-  pageSize?: number;
-  deferCounts?: boolean;
-}
+export {
+  buildWorkspaceScopeWhere,
+  type WorkspaceAiScoreFilter,
+  type WorkspaceListOptions,
+  type WorkspaceSourceStateFilter,
+  type WorkspaceStatusFilter,
+} from '@/services/workspace/filters-sql';
+export type { WorkspaceListItem } from '@/services/workspace/list-item';
 
 export interface WorkspaceBulkFilterInput {
   projectId?: string;
@@ -102,28 +115,8 @@ export interface WorkspaceBulkTranslationIdPage {
   nextOffset: number | null;
 }
 
-interface WorkspaceFilterScope {
-  resolvedScope: ResolvedWorkspaceScope;
-  status?: WorkspaceStatusFilter;
-  sourceState?: WorkspaceSourceStateFilter;
-  aiScore?: WorkspaceAiScoreFilter;
-  content?: WorkspaceContentFilter;
-  search?: string;
-}
-
 export type { WorkspaceDisplayStatus } from '@/contracts/workspace';
-export type WorkspaceStatusFilter = TranslationStatus | WorkspaceDisplayStatus;
-export type WorkspaceSourceStateFilter =
-  | 'active'
-  | 'missing'
-  | 'changed'
-  | 'new'
-  | 'target_new'
-  | 'target_changed'
-  | 'target_candidate_added'
-  | 'target_unchanged';
 
-export type WorkspaceListItem = WorkspaceListItemOf<Date>;
 export type WorkspaceDetail = WorkspaceDetailOf<Date, WorkspaceOptionDto>;
 
 type WorkspaceStatusMutationResult = WorkspaceBatchTransitionItemOf<Date> & { semanticMemory?: SemanticScheduleResult };
@@ -171,39 +164,6 @@ export interface WorkspacePackageBundleResult {
 
 export type WorkspaceAssignment = ResolvedWorkspaceScope;
 
-function makeTargetRowId(id: number): string {
-  return `target:${id}`;
-}
-
-function makeSourceRowId(sourceId: string): string {
-  return `source:${sourceId}`;
-}
-
-function parseWorkspaceRowId(rowId: string | number): { kind: 'target'; id: number } | { kind: 'source'; sourceId: string } {
-  if (typeof rowId === 'number') {
-    return { kind: 'target', id: rowId };
-  }
-
-  const decoded = decodeURIComponent(String(rowId));
-  if (/^\d+$/.test(decoded)) {
-    return { kind: 'target', id: Number(decoded) };
-  }
-  if (decoded.startsWith('target:')) {
-    const id = Number(decoded.slice('target:'.length));
-    if (Number.isInteger(id) && id > 0) {
-      return { kind: 'target', id };
-    }
-  }
-  if (decoded.startsWith('source:')) {
-    const sourceId = decoded.slice('source:'.length).trim();
-    if (sourceId) {
-      return { kind: 'source', sourceId };
-    }
-  }
-
-  throw new ValidationError('Invalid workspace row id.');
-}
-
 export interface WorkspaceDictionarySyncResult {
   syncedCount: number;
   insertedCount: number;
@@ -212,19 +172,6 @@ export interface WorkspaceDictionarySyncResult {
   scopeTotalAfterSync: number;
   resolvedScope: ResolvedWorkspaceScope;
   assignment: WorkspaceAssignment;
-}
-
-function getUniquePositiveIds(ids: number[]): number[] {
-  return [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0);
-}
-
-function getPage(page?: number): number {
-  return page && page > 0 ? page : 1;
-}
-
-function getPageSize(limit?: number): number {
-  if (!limit || limit <= 0) return 100;
-  return Math.min(limit, 1000);
 }
 
 function sanitizeExportFilename(value: string): string {
@@ -287,176 +234,6 @@ async function resolveWorkspaceAssignment(input: {
   }
 }
 
-export function buildWorkspaceScopeWhere(scope: ResolvedWorkspaceScope) {
-  return and(
-    eq(translations.projectId, scope.projectId),
-    eq(translations.fileId, scope.fileId),
-    eq(translations.sourceScopeKind, scope.sourceScopeKind),
-    eq(translations.sourceScopeKey, scope.sourceScopeKey)
-  );
-}
-
-function anySuggestionExistsSql() {
-  return sql`exists (
-    select 1
-    from "translation_suggestions" ts
-    where ts."translation_id" = ${translations.id}
-      and coalesce(ts."status", 'ready') = 'ready'
-  )`;
-}
-
-function manualSuggestionExistsSql() {
-  return sql`exists (
-    select 1
-    from "translation_suggestions" ts
-    where ts."translation_id" = ${translations.id}
-      and ts."source" = 'human'
-      and coalesce(ts."status", 'ready') = 'ready'
-      and ts."created_by" not like 'vietnamese-simple-import:%'
-      and ts."created_by" not like 'dictionary-import:%'
-  )`;
-}
-
-function aiProcessingExistsSql() {
-  return sql`exists (
-    select 1
-    from "translation_suggestions" ts
-    where ts."translation_id" = ${translations.id}
-      and ts."source" = 'ai'
-      and ts."status" = 'processing'
-  )`;
-}
-
-function buildDisplayStatusSql() {
-  const hasTargetText = sql`coalesce(${translations.vietnameseText}, '') <> ''`;
-  const hasAiSuggestion = sql`coalesce(${translations.aiSuggestion}, '') <> ''`;
-
-  return sql<WorkspaceDisplayStatus>`case
-    when ${translations.id} is null then 'not_translated'
-    when coalesce(${translations.vietnameseText}, '') = ''
-      and coalesce(${translations.aiSuggestion}, '') = ''
-      and not (${anySuggestionExistsSql()}) then 'not_translated'
-    when ${translations.status} = 'approved' and ${hasTargetText} then 'approved'
-    when ${translations.status} = 'needs_review' and ${hasTargetText} then 'needs_review'
-    when ${translations.status} = 'human_edited' and ${hasTargetText} then 'draft'
-    when ${manualSuggestionExistsSql()} then 'draft'
-    when ${translations.status} = 'rejected' and ${hasTargetText} then 'rejected'
-    when ${translations.status} = 'ai_translated' or ${hasAiSuggestion} then 'ai_suggested'
-    else 'not_translated'
-  end`;
-}
-
-function normalizeDisplayStatusFilter(status: WorkspaceStatusFilter): WorkspaceDisplayStatus {
-  if (status === 'pending') return 'not_translated';
-  if (status === 'human_edited') return 'draft';
-  if (status === 'ai_translated') return 'ai_suggested';
-  return status;
-}
-
-function buildDisplayStatusWhere(status: WorkspaceStatusFilter) {
-  return sql`${buildDisplayStatusSql()} = ${normalizeDisplayStatusFilter(status)}`;
-}
-
-function buildDictionarySourceChangedWhere(scope: ResolvedWorkspaceScope) {
-  return sql`(
-    ${lot51StringSources.lastImportState} = 'changed'
-    or exists (
-      select 1
-      from "translations" changed_translation
-      where changed_translation."source_id" = ${lot51StringSources.id}
-        and changed_translation."project_id" = ${scope.projectId}
-        and changed_translation."file_id" = ${projectFiles.id}
-        and changed_translation."target_locale" = ${WORKSPACE_TARGET_LOCALE}
-        and changed_translation."source_scope_kind" = 'pack'
-        and changed_translation."source_scope_key" = ${lot51StringSources.pack}
-        and changed_translation."source_content_hash_at_last_edit" is not null
-        and changed_translation."source_content_hash_at_last_edit" <> ${lot51StringSources.contentHash}
-    )
-  )`;
-}
-
-function buildDictionarySourceStateWhere(sourceState: WorkspaceSourceStateFilter, scope: ResolvedWorkspaceScope) {
-  if (sourceState === 'changed') {
-    return buildDictionarySourceChangedWhere(scope);
-  }
-
-  if (sourceState === 'new') {
-    return eq(lot51StringSources.lastImportState, 'new');
-  }
-
-  if (sourceState.startsWith('target_')) {
-    return eq(translations.lastTargetImportState, sourceState.replace(/^target_/, ''));
-  }
-
-  return eq(lot51StringSources.sourceLifecycle, sourceState);
-}
-
-function buildWorkspaceSourceStateWhere(sourceState: WorkspaceSourceStateFilter) {
-  if (sourceState === 'changed') {
-    return sql`(
-      coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState}) = 'changed'
-      or (
-        ${translations.sourceContentHashAtLastEdit} is not null
-        and coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash}) is not null
-        and ${translations.sourceContentHashAtLastEdit} <> coalesce(${lot51StringSources.contentHash}, ${projectSourceStrings.contentHash})
-      )
-    )`;
-  }
-
-  if (sourceState === 'new') {
-    return sql`coalesce(${lot51StringSources.lastImportState}, ${projectSourceStrings.lastImportState}) = 'new'`;
-  }
-
-  if (sourceState.startsWith('target_')) {
-    return eq(translations.lastTargetImportState, sourceState.replace(/^target_/, ''));
-  }
-
-  return sql`coalesce(${lot51StringSources.sourceLifecycle}, ${projectSourceStrings.sourceLifecycle}, 'active') = ${sourceState}`;
-}
-
-function buildAiScoreWhere(aiScore: WorkspaceAiScoreFilter) {
-  const hasScore = sql`(
-    ${translations.confidenceScore} is not null
-    or exists (
-      select 1
-      from jsonb_array_elements(coalesce(${translations.candidateScores}, '[]'::jsonb)) as score_item(value)
-      where coalesce(score_item.value ->> 'scoreStatus', 'scored') <> 'not_scored'
-    )
-  )`;
-  const scorePercent = sql<number | null>`coalesce(
-    (
-      select max(
-        case
-          when score_item.value ? 'absoluteScore'
-            then nullif(score_item.value ->> 'absoluteScore', '')::numeric
-          when score_item.value ? 'scorePercent'
-            then nullif(score_item.value ->> 'scorePercent', '')::numeric
-          when score_item.value ? 'score'
-            then nullif(score_item.value ->> 'score', '')::numeric * 10
-          else null
-        end
-      )
-      from jsonb_array_elements(coalesce(${translations.candidateScores}, '[]'::jsonb)) as score_item(value)
-      where coalesce(score_item.value ->> 'scoreStatus', 'scored') <> 'not_scored'
-    ),
-    ${translations.confidenceScore} * 10
-  )`;
-
-  if (aiScore === 'evaluated') {
-    return hasScore;
-  }
-  if (aiScore === 'pending') {
-    return or(isNull(translations.id), sql`not (${hasScore})`);
-  }
-  if (aiScore === 'high_confidence') {
-    return and(hasScore, sql`${scorePercent} >= 85`);
-  }
-  if (aiScore === 'low_confidence') {
-    return and(hasScore, sql`${scorePercent} < 85`);
-  }
-  return undefined;
-}
-
 export interface WorkspaceFocusResolveInput {
   translationId?: number;
   instanceId?: string;
@@ -472,473 +249,6 @@ export interface WorkspaceFocusResolveResult {
   rowId: string;
   item: WorkspaceListItem;
   matchedBy: 'translation_id' | 'instance_id_translation' | 'instance_id_source';
-}
-
-function buildContentWhere(content: WorkspaceContentFilter, sourceText: SQL) {
-  if (content === 'long_target' || content === 'same_as_source') {
-    return buildReviewSignalWhere(content, sourceText);
-  }
-  if (content === 'empty') {
-    return or(isNull(translations.id), isNull(translations.vietnameseText), eq(translations.vietnameseText, ''));
-  }
-  if (content === 'has_content') {
-    return and(isNotNull(translations.vietnameseText), ne(translations.vietnameseText, ''));
-  }
-  return undefined;
-}
-
-const WORKSPACE_INSTANCE_SEARCH_RE = /^(?:0x)?[0-9a-f]{8,16}$/i;
-
-function parseWorkspaceInstanceSearch(search: string): { full: string; short: string } | null {
-  const trimmed = search.trim();
-  if (!WORKSPACE_INSTANCE_SEARCH_RE.test(trimmed)) {
-    return null;
-  }
-
-  const body = trimmed.replace(/^0x/i, '').toUpperCase();
-  return {
-    full: `0x${body}`,
-    short: body.length > 8 ? body.slice(-8) : body,
-  };
-}
-
-function compactSqlClauses(clauses: Array<SQL | undefined>): SQL[] {
-  return clauses.filter((clause): clause is SQL => clause !== undefined);
-}
-
-function buildWorkspaceTranslationSearchWhere(search: string): SQL | undefined {
-  const instanceSearch = parseWorkspaceInstanceSearch(search);
-  if (instanceSearch) {
-    const clauses = compactSqlClauses([
-      eq(translations.instanceId, instanceSearch.full),
-    ]);
-    return clauses.length > 0 ? or(...clauses) : undefined;
-  }
-
-  const wildcard = containsPattern(search);
-  return or(
-    ilike(translations.instanceId, wildcard),
-    ilike(translations.stringKey, wildcard),
-    ilike(translations.englishText, wildcard),
-    ilike(translations.vietnameseText, wildcard),
-    ilike(translations.aiSuggestion, wildcard),
-    sql`${translations.candidates}::text ilike ${wildcard}`
-  );
-}
-
-function buildWorkspaceApprovedSearchWhere(search: string): SQL | undefined {
-  const instanceSearch = parseWorkspaceInstanceSearch(search);
-  if (instanceSearch) {
-    const clauses = compactSqlClauses([
-      eq(translations.instanceId, instanceSearch.full),
-      eq(lot51StringSources.instanceId, instanceSearch.full),
-      eq(lot51StringSources.instanceIdShort, instanceSearch.short),
-    ]);
-    return clauses.length > 0 ? or(...clauses) : undefined;
-  }
-
-  const wildcard = containsPattern(search);
-  return or(
-    ilike(translations.instanceId, wildcard),
-    ilike(translations.stringKey, wildcard),
-    ilike(translations.englishText, wildcard),
-    ilike(translations.vietnameseText, wildcard),
-    ilike(translations.aiSuggestion, wildcard),
-    sql`${translations.candidates}::text ilike ${wildcard}`,
-    ilike(lot51StringSources.value, wildcard)
-  );
-}
-
-function buildVanillaSourceSearchWhere(search: string): SQL | undefined {
-  const instanceSearch = parseWorkspaceInstanceSearch(search);
-  if (instanceSearch) {
-    const clauses = compactSqlClauses([
-      eq(lot51StringSources.instanceId, instanceSearch.full),
-      eq(lot51StringSources.instanceIdShort, instanceSearch.short),
-    ]);
-    return clauses.length > 0 ? or(...clauses) : undefined;
-  }
-
-  const wildcard = containsPattern(search);
-  return or(
-    ilike(lot51StringSources.instanceId, wildcard),
-    ilike(lot51StringSources.instanceIdShort, wildcard),
-    ilike(lot51StringSources.value, wildcard),
-    ilike(translations.stringKey, wildcard),
-    ilike(translations.englishText, wildcard),
-    ilike(translations.vietnameseText, wildcard),
-    ilike(translations.aiSuggestion, wildcard),
-    sql`${translations.candidates}::text ilike ${wildcard}`
-  );
-}
-
-function buildWorkspaceWhereClause(scope: WorkspaceFilterScope) {
-  const whereClauses = [];
-  whereClauses.push(buildWorkspaceScopeWhere(scope.resolvedScope));
-
-  if (scope.status) {
-    const statusWhere = buildDisplayStatusWhere(scope.status);
-    if (statusWhere) {
-      whereClauses.push(statusWhere);
-    }
-  }
-
-  if (scope.sourceState) {
-    whereClauses.push(buildWorkspaceSourceStateWhere(scope.sourceState));
-  }
-
-  if (scope.aiScore) {
-    const aiWhere = buildAiScoreWhere(scope.aiScore);
-    if (aiWhere) whereClauses.push(aiWhere);
-  }
-
-  if (scope.content) {
-    // Same source text the row and its badge show. Every query that passes a content filter here left-joins
-    // lot51StringSources on translations.sourceId (list, counts, bulk ids); bulk delete passes no content filter.
-    const contentWhere = buildContentWhere(
-      scope.content,
-      sql`coalesce(${lot51StringSources.value}, ${translations.englishText})`
-    );
-    if (contentWhere) whereClauses.push(contentWhere);
-  }
-
-  const trimmedSearch = scope.search?.trim();
-  if (trimmedSearch) {
-    const searchWhere = buildWorkspaceTranslationSearchWhere(trimmedSearch);
-    if (searchWhere) whereClauses.push(searchWhere);
-  }
-
-  if (whereClauses.length === 0) return undefined;
-  if (whereClauses.length === 1) return whereClauses[0];
-  return and(...whereClauses);
-}
-
-function buildVanillaSourceWhereClause(scope: WorkspaceFilterScope & { packs?: string[] }) {
-  const whereClauses = [
-    inArray(lot51StringSources.lang, getLocaleQueryValues(DEFAULT_LOCALE_NAME)),
-  ];
-  const packs = [...new Set((scope.packs ?? []).map((pack) => pack.trim()).filter(Boolean))];
-
-  if (scope.packs && packs.length === 0) {
-    whereClauses.push(sql`false`);
-  } else if (packs.length > 0) {
-    whereClauses.push(inArray(lot51StringSources.pack, packs));
-  }
-
-  if (scope.status) {
-    const statusWhere = buildDisplayStatusWhere(scope.status);
-    if (statusWhere) {
-      whereClauses.push(statusWhere);
-    }
-  }
-
-  if (scope.sourceState) {
-    whereClauses.push(buildDictionarySourceStateWhere(scope.sourceState, scope.resolvedScope));
-  }
-
-  if (scope.aiScore) {
-    const aiWhere = buildAiScoreWhere(scope.aiScore);
-    if (aiWhere) whereClauses.push(aiWhere);
-  }
-
-  if (scope.content) {
-    const contentWhere = buildContentWhere(
-      scope.content,
-      sql`coalesce(${lot51StringSources.value}, ${translations.englishText})`
-    );
-    if (contentWhere) whereClauses.push(contentWhere);
-  }
-
-  const trimmedSearch = scope.search?.trim();
-  if (trimmedSearch) {
-    const searchWhere = buildVanillaSourceSearchWhere(trimmedSearch);
-    if (searchWhere) whereClauses.push(searchWhere);
-  }
-
-  return and(...whereClauses);
-}
-
-function buildVanillaSourceFileJoin(scope: ResolvedWorkspaceScope) {
-  return and(
-    eq(projectFiles.projectId, scope.projectId),
-    eq(projectFiles.sourceScopeKind, 'pack'),
-    eq(projectFiles.sourceScopeKey, lot51StringSources.pack)
-  );
-}
-
-function buildVanillaTargetJoinForSource(scope: ResolvedWorkspaceScope) {
-  return and(
-    eq(translations.sourceId, lot51StringSources.id),
-    eq(translations.projectId, scope.projectId),
-    eq(translations.fileId, projectFiles.id),
-    eq(translations.targetLocale, WORKSPACE_TARGET_LOCALE),
-    eq(translations.sourceScopeKind, 'pack'),
-    eq(translations.sourceScopeKey, lot51StringSources.pack)
-  );
-}
-
-function vanillaCountNeedsTargetJoin(options: WorkspaceListOptions): boolean {
-  return Boolean(
-    options.status ||
-      (options.sourceState && options.sourceState.startsWith('target_')) ||
-      (options.aiScore && options.aiScore !== 'all') ||
-      (options.content && options.content !== 'all') ||
-      options.search?.trim()
-  );
-}
-
-function vanillaCountHasVisibleFilter(options: WorkspaceListOptions): boolean {
-  return Boolean(
-    options.status ||
-      options.sourceState ||
-      (options.aiScore && options.aiScore !== 'all') ||
-      (options.content && options.content !== 'all') ||
-      options.search?.trim()
-  );
-}
-
-type WorkspaceSourceCursor = {
-  pack: string;
-  instanceId: string;
-  sourceId: string;
-};
-
-function encodeWorkspaceSourceCursor(row: WorkspaceSourceCursor): string {
-  return Buffer.from(JSON.stringify(row), 'utf8').toString('base64url');
-}
-
-function decodeWorkspaceSourceCursor(cursor?: string | null): WorkspaceSourceCursor | null {
-  if (!cursor) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Partial<WorkspaceSourceCursor>;
-    if (!parsed.pack || !parsed.instanceId || !parsed.sourceId) {
-      return null;
-    }
-
-    return {
-      pack: parsed.pack,
-      instanceId: parsed.instanceId,
-      sourceId: parsed.sourceId,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function buildWorkspaceSourceCursorWhere(cursor: WorkspaceSourceCursor | null) {
-  if (!cursor) {
-    return undefined;
-  }
-
-  return or(
-    gt(lot51StringSources.pack, cursor.pack),
-    and(eq(lot51StringSources.pack, cursor.pack), gt(lot51StringSources.instanceId, cursor.instanceId)),
-    and(
-      eq(lot51StringSources.pack, cursor.pack),
-      eq(lot51StringSources.instanceId, cursor.instanceId),
-      gt(lot51StringSources.id, cursor.sourceId)
-    )
-  );
-}
-
-function buildSuggestionSelects(editorId = 'admin@sims4.local') {
-  return {
-    displayStatus: buildDisplayStatusSql(),
-    suggestionCount: sql<number>`coalesce((
-      select count(*)::int
-      from "translation_suggestions" ts
-      where ts."translation_id" = ${translations.id}
-        and coalesce(ts."status", 'ready') = 'ready'
-    ), 0)`,
-    aiProcessing: sql<boolean>`${aiProcessingExistsSql()}`,
-    aiProcessingSuggestionId: sql<number | null>`(
-      select ts."id"
-      from "translation_suggestions" ts
-      where ts."translation_id" = ${translations.id}
-        and ts."source" = 'ai'
-        and ts."status" = 'processing'
-      order by ts."updated_at" desc, ts."id" desc
-      limit 1
-    )`,
-    humanDraftSuggestionId: sql<number | null>`(
-      select ts."id"
-      from "translation_suggestions" ts
-      where ts."translation_id" = ${translations.id}
-        and ts."source" = 'human'
-        and coalesce(ts."status", 'ready') = 'ready'
-        and ts."created_by" = ${editorId}
-      order by ts."updated_at" desc, ts."id" desc
-      limit 1
-    )`,
-    humanDraftText: sql<string | null>`(
-      select ts."suggested_text"
-      from "translation_suggestions" ts
-      where ts."translation_id" = ${translations.id}
-        and ts."source" = 'human'
-        and coalesce(ts."status", 'ready') = 'ready'
-        and ts."created_by" = ${editorId}
-      order by ts."updated_at" desc, ts."id" desc
-      limit 1
-    )`,
-  };
-}
-
-function deriveWorkspaceDisplayStatus(input: {
-  translationId: number | null;
-  status: TranslationStatus | null;
-  translatedText: string;
-  aiSuggestion: string | null;
-  suggestionCount: number;
-  humanDraftSuggestionId: number | null;
-  displayStatus?: WorkspaceDisplayStatus | null;
-}): WorkspaceDisplayStatus {
-  if (
-    input.displayStatus === 'not_translated' ||
-    input.displayStatus === 'draft' ||
-    input.displayStatus === 'ai_suggested' ||
-    input.displayStatus === 'needs_review' ||
-    input.displayStatus === 'approved' ||
-    input.displayStatus === 'rejected'
-  ) {
-    return input.displayStatus;
-  }
-
-  if (!input.translationId) {
-    return 'not_translated';
-  }
-
-  if (!input.translatedText.trim() && !input.aiSuggestion?.trim() && input.suggestionCount === 0) {
-    return 'not_translated';
-  }
-
-  if (input.status === 'approved' && input.translatedText.trim()) return 'approved';
-  if (input.status === 'needs_review' && input.translatedText.trim()) return 'needs_review';
-
-  if (
-    input.humanDraftSuggestionId !== null ||
-    (input.status === 'human_edited' && input.translatedText.trim().length > 0)
-  ) {
-    return 'draft';
-  }
-
-  if (input.status === 'rejected' && input.translatedText.trim()) return 'rejected';
-
-  if (input.status === 'ai_translated' || input.aiSuggestion?.trim()) {
-    return 'ai_suggested';
-  }
-
-  return 'not_translated';
-}
-
-function toWorkspaceListItem(row: {
-  id: number | null;
-  sourceId?: string | null;
-  dictionarySourceId?: string | null;
-  entryKey?: string | null;
-  entryPack?: string | null;
-  instanceId: string | null;
-  sourceInstanceId?: string | null;
-  dlcTag: string | null;
-  sourcePack?: string | null;
-  sourceScopeKind: SourceScopeKind | null;
-  sourceScopeKey: string | null;
-  sourceLabel: string | null;
-  stringKey: string | null;
-  englishText: string | null;
-  sourceText?: string | null;
-  sourceTextAtLastReview?: string | null;
-  sourceLifecycle?: string | null;
-  sourceImportState?: string | null;
-  targetImportState?: string | null;
-  sourceMissingSince?: Date | null;
-  sourceContentChanged?: boolean | null;
-  vietnameseText: string | null;
-  aiSuggestion: string | null;
-  status: TranslationStatus | null;
-  displayStatus?: WorkspaceDisplayStatus | null;
-  suggestionCount?: number | null;
-  aiProcessing?: boolean | null;
-  aiProcessingSuggestionId?: number | null;
-  humanDraftSuggestionId?: number | null;
-  humanDraftText?: string | null;
-  confidenceScore: number | null;
-  version: number | null;
-  lastEditedBy: string | null;
-  updatedAt: Date | null;
-  fileId: string | null;
-  fileSlug: string | null;
-  fileTitle: string | null;
-}): WorkspaceListItem {
-  const sourceId = row.sourceId ?? row.dictionarySourceId ?? null;
-  const translationId = row.id ?? null;
-  const instanceId = row.instanceId ?? row.sourceInstanceId ?? row.entryKey ?? '';
-  const dlcTag = row.dlcTag ?? row.sourcePack ?? row.entryPack ?? 'BASE_GAME';
-  const sourceText = row.sourceText ?? row.englishText ?? '';
-  const previousSourceText = row.sourceTextAtLastReview ?? row.englishText ?? null;
-  const sourceLifecycle = row.sourceLifecycle === 'missing' ? 'missing' : 'active';
-  const translatedText = row.vietnameseText ?? '';
-  const suggestionCount = Number(row.suggestionCount ?? 0);
-  const aiProcessing = Boolean(row.aiProcessing);
-  const humanDraftSuggestionId = row.humanDraftSuggestionId ?? null;
-  const displayStatus = deriveWorkspaceDisplayStatus({
-    translationId,
-    status: row.status,
-    translatedText,
-    aiSuggestion: row.aiSuggestion ?? null,
-    suggestionCount,
-    humanDraftSuggestionId,
-    displayStatus: row.displayStatus ?? null,
-  });
-
-  return {
-    id: translationId ? makeTargetRowId(translationId) : makeSourceRowId(sourceId ?? instanceId),
-    translationId,
-    sourceId,
-    entryKey: row.entryKey ?? instanceId,
-    entryPack: row.entryPack ?? dlcTag,
-    sourceText,
-    sourceLifecycle,
-    sourceImportState: row.sourceImportState ?? null,
-    targetImportState: row.targetImportState ?? null,
-    sourceMissingSince: row.sourceMissingSince ?? null,
-    sourceContentChanged: Boolean(row.sourceContentChanged),
-    previousSourceText,
-    currentSourceText: sourceText,
-    sourceChangeSummary: {
-      changed: Boolean(row.sourceContentChanged),
-      missing: sourceLifecycle === 'missing',
-      previousText: previousSourceText,
-      currentText: sourceText,
-    },
-    translatedText,
-    instanceId,
-    dlcTag,
-    sourceScopeKind: row.sourceScopeKind ?? 'pack',
-    sourceScopeKey: row.sourceScopeKey ?? dlcTag,
-    sourceLabel: row.sourceLabel ?? null,
-    stringKey: row.stringKey ?? instanceId,
-    englishText: sourceText,
-    vietnameseText: translatedText,
-    aiSuggestion: row.aiSuggestion ?? null,
-    status: row.status ?? 'pending',
-    displayStatus,
-    hasSuggestions: suggestionCount > 0,
-    aiProcessing,
-    aiProcessingSuggestionId: row.aiProcessingSuggestionId ?? null,
-    humanDraftSuggestionId,
-    humanDraftText: row.humanDraftText ?? null,
-    suggestionCount,
-    confidenceScore: row.confidenceScore ?? null,
-    version: row.version ?? 1,
-    lastEditedBy: row.lastEditedBy ?? 'system',
-    updatedAt: row.updatedAt ?? new Date(0),
-    fileId: row.fileId ?? null,
-    fileSlug: row.fileSlug ?? null,
-    fileTitle: row.fileTitle ?? null,
-  };
 }
 
 async function scheduleSemanticRemovalBatch(ids: number[]) {

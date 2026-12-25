@@ -166,7 +166,7 @@ async function capture(password: string): Promise<Record<string, Captured>> {
   await call('GET /api/ops/jobs', { query: { status: 'failed', limit: 5 } });
   await call('GET /api/ai/context-preview', { query: { translationId: readId } });
   await call('GET /api/workspace/strings/:id', { id: readId, query: scope });
-  await call('GET /api/workspace/strings/:id/suggestions', { id: readId });
+  await call('GET /api/workspace/strings/:id/suggestions', { id: rowId('generate') });
   await call('GET /api/workspace/strings/:id/semantic-context', { id: readId, query: scope });
   await call('GET /api/dictionary/search', { query: { q: 'Sim', limit: 5 } });
   await call('GET /api/dictionary/reference-reindex');

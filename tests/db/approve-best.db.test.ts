@@ -1,11 +1,11 @@
 // Approve-best characterization (W3-11): bulkApproveHighestScoredTranslations (POST
 // /api/workspace/strings/bulk-approve-best) writes translations, translation_versions and translation_suggestions only
-// through approveTranslationSuggestion and autoApproveWorkspaceOption, so the direct-writer scan cannot see it. Each case
-// calls the route handler once on seeded rows and records today's outcome (response, rows) in
-// tests/fixtures/approve-best.expected.json: approved rows are skipped, human_edited rows are approved over (W8-11
-// changes that; its fixture diff is the review item). autoApproveWorkspaceOption is reached here only on the history
-// branch with the trusted_rag_evidence policy; its other callers (finalizeWorkspaceOptionEvaluations: a non-history
-// option, the bootstrap policy) are pinned by tests/db/approved-protection-approval.db.test.ts.
+// through approveTranslationSuggestion and autoApproveWorkspaceOption (services/suggestions/scores.service.ts), so the
+// direct-writer scan cannot see it. Each case calls the route handler once on seeded rows and records today's outcome
+// (response, rows) in tests/fixtures/approve-best.expected.json: approved rows are skipped, human_edited rows are
+// approved over (W8-11 changes that; its fixture diff is the review item). autoApproveWorkspaceOption is reached here
+// only on the history branch with the trusted_rag_evidence policy; its other callers (finalizeWorkspaceOptionEvaluations:
+// a non-history option, the bootstrap policy) are pinned by tests/db/approved-protection-approval.db.test.ts.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
 //   UPDATE_APPROVE_BEST_FIXTURE=1 npm run test:db
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/db';
 import { shouldDeferUnchangedPetBreedAutoApproval } from '@/lib/automation-approval-guards';
 import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
-import { bulkApproveHighestScoredTranslations } from '@/services/translation-suggestions.service';
+import { bulkApproveHighestScoredTranslations } from '@/services/suggestions/bulk-approve.service';
 import { TRANSLATION_STATUSES, type CandidateScore } from '@/types';
 import { POST as bulkApproveBest } from '../../app/api/workspace/strings/bulk-approve-best/route';
 import { registerTestDatabaseHooks } from './harness';

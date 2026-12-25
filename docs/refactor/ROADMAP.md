@@ -2867,7 +2867,16 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   `deriveWorkspaceDisplayStatus`) into `filters-sql.ts`; `deriveWorkspaceDisplayStatus` and `toWorkspaceListItem` into
   `list-item.ts`.
 - Verify: `STD`; `MOVE-CHECK`; W3-03 SQL snapshots unchanged.
-- Acceptance / Rollback: 21 importers unchanged / `REVERT`.
+- Acceptance / Rollback: 23 importers unchanged / `REVERT`.
+- Roadmap correction (W7-01 executor, 2026-12-25): (1) 23 files import the barrel today (21 under `app/api`, the
+  bulk-AI worker, `scripts/release/export-package.ts`), not 21. (2) madge counts type imports as edges, so the types the
+  moved code needs move with it: the filter types (`WorkspaceAiScoreFilter`, `WorkspaceListOptions`,
+  `WorkspaceFilterScope`, `WorkspaceStatusFilter`, `WorkspaceSourceStateFilter`) into `filters-sql.ts` and
+  `WorkspaceListItem` into `list-item.ts`; the barrel re-exports the ones it exported before. (3) Three interfaces and
+  two functions that sit inside the named ranges but belong to later blocks stay in `workspace.service.ts`:
+  `WorkspaceDictionarySyncResult`, `sanitizeExportFilename` and `resolveWorkspaceAssignment` (W7-02a),
+  `WorkspaceFocusResolveInput` and `WorkspaceFocusResolveResult` (W7-02b). (4) `STD` includes `test:db`, and the phase
+  header requires `MCP-CHECK`.
 
 ### W7-02a Workspace service: dictionary sync, export
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-01; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no
@@ -2905,10 +2914,14 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Acceptance / Rollback: `evaluation.service.ts` keeps orchestrators plus barrel / `REVERT`.
 - **Roadmap correction (split, characterize-first rule).** `processSingleEvaluation` and the evaluation job handler write
   protected rows through the evaluation and approval writers; `tests/architecture/untouched-writers.json` listed both
-  with `characterizedBy: null`, and W3-02 covers only `services/evaluation.service.ts`. So the wave runs as two PRs:
-  **W7-04a**, tests only: `tests/db/evaluation-worker.db.test.ts` runs jobs through the real worker on TEST and pins the
-  outcome, progress, rows and queued jobs; **W7-04b**, the move above, with that fixture unchanged and `STD` including
-  `test:db`.
+  with `characterizedBy: null`, and W3-02 covers only `services/evaluation.service.ts`. The whole move is also about
+  1,760 moved lines, over the 1,500 cap. So the wave runs as three PRs: **W7-04a**, tests only:
+  `tests/db/evaluation-worker.db.test.ts` runs jobs through the real worker on TEST and pins the outcome, progress, rows
+  and queued jobs; **W7-04b**, the service: `services/evaluation/{timeouts,context-compaction,tie-break}.ts`, plus
+  `workspace-drafts.ts` and `candidate-scoring.ts`, because the acceptance line leaves only the orchestrators and the
+  barrel in `evaluation.service.ts`; **W7-04c**, the worker: `processSingleEvaluation` with its row helpers into
+  `services/evaluation/run-row.ts` and the run-circuit Redis snapshot into `run-circuit.ts`. Both moves keep the W7-04a
+  fixture unchanged and run `STD` with `test:db`.
 
 ### W7-05 Suggestions service split
 - Type: pure-move; Size: block moves plus ~80; Deps: D4, W0-09c, W3-11; Parallel: yes with W7-01..W7-04, W7-06a/b,
@@ -2924,6 +2937,19 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   compares against it.
 - Verify: `STD` with `test:db` (W0-09b/c and W3-11 expected JSON unchanged); `MOVE-CHECK`; `MCP-CHECK`.
 - Acceptance / Rollback: as plan 7 / `REVERT`.
+- Roadmap correction (W7-05 executor, 2026-12-25): (1) About 2,350 lines move, over the 1,500 moved-line cap, so the
+  wave is two PRs: W7-05a (route-shape recapture, `workspace-options` and `crud`) and W7-05b (`scores`,
+  `bulk-approve`; the old file becomes the barrel). `listWorkspaceOptions` lives in `workspace-options.service.ts`, not
+  in `crud` as plan 7 had it. (2) The seeder skips the ready suggestion under `--page-fixture`, because the `NET-CHECK`
+  baselines were captured without it. It puts the suggestion on its `generate` row, not on `read` as written above,
+  and the capture reads the suggestions route there: `GET /api/workspace/strings/:id` embeds the same options for the
+  `read` row, so its key would have changed too. (3) The delegating-writers scan of
+  `tests/architecture/untouched-writers.test.ts` did not follow a barrel, so every caller of a moved writer would have
+  left the list; it now follows named re-exports. (4) `check-untouched-writers.mjs` asks that a test names the writer's
+  module at the merge base, which no test can do for a file the PR creates; a moved entry with the same symbol and the
+  same `characterizedBy` is now checked against the module it moved from. The PR that moves it also makes the test name
+  the new module, so the check still passes for the next PR that edits that file. Scope, SPEC and data safety are
+  unchanged.
 
 ### W7-06a Dictionary-reference service split: runs and reset
 - Type: pure-move; Size: block moves plus ~60; Deps: D4 (W3-08, W0-08a, W6-03, W6-10b inside); Parallel: yes with
@@ -2931,15 +2957,23 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Goal: plan 8, first half: run serialization, error classification, run upsert/progress/stop, queue and
   stop/resume/schedule into `services/dictionary-reference/runs.service.ts`; `normalizeResetSourceIds`,
   `removeDictionaryReindexQueueJobs`, `resetDictionaryVectorIndex` and reset availability into `reset.service.ts`.
-  `DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION` stays in the file that keeps `buildDictionaryReferenceSourceHash`;
-  HNSW predicate literals untouched (db M4).
+  `DICTIONARY_REFERENCE_EMBEDDING_INPUT_VERSION` stays in the file that keeps `buildDictionaryReferenceSourceHash`
+  (`services/dictionary-reference/embedding-input.ts`); HNSW predicate literals untouched (db M4).
 - Verify: `STD` with `test:db`; `MOVE-CHECK`; `MCP-CHECK`; W3-08 and `test:dictionary-reindex` unchanged.
 - Acceptance / Rollback: 15 importers unchanged / `REVERT`.
+- Roadmap correction (2026-12-25): two new service files alone would import the old file back, and `madge` (W6-03) fails
+  on that cycle: `runs` needs the version constant, `normalizeLimit` and the locale config, and `reset` calls
+  `clearDictionaryReferenceIndexFailures`. So this wave also moves, verbatim, the pure embedding-input block with the
+  version constant into `embedding-input.ts` and the limit and locale helpers into `locale-config.ts` (both named in
+  plan 8), and the clear function with its filter builder and failure summary into `failures.service.ts`. For W7-06b
+  that leaves quarantine/record and failure list/retry for `failures.service.ts`, and the embedding calls, sync and batch
+  reindex for `indexer.service.ts`. Same code, no importer changes.
 
 ### W7-06b Dictionary-reference service split: failures and indexer
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-06a; Parallel: as W7-06a; OWNER-NOTIFY: no
-- Files: quarantine/record and failure list/clear/retry into `failures.service.ts`; the source-hash and indexing
-  block (from `buildDictionaryReferenceSourceHash` up to `normalizeLimit`) into `indexer.service.ts`.
+- Files: quarantine/record and failure list/retry into `failures.service.ts` (the clear function, its filter builder and
+  the summary moved in W7-06a); the embedding calls, sync and batch reindex into `indexer.service.ts`.
+  `embedding-input.ts` (source hash and version constant) and `locale-config.ts` stay as W7-06a left them.
 - Verify / Acceptance / Rollback: as W7-06a.
 
 ### W7-07 Ollama service into `services/llm/`
@@ -2948,6 +2982,10 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   verbatim.
 - Verify: `STD`; `MOVE-CHECK`; `MCP-CHECK`.
 - Acceptance / Rollback: 19 importers and 5 test scripts unchanged / `REVERT`.
+- Roadmap correction (at 09142e1): the pools need a file of their own, `services/llm/slot-pool.ts` (hotspots plan 6
+  names it, this section did not). `createTimeoutFetch` and `createOllamaFetch` go to `provider-config`, not to
+  `chat-invoke` as in plan 6: the chat slot calls `createOllamaFetch` through `unloadEmbeddingModelBeforeChat`, so with
+  plan 6's cut `slot-pool` and `chat-invoke` would import each other and `madge` would report a cycle.
 
 ### W7-08 `createSlotPool`
 - Type: refactor; Size: ~300; Deps: W7-07; Parallel: yes with W7-01..W7-06b; OWNER-NOTIFY: no

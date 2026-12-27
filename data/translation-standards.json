@@ -412,7 +412,6 @@
       "sourceVariants": [
         "Flower Bunnies"
       ],
-      "caseSensitive": true,
       "note": "Owner decision 2026-12-27: creature names are translated, like Dust Bunny (Thỏ Bụi). Social Bunny is a brand and stays English."
     },
     {
@@ -421,7 +420,6 @@
       "sourceVariants": [
         "Night Wraiths"
       ],
-      "caseSensitive": true,
       "note": "Owner decision 2026-12-27: parallel to Transcendent Wraith (U Linh Siêu Việt)."
     }
   ],

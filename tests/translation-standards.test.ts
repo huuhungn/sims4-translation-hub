@@ -124,6 +124,8 @@ assert.deepEqual(codes('Cut Gemstone at a Gemology Table', 'Cắt Đá Quý tạ
 // Flower Bunny and Night Wraith are translated since 2026-12-27; Social Bunny is a brand and stays English.
 assert.deepEqual(codes('Fight the Flower Bunny', 'Đánh Thỏ Hoa'), []);
 assert.deepEqual(codes('Fight the Flower Bunny', 'Đánh Flower Bunny'), ['english_term_left']);
+assert.deepEqual(codes('FIGHT THE FLOWER BUNNY', 'ĐÁNH FLOWER BUNNY'), ['english_term_left']);
+assert.deepEqual(codes('FIGHT THE FLOWER BUNNY', 'ĐÁNH THỎ HOA'), []);
 assert.deepEqual(codes('Curse of the Night Wraith', 'Lời Nguyền Của U Linh Bóng Đêm'), []);
 assert.deepEqual(codes('Curse of the Night Wraith', 'Lời Nguyền Của Night Wraith'), ['english_term_left']);
 assert.deepEqual(codes('Social Bunny Friends', 'Bạn Social Bunny'), []);

@@ -38,7 +38,10 @@ For each variant the command prints, and writes next to the package as `<package
 - `not approved`: key in a pack's table with no approved row in that pack;
 - `unmarked` (TEST only): strings left without the marker because it would overflow the 65,535-byte STBL limit.
 
-Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, and exactly one table per exported pack.
+Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, no key in two tables with different
+texts (`key conflicts`, listed as `<pack> / <pack> 0xKEY`), and exactly one table per exported pack.
+For a key conflict: when the game dropped one of the two strings, set that source's `source_lifecycle` in
+`lot51_string_sources` to `missing`; when both are still in the game, give them the same translation.
 Exit code 1 means a check failed or the export was blocked (preflight errors are printed by the exporter).
 
 ## Pronouns

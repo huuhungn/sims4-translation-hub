@@ -20,6 +20,24 @@ export interface StblResource {
   strings: Map<number, string>;
 }
 
+/**
+ * Keys that two tables carry with different texts. The game looks a string up by key alone, so which text
+ * the player sees is left to chance; this happens when a pack reuses the key of a string the game dropped.
+ */
+export function findKeyConflicts(tables: StblResource[], packs: Map<bigint, ExpectedPack>): string[] {
+  const nameOf = (instance: bigint) => packs.get(instance)?.name ?? `0x${instance.toString(16).padStart(16, '0')}`;
+  const first = new Map<number, { text: string; instance: bigint }>();
+  const conflicts: string[] = [];
+  for (const { instance, strings } of tables) {
+    for (const [key, text] of strings) {
+      const seen = first.get(key);
+      if (!seen) first.set(key, { text, instance });
+      else if (seen.text !== text) conflicts.push(`${nameOf(seen.instance)} / ${nameOf(instance)} ${hexKey(key)}`);
+    }
+  }
+  return conflicts;
+}
+
 /** Reads every STBL resource of a DBPF 2.x package. Deleted entries (delta packages) are skipped. */
 /** Far above any real string table (the game's largest are a few MB). */
 const MAX_STBL_BYTES = 128 * 1024 * 1024;

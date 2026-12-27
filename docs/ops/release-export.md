@@ -38,7 +38,8 @@ For each variant the command prints, and writes next to the package as `<package
 - `not approved`: key in a pack's table with no approved row in that pack;
 - `unmarked` (TEST only): strings left without the marker because it would overflow the 65,535-byte STBL limit.
 
-Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, and exactly one table per exported pack.
+Exit code 0 means every variant is `OK`: no missing, mismatched or unapproved keys, no key in two tables with different
+texts (`key conflicts`), and exactly one table per exported pack.
 Exit code 1 means a check failed or the export was blocked (preflight errors are printed by the exporter).
 
 ## Pronouns

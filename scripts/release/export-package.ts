@@ -1,7 +1,8 @@
 /**
  * One command for a release package: export every pack with approved rows, write the .package (and its -TEST
  * variant), read each file back from disk, compare it key by key with the hub, and print a report.
- * Read-only for the database. Exits 1 when a package is missing a key, carries an unapproved key or a wrong text.
+ * Read-only for the database. Exits 1 when a package is missing a key, carries an unapproved key or a wrong text,
+ * or has one key in two tables with different texts.
  *
  *   npm run export:package -- --out D:/dev-cold/sims4-export-20261214
  *   npm run export:package -- --out <dir> --variant normal --files <file-uuid>,<file-uuid>
@@ -23,7 +24,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadLocalEnvFile } from '../../lib/env-loader';
-import { compareWithExpected, readPackageStbls, type ExpectedPack, type ReadbackComparison } from './package-readback';
+import { compareWithExpected, findKeyConflicts, readPackageStbls, type ExpectedPack, type ReadbackComparison } from './package-readback';
 
 loadLocalEnvFile();
 process.env.DATABASE_URL ||= 'postgresql://postgres:postgres@localhost:5433/sims4_translation_hub';
@@ -41,7 +42,8 @@ interface VariantReport extends Omit<ReadbackComparison, 'missing' | 'mismatch' 
   missing: number;
   mismatch: number;
   notApproved: number;
-  samples: { missing: string[]; mismatch: string[]; notApproved: string[] };
+  keyConflicts: number;
+  samples: { missing: string[]; mismatch: string[]; notApproved: string[]; keyConflicts: string[] };
   ok: boolean;
 }
 
@@ -147,7 +149,9 @@ async function main() {
     writeFileSync(target, bundle.binary);
 
     const onDisk = readFileSync(target);
-    const comparison = compareWithExpected(readPackageStbls(onDisk), expected, testMode);
+    const tables = readPackageStbls(onDisk);
+    const comparison = compareWithExpected(tables, expected, testMode);
+    const keyConflicts = findKeyConflicts(tables);
     const sample = (items: string[]) => items.slice(0, 5);
     const report: VariantReport = {
       ...comparison,
@@ -161,15 +165,18 @@ async function main() {
       missing: comparison.missing.length,
       mismatch: comparison.mismatch.length,
       notApproved: comparison.notApproved.length,
+      keyConflicts: keyConflicts.length,
       samples: {
         missing: sample(comparison.missing),
         mismatch: sample(comparison.mismatch),
         notApproved: sample(comparison.notApproved),
+        keyConflicts: sample(keyConflicts),
       },
       ok:
         comparison.missing.length === 0 &&
         comparison.mismatch.length === 0 &&
         comparison.notApproved.length === 0 &&
+        keyConflicts.length === 0 &&
         comparison.missingTables.length === 0 &&
         comparison.unknownTables.length === 0 &&
         comparison.tables === bundle.packCount,
@@ -182,7 +189,7 @@ async function main() {
     console.log(`  packs ${report.packs} (tables read back ${report.tables})  records ${report.records}  warnings ${report.warnings}  skipped ${report.skippedPacks.length}`);
     console.log(`  strings in package ${report.packageKeys}  expected ${report.expectedKeys}  approved rows on retired sources ${retiredRows}`);
     console.log(`  tables missing ${report.missingTables.length}  unknown ${report.unknownTables.length}`);
-    console.log(`  missing ${report.missing}  mismatch ${report.mismatch}  not approved ${report.notApproved}${testMode ? `  unmarked ${report.unmarked}` : ''}`);
+    console.log(`  missing ${report.missing}  mismatch ${report.mismatch}  not approved ${report.notApproved}  key conflicts ${report.keyConflicts}${testMode ? `  unmarked ${report.unmarked}` : ''}`);
     for (const [label, keys] of Object.entries(report.samples)) {
       if (keys.length) console.log(`  ${label}: ${keys.join(', ')}`);
     }

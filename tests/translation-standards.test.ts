@@ -121,6 +121,12 @@ assert.match(finding('Likes Gemology', 'Thích đá quý học', 'forbidden_term
 assert.deepEqual(codes('Gemology Skill', 'Kỹ Năng Ngọc Học'), []);
 assert.deepEqual(codes('for any budding gemologist', 'cho bất kỳ nhà đá quý học mới vào nghề'), ['forbidden_term']);
 assert.deepEqual(codes('Cut Gemstone at a Gemology Table', 'Cắt Đá Quý tại Bàn Ngọc Học'), []);
+// Flower Bunny and Night Wraith are translated since 2026-12-27; Social Bunny is a brand and stays English.
+assert.deepEqual(codes('Fight the Flower Bunny', 'Đánh Thỏ Hoa'), []);
+assert.deepEqual(codes('Fight the Flower Bunny', 'Đánh Flower Bunny'), ['english_term_left']);
+assert.deepEqual(codes('Curse of the Night Wraith', 'Lời Nguyền Của U Linh Bóng Đêm'), []);
+assert.deepEqual(codes('Curse of the Night Wraith', 'Lời Nguyền Của Night Wraith'), ['english_term_left']);
+assert.deepEqual(codes('Social Bunny Friends', 'Bạn Social Bunny'), []);
 // One finding per replaced spelling: the Grim Reaper entry does not repeat the Reaper one.
 assert.deepEqual(findStandardsIssues('The Grim Reaper is here', 'Thần Chết ở đây', reaperRule).find((item) => item.code === 'forbidden_term')?.terms, ['Reaper']);
 // A replaced spelling inside another source term's standard spelling is that term's wording: "Thực Tập Sinh Thần Chết"

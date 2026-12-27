@@ -151,7 +151,7 @@ async function main() {
     const onDisk = readFileSync(target);
     const tables = readPackageStbls(onDisk);
     const comparison = compareWithExpected(tables, expected, testMode);
-    const keyConflicts = findKeyConflicts(tables);
+    const keyConflicts = findKeyConflicts(tables, expected);
     const sample = (items: string[]) => items.slice(0, 5);
     const report: VariantReport = {
       ...comparison,

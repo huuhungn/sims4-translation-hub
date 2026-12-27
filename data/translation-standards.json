@@ -405,6 +405,22 @@
         "đá quý học"
       ],
       "note": "Decision 2026-12-17 (QA wave 8-9), applied hub-wide 2026-12-19 (R16z8aa): the skill is Ngọc Học and the table is Bàn Ngọc Học."
+    },
+    {
+      "en": "Flower Bunny",
+      "vi": "Thỏ Hoa",
+      "sourceVariants": [
+        "Flower Bunnies"
+      ],
+      "note": "Owner decision 2026-12-27: creature names are translated, like Dust Bunny (Thỏ Bụi). Social Bunny is a brand and stays English."
+    },
+    {
+      "en": "Night Wraith",
+      "vi": "U Linh Bóng Đêm",
+      "sourceVariants": [
+        "Night Wraiths"
+      ],
+      "note": "Owner decision 2026-12-27: parallel to Transcendent Wraith (U Linh Siêu Việt)."
     }
   ],
   "keepEnglish": {
@@ -531,7 +547,6 @@
       "Eva Capricciosa",
       "Fiona Fortuna",
       "Flora Ladipo",
-      "Flower Bunny",
       "General Buzz Grunt",
       "Geoffrey Landgraab",
       "Gert Koopman",
@@ -609,7 +624,6 @@
       "Naoki Ito",
       "Nervous Subject",
       "Nia Sarpong",
-      "Night Wraith",
       "Nin Bun Ma",
       "Nora Loden",
       "Octavia Moon",

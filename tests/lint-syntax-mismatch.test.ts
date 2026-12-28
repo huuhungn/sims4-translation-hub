@@ -14,6 +14,8 @@ assert.equal(syntaxIssue('Use %s now', 'Dùng %s ngay'), undefined);
 assert.equal(syntaxIssue('A tunnel [insert witty comment here].', 'Một đường hầm [chèn lời bình dí dỏm vào đây].'), undefined);
 assert.equal(syntaxIssue('[<i>A hand slams down</i>] No!', '[<i>Một bàn tay đập xuống</i>] Không!'), undefined);
 assert.equal(describeSyntaxMismatch('Hello [PH]', 'Xin chào'), 'format tokens (%s, [..]) 1 -> 0; missing [PH]');
+// "[Redacted]" is the one space-free bracket players read as a word.
+for (const word of ['[REDACTED]', '[Redacted]', '[redacted]']) assert.equal(syntaxIssue(`Property of ${word}`, 'Tài sản của [BẢO MẬT]'), undefined);
 assert.equal(syntaxIssue('{0.SimFirstName} and {1.SimFirstName}', '{1.SimFirstName} và {0.SimFirstName}'), undefined);
 // Allowed variations from the protected-syntax rules: a dropped gender pair, a pronoun token written as a gender group.
 assert.equal(syntaxIssue('{M0.He}{F0.She} is here', 'Cậu ấy ở đây'), undefined);

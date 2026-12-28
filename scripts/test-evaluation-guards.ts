@@ -870,9 +870,12 @@ async function main() {
   const bracketNote = repairGeneratedProtectedSyntax('A tunnel [insert witty comment here].', 'Một đường hầm [chèn lời bình dí dỏm vào đây].');
   assert.equal(bracketNote.text, 'Một đường hầm [chèn lời bình dí dỏm vào đây].');
   assert.equal(bracketNote.comparison.matches, true);
-  const bracketToken = repairGeneratedProtectedSyntax('[REDACTED] said hi', '[ĐÃ XÓA] chào');
-  assert.equal(bracketToken.text, '[REDACTED] chào');
+  const bracketToken = repairGeneratedProtectedSyntax('[PH] said hi', '[CHỜ ĐIỀN] chào');
+  assert.equal(bracketToken.text, '[PH] chào');
   assert.equal(bracketToken.comparison.matches, true);
+  const blackedOut = repairGeneratedProtectedSyntax('[REDACTED] said hi', '[BẢO MẬT] chào');
+  assert.equal(blackedOut.text, '[BẢO MẬT] chào', 'a blacked-out word is text, so its translation stays');
+  assert.equal(blackedOut.comparison.matches, true);
   const bracketMixed = repairGeneratedProtectedSyntax('[PH] then [insert a joke]', '[chèn trò đùa]');
   assert.equal(bracketMixed.comparison.matches, false, 'a dropped token next to a note is not guessed back');
 

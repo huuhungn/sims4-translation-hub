@@ -586,7 +586,7 @@ export function repairGeneratedProtectedSyntax(
     }
   }
 
-  // A bracket token translated into words ([REDACTED] -> [ĐÃ XÓA]) is no longer a token: when the source has no spaced
+  // A bracket token translated into words ([PH] -> [CHỜ ĐIỀN]) is no longer a token: when the source has no spaced
   // bracket notes of its own, every spaced bracket in the candidate is such a token, so put the source tokens back in order.
   const decodedSource = decodeSimsText(sourceText);
   const lostTokens = extractProtectedSyntax(sourceText).filter(

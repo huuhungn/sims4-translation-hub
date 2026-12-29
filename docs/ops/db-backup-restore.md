@@ -9,7 +9,7 @@ database container up (and down again) by itself, so the whole thing can run una
 
 `<Topic>_<Purpose>_<YYYY-MM-DD>_v<N>.dump`, for example `Sims4Hub_DbBackup_2026-12-14_v1.dump`.
 `N` starts at 1 and goes up for each extra dump on the same day, so nothing is overwritten. Each dump gets a
-`<file>.sha256` next to it. `-Keep N` (below) rotates one series; `-KeepTotal N` (default 3) caps the verified full dumps of the topic across all purposes and `-KeepSlimTotal N` (default 2) the slim ones. A slim dump
+`<file>.sha256` next to it. `-Keep N` (below) rotates one series; `-KeepTotal N` (default 2) caps the verified full dumps of the topic across all purposes and `-KeepSlimTotal N` (default 2) the slim ones. A slim dump
 (`-Slim`) always goes into its own series: the purpose gets a `Slim` suffix (`DbBackup` becomes `DbBackupSlim`,
 `BeforeImport` becomes `BeforeImportSlim`), so rotation can never touch full dumps. A purpose that already ends in
 `Slim` (in any letter case) is rejected without `-Slim`, and `-Slim` does not append a second suffix to it.
@@ -56,7 +56,7 @@ fixups file, then `--section=post-data`.
 
 ### Rotation (`-Keep N`)
 
-`-Keep 0` (the default) keeps everything in the series; `-KeepTotal` (default 3, full runs with `-VerifyRestore`) and `-KeepSlimTotal` (default 2, slim runs), see the next sections, still cap the dumps across purposes. With `-Keep N` the script, only after the new dump passed the table of
+`-Keep 0` (the default) keeps everything in the series; `-KeepTotal` (default 2, full runs with `-VerifyRestore`) and `-KeepSlimTotal` (default 2, slim runs), see the next sections, still cap the dumps across purposes. With `-Keep N` the script, only after the new dump passed the table of
 contents check (and the restore check when `-VerifyRestore` is set), deletes verified dumps (those that have a
 `.sha256`) with the same `<Topic>_<Purpose>_` prefix beyond the `N` newest, together with their companion files
 (`<dump>.sha256`). This run's dump always counts as one of the `N`. A dump without a `.sha256` (for example a
@@ -71,7 +71,7 @@ with code 3 (the new dump is fine; the old ones were not all removed).
 ### Total cap (`-KeepTotal N`)
 
 Every purpose is its own series, so `-Keep` never trims `PreDeploy` against `RefactorBase` and the destination fills
-up (a full dump is about 9.7 GB). `-KeepTotal N` (default 3, range 0 to 1000) therefore also caps all verified full
+up (a full dump is about 9.7 GB). `-KeepTotal N` (default 2, range 0 to 1000) therefore also caps all verified full
 dumps of this run's `<Topic>`, whatever their purpose. It runs after the per-series rotation, only after a full
 (not `-Slim`) dump that was checked with `-VerifyRestore` (a dump that passed only the table of contents check, for
 example a truncated one on a full disk, must not delete dumps that passed a restore check), and keeps the `N` newest, ordered by the `yyyy-MM-dd` date in the file name and then by the

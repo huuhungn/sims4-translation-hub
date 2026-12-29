@@ -26,7 +26,7 @@
        the N newest (this run's dump always counts as kept), with their companion files (<dump>.sha256 and the
        like). Nothing else in the destination is touched. A pinned dump (see below) is skipped. A rotation error
        is logged as "OK, rotation failed" and the script exits with code 3; the new dump itself is good;
-    6. with -KeepTotal N (N > 0, default 3) and a full (not -Slim) run with -VerifyRestore: after step 5, delete older
+    6. with -KeepTotal N (N > 0, default 2) and a full (not -Slim) run with -VerifyRestore: after step 5, delete older
        verified FULL dumps
        of this Topic of any Purpose beyond the N newest across all purposes (this run's dump always counts as kept),
        with their companion files. Newest means the yyyy-MM-dd date in the name, then the file's LastWriteTime.
@@ -58,7 +58,7 @@
   Restore a slim dump as pre-data, data, that file, post-data. The file is rotated and renamed together with its dump.
 
 .PARAMETER KeepTotal
-  Cap on the number of verified full dumps of this Topic across all purposes (default 3, 0 = no cap), applied by full
+  Cap on the number of verified full dumps of this Topic across all purposes (default 2, 0 = no cap), applied by full
   runs with -VerifyRestore only (a run without it skips the cap and logs keep-total=skipped(no-verify-restore)). Per-purpose series (PreDeploy, RefactorBase...) never rotate each other, so without this cap every new
   purpose adds dumps forever. Slim dumps are not counted and never deleted by it (see step 6 above).
 
@@ -89,7 +89,7 @@ param(
     [switch]$VerifyRestore,
     [switch]$Slim,
     [ValidateRange(0, 1000)][int]$Keep = 0,
-    [ValidateRange(0, 1000)][int]$KeepTotal = 3,
+    [ValidateRange(0, 1000)][int]$KeepTotal = 2,
     [ValidateRange(0, 1000)][int]$KeepSlimTotal = 2,
     [switch]$StartDb,
     [switch]$SelfTest
@@ -292,6 +292,7 @@ if ($SelfTest) {
         Assert-Same $plan.Kept @($cur, 'Sims4Hub_RefactorBase_2026-12-14_v1.dump', 'Sims4Hub_PreMigration_2026-12-10_v3.dump') 'KeepTotal 3 keeps the 3 newest across purposes (date, then write time)'
         Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @('Sims4Hub_PreDeploy_2026-12-07_v1.dump', 'Sims4Hub_dbbackup_2026-12-01_v1.dump', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump') 'older full dumps of any purpose are delete candidates only'
         $plan = Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 1
+        Assert-Same (Get-TotalCapPlan $capRoot 'Sims4Hub' $cur $KeepTotal).Kept @($cur, 'Sims4Hub_RefactorBase_2026-12-14_v1.dump') 'the default KeepTotal keeps the 2 newest full dumps across purposes'
         Assert-Same $plan.Kept @($cur) 'KeepTotal 1 keeps only the current dump'
         if ($plan.Delete | Where-Object { $_.Name -eq $cur }) { throw 'SELFTEST FAIL the current dump is a delete candidate of the total cap' }
         foreach ($old in (Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3).Delete) { [void](Remove-RotatedDump $capRoot $old) }

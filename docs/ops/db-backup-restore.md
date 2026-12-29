@@ -233,7 +233,9 @@ and exits with code 2. Without `-StartDb` it fails when `sims4-db` is not runnin
 ## Restore for real
 
 Restore into a new database first and swap names only after it reads back, so a failed restore never leaves the
-hub without a database. Take a fresh dump first (`-Purpose BeforeRestore`).
+hub without a database. First pin the dump you are about to restore (`Set-Content "$dump.pin" 'restore target'`), because
+the total cap could delete it when the next step makes a new dump, then take a fresh dump (`-Purpose BeforeRestore`).
+Delete the `.pin` file when the restore is done.
 
 ```powershell
 $dump = 'D:\dev-cold\Sims4Hub_DbBackup_2026-12-14_v1.dump'

@@ -291,8 +291,8 @@ if ($SelfTest) {
         $plan = Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3
         Assert-Same $plan.Kept @($cur, 'Sims4Hub_RefactorBase_2026-12-14_v1.dump', 'Sims4Hub_PreMigration_2026-12-10_v3.dump') 'KeepTotal 3 keeps the 3 newest across purposes (date, then write time)'
         Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) @('Sims4Hub_PreDeploy_2026-12-07_v1.dump', 'Sims4Hub_dbbackup_2026-12-01_v1.dump', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump') 'older full dumps of any purpose are delete candidates only'
-        $plan = Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 1
         Assert-Same (Get-TotalCapPlan $capRoot 'Sims4Hub' $cur $KeepTotal).Kept @($cur, 'Sims4Hub_RefactorBase_2026-12-14_v1.dump') 'the default KeepTotal keeps the 2 newest full dumps across purposes'
+        $plan = Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 1
         Assert-Same $plan.Kept @($cur) 'KeepTotal 1 keeps only the current dump'
         if ($plan.Delete | Where-Object { $_.Name -eq $cur }) { throw 'SELFTEST FAIL the current dump is a delete candidate of the total cap' }
         foreach ($old in (Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3).Delete) { [void](Remove-RotatedDump $capRoot $old) }

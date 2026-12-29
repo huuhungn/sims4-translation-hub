@@ -31,12 +31,16 @@
        of this Topic of any Purpose beyond the N newest across all purposes (this run's dump always counts as kept),
        with their companion files. Newest means the yyyy-MM-dd date in the name, then the file's LastWriteTime.
        Slim dumps, unverified dumps, .bad files, other topics and any other file are never touched, and a -Slim run
-       never applies this cap, and neither does a full run without -VerifyRestore (a dump checked only by its table of
+       never applies this cap (it has its own, step 7), and neither does a full run without -VerifyRestore (a dump checked only by its table of
        contents, for example a truncated one on a full disk, must not delete dumps that passed a restore check; the
        log line says keep-total=skipped(no-verify-restore)). A cap error is handled like a rotation error (exit code 3).
        A -Keep larger than -KeepTotal is pointless for a full run, so it logs a warning.
+    7. with -KeepSlimTotal N (N > 0, default 2) and a -Slim run: after step 5, delete older verified SLIM dumps of this
+       Topic of any Purpose beyond the N newest, by the same rules as step 6. Like -Keep it does not need -VerifyRestore.
+       Full dumps are never touched. The cap crosses series: two later slim runs also remove the scheduled task's
+       restore-checked DbBackupSlim dump. Pin a dump that must stay.
   Pinned dumps: a dump with a companion file <dump>.pin (any content; it records the reason) is never deleted by
-  step 5 or step 6 and takes no keep slot in either, so -Keep N and -KeepTotal N still keep N unpinned dumps. The log
+  steps 5 to 7 and takes no keep slot in them, so -Keep N, -KeepTotal N and -KeepSlimTotal N still keep N unpinned dumps. The log
   line of a good dump (OK or "OK, rotation failed") lists them as pinned=[...]. Delete the .pin file by hand to let
   rotation handle the dump again.
   Every run appends one line (date, file, size, sha256, kept and deleted files, or the failure) to
@@ -57,6 +61,10 @@
   Cap on the number of verified full dumps of this Topic across all purposes (default 3, 0 = no cap), applied by full
   runs with -VerifyRestore only (a run without it skips the cap and logs keep-total=skipped(no-verify-restore)). Per-purpose series (PreDeploy, RefactorBase...) never rotate each other, so without this cap every new
   purpose adds dumps forever. Slim dumps are not counted and never deleted by it (see step 6 above).
+
+.PARAMETER KeepSlimTotal
+  Cap on the number of verified slim dumps of this Topic across all purposes (default 2, 0 = no cap), applied by every
+  -Slim run. Without it a purpose per release (R16z8epSlim, R16z8eqSlim...) adds a dump each time and nothing trims them.
 
 .PARAMETER SelfTest
   Runs the rotation selection against a temp folder of fake files, prints the result and exits without touching
@@ -82,6 +90,7 @@ param(
     [switch]$Slim,
     [ValidateRange(0, 1000)][int]$Keep = 0,
     [ValidateRange(0, 1000)][int]$KeepTotal = 3,
+    [ValidateRange(0, 1000)][int]$KeepSlimTotal = 2,
     [switch]$StartDb,
     [switch]$SelfTest
 )
@@ -133,15 +142,15 @@ function Get-RotationPlan([string]$Directory, [string]$Topic, [string]$Purpose, 
 }
 
 # Decides what the total cap keeps and deletes: verified FULL dumps (purpose without the "Slim" suffix, any letter
-# case) of this topic, any purpose. Versions of different purposes are not comparable, so newest is the date in the
-# name, then LastWriteTime. The current dump is never a candidate. Unverified files, .bad files, slim dumps and other
-# topics are ignored, and so are pinned dumps (<dump>.pin exists): they take no slot. KeepTotal 0 disables the cap. Purpose has no underscore (see the Purpose parameter pattern), so the name match is unambiguous.
-function Get-TotalCapPlan([string]$Directory, [string]$Topic, [string]$CurrentName, [int]$KeepTotal) {
+# case) of this topic, any purpose; with $Slim the verified slim dumps instead. Versions of different purposes are not comparable, so newest is the date in the
+# name, then LastWriteTime. The current dump is never a candidate. Unverified files, .bad files, dumps of the other kind
+# (slim or full) and other topics are ignored, and so are pinned dumps (<dump>.pin exists): they take no slot. KeepTotal 0 disables the cap. Purpose has no underscore (see the Purpose parameter pattern), so the name match is unambiguous.
+function Get-TotalCapPlan([string]$Directory, [string]$Topic, [string]$CurrentName, [int]$KeepTotal, [bool]$Slim = $false) {
     $namePattern = '^' + [regex]::Escape("${Topic}_") + '([A-Za-z0-9-]+)_(\d{4}-\d{2}-\d{2})_v\d+\.dump$'
     $verified = @()
     foreach ($item in (Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue)) {
         if ($item.Name -match $namePattern -and $item.Name -ne $CurrentName -and
-            -not $Matches[1].EndsWith('Slim', [System.StringComparison]::OrdinalIgnoreCase) -and
+            $Matches[1].EndsWith('Slim', [System.StringComparison]::OrdinalIgnoreCase) -eq $Slim -and
             (Test-Path -LiteralPath "$($item.FullName).sha256") -and -not (Test-DumpPinned $item.FullName)) {
             $verified += [pscustomobject]@{ Name = $item.Name; FullName = $item.FullName; Date = $Matches[2]; Written = $item.LastWriteTime }
         }
@@ -291,6 +300,29 @@ if ($SelfTest) {
         Assert-Same $capGone @('Sims4Hub_PreDeploy_2026-12-07_v1.dump', 'Sims4Hub_PreDeploy_2026-12-07_v1.dump.sha256', 'Sims4Hub_dbbackup_2026-12-01_v1.dump', 'Sims4Hub_dbbackup_2026-12-01_v1.dump.sha256', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump', 'Sims4Hub_RefactorBase_2026-11-20_v1.dump.sha256') 'applying the cap removes only old full dumps with their .sha256; slim, unverified, .bad, other topic and other files stay'
         Assert-Same @((Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 3).Delete) @() 'a second run with the cap met deletes nothing'
         Assert-Same @((Get-TotalCapPlan $capRoot 'Sims4Hub' $cur 0).Delete) @() 'KeepTotal 0 disables the cap: nothing is a delete candidate'
+
+        Write-Host '[selftest] slim total cap across purposes'
+        $slimRoot = Join-Path $root 'slimcap'
+        New-Item -ItemType Directory -Path $slimRoot | Out-Null
+        $slimCur = 'Sims4Hub_ExportSlim_2026-12-29_v1.dump'
+        $slimOld = @('Sims4Hub_R16bSlim_2026-12-28_v1.dump', 'Sims4Hub_R16aSLIM_2026-12-27_v1.dump')
+        $slimSafe = @('Sims4Hub_PreDeploy_2026-12-01_v1.dump', 'Sims4Hub_PinnedSlim_2026-12-01_v1.dump', 'Other_ExportSlim_2026-12-01_v1.dump')
+        foreach ($n in (@($slimCur, 'Sims4Hub_R16cSlim_2026-12-28_v1.dump') + $slimOld + $slimSafe)) {
+            Set-Content -LiteralPath (Join-Path $slimRoot $n) -Value 'x'; Set-Content -LiteralPath (Join-Path $slimRoot "$n.sha256") -Value 'x'
+        }
+        (Get-Item -LiteralPath (Join-Path $slimRoot $slimOld[0])).LastWriteTime = (Get-Date).AddHours(-1)
+        Set-Content -LiteralPath (Join-Path $slimRoot "$($slimOld[0]).slim-fixups.sql") -Value 'x'
+        Set-Content -LiteralPath (Join-Path $slimRoot 'Sims4Hub_PinnedSlim_2026-12-01_v1.dump.pin') -Value 'x'
+        Set-Content -LiteralPath (Join-Path $slimRoot 'Sims4Hub_PartialSlim_2026-12-01_v1.dump') -Value 'x'  # no .sha256
+        $plan = Get-TotalCapPlan $slimRoot 'Sims4Hub' $slimCur 2 $true
+        Assert-Same $plan.Kept @($slimCur, 'Sims4Hub_R16cSlim_2026-12-28_v1.dump') 'KeepSlimTotal 2 keeps the 2 newest slim dumps across purposes'
+        Assert-Same ($plan.Delete | ForEach-Object { $_.Name }) $slimOld 'only older slim dumps are deleted; full, pinned, unverified and other-topic dumps stay'
+        Assert-Same @((Get-TotalCapPlan $slimRoot 'Sims4Hub' $slimCur 0 $true).Delete) @() 'KeepSlimTotal 0 disables the slim cap'
+        Assert-Same (Get-TotalCapPlan $slimRoot 'Sims4Hub' $slimCur 1 $true).Kept @($slimCur) 'KeepSlimTotal 1 keeps only the current dump'
+        $slimBefore = @(Get-ChildItem -LiteralPath $slimRoot -File | ForEach-Object { $_.Name })
+        foreach ($old in $plan.Delete) { [void](Remove-RotatedDump $slimRoot $old) }
+        $slimLeft = @(Get-ChildItem -LiteralPath $slimRoot -File | ForEach-Object { $_.Name })
+        Assert-Same @($slimBefore | Where-Object { $slimLeft -notcontains $_ }) @($slimOld[0], "$($slimOld[0]).sha256", "$($slimOld[0]).slim-fixups.sql", $slimOld[1], "$($slimOld[1]).sha256") 'applying the slim cap removes only the older slim dumps with their companions'
 
         # Two non-current candidates with the same date and the keep boundary between them: the one written later is kept.
         # The later one sorts last by name, so a name-order tie-break would pick the other one.
@@ -610,17 +642,20 @@ try {
             $rotationError = $_.Exception.Message
         }
     }
-    # The total cap is for full runs with -VerifyRestore only: a slim run must never delete a full dump, and a dump checked
+    # The full cap is for full runs with -VerifyRestore only: a slim run must never delete a full dump, and a dump checked
     # only by its table of contents (a truncated one can pass it) must not delete dumps that passed a restore check.
     # A cap error is reported like a rotation error, but a rotation error before it does not stop the cap.
-    $capLog = if ($Slim) { 'keep-total=n/a(slim)' } elseif ($KeepTotal -eq 0) { 'keep-total=0' } else { 'keep-total=skipped(no-verify-restore)' }
-    if (-not $Slim -and $KeepTotal -gt 0 -and $Keep -gt $KeepTotal) {
-        Write-Warning "-Keep $Keep is larger than -KeepTotal ${KeepTotal}: the total cap keeps at most $KeepTotal full dumps, so -Keep cannot keep more."
-        $capLog += ' keep-exceeds-keep-total'
+    # A slim run caps the slim dumps instead, with or without -VerifyRestore, as -Keep does: the full dumps stay behind it.
+    $capLimit = if ($Slim) { $KeepSlimTotal } else { $KeepTotal }
+    $capName = if ($Slim) { 'keep-slim-total' } else { 'keep-total' }
+    $capLog = if ($capLimit -eq 0) { "$capName=0" } else { 'keep-total=skipped(no-verify-restore)' }
+    if ($capLimit -gt 0 -and $Keep -gt $capLimit) {
+        Write-Warning "-Keep $Keep is larger than the $capName cap of ${capLimit}: the cap keeps at most $capLimit dumps, so -Keep cannot keep more."
+        $capLog += " keep-exceeds-$capName"
     }
-    if (-not $Slim -and $KeepTotal -gt 0 -and $VerifyRestore) {
+    if ($capLimit -gt 0 -and ($Slim -or $VerifyRestore)) {
         try {
-            $cap = Get-TotalCapPlan $Dest $Topic $fileName $KeepTotal
+            $cap = Get-TotalCapPlan $Dest $Topic $fileName $capLimit $Slim
             $totalKept = $cap.Kept
             foreach ($old in $cap.Delete) {
                 $count = Remove-RotatedDump $Dest $old
@@ -630,7 +665,7 @@ try {
         } catch {
             $rotationError = (@($rotationError, $_.Exception.Message) | Where-Object { $_ }) -join '; '
         }
-        $capLog = ('keep-total={0} total-kept=[{1}] total-deleted=[{2}]' -f $KeepTotal, ($totalKept -join ','), ($totalDeleted -join ',')) + $(if ($Keep -gt $KeepTotal) { ' keep-exceeds-keep-total' } else { '' })
+        $capLog = ('{0}={1} total-kept=[{2}] total-deleted=[{3}]' -f $capName, $capLimit, ($totalKept -join ','), ($totalDeleted -join ',')) + $(if ($Keep -gt $capLimit) { " keep-exceeds-$capName" } else { '' })
     }
 
     $pinned = Get-PinnedDumps $Dest $Topic

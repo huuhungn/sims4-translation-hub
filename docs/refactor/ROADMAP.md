@@ -653,7 +653,8 @@ it (it is compared with the dump's own baseline).
 
 **After unfreezing: fix-forward.** The migrations of W4-01..W4-04 and W8-02 are additive or no-ops on live, so their
 rollback after `FREEZE` step 7b is `REVERT` of the app code only (shipped by an ad-hoc `DEPLOY`); the extra table, index
-or enum label stays. Any restore after unfreezing needs, first, `SPACE-CHECK` and a new full `-VerifyRestore` dump,
+or enum label stays. Any restore after unfreezing needs, first, a `.pin` next to the dump to restore (the new
+dump's rotation could delete it otherwise), `SPACE-CHECK` and a new full `-VerifyRestore` dump,
 then a diff of `translation_versions` (and `translations.updated_at`) since the old dump, then an owner decision: post
 it as an OWNER-NOTIFY question with that diff and wait. This is the one live step an agent never runs on its own.
 

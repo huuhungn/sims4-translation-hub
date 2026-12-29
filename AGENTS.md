@@ -23,4 +23,4 @@ Rules:
 
 ## Database backups
 
-- Back up the database only with `scripts/ops/backup-db.ps1` (see `docs/ops/db-backup-restore.md`). Never write plain `pg_dump` or `.sql` dumps into `D:\dev-cold`: they bypass verification and rotation (`-Keep`, `-KeepTotal`) and fill the disk.
+- Back up the database only with `scripts/ops/backup-db.ps1` (see `docs/ops/db-backup-restore.md`). Never write plain `pg_dump` or `.sql` dumps into `D:\dev-cold`: they bypass verification and rotation (`-Keep`, `-KeepTotal`, `-KeepSlimTotal`) and fill the disk.

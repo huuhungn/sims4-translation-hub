@@ -3549,6 +3549,12 @@ they stay in the page, which is still over 1,500 lines: follow-up rows are neede
 - Verify: `STD`; `NET-CHECK`; on SCRATCH, every confirm dialog kind once by hand.
 - Rollback: `REVERT`.
 
+Roadmap correction (at fb4d180): there is no `switch`, the handler was a chain of `if` blocks (see W9-04a). The map lives in
+`useConfirmDialog`, which already receives everything the handlers need, so `app/workspace/page.tsx` has no map to register
+and does not change. The map type lists every `action` of the dialog state, so a missing handler fails `tsc`. The unit test
+(`tests/workspace-confirm-dialog.test.ts`) pins more than the presence of each action: the order of the side effects,
+recorded on the `if` chain first.
+
 ### W9-05 Prompts page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-04c, W9-06; OWNER-NOTIFY: no
 - Goal: plan 3; reset-dialog confirmation phrase logic verbatim.

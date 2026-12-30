@@ -60,6 +60,9 @@ import {
   type WorkspaceSort,
 } from '@/hooks/workspace/useWorkspaceScope';
 import { handOffFocus } from '@/hooks/workspace/focus-handoff';
+import { useConfirmDialog } from '@/hooks/workspace/useConfirmDialog';
+import { useDraftEditor } from '@/hooks/workspace/useDraftEditor';
+import { useWorkspaceEditHistory } from '@/hooks/workspace/useWorkspaceEditHistory';
 import { useWorkspaceList } from '@/hooks/workspace/useWorkspaceList';
 import { useWorkspaceScreenState } from '@/hooks/workspace/useWorkspaceScreenState';
 import { useWorkspaceSelection } from '@/hooks/workspace/useWorkspaceSelection';
@@ -89,7 +92,6 @@ import {
 } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import type {
-  SaveState,
   InsightTab,
   ProgressToastState,
   QueueCompletionTask,
@@ -97,14 +99,9 @@ import type {
   WorkspaceConfirmDialogState,
   WorkspaceTextChange,
   WorkspaceEditOperation,
-  DraftSelectionRange,
-  DraftHistoryEntry,
 } from '@/app/workspace/_lib/types';
 import {
   EDITOR_ID,
-  EDIT_HISTORY_LIMIT,
-  DRAFT_HISTORY_LIMIT,
-  DRAFT_TYPING_COALESCE_MS,
   APPROVED_WARNING_EVALUATION_CHUNK_SIZE,
   APPROVED_WARNING_EVALUATION_ROW_TIMEOUT_MS,
   compactActionButtonBase,
@@ -391,14 +388,8 @@ function WorkspacePageContent() {
     fileId: selectedFileId,
     refreshToken: detailRefreshToken,
   });
-  const [draftText, setDraftText] = useState('');
-  const [draftUndoStack, setDraftUndoStack] = useState<DraftHistoryEntry[]>([]);
-  const [draftRedoStack, setDraftRedoStack] = useState<DraftHistoryEntry[]>([]);
   const [pageJumpValue, setPageJumpValue] = useState('1');
   const [pageSizeValue, setPageSizeValue] = useState(String(WORKSPACE_DEFAULT_PAGE_SIZE));
-  const [pendingTextOverrides, setPendingTextOverrides] = useState<Record<string, string>>({});
-  const [historyStack, setHistoryStack] = useState<WorkspaceEditOperation[]>([]);
-  const [futureStack, setFutureStack] = useState<WorkspaceEditOperation[]>([]);
   const [replaceModalOpen, setReplaceModalOpen] = useState(false);
   const [replaceFindWhat, setReplaceFindWhat] = useState('');
   const [replaceWithValue, setReplaceWithValue] = useState('');
@@ -512,22 +503,6 @@ function WorkspacePageContent() {
         : null,
     [detail, reviewGlossaryEntries]
   );
-  const draftReviewAudit = useMemo(
-    () =>
-      detail && draftText.trim().length > 0
-        ? buildTranslationReviewAudit({
-            sourceText: detail.sourceText ?? detail.englishText ?? '',
-            targetText: draftText,
-            glossaryEntries: reviewGlossaryEntries,
-            dismissedLintCodes: dismissedLintCodesFor(detail, draftText),
-          })
-        : null,
-    [detail, draftText, reviewGlossaryEntries]
-  );
-  const nextMissingTag = useMemo(
-    () => (detail ? getNextMissingTag(detail.sourceText ?? detail.englishText ?? '', draftText) : null),
-    [detail, draftText]
-  );
   const suggestionReviewAudits = useMemo(() => {
     const audits = new Map<string, TranslationReviewAudit>();
     if (!detail) return audits;
@@ -591,7 +566,6 @@ function WorkspacePageContent() {
   const [editingSuggestionId, setEditingSuggestionId] = useState<number | null>(null);
   const [deletingMemoryId, setDeletingMemoryId] = useState<number | null>(null);
   const [cancellingQueue, setCancellingQueue] = useState(false);
-  const [confirmDialog, setConfirmDialog] = useState<WorkspaceConfirmDialogState>(null);
   // Approving an option whose audit has warnings waits here for the reviewer's reason.
   const [warningApproval, setWarningApproval] = useState<{
     option: WorkspaceSuggestion;
@@ -599,7 +573,6 @@ function WorkspacePageContent() {
     advance: boolean;
   } | null>(null);
   const [warningReason, setWarningReason] = useState('');
-  const [saveState, setSaveState] = useState<SaveState>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [pageJumping, setPageJumping] = useState(false);
@@ -632,15 +605,6 @@ function WorkspacePageContent() {
   const allWorkspaceSelectedRef = useRef(false);
   const syncingWorkspaceFromDictionaryRef = useRef(false);
   const autoSyncedScopeKeysRef = useRef<Set<string>>(new Set());
-  const historyStackRef = useRef<WorkspaceEditOperation[]>([]);
-  const futureStackRef = useRef<WorkspaceEditOperation[]>([]);
-  const pendingTextOverridesRef = useRef<Record<string, string>>({});
-  const draftTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const draftSelectionRef = useRef<DraftSelectionRange | null>(null);
-  const draftUndoStackRef = useRef<DraftHistoryEntry[]>([]);
-  const draftRedoStackRef = useRef<DraftHistoryEntry[]>([]);
-  const lastDraftHistoryRef = useRef<{ reason: DraftHistoryEntry['reason']; timestamp: number } | null>(null);
-  const initialDraftTextRef = useRef('');
   const itemsRef = useRef<WorkspaceListItem[]>([]);
   const suggestionsRef = useRef(suggestions);
   const selectedIdRef = useRef<string | null>(null);
@@ -928,168 +892,6 @@ function WorkspacePageContent() {
           : detailQueueItem?.taskKind === 'batch_translate' && isQueueItemBusy(detailQueueItem)
             ? detailQueueLabel ?? 'Đang dịch…'
             : 'Tạo gợi ý AI';
-  const rememberDraftSelection = useCallback((target: HTMLTextAreaElement | null) => {
-    if (!target) return;
-    draftSelectionRef.current = {
-      start: target.selectionStart,
-      end: target.selectionEnd,
-    };
-  }, []);
-  const resetDraftHistory = useCallback(() => {
-    setDraftUndoStack([]);
-    setDraftRedoStack([]);
-    draftUndoStackRef.current = [];
-    draftRedoStackRef.current = [];
-    lastDraftHistoryRef.current = null;
-  }, []);
-  const loadDraftBaseline = useCallback(
-    (nextText: string, options?: { focus?: boolean }) => {
-      const nextCaret = nextText.length;
-      initialDraftTextRef.current = nextText;
-      draftSelectionRef.current = { start: nextCaret, end: nextCaret };
-      draftSyncStateRef.current.dirty = false;
-      setDraftText(nextText);
-      setSaveState('idle');
-      resetDraftHistory();
-
-      if (options?.focus) {
-        window.requestAnimationFrame(() => {
-          draftTextareaRef.current?.focus();
-          draftTextareaRef.current?.setSelectionRange(nextCaret, nextCaret);
-        });
-      }
-    },
-    [resetDraftHistory]
-  );
-  const setDraftTextWithHistory = useCallback(
-    (
-      nextText: string,
-      nextSelection: DraftSelectionRange | null,
-      reason: DraftHistoryEntry['reason']
-    ) => {
-      const currentText = draftText;
-      if (nextText === currentText) return;
-
-      const now = Date.now();
-      const currentSelection = draftSelectionRef.current ?? {
-        start: currentText.length,
-        end: currentText.length,
-      };
-      const safeNextSelection = nextSelection ?? {
-        start: nextText.length,
-        end: nextText.length,
-      };
-
-      setDraftUndoStack((current) => {
-        const nextStack = [...current];
-        const last = nextStack.at(-1);
-        const lastMeta = lastDraftHistoryRef.current;
-        if (
-          reason === 'typing' &&
-          last &&
-          last.reason === 'typing' &&
-          lastMeta?.reason === 'typing' &&
-          now - lastMeta.timestamp <= DRAFT_TYPING_COALESCE_MS
-        ) {
-          nextStack[nextStack.length - 1] = {
-            ...last,
-            next: nextText,
-            nextSelection: safeNextSelection,
-            timestamp: now,
-          };
-        } else {
-          nextStack.push({
-            previous: currentText,
-            next: nextText,
-            previousSelection: currentSelection,
-            nextSelection: safeNextSelection,
-            reason,
-            timestamp: now,
-          });
-        }
-        lastDraftHistoryRef.current = { reason, timestamp: now };
-        return nextStack.slice(-DRAFT_HISTORY_LIMIT);
-      });
-      setDraftRedoStack([]);
-      draftSelectionRef.current = safeNextSelection;
-      draftSyncStateRef.current.dirty = true;
-      setDraftText(nextText);
-      setSaveState('idle');
-    },
-    [draftText]
-  );
-  const restoreDraftSelection = useCallback((selection: DraftSelectionRange) => {
-    draftSelectionRef.current = selection;
-    window.requestAnimationFrame(() => {
-      draftTextareaRef.current?.focus();
-      draftTextareaRef.current?.setSelectionRange(selection.start, selection.end);
-    });
-  }, []);
-  const handleDraftUndo = useCallback(() => {
-    if (detailMutationLocked) return;
-    const entry = draftUndoStackRef.current.at(-1);
-    if (!entry) return;
-
-    setDraftUndoStack((current) => current.slice(0, -1));
-    setDraftRedoStack((current) => [...current, entry].slice(-DRAFT_HISTORY_LIMIT));
-    draftSyncStateRef.current.dirty = true;
-    setDraftText(entry.previous);
-    setSaveState('idle');
-    lastDraftHistoryRef.current = null;
-    restoreDraftSelection(entry.previousSelection);
-  }, [detailMutationLocked, restoreDraftSelection]);
-  const handleDraftRedo = useCallback(() => {
-    if (detailMutationLocked) return;
-    const entry = draftRedoStackRef.current.at(-1);
-    if (!entry) return;
-
-    setDraftRedoStack((current) => current.slice(0, -1));
-    setDraftUndoStack((current) => [...current, entry].slice(-DRAFT_HISTORY_LIMIT));
-    draftSyncStateRef.current.dirty = true;
-    setDraftText(entry.next);
-    setSaveState('idle');
-    lastDraftHistoryRef.current = null;
-    restoreDraftSelection(entry.nextSelection);
-  }, [detailMutationLocked, restoreDraftSelection]);
-  const handleResetDraftToInitial = useCallback(() => {
-    if (detailMutationLocked) return;
-    loadDraftBaseline(initialDraftTextRef.current, { focus: true });
-  }, [detailMutationLocked, loadDraftBaseline]);
-  const insertIntoDraft = useCallback(
-    (value: string) => {
-      if (!value || detailMutationLocked) return;
-      const currentText = draftText;
-      const selection = draftSelectionRef.current;
-      const start = Math.max(0, Math.min(selection?.start ?? currentText.length, currentText.length));
-      const end = Math.max(start, Math.min(selection?.end ?? start, currentText.length));
-      const nextText = `${currentText.slice(0, start)}${value}${currentText.slice(end)}`;
-      const nextCaret = start + value.length;
-
-      draftSelectionRef.current = { start: nextCaret, end: nextCaret };
-      setDraftTextWithHistory(nextText, { start: nextCaret, end: nextCaret }, 'insert');
-
-      window.requestAnimationFrame(() => {
-        draftTextareaRef.current?.focus();
-        draftTextareaRef.current?.setSelectionRange(nextCaret, nextCaret);
-      });
-    },
-    [detailMutationLocked, draftText, setDraftTextWithHistory]
-  );
-  const handleEditSuggestion = useCallback(
-    (suggestion: WorkspaceSuggestion) => {
-      if (detailMutationLocked || suggestion.status === 'processing') return;
-      setEditingSuggestionId(suggestion.id);
-      loadDraftBaseline(suggestion.suggestedText ?? '', { focus: true });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    [detailMutationLocked, loadDraftBaseline]
-  );
-  const handleCopySourceToDraft = useCallback(() => {
-    const sourceText = detail?.sourceText ?? detail?.englishText ?? '';
-    if (!sourceText || savingSuggestion || detailMutationLocked) return;
-    setDraftTextWithHistory(sourceText, { start: sourceText.length, end: sourceText.length }, 'replace');
-    restoreDraftSelection({ start: sourceText.length, end: sourceText.length });
-  }, [detail, detailMutationLocked, restoreDraftSelection, savingSuggestion, setDraftTextWithHistory]);
   const selectedEvaluableIds = useMemo(
     () =>
       selectedRows
@@ -1177,10 +979,6 @@ function WorkspacePageContent() {
     totalItems > selectableVisibleItemIds.length;
   const visibleStart = totalItems === 0 ? 0 : (workspacePage - 1) * workspacePageSize + 1;
   const visibleEnd = totalItems === 0 ? 0 : Math.min(totalItems, visibleStart + items.length - 1);
-  const canUndo = historyStack.length > 0;
-  const canRedo = futureStack.length > 0;
-  const canResetDraftToInitial =
-    !detailMutationLocked && draftText !== initialDraftTextRef.current;
   const replaceScopeRows = useMemo(() => {
     const selectedVisibleRows = items.filter((item) => selectedIdSet.has(item.id));
     return selectedVisibleRows.length > 0
@@ -1220,28 +1018,9 @@ function WorkspacePageContent() {
     replaceScopeRows,
     replaceWithValue,
   ]);
-  const hasUnsavedReplacements = Object.keys(pendingTextOverrides).length > 0;
-  const showReplaceHistoryControls = canUndo || canRedo || hasUnsavedReplacements;
-
   useEffect(() => {
     allWorkspaceSelectedRef.current = allWorkspaceSelected;
   }, [allWorkspaceSelected]);
-
-  useEffect(() => {
-    historyStackRef.current = historyStack;
-  }, [historyStack]);
-
-  useEffect(() => {
-    futureStackRef.current = futureStack;
-  }, [futureStack]);
-
-  useEffect(() => {
-    draftUndoStackRef.current = draftUndoStack;
-  }, [draftUndoStack]);
-
-  useEffect(() => {
-    draftRedoStackRef.current = draftRedoStack;
-  }, [draftRedoStack]);
 
   useEffect(() => {
     setPageJumpValue(String(workspacePage));
@@ -1250,10 +1029,6 @@ function WorkspacePageContent() {
   useEffect(() => {
     setPageSizeValue(String(workspacePageSize));
   }, [workspacePageSize]);
-
-  useEffect(() => {
-    pendingTextOverridesRef.current = pendingTextOverrides;
-  }, [pendingTextOverrides]);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -1301,15 +1076,76 @@ function WorkspacePageContent() {
     workspacePageSize,
   ]);
 
-  const draftSyncStateRef = useRef<{
-    selectedId: string | null;
-    sourceKey: string | null;
-    dirty: boolean;
-  }>({
-    selectedId: null,
-    sourceKey: null,
-    dirty: false,
+  const {
+    draftText,
+    setDraftText,
+    draftUndoStack,
+    draftRedoStack,
+    saveState,
+    setSaveState,
+    draftTextareaRef,
+    initialDraftTextRef,
+    draftSyncStateRef,
+    rememberDraftSelection,
+    resetDraftHistory,
+    setDraftTextWithHistory,
+    handleDraftUndo,
+    handleDraftRedo,
+    handleResetDraftToInitial,
+    insertIntoDraft,
+    handleEditSuggestion,
+    handleCopySourceToDraft,
+    canResetDraftToInitial,
+  } = useDraftEditor({
+    detail,
+    selectedId,
+    detailMutationLocked,
+    savingSuggestion,
+    setEditingSuggestionId,
   });
+  const {
+    pendingTextOverrides,
+    setPendingTextOverrides,
+    setHistoryStack,
+    setFutureStack,
+    canUndo,
+    canRedo,
+    hasUnsavedReplacements,
+    showReplaceHistoryControls,
+    applyTextChanges,
+    pushEditOperation,
+    handleUndo,
+    handleRedo,
+    handleClearUnsavedReplacements,
+  } = useWorkspaceEditHistory({
+    setItems,
+    setDetail,
+    selectedIdRef,
+    initialDraftTextRef,
+    draftSyncStateRef,
+    setDraftText,
+    setSaveState,
+    resetDraftHistory,
+    refreshWorkspaceData,
+    setErrorMessage,
+    setSuccessMessage,
+  });
+  const draftReviewAudit = useMemo(
+    () =>
+      detail && draftText.trim().length > 0
+        ? buildTranslationReviewAudit({
+            sourceText: detail.sourceText ?? detail.englishText ?? '',
+            targetText: draftText,
+            glossaryEntries: reviewGlossaryEntries,
+            dismissedLintCodes: dismissedLintCodesFor(detail, draftText),
+          })
+        : null,
+    [detail, draftText, reviewGlossaryEntries]
+  );
+  const nextMissingTag = useMemo(
+    () => (detail ? getNextMissingTag(detail.sourceText ?? detail.englishText ?? '', draftText) : null),
+    [detail, draftText]
+  );
 
   // A row gets a new id with its first translation. Everything that points at the row has to follow in the same render,
   // or the page takes the row for gone.
@@ -1329,59 +1165,11 @@ function WorkspacePageContent() {
     // The same row is open, so a draft typed meanwhile stays.
     if (draftSyncStateRef.current.selectedId === previousId) draftSyncStateRef.current.selectedId = nextId;
     setSelectedId((current) => current && rename(current));
-  }, [setSelectedId, setSelectedIds]);
+  }, [draftSyncStateRef, setPendingTextOverrides, setSelectedId, setSelectedIds]);
 
   useEffect(() => {
     detailRef.current = detail as WorkspaceDetail | null;
   }, [detail]);
-
-  useEffect(() => {
-    if (!selectedId) {
-      initialDraftTextRef.current = '';
-      draftSyncStateRef.current = { selectedId: null, sourceKey: null, dirty: false };
-      resetDraftHistory();
-      return;
-    }
-
-    if (!detail) {
-      return;
-    }
-
-    const draftSource =
-      detail.humanDraftText?.trim() ||
-      (detail.status !== 'approved' && detail.vietnameseText?.trim()
-        ? detail.vietnameseText
-        : '');
-    const sourceKey = JSON.stringify({
-      id: detail.id,
-      translationId: detail.translationId,
-      humanDraftSuggestionId: detail.humanDraftSuggestionId,
-      humanDraftText: detail.humanDraftText,
-      status: detail.status,
-      vietnameseText: detail.vietnameseText,
-    });
-    const syncState = draftSyncStateRef.current;
-    const selectedChanged = syncState.selectedId !== selectedId;
-    const sourceChanged = syncState.sourceKey !== sourceKey;
-
-    if (selectedChanged || (sourceChanged && (!syncState.dirty || draftText.trim().length === 0))) {
-      loadDraftBaseline(draftSource);
-      draftSyncStateRef.current = {
-        selectedId,
-        sourceKey,
-        dirty: false,
-      };
-      return;
-    }
-
-    if (sourceChanged) {
-      draftSyncStateRef.current = {
-        ...syncState,
-        selectedId,
-        sourceKey,
-      };
-    }
-  }, [detail, draftText, loadDraftBaseline, resetDraftHistory, selectedId]);
 
   // A move to the next unapproved row that waits for another page. `from` and `fromState` are what the list showed at
   // the start. Until it ends the draft, the ticks and the open row are locked: the landing would drop a change to them.
@@ -1394,7 +1182,7 @@ function WorkspacePageContent() {
     setPageJump(null);
   }, [aiScoreFilter, contentFilter, deferredSearchQuery, scopeKey, setPageJump, sortOrder, sourceFilter, statusFilter, workspacePageSize]);
 
-  // After the draft effect above: a rename here changes its ref, and it must not see that with the old selection.
+  // After the draft effect of useDraftEditor above: a rename here changes its ref, and it must not see that with the old selection.
   const rowsWithOpenRowRef = useRef<WorkspaceListItem[]>([]);
   useEffect(() => {
     const openRowInList = items.some((item) => item.id === selectedId);
@@ -1537,19 +1325,6 @@ function WorkspacePageContent() {
 
     void runVanillaWorkspaceSync({ scopeKey });
   }, [emptyReason, listState.kind, runVanillaWorkspaceSync, scopeKey, selectedFileId, selectedProjectId, workspaceKind]);
-
-  useEffect(() => {
-    if (Object.keys(pendingTextOverrides).length === 0) {
-      return;
-    }
-
-    setItems((current) =>
-      current.map((item) => {
-        const overrideText = pendingTextOverrides[item.id];
-        return overrideText === undefined ? item : { ...item, vietnameseText: overrideText, translatedText: overrideText };
-      })
-    );
-  }, [pendingTextOverrides, setItems]);
 
   useEffect(() => {
     if (!allWorkspaceSelectedRef.current) {
@@ -1819,101 +1594,6 @@ function WorkspacePageContent() {
     const selectedRow = visibleItems.find((item) => item.id === selectedIdRef.current);
     if (selectedRow && isSameRow(selectedRow)) setSuggestions((workspaceRow.options ?? []).map(normalizeWorkspaceOption));
   };
-
-  const applyTextChanges = useCallback((changes: WorkspaceTextChange[], direction: 'undo' | 'redo') => {
-    if (changes.length === 0) {
-      return;
-    }
-
-    const nextTextById = new Map<string, string>();
-    for (const change of changes) {
-      nextTextById.set(change.id, direction === 'undo' ? change.previous : change.next);
-    }
-
-    setItems((current) =>
-      current.map((item) => {
-        const nextText = nextTextById.get(item.id);
-        return nextText === undefined ? item : { ...item, vietnameseText: nextText, translatedText: nextText };
-      })
-    );
-
-    setPendingTextOverrides((current) => {
-      const nextOverrides = { ...current };
-      nextTextById.forEach((nextText, id) => {
-        nextOverrides[id] = nextText;
-      });
-      return nextOverrides;
-    });
-
-    setDetail((current) =>
-      current && nextTextById.has(current.id)
-        ? {
-            ...current,
-            vietnameseText: nextTextById.get(current.id) as string,
-            translatedText: nextTextById.get(current.id) as string,
-          }
-        : current
-    );
-
-    const activeSelectedId = selectedIdRef.current;
-    if (activeSelectedId !== null && nextTextById.has(activeSelectedId)) {
-      const nextSelectedText = nextTextById.get(activeSelectedId) as string;
-      initialDraftTextRef.current = nextSelectedText;
-      setDraftText(nextSelectedText);
-      setSaveState('idle');
-      resetDraftHistory();
-      draftSyncStateRef.current.dirty = false;
-    }
-  }, [resetDraftHistory, setDetail, setItems]);
-
-  const pushEditOperation = useCallback((operation: WorkspaceEditOperation) => {
-    if (operation.changes.length === 0) {
-      return;
-    }
-
-    setHistoryStack((current) => {
-      const next = [...current, operation];
-      if (next.length > EDIT_HISTORY_LIMIT) {
-        return next.slice(next.length - EDIT_HISTORY_LIMIT);
-      }
-      return next;
-    });
-    setFutureStack([]);
-  }, []);
-
-  const handleUndo = useCallback(() => {
-    const stack = historyStackRef.current;
-    if (stack.length === 0) {
-      return;
-    }
-
-    const operation = stack[stack.length - 1];
-    applyTextChanges(operation.changes, 'undo');
-    setHistoryStack((current) => current.slice(0, -1));
-    setFutureStack((current) => [...current, operation]);
-    setErrorMessage(null);
-    setSuccessMessage(operation.label === 'bulk_replace' ? 'Đã hoàn tác lần thay thế.' : 'Đã hoàn tác.');
-  }, [applyTextChanges]);
-
-  const handleRedo = useCallback(() => {
-    const stack = futureStackRef.current;
-    if (stack.length === 0) {
-      return;
-    }
-
-    const operation = stack[stack.length - 1];
-    applyTextChanges(operation.changes, 'redo');
-    setFutureStack((current) => current.slice(0, -1));
-    setHistoryStack((current) => {
-      const next = [...current, operation];
-      if (next.length > EDIT_HISTORY_LIMIT) {
-        return next.slice(next.length - EDIT_HISTORY_LIMIT);
-      }
-      return next;
-    });
-    setErrorMessage(null);
-    setSuccessMessage(operation.label === 'bulk_replace' ? 'Đã làm lại lần thay thế.' : 'Đã làm lại.');
-  }, [applyTextChanges]);
 
   const clearEditorState = () => {
     setDetail(null);
@@ -2680,18 +2360,6 @@ function WorkspacePageContent() {
     setReplaceModalOpen(false);
   }, [replacingAll]);
 
-  const handleClearUnsavedReplacements = useCallback(() => {
-    if (Object.keys(pendingTextOverridesRef.current).length === 0) {
-      return;
-    }
-    setPendingTextOverrides({});
-    setHistoryStack([]);
-    setFutureStack([]);
-    setSaveState('idle');
-    refreshWorkspaceData({ list: true, detail: true, suggestions: false });
-    setSuccessMessage('Đã xóa các thay thế cục bộ và tải lại các dòng của Không gian dịch.');
-  }, [refreshWorkspaceData]);
-
   const handleReplaceAll = () => {
     const needle = replaceFindWhat;
     if (!needle) {
@@ -3318,182 +2986,43 @@ function WorkspacePageContent() {
     }
   };
 
-  const handleConfirmDialog = async () => {
-    if (!confirmDialog) return;
-
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    if (confirmDialog.action === 'delete-suggestion') {
-      setDeletingSuggestionId(confirmDialog.suggestionId);
-
-      try {
-        const data = await workspaceApi.deleteSuggestion(confirmDialog.suggestionId);
-
-        if (data.workspaceRow) {
-          applyWorkspaceRowSnapshot(data.workspaceRow);
-        } else {
-          setSuggestions((current) => current.filter((suggestion) => suggestion.id !== data.deletedId));
-        }
-        setEditingSuggestionId((current) => (current === data.deletedId ? null : current));
-        setSuccessMessage('Đã xóa gợi ý.');
-        setConfirmDialog(null);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Không xóa được gợi ý');
-      } finally {
-        setDeletingSuggestionId(null);
-      }
-      return;
-    }
-
-    if (confirmDialog.action === 'delete-translation') {
-      if (!confirmDialog.translationId) {
-        setErrorMessage('Dòng này chưa có bản dịch để xóa.');
-        setConfirmDialog(null);
-        return;
-      }
-      setDeleting(true);
-
-      try {
-        const data = await workspaceApi.deleteString(confirmDialog.translationId);
-
-        const deletedRowId = `target:${data.id}`;
-        if (data.replacement) {
-          const replacement = data.replacement;
-          setItems((current) =>
-            current.map((item) => (item.id === deletedRowId ? { ...item, ...replacement } : item))
-          );
-          setSelectedIds((current) => current.map((id) => (id === deletedRowId ? replacement.id : id)));
-          setFocusedExternalItem((current) => (current?.id === deletedRowId ? { ...current, ...replacement } : current));
-          setSelectedId(replacement.id);
-          setDetail(replacement);
-          setSuggestions([]);
-        } else {
-          removeItemAndAdvance(deletedRowId);
-          setSelectedIds((current) => current.filter((id) => id !== deletedRowId));
-        }
-        setSuccessMessage('Đã xóa chuỗi.');
-        setConfirmDialog(null);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Không xóa được bản dịch');
-      } finally {
-        setDeleting(false);
-      }
-      return;
-    }
-
-    if (confirmDialog.action === 'cancel-remaining') {
-      setCancellingQueue(true);
-
-      try {
-        const data = await workspaceApi.cancelQueuedJobs();
-
-        const cancelledQueuedCount = data.cancelledQueuedCount ?? data.cancelledCount;
-        const activeUntouchedCount = data.activeUntouchedCount ?? 0;
-        const failedSuggestionCount = data.failedSuggestionCount ?? 0;
-        const resultParts = [
-          cancelledQueuedCount > 0 ? `${cancelledQueuedCount} tác vụ đang chờ` : null,
-          failedSuggestionCount > 0 ? `${failedSuggestionCount} gợi ý AI tạm` : null,
-        ].filter((part): part is string => Boolean(part));
-
-        const activeMessage =
-          activeUntouchedCount > 0
-            ? ` ${activeUntouchedCount} tác vụ đang chạy vẫn được giữ nguyên.`
-            : '';
-        setSuccessMessage(
-          resultParts.length > 0
-            ? `Đã dừng ${resultParts.join(', ')}.${activeMessage}`
-            : `Không có tác vụ AI nào đang chờ.${activeMessage}`
-        );
-        resumeQueuePolling();
-        refreshSuggestions();
-        refreshDetail();
-        setConfirmDialog(null);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Không hủy được các tác vụ đang chờ');
-      } finally {
-        setCancellingQueue(false);
-      }
-      return;
-    }
-
-    if (confirmDialog.action === 'bulk-ai') {
-      const operation = confirmDialog.operation;
-      if (operation === 'batch_translate') {
-        setBulkBatchTranslating(true);
-      } else if (operation === 'evaluate_approve') {
-        setBulkEvaluateApproving(true);
-      } else {
-        setBulkEvaluating(true);
-      }
-
-      try {
-        if (operation === 'batch_translate') {
-          const result = await queueBatchTranslateFilterScope();
-          clearSelection();
-          setSuccessMessage(
-            result.bulkJobId
-              ? `Đã xếp hàng dịch AI hàng loạt cho ${formatNumber(totalItems)} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
-              : 'Đã xếp hàng dịch AI hàng loạt. Mở Tác vụ AI để theo dõi tiến độ.'
-          );
-        } else {
-          const result = await queueEvaluationFilterScope({
-            autoApprove: operation === 'evaluate_approve',
-            forceApprove: operation === 'evaluate_approve',
-          });
-          clearSelection();
-          setSuccessMessage(
-            result.bulkJobId
-              ? `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt cho ${formatNumber(totalItems)} dòng khớp bộ lọc. Theo dõi tác vụ ${result.bulkJobId} trong Tác vụ AI.`
-              : `Đã xếp hàng ${operation === 'evaluate_approve' ? 'chấm điểm + duyệt' : 'chấm điểm AI'} hàng loạt. Mở Tác vụ AI để theo dõi tiến độ.`
-          );
-        }
-        resumeQueuePolling();
-        setConfirmDialog(null);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Không xếp hàng được tác vụ AI hàng loạt');
-      } finally {
-        setBulkBatchTranslating(false);
-        setBulkEvaluateApproving(false);
-        setBulkEvaluating(false);
-      }
-      return;
-    }
-
-    if (confirmDialog.action === 'bulk-delete') {
-      setBulkDeleting(true);
-
-      try {
-        const data = await workspaceApi.bulkDelete(confirmDialog.request);
-
-        if ('scope' in confirmDialog.request) {
-          clearSelection();
-          clearEditorState();
-          setItems([]);
-          setPendingTextOverrides({});
-          setHistoryStack([]);
-          setFutureStack([]);
-          refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-          const skippedProtected = data.skippedProtected ?? 0;
-          setSuccessMessage(
-            `Đã xóa ${formatNumber(data.deletedCount)} chuỗi trên toàn bộ phạm vi Không gian dịch.` +
-              (skippedProtected > 0
-                ? ` Giữ lại ${skippedProtected} chuỗi đã duyệt hoặc đã sửa tay (không xóa hàng loạt được).`
-                : '')
-          );
-        } else {
-          applyBulkRemoval((data.deletedIds ?? []).map((id) => `target:${id}`));
-          setSuccessMessage(`Đã xóa ${formatNumber(data.deletedCount)} chuỗi đã chọn.`);
-        }
-
-        setConfirmDialog(null);
-      } catch (error) {
-        setErrorMessage(error instanceof Error ? error.message : 'Không xóa hàng loạt được các bản dịch');
-      } finally {
-        setBulkDeleting(false);
-      }
-    }
-  };
+  const {
+    confirmDialog,
+    setConfirmDialog,
+    handleConfirmDialog,
+  } = useConfirmDialog({
+    totalItems,
+    setItems,
+    setDetail,
+    setSuggestions,
+    setSelectedId,
+    setSelectedIds,
+    setFocusedExternalItem,
+    setEditingSuggestionId,
+    setPendingTextOverrides,
+    setHistoryStack,
+    setFutureStack,
+    setErrorMessage,
+    setSuccessMessage,
+    setDeletingSuggestionId,
+    setDeleting,
+    setCancellingQueue,
+    setBulkBatchTranslating,
+    setBulkEvaluateApproving,
+    setBulkEvaluating,
+    setBulkDeleting,
+    applyWorkspaceRowSnapshot,
+    removeItemAndAdvance,
+    applyBulkRemoval,
+    clearSelection,
+    clearEditorState,
+    resumeQueuePolling,
+    refreshDetail,
+    refreshSuggestions,
+    refreshWorkspaceData,
+    queueBatchTranslateFilterScope,
+    queueEvaluationFilterScope,
+  });
 
   const handleApproveSuggestionRef = useRef(handleApproveSuggestion);
   const handleBulkApproveRef = useRef(handleBulkApprove);
@@ -3785,6 +3314,7 @@ function WorkspacePageContent() {
     confirmDialog,
     displaySuggestions,
     draftText,
+    draftTextareaRef,
     handleCopySourceToDraft,
     handleDraftRedo,
     handleDraftUndo,

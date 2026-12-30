@@ -1,11 +1,20 @@
 import type {
   ApprovedQualityAuditResponse,
   WorkspaceBatchTranslateResponse,
+  WorkspaceDeleteResponse,
   WorkspaceEvaluateResponse,
+  WorkspaceEvaluationClearResponse,
   WorkspaceFocusResponse,
+  WorkspaceMemoryDeleteResponse,
+  WorkspaceMutationResponse,
+  WorkspaceSingleEvaluationResponse,
+  WorkspaceSuggestionApproveResponse,
+  WorkspaceSuggestionCreateResponse,
+  WorkspaceSuggestionDeleteResponse,
   WorkspaceSyncResponse,
 } from '@/contracts/workspace';
-import type { CandidateScore } from '@/types';
+import type { LintDismissals } from '@/lib/lint-dismissal';
+import type { CandidateScore, TranslationSuggestionSource } from '@/types';
 import { EDITOR_ID } from '@/app/workspace/_lib/constants';
 import { getErrorMessageFromPayload } from '@/app/workspace/_lib/labels';
 import type { GlossaryListResponse } from '@/app/workspace/_lib/text-highlight';
@@ -14,6 +23,7 @@ import type { GlossaryListResponse } from '@/app/workspace/_lib/text-highlight';
 // shows: the server's own message, else the fallback named here.
 
 type ApiResponse = { success: boolean; data?: unknown; error?: { message?: string } };
+type RowScope = { projectId: string | null; fileId: string | null };
 type FilterSelection = { mode: 'filter'; filters: Record<string, string | string[] | undefined> };
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
@@ -57,6 +67,14 @@ async function readData<T extends ApiResponse>(
     throw new Error(getErrorMessageFromPayload(payload, fallback));
   }
   return payload.data;
+}
+
+function rowScopeQuery({ projectId, fileId }: RowScope): string {
+  const params = new URLSearchParams();
+  if (projectId) params.set('projectId', projectId);
+  if (fileId) params.set('fileId', fileId);
+  const query = params.toString();
+  return query ? `?${query}` : '';
 }
 
 export async function fetchAcceptedGlossary(projectId: string | null, signal: AbortSignal) {
@@ -139,4 +157,104 @@ export async function queueBatchTranslate(request: { translationIds: number[] } 
     url,
     filterScope ? 'Không xếp hàng được việc dịch AI hàng loạt' : 'Không xếp hàng được tác vụ dịch AI hàng loạt'
   );
+}
+
+export async function createSuggestion(
+  rowId: string,
+  scope: RowScope,
+  request: { suggestedText: string; source: TranslationSuggestionSource; sourceId?: string; targetLocale: string }
+) {
+  const response = await fetch(
+    `/api/workspace/strings/${encodeURIComponent(rowId)}/suggestions${rowScopeQuery(scope)}`,
+    { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify(request) }
+  );
+  return readData<WorkspaceSuggestionCreateResponse>(
+    response,
+    `/api/workspace/strings/${rowId}/suggestions`,
+    'Không tạo được gợi ý'
+  );
+}
+
+export async function generateAiSuggestion(rowId: string, scope: RowScope) {
+  const response = await fetch(
+    `/api/workspace/strings/${encodeURIComponent(rowId)}/generate-ai-suggestion${rowScopeQuery(scope)}`,
+    { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify({}) }
+  );
+  return readData<WorkspaceSuggestionCreateResponse>(
+    response,
+    `/api/workspace/strings/${rowId}/generate-ai-suggestion`,
+    'Không tạo được gợi ý AI'
+  );
+}
+
+export async function approveSuggestion(suggestionId: number, warningOverrideReason?: string) {
+  const url = `/api/workspace/suggestions/${suggestionId}/approve`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: warningOverrideReason ? EDITOR_JSON_HEADERS : EDITOR_HEADERS,
+    body: warningOverrideReason ? JSON.stringify({ warningOverrideReason }) : undefined,
+  });
+  return readData<WorkspaceSuggestionApproveResponse>(response, url, 'Không duyệt được gợi ý');
+}
+
+export async function deleteSuggestion(suggestionId: number) {
+  const url = `/api/workspace/suggestions/${suggestionId}`;
+  const response = await fetch(url, { method: 'DELETE', headers: EDITOR_HEADERS });
+  return readData<WorkspaceSuggestionDeleteResponse>(response, url, 'Không xóa được gợi ý');
+}
+
+export async function evaluateSuggestion(request: {
+  projectId: string | null;
+  englishText: string;
+  vietnameseText: string;
+  translationId?: number;
+  optionKey?: string;
+  suggestionId?: number;
+}) {
+  const url = '/api/workspace/evaluate-single';
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify(request) });
+  return readData<WorkspaceSingleEvaluationResponse>(response, url, 'Không chấm điểm được gợi ý');
+}
+
+export async function clearEvaluationScores(request: { translationId: number; optionKey?: string }) {
+  const url = '/api/workspace/evaluation-scores';
+  const response = await fetch(url, { method: 'DELETE', headers: EDITOR_JSON_HEADERS, body: JSON.stringify(request) });
+  return readData<WorkspaceEvaluationClearResponse>(response, url, 'Không xóa được điểm chấm AI');
+}
+
+/** `sourceText` and `targetText` are the text the reviewer saw: the server refuses when the row has changed since. */
+export async function setLintDismissal(
+  translationId: number,
+  dismiss: boolean,
+  request: { code: string; sourceText: string; targetText: string }
+) {
+  const url = `/api/workspace/strings/${translationId}/lint-dismissals`;
+  const response = await fetch(url, {
+    method: dismiss ? 'POST' : 'DELETE',
+    headers: EDITOR_JSON_HEADERS,
+    body: JSON.stringify(request),
+  });
+  return readData<ApiResponse & { data?: { lintDismissals: LintDismissals } }>(
+    response,
+    url,
+    'Không lưu được thao tác bỏ qua cảnh báo'
+  );
+}
+
+export async function unapproveString(translationId: number) {
+  const url = `/api/workspace/strings/${translationId}/unapprove`;
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS });
+  return readData<WorkspaceMutationResponse>(response, url, 'Không bỏ duyệt được bản dịch');
+}
+
+export async function deleteString(translationId: number) {
+  const url = `/api/workspace/strings/${translationId}`;
+  const response = await fetch(url, { method: 'DELETE', headers: EDITOR_HEADERS });
+  return readData<WorkspaceDeleteResponse>(response, `${url} delete`, 'Không xóa được bản dịch');
+}
+
+export async function deleteSemanticMemory(memoryId: number) {
+  const url = `/api/workspace/memory/${memoryId}`;
+  const response = await fetch(url, { method: 'DELETE', headers: EDITOR_HEADERS });
+  return readData<WorkspaceMemoryDeleteResponse>(response, url, 'Không xóa được bản ghi bộ nhớ vector.');
 }

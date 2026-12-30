@@ -96,28 +96,19 @@ import {
   type ReviewGlossaryEntry,
   type TranslationReviewAudit,
 } from '@/lib/translation-review-audit';
-import type { LintDismissals } from '@/lib/lint-dismissal';
 import {
   normalizeDisplayStatus,
   type WorkspaceListItem,
   type WorkspaceDetail,
-  type WorkspaceMutationResponse,
   type WorkspaceFocusResponse,
   type WorkspaceBulkApproveResponse,
   type WorkspaceBulkApprovalRevertResponse,
   type WorkspaceBulkUnapproveResponse,
-  type WorkspaceDeleteResponse,
   type ApprovedQualityAuditResponse,
   type WorkspaceBulkDeleteConfirmationResponse,
   type WorkspaceBulkDeleteResponse,
   type WorkspaceQueueCancelResponse,
-  type WorkspaceMemoryDeleteResponse,
   type WorkspaceSyncResponse,
-  type WorkspaceSuggestionCreateResponse,
-  type WorkspaceSuggestionApproveResponse,
-  type WorkspaceSingleEvaluationResponse,
-  type WorkspaceEvaluationClearResponse,
-  type WorkspaceSuggestionDeleteResponse,
 } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import type {
@@ -2283,37 +2274,11 @@ function WorkspacePageContent() {
       throw new Error('Chọn một bản dịch trước khi tạo gợi ý.');
     }
 
-    const suggestionParams = new URLSearchParams();
-    if (selectedProjectId) suggestionParams.set('projectId', selectedProjectId);
-    if (selectedFileId) suggestionParams.set('fileId', selectedFileId);
-    const suggestionQuery = suggestionParams.toString();
-    const response = await fetch(
-      `/api/workspace/strings/${encodeURIComponent(selectedId)}/suggestions${suggestionQuery ? `?${suggestionQuery}` : ''}`,
-      {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-editor-id': EDITOR_ID,
-      },
-      body: JSON.stringify({
-        suggestedText,
-        source,
-        sourceId: detail?.sourceId ?? undefined,
-        targetLocale: 'Vietnamese',
-      }),
-      }
+    return workspaceApi.createSuggestion(
+      selectedId,
+      { projectId: selectedProjectId, fileId: selectedFileId },
+      { suggestedText, source, sourceId: detail?.sourceId ?? undefined, targetLocale: 'Vietnamese' }
     );
-
-    const payload = await readJsonResponse<WorkspaceSuggestionCreateResponse>(
-      response,
-      `/api/workspace/strings/${selectedId}/suggestions`
-    );
-
-    if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(getErrorMessageFromPayload(payload, 'Không tạo được gợi ý'));
-    }
-
-    return payload.data;
   };
 
   const handleSaveSuggestion = async (): Promise<number | null> => {
@@ -2399,35 +2364,20 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/evaluate-single', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({
-          projectId: detail.projectId,
-          englishText: detail.englishText,
-          vietnameseText: textToEvaluate,
-          ...(suggestionId !== -1 && detail.translationId
-            ? {
-                translationId: detail.translationId,
-                optionKey: suggestionId < 0 ? `history:${Math.abs(suggestionId)}` : `suggestion:${suggestionId}`,
-                ...(suggestionId > 0 ? { suggestionId } : {}),
-              }
-            : {}),
-        }),
+      const data = await workspaceApi.evaluateSuggestion({
+        projectId: detail.projectId,
+        englishText: detail.englishText,
+        vietnameseText: textToEvaluate,
+        ...(suggestionId !== -1 && detail.translationId
+          ? {
+              translationId: detail.translationId,
+              optionKey: suggestionId < 0 ? `history:${Math.abs(suggestionId)}` : `suggestion:${suggestionId}`,
+              ...(suggestionId > 0 ? { suggestionId } : {}),
+            }
+          : {}),
       });
 
-      const payload = await readJsonResponse<WorkspaceSingleEvaluationResponse>(
-        response,
-        '/api/workspace/evaluate-single'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không chấm điểm được gợi ý'));
-      }
-
-      const evaluatedSuggestion = payload.data.suggestion;
+      const evaluatedSuggestion = data.suggestion;
       if (evaluatedSuggestion) {
         const evaluatedOption = normalizeWorkspaceOption(evaluatedSuggestion);
         setSuggestions((current) =>
@@ -2448,9 +2398,9 @@ function WorkspacePageContent() {
       }
 
       const scorePercent = Math.round(
-        Math.max(0, Math.min(100, payload.data.absoluteScore ?? payload.data.scorePercent ?? payload.data.score * 10))
+        Math.max(0, Math.min(100, data.absoluteScore ?? data.scorePercent ?? data.score * 10))
       );
-      setSuccessMessage(`Điểm chấm AI: ${scorePercent}/100. ${payload.data.reasoning}`);
+      setSuccessMessage(`Điểm chấm AI: ${scorePercent}/100. ${data.reasoning}`);
     } catch (err) {
       console.error(err);
       setErrorMessage(err instanceof Error ? err.message : 'Đã xảy ra lỗi khi chấm điểm');
@@ -2469,36 +2419,21 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/evaluation-scores', {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({
-          translationId: detail.translationId,
-          ...(optionKey ? { optionKey } : {}),
-        }),
+      const data = await workspaceApi.clearEvaluationScores({
+        translationId: detail.translationId,
+        ...(optionKey ? { optionKey } : {}),
       });
-      const payload = await readJsonResponse<WorkspaceEvaluationClearResponse>(
-        response,
-        '/api/workspace/evaluation-scores'
-      );
 
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được điểm chấm AI'));
-      }
-
-      if (payload.data.options) {
-        const updatedOptions = payload.data.options.map(normalizeWorkspaceOption);
+      if (data.options) {
+        const updatedOptions = data.options.map(normalizeWorkspaceOption);
         setSuggestions(updatedOptions);
         setDetail((current) =>
-          current && current.translationId === payload.data?.translationId
+          current && current.translationId === data.translationId
             ? { ...current, options: updatedOptions }
             : current
         );
-      } else if (payload.data.option) {
-        const updatedOption = normalizeWorkspaceOption(payload.data.option);
+      } else if (data.option) {
+        const updatedOption = normalizeWorkspaceOption(data.option);
         const updatedOptionKey = getWorkspaceOptionKey(updatedOption);
         setSuggestions((current) =>
           current.map((candidate) =>
@@ -2506,7 +2441,7 @@ function WorkspacePageContent() {
           )
         );
         setDetail((current) =>
-          current && current.translationId === payload.data?.translationId
+          current && current.translationId === data.translationId
             ? {
                 ...current,
                 options: (current.options ?? []).map((candidate) =>
@@ -2518,10 +2453,10 @@ function WorkspacePageContent() {
       }
 
       setSuccessMessage(
-        payload.data.clearedCount > 0
+        data.clearedCount > 0
           ? optionKey
             ? 'Đã xóa điểm AI. Chạy Chấm điểm lại để chấm phương án này.'
-            : `Đã xóa ${formatNumber(payload.data.clearedCount)} điểm AI đã lưu. Chạy Chấm điểm phương án để chấm lại.`
+            : `Đã xóa ${formatNumber(data.clearedCount)} điểm AI đã lưu. Chạy Chấm điểm phương án để chấm lại.`
           : 'Không có điểm AI nào được lưu cho lựa chọn này.'
       );
     } catch (error) {
@@ -2637,26 +2572,9 @@ function WorkspacePageContent() {
         );
       }
 
-      const response = await fetch(`/api/workspace/suggestions/${suggestionId}/approve`, {
-        method: 'POST',
-        headers: {
-          ...(approveOptions.warningReason ? { 'Content-Type': 'application/json' } : {}),
-          'x-editor-id': EDITOR_ID,
-        },
-        body: approveOptions.warningReason
-          ? JSON.stringify({ warningOverrideReason: approveOptions.warningReason })
-          : undefined,
-      });
-      const payload = await readJsonResponse<WorkspaceSuggestionApproveResponse>(
-        response,
-        `/api/workspace/suggestions/${suggestionId}/approve`
-      );
+      const data = await workspaceApi.approveSuggestion(suggestionId, approveOptions.warningReason);
 
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không duyệt được gợi ý'));
-      }
-
-      applyWorkspaceRowSnapshot(payload.data.workspaceRow);
+      applyWorkspaceRowSnapshot(data.workspaceRow);
       setSuccessMessage('Đã duyệt gợi ý và lập chỉ mục vào bộ nhớ ngữ nghĩa.');
       return true;
     } catch (error) {
@@ -2683,25 +2601,14 @@ function WorkspacePageContent() {
   // The server dismisses on the row's saved text, so the controls show only for a text equal to it.
   const handleLintDismissal = async (code: string, dismiss: boolean) => {
     if (!detail?.translationId || lintDismissing) return;
-    const url = `/api/workspace/strings/${detail.translationId}/lint-dismissals`;
     setLintDismissing(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(url, {
-        method: dismiss ? 'POST' : 'DELETE',
-        headers: { 'Content-Type': 'application/json', 'x-editor-id': EDITOR_ID },
-        // The text the reviewer saw: the server refuses a dismissal when the row has changed since.
-        body: JSON.stringify({ code, sourceText: detail.sourceText ?? detail.englishText ?? '', targetText: detail.vietnameseText ?? '' }),
+      const { lintDismissals } = await workspaceApi.setLintDismissal(detail.translationId, dismiss, {
+        code,
+        sourceText: detail.sourceText ?? detail.englishText ?? '',
+        targetText: detail.vietnameseText ?? '',
       });
-      const payload = await readJsonResponse<{
-        success: boolean;
-        data?: { lintDismissals: LintDismissals };
-        error?: { message?: string };
-      }>(response, url);
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không lưu được thao tác bỏ qua cảnh báo'));
-      }
-      const { lintDismissals } = payload.data;
       setDetail((current) => (current && current.translationId === detail.translationId ? { ...current, lintDismissals } : current));
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không lưu được thao tác bỏ qua cảnh báo');
@@ -2731,23 +2638,7 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch(`/api/workspace/strings/${detail.translationId}/unapprove`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-      });
-      const payload = await readJsonResponse<WorkspaceMutationResponse>(
-        response,
-        `/api/workspace/strings/${detail.translationId}/unapprove`
-      );
-
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không bỏ duyệt được bản dịch'));
-      }
-
-      const updatedData = payload.data;
+      const updatedData = await workspaceApi.unapproveString(detail.translationId);
       if (updatedData.workspaceRow) {
         applyWorkspaceRowSnapshot(updatedData.workspaceRow);
       } else {
@@ -3089,32 +2980,13 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const generationParams = new URLSearchParams();
-      if (selectedProjectId) generationParams.set('projectId', selectedProjectId);
-      if (selectedFileId) generationParams.set('fileId', selectedFileId);
-      const generationQuery = generationParams.toString();
-      const response = await fetch(
-        `/api/workspace/strings/${encodeURIComponent(selectedId)}/generate-ai-suggestion${generationQuery ? `?${generationQuery}` : ''}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-editor-id': EDITOR_ID,
-          },
-          body: JSON.stringify({}),
-        }
-      );
-      const payload = await readJsonResponse<WorkspaceSuggestionCreateResponse>(
-        response,
-        `/api/workspace/strings/${selectedId}/generate-ai-suggestion`
-      );
+      const data = await workspaceApi.generateAiSuggestion(selectedId, {
+        projectId: selectedProjectId,
+        fileId: selectedFileId,
+      });
 
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không tạo được gợi ý AI'));
-      }
-
-      const queuedSuggestion = normalizeWorkspaceOption(payload.data.suggestion);
-      const translationId = payload.data.translationId ?? queuedSuggestion.translationId;
+      const queuedSuggestion = normalizeWorkspaceOption(data.suggestion);
+      const translationId = data.translationId ?? queuedSuggestion.translationId;
       const queuePatch: Partial<WorkspaceListItem> = {
         aiProcessing: true,
         aiProcessingSuggestionId: queuedSuggestion.id,
@@ -3158,7 +3030,7 @@ function WorkspacePageContent() {
       resumeQueuePolling();
 
       setSuccessMessage(
-        payload.data.created
+        data.created
           ? `Đã bắt đầu tạo gợi ý AI cho ${detail.stringKey || detail.instanceId}.`
           : 'Gợi ý AI này đang được tạo hoặc đã có.'
       );
@@ -3543,20 +3415,7 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch(`/api/workspace/memory/${memoryId}`, {
-        method: 'DELETE',
-        headers: {
-          'x-editor-id': EDITOR_ID,
-        },
-      });
-      const payload = await readJsonResponse<WorkspaceMemoryDeleteResponse>(
-        response,
-        `/api/workspace/memory/${memoryId}`
-      );
-
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được bản ghi bộ nhớ vector.'));
-      }
+      await workspaceApi.deleteSemanticMemory(memoryId);
 
       setDetail((current) =>
         current
@@ -3590,27 +3449,14 @@ function WorkspacePageContent() {
       setDeletingSuggestionId(confirmDialog.suggestionId);
 
       try {
-        const response = await fetch(`/api/workspace/suggestions/${confirmDialog.suggestionId}`, {
-          method: 'DELETE',
-          headers: {
-            'x-editor-id': EDITOR_ID,
-          },
-        });
-        const payload = await readJsonResponse<WorkspaceSuggestionDeleteResponse>(
-          response,
-          `/api/workspace/suggestions/${confirmDialog.suggestionId}`
-        );
+        const data = await workspaceApi.deleteSuggestion(confirmDialog.suggestionId);
 
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được gợi ý'));
-        }
-
-        if (payload.data.workspaceRow) {
-          applyWorkspaceRowSnapshot(payload.data.workspaceRow);
+        if (data.workspaceRow) {
+          applyWorkspaceRowSnapshot(data.workspaceRow);
         } else {
-          setSuggestions((current) => current.filter((suggestion) => suggestion.id !== payload.data!.deletedId));
+          setSuggestions((current) => current.filter((suggestion) => suggestion.id !== data.deletedId));
         }
-        setEditingSuggestionId((current) => (current === payload.data!.deletedId ? null : current));
+        setEditingSuggestionId((current) => (current === data.deletedId ? null : current));
         setSuccessMessage('Đã xóa gợi ý.');
         setConfirmDialog(null);
       } catch (error) {
@@ -3630,24 +3476,11 @@ function WorkspacePageContent() {
       setDeleting(true);
 
       try {
-        const response = await fetch(`/api/workspace/strings/${confirmDialog.translationId}`, {
-          method: 'DELETE',
-          headers: {
-            'x-editor-id': EDITOR_ID,
-          },
-        });
-        const payload = await readJsonResponse<WorkspaceDeleteResponse>(
-          response,
-          `/api/workspace/strings/${confirmDialog.translationId} delete`
-        );
+        const data = await workspaceApi.deleteString(confirmDialog.translationId);
 
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Không xóa được bản dịch'));
-        }
-
-        const deletedRowId = `target:${payload.data.id}`;
-        if (payload.data.replacement) {
-          const replacement = payload.data.replacement;
+        const deletedRowId = `target:${data.id}`;
+        if (data.replacement) {
+          const replacement = data.replacement;
           setItems((current) =>
             current.map((item) => (item.id === deletedRowId ? { ...item, ...replacement } : item))
           );

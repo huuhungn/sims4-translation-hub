@@ -1,16 +1,13 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/db';
-import { promptTemplates } from '@/db/schema';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { formatErrorResponse } from '@/lib/errors';
+import { listPromptTemplates, savePromptTemplate } from '@/services/prompt.service';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const prompts = await db.select().from(promptTemplates).orderBy(promptTemplates.modelName);
-    return NextResponse.json({ success: true, data: prompts });
+    return NextResponse.json({ success: true, data: await listPromptTemplates() });
   } catch (error) {
     console.error('[API /prompts GET]', error);
     const formatted = formatErrorResponse(error);
@@ -33,18 +30,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid payload', details: parsed.error.format() }, { status: 400 });
     }
 
-    const { modelName, evaluationPrompt, fallbackPrompt } = parsed.data;
-
-    // Upsert logic (insert or update if modelName exists)
-    const existing = await db.select().from(promptTemplates).where(eq(promptTemplates.modelName, modelName)).limit(1);
-
-    if (existing.length > 0) {
-      await db.update(promptTemplates)
-        .set({ evaluationPrompt, fallbackPrompt, updatedAt: new Date() })
-        .where(eq(promptTemplates.modelName, modelName));
-    } else {
-      await db.insert(promptTemplates).values({ modelName, evaluationPrompt, fallbackPrompt });
-    }
+    await savePromptTemplate(parsed.data);
 
     return NextResponse.json({ success: true, message: 'Prompt saved successfully.' });
   } catch (error) {

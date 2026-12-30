@@ -29,11 +29,15 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
   'app/api/etl/knowledge-sync/route.ts': 'app/api/etl/knowledge-sync/route.ts',
   'app/api/glossary/impact-audit/route.ts': 'app/api/glossary/impact-audit/route.ts',
   'app/api/glossary/seed-recommended/route.ts': 'app/api/glossary/seed-recommended/route.ts',
-  'app/api/knowledge/wiki-runs/[id]/route.ts': 'app/api/knowledge/wiki-runs/[id]/route.ts',
+  'app/api/knowledge/wiki-runs/[id]/route.ts': [
+    'app/api/knowledge/wiki-runs/[id]/route.ts',
+    'services/wiki-run-detail.service.ts',
+  ],
   'app/api/knowledge/wiki-runs/archive-superseded/route.ts': 'app/api/knowledge/wiki-runs/archive-superseded/route.ts',
   'app/api/knowledge/wiki-runs/prune-archived/route.ts': 'app/api/knowledge/wiki-runs/prune-archived/route.ts',
   'app/api/knowledge/wiki-runs/route.ts': [
     'app/api/knowledge/wiki-runs/route.ts',
+    'services/wiki-run-list.service.ts',
     'domain/knowledge/wiki-run-fingerprint.ts',
   ],
   'app/api/ollama/models/route.ts': 'app/api/ollama/models/route.ts',

@@ -91,9 +91,13 @@ function setAdminPassword(t: TestContext, password: string): void {
   process.env.ADMIN_PASSWORD = password;
 }
 
-function loginWith(password: string, username = 'admin'): Promise<Response> {
+function loginWith(password: string, username = 'admin', contentType = 'application/json'): Promise<Response> {
   return login(
-    new NextRequest(`${ORIGIN}/api/auth/login`, { method: 'POST', body: JSON.stringify({ username, password }) })
+    new NextRequest(`${ORIGIN}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body: JSON.stringify({ username, password }),
+    })
   );
 }
 
@@ -139,6 +143,18 @@ test('different wrong passwords throttle login and Basic auth together until the
   t.mock.timers.tick(FAILED_PASSWORD_WINDOW_MS);
   assert.equal((await loginWith('right')).status, 200);
   assert.ok(passesThrough(await proxy(basicRequest('admin:right'))));
+});
+
+// These are the content types a page on another site can send without a CORS preflight.
+test('cross-site form and text posts are refused and never throttle sign-in', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + FAILED_PASSWORD_WINDOW_MS * 3 });
+  setAdminPassword(t, 'right');
+  for (const contentType of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data']) {
+    for (let index = 0; index < MAX_FAILED_PASSWORDS; index += 1) {
+      assert.equal((await loginWith(`${contentType} ${index}`, 'admin', contentType)).status, 415);
+    }
+  }
+  assert.equal((await loginWith('right', 'admin', 'application/json; charset=utf-8')).status, 200);
 });
 
 test('secrets are compared with timingSafeEqual', async (t) => {

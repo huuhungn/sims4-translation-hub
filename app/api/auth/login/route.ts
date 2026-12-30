@@ -16,6 +16,15 @@ const loginSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Another website can post a form or text body from the owner's browser and use up the failed attempts.
+  // JSON needs a CORS preflight, which this app never grants.
+  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
+    return NextResponse.json(
+      { success: false, error: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Send the sign-in request as JSON.' } },
+      { status: 415 }
+    );
+  }
+
   const parsed = loginSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !isValidAdminPassword(parsed.data.username, parsed.data.password)) {
     return (

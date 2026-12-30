@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { translations, translationVersions, auditLog } from '@/db/schema';
-import { and, asc, count, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { DatabaseError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type { TranslationStatus } from '@/types';

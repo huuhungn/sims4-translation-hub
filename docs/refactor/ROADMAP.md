@@ -3137,6 +3137,14 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Note (W1-11): the id-based delete (`bulkDeleteTranslations`) and `deleteWorkspaceString` already refuse approved and
   human_edited rows with a `ValidationError` since W1-11, so the archive here covers unprotected rows and the
   `includeApproved: true` scope path; this wave keeps that refusal.
+- Roadmap correction (W8-03a executor, 2026-12-30): (1) the bulk-delete functions are in
+  `services/workspace/bulk-mutations.service.ts` since W7-03. (2) The copy itself lands in a new file,
+  `services/translation-archive.service.ts`, so W8-14 calls the same function from `project.service.ts`. (3) The scope
+  delete now locks its rows before it copies them: in one statement with the DELETE, the copy would miss a version that
+  an edit committed while the delete waited for its row. (4) `tests/fixtures/request-actor-routes.expected.json` (W8-13a)
+  gains the two removal jobs of its scope-delete case, and `tests/workspace-scope-where.test.ts` now pins the scope
+  `WHERE` on the lock and the locked ids on the archive and the DELETE. (5) `deleteWorkspaceString` (one unprotected row) still deletes
+  without a copy; it is no bulk delete, so SPEC default 10 does not cover it.
 
 ### W8-03b Bulk delete confirmation token, UI sends it
 - Type: security-fix; Size: ~250; Deps: W8-03a; Parallel: yes with W8-04..W8-09 except page claims; OWNER-NOTIFY: no

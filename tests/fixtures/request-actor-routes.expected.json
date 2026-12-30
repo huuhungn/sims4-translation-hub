@@ -1563,7 +1563,26 @@
           "createdAt": "<now>"
         }
       ],
-      "queuedJobs": []
+      "queuedJobs": [
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-remove-1-*",
+          "data": {
+            "translationId": 1,
+            "action": "remove"
+          }
+        },
+        {
+          "queue": "semantic-index",
+          "name": "semantic-index",
+          "id": "semantic-remove-2-*",
+          "data": {
+            "translationId": 2,
+            "action": "remove"
+          }
+        }
+      ]
     },
     "POST /api/workspace/strings/[id]/suggestions, then GET the string": {
       "answers": {

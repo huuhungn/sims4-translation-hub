@@ -1,12 +1,14 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { translations, translationSuggestions, translationVersions } from '@/db/schema';
+import { isProtectedStatus } from '@/domain/translation-status';
 import {
   getImportSuggestionCreatedBy,
   normalizeImportedVietnameseText,
   type ImportSuggestionCreatedBySource,
 } from '@/services/dictionary.service';
 import { currentSourceReviewSnapshotSql } from '@/services/source-snapshot.service';
+import { unprotectedStatusSql } from '@/services/translation-status-sql';
 
 const IMPORT_EDIT_SOURCE_TO_CREATED_BY = {
   vietnamese_simple_import: 'vietnamese-simple-import',
@@ -65,7 +67,7 @@ function shouldRepairImportedActiveDraft(
   current: ExistingTranslationForRepair,
   draft: ImportedActiveDraft
 ): boolean {
-  if (current.status === 'approved') {
+  if (isProtectedStatus(current.status)) {
     return false;
   }
 
@@ -216,7 +218,8 @@ export async function migrateImports() {
         continue;
       }
 
-      if (currentTranslation.status === 'approved') {
+      // The response field keeps its name (HTTP shapes are frozen); it counts every protected row.
+      if (isProtectedStatus(currentTranslation.status)) {
         approvedSkippedCount += 1;
         continue;
       }
@@ -241,7 +244,7 @@ export async function migrateImports() {
         .where(
           and(
             eq(translations.id, draft.translationId),
-            sql`${translations.status} <> 'approved'`,
+            unprotectedStatusSql(translations.status),
             sql`(
                 btrim(${translations.vietnameseText}) = ''
                 or lower(${translations.lastEditedBy}) = ${normalizedLastEditedBy}

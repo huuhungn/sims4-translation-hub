@@ -3170,6 +3170,14 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Files: `services/workspace/migrate-imports.service.ts`, W0-09b expected JSON (the `human_edited` case only).
 - Verify: `STD` with `test:db`; matrix case flips for `human_edited` only.
 - Rollback: `REVERT`.
+- Roadmap correction (W8-05 executor, 2026-12-30): the W0-09b `migrate-imports` case cannot show the flip by itself. It
+  has a row to repair in every status, and the repair UPDATE of an unprotected row still fails (a JS `Date` in a raw
+  `sql` template, see the W0-09b note), so the route answers 500 before and after this wave; only the refused row in the
+  recorded message changes, from `human_edited` to `ai_translated`. A second case with import versions of the protected
+  rows only shows the change: 500 before; now 200, both rows kept byte for byte and counted in `approvedSkippedCount`
+  (the name stays, HTTP shapes are frozen), and their import texts saved as suggestions. The UPDATE repeats the check in
+  its `WHERE`. The `Date` bug is left alone: its fix would let the route overwrite
+  unprotected rows for the first time, which is its own decision.
 
 ### W8-06a Required session secret and server-side expiry
 - Type: security-fix; Size: ~200; Deps: D4; Parallel: yes with W8-02..W8-05, W8-07..W8-09; OWNER-NOTIFY: yes (live

@@ -629,13 +629,13 @@ export default function ProjectsPage() {
         <AdminWorkflowSteps steps={projectWorkflowSteps} />
 
         <AdminInfoCallout title="Vòng đời dự án và phạm vi xóa" tone="slate" className="text-foreground/80">
-          Mỗi dự án sở hữu các tệp mod đã nhập, chuỗi nguồn và bản dịch của dự án. Xóa dự án chỉ gỡ dữ liệu thuộc dự án đó; các dòng Từ điển chung, thuật ngữ trong bảng thuật ngữ, bộ nhớ ngữ nghĩa của phạm vi khác và thao tác chỉ mục vector của từ điển vẫn nằm ở trang riêng.
+          Mỗi dự án sở hữu các tệp mod đã nhập, chuỗi nguồn và bản dịch của dự án. Xóa dự án chỉ gỡ dữ liệu thuộc dự án đó, gồm cả thuật ngữ riêng của dự án; các dòng Từ điển chung, bộ nhớ ngữ nghĩa của phạm vi khác và thao tác chỉ mục vector của từ điển vẫn nằm ở trang riêng.
         </AdminInfoCallout>
 
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
           title="Xóa dự án mod này?"
-          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, mọi chuỗi nguồn và ${(confirmDialog?.translationCount ?? 0).toLocaleString('vi-VN')} bản dịch thuộc dự án, kể cả bản đã duyệt hoặc đã sửa tay. Không thể hoàn tác.`}
+          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, mọi chuỗi nguồn và ${(confirmDialog?.translationCount ?? 0).toLocaleString('vi-VN')} bản dịch thuộc dự án, kể cả bản đã duyệt hoặc đã sửa tay. Thuật ngữ riêng của dự án, các đề xuất dịch và các cảnh báo lint đã bỏ qua cũng bị xóa. Không thể hoàn tác.`}
           confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
           error={message?.type === 'error' ? message.text : null}

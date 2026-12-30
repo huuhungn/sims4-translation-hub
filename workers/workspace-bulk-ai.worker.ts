@@ -1,5 +1,5 @@
 import { Job, Worker } from 'bullmq';
-import { spawn } from 'node:child_process';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import {
   WORKSPACE_BULK_AI_QUEUE_NAME,
@@ -14,13 +14,14 @@ import {
   getBatchTranslateJobId,
   getEvaluationChunkJobId,
 } from '@/lib/workspace-queue-utils';
-import { buildFullTranslateChildEnv, buildFullTranslateScriptArgs } from '@/lib/full-translate-args';
+import { buildFullTranslateRunArgs } from '@/services/full-translate/run-args';
 import {
   defaultJsonReportPath,
   defaultReportPath,
   normalizeFullTranslateRunId,
   statePath as getFullTranslateStatePath,
 } from '@/services/full-translate/run-state';
+import { runFullGameAutomation } from '@/services/ops/full-game-automation';
 import {
   assertJobNotCancelled,
   clearJobCancellation,
@@ -164,8 +165,6 @@ async function runFullTranslateAutomationJob(
   const reportPath = defaultReportPath(runId);
   const jsonReportPath = defaultJsonReportPath(runId);
   const shouldResume = job.data.resume === true || existsSync(statePath);
-  const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const args = buildFullTranslateScriptArgs(job.data, runId, shouldResume);
   let lastLine: string | null = null;
 
   await updateBulkProgress(job, startedAtMs, {
@@ -184,95 +183,50 @@ async function runFullTranslateAutomationJob(
     message: shouldResume ? `Resuming Full Translate run ${runId}` : `Starting Full Translate run ${runId}`,
   });
 
-  return await new Promise((resolve, reject) => {
-    const child = spawn(npmCommand, args, {
-      cwd: process.cwd(),
-      env: buildFullTranslateChildEnv(),
-      stdio: ['ignore', 'pipe', 'pipe'],
+  const log = (line: string) => {
+    lastLine = line;
+    void updateBulkProgress(job, startedAtMs, {
+      stage: 'running_full_translate',
+      operation: 'full_translate',
+      matched: 0,
+      scanned: 0,
+      queued: 0,
+      skipped: 0,
+      chunkCount: 0,
+      failedCount: 0,
+      runId,
+      statePath,
+      reportPath,
+      jsonReportPath,
+      message: line,
     });
-    let settled = false;
-    let stdoutBuffer = '';
-    let stderrBuffer = '';
+  };
 
-    const updateFromLine = (line: string) => {
-      const trimmed = line.trim();
-      if (!trimmed) return;
-      lastLine = trimmed;
-      void updateBulkProgress(job, startedAtMs, {
-        stage: 'running_full_translate',
-        operation: 'full_translate',
-        matched: 0,
-        scanned: 0,
-        queued: 0,
-        skipped: 0,
-        chunkCount: 0,
-        failedCount: 0,
-        runId,
-        statePath,
-        reportPath,
-        jsonReportPath,
-        message: trimmed,
-      });
-    };
-
-    const cancellationTimer = setInterval(() => {
-      void assertJobNotCancelled(WORKSPACE_BULK_AI_QUEUE_NAME, jobId).catch((error) => {
-        if (settled) return;
-        child.kill('SIGTERM');
-        settled = true;
-        clearInterval(cancellationTimer);
-        reject(error);
-      });
-    }, 3000);
-
-    child.stdout?.on('data', (chunk: Buffer) => {
-      stdoutBuffer += chunk.toString('utf8');
-      const lines = stdoutBuffer.split(/\r?\n/);
-      stdoutBuffer = lines.pop() ?? '';
-      for (const line of lines) {
-        updateFromLine(line);
-      }
+  const cancellation = new AbortController();
+  const cancellationTimer = setInterval(() => {
+    void assertJobNotCancelled(WORKSPACE_BULK_AI_QUEUE_NAME, jobId).catch((error) => cancellation.abort(error));
+  }, 3000);
+  try {
+    await runFullGameAutomation(buildFullTranslateRunArgs(job.data, runId, shouldResume), {
+      log,
+      signal: cancellation.signal,
     });
+  } catch (error) {
+    // A cancel wins over whatever call failed while the run was stopping; otherwise BullMQ would retry the job.
+    cancellation.signal.throwIfAborted();
+    if (error instanceof DrizzleQueryError) {
+      // Its own message is the whole SQL with every parameter; the reason is only in the cause.
+      const cause = error.cause as NodeJS.ErrnoException | undefined;
+      throw new Error(`Database query failed: ${cause?.message || cause?.code || 'unknown cause'}`, { cause: error });
+    }
+    throw error;
+  } finally {
+    clearInterval(cancellationTimer);
+  }
+  // A cancel that arrived while the last report was written still ends the job as stopped.
+  cancellation.signal.throwIfAborted();
 
-    child.stderr?.on('data', (chunk: Buffer) => {
-      stderrBuffer += chunk.toString('utf8');
-      const lines = stderrBuffer.split(/\r?\n/);
-      stderrBuffer = lines.pop() ?? '';
-      for (const line of lines) {
-        updateFromLine(line);
-      }
-    });
-
-    child.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      clearInterval(cancellationTimer);
-      reject(error);
-    });
-
-    child.on('exit', (code, signal) => {
-      if (settled) return;
-      settled = true;
-      clearInterval(cancellationTimer);
-      if (stdoutBuffer.trim()) updateFromLine(stdoutBuffer);
-      if (stderrBuffer.trim()) updateFromLine(stderrBuffer);
-
-      if (code === 0) {
-        resolve({
-          operation: 'full_translate',
-          runId,
-          resumed: shouldResume,
-          statePath,
-          reportPath,
-          jsonReportPath,
-          lastLine,
-        });
-        return;
-      }
-
-      reject(new Error(`Full Translate automation exited with ${signal ? `signal ${signal}` : `code ${code ?? 'unknown'}`}. Last output: ${lastLine ?? 'none'}`));
-    });
-  });
+  return { operation: 'full_translate', runId, resumed: shouldResume, statePath, reportPath, jsonReportPath, lastLine };
 }
 
 export const workspaceBulkAiWorker = new Worker<WorkspaceBulkAiJobData>(

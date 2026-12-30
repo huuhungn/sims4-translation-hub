@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLog, translationSuggestions, translations, translationVersions } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
@@ -671,22 +671,27 @@ type SuggestionApprovalResult = {
 /**
  * `explicit: true` is for a person's own choice and replaces the text of any row. Without it the approval is
  * automatic: a row that is approved or human_edited at UPDATE time keeps its text, nothing is written, and the
- * result is null.
+ * result is null. `explicit: 'drafts'` also replaces human_edited drafts, but never the text of an approved row.
  */
 export async function approveTranslationSuggestion(
   input: SuggestionApprovalInput & { explicit: true }
 ): Promise<SuggestionApprovalResult>;
 export async function approveTranslationSuggestion(
-  input: SuggestionApprovalInput & { explicit?: boolean }
+  input: SuggestionApprovalInput & { explicit?: boolean | 'drafts' }
 ): Promise<SuggestionApprovalResult | null>;
 export async function approveTranslationSuggestion(
-  input: SuggestionApprovalInput & { explicit?: boolean }
+  input: SuggestionApprovalInput & { explicit?: boolean | 'drafts' }
 ): Promise<SuggestionApprovalResult | null> {
   if (input.suggestionId < 0) {
     throw new ValidationError('History entries are audit-only and cannot be approved.');
   }
 
   try {
+    const statusGuard = input.explicit === true
+      ? undefined
+      : input.explicit === 'drafts'
+        ? ne(translations.status, 'approved')
+        : unprotectedStatusSql(translations.status);
     const result = await db.transaction(async (tx) => {
       const [suggestion] = await tx
         .select({
@@ -734,12 +739,7 @@ export async function approveTranslationSuggestion(
           lastEditedAt: now,
           updatedAt: now,
         })
-        .where(
-          and(
-            eq(translations.id, suggestion.translationId),
-            input.explicit ? undefined : unprotectedStatusSql(translations.status)
-          )
-        )
+        .where(and(eq(translations.id, suggestion.translationId), statusGuard))
         .returning({
           id: translations.id,
           status: translations.status,
@@ -748,7 +748,7 @@ export async function approveTranslationSuggestion(
         });
 
       if (!updated) {
-        if (input.explicit) throw new NotFoundError('Translation', suggestion.translationId);
+        if (input.explicit === true) throw new NotFoundError('Translation', suggestion.translationId);
         return null;
       }
 

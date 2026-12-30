@@ -1518,6 +1518,45 @@
       "auditLog": [],
       "queuedJobs": []
     },
+    "suggestion of an approved row, forceApprove": {
+      "request": [
+        1
+      ],
+      "returns": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "requestedCount": 1,
+            "approvedCount": 0,
+            "skippedCount": 1,
+            "approvedIds": [],
+            "updated": []
+          }
+        }
+      },
+      "translations": {
+        "requested": {},
+        "approved": {}
+      },
+      "translationVersions": [],
+      "translationSuggestions": [
+        {
+          "id": 1,
+          "translationId": 2,
+          "suggestedText": "Gợi ý của dòng đã duyệt",
+          "source": "ai",
+          "status": "ready",
+          "errorMessage": null,
+          "completedAt": null,
+          "createdBy": "system",
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "auditLog": [],
+      "queuedJobs": []
+    },
     "skip cases": {
       "request": [
         1,

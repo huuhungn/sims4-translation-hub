@@ -83,19 +83,22 @@ async function historyPerStatus(): Promise<Seeded> {
   return { rows, ids: Object.values(rows).map((row) => row.id) };
 }
 
+// The requested row is pending, so the pre-check passes; the approval would write the approved owner row, and the status
+// check in the UPDATE stops it, as it does for a row that is approved after the pre-check.
+async function suggestionOfApprovedRow(): Promise<Seeded> {
+  const { rows: [requested, approved] } = await seedTranslationStatuses(['pending', 'approved']);
+  const borrowed = await addSuggestion(approved, 'Gợi ý của dòng đã duyệt');
+  await setScores(requested, [score(`SUG-${borrowed.id}`, borrowed.suggestedText)]);
+  return { rows: { requested, approved }, ids: [requested.id] };
+}
+
 const CASES: Record<string, () => Promise<Seeded>> = {
   'suggestion per status': suggestionPerStatus,
   'history per status': historyPerStatus,
   'suggestion per status, forceApprove': async () => ({ ...(await suggestionPerStatus()), forceApprove: true }),
   'history per status, forceApprove': async () => ({ ...(await historyPerStatus()), forceApprove: true }),
-  // The requested row is pending, so the pre-check passes; the approval would write the approved owner row, and the
-  // status check in the UPDATE stops it, as it does for a row that is approved after the pre-check.
-  'suggestion of an approved row': async () => {
-    const { rows: [requested, approved] } = await seedTranslationStatuses(['pending', 'approved']);
-    const borrowed = await addSuggestion(approved, 'Gợi ý của dòng đã duyệt');
-    await setScores(requested, [score(`SUG-${borrowed.id}`, borrowed.suggestedText)]);
-    return { rows: { requested, approved }, ids: [requested.id] };
-  },
+  'suggestion of an approved row': suggestionOfApprovedRow,
+  'suggestion of an approved row, forceApprove': async () => ({ ...(await suggestionOfApprovedRow()), forceApprove: true }),
   // Every skip branch, one pending row each, plus request ids that never reach a row. 'suggestion of another row' is
   // not a skip: its rank 1 names a ready suggestion of 'suggestion owner' (not requested), and today that approves the
   // owner row while approvedIds reports the requested id.

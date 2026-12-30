@@ -30,6 +30,7 @@ export async function bulkApproveHighestScoredTranslations(
     return { requestedCount: 0, approvedCount: 0, skippedCount: 0, approvedIds: [], updated: [] };
   }
 
+  const explicit = forceApprove && 'drafts';
   let approvedCount = 0;
   const approvedIds: number[] = [];
   const updated: Array<{
@@ -65,12 +66,12 @@ export async function bulkApproveHighestScoredTranslations(
     try {
       let result;
       if (optionRef.kind === 'suggestion') {
-        result = await approveTranslationSuggestion({ suggestionId: optionRef.rawId, approvedBy, explicit: forceApprove });
+        result = await approveTranslationSuggestion({ suggestionId: optionRef.rawId, approvedBy, explicit });
       } else if (optionRef.kind === 'history') {
         const options = await listWorkspaceOptions(id);
         const historyOpt = options.find((o) => getOptionScoreId(o) === bestCandidate.id);
         if (historyOpt) {
-          result = await autoApproveWorkspaceOption(historyOpt, approvedBy, 'trusted_rag_evidence', forceApprove);
+          result = await autoApproveWorkspaceOption(historyOpt, approvedBy, 'trusted_rag_evidence', explicit);
         }
       }
 

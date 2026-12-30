@@ -600,12 +600,12 @@ function rankWorkspaceScores(
     }));
 }
 
-/** Returns null when the row is protected at UPDATE time and `explicit` is not set (see approveTranslationSuggestion). */
+/** Returns null when `explicit` does not allow replacing the row's text at UPDATE time (see approveTranslationSuggestion). */
 export async function autoApproveWorkspaceOption(
   option: WorkspaceOptionDto,
   approvedBy: string,
   policy: WorkspaceAutoApprovePolicy,
-  explicit = false
+  explicit: boolean | 'drafts' = false
 ) {
   if (option.kind === 'history' || option.id < 0) {
     const materialized = await createTranslationSuggestion({

@@ -1,4 +1,5 @@
 import { Job, Worker } from 'bullmq';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import {
   WORKSPACE_BULK_AI_QUEUE_NAME,
@@ -210,6 +211,15 @@ async function runFullTranslateAutomationJob(
       log,
       signal: cancellation.signal,
     });
+  } catch (error) {
+    // A cancel wins over whatever call failed while the run was stopping; otherwise BullMQ would retry the job.
+    cancellation.signal.throwIfAborted();
+    if (error instanceof DrizzleQueryError) {
+      // Its own message is the whole SQL with every parameter; the reason is only in the cause.
+      const cause = error.cause as NodeJS.ErrnoException | undefined;
+      throw new Error(`Database query failed: ${cause?.message || cause?.code || 'unknown cause'}`, { cause: error });
+    }
+    throw error;
   } finally {
     clearInterval(cancellationTimer);
   }

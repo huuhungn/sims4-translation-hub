@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { JobCancellationError } from '../lib/job-cancellation';
 import type { WorkspaceBulkAiJobData } from '../lib/queue';
 import type { RunArgs, RunHooks } from '../services/ops/full-game-automation';
@@ -116,22 +117,24 @@ test('the worker runs the typed function and shows its lines as job progress', a
   assert.deepEqual(cleared, ['job-1']);
 });
 
-test('a cancel request aborts the run and ends the job as stopped', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] });
-  cancelRequested = true;
-  // Like the real run: it settles only when the signal aborts, with the signal's reason.
-  run = (_options, hooks) =>
-    new Promise((_resolve, reject) => {
-      hooks.signal?.addEventListener('abort', () => reject(hooks.signal?.reason));
-      t.mock.timers.tick(3000);
-    });
-  const { result, progress, discarded } = await runJob();
-  cancelRequested = false;
-  assert.ok(result.status === 'rejected' && result.reason instanceof JobCancellationError);
-  assert.deepEqual([progress.at(-1)?.stage, progress.at(-1)?.message], ['stopped', 'Stopped by the user.']);
-  assert.equal(discarded, true);
-  assert.deepEqual(cleared, ['job-1']);
-});
+// The run settles only when the signal aborts: with the signal's reason, or with the call that failed at that moment.
+for (const [name, failure] of [['its reason', null], ['another error', new Error('fetch failed')]] as const) {
+  test(`a cancel request ends the job as stopped when the run rejects with ${name}`, async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    cancelRequested = true;
+    run = (_options, hooks) =>
+      new Promise((_resolve, reject) => {
+        hooks.signal?.addEventListener('abort', () => reject(failure ?? hooks.signal?.reason));
+        t.mock.timers.tick(3000);
+      });
+    const { result, progress, discarded } = await runJob();
+    cancelRequested = false;
+    assert.ok(result.status === 'rejected' && result.reason instanceof JobCancellationError);
+    assert.deepEqual([progress.at(-1)?.stage, progress.at(-1)?.message], ['stopped', 'Stopped by the user.']);
+    assert.equal(discarded, true);
+    assert.deepEqual(cleared, ['job-1']);
+  });
+}
 
 test('a failed run fails the job with its own error', async () => {
   run = async () => {
@@ -141,4 +144,17 @@ test('a failed run fails the job with its own error', async () => {
   assert.ok(result.status === 'rejected');
   assert.deepEqual([progress.at(-1)?.stage, progress.at(-1)?.message], ['failed', 'Timed out waiting for evaluation jobs: 7:active']);
   assert.equal(discarded, false);
+});
+
+test('a failed database query reports its cause, not the SQL and its parameters', async () => {
+  // Node gives a refused connection to a name with two addresses an empty message and only a code.
+  const refused = Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' });
+  for (const [cause, reason] of [[new Error('statement timeout'), 'statement timeout'], [refused, 'ECONNREFUSED']] as const) {
+    run = async () => {
+      throw new DrizzleQueryError('select 1 where id in ($1, $2)', [1, 2], cause);
+    };
+    const { result, progress } = await runJob();
+    assert.ok(result.status === 'rejected' && result.reason.cause instanceof DrizzleQueryError);
+    assert.deepEqual([progress.at(-1)?.stage, progress.at(-1)?.message], ['failed', `Database query failed: ${reason}`]);
+  }
 });

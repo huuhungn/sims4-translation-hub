@@ -1,6 +1,6 @@
 import { db } from '@/db';
 import { translations, translationVersions, auditLog } from '@/db/schema';
-import { and, asc, count, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { DatabaseError, ValidationError } from '@/lib/errors';
 import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type { TranslationStatus } from '@/types';
@@ -190,6 +190,25 @@ export async function bulkDeleteWorkspaceStringsByFilter(input: {
   }
 }
 
+/**
+ * The rows a bulk status change may write, locked in id order (same order for every caller, so overlapping selections
+ * cannot deadlock). Postgres checks `statusGuard` again on a row it had to wait for and returns its newest values, so
+ * the caller can count on status, version and text until its transaction ends.
+ */
+async function lockRowsForStatusChange(tx: Pick<typeof db, 'select'>, ids: number[], statusGuard: SQL) {
+  return await tx
+    .select({
+      id: translations.id,
+      status: translations.status,
+      version: translations.version,
+      vietnameseText: translations.vietnameseText,
+    })
+    .from(translations)
+    .where(and(inArray(translations.id, ids), statusGuard))
+    .orderBy(asc(translations.id))
+    .for('no key update');
+}
+
 export async function bulkApproveTranslations(
   ids: number[],
   editedBy: string
@@ -208,17 +227,7 @@ export async function bulkApproveTranslations(
 
   try {
     const result = await db.transaction(async (tx) => {
-      const existing = await tx
-        .select({
-          id: translations.id,
-          status: translations.status,
-          version: translations.version,
-          vietnameseText: translations.vietnameseText,
-        })
-        .from(translations)
-        .where(inArray(translations.id, uniqueIds));
-
-      const approvable = existing.filter((row) => row.status !== 'approved');
+      const approvable = await lockRowsForStatusChange(tx, uniqueIds, ne(translations.status, 'approved'));
       if (approvable.length === 0) {
         return {
           requestedCount: uniqueIds.length,
@@ -235,20 +244,20 @@ export async function bulkApproveTranslations(
       const versionEntries: Array<typeof translationVersions.$inferInsert> = [];
       const auditEntries: Array<typeof auditLog.$inferInsert> = [];
 
+      await tx
+        .update(translations)
+        .set({
+          status: 'approved',
+          version: sql`${translations.version} + 1`,
+          ...currentSourceReviewSnapshotSql(),
+          lastEditedBy: editedBy,
+          lastEditedAt: now,
+          updatedAt: now,
+        })
+        .where(inArray(translations.id, approvable.map((row) => row.id)));
+
       for (const row of approvable) {
         const nextVersion = row.version + 1;
-
-        await tx
-          .update(translations)
-          .set({
-            status: 'approved',
-            version: nextVersion,
-            ...currentSourceReviewSnapshotSql(),
-            lastEditedBy: editedBy,
-            lastEditedAt: now,
-            updatedAt: now,
-          })
-          .where(eq(translations.id, row.id));
 
         updated.push({
           id: row.id,
@@ -407,17 +416,7 @@ export async function bulkUnapproveTranslations(
 
   try {
     const result = await db.transaction(async (tx) => {
-      const existing = await tx
-        .select({
-          id: translations.id,
-          status: translations.status,
-          version: translations.version,
-          vietnameseText: translations.vietnameseText,
-        })
-        .from(translations)
-        .where(inArray(translations.id, uniqueIds));
-
-      const unapprovable = existing.filter((row) => row.status === 'approved');
+      const unapprovable = await lockRowsForStatusChange(tx, uniqueIds, eq(translations.status, 'approved'));
       if (unapprovable.length === 0) {
         return {
           requestedCount: uniqueIds.length,
@@ -433,19 +432,19 @@ export async function bulkUnapproveTranslations(
       const versionEntries: Array<typeof translationVersions.$inferInsert> = [];
       const auditEntries: Array<typeof auditLog.$inferInsert> = [];
 
+      await tx
+        .update(translations)
+        .set({
+          status: 'needs_review',
+          version: sql`${translations.version} + 1`,
+          lastEditedBy: editedBy,
+          lastEditedAt: now,
+          updatedAt: now,
+        })
+        .where(inArray(translations.id, unapprovable.map((row) => row.id)));
+
       for (const row of unapprovable) {
         const nextVersion = row.version + 1;
-
-        await tx
-          .update(translations)
-          .set({
-            status: 'needs_review',
-            version: nextVersion,
-            lastEditedBy: editedBy,
-            lastEditedAt: now,
-            updatedAt: now,
-          })
-          .where(eq(translations.id, row.id));
 
         updated.push({
           id: row.id,

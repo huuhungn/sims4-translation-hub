@@ -2540,6 +2540,7 @@
             "closeTie": false,
             "autoApprove": false,
             "approvalMode": "strict_auto",
+            "approvalStatus": "skipped",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2548,6 +2549,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
+            "autoApproveRequested": false,
             "recommendedOptionKey": "suggestion:1"
           },
           "performedBy": "editor@test",
@@ -2562,6 +2564,7 @@
             "closeTie": false,
             "autoApprove": false,
             "approvalMode": "strict_auto",
+            "approvalStatus": "skipped",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2570,6 +2573,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
+            "autoApproveRequested": false,
             "recommendedOptionKey": "suggestion:2"
           },
           "performedBy": "editor@test",
@@ -2584,6 +2588,7 @@
             "closeTie": false,
             "autoApprove": false,
             "approvalMode": "strict_auto",
+            "approvalStatus": "skipped",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2592,6 +2597,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
+            "autoApproveRequested": false,
             "recommendedOptionKey": "suggestion:3"
           },
           "performedBy": "editor@test",
@@ -2606,6 +2612,7 @@
             "closeTie": false,
             "autoApprove": false,
             "approvalMode": "strict_auto",
+            "approvalStatus": "skipped",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2614,6 +2621,7 @@
               "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
+            "autoApproveRequested": false,
             "recommendedOptionKey": "suggestion:4"
           },
           "performedBy": "editor@test",

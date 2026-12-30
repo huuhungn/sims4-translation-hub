@@ -1695,28 +1695,6 @@
       "auditLog": [
         {
           "id": 1,
-          "action": "translation.option_evaluation_finalized",
-          "entityType": "translations",
-          "entityId": 1,
-          "details": {
-            "closeTie": false,
-            "autoApprove": true,
-            "approvalMode": "strict_auto",
-            "llmJudgeResolved": false,
-            "memoryTrustState": "bootstrap",
-            "autoApprovePolicy": "bootstrap_auto_approved",
-            "llmJudgeReasoning": null,
-            "memoryTrustReasons": [
-              "1 approved translation(s) are not backfilled into semantic memory.",
-              "No persisted RAG quality run with evaluated cases is available."
-            ],
-            "recommendedOptionKey": "suggestion:1"
-          },
-          "performedBy": "approver@test",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 2,
           "action": "translation.suggestion_approved",
           "entityType": "translation_suggestions",
           "entityId": 1,
@@ -1729,29 +1707,31 @@
           "createdAt": "<now>"
         },
         {
-          "id": 3,
+          "id": 2,
           "action": "translation.option_evaluation_finalized",
           "entityType": "translations",
-          "entityId": 2,
+          "entityId": 1,
           "details": {
             "closeTie": false,
             "autoApprove": true,
             "approvalMode": "strict_auto",
+            "approvalStatus": "approved",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
             "llmJudgeReasoning": null,
             "memoryTrustReasons": [
-              "2 approved translation(s) are not backfilled into semantic memory.",
+              "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": "suggestion:2"
+            "autoApproveRequested": true,
+            "recommendedOptionKey": "suggestion:1"
           },
           "performedBy": "approver@test",
           "createdAt": "<now>"
         },
         {
-          "id": 4,
+          "id": 3,
           "action": "translation.suggestion_approved",
           "entityType": "translation_suggestions",
           "entityId": 2,
@@ -1764,14 +1744,39 @@
           "createdAt": "<now>"
         },
         {
+          "id": 4,
+          "action": "translation.option_evaluation_finalized",
+          "entityType": "translations",
+          "entityId": 2,
+          "details": {
+            "closeTie": false,
+            "autoApprove": true,
+            "approvalMode": "strict_auto",
+            "approvalStatus": "approved",
+            "llmJudgeResolved": false,
+            "memoryTrustState": "bootstrap",
+            "autoApprovePolicy": "bootstrap_auto_approved",
+            "llmJudgeReasoning": null,
+            "memoryTrustReasons": [
+              "2 approved translation(s) are not backfilled into semantic memory.",
+              "No persisted RAG quality run with evaluated cases is available."
+            ],
+            "autoApproveRequested": true,
+            "recommendedOptionKey": "suggestion:2"
+          },
+          "performedBy": "approver@test",
+          "createdAt": "<now>"
+        },
+        {
           "id": 5,
           "action": "translation.option_evaluation_finalized",
           "entityType": "translations",
           "entityId": 3,
           "details": {
             "closeTie": false,
-            "autoApprove": true,
+            "autoApprove": false,
             "approvalMode": "strict_auto",
+            "approvalStatus": "skipped",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -1780,6 +1785,7 @@
               "3 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
+            "autoApproveRequested": true,
             "recommendedOptionKey": "suggestion:3"
           },
           "performedBy": "approver@test",
@@ -1792,8 +1798,9 @@
           "entityId": 4,
           "details": {
             "closeTie": false,
-            "autoApprove": true,
+            "autoApprove": false,
             "approvalMode": "strict_auto",
+            "approvalStatus": "skipped",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -1802,6 +1809,7 @@
               "3 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
+            "autoApproveRequested": true,
             "recommendedOptionKey": "suggestion:4"
           },
           "performedBy": "approver@test",
@@ -2073,28 +2081,6 @@
       "auditLog": [
         {
           "id": 1,
-          "action": "translation.option_evaluation_finalized",
-          "entityType": "translations",
-          "entityId": 1,
-          "details": {
-            "closeTie": false,
-            "autoApprove": true,
-            "approvalMode": "explicit_best",
-            "llmJudgeResolved": false,
-            "memoryTrustState": "bootstrap",
-            "autoApprovePolicy": "bootstrap_auto_approved",
-            "llmJudgeReasoning": null,
-            "memoryTrustReasons": [
-              "1 approved translation(s) are not backfilled into semantic memory.",
-              "No persisted RAG quality run with evaluated cases is available."
-            ],
-            "recommendedOptionKey": "suggestion:1"
-          },
-          "performedBy": "approver@test",
-          "createdAt": "<now>"
-        },
-        {
-          "id": 2,
           "action": "translation.suggestion_approved",
           "entityType": "translation_suggestions",
           "entityId": 1,
@@ -2107,29 +2093,31 @@
           "createdAt": "<now>"
         },
         {
-          "id": 3,
+          "id": 2,
           "action": "translation.option_evaluation_finalized",
           "entityType": "translations",
-          "entityId": 2,
+          "entityId": 1,
           "details": {
             "closeTie": false,
             "autoApprove": true,
             "approvalMode": "explicit_best",
+            "approvalStatus": "approved",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
             "llmJudgeReasoning": null,
             "memoryTrustReasons": [
-              "2 approved translation(s) are not backfilled into semantic memory.",
+              "1 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": "suggestion:2"
+            "autoApproveRequested": true,
+            "recommendedOptionKey": "suggestion:1"
           },
           "performedBy": "approver@test",
           "createdAt": "<now>"
         },
         {
-          "id": 4,
+          "id": 3,
           "action": "translation.suggestion_approved",
           "entityType": "translation_suggestions",
           "entityId": 2,
@@ -2142,29 +2130,31 @@
           "createdAt": "<now>"
         },
         {
-          "id": 5,
+          "id": 4,
           "action": "translation.option_evaluation_finalized",
           "entityType": "translations",
-          "entityId": 3,
+          "entityId": 2,
           "details": {
             "closeTie": false,
             "autoApprove": true,
             "approvalMode": "explicit_best",
+            "approvalStatus": "approved",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
             "llmJudgeReasoning": null,
             "memoryTrustReasons": [
-              "3 approved translation(s) are not backfilled into semantic memory.",
+              "2 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": "suggestion:3"
+            "autoApproveRequested": true,
+            "recommendedOptionKey": "suggestion:2"
           },
           "performedBy": "approver@test",
           "createdAt": "<now>"
         },
         {
-          "id": 6,
+          "id": 5,
           "action": "translation.suggestion_approved",
           "entityType": "translation_suggestions",
           "entityId": 3,
@@ -2177,14 +2167,15 @@
           "createdAt": "<now>"
         },
         {
-          "id": 7,
+          "id": 6,
           "action": "translation.option_evaluation_finalized",
           "entityType": "translations",
-          "entityId": 4,
+          "entityId": 3,
           "details": {
             "closeTie": false,
             "autoApprove": true,
             "approvalMode": "explicit_best",
+            "approvalStatus": "approved",
             "llmJudgeResolved": false,
             "memoryTrustState": "bootstrap",
             "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2193,13 +2184,14 @@
               "3 approved translation(s) are not backfilled into semantic memory.",
               "No persisted RAG quality run with evaluated cases is available."
             ],
-            "recommendedOptionKey": "suggestion:4"
+            "autoApproveRequested": true,
+            "recommendedOptionKey": "suggestion:3"
           },
           "performedBy": "approver@test",
           "createdAt": "<now>"
         },
         {
-          "id": 8,
+          "id": 7,
           "action": "translation.suggestion_approved",
           "entityType": "translation_suggestions",
           "entityId": 4,
@@ -2207,6 +2199,30 @@
             "source": "ai",
             "version": 2,
             "translationId": 4
+          },
+          "performedBy": "approver@test",
+          "createdAt": "<now>"
+        },
+        {
+          "id": 8,
+          "action": "translation.option_evaluation_finalized",
+          "entityType": "translations",
+          "entityId": 4,
+          "details": {
+            "closeTie": false,
+            "autoApprove": true,
+            "approvalMode": "explicit_best",
+            "approvalStatus": "approved",
+            "llmJudgeResolved": false,
+            "memoryTrustState": "bootstrap",
+            "autoApprovePolicy": "bootstrap_auto_approved",
+            "llmJudgeReasoning": null,
+            "memoryTrustReasons": [
+              "3 approved translation(s) are not backfilled into semantic memory.",
+              "No persisted RAG quality run with evaluated cases is available."
+            ],
+            "autoApproveRequested": true,
+            "recommendedOptionKey": "suggestion:4"
           },
           "performedBy": "approver@test",
           "createdAt": "<now>"

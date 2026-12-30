@@ -223,7 +223,7 @@ for (const [name, args] of Object.entries(REEVALUATE_CASES)) {
 test('reevaluate-fallback-scores: --mark-not-scored stops at a row whose best score is a fraction', async () => {
   await seedScoredRows(8.5);
   const output = (await runReevaluate(['--mark-not-scored'])) as { exitCode: number; stderr: string[]; summary: Json[]; reports: Json; changed: Json };
-  assert.ok(output.stderr[0].startsWith('Failed query: update "translations"'), output.stderr[0]);
+  assert.ok(output.stderr.at(-1)?.startsWith('Failed query: update "translations"'), output.stderr.join('\n'));
   assert.deepEqual(
     { exitCode: output.exitCode, summary: output.summary, reports: output.reports, changed: output.changed },
     { exitCode: 1, summary: [], reports: {}, changed: {} },

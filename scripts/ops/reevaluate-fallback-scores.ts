@@ -1,10 +1,10 @@
-import 'dotenv/config';
+import '../../lib/env-loader-config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
-import { loadLocalEnvFile } from '../../lib/load-local-env';
+import { loadLocalEnvFile, printDbTarget } from '../../lib/env-loader';
 import { listOpsJobs, type OpsJobRow, type OpsJobStatus } from '../../services/ops.service';
 import type { CandidateScore } from '../../types';
 
@@ -364,6 +364,7 @@ export async function runReevaluateFallbackScores(args: ReevaluateFallbackArgs):
 }
 
 async function main() {
+  printDbTarget();
   const summary = await runReevaluateFallbackScores(parseReevaluateFallbackArgs());
   console.log(JSON.stringify(summary, null, 2));
   if (summary.failedJobs > 0) process.exitCode = 1;

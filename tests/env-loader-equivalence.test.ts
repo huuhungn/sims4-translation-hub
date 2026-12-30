@@ -29,10 +29,6 @@ const PAIRS: Record<string, [string, string]> = {
     [`require(ROOT + '/db');`, DOTENV, 'dotenv.config();', `dotenv.config({ path: '.env.local', override: true });`].join('\n'),
     [`require(ROOT + '/db');`, `require(ROOT + '/lib/env-loader').loadEnvWithLocal();`].join('\n'),
   ],
-  loadLocalEnvFile: [
-    `require(ROOT + '/lib/load-local-env').loadLocalEnvFile();`,
-    `require(ROOT + '/lib/env-loader').loadLocalEnvFile();`,
-  ],
 };
 
 const LAYOUTS: { name: string; env?: boolean; local?: boolean; processUrl?: string }[] = [

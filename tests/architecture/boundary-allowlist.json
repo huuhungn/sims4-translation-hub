@@ -13,7 +13,6 @@
   "app/api/packs/unmapped/[id]/route.ts": 3,
   "app/api/packs/unmapped/route.ts": 3,
   "app/api/prompts/route.ts": 3,
-  "app/api/workspace/approved-quality-audit/route.ts": 1,
   "app/api/workspace/migrate-imports/route.ts": 3,
   "app/api/workspace/queue-status/route.ts": 3,
   "app/dashboard/page.tsx": 1,

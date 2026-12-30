@@ -3473,7 +3473,7 @@ SPEC G6 UI, G5 error level, hotspots plans 1, 3, 5. Page waves use `NET-CHECK` o
 - Goal: `app/workspace/_lib/workspace-api.ts` wraps the 26 `fetch` calls, `readJsonResponse`, the `x-editor-id` header.
 - Verify: `STD`; `NET-CHECK`.
 - Rollback: `REVERT`.
-- Roadmap correction: the page has 28 `fetch` calls (counted at 0a5db9a), not 26, and every call site also repeats the
+- Roadmap correction: the page has 29 `fetch` calls (counted at 0a5db9a), not 26, and every call site also repeats the
   "refused answer" check, which moves with the call. That is about 1,000 changed lines, over the size budget, so the wave
   runs as three parts, one PR each: W9-02a the client, reads, dictionary sync and AI queue calls; W9-02b the calls for one
   row, suggestion or memory entry; W9-02c the bulk, queue-cancel, audit-row and export calls. `NET-CHECK` compares no

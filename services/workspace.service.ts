@@ -5,6 +5,7 @@ export {
   bulkApproveTranslations,
   bulkDeleteTranslations,
   bulkDeleteWorkspaceStringsByFilter,
+  confirmBulkDeleteByFilter,
   bulkUnapproveTranslations,
   requireBulkDeleteWhere,
   revertBulkApproval,

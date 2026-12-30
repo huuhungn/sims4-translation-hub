@@ -42,6 +42,7 @@ import { POST as createSuggestion } from '@/app/api/workspace/strings/[id]/sugge
 import { POST as unapproveString } from '@/app/api/workspace/strings/[id]/unapprove/route';
 import { POST as bulkApprove } from '@/app/api/workspace/strings/bulk-approve/route';
 import { POST as revertBulkApprove } from '@/app/api/workspace/strings/bulk-approve/revert/route';
+import { POST as confirmBulkDelete } from '@/app/api/workspace/strings/bulk-delete/confirmation/route';
 import { POST as bulkDelete } from '@/app/api/workspace/strings/bulk-delete/route';
 import { POST as bulkUnapprove } from '@/app/api/workspace/strings/bulk-unapprove/route';
 import { DELETE as deleteSuggestion, PATCH as updateSuggestion } from '@/app/api/workspace/suggestions/[id]/route';
@@ -171,7 +172,15 @@ const CASES: Record<string, () => Promise<unknown>> = {
   },
   'POST /api/workspace/strings/bulk-delete by filter': async () => {
     const { file } = await seedTranslationStatuses();
-    return call(bulkDelete, { scope: 'all', filters: { fileId: file.id } });
+    const scope = { scope: 'all', filters: { fileId: file.id } };
+    const confirmation = await call(confirmBulkDelete, scope);
+    const { confirmationToken } = confirmation.body.data;
+    return {
+      'no token': await call(bulkDelete, scope),
+      confirmation,
+      'token of another scope': await call(bulkDelete, { ...scope, includeApproved: true, confirmationToken }),
+      confirmed: await call(bulkDelete, { ...scope, confirmationToken }),
+    };
   },
   'POST /api/workspace/strings/[id]/suggestions, then GET the string': () => perStatus(async (row) => ({
     create: await byId(createSuggestion, { suggestedText: 'Bản nháp của tôi', source: 'human' })(row),
@@ -282,6 +291,7 @@ const STABLE: Array<[RegExp, string]> = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>'],
   [/(workspace-bulk-ai-[a-z_-]+)-[0-9a-z]{8,9}-[0-9a-z]{1,6}$/, '$1-*'],
   [/0x0{10}[0-9a-f]{6}/g, '<instance>'],
+  [/^\d{13}(\.\d+)-[\w-]{43}\.[\w-]{43}$/, '<expiry>$1.<signature>'],
   [/(English text|Test project|Test file|test-project-|test-file-) ?\d+/g, '$1 <n>'],
 ];
 function normalize(value: unknown): unknown {

@@ -3177,6 +3177,20 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
   (detail status read client-side), so the UI matches the server; the server refusal stays the authority.
   `app/workspace/page.tsx` is about 8,480 lines on 2026-12-16 (the audit's 8,358 is stale); anchor on `handleDelete`
   and `handleBulkDelete`, not line numbers.
+- Roadmap correction (W8-03b executor, 2026-12-30): (1) the token comes from a new route,
+  `POST /api/workspace/strings/bulk-delete/confirmation`; it takes the body of the delete, deletes nothing and answers
+  with the token and the counts the dialog shows. Both routes read one schema (`bulk-delete/scope-schema.ts`). (2) The
+  check is in the service (`services/workspace/bulk-delete-confirmation.ts`), so no other caller can skip it. The token is
+  signed with `ADMIN_SESSION_SECRET` (`getSessionSecret` is exported for it), holds for 10 minutes and names the actor, the
+  resolved file, the filters, `includeApproved` and the rows (count and a digest of their ids); any other set of locked rows
+  refuses the delete with 409 `CONFIRMATION_REQUIRED` and rolls back. No table and no Redis key: the rows of a used token
+  are gone, and a re-import gives them new ids.
+  (3) Not changed, older than this wave: the page also offers display statuses (`draft`, `ai_suggested`,
+  `not_translated`) as status filter, and the delete schema takes only `TRANSLATION_STATUSES`, so "select all" plus delete
+  under one of those filters answers 400 and deletes nothing (follow-up). (4) The delete applies only file, status and
+  search. The page refuses a whole-scope delete under a source, AI score or content filter, and in vanilla unless exactly
+  one pack is selected (before, it deleted from the default pack file whatever packs were shown); an unknown filter key
+  answers 400.
 
 ### W8-04 Move `migrate-imports` logic into `services/workspace/`
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-03; Parallel: yes with W8-02..W8-03b, W8-06a..W8-09;

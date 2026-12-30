@@ -267,6 +267,16 @@ export type WorkspaceBatchTranslateResponse = {
   error?: { message?: string };
 };
 
+export type WorkspaceBulkDeleteConfirmationResponse = {
+  success: boolean;
+  data?: {
+    confirmationToken: string;
+    deletableCount: number;
+    skippedProtected: number;
+  };
+  error?: { message?: string };
+};
+
 export type WorkspaceBulkDeleteResponse = {
   success: boolean;
   data?: {

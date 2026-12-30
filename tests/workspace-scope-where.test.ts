@@ -16,6 +16,7 @@ import {
   bulkDeleteWorkspaceStringsByFilter,
   requireBulkDeleteWhere,
 } from '../services/workspace.service';
+import { createBulkDeleteConfirmationToken } from '../services/workspace/bulk-delete-confirmation';
 import { PROJECT_KINDS, SOURCE_SCOPE_KINDS, TRANSLATION_STATUSES, type ResolvedWorkspaceScope } from '../types';
 
 // bulkDeleteTranslations queues semantic removals after the delete; this makes lib/queue hand out its no-op queue
@@ -207,7 +208,11 @@ test('bulkDeleteWorkspaceStringsByFilter: every filter combination deletes insid
           throw new Error(`${label}: unexpected select`);
         });
 
-        assert.deepEqual(await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId, status, search }), {
+        const confirmationToken = createBulkDeleteConfirmationToken(
+          { actor: 'tester', fileId: fileId ?? defaultScope.fileId, status, search, includeApproved: false },
+          [1, 2]
+        );
+        assert.deepEqual(await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId, status, search, confirmationToken }), {
           deletedCount: 2,
           skippedProtected: 1,
         });
@@ -255,8 +260,12 @@ test('bulkDeleteWorkspaceStringsByFilter: includeApproved deletes with the count
     if (statement.table === projectFiles) return [fileScope];
     return [];
   });
+  const confirmationToken = createBulkDeleteConfirmationToken(
+    { actor: 'tester', fileId: fileScope.fileId, includeApproved: true },
+    [1, 2]
+  );
   assert.deepEqual(
-    await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: fileScope.fileId, includeApproved: true }),
+    await bulkDeleteWorkspaceStringsByFilter({ editedBy: 'tester', fileId: fileScope.fileId, includeApproved: true, confirmationToken }),
     { deletedCount: 2, skippedProtected: 0 }
   );
   const [counted, locked] = statements.filter((s) => s.op === 'select' && s.table === translations);

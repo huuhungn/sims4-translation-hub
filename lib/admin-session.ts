@@ -34,7 +34,7 @@ export type AdminUser = {
 
 const encoder = new TextEncoder();
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   const secret = process.env.ADMIN_SESSION_SECRET ?? '';
   if (secret.length < ADMIN_SESSION_SECRET_MIN_LENGTH) {
     throw new Error(`ADMIN_SESSION_SECRET must have at least ${ADMIN_SESSION_SECRET_MIN_LENGTH} characters`);

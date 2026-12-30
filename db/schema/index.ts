@@ -17,6 +17,9 @@ export type { Translation, NewTranslation } from './translations';
 export { translationVersions } from './translationVersions';
 export type { TranslationVersion, NewTranslationVersion } from './translationVersions';
 
+export { translationArchive } from './translationArchive';
+export type { TranslationArchiveEntry, NewTranslationArchiveEntry } from './translationArchive';
+
 export { translationLintDismissals } from './translationLintDismissals';
 export type { TranslationLintDismissal, NewTranslationLintDismissal } from './translationLintDismissals';
 

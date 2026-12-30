@@ -1,9 +1,21 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+
 const ADMIN_USERNAME = 'admin';
 const ADMIN_ROLE = 'super-admin';
 export const ADMIN_SESSION_COOKIE_NAME = 'sims4_admin_session';
 export const ADMIN_REMEMBER_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const ADMIN_SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 export const ADMIN_SESSION_SECRET_MIN_LENGTH = 32;
+export const MAX_FAILED_PASSWORDS = 10;
+export const FAILED_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+
+// Next bundles proxy.ts and each route apart, so a module variable would give every bundle its own counter.
+// One counter for all clients: the port relays in front of the container hide the address, and
+// x-forwarded-for can be forged.
+// shortcut: per process and lost on restart, move it to Redis when web runs more than one process.
+const failedPasswords = ((
+  globalThis as { __adminFailedPasswords?: { windowStart: number; digests: Set<string> } }
+).__adminFailedPasswords ??= { windowStart: 0, digests: new Set() });
 
 export type AdminRole = typeof ADMIN_ROLE;
 
@@ -71,15 +83,7 @@ async function signPayload(payload: string): Promise<string> {
 function signaturesMatch(left: string, right: string): boolean {
   const leftBytes = base64UrlToBytes(left);
   const rightBytes = base64UrlToBytes(right);
-  if (leftBytes.length !== rightBytes.length) {
-    return false;
-  }
-
-  let diff = 0;
-  for (let index = 0; index < leftBytes.length; index += 1) {
-    diff |= leftBytes[index] ^ rightBytes[index];
-  }
-  return diff === 0;
+  return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes);
 }
 
 function isAdminSessionClaims(value: unknown): value is AdminSessionClaims {
@@ -103,8 +107,55 @@ export function getAdminUser(): AdminUser {
   };
 }
 
+function sha256(value: string): Buffer {
+  return createHash('sha256').update(value).digest();
+}
+
+/** Seconds until passwords are checked again, 0 when they are not throttled. */
+function getPasswordRetryAfterSeconds(): number {
+  const remainingMs = failedPasswords.windowStart + FAILED_PASSWORD_WINDOW_MS - Date.now();
+  if (remainingMs <= 0) {
+    failedPasswords.digests.clear();
+  }
+  return failedPasswords.digests.size >= MAX_FAILED_PASSWORDS ? Math.ceil(remainingMs / 1000) : 0;
+}
+
+/** The 429 answer while passwords are throttled, otherwise null. */
+export function getPasswordThrottleResponse(): Response | null {
+  const retryAfterSeconds = getPasswordRetryAfterSeconds();
+  if (retryAfterSeconds === 0) {
+    return null;
+  }
+  return Response.json(
+    {
+      success: false,
+      error: {
+        code: 'TOO_MANY_ATTEMPTS',
+        message: `Too many failed sign-in attempts. Try again in ${Math.ceil(retryAfterSeconds / 60)} minutes.`,
+      },
+    },
+    { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } }
+  );
+}
+
+/** While throttled this is false for the right password too, otherwise guessing could go on. */
 export function isValidAdminPassword(username: string, password: string): boolean {
-  return username === ADMIN_USERNAME && password === process.env.ADMIN_PASSWORD;
+  if (getPasswordRetryAfterSeconds() > 0) {
+    return false;
+  }
+
+  const digest = sha256(password);
+  const expected = process.env.ADMIN_PASSWORD;
+  if (expected && timingSafeEqual(digest, sha256(expected)) && username === ADMIN_USERNAME) {
+    return true;
+  }
+
+  if (failedPasswords.digests.size === 0) {
+    failedPasswords.windowStart = Date.now();
+  }
+  // Only different passwords count: a script that repeats one stale password must not lock the owner out.
+  failedPasswords.digests.add(digest.toString('hex'));
+  return false;
 }
 
 export async function createAdminSessionToken(options: { remember: boolean }): Promise<string> {

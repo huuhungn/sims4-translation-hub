@@ -2,12 +2,21 @@
 // The app/api folder list is read at runtime, so a new API folder is covered without editing this file.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import crypto, { createHmac } from 'node:crypto';
 import { readdirSync } from 'node:fs';
-import test from 'node:test';
+import { syncBuiltinESMExports } from 'node:module';
+import test, { type TestContext } from 'node:test';
 import { NextRequest } from 'next/server';
 import { getRedirectUrl, unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
-import { ADMIN_REMEMBER_MAX_AGE_SECONDS, ADMIN_SESSION_COOKIE_NAME, createAdminSessionToken } from '../lib/admin-session';
+import { GET as me } from '../app/api/auth/me/route';
+import { POST as login } from '../app/api/auth/login/route';
+import {
+  ADMIN_REMEMBER_MAX_AGE_SECONDS,
+  ADMIN_SESSION_COOKIE_NAME,
+  createAdminSessionToken,
+  FAILED_PASSWORD_WINDOW_MS,
+  MAX_FAILED_PASSWORDS,
+} from '../lib/admin-session';
 import { config, proxy } from '../proxy';
 
 const ORIGIN = 'http://hub.test';
@@ -25,6 +34,10 @@ function request(pathname: string, cookie?: string): NextRequest {
 
 function passesThrough(response: Response): boolean {
   return response.headers.get('x-middleware-next') === '1';
+}
+
+function basicRequest(credentials: string): NextRequest {
+  return new NextRequest(`${ORIGIN}/api/workspace/probe`, { headers: { authorization: `Basic ${btoa(credentials)}` } });
 }
 
 async function sessionCookie(remember = false): Promise<string> {
@@ -65,11 +78,98 @@ test('a forged or unsigned session cookie does not pass', async () => {
 
 test('a wrong or empty Basic password does not pass', async () => {
   for (const credentials of ['admin:wrong', 'admin:']) {
-    const response = await proxy(
-      new NextRequest(`${ORIGIN}/api/workspace/probe`, { headers: { authorization: `Basic ${btoa(credentials)}` } })
-    );
-    assert.equal(response.status, 401, credentials);
+    assert.equal((await proxy(basicRequest(credentials))).status, 401, credentials);
   }
+});
+
+function setAdminPassword(t: TestContext, password: string): void {
+  const previous = process.env.ADMIN_PASSWORD;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ADMIN_PASSWORD;
+    else process.env.ADMIN_PASSWORD = previous;
+  });
+  process.env.ADMIN_PASSWORD = password;
+}
+
+function loginWith(password: string, username = 'admin', contentType = 'application/json'): Promise<Response> {
+  return login(
+    new NextRequest(`${ORIGIN}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body: JSON.stringify({ username, password }),
+    })
+  );
+}
+
+test('only the admin user with the exact password signs in', async (t) => {
+  setAdminPassword(t, 'right');
+  assert.equal((await loginWith('right')).status, 200);
+  assert.ok(passesThrough(await proxy(basicRequest('admin:right'))));
+  assert.equal((await loginWith('right', 'root')).status, 401);
+  assert.equal((await loginWith('right ')).status, 401);
+  process.env.ADMIN_PASSWORD = '';
+  assert.equal((await loginWith('')).status, 401, 'an empty ADMIN_PASSWORD never signs in');
+});
+
+// Until W8-06b every request was one more free guess, on the login route and on Basic auth.
+test('different wrong passwords throttle login and Basic auth together until the window ends', async (t) => {
+  // Starts one window after the real clock, so the failures of the tests above no longer count.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + FAILED_PASSWORD_WINDOW_MS });
+  setAdminPassword(t, 'right');
+  const cookie = await sessionCookie();
+
+  for (let index = 0; index < MAX_FAILED_PASSWORDS * 2; index += 1) {
+    assert.equal((await loginWith('stale')).status, 401, 'one repeated wrong password counts once');
+  }
+  for (let index = 2; index < MAX_FAILED_PASSWORDS; index += 1) {
+    const response = index % 2 ? await loginWith(`guess-${index}`) : await proxy(basicRequest(`admin:guess-${index}`));
+    assert.equal(response.status, 401);
+  }
+  assert.ok(passesThrough(await proxy(basicRequest('admin:right'))), 'below the limit the right password passes');
+  await loginWith('last guess');
+
+  for (const response of [await loginWith('right'), await proxy(basicRequest('admin:right'))]) {
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('retry-after'), String(FAILED_PASSWORD_WINDOW_MS / 1000));
+    const body = (await response.json()) as { success: boolean; error: { code: string } };
+    assert.equal(body.success, false);
+    assert.equal(body.error.code, 'TOO_MANY_ATTEMPTS');
+  }
+  const whoami = (await (await me(basicRequest('admin:right'))).json()) as { data: { authenticated: boolean } };
+  assert.equal(whoami.data.authenticated, false, '/api/auth/me is no way around the throttle');
+  assert.equal(await statusWith(cookie), 200, 'a signed-in browser keeps working');
+  assert.equal((await proxy(request('/api/workspace/probe'))).status, 401, 'no credentials still means 401');
+
+  t.mock.timers.tick(FAILED_PASSWORD_WINDOW_MS);
+  assert.equal((await loginWith('right')).status, 200);
+  assert.ok(passesThrough(await proxy(basicRequest('admin:right'))));
+});
+
+// These are the content types a page on another site can send without a CORS preflight.
+test('cross-site form and text posts are refused and never throttle sign-in', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + FAILED_PASSWORD_WINDOW_MS * 3 });
+  setAdminPassword(t, 'right');
+  for (const contentType of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data']) {
+    for (let index = 0; index < MAX_FAILED_PASSWORDS; index += 1) {
+      assert.equal((await loginWith(`${contentType} ${index}`, 'admin', contentType)).status, 415);
+    }
+  }
+  assert.equal((await loginWith('right', 'admin', 'application/json; charset=utf-8')).status, 200);
+});
+
+test('secrets are compared with timingSafeEqual', async (t) => {
+  setAdminPassword(t, 'right');
+  const cookie = await sessionCookie();
+  const compare = t.mock.method(crypto, 'timingSafeEqual');
+  syncBuiltinESMExports();
+  t.after(() => {
+    compare.mock.restore();
+    syncBuiltinESMExports();
+  });
+  assert.equal(await statusWith(cookie), 200);
+  assert.equal(compare.mock.callCount(), 1, 'session signature');
+  assert.ok(passesThrough(await proxy(basicRequest('admin:right'))));
+  assert.equal(compare.mock.callCount(), 2, 'password');
 });
 
 test('/api/auth/login passes through without a session', async () => {

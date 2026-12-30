@@ -2326,6 +2326,48 @@
       "translationSuggestions": [],
       "auditLog": [],
       "queuedJobs": []
+    },
+    "POST /api/workspace/migrate-imports protected rows only": {
+      "returns": {
+        "status": 500,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "INTERNAL_ERROR",
+            "message": "Failed query: update \"translations\" set \"source_content_hash_at_last_edit\" = coalesce(\n    (\n      select \"lot51_string_sources\".\"content_hash\"\n      from \"lot51_string_sources\"\n      where \"lot51_string_sources\".\"id\" = \"translations\".\"source_id\"\n      limit 1\n    ),\n    (\n      select \"project_source_strings\".\"content_hash\"\n      from \"project_source_strings\"\n      where \"project_source_strings\".\"file_id\" = \"translations\".\"file_id\"\n        and \"project_source_strings\".\"instance_id\" = \"translations\".\"instance_id\"\n        and \"project_source_strings\".\"source_scope_kind\" = \"translations\".\"source_scope_kind\"\n        and \"project_source_strings\".\"source_scope_key\" = \"translations\".\"source_scope_key\"\n      order by case when \"project_source_strings\".\"source_locale\" in ('English', 'en', 'en-US') then 0 else 1 end,\n        \"project_source_strings\".\"updated_at\" desc\n      limit 1\n    ),\n    \"translations\".\"source_content_hash_at_last_edit\"\n  ), \"source_text_at_last_review\" = coalesce(\n    (\n      select \"lot51_string_sources\".\"value\"\n      from \"lot51_string_sources\"\n      where \"lot51_string_sources\".\"id\" = \"translations\".\"source_id\"\n      limit 1\n    ),\n    (\n      select \"project_source_strings\".\"text\"\n      from \"project_source_strings\"\n      where \"project_source_strings\".\"file_id\" = \"translations\".\"file_id\"\n        and \"project_source_strings\".\"instance_id\" = \"translations\".\"instance_id\"\n        and \"project_source_strings\".\"source_scope_kind\" = \"translations\".\"source_scope_kind\"\n        and \"project_source_strings\".\"source_scope_key\" = \"translations\".\"source_scope_key\"\n      order by case when \"project_source_strings\".\"source_locale\" in ('English', 'en', 'en-US') then 0 else 1 end,\n        \"project_source_strings\".\"updated_at\" desc\n      limit 1\n    ),\n    \"translations\".\"english_text\"\n  ), \"vietnamese_text\" = $1, \"status\" = $2, \"version\" = greatest(\"translations\".\"version\", $3), \"last_edited_by\" = $4, \"last_edited_at\" = $5, \"updated_at\" = $6 where (\"translations\".\"id\" = $7 and \"translations\".\"status\" <> 'approved' and (\n                btrim(\"translations\".\"vietnamese_text\") = ''\n                or lower(\"translations\".\"last_edited_by\") = $8\n                or lower(\"translations\".\"last_edited_by\") like $9\n                or (\n                  \"translations\".\"version\" <= $10\n                  and (\n                    \"translations\".\"last_edited_at\" is null\n                    or \"translations\".\"last_edited_at\" <= $11\n                  )\n                )\n              ) and (\n                \"translations\".\"vietnamese_text\" is distinct from $12\n                or \"translations\".\"status\" is distinct from $13\n                or \"translations\".\"last_edited_by\" is distinct from $14\n                or \"translations\".\"last_edited_at\" is distinct from $15\n                or \"translations\".\"version\" < $16\n              )) returning \"id\"\nparams: Nhập từ điển human_edited,needs_review,1,dictionary-import,2026-02-03T04:05:06.000Z,<now>,4,dictionary-import,dictionary-import:%,1,<local time>,Nhập từ điển human_edited,needs_review,dictionary-import,<local time>,1"
+          }
+        }
+      },
+      "translations": {
+        "pending": {},
+        "ai_translated": {},
+        "approved": {},
+        "human_edited": {}
+      },
+      "insertedTranslations": [],
+      "translationVersions": [
+        {
+          "id": 1,
+          "translationId": 3,
+          "version": 1,
+          "vietnameseText": "Nhập từ điển approved",
+          "editedBy": "dictionary-import",
+          "editSource": "dictionary_import",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        },
+        {
+          "id": 2,
+          "translationId": 4,
+          "version": 1,
+          "vietnameseText": "Nhập từ điển human_edited",
+          "editedBy": "dictionary-import",
+          "editSource": "dictionary_import",
+          "createdAt": "2026-02-03T04:05:06.000Z"
+        }
+      ],
+      "translationSuggestions": [],
+      "auditLog": [],
+      "queuedJobs": []
     }
   }
 }

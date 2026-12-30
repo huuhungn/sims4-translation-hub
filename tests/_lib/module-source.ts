@@ -78,10 +78,10 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/ops/approved-quality-audit.ts',
     'services/ops/approved-quality-sweep.ts',
   ],
-  'scripts/ops/approved-warning-review.ts': 'scripts/ops/approved-warning-review.ts',
+  'scripts/ops/approved-warning-review.ts': ['scripts/ops/approved-warning-review.ts', 'services/ops/approved-warning-review.ts'],
   'scripts/ops/ensure-workspace-performance.ts': 'scripts/ops/ensure-workspace-performance.ts',
   'scripts/ops/evaluation-quality-review.ts': 'scripts/ops/evaluation-quality-review.ts',
-  'scripts/ops/full-game-automation-run.ts': 'scripts/ops/full-game-automation-run.ts',
+  'scripts/ops/full-game-automation-run.ts': ['scripts/ops/full-game-automation-run.ts', 'services/ops/full-game-automation.ts'],
   'scripts/ops/full-game-readiness-report.ts': 'scripts/ops/full-game-readiness-report.ts',
   'scripts/ops/glossary-impact-audit.ts': 'scripts/ops/glossary-impact-audit.ts',
   'scripts/ops/quality-evaluation-run.ts': [

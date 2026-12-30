@@ -73,3 +73,20 @@ export async function getActivePrompts(): Promise<PromptConfig> {
   promptCache = { config: fallbackConfig, fetchedAt: now, modelName };
   return fallbackConfig;
 }
+
+export async function listPromptTemplates() {
+  return db.select().from(promptTemplates).orderBy(promptTemplates.modelName);
+}
+
+export async function savePromptTemplate({ modelName, evaluationPrompt, fallbackPrompt }: PromptConfig & { modelName: string }) {
+  // Upsert logic (insert or update if modelName exists)
+  const existing = await db.select().from(promptTemplates).where(eq(promptTemplates.modelName, modelName)).limit(1);
+
+  if (existing.length > 0) {
+    await db.update(promptTemplates)
+      .set({ evaluationPrompt, fallbackPrompt, updatedAt: new Date() })
+      .where(eq(promptTemplates.modelName, modelName));
+  } else {
+    await db.insert(promptTemplates).values({ modelName, evaluationPrompt, fallbackPrompt });
+  }
+}

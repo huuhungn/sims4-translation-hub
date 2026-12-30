@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { dlcCatalog, simsPacks, simsUnmappedDlcs, type NewSimsPack, type SimsPack, type SimsPackType } from '@/db/schema';
+import { dlcCatalog, simsPacks, simsPackTypeEnum, simsUnmappedDlcs, type NewSimsPack, type SimsPack, type SimsPackType } from '@/db/schema';
 import packOverridesJson from '@/data/pack-overrides.json';
 import { SIMS_PACK_REGISTRY, type SimsPackRegistryEntry } from '@/data/sims-packs.registry';
 import { containsPattern } from '@/lib/like-pattern';
@@ -151,6 +151,8 @@ type PackExternalSources = {
   coverage: PackSourceCoverage[];
   conflicts: PackSourceConflict[];
 };
+
+export const SIMS_PACK_TYPES = simsPackTypeEnum.enumValues;
 
 export type PackSortKey = 'releaseDate' | 'name' | 'packCode' | 'packType';
 export type PackSortDirection = 'asc' | 'desc';

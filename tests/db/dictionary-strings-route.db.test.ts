@@ -1,5 +1,5 @@
 // W3-10 route-level DB characterization of `DELETE /api/dictionary/strings`, the one scoped route handler that writes
-// `translations` itself (W9-07b thins it). Both branches are pinned on seeded rows of every status: delete-all detaches
+// `translations` itself (W9-07b moves its logic to services/dictionary-strings.service). Both branches are pinned on seeded rows of every status: delete-all detaches
 // every translation that has a `source_id` (approved and human_edited rows included) and deletes every Lot 51 source
 // row; the scoped branch does that only for the matched source rows (pack and, when given, locale; normalized spellings
 // accepted). Protected rows without a source must stay untouched by both branches. The response bytes and every changed

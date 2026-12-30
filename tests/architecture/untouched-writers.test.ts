@@ -21,7 +21,6 @@ const W0_09B = 'tests/db/approved-protection-approval.db.test.ts';
 const W0_09C = 'tests/db/approved-protection-writers.db.test.ts';
 const W1_06 = 'tests/db/bulk-delete.db.test.ts';
 const MATRIX: Record<string, string> = {
-  'app/api/workspace/migrate-imports/route.ts#POST': W0_09B,
   'services/suggestions/crud.service.ts#approveTranslationSuggestion': W0_09B,
   'services/suggestions/crud.service.ts#completeProcessingAiSuggestion': W0_09C,
   'services/suggestions/crud.service.ts#createProcessingAiSuggestion': W0_09C,
@@ -46,6 +45,7 @@ const MATRIX: Record<string, string> = {
   'services/workspace/bulk-mutations.service.ts#bulkDeleteWorkspaceStringsByFilter': W1_06,
   'services/workspace/bulk-mutations.service.ts#bulkUnapproveTranslations': W0_09B,
   'services/workspace/bulk-mutations.service.ts#revertBulkApproval': W0_09B,
+  'services/workspace/migrate-imports.service.ts#migrateImports': W0_09B,
   'services/workspace/mutations.service.ts#approveWorkspaceString': W0_09B,
   'services/workspace/mutations.service.ts#autosaveWorkspaceString': W0_09C,
   'services/workspace/mutations.service.ts#deleteWorkspaceString': W0_09C,

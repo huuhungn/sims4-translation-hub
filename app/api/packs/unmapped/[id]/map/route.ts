@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api-response';
-import { simsPackTypeEnum } from '@/db/schema';
+import { SIMS_PACK_TYPES } from '@/services/pack-sync.service';
 import { mapUnmappedDlc } from '@/services/unmapped-dlc.service';
 
 const mapSchema = z.object({
   packCode: z.string().trim().min(1),
   name: z.string().trim().optional(),
   releaseDate: z.string().trim().optional(),
-  packType: z.enum(simsPackTypeEnum.enumValues).optional(),
+  packType: z.enum(SIMS_PACK_TYPES).optional(),
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {

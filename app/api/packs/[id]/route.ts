@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
-import { simsPackTypeEnum } from '@/db/schema';
-import { deleteSimsPack, updateSimsPack } from '@/services/pack-sync.service';
+import { deleteSimsPack, SIMS_PACK_TYPES, updateSimsPack } from '@/services/pack-sync.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +11,7 @@ const paramsSchema = z.object({
 const updatePackSchema = z.object({
   packCode: z.string().trim().min(1).optional(),
   name: z.string().trim().min(1).optional(),
-  packType: z.enum(simsPackTypeEnum.enumValues).optional(),
+  packType: z.enum(SIMS_PACK_TYPES).optional(),
   releaseDate: z.string().trim().nullable().optional(),
   steamAppId: z.coerce.number().int().positive().nullable().optional(),
   headerImage: z.string().trim().nullable().optional(),

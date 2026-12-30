@@ -80,13 +80,7 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
 };
 
 // Recorded outcomes a later wave is expected to change; the fixture diff of that wave is the review item.
-const TARGETS: Record<string, string> = {
-  'POST /api/workspace/migrate-imports':
-    'W8-05: the route skips only approved rows, so its repair UPDATE targets the human_edited row too. Today that ' +
-    'UPDATE fails before any write (a JS Date in a raw sql template is sent as Date.toString(), which Postgres ' +
-    'rejects), the transaction rolls back and the route answers 500, so no row changes; a fix of that bug must ' +
-    'come with the W8-05 guard or this test fails on the human_edited row',
-};
+const TARGETS: Record<string, string> = {};
 
 type Seeded = Awaited<ReturnType<typeof seedTranslationStatuses>>;
 type Row = Seeded['rows'][number];
@@ -199,6 +193,8 @@ const WRITERS: Record<string, Writer> = {
   'approveTranslationSuggestion automatic': approveSuggestions(),
   'finalizeWorkspaceOptionEvaluations autoApprove': finalize(false),
   'finalizeWorkspaceOptionEvaluations autoApprove forceApprove': finalize(true),
+  // Answers 500 and rolls back: the repair UPDATE of an unprotected row sends a JS Date in a raw sql template as
+  // Date.toString(), which Postgres rejects. The protected-rows-only case below never reaches that UPDATE.
   'POST /api/workspace/migrate-imports': migrateImportsOf(SEEDED_STATUSES),
   'POST /api/workspace/migrate-imports protected rows only': migrateImportsOf(PROTECTED_STATUSES),
 };

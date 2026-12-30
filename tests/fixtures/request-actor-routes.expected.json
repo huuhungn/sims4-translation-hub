@@ -4418,6 +4418,64 @@
         }
       ]
     },
+    "POST /api/workspace/full-translate/stop, then /api/workspace/full-translate": {
+      "answers": {
+        "stopped": {
+          "runId": "request-actor-routes-test",
+          "mode": "after_current_window",
+          "reason": "Safe stop requested from AI Tasks.",
+          "requestedAt": "<now>",
+          "requestedBy": "admin@sims4.local"
+        },
+        "withoutActor": 401,
+        "kept": {
+          "runId": "request-actor-routes-test",
+          "mode": "after_current_window",
+          "reason": "Safe stop requested from AI Tasks.",
+          "requestedAt": "<now>",
+          "requestedBy": "admin@sims4.local"
+        },
+        "signedIn": 200,
+        "cleared": null
+      },
+      "translations": [],
+      "translationVersions": [],
+      "translationSuggestions": [],
+      "semanticTranslationMemory": [],
+      "translationLintDismissals": [],
+      "glossary": [],
+      "auditLog": [],
+      "queuedJobs": [
+        {
+          "queue": "workspace-bulk-ai",
+          "name": "workspace-bulk-ai",
+          "id": "workspace-bulk-ai-full_translate-*",
+          "data": {
+            "operation": "full_translate",
+            "filters": {},
+            "requestedAt": "<now>",
+            "requestedBy": "admin@sims4.local",
+            "chunkSize": 1,
+            "runId": "request-actor-routes-test",
+            "resume": true,
+            "clearStop": true,
+            "startAfterId": null,
+            "limit": 10000,
+            "windowSize": 25,
+            "translateChunkSize": 3,
+            "evaluateChunkSize": 5,
+            "rowTimeoutMs": 180000,
+            "evaluationMode": "quality",
+            "maxLlmOptions": 2,
+            "includeApprovedWarnings": false,
+            "deepReviewLimit": 5,
+            "stopAfterWindow": false,
+            "timeoutMs": 43200000,
+            "intervalMs": 5000
+          }
+        }
+      ]
+    },
     "DELETE /api/workspace/memory/[id] and /api/memory/bulk": {
       "answers": {
         "one": {

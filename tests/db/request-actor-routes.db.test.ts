@@ -7,6 +7,7 @@
 import { REPLAY_MODEL } from './eval-replay-env';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { after, test } from 'node:test';
 import { asc, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
@@ -30,6 +31,8 @@ import { POST as evaluate } from '@/app/api/workspace/evaluate/route';
 import { POST as evaluateSingle } from '@/app/api/workspace/evaluate-single/route';
 import { DELETE as clearScores } from '@/app/api/workspace/evaluation-scores/route';
 import { POST as bulkClearScores } from '@/app/api/workspace/evaluation-scores/bulk-clear/route';
+import { POST as startFullTranslate } from '@/app/api/workspace/full-translate/route';
+import { POST as stopFullTranslate } from '@/app/api/workspace/full-translate/stop/route';
 import { DELETE as deleteMemory } from '@/app/api/workspace/memory/[id]/route';
 import { DELETE as deleteString, GET as getString, PATCH as autosaveString } from '@/app/api/workspace/strings/[id]/route';
 import { POST as approveString } from '@/app/api/workspace/strings/[id]/approve/route';
@@ -42,6 +45,8 @@ import { POST as revertBulkApprove } from '@/app/api/workspace/strings/bulk-appr
 import { POST as bulkDelete } from '@/app/api/workspace/strings/bulk-delete/route';
 import { POST as bulkUnapprove } from '@/app/api/workspace/strings/bulk-unapprove/route';
 import { DELETE as deleteSuggestion, PATCH as updateSuggestion } from '@/app/api/workspace/suggestions/[id]/route';
+import { EMBEDDING_VECTOR_DIMENSIONS } from '@/lib/embedding-config';
+import { clearStopRequest, readStopRequest, statePath, writeRunState } from '@/services/full-translate/run-state';
 import type { CandidateScore } from '@/types';
 import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
@@ -114,6 +119,16 @@ const stubModelFetch = (async (input: string | URL | Request) => {
   if (pathname !== '/api/chat') throw new Error('stub: service is down');
   const rubric = Object.fromEntries(['meaningAccuracy', 'vietnameseNaturalness', 'terminologyConsistency', 'simsTone', 'formatIntegrity', 'contextFit'].map((key) => [key, 70]));
   return Response.json({ message: { content: JSON.stringify({ score: 70, rubric, reasoning: 'Stubbed score' }) } });
+}) as typeof fetch;
+
+/** What the full-translate preflight asks for: both models installed, the chat model loaded, an embedding. */
+const readyModelFetch = (async (input: string | URL | Request) => {
+  const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+  if (pathname === '/api/tags' || pathname === '/api/ps') {
+    return Response.json({ models: [{ name: REPLAY_MODEL }, { name: process.env.OLLAMA_EMBED_MODEL }] });
+  }
+  if (pathname === '/api/embed') return Response.json({ embeddings: [Array(EMBEDDING_VECTOR_DIMENSIONS).fill(0.1)] });
+  return stubModelFetch(input);
 }) as typeof fetch;
 
 const CASES: Record<string, () => Promise<unknown>> = {
@@ -225,6 +240,24 @@ const CASES: Record<string, () => Promise<unknown>> = {
     const { file } = await seedTranslationStatuses(['pending']);
     return call(batchTranslate, { chunkSize: 10, selection: { mode: 'filter', filters: { fileId: file.id } } });
   },
+  'POST /api/workspace/full-translate/stop, then /api/workspace/full-translate': async () => {
+    const runId = 'request-actor-routes-test';
+    const { fetch } = globalThis;
+    globalThis.fetch = readyModelFetch;
+    try {
+      await writeRunState({ runId });
+      const stopped = (await call(stopFullTranslate, { runId })).body.data.stopRequest;
+      const resume = { runId, clearStop: true };
+      const { status: withoutActor } = await call(startFullTranslate, resume, undefined, { authorization: '' });
+      const kept = await readStopRequest(runId);
+      const { status: signedIn } = await call(startFullTranslate, resume);
+      return { stopped, withoutActor, kept, signedIn, cleared: await readStopRequest(runId) };
+    } finally {
+      globalThis.fetch = fetch;
+      await clearStopRequest(runId);
+      await rm(statePath(runId), { force: true });
+    }
+  },
   'DELETE /api/workspace/memory/[id] and /api/memory/bulk': async () => {
     const { rows } = await seedTranslationStatuses();
     const [one, two] = await addMemory(rows.slice(0, 2), 'BASE_GAME');
@@ -247,7 +280,7 @@ const CASES: Record<string, () => Promise<unknown>> = {
 // sequence-dependent seed values lose their number (rows are told apart by their own id).
 const STABLE: Array<[RegExp, string]> = [
   [/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>'],
-  [/(workspace-bulk-ai-[a-z-]+)-[0-9a-z]{8,9}-[0-9a-z]{1,6}$/, '$1-*'],
+  [/(workspace-bulk-ai-[a-z_-]+)-[0-9a-z]{8,9}-[0-9a-z]{1,6}$/, '$1-*'],
   [/0x0{10}[0-9a-f]{6}/g, '<instance>'],
   [/(English text|Test project|Test file|test-project-|test-file-) ?\d+/g, '$1 <n>'],
 ];

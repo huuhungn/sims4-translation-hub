@@ -1,5 +1,5 @@
-// HTTP helpers shared by the ops scripts that call the hub API (ops F11). Each script passes its own editor id, so the
-// identity recorded on audit rows stays what that script sent before.
+// HTTP helpers shared by the ops scripts that call the hub API (ops F11). Each script passes its own label; the hub
+// records it on audit rows as `mcp:<label>` (lib/request-actor.ts).
 
 export function authHeaders(editorId: string): HeadersInit {
   const password = process.env.ADMIN_PASSWORD;

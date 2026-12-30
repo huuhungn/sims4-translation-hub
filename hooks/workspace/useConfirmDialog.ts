@@ -5,6 +5,11 @@ import type { WorkspaceDetail, WorkspaceListItem } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
 import { formatNumber } from '@/lib/format-number';
 
+type ConfirmDialog = NonNullable<WorkspaceConfirmDialogState>;
+type ConfirmHandlers = {
+  [Action in ConfirmDialog['action']]: (dialog: Extract<ConfirmDialog, { action: Action }>) => Promise<void>;
+};
+
 /** The confirm dialog of the workspace page and what each of its actions does once confirmed. */
 export function useConfirmDialog({
   confirmDialog,
@@ -78,17 +83,12 @@ export function useConfirmDialog({
     forceApprove?: boolean;
   }) => ReturnType<typeof workspaceApi.queueEvaluation>;
 }) {
-  const handleConfirmDialog = async () => {
-    if (!confirmDialog) return;
-
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    if (confirmDialog.action === 'delete-suggestion') {
-      setDeletingSuggestionId(confirmDialog.suggestionId);
+  const confirmHandlers: ConfirmHandlers = {
+    'delete-suggestion': async (dialog) => {
+      setDeletingSuggestionId(dialog.suggestionId);
 
       try {
-        const data = await workspaceApi.deleteSuggestion(confirmDialog.suggestionId);
+        const data = await workspaceApi.deleteSuggestion(dialog.suggestionId);
 
         if (data.workspaceRow) {
           applyWorkspaceRowSnapshot(data.workspaceRow);
@@ -103,11 +103,9 @@ export function useConfirmDialog({
       } finally {
         setDeletingSuggestionId(null);
       }
-      return;
-    }
-
-    if (confirmDialog.action === 'delete-translation') {
-      if (!confirmDialog.translationId) {
+    },
+    'delete-translation': async (dialog) => {
+      if (!dialog.translationId) {
         setErrorMessage('Dòng này chưa có bản dịch để xóa.');
         setConfirmDialog(null);
         return;
@@ -115,7 +113,7 @@ export function useConfirmDialog({
       setDeleting(true);
 
       try {
-        const data = await workspaceApi.deleteString(confirmDialog.translationId);
+        const data = await workspaceApi.deleteString(dialog.translationId);
 
         const deletedRowId = `target:${data.id}`;
         if (data.replacement) {
@@ -139,10 +137,8 @@ export function useConfirmDialog({
       } finally {
         setDeleting(false);
       }
-      return;
-    }
-
-    if (confirmDialog.action === 'cancel-remaining') {
+    },
+    'cancel-remaining': async () => {
       setCancellingQueue(true);
 
       try {
@@ -174,11 +170,9 @@ export function useConfirmDialog({
       } finally {
         setCancellingQueue(false);
       }
-      return;
-    }
-
-    if (confirmDialog.action === 'bulk-ai') {
-      const operation = confirmDialog.operation;
+    },
+    'bulk-ai': async (dialog) => {
+      const operation = dialog.operation;
       if (operation === 'batch_translate') {
         setBulkBatchTranslating(true);
       } else if (operation === 'evaluate_approve') {
@@ -217,16 +211,14 @@ export function useConfirmDialog({
         setBulkEvaluateApproving(false);
         setBulkEvaluating(false);
       }
-      return;
-    }
-
-    if (confirmDialog.action === 'bulk-delete') {
+    },
+    'bulk-delete': async (dialog) => {
       setBulkDeleting(true);
 
       try {
-        const data = await workspaceApi.bulkDelete(confirmDialog.request);
+        const data = await workspaceApi.bulkDelete(dialog.request);
 
-        if ('scope' in confirmDialog.request) {
+        if ('scope' in dialog.request) {
           clearSelection();
           clearEditorState();
           setItems([]);
@@ -252,7 +244,18 @@ export function useConfirmDialog({
       } finally {
         setBulkDeleting(false);
       }
-    }
+    },
+  };
+
+  const handleConfirmDialog = async () => {
+    if (!confirmDialog) return;
+
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    // TypeScript cannot tie the looked-up handler to the dialog it was looked up with; an unknown action has no handler.
+    const handler = confirmHandlers[confirmDialog.action] as ((dialog: ConfirmDialog) => Promise<void>) | undefined;
+    await handler?.(confirmDialog);
   };
 
   return { handleConfirmDialog };

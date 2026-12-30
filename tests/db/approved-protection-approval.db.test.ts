@@ -27,7 +27,7 @@ import type { CandidateScore } from '@/types';
 import { POST as migrateImports } from '../../app/api/workspace/migrate-imports/route';
 import { registerTestDatabaseHooks } from './harness';
 import { normalizeJobId, recordQueuedJobs } from './queue-recorder';
-import { PROTECTED_STATUSES, SEED_EDITED_AT, seedTranslationStatuses } from './seed-translation-statuses';
+import { PROTECTED_STATUSES, SEED_EDITED_AT, SEEDED_STATUSES, seedTranslationStatuses } from './seed-translation-statuses';
 
 registerTestDatabaseHooks();
 // The runner sets SKIP_ENV_VALIDATION, so lib/env.ts hands back raw process.env without the schema default; without
@@ -80,13 +80,7 @@ const PROTECTED_ROW_RULES: Record<string, Partial<Record<'approved' | 'human_edi
 };
 
 // Recorded outcomes a later wave is expected to change; the fixture diff of that wave is the review item.
-const TARGETS: Record<string, string> = {
-  'POST /api/workspace/migrate-imports':
-    'W8-05: the route skips only approved rows, so its repair UPDATE targets the human_edited row too. Today that ' +
-    'UPDATE fails before any write (a JS Date in a raw sql template is sent as Date.toString(), which Postgres ' +
-    'rejects), the transaction rolls back and the route answers 500, so no row changes; a fix of that bug must ' +
-    'come with the W8-05 guard or this test fails on the human_edited row',
-};
+const TARGETS: Record<string, string> = {};
 
 type Seeded = Awaited<ReturnType<typeof seedTranslationStatuses>>;
 type Row = Seeded['rows'][number];
@@ -157,6 +151,26 @@ const approveSuggestions = (explicit?: true): Writer => ({
   },
 });
 
+/** One dictionary-import version row per seeded row of these statuses, newer than the seed edit, at its version. */
+const migrateImportsOf = (statuses: readonly string[]): Writer => ({
+  setup: async ({ rows }) => {
+    await db.insert(translationVersions).values(
+      rows.filter((row) => statuses.includes(row.status)).map((row) => ({
+        translationId: row.id,
+        version: row.version,
+        vietnameseText: `Nhập từ điển ${row.status}`,
+        editedBy: 'dictionary-import',
+        editSource: 'dictionary_import',
+        createdAt: IMPORTED_AT,
+      })),
+    );
+  },
+  run: async () => {
+    const response = await migrateImports();
+    return { status: response.status, body: await response.json() };
+  },
+});
+
 const WRITERS: Record<string, Writer> = {
   approveWorkspaceString: { run: eachRow((row) => approveWorkspaceString(row.id, EDITOR)) },
   unapproveWorkspaceString: { run: eachRow((row) => unapproveWorkspaceString(row.id, EDITOR)) },
@@ -179,25 +193,10 @@ const WRITERS: Record<string, Writer> = {
   'approveTranslationSuggestion automatic': approveSuggestions(),
   'finalizeWorkspaceOptionEvaluations autoApprove': finalize(false),
   'finalizeWorkspaceOptionEvaluations autoApprove forceApprove': finalize(true),
-  'POST /api/workspace/migrate-imports': {
-    // One dictionary-import version row per seeded row, newer than the seed edit, at the row's current version.
-    setup: async ({ rows }) => {
-      await db.insert(translationVersions).values(
-        rows.map((row) => ({
-          translationId: row.id,
-          version: row.version,
-          vietnameseText: `Nhập từ điển ${row.status}`,
-          editedBy: 'dictionary-import',
-          editSource: 'dictionary_import',
-          createdAt: IMPORTED_AT,
-        })),
-      );
-    },
-    run: async () => {
-      const response = await migrateImports();
-      return { status: response.status, body: await response.json() };
-    },
-  },
+  // Answers 500 and rolls back: the repair UPDATE of an unprotected row sends a JS Date in a raw sql template as
+  // Date.toString(), which Postgres rejects. The protected-rows-only case below never reaches that UPDATE.
+  'POST /api/workspace/migrate-imports': migrateImportsOf(SEEDED_STATUSES),
+  'POST /api/workspace/migrate-imports protected rows only': migrateImportsOf(PROTECTED_STATUSES),
 };
 
 const ISO_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g;

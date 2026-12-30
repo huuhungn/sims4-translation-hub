@@ -3170,6 +3170,14 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Files: `services/workspace/migrate-imports.service.ts`, W0-09b expected JSON (the `human_edited` case only).
 - Verify: `STD` with `test:db`; matrix case flips for `human_edited` only.
 - Rollback: `REVERT`.
+- Roadmap correction (W8-05 executor, 2026-12-30): the W0-09b `migrate-imports` case cannot show the flip by itself. It
+  has a row to repair in every status, and the repair UPDATE of an unprotected row still fails (a JS `Date` in a raw
+  `sql` template, see the W0-09b note), so the route answers 500 before and after this wave; only the refused row in the
+  recorded message changes, from `human_edited` to `ai_translated`. A second case with import versions of the protected
+  rows only shows the change: 500 before; now 200, both rows kept byte for byte and counted in `approvedSkippedCount`
+  (the name stays, HTTP shapes are frozen), and their import texts saved as suggestions. The UPDATE repeats the check in
+  its `WHERE`. The `Date` bug is left alone: its fix would let the route overwrite
+  unprotected rows for the first time, which is its own decision.
 
 ### W8-06a Required session secret and server-side expiry
 - Type: security-fix; Size: ~200; Deps: D4; Parallel: yes with W8-02..W8-05, W8-07..W8-09; OWNER-NOTIFY: yes (live
@@ -3248,6 +3256,17 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Verify: `STD` with `test:db`; matrix expected JSON unchanged; the concurrency test shows no partial approval (first
   commit shows today's partial outcome).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-30, W8-10). (1) After W7-03 both functions are in
+  `services/workspace/bulk-mutations.service.ts`, not `mutations.service.ts`. (2) `services/suggestions/bulk-approve.service.ts`
+  (approve-best) stays as it is. SPEC G8 and `db M2` name bulk approve and unapprove only, `db M2` calls approve-best
+  non-atomic across rows by design, and since W8-11 each of its approvals is one `UPDATE` that checks the status. One
+  statement for all rows would change its recorded output: `tests/fixtures/approve-best.expected.json` pins the audit
+  rows of a history option as created, approved, created, approved, and pins that a missing suggestion is skipped while
+  other rows are approved. (3) A race never left a partial approval in these two functions: the transaction failed as a
+  whole on the unique `(translation_id, version)`. The first commit pins that. Now the call waits for the other writer,
+  checks the status again, skips a row that no longer qualifies and writes the rest. (4) The status check and the row
+  locks are in one `SELECT ... FOR NO KEY UPDATE`, because `previousStatuses` needs the status before the `UPDATE`; the
+  write is one `UPDATE` of the locked rows.
 
 W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the wave below.
 

@@ -3545,9 +3545,20 @@ hooks in `app/prompts/_lib/*`. Plan 3 also says that only the model name is shar
 ### W9-06 AI tasks page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-05; OWNER-NOTIFY: no
 - Goal: plan 5; `payload-readers.ts` gets a unit test.
-- Files: `app/ai-tasks/page.tsx`, `app/ai-tasks/_lib/*`.
+- Files: `app/ai-tasks/page.tsx`, `app/ai-tasks/_lib/*`, `app/ai-tasks/_components/*`, `tests/ai-tasks-payload-readers.test.ts`,
+  `tests/_lib/module-source.ts` (its own key).
 - Verify: `STD`; `MOVE-CHECK`; `NET-CHECK` (the three pages in order; this wave changes ai-tasks).
 - Rollback: `REVERT`.
+
+Roadmap correction (W9-06): about 2,900 lines move, over the moved-line cap of about 1,500, so the wave runs as two PRs.
+**W9-06a** moves the types, the payload readers (with their unit test), the labels and formatting, and three leaf
+components (`JobRowOpenMenu`, `JobDetailPanel`, `EvaluationSourceTimingPanel`). **W9-06b** (Deps: W9-06a) moves the debug
+bundles, `JobDetailDrawer`, `FullTranslatePanel` and `RagOllamaHealthPanel`. The Files line now names `_components/`, which
+plan 5 uses. Two placements differ from plan 5: `buildEvaluationTimingDetail`, `buildRagSourceHealthDetail` and their
+helpers go to `debug-bundles.ts`, because they format durations and `payload-readers.ts` must not import `job-format.ts`
+(a cycle), and `JobDetailPanel` gets its own file, because the drawer and the timing panel both use it. `SummaryTile`,
+`writeClipboardText`, `getErrorMessage` and the filter constants, which plan 5 does not name, stay in the page, their only
+user.
 
 ### W9-07a Thin API routes: `ai`, `workspace`
 - Type: refactor; Size: ~350; Deps: D5; Parallel: yes with W9-01..W9-06, W9-07b, W9-07c; OWNER-NOTIFY: no

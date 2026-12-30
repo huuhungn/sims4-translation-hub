@@ -45,7 +45,7 @@ export class Sims4HubClient {
 
   constructor(options: Sims4HubClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? process.env.SIMS4_HUB_BASE_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');
-    this.editorId = options.editorId ?? process.env.SIMS4_MCP_EDITOR_ID ?? 'admin@sims4.local';
+    this.editorId = options.editorId ?? process.env.SIMS4_MCP_EDITOR_ID ?? 'sims4-hub-mcp';
     this.adminPassword =
       options.adminPassword ??
       process.env.SIMS4_MCP_ADMIN_PASSWORD ??

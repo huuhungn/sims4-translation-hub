@@ -27,7 +27,7 @@ Run locally:
 
 ```powershell
 $env:SIMS4_HUB_BASE_URL = "http://127.0.0.1:3000"
-$env:SIMS4_MCP_EDITOR_ID = "admin@sims4.local"
+$env:SIMS4_MCP_EDITOR_ID = "sims4-hub-mcp"
 $env:SIMS4_MCP_ENABLE_WRITES = "1"
 $env:SIMS4_MCP_TIMEOUT_MS = "30000"
 npm run start
@@ -36,7 +36,7 @@ npm run start
 Environment:
 
 - `SIMS4_HUB_BASE_URL`: Next.js app URL. Defaults to `http://127.0.0.1:3000`.
-- `SIMS4_MCP_EDITOR_ID`: value sent as `x-editor-id`. Defaults to `admin@sims4.local`.
+- `SIMS4_MCP_EDITOR_ID`: label sent as `x-editor-id`. Defaults to `sims4-hub-mcp`. The hub records a Basic Auth write as `mcp:<label>`; it keeps only the characters `[A-Za-z0-9._@-]` of the label, at most 64.
 - `SIMS4_MCP_ENABLE_WRITES`: defaults to `1` in this project's Codex configs so admin workflow tools can queue/evaluate/approve/cancel through the app API. Set it to `0` for read-only review sessions.
 - `SIMS4_MCP_ENABLE_BULK_DESTRUCTIVE`: gates bulk unapprove, deletes and resets (`sims4_workspace_bulk_unapprove_strings`, `sims4_workspace_delete_suggestion`, `sims4_glossary_delete`, `sims4_dictionary_reference_reset`, `sims4_dictionary_reindex_failures_clear`, `sims4_rag_trace_prune`). Unset, it follows `SIMS4_MCP_ENABLE_WRITES`. Set it to `0` to keep the other write tools and refuse these; `1` has no effect while writes are off.
 - `SIMS4_MCP_TIMEOUT_MS`: HTTP timeout for app API calls. Defaults to `30000`.

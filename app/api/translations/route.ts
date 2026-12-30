@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { ok, fail, parseJson } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { autosaveWorkspaceString } from '@/services/workspace.service';
 
 export const dynamic = 'force-dynamic';
@@ -13,17 +14,13 @@ const saveTranslationSchema = z.object({
   fileId: z.string().uuid().optional(),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = await parseJson(request, saveTranslationSchema);
     const result = await autosaveWorkspaceString(
       `source:${body.sourceId}`,
       body.translatedText,
-      getEditorId(request),
+      await resolveRequestActor(request),
       {
         projectId: body.projectId,
         fileId: body.fileId,

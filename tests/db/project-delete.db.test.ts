@@ -23,6 +23,7 @@ import {
 } from '@/db/schema';
 import { DELETE } from '@/app/api/projects/[projectId]/route';
 import { deleteProjectCascade } from '@/services/project.service';
+import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
 import { recordQueuedJobs } from './queue-recorder';
 import { seedProject, seedProjectFile, seedTranslations } from './seed';
@@ -168,7 +169,7 @@ async function countsByProject(names: Map<string, string>) {
 
 async function callDelete(projectId: string) {
   const response = await DELETE(
-    new NextRequest(`http://localhost/api/projects/${projectId}`, { method: 'DELETE', headers: { 'x-editor-id': 'tester' } }),
+    new NextRequest(`http://localhost/api/projects/${projectId}`, { method: 'DELETE', headers: { ...(await signedInHeaders()), 'x-editor-id': 'tester' } }),
     { params: Promise.resolve({ projectId }) },
   );
   return { status: response.status, body: await response.text() };

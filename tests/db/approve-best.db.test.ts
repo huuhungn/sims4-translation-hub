@@ -19,6 +19,7 @@ import { auditLog, translationSuggestions, translations, translationVersions } f
 import { bulkApproveHighestScoredTranslations } from '@/services/suggestions/bulk-approve.service';
 import { TRANSLATION_STATUSES, type CandidateScore } from '@/types';
 import { POST as bulkApproveBest } from '../../app/api/workspace/strings/bulk-approve-best/route';
+import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
 import { normalizeJobId, recordQueuedJobs } from './queue-recorder';
 import { seedProject, seedProjectFile, seedTranslations } from './seed';
@@ -203,7 +204,7 @@ for (const [name, seed] of Object.entries(CASES)) {
     const before = (await readTables()).translations;
 
     const response = await bulkApproveBest(new NextRequest('http://localhost/api/workspace/strings/bulk-approve-best', {
-      method: 'POST', headers: { 'x-editor-id': EDITOR }, body: JSON.stringify({ ids, forceApprove }),
+      method: 'POST', headers: { ...(await signedInHeaders()), 'x-editor-id': EDITOR }, body: JSON.stringify({ ids, forceApprove }),
     }));
     const returns = { status: response.status, body: await response.json() };
 

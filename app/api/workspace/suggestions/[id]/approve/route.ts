@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { approveTranslationSuggestion } from '@/services/translation-suggestions.service';
 import { getWorkspaceStringById } from '@/services/workspace.service';
 
@@ -15,10 +16,6 @@ const bodySchema = z.object({
   warningOverrideReason: z.string().trim().min(1).max(500).optional(),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -26,14 +23,15 @@ export async function POST(
   try {
     const params = paramsSchema.parse(await context.params);
     const body = bodySchema.parse(await request.json().catch(() => ({})));
+    const actor = await resolveRequestActor(request);
     const result = await approveTranslationSuggestion({
       suggestionId: params.id,
-      approvedBy: getEditorId(request),
+      approvedBy: actor,
       warningOverrideReason: body.warningOverrideReason,
       explicit: true,
     });
     const workspaceRow = await getWorkspaceStringById(`target:${result.translationId}`, {
-      editorId: getEditorId(request),
+      editorId: actor,
     });
 
     return ok({ ...result, workspaceRow });

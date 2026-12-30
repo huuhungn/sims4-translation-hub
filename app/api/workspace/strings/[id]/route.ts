@@ -7,6 +7,7 @@ import {
 } from '@/services/workspace.service';
 import { fail, ok, parseJson } from '@/lib/api-response';
 import { ValidationError } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,10 +25,6 @@ const autosaveSchema = z.object({
   targetLocale: z.literal('Vietnamese').optional(),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -37,7 +34,7 @@ export async function GET(
     const item = await getWorkspaceStringById(params.id, {
       projectId: _request.nextUrl.searchParams.get('projectId') || undefined,
       fileId: _request.nextUrl.searchParams.get('fileId') || undefined,
-      editorId: getEditorId(_request),
+      editorId: await resolveRequestActor(_request),
     });
     return ok(item);
   } catch (error) {
@@ -52,7 +49,7 @@ export async function PATCH(
   try {
     const params = paramsSchema.parse(await context.params);
     const body = await parseJson(request, autosaveSchema);
-    const updated = await autosaveWorkspaceString(params.id, body.vietnameseText, getEditorId(request), {
+    const updated = await autosaveWorkspaceString(params.id, body.vietnameseText, await resolveRequestActor(request), {
       projectId: body.projectId,
       fileId: body.fileId,
     });
@@ -72,7 +69,7 @@ export async function DELETE(
     if (!Number.isInteger(parsedId) || parsedId <= 0) {
       throw new ValidationError('Only existing target translations can be deleted.');
     }
-    const deleted = await deleteWorkspaceString(parsedId, getEditorId(request));
+    const deleted = await deleteWorkspaceString(parsedId, await resolveRequestActor(request));
     return ok(deleted);
   } catch (error) {
     return fail(error);

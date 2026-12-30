@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { deleteTranslationSuggestion, updateTranslationSuggestion } from '@/services/translation-suggestions.service';
 import { getWorkspaceStringById } from '@/services/workspace.service';
 
@@ -14,10 +15,6 @@ const updateSuggestionSchema = z.object({
   suggestedText: z.string().refine((value) => /\S/u.test(value), 'suggestedText cannot be empty'),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -28,7 +25,7 @@ export async function PATCH(
     const result = await updateTranslationSuggestion({
       suggestionId: params.id,
       suggestedText: body.suggestedText,
-      updatedBy: getEditorId(request),
+      updatedBy: await resolveRequestActor(request),
     });
 
     return ok(result);
@@ -43,12 +40,13 @@ export async function DELETE(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
+    const actor = await resolveRequestActor(request);
     const result = await deleteTranslationSuggestion({
       suggestionId: params.id,
-      deletedBy: getEditorId(request),
+      deletedBy: actor,
     });
     const workspaceRow = await getWorkspaceStringById(`target:${result.translationId}`, {
-      editorId: getEditorId(request),
+      editorId: actor,
     });
 
     return ok({

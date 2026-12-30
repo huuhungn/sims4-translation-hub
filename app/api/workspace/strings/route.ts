@@ -9,6 +9,7 @@ import {
   WORKSPACE_SORTS,
 } from '@/services/workspace.service';
 import { DatabaseError, formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 
@@ -169,7 +170,7 @@ export async function GET(request: NextRequest) {
       aiScore: parsed.aiScore as WorkspaceAiScoreFilter | undefined,
       content: parsed.content as WorkspaceContentFilter | undefined,
       sort: parsed.sort,
-      editorId: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
+      editorId: await resolveRequestActor(request),
       search: parsed.search,
       limit: parsed.limit ?? parsed.pageSize,
     };

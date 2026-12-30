@@ -6,6 +6,7 @@ import {
   bulkDeleteWorkspaceStringsByFilter,
 } from '@/services/workspace.service';
 import { formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -30,16 +31,12 @@ const scopeDeleteSchema = z.object({
 
 const bulkDeleteSchema = z.union([idDeleteSchema, scopeDeleteSchema]);
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
 
   try {
     const body = bulkDeleteSchema.parse(await request.json());
-    const editorId = getEditorId(request);
+    const editorId = await resolveRequestActor(request);
 
     if ('scope' in body) {
       const result = await bulkDeleteWorkspaceStringsByFilter({

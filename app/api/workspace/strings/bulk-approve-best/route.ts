@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
 import { bulkApproveHighestScoredTranslations } from '@/services/translation-suggestions.service';
 import { formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 const bulkApproveBestSchema = z.object({
   ids: z.array(z.number().int().positive()),
@@ -15,7 +13,7 @@ const bulkApproveBestSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const body = bulkApproveBestSchema.parse(await request.json());
-    const result = await bulkApproveHighestScoredTranslations(body.ids, getEditorId(request), body.forceApprove);
+    const result = await bulkApproveHighestScoredTranslations(body.ids, await resolveRequestActor(request), body.forceApprove);
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     console.error('Bulk approve best evaluation API error:', error);

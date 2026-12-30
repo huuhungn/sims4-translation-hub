@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { bulkDeleteSemanticMemoryByTestScopePrefix, bulkDeleteSemanticMemoryRecords } from '@/services/semantic-memory.service';
 
 export const dynamic = 'force-dynamic';
@@ -15,17 +16,13 @@ const bulkDeleteSchema = z.union([
   }),
 ]);
 
-function getActor(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function DELETE(request: NextRequest) {
   try {
     const input = bulkDeleteSchema.parse(await request.json());
     if ('testScopePrefix' in input) {
       const result = await bulkDeleteSemanticMemoryByTestScopePrefix({
         scopePrefix: input.testScopePrefix,
-        deletedBy: getActor(request),
+        deletedBy: await resolveRequestActor(request),
       });
 
       return NextResponse.json({ success: true, data: result });
@@ -33,7 +30,7 @@ export async function DELETE(request: NextRequest) {
 
     const result = await bulkDeleteSemanticMemoryRecords({
       memoryIds: input.memoryIds,
-      deletedBy: getActor(request),
+      deletedBy: await resolveRequestActor(request),
     });
 
     return NextResponse.json({ success: true, data: result });

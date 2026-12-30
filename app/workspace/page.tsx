@@ -16,7 +16,6 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  Clipboard,
   Copy,
   Clock3,
   Download,
@@ -53,7 +52,6 @@ import type {
   TranslationStatus,
   TranslationSuggestionSource,
 } from '@/types';
-import { normalizePronounTokens } from '@/lib/pronoun-patterns';
 import { replaceWorkspaceText } from '@/lib/workspace-text-utils';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { FindReplaceModal } from '@/components/workspace/FindReplaceModal';
@@ -471,7 +469,6 @@ function WorkspacePageContent() {
   });
   const {
     detail,
-    detailLoading,
     detailError: detailErrorMessage,
     retry: retryDetail,
     setDetail,
@@ -1246,10 +1243,6 @@ function WorkspacePageContent() {
         .filter((item) => item.translationId !== null && !processingIdSet.has(item.id) && item.status === 'approved')
         .map((item) => item.translationId as number),
     [processingIdSet, selectedRows]
-  );
-  const pronounPreview = useMemo(
-    () => (detail ? normalizePronounTokens(detail.sourceText) : { text: '', changes: [] }),
-    [detail]
   );
   const selectedCount = allWorkspaceSelected ? totalItems : selectedIds.length;
   const approvedWarningIds = useMemo(
@@ -4094,11 +4087,6 @@ function WorkspacePageContent() {
     }
   }, []);
 
-  const handleRetryDetail = () => {
-    if (!selectedId || detailLoading) return;
-    retryDetail();
-  };
-
   const handleRetryWorkspaceSync = useCallback(() => {
     if (workspaceKind !== 'vanilla') {
       refreshList();
@@ -5558,212 +5546,6 @@ function WorkspacePageContent() {
                   ) : null}
                 </div>
               </div>
-            </div>
-          </section>
-
-          <section className="hidden">
-            <div className="border-b border-border px-5 py-4">
-              <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Ngữ cảnh</div>
-              <div className="mt-1 text-sm font-semibold text-foreground">
-                {detail ? `${detail.projectName || 'Không gian dịch'} / ${detail.fileTitle || detail.fileSlug || 'Tệp'}` : 'Chọn một chuỗi'}
-              </div>
-            </div>
-
-            <div className="workspace-editor-scrollbar flex-1 overflow-y-auto px-5 pt-0 pb-5">
-              {detailLoading ? (
-                <div className="space-y-4" aria-live="polite" aria-busy="true">
-                  <div className="rounded-2xl border border-border bg-card p-4">
-                    <div className="h-3 w-28 animate-pulse rounded-full bg-muted" />
-                    <div className="mt-4 space-y-3">
-                      <div className="h-6 w-full animate-pulse rounded-lg bg-muted" />
-                      <div className="h-6 w-11/12 animate-pulse rounded-lg bg-muted" />
-                      <div className="h-6 w-3/4 animate-pulse rounded-lg bg-muted" />
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-border bg-card/90 p-4">
-                    <div className="h-3 w-24 animate-pulse rounded-full bg-muted" />
-                    <div className="mt-4 space-y-3">
-                      <div className="h-16 w-full animate-pulse rounded-xl bg-muted" />
-                      <div className="h-16 w-full animate-pulse rounded-xl bg-muted" />
-                    </div>
-                  </div>
-                </div>
-              ) : detailErrorMessage ? (
-                <div className="flex h-full items-center justify-center">
-                  <div className="w-full max-w-md rounded-2xl border border-rose-500/25 bg-rose-500/10 p-5 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10">
-                      <AlertCircle className="h-6 w-6 text-rose-700" />
-                    </div>
-                    <h3 className="mt-4 text-lg font-bold text-foreground">Không tải được chuỗi này</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-rose-700/90">{detailErrorMessage}</p>
-                    <button
-                      type="button"
-                      onClick={handleRetryDetail}
-                      className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-400/30 bg-card/90 px-4 py-2.5 text-sm font-semibold text-foreground transition hover:border-rose-300/50 hover:bg-card"
-                    >
-                      <RefreshCcw className="h-4 w-4" />
-                      Thử lại
-                    </button>
-                  </div>
-                </div>
-              ) : !detail ? (
-                <div className="flex h-full flex-col items-center justify-center gap-5 text-center text-sm text-muted-foreground">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl border border-border bg-card shadow-inner shadow-black/30">
-                    <ArrowLeft className="h-10 w-10 text-muted-foreground" />
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-xl font-bold text-foreground">Chưa chọn chuỗi</h3>
-                    <p className="max-w-sm leading-relaxed">
-                      Chọn một chuỗi trong danh sách để bắt đầu dịch.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-5">
-                  <div className="rounded-2xl border border-border bg-card p-4">
-                    <div className="text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">Bản tiếng Anh</div>
-                    <div className="mt-3 whitespace-pre-wrap text-xl font-semibold leading-relaxed text-foreground">
-                      {detail.sourceText}
-                    </div>
-                    <div className="mt-4 flex items-center gap-3 text-xs text-muted-foreground">
-                      <span className="group/detail-instance inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono">
-                        {detail.instanceId}
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyInstanceId(detail.instanceId)}
-                          className="opacity-0 transition-opacity group-hover/detail-instance:opacity-100 text-muted-foreground hover:text-foreground"
-                          aria-label={`Sao chép Instance ID ${detail.instanceId}`}
-                        >
-                          <Clipboard className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                      <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-2.5 py-1 font-mono">
-                        {formatPackLabel(detail.dlcTag)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-border bg-card/90 p-4">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                      <Sparkles className="h-4 w-4 text-blue-700" />
-                      Ngữ cảnh vector
-                    </div>
-                    <div className="mt-4 space-y-3">
-                      {semanticContextLoading ? (
-                        <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-5 text-sm text-blue-700">
-                          <div className="inline-flex items-center gap-2">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Đang tải phân tích AI…
-                          </div>
-                        </div>
-                      ) : vectorContext.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                          Không tìm thấy kết quả ngữ nghĩa có độ tin cậy cao cho bản tiếng Anh này.
-                        </div>
-                      ) : (
-                        vectorContext.map((context, index) => (
-                          <div
-                            key={`${context.memoryId}-${context.englishText}-${index}`}
-                            className="rounded-xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-lg hover:shadow-black/20"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                Độ tương đồng {(1 - context.distance).toFixed(2)}
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteSemanticMemory(context.memoryId)}
-                                disabled={deletingMemoryId === context.memoryId}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-                                title="Xóa bộ nhớ vector"
-                              >
-                                {deletingMemoryId === context.memoryId ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4" />
-                                )}
-                              </button>
-                            </div>
-                            <div className="mt-2 text-sm font-medium text-foreground">{context.englishText}</div>
-                            {context.vietnameseText ? (
-                              <div className="mt-3 rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-sm text-blue-700">
-                                {context.vietnameseText}
-                              </div>
-                            ) : null}
-                            <div className="mt-2 text-xs text-muted-foreground">
-                              {context.instanceId ? `Instance ${context.instanceId}` : null}
-                              {context.instanceId && (context.sourceLabel || context.dlcTag) ? ' · ' : null}
-                              {context.sourceLabel ?? formatPackLabel(context.dlcTag)}
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-border bg-card/90 p-4">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                      <BookOpen className="h-4 w-4 text-emerald-700" />
-                      Thuật ngữ khớp
-                    </div>
-                    <div className="mt-4 space-y-3">
-                      {activeGlossaryMatches.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
-                          Không có thuật ngữ nào khớp với chuỗi này.
-                        </div>
-                      ) : (
-                        activeGlossaryMatches.map((entry) => (
-                          <div
-                            key={`${entry.id ?? 'semantic'}-${entry.englishTerm}-${entry.vietnameseTerm}`}
-                            className="rounded-xl border border-border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-border hover:shadow-lg hover:shadow-black/20"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="font-semibold text-foreground">{entry.englishTerm}</div>
-                              <span className={cn(
-                                'rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide',
-                                entry.isLocked === false
-                                  ? 'border-blue-500/30 bg-blue-500/10 text-blue-700'
-                                  : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
-                              )}>
-                                {entry.isLocked === false ? 'Tham khảo' : 'Khóa'}
-                              </span>
-                            </div>
-                            <div className="mt-2 text-sm text-emerald-700">{entry.vietnameseTerm}</div>
-                            {entry.rulesContext ? (
-                              <div className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                                {entry.rulesContext}
-                              </div>
-                            ) : null}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {pronounPreview.changes.length > 0 ? (
-                    <div className="rounded-2xl border border-border bg-card/90 p-4">
-                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-muted-foreground">
-                        <Languages className="h-4 w-4 text-amber-800" />
-                        Token đại từ được viết lại
-                      </div>
-                      <div className="mt-4 space-y-3">
-                        {pronounPreview.changes.slice(0, 5).map((change, index) => (
-                          <div
-                            key={`${change.token}-${index}-${change.to}`}
-                            className="rounded-xl border border-border bg-card p-4"
-                          >
-                            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                              {change.token}
-                            </div>
-                            <div className="mt-2 font-mono text-sm text-rose-700">{change.from}</div>
-                            <div className="mt-2 font-mono text-sm text-emerald-700">{change.to}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              )}
             </div>
           </section>
 

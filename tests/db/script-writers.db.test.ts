@@ -47,7 +47,7 @@ const load = createRequire(__filename);
 
 type Json = Record<string, unknown>;
 const recorded: Record<string, unknown> = {};
-const expected = UPDATE ? {} : (JSON.parse(readFileSync(FIXTURE, 'utf8')) as Json);
+const expected = UPDATE ? {} : (JSON.parse(readFileSync(path.join(ROOT, 'tests', 'fixtures', 'script-writers.expected.json'), 'utf8')) as Json);
 
 function check(name: string, actual: unknown): void {
   recorded[name] = actual;
@@ -223,7 +223,7 @@ for (const [name, args] of Object.entries(REEVALUATE_CASES)) {
 test('reevaluate-fallback-scores: --mark-not-scored stops at a row whose best score is a fraction', async () => {
   await seedScoredRows(8.5);
   const output = (await runReevaluate(['--mark-not-scored'])) as { exitCode: number; stderr: string[]; summary: Json[]; reports: Json; changed: Json };
-  assert.match(output.stderr[0], /^Failed query: update "translations"/);
+  assert.ok(output.stderr[0].startsWith('Failed query: update "translations"'), output.stderr[0]);
   assert.deepEqual(
     { exitCode: output.exitCode, summary: output.summary, reports: output.reports, changed: output.changed },
     { exitCode: 1, summary: [], reports: {}, changed: {} },

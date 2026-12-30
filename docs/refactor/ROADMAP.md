@@ -150,7 +150,7 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W6-05c | Strict flag parsing in `scripts/ops/_lib/cli.ts` | behavior-change | merged | #242 |
 | W6-06 | One env loader and redacted DB banner | refactor | merged | #231 |
 | W6-06b | Env loader: shell env wins over `.env.local` | behavior-change | merged | #237 |
-| W6-06c | Env loader and flag parser for the last two uncharacterized writers | refactor | todo | - |
+| W6-06c | Env loader and flag parser for the last two uncharacterized writers | refactor | merged | #307, #308, #309 |
 | W6-07a | Worker registry table | refactor | merged | #225 |
 | W6-07b | Worker clean shutdown | behavior-change | merged | #229 |
 | W6-08 | Compose env anchor and env schema parity | ops | merged | #234 |
@@ -163,37 +163,37 @@ counts as satisfied when the tracking issue shows it `merged` or `skipped`. Allo
 | W6-11a | Wiki run fingerprint: extract both builders verbatim | pure-move | merged | #220 |
 | W6-11b | Wiki run fingerprint: one function including `namespaceScope` | behavior-change | merged | #224 |
 | D4 | Deploy gate 4 (Phase 6) | ops | deployed caabcd734825b589fdb1ee6df2ea44296a608a8c | - |
-| W7-01 | Workspace service: pure parts | pure-move | todo | - |
-| W7-02a | Workspace service: dictionary sync, export | pure-move | todo | - |
-| W7-02b | Workspace service: list/count queries, detail and focus | pure-move | todo | - |
-| W7-03 | Workspace service: mutations (verbatim) | pure-move | todo | - |
-| W7-04 | Evaluation service: remaining split and `run-row` | pure-move | todo | - |
-| W7-05 | Suggestions service split | pure-move | todo | - |
-| W7-06a | Dictionary-reference service split: runs and reset | pure-move | todo | - |
-| W7-06b | Dictionary-reference service split: failures and indexer | pure-move | todo | - |
-| W7-06c | Dictionary-reference service split: status and retrieval | pure-move | todo | - |
-| W7-07 | Ollama service into `services/llm/` | pure-move | todo | - |
-| W7-08 | `createSlotPool` | refactor | todo | - |
-| W7-09 | `evaluateWorkspaceOptionsBatch` phases | refactor | todo | - |
-| W7-10a | Ops library parts into `services/ops/` | pure-move | todo | - |
-| W7-10b | Worker calls typed ops functions instead of spawning `npm` | behavior-change | todo | - |
-| W7-11 | Batch-translate cancel and failure mark only not-yet-applied rows | behavior-change | todo | - |
-| W8-02 | Bulk delete archive table | db-schema | todo | - |
-| W8-03a | Bulk delete archives rows and versions in the same transaction | security-fix | todo | - |
-| W8-03b | Bulk delete confirmation token, UI sends it | security-fix | todo | - |
-| W8-04 | Move `migrate-imports` logic into `services/workspace/` | pure-move | todo | - |
-| W8-05 | `migrate-imports` protects `human_edited` | security-fix | todo | - |
-| W8-06a | Required session secret and server-side expiry | security-fix | todo | - |
-| W8-06b | Login throttling and constant-time compare | security-fix | todo | - |
-| W8-07 | `runId` validation and dead route removal | security-fix | todo | - |
-| W8-08 | Image optimizer and security headers | security-fix | todo | - |
-| W8-09 | MCP bulk-destructive gate, password from passed env | security-fix | todo | - |
-| W8-10 | Set-based guarded bulk approve and unapprove | behavior-change | todo | - |
-| W8-11 | Harden: approve paths re-check status in the UPDATE | security-fix | todo | - |
-| W8-12 | Audit rows record the real outcome | behavior-change | todo | - |
-| W8-13 | Harden: server-side actor resolver | security-fix | todo | - |
-| W8-14 | Harden: mod-project delete archives and needs a confirmation token | security-fix | todo | - |
-| D5 | Deploy gate 5 (Phases 7-8) | ops | todo | - |
+| W7-01 | Workspace service: pure parts | pure-move | merged | #247 |
+| W7-02a | Workspace service: dictionary sync, export | pure-move | merged | #273 |
+| W7-02b | Workspace service: list/count queries, detail and focus | pure-move | merged | #288 |
+| W7-03 | Workspace service: mutations (verbatim) | pure-move | merged | #294 |
+| W7-04 | Evaluation service: remaining split and `run-row` | pure-move | merged | #246, #254, #248, #249 |
+| W7-05 | Suggestions service split | pure-move | merged | #252, #260 |
+| W7-06a | Dictionary-reference service split: runs and reset | pure-move | merged | #245 |
+| W7-06b | Dictionary-reference service split: failures and indexer | pure-move | merged | #266 |
+| W7-06c | Dictionary-reference service split: status and retrieval | pure-move | merged | #306 |
+| W7-07 | Ollama service into `services/llm/` | pure-move | merged | #244 |
+| W7-08 | `createSlotPool` | refactor | merged | #267, #269, #276 |
+| W7-09 | `evaluateWorkspaceOptionsBatch` phases | refactor | merged | #268, #272, #275 |
+| W7-10a | Ops library parts into `services/ops/` | pure-move | merged | #297, #298 |
+| W7-10b | Worker calls typed ops functions instead of spawning `npm` | behavior-change | merged | #302, #303 |
+| W7-11 | Batch-translate cancel and failure mark only not-yet-applied rows | behavior-change | merged | #261, #271 |
+| W8-02 | Bulk delete archive table | db-schema | merged | #263 |
+| W8-03a | Bulk delete archives rows and versions in the same transaction | security-fix | merged | #301 |
+| W8-03b | Bulk delete confirmation token, UI sends it | security-fix | merged | #304 |
+| W8-04 | Move `migrate-imports` logic into `services/workspace/` | pure-move | merged | #296 |
+| W8-05 | `migrate-imports` protects `human_edited` | security-fix | merged | #300 |
+| W8-06a | Required session secret and server-side expiry | security-fix | merged | #262 |
+| W8-06b | Login throttling and constant-time compare | security-fix | merged | #289 |
+| W8-07 | `runId` validation and dead route removal | security-fix | merged | #277, #278 |
+| W8-08 | Image optimizer and security headers | security-fix | merged | #279 |
+| W8-09 | MCP bulk-destructive gate, password from passed env | security-fix | merged | #280 |
+| W8-10 | Set-based guarded bulk approve and unapprove | behavior-change | merged | #299 |
+| W8-11 | Harden: approve paths re-check status in the UPDATE | security-fix | merged | #290, #291 |
+| W8-12 | Audit rows record the real outcome | behavior-change | merged | #295 |
+| W8-13 | Harden: server-side actor resolver | security-fix | merged | #292, #293 |
+| W8-14 | Harden: mod-project delete archives and needs a confirmation token | security-fix | merged | #305 |
+| D5 | Deploy gate 5 (Phases 7-8) | ops | deployed 4dc4fc48fed2795e0bb529f265540e367b73b50c | - |
 | W9-01 | Workspace page: pure modules | pure-move | todo | - |
 | W9-01b | Workspace page: hidden duplicate pane removal | refactor | todo | - |
 | W9-02 | Workspace page: typed API client | refactor | todo | - |

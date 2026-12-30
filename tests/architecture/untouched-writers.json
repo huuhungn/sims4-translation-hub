@@ -1,13 +1,6 @@
 {
 "writers": [
   {
-    "file": "app/api/dictionary/strings/route.ts",
-    "symbol": "DELETE",
-    "tables": ["translations"],
-    "reason": "Detaches translations from deleted Lot 51 source strings (delete-all and scoped branches). Characterized by W3-10 before W9-07b thins the route.",
-    "characterizedBy": "tests/db/dictionary-strings-route.db.test.ts"
-  },
-  {
     "file": "scripts/ops/reevaluate-fallback-scores.ts",
     "symbol": "markLegacyFallbackScoresNotScored",
     "tables": ["translations"],
@@ -20,6 +13,13 @@
     "tables": ["translationSuggestions", "translations"],
     "reason": "SCRATCH seeder (W0-13b, extended by W3-09): it refuses every database whose name does not end in _scratch, so it cannot write live rows. That refusal is the characterization.",
     "characterizedBy": "tests/mcp-route-shapes.test.ts"
+  },
+  {
+    "file": "services/dictionary-strings.service.ts",
+    "symbol": "deleteDictionaryStrings",
+    "tables": ["translations"],
+    "reason": "Detaches translations from deleted Lot 51 source strings (delete-all and scoped branches). Characterized by W3-10 before W9-07b moved it out of the route.",
+    "characterizedBy": "tests/db/dictionary-strings-route.db.test.ts"
   },
   {
     "file": "services/dictionary.service.ts",
@@ -100,6 +100,7 @@
   }
 ],
 "delegating": [
+  { "file": "app/api/dictionary/strings/route.ts", "symbol": "DELETE", "calls": ["deleteDictionaryStrings"], "characterizedBy": "tests/db/dictionary-strings-route.db.test.ts" },
   { "file": "app/api/dlc/import/route.ts", "symbol": "POST", "calls": ["importDlcXmlRules"], "characterizedBy": null },
   { "file": "app/api/dlc/rules/[id]/route.ts", "symbol": "DELETE", "calls": ["deleteTranslationContextRule"], "characterizedBy": null },
   { "file": "app/api/dlc/rules/[id]/route.ts", "symbol": "PATCH", "calls": ["updateTranslationContextRule"], "characterizedBy": null },

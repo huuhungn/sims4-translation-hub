@@ -3592,8 +3592,10 @@ as failed). The wave runs as two PRs: **W9-07a-char** (tests only, merged first)
 
 Roadmap correction (W9-07b): as in W9-07a, the "Characterized earlier" line was only partly true. W3-10 pinned
 `DELETE /api/dictionary/strings` and the refusals of the write handlers, not the answers of `dictionary/stats`,
-`ingest/lookup`, `ingest/runs`, `packs` and `packs/unmapped/**`. The wave runs as two PRs: **W9-07b-char** (tests only,
-merged first) adds `tests/db/dictionary-ingest-packs-routes.db.test.ts`; then W9-07b as written above.
+`ingest/lookup`, `ingest/runs`, `packs` and `packs/unmapped/**`. **W9-07b-char** (tests only, merged
+first) adds `tests/db/dictionary-ingest-packs-routes.db.test.ts` (#319) and names the new module in
+`tests/db/dictionary-strings-route.db.test.ts` (#323: `check-untouched-writers` follows a moved writer only while its name
+stays, and the route's `DELETE` becomes `deleteDictionaryStrings`); then W9-07b as written above.
 
 ### W9-07c Thin API routes: `knowledge`, `prompts`, remainder
 - Type: refactor; Size: ~300; Deps: D5; Parallel: as W9-07a; OWNER-NOTIFY: no

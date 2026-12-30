@@ -3516,6 +3516,14 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
   unapprove and bulk undo on the seeded project by hand.
 - Rollback: `REVERT`.
 
+Roadmap correction (at 94a2071): "hook order unchanged" cannot hold to the letter, because the state, callbacks and
+effects of the three groups sit between those of the rest of the page (the draft group alone spans about 1,000 lines).
+What the wave keeps is the order that has an effect: the effects of the draft group keep their own order and still run
+before the list effect that renames the open row; the moved ref and `setItems` effects run earlier in the same commit,
+past effects that touch none of their state. Two memos that read `draftText` move below the hook call, inside the page.
+Refs and setters that come from a hook or a parameter are listed in the dependency arrays (the lint rule asks for it;
+they never change). The confirm handler is a chain of `if` blocks per action, not a `switch`; W9-04c starts from that.
+
 ### W9-04b Workspace page hooks (verbatim): vanilla sync, bulk actions, suggestion actions
 - Type: pure-move; Size: block moves plus ~150 wiring; Deps: W9-04a; Parallel: as W9-04a; OWNER-NOTIFY: no
 - Goal: `useVanillaWorkspaceSync`, `useWorkspaceBulkActions`, `useSuggestionActions`, same rules as W9-04a.

@@ -1,6 +1,7 @@
-// W9-07a characterization (tests/fixtures/routes/ai-workspace-routes.expected.json), merged before the wave moves the
-// logic of these three routes into services: `GET /api/ai/context-preview`, `GET /api/ai/debug-bundle` and `GET`/`POST
-// /api/workspace/queue-status`. Each case calls the handler directly and pins status, content type and body (key order
+// W9-07a characterization (tests/fixtures/routes/ai-workspace-routes.expected.json), recorded before the wave moved the
+// logic of these three routes into services: `GET /api/ai/context-preview` (services/ai-context-preview.service),
+// `GET /api/ai/debug-bundle` (services/ai-debug-bundle.service) and `GET`/`POST /api/workspace/queue-status`
+// (services/workspace/queue-status.service). Each case calls the handler directly and pins status, content type and body (key order
 // included), plus the rows it can write: the AI placeholders queue-status marks as failed, the translations beside
 // them, and the retrieval traces. A value that changes per run is replaced by a mark: a time other than a seeded one,
 // a latency or age (`...Ms`), and a stack trace.

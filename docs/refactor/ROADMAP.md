@@ -3248,6 +3248,17 @@ run side by side under claims. No MCP tool calls bulk delete (the MCP deletes ar
 - Verify: `STD` with `test:db`; matrix expected JSON unchanged; the concurrency test shows no partial approval (first
   commit shows today's partial outcome).
 - Rollback: `REVERT`.
+- Roadmap correction (2026-12-30, W8-10). (1) After W7-03 both functions are in
+  `services/workspace/bulk-mutations.service.ts`, not `mutations.service.ts`. (2) `services/suggestions/bulk-approve.service.ts`
+  (approve-best) stays as it is. SPEC G8 and `db M2` name bulk approve and unapprove only, `db M2` calls approve-best
+  non-atomic across rows by design, and since W8-11 each of its approvals is one `UPDATE` that checks the status. One
+  statement for all rows would change its recorded output: `tests/fixtures/approve-best.expected.json` pins the audit
+  rows of a history option as created, approved, created, approved, and pins that a missing suggestion is skipped while
+  other rows are approved. (3) A race never left a partial approval in these two functions: the transaction failed as a
+  whole on the unique `(translation_id, version)`. The first commit pins that. Now the call waits for the other writer,
+  checks the status again, skips a row that no longer qualifies and writes the rest. (4) The status check and the row
+  locks are in one `SELECT ... FOR NO KEY UPDATE`, because `previousStatuses` needs the status before the `UPDATE`; the
+  write is one `UPDATE` of the locked rows.
 
 W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the wave below.
 

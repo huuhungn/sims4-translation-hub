@@ -30,6 +30,7 @@ export async function POST(
       suggestionId: params.id,
       approvedBy: getEditorId(request),
       warningOverrideReason: body.warningOverrideReason,
+      explicit: true,
     });
     const workspaceRow = await getWorkspaceStringById(`target:${result.translationId}`, {
       editorId: getEditorId(request),

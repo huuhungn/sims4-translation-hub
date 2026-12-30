@@ -8,12 +8,14 @@ import { formatErrorResponse } from '@/lib/errors';
 
 const bulkApproveBestSchema = z.object({
   ids: z.array(z.number().int().positive()),
+  // Also approve over human_edited drafts; without it they are skipped.
+  forceApprove: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
   try {
     const body = bulkApproveBestSchema.parse(await request.json());
-    const result = await bulkApproveHighestScoredTranslations(body.ids, getEditorId(request));
+    const result = await bulkApproveHighestScoredTranslations(body.ids, getEditorId(request), body.forceApprove);
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     console.error('Bulk approve best evaluation API error:', error);

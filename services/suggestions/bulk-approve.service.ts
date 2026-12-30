@@ -1,15 +1,18 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { translations } from '@/db/schema';
+import { isProtectedStatus } from '@/domain/translation-status';
 import { shouldDeferUnchangedPetBreedAutoApproval } from '@/lib/automation-approval-guards';
 import { approveTranslationSuggestion } from './crud.service';
 import { autoApproveWorkspaceOption } from './scores.service';
 import { getOptionScoreId, listWorkspaceOptions, parseCandidateScoreId } from './workspace-options.service';
 import type { CandidateScore, TranslationStatus } from '@/types';
 
+/** Skips approved rows, and human_edited drafts too unless `forceApprove` is set. */
 export async function bulkApproveHighestScoredTranslations(
   translationIds: number[],
-  approvedBy: string
+  approvedBy: string,
+  forceApprove = false
 ): Promise<{
   requestedCount: number;
   approvedCount: number;
@@ -43,7 +46,7 @@ export async function bulkApproveHighestScoredTranslations(
       .where(eq(translations.id, id))
       .limit(1);
 
-    if (!t || t.status === 'approved') continue;
+    if (!t || t.status === 'approved' || (isProtectedStatus(t.status) && !forceApprove)) continue;
 
     const scores = t.candidateScores as CandidateScore[] | null;
     if (!scores || !Array.isArray(scores)) continue;
@@ -62,20 +65,18 @@ export async function bulkApproveHighestScoredTranslations(
     try {
       let result;
       if (optionRef.kind === 'suggestion') {
-        result = await approveTranslationSuggestion({ suggestionId: optionRef.rawId, approvedBy });
-        approvedCount++;
-        approvedIds.push(id);
+        result = await approveTranslationSuggestion({ suggestionId: optionRef.rawId, approvedBy, explicit: forceApprove });
       } else if (optionRef.kind === 'history') {
         const options = await listWorkspaceOptions(id);
         const historyOpt = options.find((o) => getOptionScoreId(o) === bestCandidate.id);
         if (historyOpt) {
-          result = await autoApproveWorkspaceOption(historyOpt, approvedBy, 'trusted_rag_evidence');
-          approvedCount++;
-          approvedIds.push(id);
+          result = await autoApproveWorkspaceOption(historyOpt, approvedBy, 'trusted_rag_evidence', forceApprove);
         }
       }
 
       if (result) {
+        approvedCount++;
+        approvedIds.push(id);
         updated.push({
           id: result.translationId,
           status: result.status,

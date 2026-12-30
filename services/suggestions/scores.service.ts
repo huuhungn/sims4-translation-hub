@@ -600,10 +600,12 @@ function rankWorkspaceScores(
     }));
 }
 
+/** Returns null when the row is protected at UPDATE time and `explicit` is not set (see approveTranslationSuggestion). */
 export async function autoApproveWorkspaceOption(
   option: WorkspaceOptionDto,
   approvedBy: string,
-  policy: WorkspaceAutoApprovePolicy
+  policy: WorkspaceAutoApprovePolicy,
+  explicit = false
 ) {
   if (option.kind === 'history' || option.id < 0) {
     const materialized = await createTranslationSuggestion({
@@ -620,12 +622,14 @@ export async function autoApproveWorkspaceOption(
     return await approveTranslationSuggestion({
       suggestionId: materialized.suggestion.id,
       approvedBy,
+      explicit,
     });
   }
 
   return await approveTranslationSuggestion({
     suggestionId: option.rawId,
     approvedBy,
+    explicit,
   });
 }
 
@@ -789,19 +793,24 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       createdAt: now,
     });
 
-    // Strict auto-approve never replaces a protected row's text; only forceApprove (explicit best) may.
+    // Strict auto-approve never replaces a protected row's text; only forceApprove (explicit best) may. The status read
+    // above is stale once the tie-break judge has run, so the UPDATE checks it again and approves nothing then.
     const alreadyProtected = isProtectedStatus(translation.status);
     let autoApprovedOptionKey: string | null = null;
+    let protectedMeanwhile = false;
     if (input.autoApprove === true && recommendedOption && (!alreadyProtected || input.forceApprove === true)) {
-      await autoApproveWorkspaceOption(recommendedOption, input.evaluatedBy, autoApprovePolicy);
-      autoApprovedOptionKey = getWorkspaceOptionKey(recommendedOption);
+      const approved = await autoApproveWorkspaceOption(
+        recommendedOption, input.evaluatedBy, autoApprovePolicy, input.forceApprove === true
+      );
+      if (approved) autoApprovedOptionKey = getWorkspaceOptionKey(recommendedOption);
+      else protectedMeanwhile = true;
     }
     const bestBlockedReason =
       best ? getCandidateBlockedReasonForPolicy(best, autoApprovePolicy) : null;
     const approvalStatus =
       input.autoApprove !== true
         ? 'skipped'
-        : alreadyProtected && input.forceApprove !== true
+        : protectedMeanwhile || (alreadyProtected && input.forceApprove !== true)
           ? 'skipped'
         : autoApprovedOptionKey
           ? 'approved'

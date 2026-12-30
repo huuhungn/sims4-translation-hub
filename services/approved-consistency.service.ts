@@ -106,7 +106,7 @@ export async function applyApprovedConsistencyVariant(input: {
         source: 'tm',
         createdBy: input.editedBy,
       });
-      await approveTranslationSuggestion({ suggestionId: suggestion.id, approvedBy: input.editedBy });
+      await approveTranslationSuggestion({ suggestionId: suggestion.id, approvedBy: input.editedBy, explicit: true });
     }
 
     return { changedCount: plan.idsToChange.length };

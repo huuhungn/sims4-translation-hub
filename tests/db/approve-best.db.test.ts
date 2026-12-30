@@ -2,8 +2,8 @@
 // /api/workspace/strings/bulk-approve-best) writes translations, translation_versions and translation_suggestions only
 // through approveTranslationSuggestion and autoApproveWorkspaceOption (services/suggestions/scores.service.ts), so the
 // direct-writer scan cannot see it. Each case calls the route handler once on seeded rows and records today's outcome
-// (response, rows) in tests/fixtures/approve-best.expected.json: approved rows are skipped, human_edited rows are
-// approved over (W8-11 changes that; its fixture diff is the review item). autoApproveWorkspaceOption is reached here
+// (response, rows) in tests/fixtures/approve-best.expected.json: approved rows are skipped, human_edited rows too unless
+// the request sets forceApprove (W8-11). autoApproveWorkspaceOption is reached here
 // only on the history branch with the trusted_rag_evidence policy; its other callers (finalizeWorkspaceOptionEvaluations:
 // a non-history option, the bootstrap policy) are pinned by tests/db/approved-protection-approval.db.test.ts.
 // Regenerate the fixture (only when a reviewed behaviour change requires it):
@@ -33,7 +33,7 @@ const HISTORY_AT = new Date('2026-02-03T04:05:06.000Z');
 
 type Row = typeof translations.$inferSelect;
 // Seeded rows by label (the case's own name for each row); `ids` is the request body, in order.
-type Seeded = { rows: Record<string, Row>; ids: number[] };
+type Seeded = { rows: Record<string, Row>; ids: number[]; forceApprove?: true };
 
 function score(id: string, text: string, overrides: Partial<CandidateScore> = {}): CandidateScore {
   return {
@@ -53,35 +53,48 @@ async function addSuggestion(row: Row, text: string) {
   return suggestion;
 }
 
-// One row per translation status (needs_review and rejected included: approve-best skips only approved), labelled by
-// status.
+// One row per translation status, labelled by status.
 async function statusRows(): Promise<Record<string, Row>> {
   const { rows } = await seedTranslationStatuses(TRANSLATION_STATUSES);
   return Object.fromEntries(rows.map((row) => [row.status, row]));
 }
 
+// Rank 1 points at a ready suggestion: the approveTranslationSuggestion path.
+async function suggestionPerStatus(): Promise<Seeded> {
+  const rows = await statusRows();
+  for (const [label, row] of Object.entries(rows)) {
+    const suggestion = await addSuggestion(row, `Gợi ý ${label}`);
+    await setScores(row, [score(`SUG-${suggestion.id}`, suggestion.suggestedText)]);
+  }
+  return { rows, ids: Object.values(rows).map((row) => row.id) };
+}
+
+// Rank 1 points at a history option (a version row): the autoApproveWorkspaceOption path, which materializes it as a
+// `tm` suggestion and approves that.
+async function historyPerStatus(): Promise<Seeded> {
+  const rows = await statusRows();
+  for (const [label, row] of Object.entries(rows)) {
+    const [version] = await db
+      .insert(translationVersions)
+      .values({ translationId: row.id, version: row.version, vietnameseText: `Lịch sử ${label}`, editedBy: 'history-editor', createdAt: HISTORY_AT })
+      .returning();
+    await setScores(row, [score(`HIST-${version.id}`, version.vietnameseText)]);
+  }
+  return { rows, ids: Object.values(rows).map((row) => row.id) };
+}
+
 const CASES: Record<string, () => Promise<Seeded>> = {
-  // Rank 1 points at a ready suggestion: the approveTranslationSuggestion path.
-  'suggestion per status': async () => {
-    const rows = await statusRows();
-    for (const [label, row] of Object.entries(rows)) {
-      const suggestion = await addSuggestion(row, `Gợi ý ${label}`);
-      await setScores(row, [score(`SUG-${suggestion.id}`, suggestion.suggestedText)]);
-    }
-    return { rows, ids: Object.values(rows).map((row) => row.id) };
-  },
-  // Rank 1 points at a history option (a version row): the autoApproveWorkspaceOption path, which materializes it as a
-  // `tm` suggestion and approves that.
-  'history per status': async () => {
-    const rows = await statusRows();
-    for (const [label, row] of Object.entries(rows)) {
-      const [version] = await db
-        .insert(translationVersions)
-        .values({ translationId: row.id, version: row.version, vietnameseText: `Lịch sử ${label}`, editedBy: 'history-editor', createdAt: HISTORY_AT })
-        .returning();
-      await setScores(row, [score(`HIST-${version.id}`, version.vietnameseText)]);
-    }
-    return { rows, ids: Object.values(rows).map((row) => row.id) };
+  'suggestion per status': suggestionPerStatus,
+  'history per status': historyPerStatus,
+  'suggestion per status, forceApprove': async () => ({ ...(await suggestionPerStatus()), forceApprove: true }),
+  'history per status, forceApprove': async () => ({ ...(await historyPerStatus()), forceApprove: true }),
+  // The requested row is pending, so the pre-check passes; the approval would write the approved owner row, and the
+  // status check in the UPDATE stops it, as it does for a row that is approved after the pre-check.
+  'suggestion of an approved row': async () => {
+    const { rows: [requested, approved] } = await seedTranslationStatuses(['pending', 'approved']);
+    const borrowed = await addSuggestion(approved, 'Gợi ý của dòng đã duyệt');
+    await setScores(requested, [score(`SUG-${borrowed.id}`, borrowed.suggestedText)]);
+    return { rows: { requested, approved }, ids: [requested.id] };
   },
   // Every skip branch, one pending row each, plus request ids that never reach a row. 'suggestion of another row' is
   // not a skip: its rank 1 names a ready suggestion of 'suggestion owner' (not requested), and today that approves the
@@ -176,7 +189,7 @@ test('the fixture covers exactly these cases', { skip: UPDATE }, () => {
 
 for (const [name, seed] of Object.entries(CASES)) {
   test(`POST /api/workspace/strings/bulk-approve-best (bulkApproveHighestScoredTranslations), ${name}: outcome matches the fixture`, async () => {
-    const { rows, ids } = await seed();
+    const { rows, ids, forceApprove } = await seed();
     const names = new Map<string, string>();
     for (const [label, row] of Object.entries(rows)) {
       names.set(row.instanceId, `<instance ${label}>`);
@@ -187,7 +200,7 @@ for (const [name, seed] of Object.entries(CASES)) {
     const before = (await readTables()).translations;
 
     const response = await bulkApproveBest(new NextRequest('http://localhost/api/workspace/strings/bulk-approve-best', {
-      method: 'POST', headers: { 'x-editor-id': EDITOR }, body: JSON.stringify({ ids }),
+      method: 'POST', headers: { 'x-editor-id': EDITOR }, body: JSON.stringify({ ids, forceApprove }),
     }));
     const returns = { status: response.status, body: await response.json() };
 

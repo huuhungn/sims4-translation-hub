@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { asc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db';
 import { translations } from '../../db/schema';
@@ -79,6 +80,15 @@ export type RunArgs = {
   reportPath: string | null;
   jsonReportPath: string | null;
 };
+
+export type RunHooks = {
+  /** Receives every status line; the console by default. */
+  log?: (line: string) => void;
+  /** Ends the run at its next hub call, job poll or audit slice; the promise rejects with the signal's reason. */
+  signal?: AbortSignal;
+};
+
+type RunContext = RunArgs & { log: (line: string) => void; signal?: AbortSignal };
 
 type FreshnessContext = {
   evaluationVersion: string;
@@ -403,7 +413,8 @@ async function selectRows(
   limit: number,
   includeApprovedWarnings: boolean,
   freshness: FreshnessContext,
-  startAfterId: number | null
+  startAfterId: number | null,
+  signal: AbortSignal | undefined
 ): Promise<SelectedRow[]> {
   const liveQueuedIds = await listLiveQueuedTranslationIds();
   const candidates = (await loadAutomationCandidates(Math.max(limit * 8, 3000), startAfterId)).filter((row) => !liveQueuedIds.has(row.id));
@@ -442,7 +453,7 @@ async function selectRows(
   }
 
   if (includeApprovedWarnings) {
-    const warningReport = await buildApprovedWarningReviewReport({ reportPath: null });
+    const warningReport = await buildApprovedWarningReviewReport({ reportPath: null, signal });
     const approvedRows = await loadRowsByIds(warningReport.rows.map((row) => row.translationId).filter((id) => !liveQueuedIds.has(id)));
     for (const row of approvedRows) {
       addSelection(selected, seen, row, 'approved_warning_evidence', 'Approved warning row is included for evidence refresh only.', freshness);
@@ -463,7 +474,7 @@ async function saveState(state: RunState): Promise<void> {
   await writeRunState(state);
 }
 
-async function applyStopRequest(state: RunState, checkpoint: string): Promise<boolean> {
+async function applyStopRequest(args: RunContext, state: RunState, checkpoint: string): Promise<boolean> {
   if (state.stopReason) return false;
   const request = await readStopRequest(state.runId);
   if (!request) return false;
@@ -471,7 +482,7 @@ async function applyStopRequest(state: RunState, checkpoint: string): Promise<bo
     `Safe stop requested at ${request.requestedAt} by ${request.requestedBy}: ${request.reason} ` +
     `(checkpoint: ${checkpoint}).`;
   await saveState(state);
-  console.log(`[full-game-automation] safe stop requested: ${state.stopReason}`);
+  args.log(`[full-game-automation] safe stop requested: ${state.stopReason}`);
   return true;
 }
 
@@ -483,7 +494,7 @@ async function loadState(runId: string): Promise<RunState> {
   };
 }
 
-async function createState(args: RunArgs): Promise<RunState> {
+async function createState(args: RunContext): Promise<RunState> {
   const runId = args.runId ?? `full-game-${timestampSlug()}-${randomUUID().slice(0, 8)}`;
   const freshness = await getFreshnessContext();
   const now = new Date().toISOString();
@@ -491,7 +502,7 @@ async function createState(args: RunArgs): Promise<RunState> {
     runId,
     createdAt: now,
     updatedAt: now,
-    selectedRows: await selectRows(args.limit, args.includeApprovedWarnings, freshness, args.startAfterId),
+    selectedRows: await selectRows(args.limit, args.includeApprovedWarnings, freshness, args.startAfterId, args.signal),
     nextIndex: 0,
     windowSize: args.windowSize,
     translateChunkSize: args.translateChunkSize,
@@ -528,17 +539,19 @@ async function listMatchingJobs(input: {
   return batches.flatMap((batch) => batch.jobs).filter((job) => intersects(job, idSet) && createdAfter(job, input.sinceMs));
 }
 
-async function waitForRelevantJobs(args: RunArgs, kind: OpsJobKind, ids: number[], sinceMs: number | null): Promise<OpsJobRow[]> {
+async function waitForRelevantJobs(args: RunContext, kind: OpsJobKind, ids: number[], sinceMs: number | null): Promise<OpsJobRow[]> {
   if (ids.length === 0) return [];
   const startedAt = Date.now();
   while (true) {
+    args.signal?.throwIfAborted();
     const live = await listMatchingJobs({ kind, ids, statuses: LIVE_STATUSES, sinceMs });
     if (live.length === 0) break;
     if (Date.now() - startedAt > args.timeoutMs) {
       throw new Error(`Timed out waiting for ${kind} jobs: ${live.map((job) => `${job.id}:${job.status}`).join(', ')}`);
     }
-    console.log(`[full-game-automation] waiting for ${live.length} ${kind} job(s).`);
-    await new Promise((resolve) => setTimeout(resolve, args.intervalMs));
+    args.log(`[full-game-automation] waiting for ${live.length} ${kind} job(s).`);
+    // An abort ends the wait early; the check at the top of the loop then throws its reason.
+    await sleep(args.intervalMs, undefined, { signal: args.signal }).catch(() => undefined);
   }
   return listMatchingJobs({ kind, ids, statuses: TERMINAL_STATUSES, sinceMs });
 }
@@ -551,15 +564,20 @@ function incrementRecord<T extends string>(record: Record<T, number>, key: T): v
   record[key] = (record[key] ?? 0) + 1;
 }
 
-async function approveBest(args: RunArgs, ids: number[]): Promise<BulkApproveBestResponse> {
+async function postToHub<T>(args: RunContext, pathname: string, body: unknown): Promise<T> {
+  args.signal?.throwIfAborted();
+  return apiPost<T>(args.baseUrl, EDITOR_ID, pathname, body);
+}
+
+async function approveBest(args: RunContext, ids: number[]): Promise<BulkApproveBestResponse> {
   const uniqueIds = [...new Set(ids)].filter((id) => Number.isInteger(id) && id > 0);
   if (uniqueIds.length === 0) {
     return { requestedCount: 0, approvedCount: 0, skippedCount: 0, approvedIds: [] };
   }
-  return apiPost<BulkApproveBestResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/strings/bulk-approve-best', { ids: uniqueIds });
+  return postToHub<BulkApproveBestResponse>(args, '/api/workspace/strings/bulk-approve-best', { ids: uniqueIds });
 }
 
-async function queueWindow(args: RunArgs, state: RunState): Promise<void> {
+async function queueWindow(args: RunContext, state: RunState): Promise<void> {
   const rows = state.selectedRows.slice(state.nextIndex, state.nextIndex + state.windowSize);
   if (rows.length === 0) return;
   const index = Math.floor(state.nextIndex / state.windowSize) + 1;
@@ -572,7 +590,7 @@ async function queueWindow(args: RunArgs, state: RunState): Promise<void> {
 
   if (translateIds.length > 0) {
     translateQueuedAtMs = Date.now();
-    const response = await apiPost<BatchTranslateResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/batch-translate', {
+    const response = await postToHub<BatchTranslateResponse>(args, '/api/workspace/batch-translate', {
       translationIds: translateIds,
       chunkSize: state.translateChunkSize,
     });
@@ -609,17 +627,17 @@ async function queueWindow(args: RunArgs, state: RunState): Promise<void> {
     finishedAt: null,
   });
   await saveState(state);
-  console.log(`[full-game-automation] queued window ${index}: ids=${ids.length}, translate=${acceptedTranslateIds.length}, runCircuitKey=${runCircuitKey}`);
+  args.log(`[full-game-automation] queued window ${index}: ids=${ids.length}, translate=${acceptedTranslateIds.length}, runCircuitKey=${runCircuitKey}`);
 }
 
-async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightWindow, mode: EvaluationMode): Promise<EvaluationQueueResponse> {
+async function queueEvaluation(args: RunContext, state: RunState, window: InFlightWindow, mode: EvaluationMode): Promise<EvaluationQueueResponse> {
   const isDeepReviewPass = mode === 'deep' && window.deepEvaluateIds.length > 0;
   const ids = isDeepReviewPass ? window.deepEvaluateIds : window.evaluateIds;
   if (ids.length === 0) {
     throw new Error(`Cannot queue ${mode} evaluation for window ${window.index}: no translation ids selected`);
   }
   const queuedAt = Date.now();
-  const response = await apiPost<EvaluationQueueResponse>(args.baseUrl, EDITOR_ID, '/api/workspace/evaluate', {
+  const response = await postToHub<EvaluationQueueResponse>(args, '/api/workspace/evaluate', {
     translationIds: ids,
     autoApprove: false,
     forceApprove: false,
@@ -639,11 +657,11 @@ async function queueEvaluation(args: RunArgs, state: RunState, window: InFlightW
     state.queuedEvaluationIds = [...new Set([...state.queuedEvaluationIds, ...ids])];
   }
   await saveState(state);
-  console.log(`[full-game-automation] queued ${mode} evaluation window ${window.index}: requested=${response.requestedCount}, eligible=${response.eligibleCount}, queued=${response.queuedCount}, skipped=${response.skippedCount}`);
+  args.log(`[full-game-automation] queued ${mode} evaluation window ${window.index}: requested=${response.requestedCount}, eligible=${response.eligibleCount}, queued=${response.queuedCount}, skipped=${response.skippedCount}`);
   return response;
 }
 
-async function finishWindow(args: RunArgs, state: RunState, window: InFlightWindow, failedJobCount: number): Promise<void> {
+async function finishWindow(args: RunContext, state: RunState, window: InFlightWindow, failedJobCount: number): Promise<void> {
   const freshness = await getFreshnessContext();
   const rows = await loadRowsByIds(window.ids);
   const nonApprovedRows = rows.filter((row) => row.status !== 'approved');
@@ -710,7 +728,7 @@ function classificationForApprovedId(row: RunRow, approvedIds: number[], freshne
   return classifyRow(row, freshness);
 }
 
-async function maybeQueueDeepReview(args: RunArgs, state: RunState, window: InFlightWindow): Promise<boolean> {
+async function maybeQueueDeepReview(args: RunContext, state: RunState, window: InFlightWindow): Promise<boolean> {
   if (state.deepReviewLimit <= 0) return false;
   const freshness = await getFreshnessContext();
   const rows = await loadRowsByIds(window.ids);
@@ -729,7 +747,7 @@ async function maybeQueueDeepReview(args: RunArgs, state: RunState, window: InFl
   return true;
 }
 
-async function pollInFlight(args: RunArgs, state: RunState): Promise<void> {
+async function pollInFlight(args: RunContext, state: RunState): Promise<void> {
   const window = state.inFlightWindow;
   if (!window) return;
   let failedJobCount = 0;
@@ -768,7 +786,7 @@ function countBy<T extends string>(items: T[]): Record<T, number> {
   }, {} as Record<T, number>);
 }
 
-async function buildReportModel(state: RunState) {
+async function buildReportModel(args: RunContext, state: RunState) {
   const freshness = await getFreshnessContext();
   const selectedRows = await loadRowsByIds(state.selectedRows.map((row) => row.id));
   const selectedById = new Map(selectedRows.map((row) => [row.id, row]));
@@ -806,7 +824,8 @@ async function buildReportModel(state: RunState) {
       sourcePreview: row.sourcePreview,
       workspaceHref: `/workspace?focusTranslationId=${row.id}&focusSource=full_game_automation`,
     }));
-  const approvedWarningReport: ApprovedWarningReviewReport | null = await buildApprovedWarningReviewReport({ reportPath: null }).catch(() => null);
+  const approvedWarningReport: ApprovedWarningReviewReport | null = await buildApprovedWarningReviewReport({ reportPath: null, signal: args.signal }).catch(() => null);
+  args.signal?.throwIfAborted();
 
   return {
     runId: state.runId,
@@ -847,8 +866,8 @@ function formatRecord(record: Record<string, number>): string[] {
   return entries.length ? entries.map(([key, value]) => `- ${key}: ${value}`) : ['- none'];
 }
 
-async function writeReports(state: RunState): Promise<void> {
-  const report = await buildReportModel(state);
+async function writeReports(args: RunContext, state: RunState): Promise<void> {
+  const report = await buildReportModel(args, state);
   const lines = [
     '# Full Game Automation Run',
     '',
@@ -920,14 +939,15 @@ async function writeReports(state: RunState): Promise<void> {
   await saveState(state);
 }
 
-export async function runFullGameAutomation(args: RunArgs): Promise<void> {
+export async function runFullGameAutomation(options: RunArgs, hooks: RunHooks = {}): Promise<void> {
+  const args: RunContext = { ...options, log: hooks.log ?? console.log, signal: hooks.signal };
   const state = args.resume ? await loadState(args.resume) : await createState(args);
   if (args.resume && args.maxLlmOptions !== null && state.maxLlmOptions !== args.maxLlmOptions) {
-    console.log(`[full-game-automation] overriding max LLM options for resumed run: ${state.maxLlmOptions ?? 'default'} -> ${args.maxLlmOptions}`);
+    args.log(`[full-game-automation] overriding max LLM options for resumed run: ${state.maxLlmOptions ?? 'default'} -> ${args.maxLlmOptions}`);
     state.maxLlmOptions = args.maxLlmOptions;
   }
   if (args.resume && args.clearStop && state.stopReason) {
-    console.log(`[full-game-automation] clearing previous stop reason before resume: ${state.stopReason}`);
+    args.log(`[full-game-automation] clearing previous stop reason before resume: ${state.stopReason}`);
     state.stopReason = null;
   }
   if (args.resume && args.clearStop) {
@@ -937,30 +957,30 @@ export async function runFullGameAutomation(args: RunArgs): Promise<void> {
 
   if (state.inFlightWindow && args.poll) {
     await pollInFlight(args, state);
-    await applyStopRequest(state, `after in-flight window ${state.windows.at(-1)?.index ?? 'unknown'}`);
-    await writeReports(state);
-    console.log(`[full-game-automation] state=${statePath(state.runId)}`);
-    console.log(`[full-game-automation] report=${state.reportPath}`);
-    console.log(`[full-game-automation] json=${state.jsonReportPath}`);
+    await applyStopRequest(args, state, `after in-flight window ${state.windows.at(-1)?.index ?? 'unknown'}`);
+    await writeReports(args, state);
+    args.log(`[full-game-automation] state=${statePath(state.runId)}`);
+    args.log(`[full-game-automation] report=${state.reportPath}`);
+    args.log(`[full-game-automation] json=${state.jsonReportPath}`);
     return;
   }
 
   while (!state.stopReason && state.nextIndex < state.selectedRows.length && !state.inFlightWindow) {
-    if (await applyStopRequest(state, 'before next window')) break;
+    if (await applyStopRequest(args, state, 'before next window')) break;
     await queueWindow(args, state);
     if (args.poll && state.inFlightWindow) {
       await pollInFlight(args, state);
-      await applyStopRequest(state, `after window ${state.windows.at(-1)?.index ?? 'unknown'}`);
-      await writeReports(state);
+      await applyStopRequest(args, state, `after window ${state.windows.at(-1)?.index ?? 'unknown'}`);
+      await writeReports(args, state);
     }
     if (args.stopAfterWindow || !args.poll) break;
   }
 
-  await writeReports(state);
-  console.log(`[full-game-automation] state=${statePath(state.runId)}`);
-  console.log(`[full-game-automation] report=${state.reportPath}`);
-  console.log(`[full-game-automation] json=${state.jsonReportPath}`);
+  await writeReports(args, state);
+  args.log(`[full-game-automation] state=${statePath(state.runId)}`);
+  args.log(`[full-game-automation] report=${state.reportPath}`);
+  args.log(`[full-game-automation] json=${state.jsonReportPath}`);
   if (state.stopReason) {
-    console.log(`[full-game-automation] stopped: ${state.stopReason}`);
+    args.log(`[full-game-automation] stopped: ${state.stopReason}`);
   }
 }

@@ -153,6 +153,8 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'services/workspace/assignment.ts',
     'services/workspace/dictionary-sync.service.ts',
     'services/workspace/export.service.ts',
+    'services/workspace/query.service.ts',
+    'services/workspace/detail.service.ts',
   ],
   'workers/batch-translate.worker.ts': 'workers/batch-translate.worker.ts',
   'workers/evaluation.worker.ts': [

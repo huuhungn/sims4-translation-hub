@@ -2917,6 +2917,11 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
   approved-row risk.
 - Acceptance: matrix (W0-09a-c) and bulk-delete expected JSON unchanged.
 - Rollback: `REVERT`.
+- Roadmap correction (W7-03 executor, 2026-12-30): the named range is 996 lines; with its imports and private types one
+  file would pass the 1,000-line cap of SPEC G6, so it lands in two. `ensureWorkspaceTargetForRowId`, autosave, approve,
+  unapprove and `deleteWorkspaceString` go into `mutations.service.ts`; `bulkDeleteTranslations` through
+  `bulkUnapproveTranslations`, with the semantic batch helpers W7-02a left behind, go into `bulk-mutations.service.ts`.
+  The later waves that name `mutations.service.ts` for a bulk function (W8-03a, W8-10) find it in the second file.
 
 ### W7-04 Evaluation service: remaining split and `run-row`
 - Type: pure-move; Size: block moves plus ~100; Deps: D4; Parallel: yes with W7-01..W7-03, W7-05..W7-07; OWNER-NOTIFY: no

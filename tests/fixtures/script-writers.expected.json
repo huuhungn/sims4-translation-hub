@@ -1,0 +1,1562 @@
+{
+  "reevaluate-fallback-scores: no flags: reads and reports only": {
+    "exitCode": 0,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": true,
+        "queue": false,
+        "poll": false,
+        "targetCount": 3,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "human_edited",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 0,
+        "skippedCount": 0,
+        "completedJobs": 0,
+        "failedJobs": 0,
+        "markedNotScoredRows": 0,
+        "markedNotScoredScores": 0,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 3,
+            "status": "human_edited",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: audit (dry-run)",
+        "Targets: 3",
+        "Queued: 0",
+        "Skipped: 0",
+        "Completed jobs: 0",
+        "Failed jobs: 0",
+        "Marked not scored rows: 0",
+        "Marked not scored scores: 0",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- human_edited: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        "- #3 [human_edited] fallbackScores=1, bestFallback=1, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {},
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --mark-not-scored marks every legacy score, a dry run in its own summary": {
+    "exitCode": 0,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": true,
+        "queue": false,
+        "poll": false,
+        "targetCount": 3,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "human_edited",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 0,
+        "skippedCount": 0,
+        "completedJobs": 0,
+        "failedJobs": 0,
+        "markedNotScoredRows": 3,
+        "markedNotScoredScores": 4,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 3,
+            "status": "human_edited",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: audit (dry-run)",
+        "Targets: 3",
+        "Queued: 0",
+        "Skipped: 0",
+        "Completed jobs: 0",
+        "Failed jobs: 0",
+        "Marked not scored rows: 3",
+        "Marked not scored scores: 4",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- human_edited: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        "- #3 [human_edited] fallbackScores=1, bestFallback=1, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {
+      "1 approved": {
+        "candidateScores": [
+          {
+            "text": "A1",
+            "score": 0,
+            "reasoning": "Lý do A1",
+            "scoreStatus": "not_scored",
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false
+          },
+          {
+            "text": "A2",
+            "score": 8,
+            "reasoning": "Lý do A2"
+          },
+          {
+            "text": "A3",
+            "score": 0.1,
+            "reasoning": "Lý do A3",
+            "scoreStatus": "not_scored",
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false,
+            "qualityFallbackReason": "bad JSON"
+          }
+        ],
+        "confidenceScore": 8,
+        "evaluationReason": "Lý do A2",
+        "updatedAt": "<now>"
+      },
+      "2 pending": {
+        "candidateScores": [
+          {
+            "text": "B1",
+            "score": 0,
+            "reasoning": "Lý do B1",
+            "scoreStatus": "not_scored",
+            "blockedReason": "Kept reason",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false
+          }
+        ],
+        "confidenceScore": null,
+        "evaluationReason": null,
+        "updatedAt": "<now>"
+      },
+      "3 human_edited": {
+        "candidateScores": [
+          {
+            "text": "C1",
+            "score": 9,
+            "reasoning": "Lý do C1",
+            "scoreStatus": "not_scored",
+            "scorePercent": 90,
+            "absoluteScore": 1,
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "autoApproveEligible": false,
+            "qualityFallbackReason": "timeout"
+          }
+        ],
+        "confidenceScore": null,
+        "evaluationReason": null,
+        "updatedAt": "<now>"
+      }
+    },
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --mark-not-scored --limit 2": {
+    "exitCode": 0,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": true,
+        "queue": false,
+        "poll": false,
+        "targetCount": 2,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 0,
+        "skippedCount": 0,
+        "completedJobs": 0,
+        "failedJobs": 0,
+        "markedNotScoredRows": 2,
+        "markedNotScoredScores": 3,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: audit (dry-run)",
+        "Targets: 2",
+        "Queued: 0",
+        "Skipped: 0",
+        "Completed jobs: 0",
+        "Failed jobs: 0",
+        "Marked not scored rows: 2",
+        "Marked not scored scores: 3",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {
+      "1 approved": {
+        "candidateScores": [
+          {
+            "text": "A1",
+            "score": 0,
+            "reasoning": "Lý do A1",
+            "scoreStatus": "not_scored",
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false
+          },
+          {
+            "text": "A2",
+            "score": 8,
+            "reasoning": "Lý do A2"
+          },
+          {
+            "text": "A3",
+            "score": 0.1,
+            "reasoning": "Lý do A3",
+            "scoreStatus": "not_scored",
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false,
+            "qualityFallbackReason": "bad JSON"
+          }
+        ],
+        "confidenceScore": 8,
+        "evaluationReason": "Lý do A2",
+        "updatedAt": "<now>"
+      },
+      "2 pending": {
+        "candidateScores": [
+          {
+            "text": "B1",
+            "score": 0,
+            "reasoning": "Lý do B1",
+            "scoreStatus": "not_scored",
+            "blockedReason": "Kept reason",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false
+          }
+        ],
+        "confidenceScore": null,
+        "evaluationReason": null,
+        "updatedAt": "<now>"
+      }
+    },
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --queue with options and a password": {
+    "exitCode": 0,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": false,
+        "queue": true,
+        "poll": false,
+        "targetCount": 3,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "human_edited",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 3,
+        "skippedCount": 0,
+        "completedJobs": 0,
+        "failedJobs": 0,
+        "markedNotScoredRows": 0,
+        "markedNotScoredScores": 0,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 3,
+            "status": "human_edited",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/api/workspace/evaluate",
+        "authorization": "Basic YWRtaW46bm90LWEtcmVhbC1wYXNzd29yZA==",
+        "body": {
+          "translationIds": [
+            1,
+            2,
+            3
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 2,
+          "rowTimeoutMs": 20000,
+          "evaluationMode": "quality"
+        }
+      }
+    ],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: queue",
+        "Targets: 3",
+        "Queued: 3",
+        "Skipped: 0",
+        "Completed jobs: 0",
+        "Failed jobs: 0",
+        "Marked not scored rows: 0",
+        "Marked not scored scores: 0",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- human_edited: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        "- #3 [human_edited] fallbackScores=1, bestFallback=1, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {},
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --queue --dry-run still queues": {
+    "exitCode": 0,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": true,
+        "queue": true,
+        "poll": false,
+        "targetCount": 3,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "human_edited",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 3,
+        "skippedCount": 0,
+        "completedJobs": 0,
+        "failedJobs": 0,
+        "markedNotScoredRows": 0,
+        "markedNotScoredScores": 0,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 3,
+            "status": "human_edited",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/api/workspace/evaluate",
+        "authorization": null,
+        "body": {
+          "translationIds": [
+            1,
+            2,
+            3
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 600000,
+          "evaluationMode": "quality"
+        }
+      }
+    ],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: queue (dry-run)",
+        "Targets: 3",
+        "Queued: 3",
+        "Skipped: 0",
+        "Completed jobs: 0",
+        "Failed jobs: 0",
+        "Marked not scored rows: 0",
+        "Marked not scored scores: 0",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- human_edited: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        "- #3 [human_edited] fallbackScores=1, bestFallback=1, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {},
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --queue --poll marks the scores when every job completed": {
+    "exitCode": 0,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": false,
+        "queue": true,
+        "poll": true,
+        "targetCount": 3,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "human_edited",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 3,
+        "skippedCount": 0,
+        "completedJobs": 3,
+        "failedJobs": 0,
+        "markedNotScoredRows": 3,
+        "markedNotScoredScores": 4,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 3,
+            "status": "human_edited",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/api/workspace/evaluate",
+        "authorization": null,
+        "body": {
+          "translationIds": [
+            1,
+            2,
+            3
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 600000,
+          "evaluationMode": "quality"
+        }
+      }
+    ],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: queue",
+        "Targets: 3",
+        "Queued: 3",
+        "Skipped: 0",
+        "Completed jobs: 3",
+        "Failed jobs: 0",
+        "Marked not scored rows: 3",
+        "Marked not scored scores: 4",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- human_edited: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        "- #3 [human_edited] fallbackScores=1, bestFallback=1, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {
+      "1 approved": {
+        "candidateScores": [
+          {
+            "text": "A1",
+            "score": 0,
+            "reasoning": "Lý do A1",
+            "scoreStatus": "not_scored",
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false
+          },
+          {
+            "text": "A2",
+            "score": 8,
+            "reasoning": "Lý do A2"
+          },
+          {
+            "text": "A3",
+            "score": 0.1,
+            "reasoning": "Lý do A3",
+            "scoreStatus": "not_scored",
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false,
+            "qualityFallbackReason": "bad JSON"
+          }
+        ],
+        "confidenceScore": 8,
+        "evaluationReason": "Lý do A2",
+        "updatedAt": "<now>"
+      },
+      "2 pending": {
+        "candidateScores": [
+          {
+            "text": "B1",
+            "score": 0,
+            "reasoning": "Lý do B1",
+            "scoreStatus": "not_scored",
+            "blockedReason": "Kept reason",
+            "llmFallbackReason": "timeout",
+            "autoApproveEligible": false
+          }
+        ],
+        "confidenceScore": null,
+        "evaluationReason": null,
+        "updatedAt": "<now>"
+      },
+      "3 human_edited": {
+        "candidateScores": [
+          {
+            "text": "C1",
+            "score": 9,
+            "reasoning": "Lý do C1",
+            "scoreStatus": "not_scored",
+            "scorePercent": 90,
+            "absoluteScore": 1,
+            "blockedReason": "The evaluator did not return a usable score; retry evaluation before approval.",
+            "autoApproveEligible": false,
+            "qualityFallbackReason": "timeout"
+          }
+        ],
+        "confidenceScore": null,
+        "evaluationReason": null,
+        "updatedAt": "<now>"
+      }
+    },
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --queue --poll marks nothing when a job failed": {
+    "exitCode": 1,
+    "stderr": [],
+    "summary": [
+      {
+        "dryRun": false,
+        "queue": true,
+        "poll": true,
+        "targetCount": 3,
+        "statusBreakdown": [
+          {
+            "status": "approved",
+            "rows": 1
+          },
+          {
+            "status": "human_edited",
+            "rows": 1
+          },
+          {
+            "status": "pending",
+            "rows": 1
+          }
+        ],
+        "queuedCount": 3,
+        "skippedCount": 0,
+        "completedJobs": 2,
+        "failedJobs": 1,
+        "markedNotScoredRows": 0,
+        "markedNotScoredScores": 0,
+        "reportPath": ".omx/reports/reevaluate-fallback-scores-<now>.md",
+        "samples": [
+          {
+            "translationId": 1,
+            "status": "approved",
+            "fallbackScoreCount": 2,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 2,
+            "status": "pending",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 0,
+            "sampleReason": "timeout"
+          },
+          {
+            "translationId": 3,
+            "status": "human_edited",
+            "fallbackScoreCount": 1,
+            "notScoredCount": 0,
+            "bestFallbackScorePercent": 1,
+            "sampleReason": "timeout"
+          }
+        ],
+        "startedAt": "<now>",
+        "finishedAt": "<now>"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/api/workspace/evaluate",
+        "authorization": null,
+        "body": {
+          "translationIds": [
+            1,
+            2,
+            3
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 600000,
+          "evaluationMode": "quality"
+        }
+      }
+    ],
+    "reports": {
+      ".omx/reports/reevaluate-fallback-scores-<now>.md": [
+        "# Fallback Score Re-Evaluation",
+        "",
+        "Started: <now>",
+        "Finished: <now>",
+        "Mode: queue",
+        "Targets: 3",
+        "Queued: 3",
+        "Skipped: 0",
+        "Completed jobs: 2",
+        "Failed jobs: 1",
+        "Marked not scored rows: 0",
+        "Marked not scored scores: 0",
+        "",
+        "## Status Breakdown",
+        "- approved: 1",
+        "- human_edited: 1",
+        "- pending: 1",
+        "",
+        "## Samples",
+        "- #1 [approved] fallbackScores=2, bestFallback=1, reason=timeout",
+        "- #2 [pending] fallbackScores=1, bestFallback=0, reason=timeout",
+        "- #3 [human_edited] fallbackScores=1, bestFallback=1, reason=timeout",
+        ""
+      ]
+    },
+    "changed": {},
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "reevaluate-fallback-scores: --queue against a hub that refuses": {
+    "exitCode": 1,
+    "stderr": [
+      "The queue is down"
+    ],
+    "summary": [],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "/api/workspace/evaluate",
+        "authorization": null,
+        "body": {
+          "translationIds": [
+            1,
+            2,
+            3
+          ],
+          "autoApprove": false,
+          "forceApprove": false,
+          "chunkSize": 1,
+          "rowTimeoutMs": 600000,
+          "evaluationMode": "quality"
+        }
+      }
+    ],
+    "reports": {},
+    "changed": {},
+    "versions": 0,
+    "suggestions": 0,
+    "audit": 0
+  },
+  "load-locale-strings": {
+    "no folder": {
+      "exitCode": 1,
+      "stdout": [],
+      "stderr": [
+        "Usage: npx tsx scripts/etl/load-locale-strings.ts <dir>"
+      ]
+    },
+    "first load": {
+      "run": {
+        "exitCode": 0,
+        "stdout": [
+          "[load-locale-strings] French.jsonl: 4 rows {\"inserted\":3,\"changed\":0,\"unchanged\":0,\"invalid\":1}",
+          "[load-locale-strings] German.jsonl: 1 rows {\"inserted\":1,\"changed\":0,\"unchanged\":0,\"invalid\":0}",
+          "[load-locale-strings] Vietnamese.jsonl: 1 rows {\"inserted\":0,\"changed\":0,\"unchanged\":0,\"invalid\":1}"
+        ],
+        "stderr": []
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Texte français",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Autre texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Sans anglais",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "German",
+          "pack": "BASE_GAME",
+          "value": "Deutscher Text",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        }
+      ],
+      "importRuns": [
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 3,
+          "processedCount": 3,
+          "insertedCount": 3,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 1,
+          "processedCount": 1,
+          "insertedCount": 1,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "changedTranslations": {},
+      "versions": 0,
+      "suggestions": 0,
+      "jobs": []
+    },
+    "second load": {
+      "run": {
+        "exitCode": 0,
+        "stdout": [
+          "[load-locale-strings] French.jsonl: 2 rows {\"inserted\":0,\"changed\":1,\"unchanged\":1,\"invalid\":0}"
+        ],
+        "stderr": []
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Nouveau texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "changed"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Autre texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Sans anglais",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "German",
+          "pack": "BASE_GAME",
+          "value": "Deutscher Text",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        }
+      ],
+      "importRuns": [
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 3,
+          "processedCount": 3,
+          "insertedCount": 3,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 1,
+          "processedCount": 1,
+          "insertedCount": 1,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 2,
+          "processedCount": 2,
+          "insertedCount": 0,
+          "changedCount": 1,
+          "unchangedCount": 1,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "changedTranslations": {},
+      "versions": 0,
+      "suggestions": 0,
+      "jobs": []
+    },
+    "an English file": {
+      "run": {
+        "exitCode": 1,
+        "stdout": [
+          "[load-locale-strings] Danish.jsonl: 1 rows {\"inserted\":1,\"changed\":0,\"unchanged\":0,\"invalid\":0}"
+        ],
+        "stderr": [
+          "Error: English.jsonl: only non-English rows with a language are loaded here"
+        ]
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "Danish",
+          "pack": "BASE_GAME",
+          "value": "Dansk tekst",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Nouveau texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "changed"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Autre texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Sans anglais",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "German",
+          "pack": "BASE_GAME",
+          "value": "Deutscher Text",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        }
+      ],
+      "importRuns": [
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 3,
+          "processedCount": 3,
+          "insertedCount": 3,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 1,
+          "processedCount": 1,
+          "insertedCount": 1,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 2,
+          "processedCount": 2,
+          "insertedCount": 0,
+          "changedCount": 1,
+          "unchangedCount": 1,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 1,
+          "processedCount": 1,
+          "insertedCount": 1,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "changedTranslations": {},
+      "versions": 0,
+      "suggestions": 0,
+      "jobs": []
+    },
+    "a row without a language": {
+      "run": {
+        "exitCode": 1,
+        "stdout": [],
+        "stderr": [
+          "Error: Italian.jsonl: only non-English rows with a language are loaded here"
+        ]
+      },
+      "sources": [
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "Danish",
+          "pack": "BASE_GAME",
+          "value": "Dansk tekst",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source approved",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "English",
+          "pack": "BASE_GAME",
+          "value": "English source human_edited",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Nouveau texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "changed"
+        },
+        {
+          "instanceId": "0x000000000000A051",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Autre texte",
+          "sourceLifecycle": "active",
+          "lastImportState": "unchanged"
+        },
+        {
+          "instanceId": "0x000000000000A0F1",
+          "lang": "French",
+          "pack": "BASE_GAME",
+          "value": "Sans anglais",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        },
+        {
+          "instanceId": "0x000000000000A050",
+          "lang": "German",
+          "pack": "BASE_GAME",
+          "value": "Deutscher Text",
+          "sourceLifecycle": "active",
+          "lastImportState": "new"
+        }
+      ],
+      "importRuns": [
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 3,
+          "processedCount": 3,
+          "insertedCount": 3,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 1,
+          "processedCount": 1,
+          "insertedCount": 1,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 2,
+          "processedCount": 2,
+          "insertedCount": 0,
+          "changedCount": 1,
+          "unchangedCount": 1,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        },
+        {
+          "id": "<uuid>",
+          "sourceKind": "dictionary",
+          "mode": "merge",
+          "scopeKey": "dictionary:source",
+          "projectId": null,
+          "fileId": null,
+          "pack": null,
+          "locale": null,
+          "receivedCount": 1,
+          "processedCount": 1,
+          "insertedCount": 1,
+          "changedCount": 0,
+          "unchangedCount": 0,
+          "missingCount": 0,
+          "staleTranslationsCount": 0,
+          "orphanCount": 0,
+          "pendingVectorRefresh": false,
+          "summary": {
+            "snapshot": null,
+            "finalized": false,
+            "chunkIndex": 1,
+            "totalChunks": 1
+          },
+          "createdAt": "<now>",
+          "updatedAt": "<now>"
+        }
+      ],
+      "changedTranslations": {},
+      "versions": 0,
+      "suggestions": 0,
+      "jobs": []
+    }
+  }
+}

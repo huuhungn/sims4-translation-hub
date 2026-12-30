@@ -118,6 +118,7 @@
   { "file": "app/api/workspace/evaluation-scores/bulk-clear/route.ts", "symbol": "POST", "calls": ["clearWorkspaceEvaluationScores"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "app/api/workspace/evaluation-scores/route.ts", "symbol": "DELETE", "calls": ["clearWorkspaceEvaluationScores", "clearWorkspaceOptionEvaluationScore"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
   { "file": "app/api/workspace/memory/[id]/route.ts", "symbol": "DELETE", "calls": ["deleteSemanticMemoryRecord"], "characterizedBy": "tests/db/request-actor-routes.db.test.ts" },
+  { "file": "app/api/workspace/migrate-imports/route.ts", "symbol": "POST", "calls": ["migrateImports"], "characterizedBy": "tests/db/approved-protection-approval.db.test.ts" },
   { "file": "app/api/workspace/queue-cancel/route.ts", "symbol": "POST", "calls": ["failProcessingAiSuggestion"], "characterizedBy": null },
   { "file": "app/api/workspace/queue-status/route.ts", "symbol": "GET", "calls": ["buildQueueStatusResponse"], "characterizedBy": null },
   { "file": "app/api/workspace/queue-status/route.ts", "symbol": "POST", "calls": ["buildQueueStatusResponse"], "characterizedBy": null },

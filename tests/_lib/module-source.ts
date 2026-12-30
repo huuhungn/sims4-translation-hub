@@ -114,6 +114,7 @@ export const MODULE_SOURCES: Record<string, string | readonly string[]> = {
     'app/workspace/_lib/text-highlight.tsx',
     'app/workspace/_lib/text-diff.tsx',
     'app/workspace/_lib/workspace-api.ts',
+    'components/workspace/WorkspaceEditorPane.tsx',
     'components/workspace/WorkspaceListPane.tsx',
     'components/workspace/review-audit.tsx',
   ],

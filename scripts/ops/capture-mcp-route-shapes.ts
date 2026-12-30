@@ -106,7 +106,7 @@ async function send(password: string, method: string, route: string, { query, bo
   }
   const headers: Record<string, string> = {
     accept: 'application/json',
-    'x-editor-id': 'admin@sims4.local',
+    'x-editor-id': 'sims4-hub-mcp',
     authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`,
   };
   if (body !== undefined) headers['content-type'] = 'application/json';

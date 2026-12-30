@@ -16,6 +16,7 @@ import { auditLog, translationSuggestions, translations, translationVersions } f
 import { TRANSLATION_STATUSES } from '@/types';
 import { POST as applyConsistency } from '../../app/api/workspace/approved-consistency/route';
 import { POST as approveSuggestion } from '../../app/api/workspace/suggestions/[id]/approve/route';
+import { signedInHeaders } from '../_lib/signed-in';
 import { registerTestDatabaseHooks } from './harness';
 import { normalizeJobId, recordQueuedJobs } from './queue-recorder';
 import { seedTranslations } from './seed';
@@ -35,10 +36,10 @@ type Suggestion = typeof translationSuggestions.$inferInsert;
 // The seeded rows by label, and the calls to make on them.
 type Case = { rows: Record<string, Row>; run: () => Promise<unknown> };
 
-function request(path: string, body?: unknown): NextRequest {
+async function request(path: string, body?: unknown): Promise<NextRequest> {
   return new NextRequest(`http://localhost${path}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-editor-id': EDITOR },
+    headers: { ...(await signedInHeaders()), 'content-type': 'application/json', 'x-editor-id': EDITOR },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -46,10 +47,10 @@ function request(path: string, body?: unknown): NextRequest {
 const answer = async (response: Response) => ({ status: response.status, body: await response.json() });
 
 const approve = async (id: number, body?: unknown) =>
-  answer(await approveSuggestion(request(`/api/workspace/suggestions/${id}/approve`, body), { params: Promise.resolve({ id: String(id) }) }));
+  answer(await approveSuggestion(await request(`/api/workspace/suggestions/${id}/approve`, body), { params: Promise.resolve({ id: String(id) }) }));
 
 const makeConsistent = async (key: string, vietnameseText: string) =>
-  answer(await applyConsistency(request('/api/workspace/approved-consistency', { key, vietnameseText })));
+  answer(await applyConsistency(await request('/api/workspace/approved-consistency', { key, vietnameseText })));
 
 async function addSuggestion(row: Row, overrides: Partial<Suggestion> = {}) {
   const [suggestion] = await db

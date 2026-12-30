@@ -2,16 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { deleteSemanticMemoryRecord } from '@/services/semantic-memory.service';
 import { formatErrorResponse } from '@/lib/errors';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 
 const paramsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
-
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
 
 export async function DELETE(
   request: NextRequest,
@@ -21,7 +18,7 @@ export async function DELETE(
     const params = paramsSchema.parse(await context.params);
     const deleted = await deleteSemanticMemoryRecord({
       memoryId: params.id,
-      deletedBy: getEditorId(request),
+      deletedBy: await resolveRequestActor(request),
     });
 
     return NextResponse.json({

@@ -4,12 +4,12 @@ import { env } from '@/lib/env';
 import { AppError, formatErrorResponse } from '@/lib/errors';
 import { normalizeEvaluationMode } from '@/lib/evaluation-mode';
 import { getWorkspaceBulkAiQueue, type WorkspaceBulkAiJobData } from '@/lib/queue';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import { getRagHealthReport } from '@/services/rag-health.service';
 import {
   clearStopRequest,
   createUiFullTranslateRunId,
-  getEditorId,
   getFullTranslateJobRunId,
   getFullTranslateSnapshot,
   readState,
@@ -69,6 +69,8 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const parsed = requestSchema.parse(await parseRequestJson(request));
+    // Before clearStopRequest: a request without an actor must leave the stop request in place.
+    const requestedBy = await resolveRequestActor(request);
     const snapshot = await getFullTranslateSnapshot();
     if (snapshot.liveJob) {
       return NextResponse.json({
@@ -109,7 +111,7 @@ export async function POST(request: NextRequest) {
       operation: 'full_translate',
       filters: {},
       requestedAt: new Date().toISOString(),
-      requestedBy: getEditorId(request),
+      requestedBy,
       chunkSize: 1,
       runId,
       resume: shouldResume,

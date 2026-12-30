@@ -6,6 +6,7 @@ import { AppError, DatabaseError } from '@/lib/errors';
 import { collectTranslationIdsFromJob, getBatchTranslateJobId, getWorkspaceBulkAiJobId } from '@/lib/workspace-queue-utils';
 import type { WorkspaceBulkFilterScopeData } from '@/lib/queue';
 import { env } from '@/lib/env';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
           operation: 'batch_translate',
           filters: selection.filters as WorkspaceBulkFilterScopeData,
           requestedAt: new Date().toISOString(),
-          requestedBy: request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local',
+          requestedBy: await resolveRequestActor(request),
           chunkSize,
           draftModelName,
         },

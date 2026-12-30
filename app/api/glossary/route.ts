@@ -7,6 +7,7 @@ import {
 import { formatErrorResponse } from '@/lib/errors';
 import { glossaryMatchingFieldsSchema, glossaryStatusSchema } from '@/lib/glossary-status';
 import { optionalBooleanQuerySchema } from '@/lib/query-params';
+import { resolveRequestActor } from '@/lib/request-actor';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,10 +28,6 @@ const glossaryCreateSchema = z.object({
   isLocked: z.boolean().optional(),
   ...glossaryMatchingFieldsSchema,
 });
-
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -55,7 +52,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const parsed = glossaryCreateSchema.parse(body);
-    const createdBy = getEditorId(request);
+    const createdBy = await resolveRequestActor(request);
     const entry = await createGlossaryEntry(parsed, createdBy);
 
     return NextResponse.json({ success: true, data: entry }, { status: 201 });

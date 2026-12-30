@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api-response';
 import { getWorkspaceAiGenerationQueue } from '@/lib/queue';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { getWorkspaceAiSuggestionJobId } from '@/lib/workspace-queue-utils';
 import {
   createProcessingAiSuggestion,
@@ -15,10 +16,6 @@ const paramsSchema = z.object({
   id: z.string().min(1),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 function getDraftModelName(request: NextRequest): string | null {
   const raw = request.nextUrl.searchParams.get('draftModelName')?.trim();
   return raw || null;
@@ -30,7 +27,7 @@ export async function POST(
 ) {
   try {
     const params = paramsSchema.parse(await context.params);
-    const editorId = getEditorId(request);
+    const editorId = await resolveRequestActor(request);
     const draftModelName = getDraftModelName(request);
     const translationId = await ensureWorkspaceTargetForRowId(params.id, {
       projectId: request.nextUrl.searchParams.get('projectId') || undefined,

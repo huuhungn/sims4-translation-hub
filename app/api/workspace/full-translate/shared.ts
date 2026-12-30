@@ -1,4 +1,3 @@
-import { NextRequest } from 'next/server';
 import { env } from '@/lib/env';
 import { listOpsJobs, type OpsJobRow } from '@/services/ops.service';
 import {
@@ -12,10 +11,6 @@ import {
 export * from '@/services/full-translate/run-state';
 
 const LIVE_STATUSES = new Set(['active', 'waiting', 'delayed', 'paused']);
-
-export function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;

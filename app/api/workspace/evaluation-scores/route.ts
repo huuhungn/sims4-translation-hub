@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok, parseJson } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import {
   clearWorkspaceEvaluationScores,
   clearWorkspaceOptionEvaluationScore,
@@ -13,14 +14,10 @@ const clearEvaluationScoresSchema = z.object({
   optionKey: z.string().regex(/^(suggestion|history):\d+$/).optional(),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function DELETE(request: NextRequest) {
   try {
     const body = await parseJson(request, clearEvaluationScoresSchema);
-    const clearedBy = getEditorId(request);
+    const clearedBy = await resolveRequestActor(request);
 
     if (body.optionKey) {
       const result = await clearWorkspaceOptionEvaluationScore({

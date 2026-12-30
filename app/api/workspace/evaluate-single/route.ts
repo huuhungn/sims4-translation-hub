@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { fail, ok } from '@/lib/api-response';
+import { resolveRequestActor } from '@/lib/request-actor';
 import { evaluateSingleTranslationText } from '@/services/evaluation.service';
 import { recordWorkspaceOptionEvaluationScore } from '@/services/translation-suggestions.service';
 
@@ -15,13 +16,11 @@ const paramsSchema = z.object({
   optionKey: z.string().regex(/^(suggestion|history):\d+$/).optional(),
 });
 
-function getEditorId(request: NextRequest): string {
-  return request.headers.get('x-editor-id')?.trim() || 'admin@sims4.local';
-}
-
 export async function POST(request: NextRequest) {
   try {
     const params = paramsSchema.parse(await request.json());
+    // Before the evaluation: the sign-in may expire while the model answers.
+    const actor = await resolveRequestActor(request);
     const result = await evaluateSingleTranslationText(
       params.projectId,
       params.englishText,
@@ -62,7 +61,7 @@ export async function POST(request: NextRequest) {
             rerankUsed: result.rerankUsed,
             retrievalVersion: result.retrievalVersion,
             contextCompleteness: result.contextCompleteness,
-            evaluatedBy: getEditorId(request),
+            evaluatedBy: actor,
           })
         : null;
 

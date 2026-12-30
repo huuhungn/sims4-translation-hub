@@ -61,7 +61,7 @@
                 "suggestionCount": 1,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "reviewer@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<file>",
                 "fileSlug": "test-file-2",
@@ -82,7 +82,7 @@
                     "id": 1,
                     "version": 2,
                     "vietnameseText": "Gợi ý pending",
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "createdAt": "<now>"
                   }
@@ -101,11 +101,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "reviewer@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "originLabels": [
                       "Approved",
@@ -211,7 +211,7 @@
                 "suggestionCount": 1,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "reviewer@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<file>",
                 "fileSlug": "test-file-2",
@@ -232,7 +232,7 @@
                     "id": 2,
                     "version": 2,
                     "vietnameseText": "Gợi ý ai_translated",
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "createdAt": "<now>"
                   }
@@ -251,11 +251,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "reviewer@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "originLabels": [
                       "Approved",
@@ -361,7 +361,7 @@
                 "suggestionCount": 1,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "reviewer@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<file>",
                 "fileSlug": "test-file-2",
@@ -382,7 +382,7 @@
                     "id": 3,
                     "version": 2,
                     "vietnameseText": "Gợi ý human_edited",
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "createdAt": "<now>"
                   }
@@ -401,11 +401,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "reviewer@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "originLabels": [
                       "Approved",
@@ -511,7 +511,7 @@
                 "suggestionCount": 1,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "reviewer@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<file>",
                 "fileSlug": "test-file-2",
@@ -532,7 +532,7 @@
                     "id": 4,
                     "version": 2,
                     "vietnameseText": "Gợi ý approved",
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "createdAt": "<now>"
                   }
@@ -551,11 +551,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "reviewer@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "originLabels": [
                       "Approved",
@@ -661,7 +661,7 @@
                 "suggestionCount": 1,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "reviewer@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<file>",
                 "fileSlug": "test-file-2",
@@ -682,7 +682,7 @@
                     "id": 5,
                     "version": 2,
                     "vietnameseText": "Gợi ý rejected",
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "createdAt": "<now>"
                   }
@@ -701,11 +701,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "reviewer@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "originLabels": [
                       "Approved",
@@ -811,7 +811,7 @@
                 "suggestionCount": 1,
                 "confidenceScore": null,
                 "version": 2,
-                "lastEditedBy": "reviewer@test",
+                "lastEditedBy": "admin@sims4.local",
                 "updatedAt": "<now>",
                 "fileId": "<file>",
                 "fileSlug": "test-file-2",
@@ -832,7 +832,7 @@
                     "id": 6,
                     "version": 2,
                     "vietnameseText": "Gợi ý needs_review",
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "createdAt": "<now>"
                   }
@@ -851,11 +851,11 @@
                     "status": "ready",
                     "errorMessage": null,
                     "completedAt": "<now>",
-                    "createdBy": "reviewer@test",
+                    "createdBy": "admin@sims4.local",
                     "createdAt": "<now>",
                     "updatedAt": "<now>",
                     "version": 2,
-                    "editedBy": "reviewer@test",
+                    "editedBy": "admin@sims4.local",
                     "editSource": "approve_suggestion",
                     "originLabels": [
                       "Approved",
@@ -907,7 +907,7 @@
       "translations": {
         "pending": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english pending>",
           "status": "approved",
           "updatedAt": "<now>",
@@ -916,7 +916,7 @@
         },
         "ai_translated": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english ai_translated>",
           "status": "approved",
           "updatedAt": "<now>",
@@ -925,7 +925,7 @@
         },
         "human_edited": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english human_edited>",
           "status": "approved",
           "updatedAt": "<now>",
@@ -934,7 +934,7 @@
         },
         "approved": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english approved>",
           "updatedAt": "<now>",
           "version": 2,
@@ -942,7 +942,7 @@
         },
         "rejected": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english rejected>",
           "status": "approved",
           "updatedAt": "<now>",
@@ -951,7 +951,7 @@
         },
         "needs_review": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english needs_review>",
           "status": "approved",
           "updatedAt": "<now>",
@@ -965,7 +965,7 @@
           "translationId": 1,
           "version": 2,
           "vietnameseText": "Gợi ý pending",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         },
@@ -974,7 +974,7 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Gợi ý ai_translated",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         },
@@ -983,7 +983,7 @@
           "translationId": 3,
           "version": 2,
           "vietnameseText": "Gợi ý human_edited",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         },
@@ -992,7 +992,7 @@
           "translationId": 4,
           "version": 2,
           "vietnameseText": "Gợi ý approved",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         },
@@ -1001,7 +1001,7 @@
           "translationId": 5,
           "version": 2,
           "vietnameseText": "Gợi ý rejected",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         },
@@ -1010,7 +1010,7 @@
           "translationId": 6,
           "version": 2,
           "vietnameseText": "Gợi ý needs_review",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         }
@@ -1100,7 +1100,7 @@
             "version": 2,
             "translationId": 1
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1113,7 +1113,7 @@
             "version": 2,
             "translationId": 2
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1126,7 +1126,7 @@
             "version": 2,
             "translationId": 3
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1139,7 +1139,7 @@
             "version": 2,
             "translationId": 4
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1152,7 +1152,7 @@
             "version": 2,
             "translationId": 5
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1165,7 +1165,7 @@
             "version": 2,
             "translationId": 6
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1285,7 +1285,7 @@
               "suggestionCount": 1,
               "confidenceScore": null,
               "version": 2,
-              "lastEditedBy": "reviewer@test",
+              "lastEditedBy": "admin@sims4.local",
               "updatedAt": "<now>",
               "fileId": "<file>",
               "fileSlug": "test-file-10",
@@ -1306,7 +1306,7 @@
                   "id": 1,
                   "version": 2,
                   "vietnameseText": "Gợi ý approved",
-                  "editedBy": "reviewer@test",
+                  "editedBy": "admin@sims4.local",
                   "editSource": "approve_suggestion",
                   "createdAt": "<now>"
                 }
@@ -1325,11 +1325,11 @@
                   "status": "ready",
                   "errorMessage": null,
                   "completedAt": "<now>",
-                  "createdBy": "reviewer@test",
+                  "createdBy": "admin@sims4.local",
                   "createdAt": "<now>",
                   "updatedAt": "<now>",
                   "version": 2,
-                  "editedBy": "reviewer@test",
+                  "editedBy": "admin@sims4.local",
                   "editSource": "approve_suggestion",
                   "originLabels": [
                     "Approved",
@@ -1381,7 +1381,7 @@
       "translations": {
         "approved": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "<english approved>",
           "updatedAt": "<now>",
           "version": 2,
@@ -1394,7 +1394,7 @@
           "translationId": 1,
           "version": 2,
           "vietnameseText": "Gợi ý approved",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         }
@@ -1425,7 +1425,7 @@
             "translationId": 1,
             "warningOverrideReason": "Checked in the game."
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],
@@ -1509,7 +1509,7 @@
         "approved, chosen text": {},
         "approved, other text": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": "Shared label",
           "updatedAt": "<now>",
           "version": 2,
@@ -1517,7 +1517,7 @@
         },
         "approved, other text, spaces around the source": {
           "lastEditedAt": "<now>",
-          "lastEditedBy": "reviewer@test",
+          "lastEditedBy": "admin@sims4.local",
           "sourceTextAtLastReview": " Shared label ",
           "updatedAt": "<now>",
           "version": 2,
@@ -1533,7 +1533,7 @@
           "translationId": 2,
           "version": 2,
           "vietnameseText": "Bản chọn",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         },
@@ -1542,7 +1542,7 @@
           "translationId": 3,
           "version": 2,
           "vietnameseText": "Bản chọn",
-          "editedBy": "reviewer@test",
+          "editedBy": "admin@sims4.local",
           "editSource": "approve_suggestion",
           "createdAt": "<now>"
         }
@@ -1556,7 +1556,7 @@
           "status": "ready",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "reviewer@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         },
@@ -1568,7 +1568,7 @@
           "status": "ready",
           "errorMessage": null,
           "completedAt": null,
-          "createdBy": "reviewer@test",
+          "createdBy": "admin@sims4.local",
           "createdAt": "<now>",
           "updatedAt": "<now>"
         }
@@ -1585,7 +1585,7 @@
             "created": true,
             "translationId": 2
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1598,7 +1598,7 @@
             "version": 2,
             "translationId": 2
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1612,7 +1612,7 @@
             "created": true,
             "translationId": 3
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         },
         {
@@ -1625,7 +1625,7 @@
             "version": 2,
             "translationId": 3
           },
-          "performedBy": "reviewer@test",
+          "performedBy": "admin@sims4.local",
           "createdAt": "<now>"
         }
       ],

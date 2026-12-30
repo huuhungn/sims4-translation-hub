@@ -5,6 +5,7 @@ import {
   ADMIN_SESSION_COOKIE_NAME,
   createAdminSessionToken,
   getAdminUser,
+  getPasswordThrottleResponse,
   isValidAdminPassword,
 } from '@/lib/admin-session';
 
@@ -17,15 +18,18 @@ const loginSchema = z.object({
 export async function POST(request: NextRequest) {
   const parsed = loginSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !isValidAdminPassword(parsed.data.username, parsed.data.password)) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: {
-          code: 'INVALID_CREDENTIALS',
-          message: 'Invalid administrator credentials.',
+    return (
+      getPasswordThrottleResponse() ??
+      NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: 'INVALID_CREDENTIALS',
+            message: 'Invalid administrator credentials.',
+          },
         },
-      },
-      { status: 401 }
+        { status: 401 }
+      )
     );
   }
 

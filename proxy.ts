@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import {
   ADMIN_SESSION_COOKIE_NAME,
   getBasicAuthUser,
+  getPasswordThrottleResponse,
   verifyAdminSessionToken,
 } from '@/lib/admin-session';
 import { getSafeNextPath } from '@/lib/safe-next-path';
@@ -71,7 +72,8 @@ export async function proxy(request: NextRequest) {
       return NextResponse.next();
     }
 
-    return unauthorizedApiResponse();
+    const throttled = request.headers.has('authorization') ? getPasswordThrottleResponse() : null;
+    return throttled ? new NextResponse(throttled.body, throttled) : unauthorizedApiResponse();
   }
 
   const admin = await getSessionAdmin(request);

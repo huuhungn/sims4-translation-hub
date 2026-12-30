@@ -1,7 +1,6 @@
 import { desc, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { gameKnowledgeBase, gameKnowledgeSourceObservations, sourceImportRuns } from '@/db/schema';
-import { ok } from '@/lib/api-response';
 import { NotFoundError } from '@/lib/errors';
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -268,7 +267,7 @@ export async function getWikiRunDetail(params: { id: string }, titleQuery: strin
     };
   }
 
-  return ok({
+  return {
     run: {
       ...run,
       summary,
@@ -299,5 +298,5 @@ export async function getWikiRunDetail(params: { id: string }, titleQuery: strin
       sampleSource: summaryImportedSamples.length > 0 ? 'summary' : 'current_db',
     },
     titleLookup,
-  });
+  };
 }

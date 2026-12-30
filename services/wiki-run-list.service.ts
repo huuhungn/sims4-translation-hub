@@ -1,7 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { gameKnowledgeBase, gameKnowledgeSourceObservations, sourceImportRuns } from '@/db/schema';
-import { ok } from '@/lib/api-response';
 import {
   getSummaryNumber,
   getSummaryString,
@@ -426,7 +425,7 @@ export async function listWikiRuns(limit: number, includeSuperseded: boolean) {
   };
   const wikiFreshness = await buildWikiFreshness(database.latest_wiki_revision_timestamp);
 
-  return ok({
+  return {
     runs,
     groups: includeSuperseded ? groups : defaultGroups,
     database: {
@@ -456,5 +455,5 @@ export async function listWikiRuns(limit: number, includeSuperseded: boolean) {
         rows: row.rows,
       })),
     },
-  });
+  };
 }

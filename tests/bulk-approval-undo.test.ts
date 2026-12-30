@@ -45,7 +45,7 @@ assert.equal(
 
 // The workspace undo posts the entries built from the bulk-approve response to the revert endpoint.
 const page = readModuleSource('app/workspace/page.tsx');
-assert.match(page, /const undoEntries = toBulkApprovalUndoEntries\(payload\.data\)/);
+assert.match(page, /const undoEntries = toBulkApprovalUndoEntries\(data\)/);
 assert.match(page, /fetch\('\/api\/workspace\/strings\/bulk-approve\/revert'/);
 assert.match(page, /body: JSON\.stringify\(\{ entries \}\)/);
 assert.doesNotMatch(page, /handleUndoBulkApprove[\s\S]{0,400}bulk-unapprove/);

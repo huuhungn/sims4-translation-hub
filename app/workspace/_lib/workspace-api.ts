@@ -1,23 +1,31 @@
 import type {
   ApprovedQualityAuditResponse,
   WorkspaceBatchTranslateResponse,
+  WorkspaceBulkApprovalRevertResponse,
+  WorkspaceBulkApproveResponse,
+  WorkspaceBulkDeleteConfirmationResponse,
+  WorkspaceBulkDeleteResponse,
+  WorkspaceBulkUnapproveResponse,
   WorkspaceDeleteResponse,
   WorkspaceEvaluateResponse,
   WorkspaceEvaluationClearResponse,
   WorkspaceFocusResponse,
   WorkspaceMemoryDeleteResponse,
   WorkspaceMutationResponse,
+  WorkspaceQueueCancelResponse,
   WorkspaceSingleEvaluationResponse,
   WorkspaceSuggestionApproveResponse,
   WorkspaceSuggestionCreateResponse,
   WorkspaceSuggestionDeleteResponse,
   WorkspaceSyncResponse,
 } from '@/contracts/workspace';
+import type { BulkApprovalUndoEntry } from '@/lib/bulk-approval-undo';
 import type { LintDismissals } from '@/lib/lint-dismissal';
 import type { CandidateScore, TranslationSuggestionSource } from '@/types';
 import { EDITOR_ID } from '@/app/workspace/_lib/constants';
 import { getErrorMessageFromPayload } from '@/app/workspace/_lib/labels';
 import type { GlossaryListResponse } from '@/app/workspace/_lib/text-highlight';
+import type { WorkspaceBulkDeleteScope } from '@/app/workspace/_lib/types';
 
 // The workspace page's calls to the server. Each returns the answer's `data`, or throws an Error whose message the page
 // shows: the server's own message, else the fallback named here.
@@ -30,7 +38,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const EDITOR_HEADERS = { 'x-editor-id': EDITOR_ID };
 const EDITOR_JSON_HEADERS = { ...JSON_HEADERS, ...EDITOR_HEADERS };
 
-export async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
+async function readJsonResponse<T>(response: Response, context: string): Promise<T> {
   const contentType = response.headers.get('content-type') ?? '';
   const rawBody = await response.text();
 
@@ -257,4 +265,94 @@ export async function deleteSemanticMemory(memoryId: number) {
   const url = `/api/workspace/memory/${memoryId}`;
   const response = await fetch(url, { method: 'DELETE', headers: EDITOR_HEADERS });
   return readData<WorkspaceMemoryDeleteResponse>(response, url, 'Không xóa được bản ghi bộ nhớ vector.');
+}
+
+export async function bulkApprove(ids: number[]) {
+  const url = '/api/workspace/strings/bulk-approve';
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify({ ids }) });
+  return readData<WorkspaceBulkApproveResponse>(response, url, 'Không duyệt hàng loạt được các bản dịch');
+}
+
+export async function bulkApproveBest(ids: number[]) {
+  const url = '/api/workspace/strings/bulk-approve-best';
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify({ ids }) });
+  return readData<WorkspaceBulkApproveResponse>(response, url, 'Không duyệt hàng loạt được phương án tốt nhất');
+}
+
+export async function revertBulkApprove(entries: BulkApprovalUndoEntry[]) {
+  const response = await fetch('/api/workspace/strings/bulk-approve/revert', {
+    method: 'POST',
+    headers: EDITOR_JSON_HEADERS,
+    body: JSON.stringify({ entries }),
+  });
+  return readData<WorkspaceBulkApprovalRevertResponse>(
+    response,
+    '/api/workspace/strings/bulk-approve/revert',
+    'Không hoàn tác được lần duyệt hàng loạt.'
+  );
+}
+
+export async function bulkUnapprove(ids: number[]) {
+  const url = '/api/workspace/strings/bulk-unapprove';
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify({ ids }) });
+  return readData<WorkspaceBulkUnapproveResponse>(response, url, 'Không bỏ duyệt hàng loạt được các bản dịch');
+}
+
+/** Counts what a delete of the whole scope would remove, and returns the token that confirms exactly that. */
+export async function confirmBulkDelete(scope: WorkspaceBulkDeleteScope) {
+  const url = '/api/workspace/strings/bulk-delete/confirmation';
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify(scope) });
+  return readData<WorkspaceBulkDeleteConfirmationResponse>(response, url, 'Không đếm được số chuỗi sẽ xóa');
+}
+
+export async function bulkDelete(
+  request: { ids: number[] } | (WorkspaceBulkDeleteScope & { confirmationToken: string })
+) {
+  const url = '/api/workspace/strings/bulk-delete';
+  const response = await fetch(url, { method: 'POST', headers: EDITOR_JSON_HEADERS, body: JSON.stringify(request) });
+  const payload = await readJsonResponse<WorkspaceBulkDeleteResponse>(response, url);
+  if (!response.ok || !payload.success || !payload.data) {
+    throw new Error(
+      response.status === 409
+        ? 'Chưa xóa chuỗi nào: xác nhận đã hết hạn hoặc số chuỗi trong phạm vi vừa thay đổi. Hãy đóng hộp thoại rồi bấm xóa lại.'
+        : getErrorMessageFromPayload(payload, 'Không xóa hàng loạt được các bản dịch')
+    );
+  }
+  return payload.data;
+}
+
+export async function cancelQueuedJobs() {
+  const url = '/api/workspace/queue-cancel';
+  const response = await fetch(url, { method: 'POST' });
+  return readData<WorkspaceQueueCancelResponse>(response, url, 'Không hủy được các tác vụ đang chờ');
+}
+
+export async function fetchRowToOpen(translationId: number) {
+  const url = `/api/workspace/focus?focusTranslationId=${translationId}`;
+  const response = await fetch(url, { cache: 'no-store' });
+  return readData<WorkspaceFocusResponse>(response, url, 'Không mở được dòng này.');
+}
+
+/** Returns the raw answer: the body is the file and the counts are in its headers. */
+export async function requestExport(
+  target: string,
+  format: 'package' | 'stbl',
+  test: boolean,
+  mod: { fileId: string; modPackage: File } | null
+): Promise<Response> {
+  let response: Response;
+  if (mod) {
+    const form = new FormData();
+    form.set('file_id', mod.fileId);
+    form.set('mod', mod.modPackage);
+    if (test) form.set('test', '1');
+    response = await fetch('/api/workspace/export', { method: 'POST', body: form });
+  } else {
+    response = await fetch(`/api/workspace/export?${target}&format=${format}${test ? '&test=1' : ''}`);
+  }
+  if (!response.ok) {
+    const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
+    throw new Error(getErrorMessageFromPayload(payload, 'Xuất thất bại.'));
+  }
+  return response;
 }

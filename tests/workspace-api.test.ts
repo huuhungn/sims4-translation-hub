@@ -85,6 +85,22 @@ const cases: Case[] = [
     '/api/workspace/strings/1', { method: 'DELETE', headers: EDITOR }, 'Không xóa được bản dịch'],
   ['delete a memory entry', () => api.deleteSemanticMemory(9),
     '/api/workspace/memory/9', { method: 'DELETE', headers: EDITOR }, 'Không xóa được bản ghi bộ nhớ vector.'],
+  ['approve rows', () => api.bulkApprove([1, 2]),
+    '/api/workspace/strings/bulk-approve', send('POST', EDITOR_JSON, { ids: [1, 2] }), 'Không duyệt hàng loạt được các bản dịch'],
+  ['approve the best options', () => api.bulkApproveBest([1, 2]),
+    '/api/workspace/strings/bulk-approve-best', send('POST', EDITOR_JSON, { ids: [1, 2] }), 'Không duyệt hàng loạt được phương án tốt nhất'],
+  ['undo a bulk approve', () => api.revertBulkApprove([]),
+    '/api/workspace/strings/bulk-approve/revert', send('POST', EDITOR_JSON, { entries: [] }), 'Không hoàn tác được lần duyệt hàng loạt.'],
+  ['unapprove rows', () => api.bulkUnapprove([1, 2]),
+    '/api/workspace/strings/bulk-unapprove', send('POST', EDITOR_JSON, { ids: [1, 2] }), 'Không bỏ duyệt hàng loạt được các bản dịch'],
+  ['count a scope delete', () => api.confirmBulkDelete({ scope: 'all', filters: { fileId: 'f' } }),
+    '/api/workspace/strings/bulk-delete/confirmation', send('POST', EDITOR_JSON, { scope: 'all', filters: { fileId: 'f' } }), 'Không đếm được số chuỗi sẽ xóa'],
+  ['delete rows', () => api.bulkDelete({ ids: [1] }),
+    '/api/workspace/strings/bulk-delete', send('POST', EDITOR_JSON, { ids: [1] }), 'Không xóa hàng loạt được các bản dịch'],
+  ['cancel queued jobs (no headers)', () => api.cancelQueuedJobs(),
+    '/api/workspace/queue-cancel', { method: 'POST' }, 'Không hủy được các tác vụ đang chờ'],
+  ['row to open from the audit', () => api.fetchRowToOpen(7),
+    '/api/workspace/focus?focusTranslationId=7', NO_STORE, 'Không mở được dòng này.'],
 ];
 
 for (const [name, call, url, init, fallback] of cases) {
@@ -111,4 +127,35 @@ test('an answer that is not JSON names the status and the call', async () => {
   await assert.rejects(api.fetchApprovedCounts(), {
     message: 'Lỗi máy chủ (200): nhận phản hồi JSON không hợp lệ từ /api/workspace/approved-counts.',
   });
+});
+test('a bulk delete refused with 409 asks to confirm again, whatever the server says', async () => {
+  answer = () => Response.json({ success: false, error: { message: 'token expired' } }, { status: 409 });
+  await assert.rejects(api.bulkDelete({ ids: [1] }), { message: /^Chưa xóa chuỗi nào: xác nhận đã hết hạn/ });
+});
+
+test('an export returns the raw answer, and throws the server message or the fallback', async () => {
+  answer = () => new Response('file', { headers: { 'x-export-record-count': '3' } });
+  const response = await api.requestExport('file_id=f', 'stbl', true, null);
+  assert.equal(await response.text(), 'file');
+  await api.requestExport('file_ids=a,b', 'package', false, null);
+
+  const modPackage = new File(['mod'], 'mod.package');
+  await api.requestExport('file_id=f', 'package', true, { fileId: 'f', modPackage });
+  assert.deepEqual(sent.slice(0, 2), [
+    { url: '/api/workspace/export?file_id=f&format=stbl&test=1', init: undefined },
+    { url: '/api/workspace/export?file_ids=a,b&format=package', init: undefined },
+  ]);
+  const upload = sent[2];
+  assert.equal(upload.url, '/api/workspace/export');
+  assert.equal(upload.init?.method, 'POST');
+  assert.equal(upload.init?.headers, undefined);
+  const form = upload.init?.body as FormData;
+  assert.deepEqual([...form.keys()], ['file_id', 'mod', 'test']);
+  assert.equal(form.get('file_id'), 'f');
+  assert.equal((form.get('mod') as File).name, 'mod.package');
+
+  answer = () => Response.json({ error: { message: 'preflight failed' } }, { status: 422 });
+  await assert.rejects(api.requestExport('file_id=f', 'stbl', false, null), { message: 'preflight failed' });
+  answer = () => Response.json({}, { status: 500 });
+  await assert.rejects(api.requestExport('file_id=f', 'stbl', false, null), { message: 'Xuất thất bại.' });
 });

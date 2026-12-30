@@ -100,14 +100,7 @@ import {
   normalizeDisplayStatus,
   type WorkspaceListItem,
   type WorkspaceDetail,
-  type WorkspaceFocusResponse,
-  type WorkspaceBulkApproveResponse,
-  type WorkspaceBulkApprovalRevertResponse,
-  type WorkspaceBulkUnapproveResponse,
   type ApprovedQualityAuditResponse,
-  type WorkspaceBulkDeleteConfirmationResponse,
-  type WorkspaceBulkDeleteResponse,
-  type WorkspaceQueueCancelResponse,
   type WorkspaceSyncResponse,
 } from '@/contracts/workspace';
 import type { WorkspaceSuggestion } from '@/contracts/workspace-options';
@@ -191,7 +184,6 @@ import {
   getAiScoreFilterLabel,
   getDisplayStatusMeta,
   formatUpdatedAt,
-  getErrorMessageFromPayload,
   formatPackLabel,
 } from '@/app/workspace/_lib/labels';
 import {
@@ -200,7 +192,6 @@ import {
   type SourceGlossaryMatch,
 } from '@/app/workspace/_lib/text-highlight';
 import { buildTextDiff, renderDiffText } from '@/app/workspace/_lib/text-diff';
-import { readJsonResponse } from '@/app/workspace/_lib/workspace-api';
 import * as workspaceApi from '@/app/workspace/_lib/workspace-api';
 
 function buildResolvedFocusScopedHref(
@@ -3059,31 +3050,16 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/strings/bulk-approve', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({ ids: selectedApprovableIds }),
-      });
-
-      const payload = await readJsonResponse<WorkspaceBulkApproveResponse>(
-        response,
-        '/api/workspace/strings/bulk-approve'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không duyệt hàng loạt được các bản dịch'));
-      }
+      const data = await workspaceApi.bulkApprove(selectedApprovableIds);
 
       clearSelection();
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       const message =
-        payload.data.skippedCount > 0
-          ? `Đã duyệt ${formatNumber(payload.data.approvedCount)} dòng; bỏ qua ${formatNumber(payload.data.skippedCount)} dòng.`
-          : `Đã duyệt ${formatNumber(payload.data.approvedCount)} dòng.`;
+        data.skippedCount > 0
+          ? `Đã duyệt ${formatNumber(data.approvedCount)} dòng; bỏ qua ${formatNumber(data.skippedCount)} dòng.`
+          : `Đã duyệt ${formatNumber(data.approvedCount)} dòng.`;
       setSuccessMessage(message);
-      const undoEntries = toBulkApprovalUndoEntries(payload.data);
+      const undoEntries = toBulkApprovalUndoEntries(data);
       setBulkApproveUndo(undoEntries.length > 0 ? { entries: undoEntries, message } : null);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được các bản dịch');
@@ -3109,29 +3085,14 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/strings/bulk-approve-best', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({ ids: selectedApprovableIds }),
-      });
-
-      const payload = await readJsonResponse<WorkspaceBulkApproveResponse>(
-        response,
-        '/api/workspace/strings/bulk-approve-best'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không duyệt hàng loạt được phương án tốt nhất'));
-      }
+      const data = await workspaceApi.bulkApproveBest(selectedApprovableIds);
 
       clearSelection();
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       setSuccessMessage(
-        payload.data.skippedCount > 0
-          ? `Đã duyệt ${formatNumber(payload.data.approvedCount)} phương án tốt nhất. Bỏ qua ${formatNumber(payload.data.skippedCount)}.`
-          : `Đã duyệt thành công ${formatNumber(payload.data.approvedCount)} phương án tốt nhất.`
+        data.skippedCount > 0
+          ? `Đã duyệt ${formatNumber(data.approvedCount)} phương án tốt nhất. Bỏ qua ${formatNumber(data.skippedCount)}.`
+          : `Đã duyệt thành công ${formatNumber(data.approvedCount)} phương án tốt nhất.`
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không duyệt hàng loạt được phương án tốt nhất');
@@ -3147,30 +3108,16 @@ function WorkspacePageContent() {
     setErrorMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/strings/bulk-approve/revert', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({ entries }),
-      });
-      const payload = await readJsonResponse<WorkspaceBulkApprovalRevertResponse>(
-        response,
-        '/api/workspace/strings/bulk-approve/revert'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không hoàn tác được lần duyệt hàng loạt.'));
-      }
+      const data = await workspaceApi.revertBulkApprove(entries);
 
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       // A newer bulk approve may have finished meanwhile; keep its undo button and message.
       if (bulkApproveUndoRef.current?.entries !== entries) return;
       setBulkApproveUndo(null);
       setSuccessMessage(
-        payload.data.skippedCount > 0
-          ? `Đã hoàn tác ${formatNumber(payload.data.revertedCount)} dòng về trạng thái trước khi duyệt; ${formatNumber(payload.data.skippedCount)} dòng đã bị sửa sau đó nên giữ nguyên.`
-          : `Đã hoàn tác ${formatNumber(payload.data.revertedCount)} dòng về trạng thái trước khi duyệt.`
+        data.skippedCount > 0
+          ? `Đã hoàn tác ${formatNumber(data.revertedCount)} dòng về trạng thái trước khi duyệt; ${formatNumber(data.skippedCount)} dòng đã bị sửa sau đó nên giữ nguyên.`
+          : `Đã hoàn tác ${formatNumber(data.revertedCount)} dòng về trạng thái trước khi duyệt.`
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không hoàn tác được lần duyệt hàng loạt.');
@@ -3196,29 +3143,14 @@ function WorkspacePageContent() {
     setSuccessMessage(null);
 
     try {
-      const response = await fetch('/api/workspace/strings/bulk-unapprove', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-editor-id': EDITOR_ID,
-        },
-        body: JSON.stringify({ ids: selectedUnapprovableIds }),
-      });
-
-      const payload = await readJsonResponse<WorkspaceBulkUnapproveResponse>(
-        response,
-        '/api/workspace/strings/bulk-unapprove'
-      );
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không bỏ duyệt hàng loạt được các bản dịch'));
-      }
+      const data = await workspaceApi.bulkUnapprove(selectedUnapprovableIds);
 
       clearSelection();
       refreshWorkspaceData({ list: true, detail: true, suggestions: true });
       setSuccessMessage(
-        payload.data.skippedCount > 0
-          ? `Đã chuyển ${formatNumber(payload.data.unapprovedCount)} chuỗi về Cần soát. Bỏ qua ${formatNumber(payload.data.skippedCount)}.`
-          : `Đã chuyển ${formatNumber(payload.data.unapprovedCount)} chuỗi về Cần soát.`
+        data.skippedCount > 0
+          ? `Đã chuyển ${formatNumber(data.unapprovedCount)} chuỗi về Cần soát. Bỏ qua ${formatNumber(data.skippedCount)}.`
+          : `Đã chuyển ${formatNumber(data.unapprovedCount)} chuỗi về Cần soát.`
       );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Không bỏ duyệt hàng loạt được các bản dịch');
@@ -3282,20 +3214,10 @@ function WorkspacePageContent() {
       setSuccessMessage(null);
 
       try {
-        const url = '/api/workspace/strings/bulk-delete/confirmation';
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-editor-id': EDITOR_ID },
-          body: JSON.stringify(scope),
-        });
-        const payload = await readJsonResponse<WorkspaceBulkDeleteConfirmationResponse>(response, url);
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Không đếm được số chuỗi sẽ xóa'));
-        }
+        const { confirmationToken, deletableCount, skippedProtected } = await workspaceApi.confirmBulkDelete(scope);
         // The selection was dropped, or made again for another scope, while the server counted.
         if (!allWorkspaceSelectedRef.current || bulkDeleteScopeKeyRef.current !== bulkDeleteScopeKey) return;
 
-        const { confirmationToken, deletableCount, skippedProtected } = payload.data;
         if (deletableCount === 0) {
           setErrorMessage('Không có chuỗi nào để xóa trong phạm vi này. Chuỗi đã duyệt hoặc đã sửa tay luôn được giữ lại.');
           return;
@@ -3507,21 +3429,11 @@ function WorkspacePageContent() {
       setCancellingQueue(true);
 
       try {
-        const response = await fetch('/api/workspace/queue-cancel', {
-          method: 'POST',
-        });
-        const payload = await readJsonResponse<WorkspaceQueueCancelResponse>(
-          response,
-          '/api/workspace/queue-cancel'
-        );
+        const data = await workspaceApi.cancelQueuedJobs();
 
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(getErrorMessageFromPayload(payload, 'Không hủy được các tác vụ đang chờ'));
-        }
-
-        const cancelledQueuedCount = payload.data.cancelledQueuedCount ?? payload.data.cancelledCount;
-        const activeUntouchedCount = payload.data.activeUntouchedCount ?? 0;
-        const failedSuggestionCount = payload.data.failedSuggestionCount ?? 0;
+        const cancelledQueuedCount = data.cancelledQueuedCount ?? data.cancelledCount;
+        const activeUntouchedCount = data.activeUntouchedCount ?? 0;
+        const failedSuggestionCount = data.failedSuggestionCount ?? 0;
         const resultParts = [
           cancelledQueuedCount > 0 ? `${cancelledQueuedCount} tác vụ đang chờ` : null,
           failedSuggestionCount > 0 ? `${failedSuggestionCount} gợi ý AI tạm` : null,
@@ -3595,26 +3507,7 @@ function WorkspacePageContent() {
       setBulkDeleting(true);
 
       try {
-        const response = await fetch('/api/workspace/strings/bulk-delete', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-editor-id': EDITOR_ID,
-          },
-          body: JSON.stringify(confirmDialog.request),
-        });
-
-        const payload = await readJsonResponse<WorkspaceBulkDeleteResponse>(
-          response,
-          '/api/workspace/strings/bulk-delete'
-        );
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(
-            response.status === 409
-              ? 'Chưa xóa chuỗi nào: xác nhận đã hết hạn hoặc số chuỗi trong phạm vi vừa thay đổi. Hãy đóng hộp thoại rồi bấm xóa lại.'
-              : getErrorMessageFromPayload(payload, 'Không xóa hàng loạt được các bản dịch')
-          );
-        }
+        const data = await workspaceApi.bulkDelete(confirmDialog.request);
 
         if ('scope' in confirmDialog.request) {
           clearSelection();
@@ -3624,16 +3517,16 @@ function WorkspacePageContent() {
           setHistoryStack([]);
           setFutureStack([]);
           refreshWorkspaceData({ list: true, detail: true, suggestions: true });
-          const skippedProtected = payload.data.skippedProtected ?? 0;
+          const skippedProtected = data.skippedProtected ?? 0;
           setSuccessMessage(
-            `Đã xóa ${formatNumber(payload.data.deletedCount)} chuỗi trên toàn bộ phạm vi Không gian dịch.` +
+            `Đã xóa ${formatNumber(data.deletedCount)} chuỗi trên toàn bộ phạm vi Không gian dịch.` +
               (skippedProtected > 0
                 ? ` Giữ lại ${skippedProtected} chuỗi đã duyệt hoặc đã sửa tay (không xóa hàng loạt được).`
                 : '')
           );
         } else {
-          applyBulkRemoval((payload.data.deletedIds ?? []).map((id) => `target:${id}`));
-          setSuccessMessage(`Đã xóa ${formatNumber(payload.data.deletedCount)} chuỗi đã chọn.`);
+          applyBulkRemoval((data.deletedIds ?? []).map((id) => `target:${id}`));
+          setSuccessMessage(`Đã xóa ${formatNumber(data.deletedCount)} chuỗi đã chọn.`);
         }
 
         setConfirmDialog(null);
@@ -3667,15 +3560,9 @@ function WorkspacePageContent() {
     // Another click, another open row, a page jump or a draft typed while this row was loading wins.
     const overtaken = () => request !== auditRowRequestRef.current || openId !== selectedIdRef.current || pageJumpRef.current !== null;
     try {
-      const url = `/api/workspace/focus?focusTranslationId=${translationId}`;
-      const response = await fetch(url, { cache: 'no-store' });
-      const payload = await readJsonResponse<WorkspaceFocusResponse>(response, url);
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(getErrorMessageFromPayload(payload, 'Không mở được dòng này.'));
-      }
+      const { item, rowId } = await workspaceApi.fetchRowToOpen(translationId);
       if (overtaken()) return;
 
-      const { item, rowId } = payload.data;
       if (item.projectId !== selectedProjectId) {
         const opened = window.open(buildWorkspaceFocusHref({ translationId, projectId: item.projectId, fileId: item.fileId }), '_blank');
         if (opened) setSuccessMessage('Dòng này thuộc dự án khác nên đã mở ở tab mới.');
@@ -4157,21 +4044,12 @@ function WorkspacePageContent() {
       const target = bundle
         ? `file_ids=${bundleFileIds.map(encodeURIComponent).join(',')}`
         : `file_id=${encodeURIComponent(exportFileId ?? '')}`;
-      let response: Response;
-      if (modPackage) {
-        const form = new FormData();
-        form.set('file_id', exportFileId ?? '');
-        form.set('mod', modPackage);
-        if (test) form.set('test', '1');
-        response = await fetch('/api/workspace/export', { method: 'POST', body: form });
-      } else {
-        response = await fetch(`/api/workspace/export?${target}&format=${format}${test ? '&test=1' : ''}`);
-      }
-
-      if (!response.ok) {
-        const payload = await readJsonResponse<{ error?: { message?: string } }>(response, '/api/workspace/export');
-        throw new Error(getErrorMessageFromPayload(payload, 'Xuất thất bại.'));
-      }
+      const response = await workspaceApi.requestExport(
+        target,
+        format,
+        test,
+        modPackage ? { fileId: exportFileId ?? '', modPackage } : null
+      );
 
       const blob = await response.blob();
       const filename =

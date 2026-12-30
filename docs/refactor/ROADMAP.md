@@ -3534,6 +3534,14 @@ block is larger than its estimate, split the wave again (`<id>1`, `<id>2`).
 - Verify: `STD`; `MOVE-CHECK`; `NET-CHECK` (the three pages in order; this wave changes prompts).
 - Rollback: `REVERT`.
 
+Roadmap correction (at 668cfa4, 2026-12-30): the page is 3,765 lines and nearly all of them move, over the 1,500
+moved-line cap, so the wave is three pure-move PRs in order, each with the full Verify line: W9-05a (types, pure
+helpers, small components, glossary card with its hook), W9-05b (reset dialog, RAG quality, context preview, prompt
+editor) and W9-05c (dictionary index panel with its hook). Plan 3 of `audit/hotspots.md` names
+`app/prompts/_components/*`; the `Files` line above wins, so components are in `components/prompts/*` and helpers and
+hooks in `app/prompts/_lib/*`. Plan 3 also says that only the model name is shared; the message line, `ragHealth`,
+`dictionaryIndex` and their loaders are shared too and stay in the page or its hooks, passed as props.
+
 ### W9-06 AI tasks page split
 - Type: pure-move; Size: block moves plus ~150; Deps: D5; Parallel: yes with W9-01..W9-05; OWNER-NOTIFY: no
 - Goal: plan 5; `payload-readers.ts` gets a unit test.

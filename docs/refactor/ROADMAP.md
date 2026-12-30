@@ -2903,6 +2903,10 @@ and MCP fixtures unchanged. Phase 8 waves may run beside Phase 7 under claims.
 - Verify: `STD` with `test:db`; `MOVE-CHECK` (both files under 1,000 lines); `MCP-CHECK`; W3-03 list/count test
   unchanged.
 - Acceptance / Rollback: as above.
+- Roadmap correction (W7-02b executor, 2026-12-30): the exported types of these functions sit above the named ranges and
+  move with them, because madge counts type imports as edges: `WorkspaceBulkFilterInput` and
+  `WorkspaceBulkTranslationIdPage` into `query.service.ts`; `WorkspaceDetail`, `WorkspaceFocusResolveInput` and
+  `WorkspaceFocusResolveResult` into `detail.service.ts`. The barrel re-exports all of them.
 
 ### W7-03 Workspace service: mutations (verbatim)
 - Type: pure-move; Size: block moves plus ~60; Deps: W7-02b, W0-09c; Parallel: yes with W7-04..W7-07; OWNER-NOTIFY: no

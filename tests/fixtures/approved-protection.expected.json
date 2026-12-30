@@ -459,7 +459,8 @@
           "entityType": "translations",
           "entityId": 1,
           "details": {
-            "reason": "batch failed"
+            "reason": "batch failed",
+            "statusChanged": true
           },
           "performedBy": "system",
           "createdAt": "<now>"
@@ -470,7 +471,8 @@
           "entityType": "translations",
           "entityId": 2,
           "details": {
-            "reason": "batch failed"
+            "reason": "batch failed",
+            "statusChanged": true
           },
           "performedBy": "system",
           "createdAt": "<now>"
@@ -481,7 +483,8 @@
           "entityType": "translations",
           "entityId": 3,
           "details": {
-            "reason": "batch failed"
+            "reason": "batch failed",
+            "statusChanged": false
           },
           "performedBy": "system",
           "createdAt": "<now>"
@@ -492,7 +495,8 @@
           "entityType": "translations",
           "entityId": 4,
           "details": {
-            "reason": "batch failed"
+            "reason": "batch failed",
+            "statusChanged": false
           },
           "performedBy": "system",
           "createdAt": "<now>"

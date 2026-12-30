@@ -2680,6 +2680,18 @@
    },
    {
     "id": 3,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 4,
     "action": "translation.option_evaluation_finalized",
     "entityType": "translations",
     "entityId": 1,
@@ -2687,6 +2699,7 @@
      "closeTie": false,
      "autoApprove": true,
      "approvalMode": "explicit_best",
+     "approvalStatus": "approved",
      "llmJudgeResolved": false,
      "memoryTrustState": "bootstrap",
      "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2697,19 +2710,8 @@
       "RAG eval cases have 0/50 required cases.",
       "No persisted RAG quality run with evaluated cases is available."
      ],
+     "autoApproveRequested": true,
      "recommendedOptionKey": "suggestion:2"
-    },
-    "performedBy": "system"
-   },
-   {
-    "id": 4,
-    "action": "translation.suggestion_approved",
-    "entityType": "translation_suggestions",
-    "entityId": 2,
-    "details": {
-     "source": "ai",
-     "version": 2,
-     "translationId": 1
     },
     "performedBy": "system"
    },
@@ -2755,6 +2757,18 @@
    },
    {
     "id": 7,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 4,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 2
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 8,
     "action": "translation.option_evaluation_finalized",
     "entityType": "translations",
     "entityId": 2,
@@ -2762,6 +2776,7 @@
      "closeTie": false,
      "autoApprove": true,
      "approvalMode": "explicit_best",
+     "approvalStatus": "approved",
      "llmJudgeResolved": false,
      "memoryTrustState": "bootstrap",
      "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2772,19 +2787,8 @@
       "RAG eval cases have 0/50 required cases.",
       "No persisted RAG quality run with evaluated cases is available."
      ],
+     "autoApproveRequested": true,
      "recommendedOptionKey": "suggestion:4"
-    },
-    "performedBy": "system"
-   },
-   {
-    "id": 8,
-    "action": "translation.suggestion_approved",
-    "entityType": "translation_suggestions",
-    "entityId": 4,
-    "details": {
-     "source": "ai",
-     "version": 2,
-     "translationId": 2
     },
     "performedBy": "system"
    },
@@ -2830,6 +2834,18 @@
    },
    {
     "id": 11,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 6,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 3
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 12,
     "action": "translation.option_evaluation_finalized",
     "entityType": "translations",
     "entityId": 3,
@@ -2837,6 +2853,7 @@
      "closeTie": false,
      "autoApprove": true,
      "approvalMode": "explicit_best",
+     "approvalStatus": "approved",
      "llmJudgeResolved": false,
      "memoryTrustState": "bootstrap",
      "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2847,19 +2864,8 @@
       "RAG eval cases have 0/50 required cases.",
       "No persisted RAG quality run with evaluated cases is available."
      ],
+     "autoApproveRequested": true,
      "recommendedOptionKey": "suggestion:6"
-    },
-    "performedBy": "system"
-   },
-   {
-    "id": 12,
-    "action": "translation.suggestion_approved",
-    "entityType": "translation_suggestions",
-    "entityId": 6,
-    "details": {
-     "source": "ai",
-     "version": 2,
-     "translationId": 3
     },
     "performedBy": "system"
    },
@@ -2905,6 +2911,18 @@
    },
    {
     "id": 15,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 8,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 4
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 16,
     "action": "translation.option_evaluation_finalized",
     "entityType": "translations",
     "entityId": 4,
@@ -2912,6 +2930,7 @@
      "closeTie": false,
      "autoApprove": true,
      "approvalMode": "explicit_best",
+     "approvalStatus": "approved",
      "llmJudgeResolved": false,
      "memoryTrustState": "bootstrap",
      "autoApprovePolicy": "bootstrap_auto_approved",
@@ -2922,19 +2941,8 @@
       "RAG eval cases have 0/50 required cases.",
       "No persisted RAG quality run with evaluated cases is available."
      ],
+     "autoApproveRequested": true,
      "recommendedOptionKey": "suggestion:8"
-    },
-    "performedBy": "system"
-   },
-   {
-    "id": 16,
-    "action": "translation.suggestion_approved",
-    "entityType": "translation_suggestions",
-    "entityId": 8,
-    "details": {
-     "source": "ai",
-     "version": 2,
-     "translationId": 4
     },
     "performedBy": "system"
    }
@@ -3565,6 +3573,18 @@
    },
    {
     "id": 3,
+    "action": "translation.suggestion_approved",
+    "entityType": "translation_suggestions",
+    "entityId": 2,
+    "details": {
+     "source": "ai",
+     "version": 2,
+     "translationId": 1
+    },
+    "performedBy": "system"
+   },
+   {
+    "id": 4,
     "action": "translation.option_evaluation_finalized",
     "entityType": "translations",
     "entityId": 1,
@@ -3572,6 +3592,7 @@
      "closeTie": false,
      "autoApprove": true,
      "approvalMode": "strict_auto",
+     "approvalStatus": "approved",
      "llmJudgeResolved": false,
      "memoryTrustState": "bootstrap",
      "autoApprovePolicy": "bootstrap_auto_approved",
@@ -3582,19 +3603,8 @@
       "RAG eval cases have 0/50 required cases.",
       "No persisted RAG quality run with evaluated cases is available."
      ],
+     "autoApproveRequested": true,
      "recommendedOptionKey": "suggestion:2"
-    },
-    "performedBy": "system"
-   },
-   {
-    "id": 4,
-    "action": "translation.suggestion_approved",
-    "entityType": "translation_suggestions",
-    "entityId": 2,
-    "details": {
-     "source": "ai",
-     "version": 2,
-     "translationId": 1
     },
     "performedBy": "system"
    }
@@ -4045,6 +4055,7 @@
      "closeTie": false,
      "autoApprove": false,
      "approvalMode": "strict_auto",
+     "approvalStatus": "skipped",
      "llmJudgeResolved": false,
      "memoryTrustState": "bootstrap",
      "autoApprovePolicy": "bootstrap_auto_approved",
@@ -4055,6 +4066,7 @@
       "RAG eval cases have 0/50 required cases.",
       "No persisted RAG quality run with evaluated cases is available."
      ],
+     "autoApproveRequested": false,
      "recommendedOptionKey": "suggestion:1"
     },
     "performedBy": "system"

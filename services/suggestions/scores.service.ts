@@ -774,25 +774,6 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
       })
       .where(eq(translations.id, input.translationId));
 
-    await db.insert(auditLog).values({
-      action: 'translation.option_evaluation_finalized',
-      entityType: 'translations',
-      entityId: input.translationId,
-      details: {
-        recommendedOptionKey: recommendedOption ? getWorkspaceOptionKey(recommendedOption) : null,
-        closeTie: unresolvedCloseTie,
-        llmJudgeResolved: closeTie && llmJudgeResult !== null,
-        llmJudgeReasoning: llmJudgeResult?.reasoning ?? null,
-        autoApprove: input.autoApprove === true && Boolean(recommendedOption),
-        autoApprovePolicy,
-        approvalMode,
-        memoryTrustState: memoryTrust.memoryTrustState,
-        memoryTrustReasons: memoryTrust.memoryTrustReasons,
-      },
-      performedBy: input.evaluatedBy,
-      createdAt: now,
-    });
-
     // Strict auto-approve never replaces a protected row's text; only forceApprove (explicit best) may. The status read
     // above is stale once the tie-break judge has run, so the UPDATE checks it again and approves nothing then.
     const alreadyProtected = isProtectedStatus(translation.status);
@@ -823,6 +804,27 @@ export async function finalizeWorkspaceOptionEvaluations(input: {
               : bestBlockedReason ?? 'No deterministic-safe option met approval criteria.'
           )
         : null;
+
+    await db.insert(auditLog).values({
+      action: 'translation.option_evaluation_finalized',
+      entityType: 'translations',
+      entityId: input.translationId,
+      details: {
+        recommendedOptionKey: recommendedOption ? getWorkspaceOptionKey(recommendedOption) : null,
+        closeTie: unresolvedCloseTie,
+        llmJudgeResolved: closeTie && llmJudgeResult !== null,
+        llmJudgeReasoning: llmJudgeResult?.reasoning ?? null,
+        autoApproveRequested: input.autoApprove === true,
+        autoApprove: approvalStatus === 'approved',
+        approvalStatus,
+        autoApprovePolicy,
+        approvalMode,
+        memoryTrustState: memoryTrust.memoryTrustState,
+        memoryTrustReasons: memoryTrust.memoryTrustReasons,
+      },
+      performedBy: input.evaluatedBy,
+      createdAt: now,
+    });
 
     return {
       translationId: input.translationId,

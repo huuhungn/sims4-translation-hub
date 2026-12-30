@@ -193,3 +193,18 @@ for (const [name, write] of Object.entries(WRITERS)) {
     if (!UPDATE) assert.deepEqual(recorded[name], expected[name]);
   });
 }
+
+// The matrix has no needs_review row: a retried batch marks the same row again, and that second run demotes nothing.
+test('markBatchTranslationFailure: the audit row says whether the status changed', async () => {
+  const { rows: [aiTranslated, approved] } = await seedTranslationStatuses(['ai_translated', 'approved']);
+  await markBatchTranslationFailure(aiTranslated.id, 'first run');
+  await markBatchTranslationFailure(aiTranslated.id, 'second run');
+  await markBatchTranslationFailure(approved.id, 'first run');
+
+  const audits = await db.select().from(auditLog).orderBy(asc(auditLog.id));
+  assert.deepEqual(audits.map((row) => [row.entityId, row.details]), [
+    [aiTranslated.id, { reason: 'first run', statusChanged: true }],
+    [aiTranslated.id, { reason: 'second run', statusChanged: false }],
+    [approved.id, { reason: 'first run', statusChanged: false }],
+  ]);
+});

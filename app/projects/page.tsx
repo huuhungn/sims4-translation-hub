@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   FolderKanban,
@@ -102,6 +102,12 @@ type DeleteProjectResponse = {
   error?: { message?: string };
 };
 
+type DeleteConfirmationResponse = {
+  success: boolean;
+  data?: { confirmationToken: string; translationCount: number };
+  error?: { message?: string };
+};
+
 type UpdateProjectResponse = {
   success: boolean;
   data?: ProjectItem;
@@ -112,6 +118,8 @@ type ConfirmState =
   | {
       projectId: string;
       projectName: string;
+      confirmationToken: string;
+      translationCount: number;
     }
   | null;
 
@@ -449,6 +457,34 @@ export default function ProjectsPage() {
     }
   };
 
+  // A ref, not state: a disabled button could not take the focus back when the dialog closes.
+  const requestingDeleteRef = useRef(false);
+  const requestDeleteProject = async (project: ProjectItem) => {
+    if (requestingDeleteRef.current) return;
+    requestingDeleteRef.current = true;
+    setMessage(null);
+
+    try {
+      const response = await fetch(`/api/projects/${project.id}/delete-confirmation`, {
+        method: 'POST',
+        headers: { 'x-editor-id': 'admin@sims4.local' },
+      });
+      const payload = (await response.json()) as DeleteConfirmationResponse;
+      if (!response.ok || !payload.success || !payload.data) {
+        throw new Error(payload.error?.message || 'Không đếm được số bản dịch sẽ xóa.');
+      }
+
+      setConfirmDialog({ projectId: project.id, projectName: project.name, ...payload.data });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Không đếm được số bản dịch sẽ xóa.',
+      });
+    } finally {
+      requestingDeleteRef.current = false;
+    }
+  };
+
   const handleDeleteProject = async () => {
     if (!confirmDialog) {
       return;
@@ -461,13 +497,19 @@ export default function ProjectsPage() {
       const response = await fetch(`/api/projects/${confirmDialog.projectId}`, {
         method: 'DELETE',
         headers: {
+          'Content-Type': 'application/json',
           'x-editor-id': 'admin@sims4.local',
         },
+        body: JSON.stringify({ confirmationToken: confirmDialog.confirmationToken }),
       });
       const payload = (await response.json()) as DeleteProjectResponse;
 
       if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.error?.message || 'Không xóa được dự án mod.');
+        throw new Error(
+          response.status === 409
+            ? 'Chưa xóa gì: xác nhận đã hết hạn hoặc số bản dịch của dự án vừa thay đổi. Hãy đóng hộp thoại rồi bấm xóa lại.'
+            : payload.error?.message || 'Không xóa được dự án mod.'
+        );
       }
 
       setProjects((current) => current.filter((project) => project.id !== confirmDialog.projectId));
@@ -593,7 +635,7 @@ export default function ProjectsPage() {
         <WorkspaceConfirmDialog
           isOpen={Boolean(confirmDialog)}
           title="Xóa dự án mod này?"
-          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, cùng mọi chuỗi nguồn và bản dịch thuộc dự án. Không thể hoàn tác.`}
+          description={`Xóa ${confirmDialog?.projectName ?? 'dự án này'} sẽ gỡ vĩnh viễn ${confirmProjectFileCount.toLocaleString('vi-VN')} tệp nguồn đã nhập, mọi chuỗi nguồn và ${(confirmDialog?.translationCount ?? 0).toLocaleString('vi-VN')} bản dịch thuộc dự án, kể cả bản đã duyệt hoặc đã sửa tay. Không thể hoàn tác.`}
           confirmLabel="Xóa dự án"
           confirming={deletingProjectId !== null}
           error={message?.type === 'error' ? message.text : null}
@@ -774,10 +816,7 @@ export default function ProjectsPage() {
                               type="button"
                               onClick={(event) => {
                                 event.stopPropagation();
-                                setConfirmDialog({
-                                  projectId: project.id,
-                                  projectName: project.name,
-                                });
+                                void requestDeleteProject(project);
                               }}
                               className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-badge-rose-border bg-badge-rose text-badge-rose-foreground transition-all duration-200 hover:bg-badge-rose/20"
                               aria-label={`Xóa ${project.name}`}

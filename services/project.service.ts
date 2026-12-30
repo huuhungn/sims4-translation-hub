@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { auditLog, lot51StringSources, projectFiles, projectSourceStrings, projects, translations } from '@/db/schema';
+import { auditLog, lot51StringSources, projectFiles, projectSourceStrings, projects, translations, translationVersions } from '@/db/schema';
 import { DatabaseError, NotFoundError, ValidationError } from '@/lib/errors';
 import type {
   ProjectKind,
@@ -17,6 +17,13 @@ import {
   WORKSPACE_TARGET_LOCALE,
 } from '@/lib/sims-reference';
 import { invokeConfiguredChatTextWithSlot } from './ollama.service';
+import { archiveLockedTranslations, lockTranslationsForDelete, translationIdIn } from './translation-archive.service';
+import {
+  bulkDeleteRowSet,
+  ConfirmationRequiredError,
+  createBulkDeleteConfirmationToken,
+  readBulkDeleteConfirmationToken,
+} from './workspace/bulk-delete-confirmation';
 
 export const DEFAULT_PROJECT_KEY = 'sims4-core';
 const DEFAULT_PROJECT_NAME = 'The Sims 4 Core';
@@ -853,9 +860,38 @@ Author: ${author ?? 'Unknown'}`;
   };
 }
 
+/** What a project delete would remove now, with the token that lets exactly this delete run. Deletes nothing. */
+export async function confirmProjectDelete(input: {
+  projectId: string;
+  deletedBy: string;
+}): Promise<{ confirmationToken: string; translationCount: number }> {
+  try {
+    const project = await ensureProjectById(input.projectId);
+    if (project.kind !== 'mod') {
+      throw new ValidationError('Only mod projects can be deleted.');
+    }
+
+    // Same order as lockTranslationsForDelete, so the same rows give the same row set.
+    const rows = await db
+      .select({ id: translations.id })
+      .from(translations)
+      .where(eq(translations.projectId, input.projectId))
+      .orderBy(asc(translations.id));
+    const ids = rows.map((row) => row.id);
+    return {
+      translationCount: ids.length,
+      confirmationToken: createBulkDeleteConfirmationToken({ actor: input.deletedBy, projectId: input.projectId }, ids),
+    };
+  } catch (error) {
+    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    throw new DatabaseError(`Failed to count the translations of project '${input.projectId}'`, error);
+  }
+}
+
 export async function deleteProjectCascade(input: {
   projectId: string;
   deletedBy: string;
+  confirmationToken?: string;
 }): Promise<ProjectDeletionSummary> {
   try {
     const summary = await db.transaction(async (tx) => {
@@ -877,6 +913,9 @@ export async function deleteProjectCascade(input: {
         throw new ValidationError('Only mod projects can be deleted.');
       }
 
+      const confirmationScope = { actor: input.deletedBy, projectId: input.projectId };
+      const confirmedRowSet = readBulkDeleteConfirmationToken(confirmationScope, input.confirmationToken);
+
       const fileRows = await tx
         .select({
           id: projectFiles.id,
@@ -886,13 +925,15 @@ export async function deleteProjectCascade(input: {
 
       const fileIds = fileRows.map((row) => row.id);
 
-      const translationRows = await tx
-        .select({
-          id: translations.id,
-        })
-        .from(translations)
+      const translationIds = await lockTranslationsForDelete(tx, eq(translations.projectId, input.projectId));
+      if (bulkDeleteRowSet(translationIds) !== confirmedRowSet) {
+        throw new ConfirmationRequiredError('The translations of this project changed after the confirmation.', confirmationScope);
+      }
+      const [{ archivedVersions }] = await tx
+        .select({ archivedVersions: count() })
+        .from(translationVersions)
+        .innerJoin(translations, eq(translations.id, translationVersions.translationId))
         .where(eq(translations.projectId, input.projectId));
-      const translationIds = translationRows.map((row) => row.id);
 
       const sourceRows = await tx
         .select({
@@ -902,7 +943,8 @@ export async function deleteProjectCascade(input: {
         .where(eq(projectSourceStrings.projectId, input.projectId));
 
       if (translationIds.length > 0) {
-        await tx.delete(translations).where(inArray(translations.id, translationIds));
+        await archiveLockedTranslations(tx, translationIds, input.deletedBy);
+        await tx.delete(translations).where(translationIdIn(translationIds));
       }
 
       if (sourceRows.length > 0) {
@@ -925,6 +967,8 @@ export async function deleteProjectCascade(input: {
           deletedFiles: fileIds.length,
           deletedSourceStrings: sourceRows.length,
           deletedTranslations: translationIds.length,
+          archivedTranslations: translationIds.length,
+          archivedVersions,
         },
         performedBy: input.deletedBy,
       });
@@ -941,7 +985,7 @@ export async function deleteProjectCascade(input: {
     console.log('[ProjectDelete]', summary);
     return summary;
   } catch (error) {
-    if (error instanceof NotFoundError || error instanceof ValidationError) throw error;
+    if (error instanceof NotFoundError || error instanceof ValidationError || error instanceof ConfirmationRequiredError) throw error;
     throw new DatabaseError(`Failed to delete project '${input.projectId}'`, error);
   }
 }

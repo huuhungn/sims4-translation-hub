@@ -3419,6 +3419,13 @@ W8-11 of revision 3 moved to Phase 1 as W1-07; revision 6 reuses the id for the 
   the token.
 - Acceptance: a mod-project delete is recoverable from the archive and cannot run without a fresh token.
 - Rollback: `REVERT` (archive rows stay; harmless).
+- Roadmap correction (W8-14 executor, 2026-12-30): (1) the refusal without a valid token is 409 `CONFIRMATION_REQUIRED`, not
+  400: it is the answer of the W8-03b mechanism, and the page tells it apart from other errors by that status. (2) The token
+  comes from a new route, `POST /api/projects/[projectId]/delete-confirmation`, which deletes nothing. It is signed by
+  `services/workspace/bulk-delete-confirmation.ts` under a prefix of its own and names the actor, the project and the exact
+  translation rows; other rows at the time of the delete refuse it. The page asks for it when the dialog opens, so the dialog
+  can name the number of translations. (3) As in W8-03a, the archive holds translations and their versions only: files,
+  source strings, project glossary terms, suggestions and lint dismissals of the project go without a copy.
 
 ### D5 Deploy gate 5
 - Type: ops (live deploy); Deps: every W7-* and W8-* row merged or skipped (W7-01..W7-11, W8-02..W8-14; W8-02

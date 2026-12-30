@@ -655,7 +655,9 @@
           "projectId": "<project-doomed>",
           "projectName": "Project doomed",
           "deletedFiles": 2,
+          "archivedVersions": 6,
           "deletedTranslations": 6,
+          "archivedTranslations": 6,
           "deletedSourceStrings": 2
         },
         "performedBy": "tester",
